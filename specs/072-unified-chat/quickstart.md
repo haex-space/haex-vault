@@ -27,9 +27,9 @@ Automated checks first, then the manual run with real devices. Contracts:
 | A10 | Agent gate                                         | `cargo test --lib chat::peer::agent_actions`                                                        | no read without grant, send only after confirm (SC-010)                                                        |
 | A11 | Nostr-Relay inspection                             | `cargo test --test chat_privacy`                                                                    | stored events and blobs contain no plaintext, names or vault ids (SC-005)                                      |
 | A12 | Frontend checks                                    | from repository root: `pnpm check:chat-state && pnpm check:settings && pnpm lint && pnpm typecheck` | seven settings categories, i18n de/en complete                                                                 |
-| A13 | E2E two apps                                       | from repository root: `pnpm test:e2e -- --grep chat-two-vaults`                                     | text and a 5 MB file both ways; state _read_                                                                   |
+| A13 | E2E two apps                                       | from repository root: `pnpm test:e2e --grep chat-two-vaults`                                        | text and a 5 MB file both ways; state _read_                                                                   |
 | A14 | Message queue, host                                | `cargo test --lib chat::turn::` and `cargo test --test chat_tool_loop_inject`                       | an injected message is stored once, after the tool rows, before the next model call (SC-013, FR-096 to FR-103) |
-| A15 | Message queue, window and e2e                      | from repository root: `pnpm check:chat-state` and `pnpm test:e2e -- --grep chat-message-queue`      | queue order, stop, Ctrl+Enter, "Jetzt senden", X, return after an error (SC-012 to SC-017)                     |
+| A15 | Message queue, window and e2e                      | from repository root: `pnpm check:chat-state` and `pnpm test:e2e --grep chat-message-queue`         | queue order, stop, Ctrl+Enter, "Jetzt senden", X, return after an error (SC-012 to SC-017)                     |
 
 ## Manual (M)
 
