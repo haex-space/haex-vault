@@ -3,6 +3,7 @@ import type { Message, Thread, useChat } from '~/composables/useChat'
 import type { PendingPrompt } from '~/lib/chat/prompts'
 import type { useChatTranscript } from '~/composables/useChatTranscript'
 import type { useChatStreams } from '~/composables/useChatStreams'
+import type { useMessageQueue } from '~/composables/useMessageQueue'
 
 type HistoryDurationUnit = 'min' | 'h' | 'd'
 
@@ -52,6 +53,12 @@ export function useThreadSidebar(
   resetTextarea: () => Promise<void>,
   scrollToBottom: (options?: { force?: boolean }) => Promise<void>,
   streams: ReturnType<typeof useChatStreams>,
+  /** The message queue's part in a deletion (spec 072 US9): deleting stops the turn, and the stop must
+   * not send the next queued message into the conversation being deleted. */
+  queue: Pick<
+    ReturnType<typeof useMessageQueue>,
+    'suspend' | 'resume' | 'discard'
+  > = { suspend() {}, resume() {}, discard() {} },
 ) {
   const {
     pendingStreamEvents,
@@ -268,6 +275,7 @@ export function useThreadSidebar(
     deletingThread.value = true
     deleteError.value = null
     const needsAbort = hasPendingTurn(candidate.id)
+    queue.suspend(candidate.id)
     try {
       if (needsAbort) {
         const terminal = waitForTurnTerminal(candidate.id)
@@ -284,10 +292,13 @@ export function useThreadSidebar(
       }
       await chat.deleteThreadAsync(candidate.id)
       clearDeletedThreadState(candidate.id)
+      queue.discard(candidate.id)
       deleteCandidate.value = null
     } catch {
       deleteError.value = t('chat.threads.deleteFailed')
     } finally {
+      // A deletion that did not happen lets the queue go on; after a deletion this does nothing.
+      queue.resume(candidate.id)
       deletingThread.value = false
     }
   }

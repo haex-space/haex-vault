@@ -25,14 +25,6 @@ import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
 
-/** What `toast.error(...)` was called with, in order, for the case that created the state. */
-const toastDouble = {
-  messages: [] as string[],
-  error(message: string) {
-    toastDouble.messages.push(message)
-  },
-}
-
 /** Same shape the page's own `useI18n()` gets — see the bare-globals list below. */
 const useI18nDouble = () => ({ t: (key: string) => key })
 
@@ -198,7 +190,7 @@ const DEFAULT_INVOKE_HANDLERS: Record<string, InvokeHandler> = {
 
 const RETURN_STATEMENT = `
     return { send, abort, abortAll, newChat, streams, selectThread, handleToken, handleRetry, handleTurnComplete, handleToolCall,
-      reasoningByMessage,
+      reasoningByMessage, pendingStreamEvents: chatTranscript.pendingStreamEvents,
       historyDuration, startEditing, saveThreadTitle, cancelEditing,
       requestDelete, confirmDelete,
       handleToolPermissionRequest: chatTranscript.handleToolPermissionRequest,
@@ -301,6 +293,15 @@ export function createChatState(
 ) {
   const tauri = createTauriDouble({ ...DEFAULT_INVOKE_HANDLERS }, invokeLog)
 
+  // What `toast.error(...)` was called with, in order: one recorder per state, so a case that makes
+  // several states reads only what its own page told the person.
+  const toastMessages: string[] = []
+  const toastDouble = {
+    error(message: string) {
+      toastMessages.push(message)
+    },
+  }
+
   const mountHooks: Array<() => unknown> = []
   const unmountHooks: Array<() => unknown> = []
   const vueDouble = {
@@ -354,6 +355,12 @@ export function createChatState(
       const override = dependencyOverrides[name]
       return override ? { ...real, [name]: override } : real
     }
+    // The shape of a row the window makes itself; pure, runs as it is.
+    if (specifier === '~/lib/chat/messageRow')
+      return runComposable(
+        resolvePath(repoRoot, 'src/lib/chat/messageRow.ts'),
+        req,
+      )
     // Pure TS shared with the check scripts (the notice logic); runs as it is.
     if (specifier === '~/lib/chat/toolNotice')
       return runComposable(
@@ -597,11 +604,10 @@ export function createChatState(
     contextWindow: null,
   }
 
-  toastDouble.messages.length = 0
   return {
     ...state,
     /** The messages `toast.error` showed since this state was created (spec 072 US9). */
-    toasts: toastDouble.messages,
+    toasts: toastMessages,
     /** Announces a change of `tables` as the backend's `vault-data-changed` event does. */
     emitVaultChange: (tables: string[]) => vaultData.dispatch(tables),
     modelStore,

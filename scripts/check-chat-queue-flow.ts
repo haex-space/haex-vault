@@ -31,19 +31,27 @@ function chat(
     injection?: 'takenIn' | 'noRunningTurn'
     /** What `chat_withdraw_injection` answers: `false` when the turn took the message already. */
     withdrawn?: boolean
+    /** `chat_withdraw_injection` answers only when this resolves (the turn ends meanwhile). */
+    holdWithdrawal?: Promise<void>
     /** The first send waits for this before the host answers (a new conversation being set up). */
     holdFirstSend?: Promise<void>
+    /** The second send waits for this before the host answers (a queued entry going out). */
+    holdSecondSend?: Promise<void>
+    /** What the host lists for a conversation. */
+    listMessages?: (threadId: string) => unknown[]
   } = {},
 ) {
   const sends: SendRequest[] = []
   const injections: InjectRequest[] = []
   const withdrawn: string[] = []
   const aborted: (string | null | undefined)[] = []
+  const deleted: string[] = []
   const turns: Record<string, number> = {}
   const overrides = {
     sendMessageAsync: async (request: SendRequest) => {
       sends.push(request)
       if (sends.length === 1) await options.holdFirstSend
+      if (sends.length === 2) await options.holdSecondSend
       const thread = request.threadId === 'b' ? 'b' : 'a'
       turns[thread] = (turns[thread] ?? 0) + 1
       return {
@@ -58,11 +66,21 @@ function chat(
     },
     withdrawInjectionAsync: async (key: string) => {
       withdrawn.push(key)
+      await options.holdWithdrawal
       return options.withdrawn ?? true
     },
     abortAsync: async (threadId?: string | null) => {
       aborted.push(threadId)
     },
+    deleteThreadAsync: async (threadId: string) => {
+      deleted.push(threadId)
+    },
+    ...(options.listMessages
+      ? {
+          listMessagesAsync: async (threadId: string) =>
+            options.listMessages?.(threadId),
+        }
+      : {}),
   }
   return {
     state: createChatState(overrides),
@@ -70,6 +88,7 @@ function chat(
     injections,
     withdrawn,
     aborted,
+    deleted,
   }
 }
 
@@ -471,4 +490,269 @@ test('closing the window discards the queue', async () => {
 
   assert.deepEqual(queued(state), [])
   assert.equal(sends.length, 1)
+})
+
+test('a chip whose withdrawal is still being asked is not sent when the turn ends meanwhile', async () => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const { state, sends, withdrawn } = chat({ holdWithdrawal: held })
+  await startTurn(state)
+  state.input.value = 'handed over, then removed'
+  await state.queue.ctrlEnter(() => state.send())
+  const key = state.queue.chips.value[0]?.key
+
+  const removal = state.queue.withdrawEntry(key)
+  await flush()
+  assert.deepEqual(withdrawn, [key], 'the host is being asked')
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'complete',
+  })
+  await flush()
+  assert.equal(sends.length, 1, 'the removed message is not sent as a turn')
+
+  answer()
+  await removal
+  await flush()
+  assert.deepEqual(queued(state), [])
+  assert.equal(sends.length, 1)
+})
+
+test('a withdrawal the turn refuses because it took the message keeps the chip until the turn reports it', async () => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const { state, sends } = chat({ withdrawn: false, holdWithdrawal: held })
+  await startTurn(state)
+  state.input.value = 'taken meanwhile'
+  await state.queue.ctrlEnter(() => state.send())
+  const key = state.queue.chips.value[0]?.key
+
+  const removal = state.queue.withdrawEntry(key)
+  await flush()
+  answer()
+  await removal
+
+  assert.deepEqual(queued(state), ['taken meanwhile'])
+  state.handleMessageInjected({
+    threadId: 'a',
+    userMessageId: 'user-taken',
+    idempotencyKey: key,
+    excludedAttachments: [],
+  })
+  assert.deepEqual(queued(state), [])
+  assert.equal(sends.length, 1, 'it was stored by the turn, not sent again')
+})
+
+test('deleting a conversation stops its turn without sending the next queued message, and discards the queue', async () => {
+  const { state, sends } = chat()
+  await startTurn(state)
+  await typeAndSend(state, 'queued behind')
+  const thread = { id: 'a', title: 'a' }
+
+  state.queue.suspend('a')
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'cancelled',
+  })
+  await flush()
+  assert.equal(
+    sends.length,
+    1,
+    'nothing starts in the conversation being deleted',
+  )
+
+  state.queue.discard(thread.id)
+  assert.deepEqual(queued(state), [])
+  await flush()
+  assert.equal(sends.length, 1)
+})
+
+test('a deletion that fails lets the queue go on with the turn end that came meanwhile', async () => {
+  const { state, sends } = chat()
+  await startTurn(state)
+  await typeAndSend(state, 'queued behind')
+
+  state.queue.suspend('a')
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'cancelled',
+  })
+  await flush()
+  assert.equal(sends.length, 1)
+
+  state.queue.resume('a')
+  await flush()
+  assert.equal(sends[1]?.content, 'queued behind')
+})
+
+test('confirming a deletion suspends the queue first and discards it once the conversation is deleted', async () => {
+  const { state, sends, deleted } = chat()
+  await startTurn(state)
+  await typeAndSend(state, 'never sent')
+  state.deleteCandidate.value = { id: 'a', title: 'a' }
+
+  const confirming = state.confirmDelete()
+  await flush()
+  // The stop of the deletion ends the turn; the queue must not start another one in `a`.
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'cancelled',
+  })
+  await confirming
+  await flush()
+
+  assert.deepEqual(deleted, ['a'])
+  assert.equal(sends.length, 1, 'no turn started in the deleted conversation')
+  assert.deepEqual(queued(state), [])
+})
+
+test('the end of a queued turn that is reported twice acts once', async () => {
+  const { state, sends } = chat()
+  await startTurn(state)
+  await typeAndSend(state, 'for a')
+  await typeAndSend(state, 'second')
+  await typeAndSend(state, 'third')
+  await state.selectThread('b')
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'complete',
+  })
+  await flush()
+  assert.equal(sends[1]?.content, 'for a')
+
+  const first = state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-2',
+    finishReason: 'complete',
+  })
+  const second = state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-2',
+    finishReason: 'complete',
+  })
+  await Promise.all([first, second])
+  await flush()
+
+  assert.equal(sends.length, 3, 'one more entry went out, not two')
+  assert.equal(sends[2]?.content, 'second')
+  assert.deepEqual(
+    state.queue.state.value.entries.map(
+      (entry: { text: string }) => entry.text,
+    ),
+    ['third'],
+    'the next one waits for the turn that is running now',
+  )
+})
+
+/** Starts `a`, queues one entry, opens `b` and ends the turn of `a`, so the entry goes out into the
+ * conversation that is not open; the host answers it only when `answer` is called. */
+async function queuedTurnOfClosedConversation(
+  options: Parameters<typeof chat>[0] = {},
+) {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const harness = chat({ holdSecondSend: held, ...options })
+  const { state } = harness
+  await startTurn(state)
+  await typeAndSend(state, 'for a')
+  await state.selectThread('b')
+  await state.handleTurnComplete({
+    threadId: 'a',
+    assistantMessageId: 'answer-a-1',
+    finishReason: 'complete',
+  })
+  await flush()
+  assert.equal(harness.sends.length, 2, 'the entry is being sent into a')
+  return { ...harness, answer }
+}
+
+test("a queued turn of a conversation opened while the host answers shows as that conversation's running turn", async () => {
+  const { state, answer } = await queuedTurnOfClosedConversation()
+
+  await state.selectThread('a')
+  answer()
+  await flush()
+
+  assert.equal(state.activeThreadId.value, 'a')
+  assert.equal(state.streamingMessageId.value, 'answer-a-2')
+  assert.equal(state.busy.value, true, 'the open conversation shows its turn')
+  assert.equal(state.streams.isParked('a'), false)
+})
+
+test('a queued turn that is still generating gets a placeholder its tokens land in', async () => {
+  const { state, answer } = await queuedTurnOfClosedConversation({
+    listMessages: () => [
+      {
+        id: 'user-a-2',
+        threadId: 'a',
+        role: 'user',
+        content: 'for a',
+        finishReason: 'complete',
+      },
+    ],
+  })
+  answer()
+  await flush()
+
+  state.handleToken({ messageId: 'answer-a-2', delta: 'Hel', reasoning: null })
+  state.handleToken({ messageId: 'answer-a-2', delta: 'lo', reasoning: null })
+
+  const list = state.messagesByThread.value.a as {
+    id: string
+    role: string
+    content: string
+  }[]
+  assert.equal(list.find((m) => m.id === 'answer-a-2')?.content, 'Hello')
+})
+
+test('what a queued turn streamed before the host answered is replayed and not kept', async () => {
+  const { state, answer } = await queuedTurnOfClosedConversation({
+    listMessages: () => [],
+  })
+  // The turn's first deltas arrive before `send_message` has answered.
+  state.handleToken({
+    messageId: 'answer-a-2',
+    delta: 'early ',
+    reasoning: 'thinking',
+  })
+  assert.ok(state.pendingStreamEvents.has('answer-a-2'))
+
+  answer()
+  await flush()
+  state.handleToken({ messageId: 'answer-a-2', delta: 'late', reasoning: null })
+
+  assert.equal(state.pendingStreamEvents.has('answer-a-2'), false)
+  const list = state.messagesByThread.value.a as {
+    id: string
+    content: string
+  }[]
+  assert.equal(list.find((m) => m.id === 'answer-a-2')?.content, 'early late')
+  assert.equal(state.reasoningByMessage.value['answer-a-2'], 'thinking')
+})
+
+test('an injection report for a message this window does not hold changes nothing', async () => {
+  const { state } = chat()
+  await startTurn(state)
+  const before = [...(state.messagesByThread.value.a as unknown[])]
+
+  state.handleMessageInjected({
+    threadId: 'a',
+    userMessageId: 'user-elsewhere',
+    idempotencyKey: 'a-key-of-another-window',
+    excludedAttachments: ['x.bin'],
+  })
+
+  assert.deepEqual(state.messagesByThread.value.a, before)
+  assert.equal(state.toasts.length, 0, "no toast for another window's file")
 })

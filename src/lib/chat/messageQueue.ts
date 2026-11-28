@@ -34,6 +34,9 @@ export interface QueueEntry<A extends QueuedAttachment = QueuedAttachment> {
   /** Handed to the running turn with "Jetzt senden" and not yet reported stored: shown as
    * "Wird eingefügt" (FR-093). */
   promoting: boolean
+  /** The person pressed the X of a chip that was handed to the running turn; the host is asked to give
+   * it back. Such an entry never goes out as a turn of its own, whichever way the turn ends. */
+  withdrawing: boolean
 }
 
 /** What an input field holds: the text and what is attached. */
@@ -90,7 +93,12 @@ export function enqueue<A extends QueuedAttachment>(
       ...state,
       entries: [
         ...state.entries,
-        { ...entry, seq: state.nextSeq, promoting: false },
+        {
+          ...entry,
+          seq: state.nextSeq,
+          promoting: false,
+          withdrawing: false,
+        },
       ],
       nextSeq: state.nextSeq + 1,
     },
@@ -160,6 +168,37 @@ export function resetMarks<A extends QueuedAttachment>(
   }
 }
 
+/** The X of a chip that was handed to the running turn: it stays visible and keeps its place, but no
+ * turn end sends it (FR-095). */
+export function markWithdrawing<A extends QueuedAttachment>(
+  state: QueueState<A>,
+  key: string,
+): QueueState<A> {
+  return update(state, key, { withdrawing: true })
+}
+
+/** The withdrawal could not be asked (the call failed): the chip is an ordinary handed-over one again. */
+export function clearWithdrawing<A extends QueuedAttachment>(
+  state: QueueState<A>,
+  key: string,
+): QueueState<A> {
+  return update(state, key, { withdrawing: false })
+}
+
+/** The host answered the withdrawal of a handed-over entry. Taken back: it is gone. Refused while the
+ * entry is still marked: the turn took it, and its chip goes with `chat-message-injected` (or the
+ * turn's end, which does not send it). Refused after the mark was reset: the turn ended without
+ * taking it, so it was never stored and the person's removal stands. */
+export function withdrawalAnswered<A extends QueuedAttachment>(
+  state: QueueState<A>,
+  key: string,
+  withdrawn: boolean,
+): QueueState<A> {
+  const entry = state.entries.find((e) => e.key === key)
+  if (!entry) return state
+  return withdrawn || !entry.promoting ? withdraw(state, key) : state
+}
+
 /** The conversation got its id: what was queued while its first turn was set up belongs to it now. */
 export function adopt<A extends QueuedAttachment>(
   state: QueueState<A>,
@@ -215,6 +254,7 @@ export type AfterTurn<A extends QueuedAttachment> =
  * - a normal finish, the round cap or a stop: the first entry goes out as a new turn (marks that the
  *   turn did not take are reset first, so it is a plain entry again); the next follows when that turn
  *   ends;
+ * - an entry the person is taking back from the turn (`withdrawing`) is dropped, never sent;
  * - an error: nothing is sent; every entry leaves the queue and its text and attachments return to
  *   the field when the conversation is the open one (`draft` is the field's content then and the
  *   merged result is given back), or are held with the conversation until it is opened.
@@ -225,7 +265,14 @@ export function turnEnded<A extends QueuedAttachment>(
   end: TurnEnd,
   open: { isOpen: boolean; draft: Draft<A> },
 ): AfterTurn<A> {
-  const reset = resetMarks(state, threadId)
+  // An entry whose withdrawal is under way is the person's to remove: it neither goes out nor returns.
+  const marked = resetMarks(state, threadId)
+  const reset: QueueState<A> = {
+    ...marked,
+    entries: marked.entries.filter(
+      (e) => e.threadId !== threadId || !e.withdrawing,
+    ),
+  }
   const waiting = entriesOf(reset, threadId)
   if (waiting.length === 0) return { kind: 'none', state: reset }
   if (end === 'error') {

@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   adopt,
+  clearWithdrawing,
   consumed,
   emptyQueue,
   enqueue,
   entriesOf,
   markPromoting,
+  markWithdrawing,
   MAX_QUEUED_PER_CONVERSATION,
   mergeDrafts,
   NEW_CONVERSATION,
@@ -22,6 +24,7 @@ import {
   turnEnded,
   unmark,
   withdraw,
+  withdrawalAnswered,
   type QueueState,
 } from '../src/lib/chat/messageQueue.ts'
 
@@ -211,6 +214,68 @@ test('the X removes a queued entry and a marked one alike', () => {
   assert.deepEqual(texts(state, 'a'), ['marked'])
   state = withdraw(state, 'key-marked')
   assert.deepEqual(texts(state, 'a'), [])
+})
+
+test('an entry being taken back from the turn is never sent or returned by the end of that turn', () => {
+  let state = emptyQueue<Attachment>()
+  state = add(state, 'a', 'first')
+  state = add(state, 'a', 'taken back')
+  state = markPromoting(state, 'key-taken back')
+  state = markWithdrawing(state, 'key-taken back')
+
+  const normal = turnEnded(state, 'a', 'complete', {
+    isOpen: true,
+    draft: none,
+  })
+  assert.equal(normal.kind === 'send' && normal.entry.text, 'first')
+  assert.deepEqual(texts(normal.state, 'a'), [], 'the taken-back one is gone')
+
+  const alone = turnEnded(
+    markWithdrawing(
+      markPromoting(add(emptyQueue<Attachment>(), 'a', 'only'), 'key-only'),
+      'key-only',
+    ),
+    'a',
+    'cancelled',
+    { isOpen: true, draft: none },
+  )
+  assert.equal(alone.kind, 'none', 'nothing goes out')
+  assert.deepEqual(texts(alone.state, 'a'), [])
+
+  const failed = turnEnded(state, 'a', 'error', {
+    isOpen: true,
+    draft: none,
+  })
+  assert.equal(failed.kind === 'return' && failed.draft.text, 'first')
+})
+
+test('the host answering a withdrawal: taken back removes the entry, refused keeps a marked one and drops an unmarked one', () => {
+  const marked = markWithdrawing(
+    markPromoting(add(emptyQueue<Attachment>(), 'a', 'x', [], 'k'), 'k'),
+    'k',
+  )
+
+  assert.deepEqual(texts(withdrawalAnswered(marked, 'k', true), 'a'), [])
+  // The turn took it: the chip stays, still being withdrawn, until the turn reports it.
+  const kept = withdrawalAnswered(marked, 'k', false)
+  assert.deepEqual(texts(kept, 'a'), ['x'])
+  assert.equal(entriesOf(kept, 'a')[0]?.withdrawing, true)
+  assert.deepEqual(entriesOf(consumed(kept, 'k'), 'a'), [])
+  // The turn ended meanwhile and reset the mark without taking it: it was never stored.
+  assert.deepEqual(
+    texts(withdrawalAnswered(unmark(marked, 'k'), 'k', false), 'a'),
+    [],
+  )
+  // A call that failed leaves an ordinary handed-over chip.
+  assert.equal(
+    entriesOf(clearWithdrawing(marked, 'k'), 'a')[0]?.withdrawing,
+    false,
+  )
+  // An entry that is gone already is not an error.
+  assert.equal(
+    withdrawalAnswered(emptyQueue<Attachment>(), 'k', true).entries.length,
+    0,
+  )
 })
 
 test('where a message can be injected: Ctrl+Enter acts as Enter for a delegate or a model that cannot take it', () => {

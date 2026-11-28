@@ -180,6 +180,7 @@ const threadSidebar = useThreadSidebar(
   resetTextarea,
   scrollToBottom,
   streams,
+  queue,
 )
 refreshThreadsForTranscript = threadSidebar.refreshThreads
 

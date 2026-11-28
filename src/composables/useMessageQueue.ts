@@ -10,22 +10,27 @@ import type {
 import type { ComposerAttachment } from '~/components/chat/ComposerAttachments.vue'
 import {
   adopt,
+  clearWithdrawing,
   consumed,
   emptyQueue,
   enqueue,
   entriesOf,
   markPromoting,
+  markWithdrawing,
   MAX_QUEUED_PER_CONVERSATION,
   NEW_CONVERSATION,
   onCtrlEnter,
   release,
+  resetMarks,
   turnEnded,
   unmark,
   withdraw,
+  withdrawalAnswered,
   type Draft,
   type QueueEntry,
   type QueueState,
 } from '~/lib/chat/messageQueue'
+import { messageRow } from '~/lib/chat/messageRow'
 
 /**
  * The messages a person types while the agent answers (spec 072 US9). Enter appends one to the queue
@@ -66,6 +71,13 @@ export function useMessageQueue(deps: {
   ) {
     sender = send
   }
+
+  /** The calls that hand an entry to the running turn and have not answered yet, by entry key. */
+  const handingOver = new Map<string, Promise<void>>()
+  /** Conversations being deleted: their turn's end sends and returns nothing (see `suspend`). */
+  const suspended = new Set<string>()
+  /** The end of a suspended conversation's turn, replayed by `resume`. */
+  const endedWhileSuspended = new Map<string, TurnCompleteEvent>()
 
   const openKey = () => deps.activeThreadId.value ?? NEW_CONVERSATION
 
@@ -132,21 +144,39 @@ export function useMessageQueue(deps: {
    * fails, it stays an ordinary entry and goes out as the next turn (FR-095). */
   async function promote(key: string) {
     const entry = state.value.entries.find((e) => e.key === key)
-    if (!entry || entry.promoting || entry.threadId === NEW_CONVERSATION) return
+    if (
+      !entry ||
+      entry.promoting ||
+      entry.withdrawing ||
+      entry.threadId === NEW_CONVERSATION
+    )
+      return
     if (!injectionOffered.value) return
     state.value = markPromoting(state.value, key)
+    const handedOver = deps.chat.injectMessageAsync({
+      threadId: entry.threadId,
+      text: entry.text,
+      attachments: entry.attachments.map((a) => ({ path: a.path })),
+      idempotencyKey: key,
+    })
+    // A withdrawal asks the host only after this call has reached it, or it would find nothing to take
+    // back and the message would still go in.
+    handingOver.set(
+      key,
+      handedOver.then(
+        () => {},
+        () => {},
+      ),
+    )
     try {
-      const result = await deps.chat.injectMessageAsync({
-        threadId: entry.threadId,
-        text: entry.text,
-        attachments: entry.attachments.map((a) => ({ path: a.path })),
-        idempotencyKey: key,
-      })
+      const result = await handedOver
       if (result.outcome === 'noRunningTurn')
         state.value = unmark(state.value, key)
     } catch (e: unknown) {
       state.value = unmark(state.value, key)
       toast.error(deps.errString(e))
+    } finally {
+      handingOver.delete(key)
     }
   }
 
@@ -167,26 +197,34 @@ export function useMessageQueue(deps: {
     if (entry) await promote(entry.key)
   }
 
-  /** The X of a chip. An entry already handed to the turn is taken back first; if the turn took it
-   * meanwhile it stays, and goes with `chat-message-injected` (FR-095). */
+  /** The X of a chip. An entry already handed to the turn is taken back first; it stays visible but is
+   * never sent while the host answers. If the turn took it meanwhile it stays, and goes with
+   * `chat-message-injected` (FR-095). */
   async function withdrawEntry(key: string) {
     const entry = state.value.entries.find((e) => e.key === key)
-    if (!entry) return
-    if (entry.promoting) {
-      try {
-        if (!(await deps.chat.withdrawInjectionAsync(key))) return
-      } catch (e: unknown) {
-        toast.error(deps.errString(e))
-        return
-      }
+    if (!entry || entry.withdrawing) return
+    if (!entry.promoting) {
+      state.value = withdraw(state.value, key)
+      return
     }
-    state.value = withdraw(state.value, key)
+    state.value = markWithdrawing(state.value, key)
+    try {
+      await handingOver.get(key)
+      const taken = await deps.chat.withdrawInjectionAsync(key)
+      state.value = withdrawalAnswered(state.value, key, taken)
+    } catch (e: unknown) {
+      state.value = clearWithdrawing(state.value, key)
+      toast.error(deps.errString(e))
+    }
   }
 
   /** The turn stored an entry: its chip goes and the message shows in the transcript, before the
    * answer still being written (FR-096). */
   function onInjected(e: MessageInjectedEvent) {
     const entry = state.value.entries.find((x) => x.key === e.idempotencyKey)
+    // The event reaches every window: one that does not hold the entry has nothing to remove, show or
+    // report (its transcript reloads when the turn ends).
+    if (!entry) return
     state.value = consumed(state.value, e.idempotencyKey)
     if (e.excludedAttachments.length > 0) {
       toast.error(
@@ -200,24 +238,15 @@ export function useMessageQueue(deps: {
     const placeholder = list.findIndex(
       (m) => m.id === deps.streamingMessageId.value,
     )
-    const row: Message = {
+    const row = messageRow({
       id: e.userMessageId,
       threadId: e.threadId,
       parentId: null,
       role: 'user',
-      content: entry?.text ?? '',
+      content: entry.text,
       modelId: null,
-      promptTokens: null,
-      completionTokens: null,
       finishReason: 'complete',
-      createdAt: Date.now(),
-      toolName: null,
-      toolCallId: null,
-      toolInput: null,
-      toolIsError: null,
-      toolSource: null,
-      autonomyMode: null,
-    }
+    })
     const next = [...list]
     next.splice(placeholder === -1 ? next.length : placeholder, 0, row)
     deps.messagesByThread.value[e.threadId] = next
@@ -226,6 +255,12 @@ export function useMessageQueue(deps: {
   /** A conversation's turn ended, whichever way: the first entry goes out as a new turn (a stop
    * included), or on an error the texts return to the field (FR-094, FR-103, FR-107). */
   function onTurnEnded(e: TurnCompleteEvent) {
+    if (suspended.has(e.threadId)) {
+      // The conversation is being deleted: nothing may start in it. `resume` replays this end.
+      endedWhileSuspended.set(e.threadId, e)
+      state.value = resetMarks(state.value, e.threadId)
+      return
+    }
     const result = turnEnded(state.value, e.threadId, e.finishReason, {
       isOpen: deps.activeThreadId.value === e.threadId,
       draft: currentDraft(),
@@ -233,6 +268,33 @@ export function useMessageQueue(deps: {
     state.value = result.state
     if (result.kind === 'return') putInField(result.draft)
     else if (result.kind === 'send') void sender(result.entry)
+  }
+
+  /** Holds back what the end of this conversation's turn would do, while the conversation is deleted:
+   * deleting stops its turn, and the stop must not send the next queued message into it. */
+  function suspend(threadId: string) {
+    suspended.add(threadId)
+  }
+
+  /** The deletion failed: the conversation goes on, and a turn end that came meanwhile acts now. */
+  function resume(threadId: string) {
+    if (!suspended.delete(threadId)) return
+    const ended = endedWhileSuspended.get(threadId)
+    endedWhileSuspended.delete(threadId)
+    if (ended) onTurnEnded(ended)
+  }
+
+  /** The conversation was deleted: its queued messages and texts held for it go with it. */
+  function discard(threadId: string) {
+    suspended.delete(threadId)
+    endedWhileSuspended.delete(threadId)
+    state.value = {
+      ...state.value,
+      entries: state.value.entries.filter((e) => e.threadId !== threadId),
+      held: Object.fromEntries(
+        Object.entries(state.value.held).filter(([id]) => id !== threadId),
+      ),
+    }
   }
 
   /** An entry of a conversation that is not open could not be sent: it has no retry button there, so
@@ -283,6 +345,9 @@ export function useMessageQueue(deps: {
     withdrawEntry,
     onInjected,
     onTurnEnded,
+    suspend,
+    resume,
+    discard,
     giveBack,
     adoptNew,
   }
