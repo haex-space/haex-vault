@@ -20,6 +20,7 @@ use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::storage::chat_messages as msg_store;
 use crate::storage::models as models_store;
+use crate::vault_gate::VaultDb;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,42 +77,65 @@ pub async fn chat_inject_message(
     Ok(InjectMessageResult { outcome })
 }
 
+/// Whether a message may still go into a turn: stored already, no turn takes it, or the turn that runs
+/// for the conversation (with the model it runs on, whose capabilities say what attachments it takes).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Admission {
+    /// The key is in the history: the message is stored once and starts nothing (FR-098).
+    Stored,
+    /// No turn of that conversation runs.
+    NoRunningTurn,
+    /// A turn runs, on this model.
+    Running { model_id: Option<String> },
+}
+
+/// Decides what a message with `key` can do for the conversation `thread_id`. The stored key is
+/// checked first: a retry of a message that is in the history answers _taken in_ even when its turn
+/// has ended, while a fresh key without a running turn is a plain queue entry (FR-098).
+pub async fn admit(
+    chat: &ChatState,
+    db: &VaultDb,
+    thread_id: Uuid,
+    key: Uuid,
+) -> Result<Admission> {
+    let key = key.to_string();
+    let stored = db
+        .read(move |r| Ok(msg_store::find_by_idempotency_key(r, &key)?.is_some()))
+        .await?;
+    if stored {
+        return Ok(Admission::Stored);
+    }
+    Ok(chat
+        .turns
+        .running()
+        .into_iter()
+        .find(|turn| turn.thread_id == Some(thread_id))
+        .map_or(Admission::NoRunningTurn, |turn| Admission::Running {
+            model_id: turn.model_id,
+        }))
+}
+
 async fn inject(
     app: &AppHandle,
     chat: &ChatState,
     state: &AppState,
     args: InjectMessageArgs,
 ) -> Result<InjectOutcome> {
-    // Cheapest answer first: a conversation without a running turn needs nothing read.
-    let Some(model_id) = chat
-        .turns
-        .running()
-        .into_iter()
-        .find(|turn| turn.thread_id == Some(args.thread_id))
-        .map(|turn| turn.model_id)
-    else {
-        return Ok(InjectOutcome::NoRunningTurn);
-    };
-
     let db = state.database()?;
-    let key = args.idempotency_key.to_string();
-    let (stored, model_capabilities) = db
-        .read(move |r| {
-            let stored = msg_store::find_by_idempotency_key(r, &key)?.is_some();
-            let capabilities = match model_id {
-                Some(id) if !stored => {
-                    models_store::get_model(r, &id)?.and_then(|row| row.capabilities)
-                }
-                _ => None,
-            };
-            Ok((stored, capabilities))
-        })
-        .await?;
-    if stored {
-        // The same message is in the history already (a retried call, or the entry went out as a
-        // turn of its own): it is stored once and starts nothing (FR-098).
-        return Ok(InjectOutcome::TakenIn);
-    }
+    let model_id = match admit(chat, &db, args.thread_id, args.idempotency_key).await? {
+        // The same message is in the history already (a retried call, or the entry went out as a turn
+        // of its own): it is stored once and starts nothing (FR-098).
+        Admission::Stored => return Ok(InjectOutcome::TakenIn),
+        Admission::NoRunningTurn => return Ok(InjectOutcome::NoRunningTurn),
+        Admission::Running { model_id } => model_id,
+    };
+    let model_capabilities = match model_id {
+        Some(id) => {
+            db.read(move |r| Ok(models_store::get_model(r, &id)?.and_then(|row| row.capabilities)))
+                .await?
+        }
+        None => None,
+    };
 
     let opener = app.clone();
     let reader: AttachmentReader = Arc::new(move |files| {

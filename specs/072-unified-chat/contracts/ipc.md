@@ -76,12 +76,14 @@ is reachable only with that scope and still confirms itself (mcp_server/dispatch
   button of a chip both call it; the button passes the key the entry was queued with. On
   `noRunningTurn` (no turn runs, the turn is another conversation's, or the model cannot take
   injections) the window keeps or makes the entry a plain queue entry, silently. A retry with the same
-  key returns the same answer for the same message (FR-098).
+  key returns the same answer for the same message (FR-098): a key that is in the history already answers
+  `takenIn`, also when its turn has ended.
 - `chat_withdraw_injection` takes `{ idempotencyKey: UUID }` and answers `{ withdrawn: boolean }`; `false`
   means the turn already took it. It backs the X of a chip marked "Wird eingefügt".
-- Event `chat-message-injected` carries `{ threadId, userMessageId, idempotencyKey }` and is emitted
-  after the row is stored and before `chat-turn-complete`; the window removes the chip and reloads the
-  list. An entry for which the turn ended without this event becomes a plain queue entry again (FR-097).
+- Event `chat-message-injected` carries `{ threadId, userMessageId, idempotencyKey, excludedAttachments }`
+  (the names of attachments the turn left out: unreadable, or a kind the model does not take) and is
+  emitted after the row is stored and before `chat-turn-complete`; the window removes the chip, shows the
+  message and names the left-out files in a toast. An entry for which the turn ended without this event becomes a plain queue entry again (FR-097).
 - The loaded model's info (`LoadedModelInfo`) carries a flag `injectable`: false for a delegate and
   for an adapter that cannot take a user message after tool results; the window shows "Jetzt senden"
   only when it is true and the chip's conversation is the running one.
