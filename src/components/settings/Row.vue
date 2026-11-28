@@ -11,7 +11,10 @@
  * screen, a dialog and a phone all behave the same. With `fields` the row is one key and its value (an entry's fields):
  * the same everywhere, title above value in a narrow container and side by side from `@lg` on, never
  * depending on how long a value happens to be. `backdrop` renders behind the row, e.g. a download progress bar;
- * `below` spans the row's width under it, e.g. an error.
+ * `below` spans the row's width under it, e.g. an error. With `inline` the control never wraps below
+ * the text, whatever the width: for a row whose control is only compact buttons (an actions menu,
+ * an info button) that fit beside the title even on a phone; the text shrinks (and truncates)
+ * instead.
  */
 const props = defineProps<{
   title?: string
@@ -25,6 +28,8 @@ const props = defineProps<{
   navigates?: boolean
   /** A key with its value: the layout follows the container's width, not the value's length. */
   fields?: boolean
+  /** The control stays beside the text at every width; only for compact controls (icon buttons). */
+  inline?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -43,7 +48,9 @@ function onClick() {
 const BASE = computed(() =>
   props.fields
     ? 'relative flex min-h-14 flex-col gap-1 px-4 py-3 @lg:flex-row @lg:items-center @lg:gap-4'
-    : 'relative flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3',
+    : props.inline
+      ? 'relative flex min-h-14 items-center gap-4 px-4 py-3'
+      : 'relative flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3',
 )
 </script>
 
@@ -60,7 +67,9 @@ const BASE = computed(() =>
         :class="
           fields
             ? 'flex min-w-0 items-center gap-4 @lg:w-2/5 @lg:shrink-0'
-            : 'flex min-w-40 flex-1 items-center gap-4'
+            : inline
+              ? 'flex min-w-0 flex-1 items-center gap-4'
+              : 'flex min-w-40 flex-1 items-center gap-4'
         "
       >
         <img
@@ -89,7 +98,9 @@ const BASE = computed(() =>
         :class="
           fields
             ? 'flex min-w-0 max-w-full items-center gap-2 @lg:flex-1'
-            : 'flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-2 @lg:w-auto @lg:justify-start @max-lg:[&>[data-settings-field]]:w-full'
+            : inline
+              ? 'flex shrink-0 items-center gap-2'
+              : 'flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-2 @lg:w-auto @lg:justify-start @max-lg:[&>[data-settings-field]]:w-full'
         "
       >
         <slot />

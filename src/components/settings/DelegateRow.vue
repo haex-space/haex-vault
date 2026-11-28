@@ -197,6 +197,7 @@ function confirmRemove() {
 <template>
   <SettingsRow
     class="@container"
+    inline
     :title="title"
     :data-testid="`settings-row-cli-tool-${vendor}`"
   >
