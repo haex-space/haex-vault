@@ -67,6 +67,13 @@ fn tail_chars(row: &ChatMessage) -> usize {
     }
 }
 
+/// Whether the user row at `index` starts a turn. A user row directly after a tool result was injected
+/// into the running turn (spec 072 FR-100): the tool round before it is still open, so the tail never
+/// begins at it.
+fn starts_turn(rows: &[ChatMessage], index: usize) -> bool {
+    index == 0 || rows[index - 1].role != MessageRole::ToolResult
+}
+
 /// Where the verbatim tail of the conversation begins: the index of a user row. Everything before it may
 /// be summarised, everything from it stays as it is. The tail is the latest user message with its round and
 /// as many earlier turns as fit a quarter of the context (`limit_tokens`), so the model keeps its recent
@@ -82,7 +89,7 @@ pub fn tail_start(
         .iter()
         .enumerate()
         .skip(first)
-        .filter(|(_, row)| row.role == MessageRole::User)
+        .filter(|(index, row)| row.role == MessageRole::User && starts_turn(rows, *index))
         .map(|(index, _)| index)
         .collect();
     let latest = *users.last()?;

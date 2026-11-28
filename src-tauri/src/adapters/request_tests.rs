@@ -411,3 +411,51 @@ fn a_tool_found_by_the_search_is_sent_in_the_anthropic_tool_format() {
         }])
     );
 }
+
+// Spec 072 T165: a user message directly after the results of a tool round (a message injected into
+// the running turn, and the instruction of the wrap-up step) goes after the `tool_result` message.
+#[test]
+fn a_user_message_after_tool_results_follows_the_tool_result_message() {
+    let mut request = sample_request("claude-x");
+    request.messages = vec![
+        ChatMessage {
+            role: ChatRole::User,
+            attachments: Vec::new(),
+            content: "weather?".to_string(),
+        },
+        ChatMessage {
+            role: ChatRole::ToolCall {
+                id: "c1".to_string(),
+                name: "weather".to_string(),
+                input: serde_json::json!({"city": "Bonn"}),
+            },
+            attachments: Vec::new(),
+            content: String::new(),
+        },
+        ChatMessage {
+            role: ChatRole::ToolResult {
+                call_id: "c1".to_string(),
+                content: "sunny".to_string(),
+                is_error: false,
+            },
+            attachments: Vec::new(),
+            content: String::new(),
+        },
+        ChatMessage {
+            role: ChatRole::User,
+            attachments: Vec::new(),
+            content: "and in Köln?".to_string(),
+        },
+    ];
+
+    let messages = build_messages_body(&request)["messages"].clone();
+
+    assert_eq!(messages.as_array().expect("array").len(), 4);
+    assert_eq!(messages[2]["role"], "user");
+    assert_eq!(messages[2]["content"][0]["type"], "tool_result");
+    assert_eq!(
+        messages[3],
+        serde_json::json!({"role": "user", "content": "and in Köln?"}),
+        "the injected message is its own user turn after the tool results; the API joins consecutive user turns"
+    );
+}

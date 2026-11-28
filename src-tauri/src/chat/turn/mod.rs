@@ -15,6 +15,7 @@
 //! - [`step`] — one LLM request/response and its bounded retry
 //! - [`tool_round`] — plan, execute, persist one round of tool calls
 //! - [`persist`] — row writes, the shared event helpers, the logical clock
+//! - [`inject`] — the messages a person sent into the running turn ([`inbox`], spec 072 US9)
 
 pub mod arg_forms;
 mod call_source;
@@ -27,6 +28,8 @@ mod ghost;
 mod ghost_tests;
 pub mod guard;
 pub(crate) mod images;
+pub mod inbox;
+mod inject;
 mod persist;
 mod plan_calls;
 pub mod round_limit;
@@ -176,6 +179,8 @@ impl TurnRunner<'_> {
     /// [`Self::finish_turn`] where a step that ran to its end counts as `completed` — the round cap
     /// ends its last step as `ToolLimitReached`.
     async fn finish_turn_as(&mut self, step: StepResult, completed: FinishReason) {
+        // The turn takes no message from here on (spec 072 FR-097, FR-103).
+        self.close_inbox();
         let finish_reason = if step.error_reason.is_some() {
             FinishReason::Error
         } else if step.saw_done {

@@ -196,10 +196,25 @@ fn result_len(role: &ChatRole) -> usize {
     }
 }
 
-/// Where the results of the round the model has not seen yet begin: they are the last messages.
+/// Where the results of the round the model has not seen yet begin: they are the last messages. User
+/// messages directly after those results belong to the open round: a message injected into the
+/// running turn (spec 072 FR-100) and the instruction of the wrap-up step are sent after them, and
+/// the model has not seen those results either.
 fn latest_from(request: &ChatRequest) -> usize {
-    request
-        .messages
+    let messages = &request.messages;
+    let user_run = messages
+        .iter()
+        .rev()
+        .take_while(|message| matches!(message.role, ChatRole::User))
+        .count();
+    let run_start = messages.len() - user_run;
+    let end =
+        if run_start > 0 && matches!(messages[run_start - 1].role, ChatRole::ToolResult { .. }) {
+            run_start
+        } else {
+            messages.len()
+        };
+    messages[..end]
         .iter()
         .rposition(|message| !matches!(message.role, ChatRole::ToolResult { .. }))
         .map_or(0, |at| at + 1)

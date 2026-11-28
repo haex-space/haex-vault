@@ -313,3 +313,39 @@ fn token_limit_field_is_selected_by_endpoint() {
         TokenLimitField::MaxTokens
     );
 }
+
+// Spec 072 T165: a user message directly after the results of a tool round (a message injected into
+// the running turn, and the instruction of the wrap-up step) is a plain `user` message after the `tool`
+// messages, which the chat-completions format takes.
+#[test]
+fn a_user_message_after_tool_results_follows_the_tool_messages() {
+    let history = vec![
+        message(ChatRole::User, "weather?"),
+        message(
+            ChatRole::ToolCall {
+                id: "c1".to_string(),
+                name: "weather".to_string(),
+                input: json!({"city": "Bonn"}),
+            },
+            "",
+        ),
+        message(
+            ChatRole::ToolResult {
+                call_id: "c1".to_string(),
+                content: "sunny".to_string(),
+                is_error: false,
+            },
+            "",
+        ),
+        message(ChatRole::User, "and in Köln?"),
+    ];
+    let messages = build_chat_body(&request(history))["messages"].clone();
+
+    assert_eq!(messages.as_array().expect("array").len(), 4);
+    assert_eq!(messages[2]["role"], "tool");
+    assert_eq!(
+        messages[3],
+        json!({"role": "user", "content": "and in Köln?"}),
+        "the injected message is the last message, a plain user turn"
+    );
+}

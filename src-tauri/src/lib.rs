@@ -79,6 +79,7 @@ use chat::commands::{
     respond_tool_permission, send_message,
 };
 use chat::default_model::{model_load_status, resolve_default_model, use_session_model};
+use chat::inject_commands::{chat_inject_message, chat_withdraw_injection};
 use chat::model_loading::{active_model_info, load_model, select_model};
 use chat::peer::commands::conversations::{
     chat_conversation_delete, chat_conversation_mute, chat_conversation_open_direct,
@@ -928,6 +929,8 @@ pub fn run() {
             chat::pasted_attachments::stage_pasted_attachment,
             abort_current_generation,
             abort_turn_by_id,
+            chat_inject_message,
+            chat_withdraw_injection,
             respond_tool_permission,
             set_agent_actions,
             respond_action_call,

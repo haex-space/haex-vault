@@ -188,6 +188,14 @@ pub trait ProviderAdapter: Send + Sync {
     fn placement_info(&self) -> Option<PlacementInfo> {
         None
     }
+    /// Whether the host has a step of its own to put a message into while a turn runs (spec 072 FR-102):
+    /// the turn loop asks the model again after every tool round, so a message the person sent can join
+    /// it there. `false` for an adapter whose turn is a loop of its own, and for one whose request
+    /// cannot take a user message directly after tool results (checked per adapter, spec 072 T165);
+    /// such a message waits and goes out as the next turn.
+    fn injectable(&self) -> bool {
+        true
+    }
     /// The CLI delegate behind this adapter, so the chat can tell which one runs (spec 021 US6).
     fn delegate_vendor(&self) -> Option<cli_delegate::DelegateVendor> {
         None

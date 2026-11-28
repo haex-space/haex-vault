@@ -147,3 +147,22 @@ fn the_span_is_what_lies_between_the_earlier_summary_and_the_tail() {
     assert_eq!(span(&rows, None, 3), vec![0, 1]);
     assert!(span(&rows, Some(applied.covers), 3).is_empty());
 }
+
+/// A user row directly after a tool result was injected into a running turn (spec 072 FR-100): the
+/// round before it is still open, so it never starts the verbatim tail.
+#[test]
+fn an_injected_user_row_after_a_tool_result_does_not_start_the_tail() {
+    let rows = vec![
+        user("first task", 1),
+        assistant("first answer", 2),
+        user("second task", 3),
+        row(MessageRole::ToolCall, "", 4),
+        row(MessageRole::ToolResult, "a page", 5),
+        user("injected while it worked", 6),
+        assistant("second answer", 7),
+    ];
+
+    // The tail starts at the turn the injection belongs to, so its tool round stays word for word.
+    assert_eq!(tail_start(&rows, 1_000_000, None), Some(0));
+    assert_eq!(tail_start(&rows, 30, None), Some(2));
+}

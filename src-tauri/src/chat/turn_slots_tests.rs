@@ -187,3 +187,131 @@ fn clearing_forgets_every_slot_and_a_late_guard_drop_is_harmless() {
     drop(guard);
     assert!(!slots.any_running());
 }
+
+// Spec 072 US9 (T155): the inbox of a running turn is found by its conversation.
+
+mod inbox {
+    use std::sync::Arc;
+
+    use tokio_util::sync::CancellationToken;
+    use uuid::Uuid;
+
+    use super::slots;
+    use crate::chat::turn::inbox::{Entry, ReadAttachments};
+    use crate::chat::turn_slots::Injection;
+
+    fn entry(text: &str) -> Entry {
+        Entry {
+            key: Uuid::new_v4(),
+            text: text.to_owned(),
+            attachments: Vec::new(),
+            reader: Arc::new(|_| ReadAttachments::default()),
+        }
+    }
+
+    #[test]
+    fn an_entry_reaches_the_turn_of_its_own_conversation_only() {
+        let slots = slots();
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        let (thread_a, thread_b) = (Uuid::new_v4(), Uuid::new_v4());
+        let _first = slots
+            .begin(a, Some(thread_a), CancellationToken::new())
+            .unwrap();
+        let _second = slots
+            .begin(b, Some(thread_b), CancellationToken::new())
+            .unwrap();
+
+        assert_eq!(slots.inject(thread_a, entry("for a")), Injection::TakenIn);
+
+        assert_eq!(slots.take_inbox(a).len(), 1);
+        assert!(
+            slots.take_inbox(b).is_empty(),
+            "the other turn has its own inbox"
+        );
+    }
+
+    #[test]
+    fn a_conversation_without_a_running_turn_takes_nothing() {
+        let slots = slots();
+        assert_eq!(
+            slots.inject(Uuid::new_v4(), entry("nobody")),
+            Injection::NoRunningTurn
+        );
+    }
+
+    #[test]
+    fn a_model_without_a_step_to_inject_into_takes_nothing() {
+        let slots = slots();
+        let (turn, thread) = (Uuid::new_v4(), Uuid::new_v4());
+        let _slot = slots
+            .begin(turn, Some(thread), CancellationToken::new())
+            .unwrap();
+        slots.set_injectable(turn, false);
+
+        assert_eq!(
+            slots.inject(thread, entry("delegate")),
+            Injection::NoRunningTurn
+        );
+        assert!(slots.take_inbox(turn).is_empty());
+    }
+
+    #[test]
+    fn a_closed_inbox_answers_no_running_turn_and_drops_what_it_held() {
+        let slots = slots();
+        let (turn, thread) = (Uuid::new_v4(), Uuid::new_v4());
+        let _slot = slots
+            .begin(turn, Some(thread), CancellationToken::new())
+            .unwrap();
+        assert_eq!(slots.inject(thread, entry("early")), Injection::TakenIn);
+
+        slots.close_inbox(turn);
+
+        assert_eq!(
+            slots.inject(thread, entry("late")),
+            Injection::NoRunningTurn
+        );
+        assert!(
+            slots.take_inbox(turn).is_empty(),
+            "the early one was not taken"
+        );
+    }
+
+    #[test]
+    fn an_entry_can_be_withdrawn_until_the_turn_takes_it() {
+        let slots = slots();
+        let (turn, thread) = (Uuid::new_v4(), Uuid::new_v4());
+        let _slot = slots
+            .begin(turn, Some(thread), CancellationToken::new())
+            .unwrap();
+        let (kept, withdrawn) = (entry("kept"), entry("withdrawn"));
+        let (kept_key, withdrawn_key) = (kept.key, withdrawn.key);
+        slots.inject(thread, kept);
+        slots.inject(thread, withdrawn);
+
+        assert!(slots.withdraw(withdrawn_key));
+        let taken = slots.take_inbox(turn);
+
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].key, kept_key);
+        assert!(
+            !slots.withdraw(kept_key),
+            "taken: it can no longer be withdrawn"
+        );
+    }
+
+    #[test]
+    fn an_ended_turn_takes_nothing_more() {
+        let slots = slots();
+        let (turn, thread) = (Uuid::new_v4(), Uuid::new_v4());
+        let guard = slots
+            .begin(turn, Some(thread), CancellationToken::new())
+            .unwrap();
+        drop(guard);
+
+        assert_eq!(
+            slots.inject(thread, entry("too late")),
+            Injection::NoRunningTurn
+        );
+        assert!(slots.take_inbox(turn).is_empty());
+    }
+}
