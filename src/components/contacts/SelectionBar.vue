@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * What can be done with the contacts selected in the list (spec 051 FR-018c, FR-018d): send them
- * to a phone of the vault with the sync on, or take them off a phone (which asks whether the
- * phone deletes them or keeps them unsynced).
+ * to a phone of the vault with the sync on, or take them off a phone (the sync ends, the phone
+ * keeps them; deleting is the contacts' own delete action).
  */
 import { toast } from 'vue-sonner'
 import type { ContactsPhoneSummary } from '@bindings/ContactsPhoneSummary'
@@ -18,9 +18,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { errString } = useErrorString()
 const store = useContactsStore()
-const { targetsSetAsync } = useContactTargets()
-
-const removing = ref<ContactsPhoneSummary | null>(null)
+const { targetsSetAsync, targetsRemoveAsync } = useContactTargets()
 
 function nameOf(phone: ContactsPhoneSummary): string {
   return phone.name ?? t('contacts.targets.unnamedPhone')
@@ -39,6 +37,17 @@ async function sendAsync(phone: ContactsPhoneSummary) {
         props.ids.length,
       ),
     )
+    emit('done')
+  } catch (cause) {
+    toast.error(errString(cause))
+  }
+}
+
+async function takeOffAsync(phone: ContactsPhoneSummary) {
+  try {
+    // action-exempt: see sendAsync.
+    await targetsRemoveAsync(props.ids, phone.device, 'keep')
+    await store.quietReloadAsync()
     emit('done')
   } catch (cause) {
     toast.error(errString(cause))
@@ -96,7 +105,7 @@ async function sendAsync(phone: ContactsPhoneSummary) {
           :key="phone.device"
           class="gap-2"
           :data-testid="`contacts-selection-take-off-${phone.device}`"
-          @select="removing = phone"
+          @select="takeOffAsync(phone)"
         >
           {{ nameOf(phone) }}
         </ShadcnDropdownMenuItem>
@@ -110,14 +119,5 @@ async function sendAsync(phone: ContactsPhoneSummary) {
     >
       {{ t('contacts.selection.done') }}
     </UiButton>
-    <ContactsTargetRemoveDialog
-      v-if="removing"
-      :open="removing !== null"
-      :ids="ids"
-      :device="removing.device"
-      :phone="nameOf(removing)"
-      @update:open="(value: boolean) => (removing = value ? removing : null)"
-      @done="emit('done')"
-    />
   </div>
 </template>

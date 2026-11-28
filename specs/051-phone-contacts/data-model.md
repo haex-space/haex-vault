@@ -114,8 +114,9 @@ Abgleichsziel (FR-018b bis FR-018d).
 | `account_type`      | TEXT    | leer = lokales Konto                  |
 | `account_name`      | TEXT    |                                       |
 
-Ein Kontakt hat höchstens ein Ziel je Telefon (abgeleitete ID). Entfernen einer Zeile + Antwort des
-Nutzers (FR-018d) steuert, ob das Telefon den Roh-Kontakt löscht: Bei „löschen“ bleiben die
+Ein Kontakt hat höchstens ein Ziel je Telefon (abgeleitete ID). Beim Entfernen einer Zeile steuert
+`onPhone` (FR-018d), ob das Telefon den Roh-Kontakt löscht. Die Oberfläche fragt nicht und sendet
+immer „behalten“; „löschen“ gibt es nur noch am Command (Tests). Bei „löschen“ bleiben die
 Zuordnungen des Telefons stehen, und das Telefon löscht beim nächsten Lauf die Roh-Kontakte, die es
 ohne Ziel zugeordnet findet (ohne Massenlösch-Sperre, der Nutzer hat genau diese gewählt). Bei
 „behalten“ gehen die Zuordnungen des Telefons in derselben Transaktion mit; der Roh-Kontakt bleibt

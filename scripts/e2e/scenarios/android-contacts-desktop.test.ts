@@ -104,18 +104,22 @@ scenario(
       )
       ctx.step('made and changed on the laptop, written on the phone')
 
-      // Carla's page is open: the target goes, with "delete on the phone".
+      // Carla's page is open: the target goes. That only ends the sync, there is no question and
+      // the phone keeps her (FR-018d).
       await reveal(laptop, `contacts-target-switch-${device}`)
       await laptop.click(`contacts-target-switch-${device}`)
-      await laptop.waitForDisplayed('contacts-target-remove-dialog')
-      await laptop.click('contacts-target-remove-delete')
       await ctx.waitFor(
-        'Carla to leave the phone',
-        () =>
-          !phone
-            .queryContacts()
-            .some((contact) => contact.name === 'Carla Diehl'),
-        { timeoutMs: 90_000, fixed: true },
+        'Carla to stop being a target of the phone',
+        async () =>
+          (await contactHeaders(laptop)).some(
+            (header) =>
+              header.name === 'Carla Diehl' && header.targets.length === 0,
+          ),
+        { timeoutMs: 30_000, fixed: true },
+      )
+      assert.ok(
+        phone.queryContacts().some((contact) => contact.name === 'Carla Diehl'),
+        'the phone keeps Carla when only the sync ends',
       )
       assert.ok(
         (await contactHeaders(laptop)).some(
@@ -123,7 +127,7 @@ scenario(
         ),
         'Carla stays in HaexVault',
       )
-      ctx.step('a target removed with "delete" leaves the phone only')
+      ctx.step('a target removed ends the sync, the phone keeps the contact')
 
       await onPhone.stop()
       unwrap(
@@ -147,6 +151,11 @@ scenario(
             .queryContacts()
             .some((contact) => contact.name === 'Ella Fuchs'),
         { timeoutMs: 120_000, fixed: true },
+      )
+      // The Ella wait above is a later phone sync: it must not have taken Carla off the phone.
+      assert.ok(
+        phone.queryContacts().some((contact) => contact.name === 'Carla Diehl'),
+        'the phone still keeps Carla after a later sync',
       )
       ctx.step('changes made while the phone was closed arrive when it opens')
     } finally {
