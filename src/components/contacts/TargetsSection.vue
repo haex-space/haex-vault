@@ -2,8 +2,8 @@
 /**
  * The phones a contact goes to (spec 051 FR-018b to FR-018d, FR-025): one row per phone of the
  * vault with the sync on (and per phone that is still a target), a switch for "goes to this
- * phone", the account and what did not reach it. Switching off asks whether the phone deletes the
- * contact or keeps it unsynced.
+ * phone", the account and what did not reach it. Switching off only ends the sync: the contact
+ * stays on the phone and is never deleted there (deleting is the contact's own delete action).
  */
 import { toast } from 'vue-sonner'
 import type { Contact } from '@bindings/Contact'
@@ -22,9 +22,8 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const store = useContactsStore()
 const nameAccount = useAccountLabel()
-const { targetsSetAsync } = useContactTargets()
+const { targetsSetAsync, targetsRemoveAsync } = useContactTargets()
 
-const removing = ref<string | null>(null)
 const busy = reactive(new Set<string>())
 
 /** Every phone the contact can go to: those with the sync on, and those that still are a target. */
@@ -57,17 +56,17 @@ function issueOf(device: string): string | null {
 }
 
 function toggle(device: string, on: boolean) {
-  if (on) void addAsync(device)
-  else removing.value = device
+  void setAsync(device, on)
 }
 
-async function addAsync(device: string) {
+async function setAsync(device: string, on: boolean) {
   if (busy.has(device)) return
   busy.add(device)
   try {
     // action-exempt: the contact actions join the catalog with spec 051 US6 (T083); until then the
     // choice of the window calls the command.
-    await targetsSetAsync([props.contact.id], device)
+    if (on) await targetsSetAsync([props.contact.id], device)
+    else await targetsRemoveAsync([props.contact.id], device, 'keep')
     await store.quietReloadAsync()
     emit('changed')
   } catch (cause) {
@@ -124,13 +123,4 @@ async function addAsync(device: string) {
       <Icon name="lucide:circle-alert" class="size-4 text-destructive" />
     </SettingsRow>
   </SettingsGroup>
-  <ContactsTargetRemoveDialog
-    v-if="removing"
-    :open="removing !== null"
-    :ids="[contact.id]"
-    :device="removing"
-    :phone="phoneName(removing)"
-    @update:open="(value: boolean) => (removing = value ? removing : null)"
-    @done="emit('changed')"
-  />
 </template>

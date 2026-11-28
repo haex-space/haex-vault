@@ -4528,10 +4528,6 @@
       "onlyHaex": "Nur in HaexVault: Der Kontakt kommt auf kein Telefon.",
       "unnamedPhone": "Telefon",
       "targetAccount": "Zielkonto des Telefons",
-      "removeTitle": "Nicht mehr mit {phone} abgleichen?",
-      "removeQuestion": "Soll {phone} den Kontakt löschen oder behalten? Behalten heißt: Er bleibt im Telefon, HaexVault gleicht ihn dort aber nicht mehr ab. | Soll {phone} die {count} Kontakte löschen oder behalten? Behalten heißt: Sie bleiben im Telefon, HaexVault gleicht sie dort aber nicht mehr ab.",
-      "keepOnPhone": "Im Telefon behalten",
-      "deleteOnPhone": "Im Telefon löschen",
       "send": "Aufs Telefon …",
       "takeOff": "Vom Telefon nehmen …",
       "sent": "Ein Kontakt kommt beim nächsten Abgleich auf {phone}. | {count} Kontakte kommen beim nächsten Abgleich auf {phone}.",
@@ -4636,7 +4632,7 @@
     },
     "message": {
       "action": "Nachricht senden",
-      "needsCard": "Um zu schreiben, muss der Kontakt erst seine Visitenkarte mit dir teilen."
+      "needsCard": "Für diesen Kontakt ist keine Vault-Adresse gespeichert. Ohne sie weiß HaexVault nicht, wohin die Nachricht gehen soll."
     },
     "block": {
       "action": "Sperren",

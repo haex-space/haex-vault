@@ -521,8 +521,10 @@ Empfänger beim Senden offline war.
   „Nur in HaexVault“. Abgleichsziele MÜSSEN sich später je Kontakt und für mehrere ausgewählte Kontakte
   oder eine Gruppe auf einmal ändern lassen. Wählbar sind alle Telefone der Vault, die den Abgleich
   eingeschaltet haben. Hat kein Telefon der Vault den Abgleich eingeschaltet, entfällt die Frage.
-- **FR-018d**: Entfernt der Nutzer ein Abgleichsziel, MUSS HaexVault fragen, ob der Kontakt in diesem
-  Telefon gelöscht oder dort nur nicht mehr abgeglichen werden soll.
+- **FR-018d**: Entfernt der Nutzer ein Abgleichsziel, endet nur der Abgleich: Der Kontakt bleibt im
+  Telefon und wird dort nicht mehr abgeglichen. HaexVault DARF dabei NICHT fragen, ob der Kontakt im
+  Telefon gelöscht werden soll; wer ihn löschen will, löscht den Kontakt selbst (Entscheidung des
+  Betreibers, 2026-11-28).
 - **FR-019**: Vor dem ersten Abgleich nach dem Einschalten MUSS HaexVault zusammenführen und eine Übersicht
   zeigen (neu ins Adressbuch, neu ins Telefon, zusammengeführt, unsicher) und erst nach Bestätigung
   schreiben. Automatisch zusammengeführt werden Kontakte mit gleichem Namen und mindestens einer

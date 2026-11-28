@@ -417,13 +417,6 @@ async function removePhotoAsync() {
         </button>
       </div>
 
-      <ContactsTargetsSection
-        v-if="!contact.isSelf"
-        :contact="contact"
-        :device-name="deviceName"
-        @changed="loadAsync"
-      />
-
       <ContactsFileSharesSection
         v-if="!contact.isSelf"
         :contact-id="contact.id"
@@ -436,6 +429,13 @@ async function removePhotoAsync() {
       >
         {{ origin }}
       </p>
+
+      <ContactsTargetsSection
+        v-if="!contact.isSelf"
+        :contact="contact"
+        :device-name="deviceName"
+        @changed="loadAsync"
+      />
 
       <ContactsShareDialog v-model:open="shareOpen" :contact-id="contact.id" />
 
