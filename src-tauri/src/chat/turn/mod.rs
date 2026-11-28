@@ -22,6 +22,8 @@ mod call_source;
 mod choices;
 pub mod fit;
 #[cfg(test)]
+mod fit_inject_tests;
+#[cfg(test)]
 mod fit_tests;
 mod ghost;
 #[cfg(test)]
