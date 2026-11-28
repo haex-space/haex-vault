@@ -75,7 +75,7 @@ pub struct LoadedModelInfo {
 
 /// What a load is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LoadMode {
+pub enum LoadMode {
     /// The model of the chat session: a provider's model, or the active local model, which the
     /// chat picks up when it is in memory and loads on first use when it is not. Another local
     /// model is refused: the settings activate it.

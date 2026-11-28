@@ -14,6 +14,7 @@ use std::time::Duration;
 use haex_crdt::Database;
 use haex_lib::adapters::types::ToolCall as LlmToolCall;
 use haex_lib::adapters::StreamChunk;
+use haex_lib::chat::model_loading::LoadMode;
 use haex_lib::chat::session::{ActiveSession, ChatState};
 use haex_lib::chat::tools::{ApprovalDecision, RiskClass};
 use haex_lib::storage::chat_messages::{self as msg_store, ChatMessage, FinishReason, MessageRole};
@@ -157,7 +158,7 @@ async fn a_cloud_pick_loads_beside_a_running_turn() {
     let request = next_request(&mut running).await;
 
     let load = chat_state
-        .acquire_for_load(CLOUD_B)
+        .acquire_for_load(CLOUD_B, LoadMode::Chat)
         .expect("a provider's model loads while another conversation answers");
     assert!(!load.is_exclusive(), "beside the turn, not alone");
     // The turn goes on: another turn can start, and the first one finishes with its own model.
@@ -196,7 +197,7 @@ async fn a_delegate_pick_loads_beside_a_running_turn() {
     let request = next_request(&mut running).await;
 
     let load = chat_state
-        .acquire_for_load(DELEGATE)
+        .acquire_for_load(DELEGATE, LoadMode::Chat)
         .expect("a delegate's model loads while another conversation answers");
     assert!(!load.is_exclusive());
     drop(load);
@@ -218,18 +219,22 @@ async fn an_engine_load_is_alone_and_refused_while_a_turn_runs() {
 
     // A local model that is not in memory has to be loaded: the engine is one for every turn.
     assert!(
-        chat_state.acquire_for_load("qwen3-4b").is_err(),
+        chat_state
+            .acquire_for_load("qwen3-4b", LoadMode::Chat)
+            .is_err(),
         "an engine load cannot start under a running turn"
     );
 
     respond(&chat_state, request, ApprovalDecision::Allow);
     running.join().await;
     let load = chat_state
-        .acquire_for_load("qwen3-4b")
+        .acquire_for_load("qwen3-4b", LoadMode::Chat)
         .expect("the engine loads when no turn runs");
     assert!(load.is_exclusive());
     // While it loads, no turn and no other load starts.
-    assert!(chat_state.acquire_for_load(CLOUD_B).is_err());
+    assert!(chat_state
+        .acquire_for_load(CLOUD_B, LoadMode::Chat)
+        .is_err());
     assert!(chat_state
         .begin_turn(
             Uuid::new_v4(),
@@ -257,7 +262,7 @@ async fn a_local_model_in_memory_is_taken_up_beside_a_running_turn() {
 
     // Going back to a conversation with the local model only swaps what the chat answers with.
     let load = chat_state
-        .acquire_for_load("qwen3-4b")
+        .acquire_for_load("qwen3-4b", LoadMode::Chat)
         .expect("the engine is in memory");
     assert!(!load.is_exclusive());
     drop(load);
@@ -270,7 +275,9 @@ async fn a_local_model_in_memory_is_taken_up_beside_a_running_turn() {
 async fn an_exclusive_operation_refuses_a_cloud_load() {
     let chat_state = ChatState::new();
     let _alone = chat_state.acquire_operation().unwrap();
-    assert!(chat_state.acquire_for_load(CLOUD_A).is_err());
+    assert!(chat_state
+        .acquire_for_load(CLOUD_A, LoadMode::Chat)
+        .is_err());
 }
 
 #[tokio::test]
@@ -298,7 +305,9 @@ async fn two_turns_on_two_cloud_models_run_at_once_and_keep_their_models() {
 
     // Mid-run the person picks a third cloud model in a conversation of its own: the open model of
     // the chat changes, the two turns keep theirs, their tools and their approvals.
-    let load = chat_state.acquire_for_load(CLOUD_C).unwrap();
+    let load = chat_state
+        .acquire_for_load(CLOUD_C, LoadMode::Chat)
+        .unwrap();
     *chat_state.session.lock().unwrap() = Some(session_of(
         CLOUD_C,
         ProviderKind::ApiKey,
