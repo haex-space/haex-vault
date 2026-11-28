@@ -483,7 +483,7 @@ persists the user row at the moment it takes them.
 turns at the same time; that is spec 068 R1 (`TurnSlots`, `operation` as RwLock, T009) with the window
 side in T015, and none of it exists yet (no `TurnSlot` in `src-tauri`, checked 2026-11-28). The queue
 therefore says only this: each conversation has its own queue and it drains when that conversation's
-own turn ends; the inbox is per running turn (a map keyed by thread id now, a `TurnSlot` field later),
+own turn ends; the inbox is per running turn (a map keyed by thread id now, a `TurnSlot` field later; built as a `TurnSlot` field, see the note in tasks.md),
 so nothing in PR Q has to change when slots arrive except where the inbox is stored. With today's
 single `operation` Mutex a send in another conversation while a turn runs elsewhere waits up to
 `SEND_WAIT_WHEN_BUSY` or fails, as it does now, and the window's global `busy` still blocks it; a

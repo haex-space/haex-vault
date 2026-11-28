@@ -452,6 +452,11 @@ conversation's `chat-turn-complete`. If T009 lands first, T159 puts the inbox in
 lands first, T009 moves the map into `TurnSlot` and T015 replaces the single `busy` and streaming refs
 the queue reads (T166, T168).
 
+As built (2026-11-28): PR Q is stacked on the branch of 068 PR B (#1196, #1197), which contains T009, so
+the inbox is a field of `TurnSlot` from the start and the map variant was never built. A stop reaches the
+turn through the slot, as the review fixes of #1196 changed it (a stop of a new conversation targets its
+turn through the send key); the inbox is left alone by it and closes with the turn.
+
 ### Tests for User Story 9
 
 - [x] T155 [P] [US9] Tests in `src-tauri/src/chat/turn/inbox_tests.rs` (open and close, order, a closed inbox answers _no running turn_, withdraw before and after taken, entry for another conversation, a model that cannot take injections answers _no running turn_, an injection with the key of a queued entry is stored once) and the integration test `src-tauri/tests/chat_tool_loop_inject.rs` with a scripted model: injection after round one is stored after the tool rows with the right parents and is in the request of the next step as a plain user message (SC-013, FR-099); attachments of an injected message are read like a typed send and an unreadable one is left out and named (FR-096); a turn ending without another step gives the entry back unstored (FR-097); a waiting approval is untouched (FR-101); the round-cap wrap-up takes none (FR-096); a replay of the key returns the original row and starts no turn (FR-098); a stop during an open round stores no round rows, takes no injection and gives the entries back unstored (FR-103); a stop right after an injection leaves the row in the history and reports it once; an entry taken in and a stop landing together is stored and reported exactly once or given back unstored, never both and never neither (FR-103); a history rebuilt for a later turn reads user rows between tool rows (FR-098)
