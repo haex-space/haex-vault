@@ -234,8 +234,9 @@ Telefon-Adressbuch prüfen.
    dem Gerät.
 3. **Given** ein Kontakt, der im Telefon in einem Firmenkonto liegt, **When** Mara ihn am Desktop
    ändert, **Then** schreibt HaexVault die Änderung in dieses Firmenkonto, nicht ins Zielkonto.
-4. **Given** ein Kontakt mit Abgleichsziel Telefon, **When** Mara das Ziel entfernt, **Then** fragt
-   HaexVault, ob der Kontakt im Telefon gelöscht oder dort nur nicht mehr abgeglichen werden soll.
+4. **Given** ein Kontakt mit Abgleichsziel Telefon, **When** Mara das Ziel entfernt, **Then** endet nur
+   der Abgleich: HaexVault fragt nicht, und der Kontakt bleibt im Telefon, wird dort aber nicht mehr
+   abgeglichen.
 5. **Given** 40 Kontakte ohne Abgleichsziel, **When** Mara sie in der Liste auswählt (oder eine Gruppe
    wählt) und ihnen ihr Telefon als Ziel gibt, **Then** schreibt HaexVault alle 40 beim nächsten Abgleich
    ins Telefon.

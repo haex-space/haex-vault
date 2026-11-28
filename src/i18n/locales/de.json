@@ -4632,7 +4632,7 @@
     },
     "message": {
       "action": "Nachricht senden",
-      "needsCard": "Für diesen Kontakt ist keine Vault-Adresse gespeichert. Ohne sie weiß HaexVault nicht, wohin die Nachricht gehen soll."
+      "needsCard": "Für diesen Kontakt ist keine bestätigte Vault-Adresse gespeichert. Ohne sie weiß HaexVault nicht, wohin die Nachricht gehen soll."
     },
     "block": {
       "action": "Sperren",
