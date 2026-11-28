@@ -324,11 +324,8 @@ export function useComposer(
 
   /**
    * Sends a queued message as an ordinary turn of its own conversation once that conversation's turn
-   * has ended (spec 072 FR-094, T168). In the open conversation it takes the normal send path. In
-   * another one (its turn ended while this one is open) the host resolves that conversation's own
-   * model, and the turn runs parked, so the open conversation's streaming refs stay untouched; a
-   * turn that already ended when the answer arrives is closed from its persisted row, as a replayed
-   * send is.
+   * has ended (spec 072 FR-094, T168). In another conversation than the open one the turn runs
+   * parked, with that conversation's own model, so the open one's streaming refs stay untouched.
    */
   async function sendQueued(entry: QueueEntry<ComposerAttachment>) {
     if (entry.threadId === activeThreadId.value) {
@@ -355,14 +352,16 @@ export function useComposer(
       ...reasoningByMessage.value,
       [result.assistantMessageId]: '',
     }
-    // What the turn sent before the host answered goes to its parked state; the placeholder below is
-    // made from that buffer.
+    // What the turn sent before the host answered goes to its parked state, the placeholder's text.
     replayPendingStream(result.assistantMessageId)
+    // Opened while the host answered: its turn is the open one's now, whatever the list request does.
+    if (activeThreadId.value === result.threadId) {
+      streams.restore(result.threadId)
+    }
     try {
       const persisted = await chat.listMessagesAsync(result.threadId)
       const row = persisted.find((m) => m.id === result.assistantMessageId)
-      // The host stores the assistant row when the turn ends: a turn still generating has none yet,
-      // and the tokens that arrive have nothing to land in without a placeholder, as in `send`.
+      // The host stores the assistant row at turn end: tokens need a placeholder to land in, as in `send`.
       messagesByThread.value[result.threadId] = row
         ? persisted
         : [
@@ -374,7 +373,9 @@ export function useComposer(
               role: 'assistant',
               content:
                 streams.parkedForMessage(result.assistantMessageId)?.buffer ??
-                '',
+                (streamingMessageId.value === result.assistantMessageId
+                  ? streamingBuffer.value
+                  : ''),
               modelId: null,
               finishReason: null,
             }),
@@ -386,8 +387,7 @@ export function useComposer(
           finishReason: row.finishReason,
         })
       } else if (activeThreadId.value === result.threadId) {
-        // The conversation was opened while the host answered: its turn is the open one's now.
-        streams.restore(result.threadId)
+        streams.restore(result.threadId) // opened while the list request ran
       }
     } catch (e: unknown) {
       chatTranscript.setThreadError(result.threadId, errString(e))

@@ -690,6 +690,25 @@ test("a queued turn of a conversation opened while the host answers shows as tha
   assert.equal(state.streams.isParked('a'), false)
 })
 
+test('a queued turn of a conversation opened while the host answers is restored even when the message list fails', async () => {
+  let failing = false
+  const { state, answer } = await queuedTurnOfClosedConversation({
+    listMessages: () => {
+      if (failing) throw new Error('list failed')
+      return []
+    },
+  })
+
+  await state.selectThread('a')
+  failing = true
+  answer()
+  await flush()
+
+  assert.equal(state.streamingMessageId.value, 'answer-a-2')
+  assert.equal(state.busy.value, true, 'the open conversation shows its turn')
+  assert.equal(state.streams.isParked('a'), false)
+})
+
 test('a queued turn that is still generating gets a placeholder its tokens land in', async () => {
   const { state, answer } = await queuedTurnOfClosedConversation({
     listMessages: () => [
