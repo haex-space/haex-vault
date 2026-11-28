@@ -25,6 +25,14 @@ import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
 
+/** What `toast.error(...)` was called with, in order, for the case that created the state. */
+const toastDouble = {
+  messages: [] as string[],
+  error(message: string) {
+    toastDouble.messages.push(message)
+  },
+}
+
 /** Same shape the page's own `useI18n()` gets — see the bare-globals list below. */
 const useI18nDouble = () => ({ t: (key: string) => key })
 
@@ -198,7 +206,7 @@ const RETURN_STATEMENT = `
       threads, messagesByThread, activeThreadId,
       input, busy, activeModel, modelLoadPending, draftTitle,
       editingThreadId, editTitleError, renameError, deleteCandidate, deleteError,
-      composerInputDisabled, sendDisabled, pendingPrompts, streamingMessageId,
+      sendDisabled, queue, handleMessageInjected: queue.onInjected, pendingPrompts, streamingMessageId,
       streamingThreadId, lastError,
       updatePermissionMode, permissionMode, permissionModeSaving, syncFromLocation,
       addAttachments, attachments, activePeerId };
@@ -316,6 +324,14 @@ export function createChatState(
       return { default: { sanitize: identity }, sanitize: identity }
     }
     if (specifier === 'marked') return nodeRequire('marked')
+    // The toasts of the page's composables, recorded so a case can read what the person was told.
+    if (specifier === 'vue-sonner') return { toast: toastDouble }
+    // The message queue's rules (spec 072 US9): pure, runs as it is.
+    if (specifier === '~/lib/chat/messageQueue')
+      return runComposable(
+        resolvePath(repoRoot, 'src/lib/chat/messageQueue.ts'),
+        req,
+      )
     if (specifier === '~/composables/useChat') return { useChat: () => chat }
     if (specifier === '~/composables/usePreferences') {
       // `usePreferences()` itself is overridden below to share the one
@@ -469,6 +485,7 @@ export function createChatState(
     'useModelsStore',
     'storeToRefs',
     'useAgentModelState',
+    'useMessageQueue',
     'useConversations',
     'useShareInboxStore',
     'navigateTo',
@@ -541,6 +558,7 @@ export function createChatState(
           return { ok: true, result: null }
         },
     }).useAgentModelState,
+    req('~/composables/useMessageQueue').useMessageQueue,
     // Spec 072: no contact conversations in these cases; the list stays empty.
     () => {
       const { ref } = nodeRequire('vue') as typeof import('vue')
@@ -579,8 +597,11 @@ export function createChatState(
     contextWindow: null,
   }
 
+  toastDouble.messages.length = 0
   return {
     ...state,
+    /** The messages `toast.error` showed since this state was created (spec 072 US9). */
+    toasts: toastDouble.messages,
     /** Announces a change of `tables` as the backend's `vault-data-changed` event does. */
     emitVaultChange: (tables: string[]) => vaultData.dispatch(tables),
     modelStore,

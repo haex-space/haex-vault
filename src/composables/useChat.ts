@@ -71,6 +71,9 @@ export interface LoadedModelInfo {
   contextWindow: number | null
   /** The local engine running the model (`llama.cpp`, spec 070); null for a remote one. */
   engine: string | null
+  /** Whether a message sent while a turn runs can be put into that turn (spec 072 FR-102); false
+   * for a delegate. Absent counts as true: the host decides again when the message is handed over. */
+  injectable?: boolean
 }
 
 export interface SendMessageArgs {
@@ -214,6 +217,24 @@ export interface TurnCompleteEvent {
   threadId: string
   assistantMessageId: string | null
   finishReason: 'complete' | 'cancelled' | 'error' | 'tool_limit_reached'
+}
+
+/** Fires when a message the person sent into the running turn was stored (spec 072 FR-096), after the
+ * row is written and before `chat-turn-complete`. */
+export interface MessageInjectedEvent {
+  threadId: string
+  userMessageId: string
+  /** The key the window queued the message with. */
+  idempotencyKey: string
+  /** Attachments that were left out (unreadable, or a kind the model does not take). */
+  excludedAttachments: string[]
+}
+
+/** What `chat_inject_message` answers (spec 072 FR-095). */
+export interface InjectMessageResult {
+  /** `takenIn`: the turn stores the message before its next model call, or gives it back by ending.
+   * `noRunningTurn`: no turn of that conversation takes it; the message stays a queue entry. */
+  outcome: 'takenIn' | 'noRunningTurn'
 }
 
 /** Fires on each automatic retry attempt (spec.md FR-012/FR-013) — transient,
@@ -365,6 +386,27 @@ export function useChat() {
       },
     )
     return { ...result, idempotencyKey }
+  }
+
+  /** Hands a message to the running turn of `threadId` (spec 072 FR-095). */
+  async function injectMessageAsync(args: {
+    threadId: string
+    text: string
+    attachments: AttachmentInput[]
+    idempotencyKey: string
+  }): Promise<InjectMessageResult> {
+    return await invoke<InjectMessageResult>('chat_inject_message', { args })
+  }
+
+  /** Takes back a message the running turn has not taken yet; `false` when it took it. */
+  async function withdrawInjectionAsync(
+    idempotencyKey: string,
+  ): Promise<boolean> {
+    const result = await invoke<{ withdrawn: boolean }>(
+      'chat_withdraw_injection',
+      { args: { idempotencyKey } },
+    )
+    return result.withdrawn
   }
 
   /**
@@ -538,6 +580,15 @@ export function useChat() {
     )
   }
 
+  /** Subscribes to `chat-message-injected` and returns the unlisten function (spec 072 FR-096). */
+  async function onMessageInjected(
+    handler: (e: MessageInjectedEvent) => void,
+  ): Promise<UnlistenFn> {
+    return await listen<MessageInjectedEvent>('chat-message-injected', (ev) =>
+      handler(ev.payload),
+    )
+  }
+
   /** Subscribes to `chat-agent-activity` and returns the unlisten function. */
   async function onAgentActivity(
     handler: (e: AgentActivityEvent) => void,
@@ -676,6 +727,8 @@ export function useChat() {
     renameThreadAsync,
     deleteThreadAsync,
     sendMessageAsync,
+    injectMessageAsync,
+    withdrawInjectionAsync,
     abortAsync,
     inspectAttachmentAsync,
     respondToolPermissionAsync,
@@ -695,6 +748,7 @@ export function useChat() {
     onAgentActivity,
     onRetry,
     onTurnComplete,
+    onMessageInjected,
     onToolPermissionRequest,
     onToolAvailability,
     onProfileRestricted,

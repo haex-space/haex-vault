@@ -2,6 +2,14 @@
 /*
  * Orchestration of the chat app (specs 015, 072): shared state, model store, permission mode,
  * listeners and the app contract (`useWmTab`); the parts live in composables and components.
+ *
+ * Maintainability exception (spaex 500-LoC rule): the file is the one place that builds the shared
+ * refs and hands them to the composables in dependency order, and `scripts/lib/chat-state-harness.ts`
+ * replays this very block, so it grew past 500 lines (spec 072 US9 added the message queue's wiring)
+ * without gaining a responsibility of its own. Concrete split plan, if it grows further: move the
+ * `onMounted` subscription list into `useChatSubscriptions` (it already registers the unlisteners) and
+ * the transcript-and-search state (`transcriptOpen` to `openTranscript`) into a `useVoiceTranscript`
+ * composable, each taking the refs it reads.
  */
 import {
   computed,
@@ -79,14 +87,12 @@ const {
   retryLoad,
   decideIntegrity,
   isDelegateModel,
-  composerInputDisabled,
   sendDisabled,
   displayedError,
   dismissError,
   showModelSelection,
 } = useAgentModelState({
   busy,
-  streamingMessageId,
   lastError,
 })
 
@@ -116,6 +122,25 @@ const streams = useChatStreams({
   turnSetupPending,
 })
 
+// Spec 072 US9: what is typed while the agent answers waits here, per conversation, and goes out when
+// that conversation's turn has ended (Enter) or is handed to the running turn (Ctrl+Enter).
+const queue = useMessageQueue({
+  chat,
+  t,
+  errString,
+  input,
+  attachments,
+  activeThreadId,
+  activeModel,
+  isDelegateModel,
+  modelLoadPending,
+  effortLevel,
+  busy,
+  streamingMessageId,
+  messagesByThread,
+  resetTextarea,
+})
+
 // chatTranscript/threadSidebar need each other's functions — resolved via a placeholder swapped for the real refreshThreads once threadSidebar exists.
 let refreshThreadsForTranscript = async () => {}
 const chatTranscript = useChatTranscript(
@@ -136,6 +161,7 @@ const chatTranscript = useChatTranscript(
   scrollToBottom,
   errString,
   streams,
+  queue.onTurnEnded,
 )
 const threadSidebar = useThreadSidebar(
   chat,
@@ -305,6 +331,7 @@ const {
   pendingPrompts,
   pendingPromptsByThread,
   streams,
+  queue,
 )
 
 // Spec 032 US4: the once-per-conversation notice about a model's tool use.
@@ -408,6 +435,7 @@ onMounted(async () => {
           chat.onToolCall(handleToolCall),
           chat.onToolResult(handleToolResult),
           chat.onRetry(handleRetry),
+          chat.onMessageInjected(queue.onInjected),
           chat.onAgentActivity(handleAgentActivity),
           chat.onTurnComplete((e) => {
             // A turn ending clears agent-activity state (FR-011, same signal that already clears
@@ -557,8 +585,7 @@ onBeforeUnmount(() => {
           ref="composer"
           v-model:input="input"
           v-model:voice-recording="voiceRecording"
-          :composer-input-disabled="composerInputDisabled"
-          :send-disabled="sendDisabled"
+          :send-disabled="sendDisabled && !queue.canQueue.value"
           :streaming-message-id="streamingMessageId"
           :turn-setup-pending="turnSetupPending"
           :busy="busy"
@@ -569,7 +596,12 @@ onBeforeUnmount(() => {
           :pending-prompts="pendingPrompts"
           :thread-id="activeThreadId"
           :permission-disabled="!deviceUuid || permissionModeSaving"
+          :queue-entries="queue.chips.value"
+          :injection-offered="queue.injectionOffered.value"
           @send="ui.send"
+          @send-now="queue.ctrlEnter(ui.send)"
+          @send-entry-now="queue.promote"
+          @withdraw-entry="queue.withdrawEntry"
           @abort="ui.abort"
           @add-attachments="addAttachments"
           @paste-files="addPasted"

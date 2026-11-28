@@ -57,6 +57,8 @@ export function useChatTranscript(
   scrollToBottom: (options?: { force?: boolean }) => Promise<void>,
   errString: (e: unknown) => string,
   streams: ReturnType<typeof useChatStreams>,
+  /** A conversation's turn ended, whichever way (spec 072 US9: its message queue goes on). */
+  onTurnEnded: (e: TurnCompleteEvent) => void = () => {},
 ) {
   const pendingStreamEvents = new Map<string, PendingStreamEvents>()
   const pendingToolEvents = new Map<
@@ -433,6 +435,8 @@ export function useChatTranscript(
         busy.value = false
       }
     }
+    // After `busy` is cleared: the first queued message of the conversation is sent as a new turn.
+    onTurnEnded(e)
   }
 
   /** Queues a prompt of `threadId`: shown at once for the active thread (each request once),

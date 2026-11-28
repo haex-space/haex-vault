@@ -10,6 +10,8 @@ import type { PendingPrompt } from '~/lib/chat/prompts'
 import type { useChatTranscript } from '~/composables/useChatTranscript'
 import type { useChatStreams } from '~/composables/useChatStreams'
 import type { ComposerAttachment } from '~/components/chat/ComposerAttachments.vue'
+import type { useMessageQueue } from '~/composables/useMessageQueue'
+import type { QueueEntry } from '~/lib/chat/messageQueue'
 
 /**
  * Composer send/cancel/new-conversation flow — extracted from
@@ -50,6 +52,7 @@ export function useComposer(
   pendingPrompts: Ref<PendingPrompt[]>,
   pendingPromptsByThread: Map<string, PendingPrompt[]>,
   streams: ReturnType<typeof useChatStreams>,
+  queue: ReturnType<typeof useMessageQueue>,
 ) {
   let sendGeneration = 0
   let sendInvocationStarted = false
@@ -92,28 +95,52 @@ export function useComposer(
     handleTurnComplete,
   } = chatTranscript
 
-  /** Sends the current input and seeds local message placeholders for streaming. */
-  async function send(retryPending = false) {
+  /**
+   * Sends the current input and seeds local message placeholders for streaming. While a turn runs in
+   * the open conversation, Enter queues the message instead (spec 072 FR-091). `entry` is a queued
+   * message whose conversation's turn has ended: it is sent as it is, and the field and its
+   * attachments stay as they are (T168).
+   */
+  async function send(
+    retryPending = false,
+    entry?: QueueEntry<ComposerAttachment>,
+  ) {
+    if (!retryPending && !entry && queue.canQueue.value) {
+      queue.enqueueInput()
+      return
+    }
     const retry = retryPending ? pendingSend.value : null
-    const content = retry?.content ?? input.value.trim()
-    if (!content || sendDisabled.value) return
+    const content = retry?.content ?? entry?.text ?? input.value.trim()
+    // A queued message is not held back by the state of the field: it was accepted when it was typed,
+    // and a send that cannot start fails into the retry path, never silently.
+    if (!content || (sendDisabled.value && !entry)) return
     const generation = ++sendGeneration
     sendInvocationStarted = false
-    if (!retry) input.value = ''
+    if (!retry && !entry) input.value = ''
     busy.value = true
     lastError.value = null
     const selectedThreadAtStart = activeThreadId.value
-    const request = retry ?? {
-      threadId: activeThreadId.value,
-      content,
-      idempotencyKey: crypto.randomUUID(),
-      reasoningOption: effortLevel.value,
-      attachments: attachments.value.map((a) => ({ path: a.path })),
-    }
+    const request =
+      retry ??
+      (entry
+        ? {
+            threadId: entry.threadId || null,
+            content,
+            idempotencyKey: entry.key,
+            reasoningOption: entry.effort,
+            attachments: entry.attachments.map((a) => ({ path: a.path })),
+          }
+        : {
+            threadId: activeThreadId.value,
+            content,
+            idempotencyKey: crypto.randomUUID(),
+            reasoningOption: effortLevel.value,
+            attachments: attachments.value.map((a) => ({ path: a.path })),
+          })
     activeSendIdempotencyKey = request.idempotencyKey ?? null
     if (request.threadId) chatTranscript.clearThreadError(request.threadId)
     pendingSend.value = null
-    if (!retry) attachments.value = []
+    if (!retry && !entry) attachments.value = []
     turnSetupPending.value = true
     try {
       // A thread selection starts this load in the background. Await it again here so a fast
@@ -124,6 +151,8 @@ export function useComposer(
       sendInvocationStarted = true
       const result = await chat.sendMessageAsync(request)
       activeSendIdempotencyKey = null
+      // Messages queued while the first turn of a new conversation was set up belong to it now.
+      queue.adoptNew(result.threadId)
       if (retry) {
         // A replay returns the original IDs without emitting another turn.
         // Recover a completed answer when the initial invoke response was lost.
@@ -296,6 +325,52 @@ export function useComposer(
       if (!sendInvocationStarted) activeSendIdempotencyKey = null
     }
   }
+
+  /**
+   * Sends a queued message as an ordinary turn of its own conversation once that conversation's turn
+   * has ended (spec 072 FR-094, T168). In the open conversation it takes the normal send path. In
+   * another one (its turn ended while this one is open) the host resolves that conversation's own
+   * model, and the turn runs parked, so the open conversation's streaming refs stay untouched; a
+   * turn that already ended when the answer arrives is closed from its persisted row, as a replayed
+   * send is.
+   */
+  async function sendQueued(entry: QueueEntry<ComposerAttachment>) {
+    if (entry.threadId === activeThreadId.value) {
+      await send(false, entry)
+      return
+    }
+    let result
+    try {
+      result = await chat.sendMessageAsync({
+        threadId: entry.threadId,
+        content: entry.text,
+        idempotencyKey: entry.key,
+        reasoningOption: entry.effort,
+        attachments: entry.attachments.map((a) => ({ path: a.path })),
+      })
+    } catch (e: unknown) {
+      // No retry button for a conversation that is not open: its text waits in the field of its own.
+      queue.giveBack(entry)
+      lastError.value = errString(e)
+      return
+    }
+    streams.registerParked(result.threadId, result.assistantMessageId)
+    try {
+      const persisted = await chat.listMessagesAsync(result.threadId)
+      messagesByThread.value[result.threadId] = persisted
+      const ended = persisted.find((m) => m.id === result.assistantMessageId)
+      if (ended?.finishReason) {
+        await handleTurnComplete({
+          threadId: result.threadId,
+          assistantMessageId: result.assistantMessageId,
+          finishReason: ended.finishReason,
+        })
+      }
+    } catch (e: unknown) {
+      lastError.value = errString(e)
+    }
+  }
+  queue.setSender(sendQueued)
 
   /**
    * Writes a dictated transcript into the composer (FR-004) and, when
