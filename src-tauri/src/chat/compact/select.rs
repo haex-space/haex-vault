@@ -67,11 +67,16 @@ fn tail_chars(row: &ChatMessage) -> usize {
     }
 }
 
-/// Whether the user row at `index` starts a turn. A user row directly after a tool result was injected
-/// into the running turn (spec 072 FR-100): the tool round before it is still open, so the tail never
-/// begins at it.
+/// Whether the user row at `index` starts a turn. A user row after a tool result was injected into the
+/// running turn (spec 072 FR-100), and so is every user row that follows it directly (several messages
+/// can join after one round): the tool round before them is still open, so the tail never begins at
+/// one of them.
 fn starts_turn(rows: &[ChatMessage], index: usize) -> bool {
-    index == 0 || rows[index - 1].role != MessageRole::ToolResult
+    let before = rows[..index]
+        .iter()
+        .rev()
+        .find(|row| row.role != MessageRole::User);
+    !matches!(before, Some(row) if row.role == MessageRole::ToolResult)
 }
 
 /// Where the verbatim tail of the conversation begins: the index of a user row. Everything before it may

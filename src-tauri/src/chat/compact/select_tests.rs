@@ -166,3 +166,39 @@ fn an_injected_user_row_after_a_tool_result_does_not_start_the_tail() {
     assert_eq!(tail_start(&rows, 1_000_000, None), Some(0));
     assert_eq!(tail_start(&rows, 30, None), Some(2));
 }
+
+/// Several messages can join after one round: every user row of that run belongs to the open turn, not
+/// only the first one (spec 072 FR-100).
+#[test]
+fn a_run_of_injected_user_rows_after_a_tool_result_never_starts_the_tail() {
+    let rows = vec![
+        user("first task", 1),
+        assistant("first answer", 2),
+        user("second task", 3),
+        row(MessageRole::ToolCall, "", 4),
+        row(MessageRole::ToolResult, "a page", 5),
+        user("injected one", 6),
+        user("injected two", 7),
+        assistant("second answer", 8),
+    ];
+
+    assert_eq!(tail_start(&rows, 1_000_000, None), Some(0));
+    assert_eq!(tail_start(&rows, 30, None), Some(2));
+}
+
+/// A user row after an assistant row starts a turn as before, also when a run of user rows follows a
+/// tool round that the assistant already closed.
+#[test]
+fn a_user_row_after_an_answer_still_starts_the_tail() {
+    let rows = vec![
+        user("first task", 1),
+        row(MessageRole::ToolCall, "", 2),
+        row(MessageRole::ToolResult, "a page", 3),
+        user("injected", 4),
+        assistant("first answer", 5),
+        user("second task", 6),
+        assistant("second answer", 7),
+    ];
+
+    assert_eq!(tail_start(&rows, 30, None), Some(5));
+}
