@@ -152,6 +152,11 @@ scenario(
             .some((contact) => contact.name === 'Ella Fuchs'),
         { timeoutMs: 120_000, fixed: true },
       )
+      // The Ella wait above is a later phone sync: it must not have taken Carla off the phone.
+      assert.ok(
+        phone.queryContacts().some((contact) => contact.name === 'Carla Diehl'),
+        'the phone still keeps Carla after a later sync',
+      )
       ctx.step('changes made while the phone was closed arrive when it opens')
     } finally {
       phone.removeTestContacts()
