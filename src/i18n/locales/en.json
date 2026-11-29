@@ -108,9 +108,9 @@
       "contact": {
         "title": "Who are you?",
         "description": "Your name goes on your contact card. When you share it, others see what you are called.",
-        "label": "Your name",
         "next": "Next",
-        "skip": "Later"
+        "skip": "Later",
+        "saveFailed": "The name could not be saved"
       },
       "device": {
         "title": "What is this device called?",

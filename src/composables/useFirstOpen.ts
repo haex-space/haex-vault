@@ -50,11 +50,21 @@ export function useFirstOpen() {
   const markContactAskedAsync = () =>
     prefs.setPrefAsync({ kind: 'vault' }, CONTACT_CARD_PREF, 'asked')
 
-  /** Writes the name on the own contact card; an empty name writes nothing. */
-  async function saveContactNameAsync(name: string): Promise<void> {
-    const trimmed = name.trim()
-    if (trimmed)
-      await contacts.updateAsync(SELF_CONTACT_ID, { displayName: trimmed })
+  /**
+   * Writes the name on the own contact card, as name parts: the display name of "Ich" stays
+   * unset (spec 060 FR-003). A card without a name writes nothing.
+   */
+  async function saveContactNameAsync(
+    givenName: string,
+    familyName: string,
+  ): Promise<void> {
+    const [given, family] = [givenName.trim(), familyName.trim()]
+    if (given || family) {
+      await contacts.updateAsync(SELF_CONTACT_ID, {
+        ...(given ? { givenName: given } : {}),
+        ...(family ? { familyName: family } : {}),
+      })
+    }
     await markContactAskedAsync()
     steps.value = steps.value.filter((step) => step !== 'contact')
   }

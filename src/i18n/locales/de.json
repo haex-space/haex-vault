@@ -108,9 +108,9 @@
       "contact": {
         "title": "Wer bist du?",
         "description": "Dein Name steht auf deiner Kontaktkarte. Teilst du sie, sehen die anderen, wie du heißt.",
-        "label": "Dein Name",
         "next": "Weiter",
-        "skip": "Später"
+        "skip": "Später",
+        "saveFailed": "Name konnte nicht gespeichert werden"
       },
       "device": {
         "title": "Wie heißt dieses Gerät?",

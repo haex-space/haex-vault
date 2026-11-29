@@ -56,8 +56,9 @@ own contact "Ich", so that others see it when the contact card is shared.
 
 1. **Given** a vault is new and has one device, **When** its workspace shows for the first time, **Then** the
    drawer first asks "Wer bist du?", then the device name.
-2. **Given** a name is entered, **When** the user continues, **Then** it is the name of the own contact and is
-   asked nowhere else.
+2. **Given** a first and a last name are entered (one of them is enough), **When** the user continues, **Then**
+   they are the name parts of the own contact and are asked nowhere else. The display name of "Ich" stays unset
+   (spec 060 FR-003), so the form writes name parts only.
 3. **Given** the user chooses "Später", **When** the vault is opened again or on another device, **Then** the
    contact card is not asked again; its name stays editable in the address book.
 4. **Given** a device joins a vault that has other devices, or the own contact has a name already, **When** it

@@ -12,7 +12,8 @@ const fieldLabels = useFieldLabels()
 const firstOpen = useFirstOpen()
 
 const step = computed(() => firstOpen.steps.value[0] ?? null)
-const contactName = ref('')
+const givenName = ref('')
+const familyName = ref('')
 const deviceName = ref('')
 const showRequired = ref(false)
 const submitting = ref(false)
@@ -29,14 +30,12 @@ onMounted(async () => {
   }
 })
 
-async function runAsync(action: () => Promise<void>) {
+async function runAsync(action: () => Promise<void>, failed: string) {
   submitting.value = true
   try {
     await action()
   } catch (e) {
-    toast.error(`${t('errors.deviceInfoFailed')}: ${errString(e)}`, {
-      id: 'first-open-save',
-    })
+    toast.error(`${failed}: ${errString(e)}`, { id: 'first-open-save' })
   } finally {
     submitting.value = false
   }
@@ -44,10 +43,16 @@ async function runAsync(action: () => Promise<void>) {
 
 // action-exempt: the first open runs once, before anything of the app catalog is in use.
 const saveContactAsync = () =>
-  runAsync(() => firstOpen.saveContactNameAsync(contactName.value))
+  runAsync(
+    () => firstOpen.saveContactNameAsync(givenName.value, familyName.value),
+    t('onboarding.firstOpen.contact.saveFailed'),
+  )
 // action-exempt: see above.
 const skipContactAsync = () =>
-  runAsync(() => firstOpen.saveContactNameAsync(''))
+  runAsync(
+    () => firstOpen.saveContactNameAsync('', ''),
+    t('onboarding.firstOpen.contact.saveFailed'),
+  )
 
 async function saveDeviceAsync() {
   if (!deviceName.value.trim()) {
@@ -55,7 +60,10 @@ async function saveDeviceAsync() {
     return
   }
   // action-exempt: see above.
-  await runAsync(() => firstOpen.saveDeviceNameAsync(deviceName.value))
+  await runAsync(
+    () => firstOpen.saveDeviceNameAsync(deviceName.value),
+    t('errors.aliasSaveFailed'),
+  )
 }
 </script>
 
@@ -77,11 +85,17 @@ async function saveDeviceAsync() {
           {{ t('onboarding.firstOpen.contact.description') }}
         </p>
         <UiInput
-          v-model="contactName"
-          :label="t('onboarding.firstOpen.contact.label')"
+          v-model="givenName"
+          :label="t('contacts.fields.givenName')"
           :labels="fieldLabels.input.value"
-          data-testid="first-open-contact-name"
+          data-testid="first-open-contact-given-name"
           autofocus
+        />
+        <UiInput
+          v-model="familyName"
+          :label="t('contacts.fields.familyName')"
+          :labels="fieldLabels.input.value"
+          data-testid="first-open-contact-family-name"
         />
       </form>
       <form
@@ -113,7 +127,7 @@ async function saveDeviceAsync() {
         <UiButton
           form="first-open-contact-form"
           type="submit"
-          :disabled="!contactName.trim()"
+          :disabled="!givenName.trim() && !familyName.trim()"
           :loading="submitting"
           class="w-full"
           data-testid="first-open-contact-next"
