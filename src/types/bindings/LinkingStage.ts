@@ -3,4 +3,4 @@
 /**
  * Where a link stands on the main device.
  */
-export type LinkingStage = "code_shown" | "awaiting_confirmation";
+export type LinkingStage = "code_shown" | "awaiting_confirmation" | "transferring";

@@ -13,6 +13,8 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { toast } from 'vue-sonner'
 import type { LinkCodeInfo } from '@bindings/LinkCodeInfo'
 import type { LinkingStatus } from '@bindings/LinkingStatus'
+import type { LinkProgress } from '@bindings/LinkProgress'
+import { linkPercent } from '~/lib/sync/linkProgress'
 
 type Phase =
   | 'idle'
@@ -39,6 +41,9 @@ const code = ref<LinkCodeInfo | null>(null)
 const newDeviceName = ref('')
 const asMain = ref(false)
 const busy = ref(false)
+/** How far the vault has gone over; `null` until the backend knows how much there is. */
+const progress = ref<LinkProgress | null>(null)
+const percent = computed(() => linkPercent(progress.value))
 const now = ref(Date.now())
 let devicesChanged = false
 
@@ -84,6 +89,11 @@ function onStatus(status: LinkingStatus | null) {
     newDeviceName.value = status.newDeviceName ?? ''
     asMain.value = false
     phase.value = 'confirm'
+    return
+  }
+  if (status?.stage === 'transferring') {
+    // Our own answer already moved the view to `sending`; this keeps the bar current.
+    if (phase.value === 'sending') progress.value = status.progress ?? null
     return
   }
   if (status?.stage === 'code_shown') return
@@ -132,6 +142,7 @@ async function onCancel() {
 async function onConfirm() {
   busy.value = true
   devicesChanged = false
+  progress.value = null
   phase.value = 'sending'
   try {
     await confirmAsync(asMain.value)
@@ -297,9 +308,21 @@ function onAgain() {
       :data-phase="phase"
     >
       <template v-if="phase === 'sending'">
-        <Icon name="lucide:loader-circle" class="size-8 animate-spin" />
         <p class="font-medium">
           {{ t('settings.link.sending', { name: newDeviceName }) }}
+        </p>
+        <UiProgress
+          class="w-full max-w-md"
+          :value="percent"
+          :label="t('settings.link.sending', { name: newDeviceName })"
+          data-testid="link-progress-bar"
+        />
+        <p
+          v-if="percent !== null"
+          class="text-sm text-muted-foreground"
+          data-testid="link-progress-percent"
+        >
+          {{ t('settings.link.percent', { percent }) }}
         </p>
       </template>
       <UiButton

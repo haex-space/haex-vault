@@ -69,18 +69,27 @@ interface SyncStatus {
   thisDevice: 'main' | 'linked' | 'awaiting_admission' | 'removed'
   openAdmissions: { devicePubkey: string; name: string; requestedAt: number }[]
   linking: null | {
-    stage: 'code_shown' | 'awaiting_confirmation'
+    stage: 'code_shown' | 'awaiting_confirmation' | 'transferring'
     newDeviceName?: string
+    // Nur in `transferring`, sobald das Hauptgerät die Gesamtmenge kennt (FR-025a).
+    progress?: LinkProgress
   }
   // Diese Vault-Datei ist die Kopie eines Hauptgeräts und dieses Gerät hat sich als Hauptgerät
   // eingetragen; die Nutzerin hat den Hinweis (FR-044) noch nicht gelesen.
   copyEnrolledAsMain: boolean
 }
 
+// Wie weit der Stand der Vault übertragen ist: `done` von `total`, in `wire_size` der Änderungen,
+// auf beiden Seiten gleich gezählt (FR-025a).
+interface LinkProgress {
+  done: number
+  total: number
+}
+
 type LinkJoinState =
   | { state: 'searching' }
   | { state: 'waiting_for_confirmation' }
-  | { state: 'transferring'; progress: number }
+  | { state: 'transferring'; progress: LinkProgress }
   | { state: 'done'; vaultName: string }
   | {
       state: 'failed'

@@ -51,6 +51,14 @@ pub struct Page {
     pub served: Vector,
 }
 
+impl Page {
+    /// What the changes of this page add up to in [`Change::wire_size`]; the sender's total and the
+    /// receiver's count of a link transfer are sums of this.
+    pub fn size(&self) -> u64 {
+        self.changes.iter().map(|c| c.wire_size() as u64).sum()
+    }
+}
+
 /// Why a change cannot be decoded back into a `ColumnChange`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ChangeError {

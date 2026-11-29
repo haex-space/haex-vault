@@ -13,6 +13,30 @@ pub enum LinkingStage {
     CodeShown,
     /// A new device proved the code and waits for the user's answer.
     AwaitingConfirmation,
+    /// The user said yes and the vault goes over to the new device.
+    Transferring,
+}
+
+/// How far the snapshot of a link has come: `done` of `total`, in the size the pages are filled by
+/// (`Change::wire_size`), so both devices count the same way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct LinkProgress {
+    #[ts(type = "number")]
+    pub done: u64,
+    #[ts(type = "number")]
+    pub total: u64,
+}
+
+impl LinkProgress {
+    /// Whole percent, `100` for an empty snapshot; never more than `100`.
+    pub fn percent(self) -> u8 {
+        if self.total == 0 {
+            return 100;
+        }
+        let percent = u128::from(self.done.min(self.total)) * 100 / u128::from(self.total);
+        percent as u8
+    }
 }
 
 /// The link in progress on a main device, `null` when there is none.
@@ -23,6 +47,9 @@ pub struct LinkingStatus {
     pub stage: LinkingStage,
     #[ts(optional)]
     pub new_device_name: Option<String>,
+    /// While the vault goes over; `None` until the host knows how much there is.
+    #[ts(optional)]
+    pub progress: Option<LinkProgress>,
 }
 
 /// The code a main device shows.
@@ -67,9 +94,9 @@ pub enum LinkFailure {
 pub enum LinkJoinState {
     Searching,
     WaitingForConfirmation,
-    /// Pages of the snapshot applied so far.
+    /// The snapshot arrives, `progress` of the way.
     Transferring {
-        progress: u32,
+        progress: LinkProgress,
     },
     #[serde(rename_all = "camelCase")]
     Done {
@@ -79,3 +106,7 @@ pub enum LinkJoinState {
         reason: LinkFailure,
     },
 }
+
+#[cfg(test)]
+#[path = "status_tests.rs"]
+mod tests;

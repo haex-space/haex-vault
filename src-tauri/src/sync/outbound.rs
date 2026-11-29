@@ -139,6 +139,16 @@ impl Outbox {
         }
     }
 
+    /// What the pages still to come add up to, in the size [`Change::wire_size`] counts (the size
+    /// pages are filled by); a receiver summing the same over the pages it gets reaches this total.
+    pub fn remaining_size(&self) -> u64 {
+        self.groups
+            .iter()
+            .flatten()
+            .map(|change| change.wire_size() as u64)
+            .sum()
+    }
+
     /// Whether the pull has changes at all.
     pub fn is_empty(&self) -> bool {
         self.groups.is_empty()

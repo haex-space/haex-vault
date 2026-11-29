@@ -150,3 +150,44 @@ fn the_scan_starts_at_the_smallest_cursor_unless_an_origin_is_missing() {
     let partial = Vector::from([(a, hlc(20, a))]);
     assert_eq!(scan_cursor(&partial, &served), None);
 }
+
+#[test]
+fn the_remaining_size_is_what_the_pages_add_up_to() {
+    let a = Uuid::new_v4();
+    let changes: Vec<ColumnChange> = (1..=7).map(|t| cell(t, a, "title", "some text")).collect();
+    let one = Change::from_column(&changes[0]).wire_size();
+
+    // A budget of two changes per page makes several pages with a shorter last one.
+    let outbox = Outbox::new(changes, Vector::new(), one * 2);
+    let total = outbox.remaining_size();
+    let pages = drain(outbox);
+
+    assert!(pages.len() > 1, "more than one page");
+    assert_eq!(total, (one * 7) as u64);
+    assert_eq!(pages.iter().map(Page::size).sum::<u64>(), total);
+}
+
+#[test]
+fn a_cell_split_over_pages_adds_up_to_the_same_total_on_both_ends() {
+    let a = Uuid::new_v4();
+    let big = "x".repeat(10_000);
+    let changes = vec![cell(1, a, "title", &big), cell(2, a, "title", "small")];
+
+    let outbox = Outbox::new(changes, Vector::new(), 3_000);
+    let total = outbox.remaining_size();
+    let pages = drain(outbox);
+
+    assert!(pages.len() > 2, "the big value fills several pages");
+    assert_eq!(
+        pages.iter().map(Page::size).sum::<u64>(),
+        total,
+        "the sender's total is what the receiver counts"
+    );
+}
+
+#[test]
+fn nothing_to_send_is_a_total_of_zero() {
+    let outbox = Outbox::new(Vec::new(), Vector::new(), PAGE_BUDGET);
+    assert_eq!(outbox.remaining_size(), 0);
+    assert!(drain(outbox).iter().all(|p| p.size() == 0));
+}

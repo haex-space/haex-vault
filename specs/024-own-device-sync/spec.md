@@ -563,6 +563,11 @@ verknüpfen.
 7. **Given** die Nutzerin lehnt auf dem Hauptgerät ab oder bricht ab, **When**
    das passiert, **Then** erhält die neue Installation nichts, die Geräteliste
    bleibt unverändert, und der Code ist verbraucht.
+8. **Given** die Nutzerin hat auf dem Hauptgerät bestätigt, **When** die Vault
+   übertragen wird, **Then** zeigen das Hauptgerät und die neue Installation
+   einen Fortschrittsbalken mit der Prozentzahl, der bis zum Ende der
+   Übertragung nicht zurückgeht; solange noch nicht feststeht, wie viel
+   übertragen wird, läuft er unbestimmt, ohne Prozentzahl (FR-025a).
 
 ---
 
@@ -1127,6 +1132,17 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   Übertragung abgeschlossen ist. Bricht das Verknüpfen vorher ab, MUSS die neue
   Installation alles verwerfen, was sie bis dahin erhalten hat, und die
   Geräteliste bleibt unverändert.
+- **FR-025a** (Ergänzung 2026-11-29): Ab der Bestätigung der Nutzerin MUSS das
+  Verknüpfen auf dem Hauptgerät und auf der neuen Installation einen
+  Fortschritt zeigen: einen Balken mit Prozentzahl, bis zur Übertragung des
+  gesamten Stands. Das Hauptgerät MUSS dafür der neuen Installation vor der
+  ersten Seite sagen, wie viel übertragen wird (Nachricht `Plan`, Summe der
+  `wire_size` der Änderungen aller folgenden Seiten); beide Seiten zählen je
+  Seite dieselbe Größe gegen diese Summe. Bis das Hauptgerät die Summe kennt,
+  zeigt der Balken keinen Wert (unbestimmt). Der Fortschritt DARF nicht
+  zurückgehen und ist bei einem leeren Stand sofort vollständig. Er ist
+  Anzeige und beeinflusst weder Beweise noch die Reihenfolge der
+  Übertragung (FR-024, FR-025).
 
 **Gerät entfernen (P2)**
 

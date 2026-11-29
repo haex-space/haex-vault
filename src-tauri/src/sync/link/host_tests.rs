@@ -78,6 +78,10 @@ pub(super) struct Run {
     pub(super) host: Result<Outcome, LinkError>,
     pub(super) join: Result<join::Joined, LinkError>,
     pub(super) shown: Option<String>,
+    /// What the host said about the transfer, in order.
+    pub(super) host_progress: Vec<LinkProgress>,
+    /// What the new device saw of the transfer, in order.
+    pub(super) join_progress: Vec<LinkProgress>,
 }
 
 /// Runs both sides against each other with the given code and decision.
@@ -93,6 +97,8 @@ pub(super) async fn link(
     let (host_recv, host_send) = split(host_side);
     let (mut join_recv, mut join_send) = split(join_side);
     let shown = std::sync::Mutex::new(None);
+    let host_progress = std::sync::Mutex::new(Vec::new());
+    let join_progress = std::sync::Mutex::new(Vec::new());
     let host = Host {
         replica: &main.device.replica,
         keys: &main.keys,
@@ -121,6 +127,7 @@ pub(super) async fn link(
             &host,
             |new| *shown.lock().expect("lock") = Some(new.name),
             async move { decision },
+            |progress| host_progress.lock().expect("lock").push(progress),
         )
         .await
     };
@@ -131,13 +138,19 @@ pub(super) async fn link(
             &mut join_recv,
             main.keys.endpoint_id,
             &joining,
-            |_| {},
+            |stage| {
+                if let join::Stage::Transferring { progress } = stage {
+                    join_progress.lock().expect("lock").push(progress);
+                }
+            },
         ),
     );
     Run {
         host: host_result,
         join: join_result,
         shown: shown.into_inner().expect("lock"),
+        host_progress: host_progress.into_inner().expect("lock"),
+        join_progress: join_progress.into_inner().expect("lock"),
     }
 }
 
@@ -192,6 +205,47 @@ async fn a_new_device_links_as_a_linked_device_without_the_vault_secret() {
     assert!(
         key.is_some(),
         "the content key was wrapped for the new device"
+    );
+}
+
+#[tokio::test]
+async fn both_sides_count_the_transfer_the_same_way() {
+    let main = Member::genesis();
+    for id in ["t1", "t2", "t3"] {
+        write_thread(&main.device, id);
+    }
+    let joiner = newcomer();
+    let code = LinkCode::generate();
+
+    let outcome = link(
+        &main,
+        &joiner,
+        &code,
+        &code,
+        Decision::Accept { as_main: false },
+        local_schema(),
+    )
+    .await;
+    outcome.host.expect("linked");
+
+    let first = outcome
+        .host_progress
+        .first()
+        .expect("the host reports the plan");
+    assert_eq!(first.done, 0, "the transfer starts at nothing");
+    assert!(first.total > 0, "there is something to transfer");
+    let last = outcome.host_progress.last().expect("the host reports");
+    assert_eq!(last.done, last.total, "the host reaches the total");
+    assert!(
+        outcome
+            .host_progress
+            .windows(2)
+            .all(|w| w[0].done <= w[1].done),
+        "the transfer never goes back"
+    );
+    assert_eq!(
+        outcome.join_progress, outcome.host_progress,
+        "the new device sees what the host reports"
     );
 }
 
