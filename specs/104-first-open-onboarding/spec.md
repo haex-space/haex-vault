@@ -1,0 +1,86 @@
+# Feature Specification: First-open questions (device name, contact card)
+
+**Feature Branch**: `feat/104-first-open-onboarding`
+
+**Created**: 2026-11-29
+
+**Status**: Draft
+
+**Input**: User description (operator, 2026-11-29): "ich brauche noch einen onboarding prozess für nutzer. 1. wenn die
+vault das erste mal auf einem neuen gerät geöffnet wurde, soll ein dialog/drawer hochkommen, der den nutzer nach einem
+namen für dieses gerät fragt. das soll IMMER passieren, sobald wir auf einem neuen gerät sind. 2. wenn die vault das
+aller erste mal überhaupt geöffnet wird, sollte außerdem die Kontakt Karte für den Nutzer abgefragt werden, damit
+beim teilen des Kontaktes die anderen nutzer wissen, wie er heißt." and "bitte baue den kaputten wizard aus".
+
+## Clarifications
+
+### Session 2026-11-29 (operator)
+
+- Q: Why is the wizard of spec 002 removed? → A: It never ran. It started only while `known_devices.alias` was
+  empty, but the bootstrap wrote the placeholder "HaexVault" into it on the first open, so the route guard never
+  saw an empty alias. The operator said to remove it ("ausbauen"), not to repair it.
+- Q: Form? → A: A drawer over the workspace (the form of the create and link sheets), not a page of its own.
+- Q: May the contact card be skipped? → A: Yes, with "Später"; it is asked once per vault, never again after an
+  answer or a skip. The device name cannot be skipped.
+- Q: What about the model, speech-recognition and voice steps of the removed wizard? → A: They go with it. The
+  settings offer the same choices (models, speech recognition, voice). This amends spec 002 US1 (model choice in
+  the wizard) and spec 081 FR-012a / US5 (voice step in the onboarding).
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - A new device is named (Priority: P1)
+
+Whenever a vault is opened on a device that has no name yet, a drawer asks for one before anything else can be
+used. The field starts with the host name of the device.
+
+**Independent Test**: create a vault on a fresh installation, or open a copy of a vault there; the drawer comes up
+and does not close until a name is saved.
+
+**Acceptance Scenarios**:
+
+1. **Given** a vault is opened on a device that has no name, **When** the workspace shows, **Then** a drawer asks
+   "Wie heißt dieses Gerät?", prefilled with the host name (or "Neues Gerät" when there is none), and it cannot be
+   dismissed without a name.
+2. **Given** the name is saved, **When** the vault is opened on this device again, **Then** nothing is asked.
+3. **Given** a device is linked to a vault (the link form asks for the device name), **When** the vault opens,
+   **Then** the drawer does not come up: the device was named.
+4. **Given** the drawer is left without saving (the app is closed), **When** the vault is opened again, **Then** it
+   comes up again.
+
+### User Story 2 - The own contact card gets a name on the very first open (Priority: P2)
+
+On the very first open of a vault, before the device name, the drawer asks who the person is. The name goes on the
+own contact "Ich", so that others see it when the contact card is shared.
+
+**Acceptance Scenarios**:
+
+1. **Given** a vault is new and has one device, **When** its workspace shows for the first time, **Then** the
+   drawer first asks "Wer bist du?", then the device name.
+2. **Given** a name is entered, **When** the user continues, **Then** it is the name of the own contact and is
+   asked nowhere else.
+3. **Given** the user chooses "Später", **When** the vault is opened again or on another device, **Then** the
+   contact card is not asked again; its name stays editable in the address book.
+4. **Given** a device joins a vault that has other devices, or the own contact has a name already, **When** it
+   opens the vault, **Then** only the device name is asked.
+
+## Requirements _(mandatory)_
+
+- **FR-001**: A device without a name MUST be asked for one on every open of the workspace until it has one. A
+  device named when it was linked MUST NOT be asked.
+- **FR-002**: The own contact's name MUST be asked only on the very first open of a vault: the device has no name,
+  it is the only device of the vault, the own contact has no name and the question was not asked before. The
+  answer, or "Später", is stored as the vault-wide preference `onboarding.contact_card`, which syncs to every
+  device.
+- **FR-003**: The bootstrap MUST leave the alias of a new installation empty; only a link names it up front
+  (`HaexBootstrap::with_alias`).
+- **FR-004**: The drawer MUST NOT be dismissible; the device step has no skip, the contact step has "Später".
+- **FR-005**: The wizard of spec 002 (route `/onboarding/[instance]`, the `onboarded` middleware and the alias,
+  model, speech-recognition and voice steps) MUST be removed.
+- **FR-006**: Errors MUST show as toasts, a missing device name directly under its field (constitution rule on UI
+  feedback).
+
+## Out of scope
+
+- Devices named "HaexVault" by the old bootstrap keep that name; they are not asked again (they were not new).
+- The backend commands behind the removed model steps (`catalog_recommend_tiers` and the speech-recognition
+  counterpart) stay until a follow-up removes them.

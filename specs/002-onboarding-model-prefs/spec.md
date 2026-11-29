@@ -36,6 +36,8 @@ Zusätzlich fehlt eine menschliche Bezeichnung für die einzelnen Geräte eines 
 
 ### User Story 1 - Gerätebenennung und Modell beim ersten Öffnen auf einem Gerät (Priority: P1)
 
+> **Amended 2026-11-29**: removed. The wizard never ran (the bootstrap wrote a placeholder alias); spec 104 replaces it with a drawer that asks the device name and, on the first open of a vault, the contact card. The model is chosen in the settings.
+
 Ein Nutzer öffnet eine Vault das erste Mal auf einem Gerät. Das kann eine ganz neue Vault sein (Genesis) oder eine kopierte, die er von einem anderen Gerät mitgebracht hat (Adoption). In beiden Fällen führt eine geführte Ersteinrichtung den Nutzer zuerst durch die Wahl eines Gerätenamens und optional durch die Modellwahl. Danach landet der Nutzer auf einer Workspace-/Landing-Ansicht mit persistentem Floating-Action-Button (FAB) unten rechts, über den der Chat aufgerufen wird.
 
 **Why this priority**: Ohne dieses Story wirkt der Erst-Kontakt mit dem Vault auf einem Gerät entweder verwirrend (Adoption) oder benötigt manuelle Navigation zum verstreuten Panel (Genesis). Dieser Wizard ist die primäre Antwort auf die im Kontext genannten UX-Lücken 1 und Vorbereitung für 3 (Cross-device-Anzeigen).
