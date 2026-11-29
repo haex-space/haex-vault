@@ -27,8 +27,10 @@ use super::VAULT_SCOPE_UUID;
 pub struct HaexBootstrap {
     installation_id_path: PathBuf,
     /// Human-readable alias inserted into the freshly minted `known_devices`
-    /// row on first open. Defaults to `"haex-vault"`; tests may override.
-    alias: String,
+    /// row on first open. `None` by default: an installation that was not named when it joined
+    /// (a new vault, a copied vault) has no alias, and the workspace asks its user for one
+    /// (spec 104). A link names the installation up front through [`Self::with_alias`].
+    alias: Option<String>,
 }
 
 impl HaexBootstrap {
@@ -36,13 +38,13 @@ impl HaexBootstrap {
     pub fn new(installation_id_path: PathBuf) -> Self {
         Self {
             installation_id_path,
-            alias: "HaexVault".to_string(),
+            alias: None,
         }
     }
 
-    /// Overrides the alias assigned when this installation is first registered.
+    /// Names the installation when it is first registered, so nothing asks for a name later.
     pub fn with_alias(mut self, alias: impl Into<String>) -> Self {
-        self.alias = alias.into();
+        self.alias = Some(alias.into());
         self
     }
 }
