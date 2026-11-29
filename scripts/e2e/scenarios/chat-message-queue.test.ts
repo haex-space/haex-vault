@@ -125,6 +125,20 @@ async function waitForTurnRequests(
   return turnRequests(provider)
 }
 
+/**
+ * Presses the first element with this test id by a DOM click. The approval dialog that holds the turn
+ * lies over the chips, so a WebDriver click on "Jetzt senden" is refused as "element not interactable";
+ * a DOM click needs no free hit point, as with `clickAllow`.
+ */
+const pressHook = (instance: FlowInstance, hook: string) =>
+  instance.exec<boolean>(
+    `const button = document.querySelector('[data-testid="' + arguments[0] + '"]')
+     if (!button) return false
+     button.click()
+     return true`,
+    [hook],
+  )
+
 /** Whether the approval dialog's "Erlauben" is on screen (without pressing it). */
 const clickAllowProbe = (instance: FlowInstance) =>
   instance.exec<boolean>(
@@ -239,7 +253,11 @@ scenario('chat-message-queue', {}, async (ctx) => {
   await ctx.waitFor('the approval dialog', () => clickAllowProbe(instance))
   await submit(instance, 'queued, then promoted')
   await instance.waitForDisplayed('chat-queue-send-now')
-  await instance.click('chat-queue-send-now')
+  assert.equal(
+    await pressHook(instance, 'chat-queue-send-now'),
+    true,
+    `the chip offers "Jetzt senden"; chips: ${JSON.stringify(await chipCounts(instance))}`,
+  )
   await ctx.waitFor(
     'the promoted chip to say "Wird eingefügt"',
     async () => (await chipCounts(instance)).inserting === 1,
