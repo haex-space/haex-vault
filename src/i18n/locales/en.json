@@ -29,45 +29,7 @@
       "submit": "Lock"
     },
     "wizard": {
-      "title": "First-time setup",
-      "subtitle": "A quick setup and you're ready to go.",
-      "next": "Next",
-      "back": "Back",
-      "finish": "Finish",
       "loadingDeviceInfo": "Loading device info…"
-    },
-    "alias": {
-      "label": "Device name",
-      "description": "What should this device be called in the vault? You can rename it in settings later.",
-      "defaultPlaceholder": "New device",
-      "required": "Please enter a name."
-    },
-    "model": {
-      "title": "Pick a model",
-      "description": "Pick a model that fits this device — or set up a provider later.",
-      "tier": {
-        "easy": "Lightweight",
-        "sweet": "Recommended",
-        "max": "Maximum",
-        "laterViaProvider": "Later via provider"
-      },
-      "fit": {
-        "fits": "Good fit",
-        "tight": "Tight",
-        "too_big": "Too big",
-        "unknown": "Unknown"
-      },
-      "downloading": "Downloading model…",
-      "downloadFailed": "Download failed",
-      "empty": "No catalog models available."
-    },
-    "sttModel": {
-      "title": "Pick a speech-to-text model",
-      "description": "Pick a model for offline dictation that fits this device — or decide later.",
-      "downloading": "Downloading speech-to-text model…",
-      "downloadFailed": "Download failed",
-      "empty": "No speech-to-text models available.",
-      "skip": "Decide later"
     },
     "link": {
       "title": "Link to a vault",
@@ -142,12 +104,22 @@
         "unreadable": "The file cannot be read."
       }
     },
-    "voice": {
-      "title": "Voice for the assistant",
-      "description": "haex speaks its answers with this model. Download it now and the voice assistant works right away, or later in the settings.",
-      "empty": "There is no speech model for this language.",
-      "downloadFailed": "Download failed",
-      "skip": "Download later"
+    "firstOpen": {
+      "contact": {
+        "title": "Who are you?",
+        "description": "Your name goes on your contact card. When you share it, others see what you are called.",
+        "label": "Your name",
+        "next": "Next",
+        "skip": "Later"
+      },
+      "device": {
+        "title": "What is this device called?",
+        "description": "The name tells you and your other devices which device is meant. You can change it in the settings later.",
+        "label": "Device name",
+        "defaultName": "New device",
+        "required": "Please enter a name.",
+        "submit": "Done"
+      }
     }
   },
   "wm": {

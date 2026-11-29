@@ -1,6 +1,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  answerFirstOpen,
   createAndUnlock,
   connectProvider,
   openChat,
@@ -47,7 +48,9 @@ describe('createAndUnlock', () => {
   it('creates the instance by backend call, then navigates straight to its workspace, recording unlocked', async () => {
     driver.onExecute((kind, script) => {
       if (kind === 'async') {
-        assert.match(script, /create_instance|set_pref/)
+        assert.match(script, /create_instance|set_pref|current_device_info/)
+        if (script.includes('current_device_info'))
+          return { value: { ok: true, data: { alias: 'laptop' } } }
         if (script.includes('set_pref'))
           return { value: { ok: true, data: null } }
         assert.match(script, /"name":"test"/)
@@ -224,5 +227,40 @@ describe('startReply', () => {
       controller.abort()
       await provider.close()
     }
+  })
+})
+
+// Last: the fake driver keeps its recorded requests and handlers, and this one clicks.
+describe('answerFirstOpen', () => {
+  it('does nothing on a device that has a name', async () => {
+    const clicked = () =>
+      driver.requests.filter((r) => r.path.endsWith('/click')).length
+    const before = clicked()
+    driver.onExecute(() => ({ value: { ok: true, data: { alias: 'laptop' } } }))
+    await answerFirstOpen(instance)
+    assert.equal(clicked(), before)
+  })
+
+  it('skips the contact card, then saves the suggested device name, until the device has a name', async () => {
+    const asked = ['first-open-contact-skip', 'first-open-device-save']
+    let clicks = 0
+    driver.onFind(() => ['el-1'])
+    driver.onDisplayed(() => true)
+    driver.onClick(() => {
+      clicks += 1
+      return 'ok'
+    })
+    driver.onExecute((kind) => {
+      if (kind === 'async')
+        return {
+          value: {
+            ok: true,
+            data: { alias: clicks >= asked.length ? 'laptop' : null },
+          },
+        }
+      return { value: asked[Math.min(clicks, asked.length - 1)] }
+    })
+    await answerFirstOpen(instance)
+    assert.equal(clicks, 2)
   })
 })

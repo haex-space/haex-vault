@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * window manager host page (spec 015-workspace-shell, T023). Replaces the spec-002
- * workspace stub: onboarding enforcement (FR-001) stays here since this is
- * now the only real page apps are reached through (chat/settings/
- * federation moved into window manager apps, T021-T022). The model status shows in
+ * workspace stub: the only real page apps are reached through (chat/settings/
+ * federation moved into window manager apps, T021-T022). The first-open questions of a
+ * device (spec 104) come up here as a drawer. The model status shows in
  * the chat only; the workspace-wide status bar (015 FR-005) was dropped by
  * operator decision.
  *
@@ -21,10 +21,6 @@
  * is restored (spec 023, quickstart S8–S10).
  */
 import { walletEntryPath } from '~/lib/wallet/registry'
-
-definePageMeta({
-  middleware: ['onboarded'],
-})
 
 const route = useRoute()
 const router = useRouter()
@@ -232,6 +228,7 @@ async function consumeDeepLink(): Promise<void> {
     :class="{ 'haex-keyboard-room': wm.compact }"
   >
     <SyncCopyNotice />
+    <OnboardingFirstOpenSheet />
     <FilesAgentPermissionDialog @ready="resolvePermissionDialogReady" />
     <FilesShareConfirmDialog />
     <FilesSyncRuleConfirmDialog />

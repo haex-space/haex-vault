@@ -5,15 +5,14 @@ export interface DeviceInfo {
   installationUuid: string
   vaultDeviceUuid: string
   /**
-   * `null` before the onboarding wizard's final commit. The
-   * `onboarded` middleware routes to `/onboarding/[instance]` while
-   * this stays `null`.
+   * `null` until this device is named: in the first-open drawer of the workspace (spec 104), or
+   * up front when the device was linked to the vault.
    */
   alias: string | null
   /**
    * Raw OS hostname reported by `sysinfo`. `null` when the OS did not
-   * return one; the frontend then falls back to
-   * `$t('onboarding.alias.defaultPlaceholder')` as the initial input
+   * return one; the first-open drawer then falls back to
+   * `$t('onboarding.firstOpen.device.defaultName')` as the initial input
    * value (spec 002 §FR-020 i18n boundary).
    */
   hostname: string | null
@@ -22,9 +21,8 @@ export interface DeviceInfo {
 export type { VaultDevice }
 
 /**
- * Current-device identity for the active vault. Powers the onboarding
- * wizard's alias prefill, the workspace-landing header, and the
- * onboarded route-middleware.
+ * Current-device identity for the active vault. Powers the first-open
+ * drawer's name prefill (spec 104) and the device settings.
  */
 export function useDevice() {
   async function currentDeviceInfoAsync(): Promise<DeviceInfo> {

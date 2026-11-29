@@ -29,45 +29,7 @@
       "submit": "Sperren"
     },
     "wizard": {
-      "title": "Ersteinrichtung",
-      "subtitle": "Kurz einrichten, dann kann's losgehen.",
-      "next": "Weiter",
-      "back": "Zurück",
-      "finish": "Fertig",
       "loadingDeviceInfo": "Geräteinformationen werden geladen…"
-    },
-    "alias": {
-      "label": "Gerätename",
-      "description": "Wie soll dieses Gerät im Vault heißen? Der Name ist später in den Einstellungen editierbar.",
-      "defaultPlaceholder": "Neues Gerät",
-      "required": "Bitte einen Namen eingeben."
-    },
-    "model": {
-      "title": "Modell auswählen",
-      "description": "Wähle ein passendes Modell für dieses Gerät — oder richte später einen Anbieter ein.",
-      "tier": {
-        "easy": "Leichtgewicht",
-        "sweet": "Empfohlen",
-        "max": "Maximum",
-        "laterViaProvider": "Später via Anbieter"
-      },
-      "fit": {
-        "fits": "Passt gut",
-        "tight": "Knapp",
-        "too_big": "Zu groß",
-        "unknown": "Unbekannt"
-      },
-      "downloading": "Lade Modell herunter…",
-      "downloadFailed": "Download fehlgeschlagen",
-      "empty": "Keine Katalog-Modelle verfügbar."
-    },
-    "sttModel": {
-      "title": "Sprach-zu-Text-Modell auswählen",
-      "description": "Wähle ein Modell für die Offline-Diktierfunktion, das zu diesem Gerät passt — oder entscheide später.",
-      "downloading": "Lade Sprach-zu-Text-Modell herunter…",
-      "downloadFailed": "Download fehlgeschlagen",
-      "empty": "Keine Sprach-zu-Text-Modelle verfügbar.",
-      "skip": "Später entscheiden"
     },
     "link": {
       "title": "Mit einer Vault verknüpfen",
@@ -142,12 +104,22 @@
         "unreadable": "Die Datei lässt sich nicht lesen."
       }
     },
-    "voice": {
-      "title": "Stimme für den Sprachassistenten",
-      "description": "Mit diesem Modell spricht haex Antworten vor. Lade es jetzt, dann funktioniert der Sprachassistent sofort, oder später in den Einstellungen.",
-      "empty": "Für diese Sprache gibt es kein Sprachmodell.",
-      "downloadFailed": "Download fehlgeschlagen",
-      "skip": "Später laden"
+    "firstOpen": {
+      "contact": {
+        "title": "Wer bist du?",
+        "description": "Dein Name steht auf deiner Kontaktkarte. Teilst du sie, sehen die anderen, wie du heißt.",
+        "label": "Dein Name",
+        "next": "Weiter",
+        "skip": "Später"
+      },
+      "device": {
+        "title": "Wie heißt dieses Gerät?",
+        "description": "Der Name zeigt dir und deinen anderen Geräten, welches Gerät gemeint ist. Du kannst ihn später in den Einstellungen ändern.",
+        "label": "Gerätename",
+        "defaultName": "Neues Gerät",
+        "required": "Bitte einen Namen eingeben.",
+        "submit": "Fertig"
+      }
     }
   },
   "wm": {
