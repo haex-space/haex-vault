@@ -105,6 +105,11 @@
       }
     },
     "firstOpen": {
+      "loadFailed": {
+        "title": "Etwas ist schiefgelaufen",
+        "description": "Die Geräteinformationen ließen sich nicht lesen, das Gerät kann deshalb noch nicht benannt werden.",
+        "retry": "Erneut versuchen"
+      },
       "contact": {
         "title": "Wer bist du?",
         "description": "Dein Name steht auf deiner Kontaktkarte. Teilst du sie, sehen die anderen, wie du heißt.",

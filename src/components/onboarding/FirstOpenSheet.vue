@@ -5,30 +5,43 @@
  * and not skippable. One drawer, one question at a time; it closes by itself when nothing is left.
  */
 import { toast } from 'vue-sonner'
+import type { FirstOpenStep } from '~/lib/onboarding/firstOpen'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const fieldLabels = useFieldLabels()
 const firstOpen = useFirstOpen()
 
-const step = computed(() => firstOpen.steps.value[0] ?? null)
+/** Reading what is known failed: the drawer stays up with a retry, so an unnamed device never slips by. */
+const loadFailed = ref(false)
+const loading = ref(false)
+const step = computed<'loadFailed' | FirstOpenStep | null>(() =>
+  loadFailed.value ? 'loadFailed' : (firstOpen.steps.value[0] ?? null),
+)
 const givenName = ref('')
 const familyName = ref('')
 const deviceName = ref('')
 const showRequired = ref(false)
 const submitting = ref(false)
 
-onMounted(async () => {
+async function loadAsync() {
+  loading.value = true
   try {
     await firstOpen.loadAsync()
     deviceName.value =
       firstOpen.hostname.value ?? t('onboarding.firstOpen.device.defaultName')
+    loadFailed.value = false
   } catch (e) {
+    loadFailed.value = true
     toast.error(`${t('errors.deviceInfoFailed')}: ${errString(e)}`, {
       id: 'first-open-load',
     })
+  } finally {
+    loading.value = false
   }
-})
+}
+
+onMounted(loadAsync)
 
 async function runAsync(action: () => Promise<void>, failed: string) {
   submitting.value = true
@@ -75,8 +88,14 @@ async function saveDeviceAsync() {
     :title="t(`onboarding.firstOpen.${step}.title`)"
   >
     <template #content>
+      <p
+        v-if="step === 'loadFailed'"
+        class="px-6 py-2 text-sm text-muted-foreground"
+      >
+        {{ t('onboarding.firstOpen.loadFailed.description') }}
+      </p>
       <form
-        v-if="step === 'contact'"
+        v-else-if="step === 'contact'"
         id="first-open-contact-form"
         class="space-y-4 px-6 py-2"
         @submit.prevent="saveContactAsync"
@@ -123,7 +142,17 @@ async function saveDeviceAsync() {
       </form>
     </template>
     <template #footer>
-      <div v-if="step === 'contact'" class="flex w-full flex-col gap-2">
+      <UiButton
+        v-if="step === 'loadFailed'"
+        type="button"
+        :loading="loading"
+        class="w-full"
+        data-testid="first-open-retry"
+        @click="loadAsync"
+      >
+        {{ t('onboarding.firstOpen.loadFailed.retry') }}
+      </UiButton>
+      <div v-else-if="step === 'contact'" class="flex w-full flex-col gap-2">
         <UiButton
           form="first-open-contact-form"
           type="submit"

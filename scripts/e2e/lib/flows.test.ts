@@ -243,24 +243,26 @@ describe('answerFirstOpen', () => {
 
   it('skips the contact card, then saves the suggested device name, until the device has a name', async () => {
     const asked = ['first-open-contact-skip', 'first-open-device-save']
-    let clicks = 0
-    driver.onFind(() => ['el-1'])
+    const clickedHooks: string[] = []
+    let named = false
+    driver.onFind((_using, value) => {
+      clickedHooks.push(value)
+      return ['el-1']
+    })
     driver.onDisplayed(() => true)
     driver.onClick(() => {
-      clicks += 1
+      // The device has its name only once the device-save control was clicked, last.
+      named = clickedHooks[clickedHooks.length - 1]?.includes(asked[1]) ?? false
       return 'ok'
     })
     driver.onExecute((kind) => {
       if (kind === 'async')
-        return {
-          value: {
-            ok: true,
-            data: { alias: clicks >= asked.length ? 'laptop' : null },
-          },
-        }
-      return { value: asked[Math.min(clicks, asked.length - 1)] }
+        return { value: { ok: true, data: { alias: named ? 'laptop' : null } } }
+      return { value: asked[Math.min(clickedHooks.length, asked.length - 1)] }
     })
     await answerFirstOpen(instance)
-    assert.equal(clicks, 2)
+    assert.equal(clickedHooks.length, 2)
+    assert.ok(clickedHooks[0]?.includes(asked[0]), clickedHooks.join(' | '))
+    assert.ok(clickedHooks[1]?.includes(asked[1]), clickedHooks.join(' | '))
   })
 })

@@ -105,6 +105,11 @@
       }
     },
     "firstOpen": {
+      "loadFailed": {
+        "title": "Something went wrong",
+        "description": "Reading the device information failed, so the device cannot be named yet.",
+        "retry": "Try again"
+      },
       "contact": {
         "title": "Who are you?",
         "description": "Your name goes on your contact card. When you share it, others see what you are called.",
