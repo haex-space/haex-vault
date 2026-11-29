@@ -41,6 +41,13 @@ const canSubmit = computed(
     !submitting.value,
 )
 
+/** Shown under the repeat field (red) once it holds something that differs from the passphrase. */
+const confirmError = computed(() =>
+  passphraseConfirm.value && passphraseConfirm.value !== passphrase.value
+    ? t('onboarding.create.passphraseMismatch')
+    : undefined,
+)
+
 async function onSubmit() {
   if (!canSubmit.value) return
   submitting.value = true
@@ -94,6 +101,7 @@ async function onSubmit() {
           id="create-passphrase-confirm"
           v-model="passphraseConfirm"
           :label="t('onboarding.create.passphraseConfirm')"
+          :error="confirmError"
           :labels="fieldLabels.password.value"
         />
       </form>
