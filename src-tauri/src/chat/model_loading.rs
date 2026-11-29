@@ -71,6 +71,10 @@ pub struct LoadedModelInfo {
     pub engine: Option<&'static str>,
     /// Where a local model went and what its context is made of (spec 086); absent for a remote model.
     pub placement: Option<crate::adapters::PlacementInfo>,
+    /// Whether a message sent while a turn runs can be put into that turn (spec 072 FR-102); `false`
+    /// for a delegate, which runs its own agent loop. The window offers "Jetzt senden" only when it
+    /// is true.
+    pub injectable: bool,
 }
 
 /// What a load is for.
@@ -296,6 +300,7 @@ pub(crate) async fn load_model_inner(
         context_window: session.context_window,
         engine: session.engine,
         placement: session.adapter.placement_info(),
+        injectable: session.adapter.injectable(),
     };
     match mode {
         LoadMode::Chat => {
@@ -907,6 +912,7 @@ pub(crate) async fn describe(
         .await
         .unwrap_or_else(|| session.model_id.clone());
     let placement = session.adapter.placement_info();
+    let injectable = session.adapter.injectable();
     LoadedModelInfo {
         model_id: session.model_id,
         name,
@@ -914,5 +920,6 @@ pub(crate) async fn describe(
         context_window: session.context_window,
         engine: session.engine,
         placement,
+        injectable,
     }
 }

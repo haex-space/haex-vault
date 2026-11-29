@@ -42,6 +42,8 @@ pub(crate) const EVENT_CHAT_AGENT_ACTIVITY: &str = "chat-agent-activity";
 /// The built-in agent summarises older messages of a thread to fit a small context (spec 086):
 /// `{ threadId, state }` with state `summarising`, `done` or `failed`.
 pub(crate) const EVENT_CHAT_COMPACTION: &str = "chat-compaction";
+/// A message the person sent into the running turn was stored (spec 072 FR-096).
+pub(crate) const EVENT_CHAT_MESSAGE_INJECTED: &str = "chat-message-injected";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -260,6 +262,19 @@ pub(crate) struct TurnCompleteEvent {
     pub(crate) thread_id: Uuid,
     pub(crate) assistant_message_id: Option<Uuid>,
     pub(crate) finish_reason: FinishReason,
+}
+
+/// Payload for `chat-message-injected` (spec 072 FR-096): the row a message injected into the running
+/// turn was stored as, and the key the window queued it with, so it can remove the chip. Emitted
+/// after the row is stored and before `chat-turn-complete`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MessageInjectedEvent {
+    pub(crate) thread_id: Uuid,
+    pub(crate) user_message_id: Uuid,
+    pub(crate) idempotency_key: Uuid,
+    /// Names of attachments that were left out (unreadable, or a kind the model does not take).
+    pub(crate) excluded_attachments: Vec<String>,
 }
 
 /// Payload for `chat-agent-activity` (spec 011-composer-toolbar-parity,

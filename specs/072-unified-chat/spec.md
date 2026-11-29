@@ -861,7 +861,8 @@ are in the input field.
   inject it or give it back) or _no running turn_ (no turn of that conversation runs, or the model
   cannot take injections); on _no running turn_ the entry MUST stay or become a plain queue entry,
   silently. A command `chat_withdraw_injection` MUST remove an entry that was not yet taken (the X of
-  a "Wird eingefügt" chip) and refuse one that was.
+  a "Wird eingefügt" chip) and refuse one that was. While the host answers such a withdrawal the chip
+  MUST NOT go out as a turn of its own, also when the turn ends meanwhile.
 - **FR-096**: The turn loop MUST take the entries in order after a tool round has been stored and added
   to the request, and before the next model call. For each it MUST read the attachments with the same
   function a typed send uses, store the message as a user row after the tool results of the round, make
@@ -898,8 +899,10 @@ are in the input field.
   is either stored and reported before the close or given back unstored after it: never lost, never
   sent twice. An entry already injected stays in the history. A turn that ends with an error MUST NOT
   send the entries but return them as FR-107 says. Locking the vault and closing the app MUST discard
-  every entry and every inbox, and nothing else does. A queue MUST NOT be written to the vault, to disk
-  or to another device.
+  every entry and every inbox. Deleting a conversation MUST discard its entries once it is deleted; the
+  stop that the deletion makes of its running turn MUST NOT send an entry into the conversation, and a
+  deletion that fails lets the entries go on as after a stop (FR-094). Nothing else discards entries. A
+  queue MUST NOT be written to the vault, to disk or to another device.
 - **FR-104**: At most 10 entries MAY wait per conversation; the eleventh is refused with an error
   toast. An entry that was withdrawn, or discarded by closing the app, sends nothing, ever.
 - **FR-105**: FR-090 to FR-107 apply to agent conversations of the chat app only. Contact, group and note

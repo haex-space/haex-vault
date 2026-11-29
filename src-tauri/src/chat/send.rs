@@ -258,6 +258,10 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     let session =
         crate::chat::turn_model::session_for_turn(app, &state, &chat, turn.thread_id).await?;
     chat.turns.set_model(turn_id, &session.model_id);
+    // A delegate runs its own agent loop: a message sent into its turn waits for the next one
+    // (spec 072 FR-102).
+    chat.turns
+        .set_injectable(turn_id, session.adapter.injectable());
     // A model the active agent profile does not offer is not usable (spec 083 FR-006b); nothing is
     // stored for a turn that is refused here. A model of an Abo-Agent's provider is a model like
     // any other (PR J, FR-027).
@@ -467,26 +471,11 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     let opener = app.clone();
     let (read_attachments, excluded_attachments) =
         tauri::async_runtime::spawn_blocking(move || {
-            let mut read = Vec::new();
-            let mut excluded = Vec::new();
-            for path in attachment_paths {
-                let file_name = crate::files::picked::display_name(&opener, &path);
-                match crate::chat::attachments::read_attachment_content(&opener, &path) {
-                    Ok(attachment)
-                        if matches!(
-                            crate::chat::attachments::usability_for(
-                                &attachment.kind,
-                                attachment_capabilities.as_ref(),
-                            ),
-                            crate::chat::attachments::AttachmentUsability::Usable
-                        ) =>
-                    {
-                        read.push(attachment)
-                    }
-                    Ok(_) | Err(_) => excluded.push(file_name),
-                }
-            }
-            (read, excluded)
+            crate::chat::attachments::read_usable(
+                &opener,
+                &attachment_paths,
+                attachment_capabilities.as_ref(),
+            )
         })
         .await
         .map_err(|e| HaexError::CrdtInit {

@@ -10,6 +10,9 @@ import type { PendingPrompt } from '~/lib/chat/prompts'
 import type { useChatTranscript } from '~/composables/useChatTranscript'
 import type { useChatStreams } from '~/composables/useChatStreams'
 import type { ComposerAttachment } from '~/components/chat/ComposerAttachments.vue'
+import type { useMessageQueue } from '~/composables/useMessageQueue'
+import type { QueueEntry } from '~/lib/chat/messageQueue'
+import { messageRow } from '~/lib/chat/messageRow'
 
 /**
  * Composer send/cancel/new-conversation flow — extracted from
@@ -50,6 +53,7 @@ export function useComposer(
   pendingPrompts: Ref<PendingPrompt[]>,
   pendingPromptsByThread: Map<string, PendingPrompt[]>,
   streams: ReturnType<typeof useChatStreams>,
+  queue: ReturnType<typeof useMessageQueue>,
 ) {
   let sendGeneration = 0
   let sendInvocationStarted = false
@@ -92,28 +96,52 @@ export function useComposer(
     handleTurnComplete,
   } = chatTranscript
 
-  /** Sends the current input and seeds local message placeholders for streaming. */
-  async function send(retryPending = false) {
+  /**
+   * Sends the current input and seeds local message placeholders for streaming. While a turn runs in
+   * the open conversation, Enter queues the message instead (spec 072 FR-091). `entry` is a queued
+   * message whose conversation's turn has ended: it is sent as it is, and the field and its
+   * attachments stay as they are (T168).
+   */
+  async function send(
+    retryPending = false,
+    entry?: QueueEntry<ComposerAttachment>,
+  ) {
+    if (!retryPending && !entry && queue.canQueue.value) {
+      queue.enqueueInput()
+      return
+    }
     const retry = retryPending ? pendingSend.value : null
-    const content = retry?.content ?? input.value.trim()
-    if (!content || sendDisabled.value) return
+    const content = retry?.content ?? entry?.text ?? input.value.trim()
+    // A queued message is not held back by the state of the field: it was accepted when it was typed,
+    // and a send that cannot start fails into the retry path, never silently.
+    if (!content || (sendDisabled.value && !entry)) return
     const generation = ++sendGeneration
     sendInvocationStarted = false
-    if (!retry) input.value = ''
+    if (!retry && !entry) input.value = ''
     busy.value = true
     lastError.value = null
     const selectedThreadAtStart = activeThreadId.value
-    const request = retry ?? {
-      threadId: activeThreadId.value,
-      content,
-      idempotencyKey: crypto.randomUUID(),
-      reasoningOption: effortLevel.value,
-      attachments: attachments.value.map((a) => ({ path: a.path })),
-    }
+    const request =
+      retry ??
+      (entry
+        ? {
+            threadId: entry.threadId || null,
+            content,
+            idempotencyKey: entry.key,
+            reasoningOption: entry.effort,
+            attachments: entry.attachments.map((a) => ({ path: a.path })),
+          }
+        : {
+            threadId: activeThreadId.value,
+            content,
+            idempotencyKey: crypto.randomUUID(),
+            reasoningOption: effortLevel.value,
+            attachments: attachments.value.map((a) => ({ path: a.path })),
+          })
     activeSendIdempotencyKey = request.idempotencyKey ?? null
     if (request.threadId) chatTranscript.clearThreadError(request.threadId)
     pendingSend.value = null
-    if (!retry) attachments.value = []
+    if (!retry && !entry) attachments.value = []
     turnSetupPending.value = true
     try {
       // A thread selection starts this load in the background. Await it again here so a fast
@@ -124,6 +152,8 @@ export function useComposer(
       sendInvocationStarted = true
       const result = await chat.sendMessageAsync(request)
       activeSendIdempotencyKey = null
+      // Messages queued while the first turn of a new conversation was set up belong to it now.
+      queue.adoptNew(result.threadId)
       if (retry) {
         // A replay returns the original IDs without emitting another turn.
         // Recover a completed answer when the initial invoke response was lost.
@@ -174,43 +204,29 @@ export function useComposer(
       // tokens as they stream in.
       const list = messagesByThread.value[result.threadId] ?? []
       if (!list.some((message) => message.id === result.userMessageId))
-        list.push({
-          id: result.userMessageId,
-          threadId: result.threadId,
-          parentId: null,
-          role: 'user',
-          content,
-          modelId: null,
-          promptTokens: null,
-          completionTokens: null,
-          finishReason: 'complete',
-          createdAt: Date.now(),
-          toolName: null,
-          toolCallId: null,
-          toolInput: null,
-          toolIsError: null,
-          toolSource: null,
-          autonomyMode: null,
-        })
+        list.push(
+          messageRow({
+            id: result.userMessageId,
+            threadId: result.threadId,
+            parentId: null,
+            role: 'user',
+            content,
+            modelId: null,
+            finishReason: 'complete',
+          }),
+        )
       if (!list.some((message) => message.id === result.assistantMessageId))
-        list.push({
-          id: result.assistantMessageId,
-          threadId: result.threadId,
-          parentId: result.userMessageId,
-          role: 'assistant',
-          content: '',
-          modelId: sendModelId,
-          promptTokens: null,
-          completionTokens: null,
-          finishReason: null,
-          createdAt: Date.now(),
-          toolName: null,
-          toolCallId: null,
-          toolInput: null,
-          toolIsError: null,
-          toolSource: null,
-          autonomyMode: null,
-        })
+        list.push(
+          messageRow({
+            id: result.assistantMessageId,
+            threadId: result.threadId,
+            parentId: result.userMessageId,
+            role: 'assistant',
+            content: '',
+            modelId: sendModelId,
+            finishReason: null,
+          }),
+        )
       messagesByThread.value[result.threadId] = list
       turnSetupPending.value = false
       if (showInActiveConversation) {
@@ -236,34 +252,7 @@ export function useComposer(
           else handleToolResult(event, true)
         }
       }
-      const pending = pendingStreamEvents.get(result.assistantMessageId)
-      pendingStreamEvents.delete(result.assistantMessageId)
-      if (pending?.retryReset) {
-        const parked = streams.parkedForMessage(result.assistantMessageId)
-        if (parked) {
-          parked.buffer = ''
-          parked.retryingMessageId = result.assistantMessageId
-        } else {
-          streamingBuffer.value = ''
-          retryingMessageId.value = result.assistantMessageId
-        }
-        reasoningByMessage.value = {
-          ...reasoningByMessage.value,
-          [result.assistantMessageId]: '',
-        }
-      }
-      if (pending?.tokens || pending?.reasoning) {
-        handleToken({
-          messageId: result.assistantMessageId,
-          delta: pending?.tokens ?? '',
-          reasoning: pending?.reasoning ? pending.reasoning : null,
-        })
-      }
-      if (pending?.error) {
-        handleError(pending.error)
-      } else if (pending?.complete) {
-        handleComplete(pending.complete)
-      }
+      replayPendingStream(result.assistantMessageId)
       const completedTurn = pendingTurnCompletions.get(result.threadId)
       pendingTurnCompletions.delete(result.threadId)
       if (completedTurn) {
@@ -296,6 +285,115 @@ export function useComposer(
       if (!sendInvocationStarted) activeSendIdempotencyKey = null
     }
   }
+
+  /**
+   * Applies what arrived for a turn's assistant message before the turn was registered (tokens,
+   * reasoning, a retry reset, the end of a step) and forgets it, so that nothing of it is lost and no
+   * buffer stays behind.
+   */
+  function replayPendingStream(messageId: string) {
+    const pending = pendingStreamEvents.get(messageId)
+    pendingStreamEvents.delete(messageId)
+    if (pending?.retryReset) {
+      const parked = streams.parkedForMessage(messageId)
+      if (parked) {
+        parked.buffer = ''
+        parked.retryingMessageId = messageId
+      } else {
+        streamingBuffer.value = ''
+        retryingMessageId.value = messageId
+      }
+      reasoningByMessage.value = {
+        ...reasoningByMessage.value,
+        [messageId]: '',
+      }
+    }
+    if (pending?.tokens || pending?.reasoning) {
+      handleToken({
+        messageId: messageId,
+        delta: pending?.tokens ?? '',
+        reasoning: pending?.reasoning ? pending.reasoning : null,
+      })
+    }
+    if (pending?.error) {
+      handleError(pending.error)
+    } else if (pending?.complete) {
+      handleComplete(pending.complete)
+    }
+  }
+
+  /**
+   * Sends a queued message as an ordinary turn of its own conversation once that conversation's turn
+   * has ended (spec 072 FR-094, T168). In another conversation than the open one the turn runs
+   * parked, with that conversation's own model, so the open one's streaming refs stay untouched.
+   */
+  async function sendQueued(entry: QueueEntry<ComposerAttachment>) {
+    if (entry.threadId === activeThreadId.value) {
+      await send(false, entry)
+      return
+    }
+    let result
+    try {
+      result = await chat.sendMessageAsync({
+        threadId: entry.threadId,
+        content: entry.text,
+        idempotencyKey: entry.key,
+        reasoningOption: entry.effort,
+        attachments: entry.attachments.map((a) => ({ path: a.path })),
+      })
+    } catch (e: unknown) {
+      // No retry button for a conversation that is not open: its text waits in the field of its own.
+      queue.giveBack(entry)
+      chatTranscript.setThreadError(entry.threadId, errString(e))
+      return
+    }
+    streams.registerParked(result.threadId, result.assistantMessageId)
+    reasoningByMessage.value = {
+      ...reasoningByMessage.value,
+      [result.assistantMessageId]: '',
+    }
+    // What the turn sent before the host answered goes to its parked state, the placeholder's text.
+    replayPendingStream(result.assistantMessageId)
+    // Opened while the host answered: its turn is the open one's now, whatever the list request does.
+    if (activeThreadId.value === result.threadId) {
+      streams.restore(result.threadId)
+    }
+    try {
+      const persisted = await chat.listMessagesAsync(result.threadId)
+      const row = persisted.find((m) => m.id === result.assistantMessageId)
+      // The host stores the assistant row at turn end: tokens need a placeholder to land in, as in `send`.
+      messagesByThread.value[result.threadId] = row
+        ? persisted
+        : [
+            ...persisted,
+            messageRow({
+              id: result.assistantMessageId,
+              threadId: result.threadId,
+              parentId: result.userMessageId,
+              role: 'assistant',
+              content:
+                streams.parkedForMessage(result.assistantMessageId)?.buffer ??
+                (streamingMessageId.value === result.assistantMessageId
+                  ? streamingBuffer.value
+                  : ''),
+              modelId: null,
+              finishReason: null,
+            }),
+          ]
+      if (row?.finishReason) {
+        await handleTurnComplete({
+          threadId: result.threadId,
+          assistantMessageId: result.assistantMessageId,
+          finishReason: row.finishReason,
+        })
+      } else if (activeThreadId.value === result.threadId) {
+        streams.restore(result.threadId) // opened while the list request ran
+      }
+    } catch (e: unknown) {
+      chatTranscript.setThreadError(result.threadId, errString(e))
+    }
+  }
+  queue.setSender(sendQueued)
 
   /**
    * Writes a dictated transcript into the composer (FR-004) and, when

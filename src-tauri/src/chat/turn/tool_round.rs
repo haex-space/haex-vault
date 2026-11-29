@@ -110,7 +110,15 @@ impl TurnRunner<'_> {
 
         self.rounds_used += 1;
         if self.rounds_used >= super::round_limit::tool_rounds(self.db).await {
+            // The wrap-up step takes no message (spec 072 FR-096): what waits becomes the next turn.
+            self.close_inbox();
             return RoundOutcome::WrapUp;
+        }
+
+        // The injection point (spec 072 FR-096): the round is stored and in the request, the next
+        // model call has not started. A message the person sent meanwhile joins the turn here.
+        if self.inject_pending().await.is_err() {
+            return RoundOutcome::Ended;
         }
 
         // The next round's stream is started by `run_step` itself at the
@@ -442,15 +450,7 @@ impl TurnRunner<'_> {
         let reads = registry.read_only_names();
         drop(registry);
         // What the model is sent must fit its context, or the engine refuses the whole prompt.
-        let adapter = &self.session.adapter;
-        if let Some(limit) = adapter.context_limit() {
-            super::fit::fit(
-                &mut self.request,
-                limit,
-                &|request| adapter.count_tokens(request),
-                &reads,
-            );
-        }
+        self.fit_request(&reads);
     }
 
     /// Swaps the system prompt for the one that goes with the tool search, once, when the search

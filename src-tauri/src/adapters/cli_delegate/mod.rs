@@ -408,4 +408,10 @@ impl ProviderAdapter for CliDelegateAdapter {
     fn delegate_vendor(&self) -> Option<DelegateVendor> {
         Some(self.vendor)
     }
+
+    /// A delegate runs its own agent loop: the host has no step to inject a message into
+    /// (spec 072 FR-102).
+    fn injectable(&self) -> bool {
+        false
+    }
 }

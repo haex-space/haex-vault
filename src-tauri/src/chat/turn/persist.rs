@@ -130,6 +130,7 @@ impl TurnRunner<'_> {
     /// terminal event deliberately carries no `assistant_message_id` —
     /// nothing was written.
     pub(super) fn fail(&mut self, reason: String) {
+        self.close_inbox();
         let (thread_id, message_id) = (self.thread_id, self.assistant_message_id);
         self.emit_event(
             EVENT_CHAT_MESSAGE_ERROR,
@@ -172,6 +173,7 @@ impl TurnRunner<'_> {
     /// `chat-turn-complete`, not `chat-message-error` — cancelling is not
     /// itself an error).
     pub(super) async fn end_cancelled(&mut self) {
+        self.close_inbox();
         let created_at = self.bump_created_at();
         let (thread_id, message_id) = (self.thread_id, self.assistant_message_id);
         let autonomy_mode = autonomy_mode_label(self.request.autonomy_mode);

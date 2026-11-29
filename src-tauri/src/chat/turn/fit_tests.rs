@@ -6,7 +6,7 @@ use super::fit::{estimate_tokens, estimated, fit, leave_out_old_results, size_in
 use super::ghost::GHOST_START;
 use crate::adapters::types::{ChatMessage, ChatRequest, ChatRole, ToolSpec};
 
-fn request(messages: Vec<ChatMessage>) -> ChatRequest {
+pub(super) fn request(messages: Vec<ChatMessage>) -> ChatRequest {
     ChatRequest {
         sampling: Default::default(),
         model_id: "m".to_owned(),
@@ -28,7 +28,7 @@ fn request(messages: Vec<ChatMessage>) -> ChatRequest {
 }
 
 /// No tool counts as one that only reads.
-fn reads() -> HashSet<String> {
+pub(super) fn reads() -> HashSet<String> {
     HashSet::new()
 }
 
@@ -40,11 +40,11 @@ fn message(role: ChatRole, content: &str) -> ChatMessage {
     }
 }
 
-fn user(text: &str) -> ChatMessage {
+pub(super) fn user(text: &str) -> ChatMessage {
     message(ChatRole::User, text)
 }
 
-fn call(id: &str) -> ChatMessage {
+pub(super) fn call(id: &str) -> ChatMessage {
     message(
         ChatRole::ToolCall {
             id: id.to_owned(),
@@ -55,7 +55,7 @@ fn call(id: &str) -> ChatMessage {
     )
 }
 
-fn result(id: &str, content: &str) -> ChatMessage {
+pub(super) fn result(id: &str, content: &str) -> ChatMessage {
     message(
         ChatRole::ToolResult {
             call_id: id.to_owned(),
@@ -66,7 +66,7 @@ fn result(id: &str, content: &str) -> ChatMessage {
     )
 }
 
-fn content_of(request: &ChatRequest, at: usize) -> &str {
+pub(super) fn content_of(request: &ChatRequest, at: usize) -> &str {
     match &request.messages[at].role {
         ChatRole::ToolResult { content, .. } => content,
         other => panic!("not a result: {other:?}"),
@@ -187,7 +187,7 @@ fn a_result_is_never_cut_below_a_usable_size_and_a_second_run_changes_nothing() 
     assert_eq!(request.messages, once);
 }
 
-fn page_result(text_chars: usize, elements: usize) -> String {
+pub(super) fn page_result(text_chars: usize, elements: usize) -> String {
     let elements: Vec<_> = (1..=elements)
         .map(|n| json!({ "n": n, "kind": "link", "name": format!("link {n}"), "visible": true }))
         .collect();

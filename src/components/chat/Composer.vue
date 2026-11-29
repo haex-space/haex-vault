@@ -14,9 +14,9 @@ import type { ComposerAttachment } from '~/components/chat/ComposerAttachments.v
 import type { PastedFiles } from '~/lib/chat/pastedAttachments'
 import { isNotInstalledEntry } from '~/lib/cli-tools'
 import type { ChoiceAnswer, PendingPrompt } from '~/lib/chat/prompts'
+import type { QueueEntry } from '~/lib/chat/messageQueue'
 
 const props = defineProps<{
-  composerInputDisabled: boolean
   sendDisabled: boolean
   streamingMessageId: string | null
   turnSetupPending: boolean
@@ -29,10 +29,17 @@ const props = defineProps<{
   /** The open thread, for its delegate's calls to haex-vault (spec 021 US6). */
   threadId?: string | null
   permissionDisabled: boolean
+  /** The messages waiting for the agent in the open conversation (spec 072 US9). */
+  queueEntries: QueueEntry[]
+  /** A queued message can be handed to the running turn ("Jetzt senden", Ctrl+Enter). */
+  injectionOffered: boolean
 }>()
 
 const emit = defineEmits<{
   send: []
+  sendNow: []
+  sendEntryNow: [key: string]
+  withdrawEntry: [key: string]
   abort: []
   addAttachments: [paths: string[]]
   pasteFiles: [paste: PastedFiles]
@@ -141,15 +148,25 @@ defineExpose({ reset: async () => shell.value?.reset() })
     send-test-id="chat-send"
     :placeholder="t('chat.composer.placeholder')"
     :controls-label="t('chat.composer.settingsLabel')"
-    :input-disabled="composerInputDisabled"
     :send-disabled="sendDisabled"
     :show-cancel="!!streamingMessageId || turnSetupPending"
     :accept-pasted-files="!busy"
+    accept-send-now
     @send="emit('send')"
+    @send-now="emit('sendNow')"
     @abort="emit('abort')"
     @paste-files="emit('pasteFiles', $event)"
     @transcript="(text, autoSend) => emit('transcript', text, autoSend)"
   >
+    <template #above>
+      <ChatMessageQueueChips
+        :entries="queueEntries"
+        :injection-offered="injectionOffered"
+        @send-now="emit('sendEntryNow', $event)"
+        @withdraw="emit('withdrawEntry', $event)"
+      />
+    </template>
+
     <template #attachments>
       <ChatComposerAttachmentList
         v-if="attachments.length"

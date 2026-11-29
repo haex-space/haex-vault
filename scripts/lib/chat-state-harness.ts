@@ -190,7 +190,7 @@ const DEFAULT_INVOKE_HANDLERS: Record<string, InvokeHandler> = {
 
 const RETURN_STATEMENT = `
     return { send, abort, abortAll, newChat, streams, selectThread, handleToken, handleRetry, handleTurnComplete, handleToolCall,
-      reasoningByMessage,
+      reasoningByMessage, pendingStreamEvents: chatTranscript.pendingStreamEvents,
       historyDuration, startEditing, saveThreadTitle, cancelEditing,
       requestDelete, confirmDelete,
       handleToolPermissionRequest: chatTranscript.handleToolPermissionRequest,
@@ -198,7 +198,7 @@ const RETURN_STATEMENT = `
       threads, messagesByThread, activeThreadId,
       input, busy, activeModel, modelLoadPending, draftTitle,
       editingThreadId, editTitleError, renameError, deleteCandidate, deleteError,
-      composerInputDisabled, sendDisabled, pendingPrompts, streamingMessageId,
+      sendDisabled, queue, handleMessageInjected: queue.onInjected, pendingPrompts, streamingMessageId,
       streamingThreadId, lastError,
       updatePermissionMode, permissionMode, permissionModeSaving, syncFromLocation,
       addAttachments, attachments, activePeerId };
@@ -293,6 +293,15 @@ export function createChatState(
 ) {
   const tauri = createTauriDouble({ ...DEFAULT_INVOKE_HANDLERS }, invokeLog)
 
+  // What `toast.error(...)` was called with, in order: one recorder per state, so a case that makes
+  // several states reads only what its own page told the person.
+  const toastMessages: string[] = []
+  const toastDouble = {
+    error(message: string) {
+      toastMessages.push(message)
+    },
+  }
+
   const mountHooks: Array<() => unknown> = []
   const unmountHooks: Array<() => unknown> = []
   const vueDouble = {
@@ -316,6 +325,14 @@ export function createChatState(
       return { default: { sanitize: identity }, sanitize: identity }
     }
     if (specifier === 'marked') return nodeRequire('marked')
+    // The toasts of the page's composables, recorded so a case can read what the person was told.
+    if (specifier === 'vue-sonner') return { toast: toastDouble }
+    // The message queue's rules (spec 072 US9): pure, runs as it is.
+    if (specifier === '~/lib/chat/messageQueue')
+      return runComposable(
+        resolvePath(repoRoot, 'src/lib/chat/messageQueue.ts'),
+        req,
+      )
     if (specifier === '~/composables/useChat') return { useChat: () => chat }
     if (specifier === '~/composables/usePreferences') {
       // `usePreferences()` itself is overridden below to share the one
@@ -338,6 +355,12 @@ export function createChatState(
       const override = dependencyOverrides[name]
       return override ? { ...real, [name]: override } : real
     }
+    // The shape of a row the window makes itself; pure, runs as it is.
+    if (specifier === '~/lib/chat/messageRow')
+      return runComposable(
+        resolvePath(repoRoot, 'src/lib/chat/messageRow.ts'),
+        req,
+      )
     // Pure TS shared with the check scripts (the notice logic); runs as it is.
     if (specifier === '~/lib/chat/toolNotice')
       return runComposable(
@@ -469,6 +492,7 @@ export function createChatState(
     'useModelsStore',
     'storeToRefs',
     'useAgentModelState',
+    'useMessageQueue',
     'useConversations',
     'useShareInboxStore',
     'navigateTo',
@@ -541,6 +565,7 @@ export function createChatState(
           return { ok: true, result: null }
         },
     }).useAgentModelState,
+    req('~/composables/useMessageQueue').useMessageQueue,
     // Spec 072: no contact conversations in these cases; the list stays empty.
     () => {
       const { ref } = nodeRequire('vue') as typeof import('vue')
@@ -581,6 +606,8 @@ export function createChatState(
 
   return {
     ...state,
+    /** The messages `toast.error` showed since this state was created (spec 072 US9). */
+    toasts: toastMessages,
     /** Announces a change of `tables` as the backend's `vault-data-changed` event does. */
     emitVaultChange: (tables: string[]) => vaultData.dispatch(tables),
     modelStore,

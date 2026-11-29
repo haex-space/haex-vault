@@ -111,6 +111,8 @@ pub async fn active_local_model_info(
         context_window: row.context_window,
         engine: None,
         placement: None,
+        // A local model is the host's own step loop.
+        injectable: true,
     }))
 }
 

@@ -188,3 +188,56 @@ fn the_system_prompt_comes_first() {
         "{out}"
     );
 }
+
+// Spec 072 T165: a user message directly after the results of a tool round (a message injected into
+// the running turn, and the instruction of the wrap-up step) renders through the real templates of the
+// supported models, after the result, and leaves the model's turn open for its answer.
+
+fn history_with_injection() -> Vec<ChatMessage> {
+    let mut history = tool_history();
+    history.push(message(ChatRole::User, "And open the files settings too."));
+    history
+}
+
+#[test]
+fn qwen3_renders_a_user_message_after_a_tool_result() {
+    let format = detect(QWEN3).unwrap();
+    let out = render_with(QWEN3, format, &history_with_injection(), &[tool()], false);
+    assert!(
+        out.contains(
+            "<tool_response>\nopened the sync page\n</tool_response><|im_end|>\n\
+             <|im_start|>user\nAnd open the files settings too.<|im_end|>\n"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn qwen3_5_renders_a_user_message_after_a_tool_result() {
+    let format = detect(QWEN3_5).unwrap();
+    let out = render_with(QWEN3_5, format, &history_with_injection(), &[tool()], false);
+    assert!(out.contains("And open the files settings too."), "{out}");
+    let result_at = out.find("opened the sync page").expect("the result");
+    let user_at = out.find("And open the files settings too.").unwrap();
+    assert!(result_at < user_at, "the message follows the result: {out}");
+    assert!(
+        out.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn gemma4_renders_a_user_message_after_a_tool_result() {
+    let format = detect(GEMMA4).unwrap();
+    let out = render_with(GEMMA4, format, &history_with_injection(), &[tool()], false);
+    let result_at = out.find("opened the sync page").expect("the result");
+    let user_at = out
+        .find("<|turn>user\nAnd open the files settings too.<turn|>")
+        .unwrap_or_else(|| panic!("the message is a user turn: {out}"));
+    assert!(result_at < user_at, "the message follows the result: {out}");
+    assert!(out.ends_with("<|turn>model\n"), "{out}");
+}

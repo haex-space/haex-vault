@@ -51,6 +51,20 @@ export function useChatStreams(refs: StreamRefs) {
     refs.busy.value = false
   }
 
+  /**
+   * Registers the turn of a conversation that is not open as parked from its first moment: a message
+   * of its queue was sent into it while another conversation is open (spec 072 T168), so no refs of
+   * the page ever described it.
+   */
+  function registerParked(threadId: string, messageId: string) {
+    parked.set(threadId, {
+      threadId,
+      messageId,
+      buffer: '',
+      retryingMessageId: null,
+    })
+  }
+
   /** Brings the parked turn of `threadId` back as the open conversation's, if it has one. */
   function restore(threadId: string | null) {
     if (!threadId) return
@@ -129,6 +143,7 @@ export function useChatStreams(refs: StreamRefs) {
 
   return {
     parkActive,
+    registerParked,
     restore,
     park,
     switchTo,

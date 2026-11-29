@@ -12,6 +12,7 @@ pub mod default_model;
 pub(crate) mod delegate_context;
 pub mod eval;
 pub mod events;
+pub mod inject_commands;
 pub mod local_model;
 pub mod model_loading;
 pub mod model_lock;

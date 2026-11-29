@@ -329,6 +329,16 @@
     },
     "close": "Schließen",
     "send": "Senden",
+    "queue": {
+      "label": "Wartende Nachrichten",
+      "enqueue": "Einreihen",
+      "sendNow": "Jetzt senden",
+      "inserting": "Wird eingefügt",
+      "withdraw": "Nachricht entfernen",
+      "attachments": "{n} Anhang | {n} Anhänge",
+      "full": "Es können höchstens {max} Nachrichten pro Sitzung warten.",
+      "attachmentLeftOut": "Nicht angehängt: {names}"
+    },
     "cancel": "Abbruch",
     "download": "Herunterladen",
     "tokens": "{count} Tokens",

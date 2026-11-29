@@ -18,6 +18,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::adapters::AbortHandle;
+use crate::chat::turn::inbox::{Entry, Inbox, Push};
 
 /// What one running turn owns.
 struct TurnSlot {
@@ -31,6 +32,12 @@ struct TurnSlot {
     generation: Option<AbortHandle>,
     /// The ids of the approvals and questions this turn waits on.
     open_prompts: HashSet<Uuid>,
+    /// The messages the person sent into this turn (spec 072 US9). One per turn, found by its
+    /// conversation; closed when the turn stops taking entries.
+    inbox: Inbox,
+    /// Whether the model of this turn has a step to inject a message into (false for a delegate that
+    /// runs its own agent loop, FR-102).
+    injectable: bool,
 }
 
 /// What an abort takes out of a slot, so the caller can end it without holding the registry lock.
@@ -48,6 +55,16 @@ pub struct RunningTurn {
     pub thread_id: Option<Uuid>,
     pub task_id: Option<Uuid>,
     pub model_id: Option<String>,
+}
+
+/// What handing a message to the running turn of a conversation gave (spec 072 FR-095).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Injection {
+    /// The turn will store the message before its next model call, or give it back by ending.
+    TakenIn,
+    /// No turn of that conversation takes it: none runs, its model has no step to inject into, or
+    /// it is past the point where it takes messages.
+    NoRunningTurn,
 }
 
 /// Why a turn got no slot.
@@ -124,6 +141,8 @@ impl TurnSlots {
                 cancel,
                 generation: None,
                 open_prompts: HashSet::new(),
+                inbox: Inbox::default(),
+                injectable: true,
             },
         );
         Ok(TurnSlotGuard {
@@ -221,6 +240,61 @@ impl TurnSlots {
         if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
             slot.model_id = Some(model_id.to_owned());
         }
+    }
+
+    /// Names whether the model of a turn has a step to inject a message into.
+    pub fn set_injectable(&self, turn_id: Uuid, injectable: bool) {
+        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+            slot.injectable = injectable;
+        }
+    }
+
+    /// Hands `entry` to the inbox of the turn running in `thread_id` (spec 072 FR-095). Held under the
+    /// lock that also guards taking and closing, so an entry is either in the inbox the turn takes
+    /// from, or refused.
+    pub fn inject(&self, thread_id: Uuid, entry: Entry) -> Injection {
+        let mut state = lock(&self.state);
+        let Some(slot) = state
+            .slots
+            .values_mut()
+            .find(|slot| slot.thread_id == Some(thread_id))
+        else {
+            return Injection::NoRunningTurn;
+        };
+        if !slot.injectable {
+            return Injection::NoRunningTurn;
+        }
+        match slot.inbox.push(entry) {
+            Push::Held => Injection::TakenIn,
+            Push::Closed => Injection::NoRunningTurn,
+        }
+    }
+
+    /// Takes every entry of the turn's inbox, in order. Empty when the turn has none or no slot (a
+    /// turn run without a registered slot takes nothing).
+    pub fn take_inbox(&self, turn_id: Uuid) -> Vec<Entry> {
+        lock(&self.state)
+            .slots
+            .get_mut(&turn_id)
+            .map(|slot| slot.inbox.take_all())
+            .unwrap_or_default()
+    }
+
+    /// Closes the turn's inbox: from now on it answers _no running turn_, and what it still held is
+    /// dropped unstored (FR-097, FR-103).
+    pub fn close_inbox(&self, turn_id: Uuid) {
+        if let Some(slot) = lock(&self.state).slots.get_mut(&turn_id) {
+            slot.inbox.close();
+        }
+    }
+
+    /// Removes the entry with `key` from whichever inbox still holds it; `false` when the turn took it
+    /// already (the X of a chip marked "Wird eingefügt", FR-095).
+    pub fn withdraw(&self, key: Uuid) -> bool {
+        lock(&self.state)
+            .slots
+            .values_mut()
+            .any(|slot| slot.inbox.withdraw(key))
     }
 
     /// Keeps the abort handle of the stream the turn just started, replacing the one of the step

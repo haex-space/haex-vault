@@ -57,6 +57,8 @@ export function useChatTranscript(
   scrollToBottom: (options?: { force?: boolean }) => Promise<void>,
   errString: (e: unknown) => string,
   streams: ReturnType<typeof useChatStreams>,
+  /** A conversation's turn ended, whichever way (spec 072 US9: its message queue goes on). */
+  onTurnEnded: (e: TurnCompleteEvent) => void = () => {},
 ) {
   const pendingStreamEvents = new Map<string, PendingStreamEvents>()
   const pendingToolEvents = new Map<
@@ -65,6 +67,11 @@ export function useChatTranscript(
   >()
   const pendingTurnCompletions = new Map<string, TurnCompleteEvent>()
   const turnTerminalWaiters = new Map<string, Set<() => void>>()
+  /** The turns whose end is being applied right now (by assistant message id). A second report of the
+   * same end, such as the live event and the persisted row of a queued turn (spec 072 T168), must not
+   * apply it again while the first still reloads: that would clear the open conversation's streaming
+   * state a second time and let the message queue send twice. */
+  const endingTurns = new Set<string>()
   const errorsByThread = new Map<string, string>()
 
   function hasPendingTurn(threadId: string): boolean {
@@ -433,6 +440,8 @@ export function useChatTranscript(
         busy.value = false
       }
     }
+    // After `busy` is cleared: the first queued message of the conversation is sent as a new turn.
+    onTurnEnded(e)
   }
 
   /** Queues a prompt of `threadId`: shown at once for the active thread (each request once),
@@ -470,12 +479,24 @@ export function useChatTranscript(
     queuePrompt(threadId, { kind: 'choice', ...request })
   }
 
+  /** Applies a turn's end once: a report of an end that is being applied returns at once. */
+  async function endTurnOnce(e: TurnCompleteEvent) {
+    const id = e.assistantMessageId ?? e.threadId
+    if (endingTurns.has(id)) return
+    endingTurns.add(id)
+    try {
+      await applyTurnComplete(e)
+    } finally {
+      endingTurns.delete(id)
+    }
+    resolveTurnTerminal(e.threadId)
+  }
+
   async function handleTurnComplete(e: TurnCompleteEvent) {
     const parked = streams.parkedForMessage(e.assistantMessageId ?? '')
     if (parked && parked.threadId === e.threadId) {
       // The turn of a conversation that is not open: it ends without touching the open one.
-      await applyTurnComplete(e)
-      resolveTurnTerminal(e.threadId)
+      await endTurnOnce(e)
       return
     }
     if (turnSetupPending.value) {
@@ -488,8 +509,7 @@ export function useChatTranscript(
       streamingMessageId.value !== e.assistantMessageId
     )
       return
-    await applyTurnComplete(e)
-    resolveTurnTerminal(e.threadId)
+    await endTurnOnce(e)
   }
 
   return {

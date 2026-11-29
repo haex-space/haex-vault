@@ -26,10 +26,13 @@ const props = defineProps<{
   showCancel?: boolean
   /** Files and images on the clipboard are handed to the parent (`pasteFiles`) instead of pasted. */
   acceptPastedFiles?: boolean
+  /** Ctrl+Enter is the parent's (`sendNow`, spec 072 FR-091); without it the key does nothing here. */
+  acceptSendNow?: boolean
 }>()
 
 const emit = defineEmits<{
   send: []
+  sendNow: []
   abort: []
   transcript: [text: string, autoSend: boolean]
   pasteFiles: [paste: PastedFiles]
@@ -68,6 +71,15 @@ function onEnter(event: KeyboardEvent) {
   event.preventDefault()
   submit()
 }
+
+// Ctrl+Enter sends into the running turn (spec 072 FR-091); Shift+Enter stays the line break. Only
+// where the parent takes it, so a contact or group conversation keeps its keys (FR-105).
+function onCtrlEnter(event: KeyboardEvent) {
+  if (!props.acceptSendNow) return
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  if (!voiceRecording.value) emit('sendNow')
+}
 </script>
 
 <template>
@@ -91,6 +103,7 @@ function onEnter(event: KeyboardEvent) {
           :disabled="inputDisabled"
           :data-testid="inputTestId"
           @keydown.enter.exact="onEnter"
+          @keydown.enter.ctrl.exact="onCtrlEnter"
           @paste="onPaste"
         />
         <div
@@ -116,8 +129,8 @@ function onEnter(event: KeyboardEvent) {
               ><Icon name="lucide:square" class="size-4"
             /></UiButtonIcon>
             <UiButtonIcon
-              v-else
-              :label="t('chat.send')"
+              v-if="!showCancel || input.trim()"
+              :label="showCancel ? t('chat.queue.enqueue') : t('chat.send')"
               size="icon-sm"
               type="submit"
               :disabled="!input.trim() || sendDisabled"

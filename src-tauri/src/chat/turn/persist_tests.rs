@@ -71,3 +71,50 @@ async fn failed_thread_update_rolls_back_final_assistant_message() {
     .await
     .unwrap();
 }
+
+// Spec 072 FR-098 (T155): a message injected into a turn is an ordinary user row between the tool rows
+// and the answer; a history rebuilt for a later turn reads it as a plain user message there.
+#[test]
+fn a_history_with_an_injected_user_row_between_tool_rows_and_the_answer_reads_in_order() {
+    use crate::adapters::types::ChatRole;
+    use crate::chat::send::history_to_messages;
+
+    let row = |role: MessageRole, content: &str, at: i64| ChatMessage {
+        role,
+        content: content.to_owned(),
+        created_at: at,
+        ..empty_tool_message(Uuid::new_v4(), Uuid::nil(), None)
+    };
+    let call = ChatMessage {
+        tool_name: Some("echo".into()),
+        tool_call_id: Some("c1".into()),
+        tool_input: Some("{}".into()),
+        ..row(MessageRole::ToolCall, "", 2)
+    };
+    let result = ChatMessage {
+        tool_call_id: Some("c1".into()),
+        tool_is_error: Some(false),
+        ..row(MessageRole::ToolResult, "done", 3)
+    };
+    let history = vec![
+        row(MessageRole::User, "first", 1),
+        call,
+        result,
+        row(MessageRole::User, "injected while it worked", 4),
+        row(MessageRole::Assistant, "the answer", 5),
+    ];
+
+    let messages = history_to_messages(&history);
+
+    let roles: Vec<&str> = messages
+        .iter()
+        .map(|m| match m.role {
+            ChatRole::User => "user",
+            ChatRole::Assistant => "assistant",
+            ChatRole::ToolCall { .. } => "call",
+            ChatRole::ToolResult { .. } => "result",
+        })
+        .collect();
+    assert_eq!(roles, ["user", "call", "result", "user", "assistant"]);
+    assert_eq!(messages[3].content, "injected while it worked");
+}

@@ -383,7 +383,6 @@ test('keeps a draft editable while model loading blocks sending', async () => {
   state.modelLoadPending.value = true
   state.busy.value = true
 
-  assert.equal(state.composerInputDisabled.value, false)
   assert.equal(state.sendDisabled.value, true)
   await state.send()
   assert.equal(sends, 0)

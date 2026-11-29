@@ -329,6 +329,16 @@
     },
     "close": "Close",
     "send": "Send",
+    "queue": {
+      "label": "Waiting messages",
+      "enqueue": "Queue",
+      "sendNow": "Send now",
+      "inserting": "Being inserted",
+      "withdraw": "Remove message",
+      "attachments": "{n} file | {n} files",
+      "full": "At most {max} messages can wait per session.",
+      "attachmentLeftOut": "Not attached: {names}"
+    },
     "cancel": "Cancel",
     "download": "Download",
     "tokens": "{count} tokens",

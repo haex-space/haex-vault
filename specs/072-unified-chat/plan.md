@@ -226,6 +226,14 @@ The one change to the agent's turn in this spec; reasons in [research.md](./rese
   single lock makes a send wait or fail as it does now, and PR Q can ship before or after them.
 - **Inbox per turn.** The host keeps the inbox per running turn: a map keyed by thread id in
   `ChatState` until T009, a field of `TurnSlot` after it; never one inbox for the chat.
+- **As built.** The inbox is a field of `TurnSlot` (`chat/turn_slots.rs`, spec 068 T009), its entries and
+  rules are `chat/turn/inbox.rs`, and the turn takes them in `chat/turn/inject.rs`. The turn loop has no
+  app handle, so the command builds each entry's attachment reader (`chat::attachments::read_usable`,
+  the one function `start_turn` reads with) and the loop calls it when it takes the entry. The adapters
+  say whether they can take an injection (`ProviderAdapter::injectable`, false for a delegate); the
+  window reads it from the loaded model's `injectable`. The window's part is `lib/chat/messageQueue.ts`
+  (rules) and `useMessageQueue` (state); Ctrl+Enter and the chip buttons call the composable directly,
+  not through the action catalog, since no agent may drive them.
 - **Injection point.** `TurnRunner::tool_round` (`src-tauri/src/chat/turn/tool_round.rs`): after the
   round is stored and appended to the request, and after the round cap check, before it returns
   `RoundOutcome::Continue` and `run` calls `run_step` again. `inject.rs` takes the inbox there.

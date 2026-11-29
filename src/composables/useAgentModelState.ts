@@ -8,7 +8,6 @@ import { computed, type Ref } from 'vue'
  */
 export function useAgentModelState(deps: {
   busy: Ref<boolean>
-  streamingMessageId: Ref<string | null>
   lastError: Ref<string | null>
 }) {
   const modelStore = useModelsStore()
@@ -34,12 +33,6 @@ export function useAgentModelState(deps: {
     )
   })
 
-  const composerInputDisabled = computed(
-    () =>
-      deps.busy.value &&
-      !modelLoadPending.value &&
-      deps.streamingMessageId.value === null,
-  )
   const sendDisabled = computed(
     () =>
       !activeModel.value ||
@@ -66,7 +59,6 @@ export function useAgentModelState(deps: {
     modelStore,
     ...refs,
     isDelegateModel,
-    composerInputDisabled,
     sendDisabled,
     displayedError,
     dismissError,

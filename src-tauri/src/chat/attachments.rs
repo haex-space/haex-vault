@@ -211,6 +211,34 @@ pub fn read_image_preview(opener: &impl Opener, file: &PickedFile) -> Result<Vec
     Ok(bytes)
 }
 
+/// Reads every file of a send, each fresh (FR-018), and keeps those the model can use. A file that
+/// cannot be read, has an unsupported kind or is a kind the model does not take is left out and
+/// named in the second list; it never fails the send. The one function a typed send and a message
+/// injected into a running turn (spec 072 US9, FR-096) both read their attachments with.
+pub fn read_usable(
+    opener: &impl Opener,
+    files: &[PickedFile],
+    capabilities: Option<&ModelCapabilities>,
+) -> (Vec<Attachment>, Vec<String>) {
+    let mut read = Vec::new();
+    let mut excluded = Vec::new();
+    for file in files {
+        let file_name = picked::display_name(opener, file);
+        match read_attachment_content(opener, file) {
+            Ok(attachment)
+                if matches!(
+                    usability_for(&attachment.kind, capabilities),
+                    AttachmentUsability::Usable
+                ) =>
+            {
+                read.push(attachment)
+            }
+            Ok(_) | Err(_) => excluded.push(file_name),
+        }
+    }
+    (read, excluded)
+}
+
 /// Re-reads the file at send time (FR-018 — a file can vanish or change
 /// between attach and send). Errors here mean the caller must exclude this
 /// one attachment from the send, not fail the whole message.
