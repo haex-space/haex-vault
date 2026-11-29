@@ -266,6 +266,13 @@ watch(
   },
 )
 
+/** Shown under the repeat field (red) once it holds something that differs from the passphrase. */
+const confirmError = computed(() =>
+  passphraseConfirm.value && passphraseConfirm.value !== passphrase.value
+    ? t('onboarding.create.passphraseMismatch')
+    : undefined,
+)
+
 const canSubmit = computed(
   () =>
     code.value.trim().length > 0 &&
@@ -450,6 +457,7 @@ function onOpenVault() {
           id="link-passphrase-confirm"
           v-model="passphraseConfirm"
           :label="t('onboarding.create.passphraseConfirm')"
+          :error="confirmError"
           :labels="fieldLabels.password.value"
         />
         <div
