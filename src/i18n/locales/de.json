@@ -340,7 +340,6 @@
       "attachmentLeftOut": "Nicht angehängt: {names}"
     },
     "cancel": "Abbruch",
-    "download": "Herunterladen",
     "tokens": "{count} Tokens",
     "errorLabel": "(Fehler)",
     "cancelledLabel": "(Abgebrochen)",
@@ -349,21 +348,15 @@
       "assistant": "Assistent",
       "system": "System"
     },
-    "fit": {
-      "fits": "passt",
-      "tight": "passt knapp",
-      "too_big": "zu groß",
-      "unknown": "unbekannt"
-    },
     "catalog": {
-      "meta": "~{size} · Kontext {context} · {license} · {fit}",
       "trial": "Zum Ausprobieren"
     },
     "empty": {
       "title": "Woran möchtest du arbeiten?",
       "description": "Schreibe eine Nachricht, um den Chat mit {modelName} zu starten.",
       "noModelsTitle": "Erstes Modell einrichten",
-      "noModelsDescription": "Lade eines der unten vorgeschlagenen Modelle herunter, um lokal zu chatten. Alternativ kannst du unter Einstellungen einen API-Anbieter (Anthropic …) hinterlegen — der Chat greift dann auf dessen Modelle zu."
+      "noModelsDescription": "Richte in den KI-Einstellungen ein lokales Modell oder einen API-Anbieter (Anthropic …) ein, um zu chatten.",
+      "openAiSettings": "KI-Einstellungen öffnen"
     },
     "composer": {
       "placeholder": "Nachricht an HaexVault …",

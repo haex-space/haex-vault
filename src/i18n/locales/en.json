@@ -340,7 +340,6 @@
       "attachmentLeftOut": "Not attached: {names}"
     },
     "cancel": "Cancel",
-    "download": "Download",
     "tokens": "{count} tokens",
     "errorLabel": "(error)",
     "cancelledLabel": "(stopped)",
@@ -349,21 +348,15 @@
       "assistant": "Assistant",
       "system": "System"
     },
-    "fit": {
-      "fits": "fits",
-      "tight": "tight fit",
-      "too_big": "too large",
-      "unknown": "unknown"
-    },
     "catalog": {
-      "meta": "~{size} · Context {context} · {license} · {fit}",
       "trial": "To try"
     },
     "empty": {
       "title": "What would you like to work on?",
       "description": "Write a message to start chatting with {modelName}.",
       "noModelsTitle": "Set up your first model",
-      "noModelsDescription": "Download one of the suggested models below to chat locally. Alternatively, add an API provider (Anthropic …) in Settings — the chat will then use its models."
+      "noModelsDescription": "Set up a local model or an API provider (Anthropic …) in the AI settings to start chatting.",
+      "openAiSettings": "Open AI settings"
     },
     "composer": {
       "placeholder": "Message HaexVault …",
