@@ -130,6 +130,8 @@ N → H  Proof      { nonce_n, endpoint_n, device_n, vault_device_uuid, name, sc
 H → N  HostProof  { mac_h }
        -- H zeigt Name und Rollenfrage; wartet auf die Nutzerin --
 H → N  Decision   { accepted: bool }
+H → N  Plan       { total: u64 }  -- nur nach einem Ja: Summe der `wire_size` aller Änderungen
+                                   -- der folgenden Seiten
 H → N  Page(page)  -- wiederholt für jede Snapshot-Seite
 H → N  Transfer   { link_id, envelopes, list_payload, list_signature,
                     vault_secret: Option<SecretBytes> }
@@ -169,5 +171,9 @@ lp(endpoint_n) ‖ lp(device_h) ‖ lp(device_n) ‖ rolle_x)`, `rolle_x` ∈ {`
   hat (FR-007). Sobald das neue Gerät auf Hs wirksamer Liste steht, löscht H den Datensatz
   (`host::drop_listed`); sonst nach 24 Stunden. Liegt der Datensatz schon in
   `awaiting_publication`, veröffentlicht H ihn beim Öffnen wie beschrieben.
+- `Plan` dient nur der Fortschrittsanzeige: Beide Seiten zählen je gesendeter oder angewendeter
+  Seite die `wire_size` ihrer Änderungen (`Page::size`) gegen `total`. Ein Gerät, das `Plan` nicht
+  kennt, bricht den Link mit einem Protokollfehler ab; beide Geräte müssen dieselbe Version haben
+  oder zumindest `Plan` beherrschen.
 - `vault_secret` wird nur bei gewählter Hauptgerät-Rolle gesendet und nur auf dieser Verbindung
   (FR-038).

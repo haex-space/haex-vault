@@ -27,7 +27,7 @@ use crate::sync::link::code::{LinkCode, CODE_LIFETIME};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::host::{self, Decision, Host, Outcome};
 use crate::sync::link::meeting;
-use crate::sync::link::status::{LinkCodeInfo, LinkingStage, LinkingStatus};
+use crate::sync::link::status::{LinkCodeInfo, LinkProgress, LinkingStage, LinkingStatus};
 use crate::sync::link::text;
 use crate::sync::registry::SyncRuntime;
 use crate::sync::servers;
@@ -62,8 +62,33 @@ enum Slot {
         id: u64,
         name: String,
         decide: Option<oneshot::Sender<Decision>>,
+        /// Set once the user said yes and the snapshot goes over.
+        progress: Option<LinkProgress>,
         cancel: CancellationToken,
     },
+}
+
+impl Slot {
+    /// What the interface is told about this slot, `None` when idle.
+    fn status(&self) -> Option<LinkingStatus> {
+        match self {
+            Slot::Idle => None,
+            Slot::CodeShown { .. } => Some(LinkingStatus {
+                stage: LinkingStage::CodeShown,
+                new_device_name: None,
+                progress: None,
+            }),
+            Slot::Awaiting { name, progress, .. } => Some(LinkingStatus {
+                stage: if progress.is_some() {
+                    LinkingStage::Transferring
+                } else {
+                    LinkingStage::AwaitingConfirmation
+                },
+                new_device_name: Some(name.clone()),
+                progress: *progress,
+            }),
+        }
+    }
 }
 
 struct Shared {
@@ -92,17 +117,7 @@ impl LinkHost {
 
     /// The link in progress, for `sync_status`.
     pub fn status(&self) -> Option<LinkingStatus> {
-        match &*self.shared.slot() {
-            Slot::Idle => None,
-            Slot::CodeShown { .. } => Some(LinkingStatus {
-                stage: LinkingStage::CodeShown,
-                new_device_name: None,
-            }),
-            Slot::Awaiting { name, .. } => Some(LinkingStatus {
-                stage: LinkingStage::AwaitingConfirmation,
-                new_device_name: Some(name.clone()),
-            }),
-        }
+        self.shared.slot().status()
     }
 
     /// Shows a new code and starts waiting for the new installation. Only a
@@ -220,17 +235,7 @@ impl Shared {
 
     /// Emits the current link status, or `None` when the host is idle.
     fn announce(&self) {
-        let status = match &*self.slot() {
-            Slot::Idle => None,
-            Slot::CodeShown { .. } => Some(LinkingStatus {
-                stage: LinkingStage::CodeShown,
-                new_device_name: None,
-            }),
-            Slot::Awaiting { name, .. } => Some(LinkingStatus {
-                stage: LinkingStage::AwaitingConfirmation,
-                new_device_name: Some(name.clone()),
-            }),
-        };
+        let status = self.slot().status();
         (self.emit)(status);
     }
 
@@ -259,12 +264,35 @@ impl Shared {
                     id,
                     name,
                     decide: Some(decide),
+                    progress: None,
                     cancel,
                 };
                 drop(slot);
                 self.announce();
             }
         }
+    }
+
+    /// Records and announces how far the snapshot has come, if `id` is still live. Announces only
+    /// when the whole percent changes, so a large vault does not flood the interface with events.
+    fn transferred(&self, id: u64, progress: LinkProgress) {
+        let mut slot = self.slot();
+        let Slot::Awaiting {
+            id: live,
+            progress: shown,
+            ..
+        } = &mut *slot
+        else {
+            return;
+        };
+        if *live != id
+            || shown.is_some_and(|s| s.percent() == progress.percent() && s.total == progress.total)
+        {
+            return;
+        }
+        *shown = Some(progress);
+        drop(slot);
+        self.announce();
     }
 }
 
@@ -306,6 +334,10 @@ async fn drive(
             _ = tokio::time::sleep(DECISION_TIMEOUT) => Decision::Reject,
         }
     };
+    let on_progress = {
+        let shared = Arc::clone(shared);
+        move |progress: LinkProgress| shared.transferred(id, progress)
+    };
     let host = Host {
         replica: &runtime.replica,
         keys: &runtime.keys,
@@ -314,7 +346,16 @@ async fn drive(
         schema: local_schema(),
         now_ms: now_ms(),
     };
-    let outcome = host::run(&mut send, &mut recv, remote, &host, on_new_device, decision).await;
+    let outcome = host::run(
+        &mut send,
+        &mut recv,
+        remote,
+        &host,
+        on_new_device,
+        decision,
+        on_progress,
+    )
+    .await;
     let _ = send.finish();
     if matches!(outcome, Ok(Outcome::Linked { .. })) {
         // The list changed behind `VaultDb`, so tell the session and
@@ -451,3 +492,7 @@ fn now_ms() -> u64 {
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+#[path = "host_task_tests.rs"]
+mod tests;

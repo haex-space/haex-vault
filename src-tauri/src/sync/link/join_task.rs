@@ -353,9 +353,7 @@ async fn exchange(
     let on_stage = |stage: Stage| {
         let state = match stage {
             Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation,
-            Stage::Transferring { pages } => LinkJoinState::Transferring {
-                progress: u32::try_from(pages).unwrap_or(u32::MAX),
-            },
+            Stage::Transferring { progress } => LinkJoinState::Transferring { progress },
         };
         this.update(emit, state);
     };

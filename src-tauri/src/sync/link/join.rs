@@ -21,6 +21,7 @@ use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::pending::{self, Pending, State};
+use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::LinkMessage;
 use crate::sync::replica::Replica;
 use crate::sync::signing;
@@ -45,9 +46,9 @@ pub struct Join<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     WaitingForConfirmation,
-    /// The snapshot arrives; `pages` counts the pages applied so far.
+    /// The snapshot arrives, `progress` of the way.
     Transferring {
-        pages: usize,
+        progress: LinkProgress,
     },
 }
 
@@ -123,11 +124,16 @@ where
     }
 
     let mut inbox = Inbox::new();
-    let mut pages = 0;
-    on_stage(Stage::Transferring { pages });
+    let mut progress = match expect_value(recv, FRAME_LIMIT).await? {
+        LinkMessage::Plan { total } => LinkProgress { done: 0, total },
+        LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
+        _ => return Err(LinkError::Protocol("expected the plan of the transfer")),
+    };
+    on_stage(Stage::Transferring { progress });
     let (link_id, envelopes, list_payload, list_signature, vault_secret) = loop {
         match expect_value(recv, FRAME_LIMIT).await? {
             LinkMessage::Page(page) => {
+                progress.done += page.size();
                 let replica = Arc::clone(join.replica);
                 let (back, received) = tokio::task::spawn_blocking(move || {
                     let received = inbox.receive(&replica, page);
@@ -136,8 +142,7 @@ where
                 .await?;
                 inbox = back;
                 received?;
-                pages += 1;
-                on_stage(Stage::Transferring { pages });
+                on_stage(Stage::Transferring { progress });
             }
             LinkMessage::Transfer {
                 link_id,

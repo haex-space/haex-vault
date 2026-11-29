@@ -27,6 +27,7 @@ import {
 } from '~/lib/sync/linkForm'
 import type { Ref } from 'vue'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
+import { linkPercent } from '~/lib/sync/linkProgress'
 
 interface Props {
   open: boolean
@@ -84,6 +85,13 @@ const stateKind = computed(() => state.value?.state ?? '')
 const doneVaultName = computed(() => {
   const current = state.value
   return current?.state === 'done' ? current.vaultName : ''
+})
+/** While the vault goes over: the whole percent; otherwise `undefined`. */
+const transferPercent = computed(() => {
+  const current = state.value
+  return current?.state === 'transferring'
+    ? (linkPercent(current.progress) ?? 0)
+    : undefined
 })
 const failureReason = computed(() => {
   const current = state.value
@@ -512,10 +520,25 @@ function onOpenVault() {
         :data-state="stateKind"
       >
         <template v-if="running">
-          <Icon name="lucide:loader-circle" class="size-8 animate-spin" />
+          <Icon
+            v-if="transferPercent === undefined"
+            name="lucide:loader-circle"
+            class="size-8 animate-spin"
+          />
           <p class="font-medium">
             {{ t(`onboarding.link.state.${stateKind}`) }}
           </p>
+          <template v-if="transferPercent !== undefined">
+            <UiProgress
+              class="w-full max-w-md"
+              :value="transferPercent"
+              :label="t('onboarding.link.state.transferring')"
+              data-testid="link-transfer-bar"
+            />
+            <p class="text-sm text-muted-foreground">
+              {{ t('onboarding.link.percent', { percent: transferPercent }) }}
+            </p>
+          </template>
           <p
             v-if="stateKind === 'searching'"
             class="text-sm text-muted-foreground"

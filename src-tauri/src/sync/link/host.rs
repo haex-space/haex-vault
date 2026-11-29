@@ -22,6 +22,7 @@ use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::pending::{self, Pending, State};
+use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::{AbortReason, LinkMessage, SecretBytes};
 use crate::sync::outbound::serve_pull;
 use crate::sync::progress::Vector;
@@ -64,7 +65,8 @@ pub struct Host<'a> {
 
 /// Runs the host side on `send`/`recv`, the stream to the endpoint
 /// `remote_endpoint`. `on_new_device` learns the new device's name once its
-/// proof checked out; `decision` resolves when the user answered.
+/// proof checked out; `decision` resolves when the user answered; `on_progress` learns how far the
+/// snapshot has gone over once the user said yes.
 pub async fn run<W, R, F>(
     send: &mut W,
     recv: &mut R,
@@ -72,6 +74,7 @@ pub async fn run<W, R, F>(
     host: &Host<'_>,
     on_new_device: impl FnOnce(NewDevice),
     decision: F,
+    mut on_progress: impl FnMut(LinkProgress),
 ) -> Result<Outcome, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
@@ -155,8 +158,23 @@ where
     let replica = Arc::clone(host.replica);
     let mut outbox =
         tokio::task::spawn_blocking(move || serve_pull(&replica, &Vector::new())).await??;
+    let mut progress = LinkProgress {
+        done: 0,
+        total: outbox.remaining_size(),
+    };
+    write_value(
+        send,
+        &LinkMessage::Plan {
+            total: progress.total,
+        },
+        FRAME_LIMIT,
+    )
+    .await?;
+    on_progress(progress);
     while let Some(page) = outbox.next_page() {
+        progress.done += page.size();
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
+        on_progress(progress);
     }
     let transfer = LinkMessage::Transfer {
         link_id: prepared.link_id,

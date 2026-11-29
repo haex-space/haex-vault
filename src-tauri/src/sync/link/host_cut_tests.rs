@@ -88,6 +88,7 @@ async fn joiner_that_vanishes(
             &host,
             |_| {},
             async { Decision::Accept { as_main: false } },
+            |_| {},
         ),
         script,
     );
@@ -265,6 +266,7 @@ async fn link_whose_done_is_lost(
             &host,
             |_| {},
             async { Decision::Accept { as_main: false } },
+            |_| {},
         )
         .await
     };

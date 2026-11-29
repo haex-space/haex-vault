@@ -91,4 +91,7 @@ pub enum LinkMessage {
     },
     /// Either side: the link ends here.
     Abort { reason: AbortReason },
+    /// H → N: right after the accepted decision, how much the pages that follow add up to (the sum
+    /// of their changes' `wire_size`), so N can show how far the transfer is.
+    Plan { total: u64 },
 }
