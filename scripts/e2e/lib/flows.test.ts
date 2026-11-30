@@ -265,4 +265,24 @@ describe('answerFirstOpen', () => {
     assert.ok(clickedHooks[0]?.includes(asked[0]), clickedHooks.join(' | '))
     assert.ok(clickedHooks[1]?.includes(asked[1]), clickedHooks.join(' | '))
   })
+
+  it('presses the control by the DOM when a dialog on top keeps the pointer from it', async () => {
+    let named = false
+    let pressedByDom = 0
+    driver.onFind(() => ['el-1'])
+    driver.onDisplayed(() => true)
+    driver.onClick(() => 'intercepted')
+    driver.onExecute((kind, script) => {
+      if (kind === 'async')
+        return { value: { ok: true, data: { alias: named ? 'laptop' : null } } }
+      if (script.includes('?.click()')) {
+        pressedByDom += 1
+        named = true
+        return { value: null }
+      }
+      return { value: 'first-open-device-save' }
+    })
+    await answerFirstOpen(instance)
+    assert.equal(pressedByDom, 1)
+  })
 })
