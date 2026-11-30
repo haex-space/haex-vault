@@ -152,7 +152,17 @@ export async function answerFirstOpen(
         `return document.querySelector('[data-testid="first-open-contact-skip"]') ? 'first-open-contact-skip' : document.querySelector('[data-testid="first-open-device-save"]') ? 'first-open-device-save' : null`,
       )
       .catch(() => null)
-    if (shown !== null) await instance.click(shown)
+    if (shown !== null) {
+      // A share that waited for the vault opens its dialog over the drawer (a person answers that
+      // dialog first), and a pointer click then lands on the dialog. The drawer answers to a click
+      // event all the same, so after a short wait for the pointer the button is pressed by the DOM.
+      await instance.click(shown, 2_000).catch(async () => {
+        await instance.exec(
+          `document.querySelector('[data-testid="' + arguments[0] + '"]')?.click()`,
+          [shown],
+        )
+      })
+    }
     if (Date.now() >= end) {
       throw new Error(
         `timed out after ${deadlineMs} ms answering the first-open drawer`,
