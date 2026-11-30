@@ -59,6 +59,38 @@ fn count_real_known_devices(db: &Database) -> i64 {
     .expect("count known_devices")
 }
 
+/// The alias of this installation's `known_devices` row after a genesis open with the bootstrap
+/// that `bootstrap_for` builds for the installation-id file.
+fn genesis_alias(bootstrap_for: impl FnOnce(PathBuf) -> HaexBootstrap) -> Option<String> {
+    let tmp = tempfile::tempdir().expect("tmp dir");
+    let installation_id = installation_id_path(tmp.path());
+    let db = Database::open(DatabaseConfig {
+        bootstrap: Arc::new(bootstrap_for(installation_id.clone())),
+        ..make_config(tmp.path().join("vault.db"), installation_id, true)
+    })
+    .expect("genesis open");
+    db.with_connection(|c| {
+        c.query_row(
+            "SELECT alias FROM known_devices WHERE vault_device_uuid != ?1",
+            params![VAULT_SCOPE_UUID.to_string()],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .map_err(Into::into)
+    })
+    .expect("alias")
+}
+
+#[test]
+/// Spec 104: an installation that joins a vault without a name has no alias, so the workspace
+/// asks for one; a link names it up front.
+fn a_new_installation_has_no_alias_unless_it_was_named() {
+    assert_eq!(genesis_alias(HaexBootstrap::new), None);
+    assert_eq!(
+        genesis_alias(|id| HaexBootstrap::new(id).with_alias("Laptop")),
+        Some("Laptop".to_string())
+    );
+}
+
 #[test]
 /// Verifies that reopening a vault preserves its installation and device identities.
 fn bootstrap_genesis_and_reopen_reuse_uuid() {

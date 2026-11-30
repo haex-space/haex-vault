@@ -33,7 +33,8 @@ export interface TierRecommendation<TEntry = CatalogEntry> {
 /**
  * Shared shape behind every "browse a built-in model catalog" composable
  * (spec 010): list every entry annotated with a hardware-fit verdict, and
- * fetch exactly three tier recommendations for the onboarding wizard.
+ * fetch exactly three tier recommendations (no screen asks for them since the wizard
+ * went, spec 104).
  * Parameterized by which Tauri commands to call and which entry type to
  * expect, so the chat catalog (`useCatalog`) and the STT catalog
  * (`useSttCatalog`) share one implementation instead of two near-identical
@@ -51,7 +52,7 @@ export function makeCatalogComposable<
 
     /**
      * Returns exactly three tier-labelled recommendations
-     * (Easy/Sweet/Max) for the onboarding wizard.
+     * (Easy/Sweet/Max). Unused since the onboarding wizard was removed (spec 104).
      */
     async function recommendTiersAsync(): Promise<
       TierRecommendation<TEntry>[]
@@ -65,7 +66,7 @@ export function makeCatalogComposable<
 
 /**
  * Reads the built-in chat/agent model catalog, annotated per entry with a
- * fit verdict against the current hardware. Serves the onboarding wizard's
+ * fit verdict against the current hardware. Serves the model settings'
  * "here are models that would work on this device" list.
  */
 export const useCatalog = makeCatalogComposable<

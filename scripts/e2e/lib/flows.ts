@@ -127,6 +127,42 @@ export async function waitForPath(
 }
 
 /**
+ * Answers the first-open drawer (spec 104) the way a person does: "Später" on the contact card, the
+ * suggested name for the device. A device without a name always gets the drawer, which covers the
+ * workspace until it is answered, so every scenario that opens a vault goes through here. Does
+ * nothing on a device that has a name.
+ */
+export async function answerFirstOpen(
+  instance: FlowInstance,
+  deadlineMs = 15_000,
+): Promise<void> {
+  const unnamed = async (): Promise<boolean> => {
+    const info = await instance.invoke('current_device_info')
+    return (
+      'ok' in info &&
+      info.ok &&
+      (info.data as { alias: string | null } | null)?.alias === null
+    )
+  }
+  if (!(await unnamed())) return
+  const end = Date.now() + deadlineMs
+  while (await unnamed()) {
+    const shown = await instance
+      .exec<string | null>(
+        `return document.querySelector('[data-testid="first-open-contact-skip"]') ? 'first-open-contact-skip' : document.querySelector('[data-testid="first-open-device-save"]') ? 'first-open-device-save' : null`,
+      )
+      .catch(() => null)
+    if (shown !== null) await instance.click(shown)
+    if (Date.now() >= end) {
+      throw new Error(
+        `timed out after ${deadlineMs} ms answering the first-open drawer`,
+      )
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  }
+}
+
+/**
  * Waits until the workspace of an opened vault is in place: the route, then the window manager's
  * restored session (spec 022). A window opened before that is replaced by the restore, so a scenario
  * that opens one right after a (re)start would lose it.
@@ -136,6 +172,7 @@ export async function waitForWorkspace(
   deadlineMs = 15_000,
 ): Promise<void> {
   await waitForPath(instance, '/workspace/')
+  await answerFirstOpen(instance, deadlineMs)
   const end = Date.now() + deadlineMs
   for (;;) {
     const restored = await instance

@@ -236,6 +236,8 @@ fast as before.
 
 ### User Story 5 - Pocket TTS is the default, offered in the onboarding (Priority: P3)
 
+> **Amended 2026-11-29**: the offer in the onboarding is removed with the wizard (spec 104); the voice settings download the Pocket model.
+
 Clara sets up haex for the first time. The onboarding's last step offers the Pocket TTS model of her language;
 she downloads it, and the voice assistant speaks as soon as she turns it on. Qwen3-TTS is there in the voice
 settings for whoever wants the more natural sound and has the hardware for it.
@@ -352,7 +354,7 @@ assistant: the first answer is spoken by Pocket TTS without a further download.
 - **FR-012**: When no speech model was chosen on a device, the language's Pocket TTS model MUST be the default,
   on every platform (operator 2026-11-06; until then Qwen3-TTS was the default outside Android). Qwen3-TTS MUST
   stay selectable wherever the build can run it and MUST speak only when chosen.
-- **FR-012a**: The onboarding MUST end with a voice step that offers the Pocket TTS model of the interface
+- **FR-012a** (removed 2026-11-29 with the onboarding wizard, spec 104 FR-005; the voice is downloaded in the voice settings): The onboarding MUST end with a voice step that offers the Pocket TTS model of the interface
   language, with its size, asking before the download like the steps before (043 FR-028) and skippable; once it
   is downloaded the voice assistant speaks without a further download. The step is left out when the model is
   installed already.

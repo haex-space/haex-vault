@@ -222,7 +222,7 @@ answer carries `tool_limit_reached`.
 
 **Workspace / Arbeitsbereich**:
 Same concept. "Arbeitsbereich" as German UI label (visible in
-onboarding wizard, workspace-landing headers). "Workspace" in code,
+first-open drawer, workspace-landing headers). "Workspace" in code,
 folder names (`src/pages/workspace/`), and technical documentation.
 
 **Gerätename / `alias`**:

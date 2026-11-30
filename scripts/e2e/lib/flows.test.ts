@@ -1,6 +1,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  answerFirstOpen,
   createAndUnlock,
   connectProvider,
   openChat,
@@ -47,7 +48,9 @@ describe('createAndUnlock', () => {
   it('creates the instance by backend call, then navigates straight to its workspace, recording unlocked', async () => {
     driver.onExecute((kind, script) => {
       if (kind === 'async') {
-        assert.match(script, /create_instance|set_pref/)
+        assert.match(script, /create_instance|set_pref|current_device_info/)
+        if (script.includes('current_device_info'))
+          return { value: { ok: true, data: { alias: 'laptop' } } }
         if (script.includes('set_pref'))
           return { value: { ok: true, data: null } }
         assert.match(script, /"name":"test"/)
@@ -224,5 +227,42 @@ describe('startReply', () => {
       controller.abort()
       await provider.close()
     }
+  })
+})
+
+// Last: the fake driver keeps its recorded requests and handlers, and this one clicks.
+describe('answerFirstOpen', () => {
+  it('does nothing on a device that has a name', async () => {
+    const clicked = () =>
+      driver.requests.filter((r) => r.path.endsWith('/click')).length
+    const before = clicked()
+    driver.onExecute(() => ({ value: { ok: true, data: { alias: 'laptop' } } }))
+    await answerFirstOpen(instance)
+    assert.equal(clicked(), before)
+  })
+
+  it('skips the contact card, then saves the suggested device name, until the device has a name', async () => {
+    const asked = ['first-open-contact-skip', 'first-open-device-save']
+    const clickedHooks: string[] = []
+    let named = false
+    driver.onFind((_using, value) => {
+      clickedHooks.push(value)
+      return ['el-1']
+    })
+    driver.onDisplayed(() => true)
+    driver.onClick(() => {
+      // The device has its name only once the device-save control was clicked, last.
+      named = clickedHooks[clickedHooks.length - 1]?.includes(asked[1]) ?? false
+      return 'ok'
+    })
+    driver.onExecute((kind) => {
+      if (kind === 'async')
+        return { value: { ok: true, data: { alias: named ? 'laptop' : null } } }
+      return { value: asked[Math.min(clickedHooks.length, asked.length - 1)] }
+    })
+    await answerFirstOpen(instance)
+    assert.equal(clickedHooks.length, 2)
+    assert.ok(clickedHooks[0]?.includes(asked[0]), clickedHooks.join(' | '))
+    assert.ok(clickedHooks[1]?.includes(asked[1]), clickedHooks.join(' | '))
   })
 })

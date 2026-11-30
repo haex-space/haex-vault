@@ -710,23 +710,3 @@ test('an own voice offers a text to read aloud in every language (operator 2026-
     'language, then the text, then recording',
   )
 })
-
-test('the onboarding ends with the voice, so the assistant speaks right away', () => {
-  // Operator 2026-11-06 (spec 081 FR-012a): Pocket TTS is too big to ship in the installer.
-  const page = read('src/pages/onboarding/[instance].vue')
-  assert.match(page, /<OnboardingVoiceStep/)
-  assert.match(
-    page,
-    /@skip="afterSttAsync"/,
-    'skipping recognition still offers the voice',
-  )
-  assert.match(
-    page,
-    /async function afterSttAsync\(\) \{\s*await voiceOptionsLoaded/,
-    'waits for the voice catalog before finishing onboarding',
-  )
-  assert.match(page, /voiceOption\.value && !voiceOption\.value\.installed/)
-  const step = read('src/components/onboarding/VoiceStep.vue')
-  assert.match(step, /<ModelsDownloadConfirmStep/, 'asks before the download')
-  assert.match(step, /emit\('skip'\)/)
-})

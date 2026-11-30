@@ -161,6 +161,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:chat-model-search
 
+      - name: Check first-open onboarding
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:onboarding
+
       - name: Check vault lifecycle
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:vault-lifecycle
