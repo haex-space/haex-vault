@@ -38,10 +38,22 @@ scenario('extension-dialog', { timeoutMs: 180_000 }, async (ctx) => {
   /** Puts the keyboard into the frame, as clicking its delete button does, then asks without
    * waiting. (A WebDriver click inside the sandboxed frame does not come back.) */
   async function ask(): Promise<void> {
-    await page.exec(`document.querySelector(arguments[0]).focus()`, [
-      frameOf(probe.id),
-    ])
-    assert.equal(await focused(), probe.id, 'the keyboard is in the frame')
+    // The launcher drawer gives the keyboard back to its button when its close animation ends,
+    // which can land after a first focus() on the frame: wait until it is gone, then focus until
+    // the frame holds it.
+    await ctx.waitFor(
+      'the launcher to be closed',
+      async () =>
+        !(await page.exec<boolean>(
+          `return !!document.querySelector('[role="dialog"]')`,
+        )),
+    )
+    await ctx.waitFor('the keyboard in the frame', async () => {
+      await page.exec(`document.querySelector(arguments[0]).focus()`, [
+        frameOf(probe.id),
+      ])
+      return (await focused()) === probe.id
+    })
     await inFrame(
       page,
       probe,
