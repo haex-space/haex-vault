@@ -32,6 +32,7 @@ use crate::sync::link::host_task::LinkHost;
 use crate::sync::registry::{SyncRegistry, SyncRuntime};
 use crate::sync::replica::Replica;
 use crate::sync::resume::Wakeups;
+use crate::sync::servers_follow::ServersFollower;
 use crate::sync::service_protocols::{
     file_protocols, files_deps, peer_protocols, FilesDeps, PeerDeps,
 };
@@ -199,12 +200,17 @@ async fn run<R: Runtime>(
     // subscribes to the new mailbox at once instead of on its next tick.
     let (changed_tx, changed_rx) = tokio::sync::watch::channel(0u64);
     let changed_tx = Arc::new(changed_tx);
+    // Spec 105: the server lists follow a change that arrives by sync, so the sink wakes the
+    // follower; the presence loop gets the Nostr-Relays through the channel the follower feeds.
+    let servers_wake = Arc::new(Notify::new());
+    let (nostr_tx, nostr_rx) = tokio::sync::watch::channel(nostr_relays.clone());
     let on_applied = applied_event_sink(
         deps.app,
         Arc::clone(&replica),
         presence_keys.clone(),
         vault,
         Arc::clone(&changed_tx),
+        Arc::clone(&servers_wake),
     );
     let config = NodeConfig {
         relay_mode: deps.relay_mode,
@@ -235,6 +241,11 @@ async fn run<R: Runtime>(
     };
 
     let node = Arc::new(node);
+    let servers = Arc::new(ServersFollower::new(
+        Arc::clone(&replica),
+        nostr_tx,
+        servers_wake,
+    ));
     // Spec 057: joining a lobby dials from this endpoint.
     if let (Some(host), Some(ctx)) = (&peer_host, peer_ctx) {
         host.peers.attach(ctx, &node);
@@ -262,6 +273,7 @@ async fn run<R: Runtime>(
         keys: presence_keys.clone(),
         vault,
         nostr_relays: nostr_relays.clone(),
+        servers: Arc::clone(&servers),
         cancel: session_cancel,
         link: LinkHost::new(Arc::new(move |status| {
             events::emit(&link_app, LINK_HOST_STATE_CHANGED, status);
@@ -300,7 +312,7 @@ async fn run<R: Runtime>(
         &replica,
         &presence_keys,
         vault,
-        nostr_relays,
+        nostr_rx,
         changed_rx,
         &wakeups,
     );
@@ -332,6 +344,7 @@ async fn run<R: Runtime>(
         _ = presence_loop => {}
         _ = reconnect_loop => {}
         _ = network_loop => {}
+        () = servers.run(&node) => {}
         () = served_loop => {}
     }
     runtime.cancel.cancel();
@@ -406,8 +419,13 @@ fn applied_event_sink<R: Runtime>(
     keys: DeviceKeys,
     vault: [u8; 32],
     changed: Arc<tokio::sync::watch::Sender<u64>>,
+    servers_wake: Arc<Notify>,
 ) -> Arc<dyn Fn(std::collections::BTreeSet<String>) + Send + Sync> {
     Arc::new(move |tables| {
+        // A server list that arrived by sync applies to the running endpoint and presence (spec 105).
+        if tables.contains("preferences") {
+            servers_wake.notify_one();
+        }
         // The writes below are counted with the vault's close (`Replica::hold`), taken before their
         // task starts so the drain cannot end in between; once the close has started they are
         // skipped.

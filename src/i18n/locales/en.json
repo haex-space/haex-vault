@@ -1094,7 +1094,7 @@
       "identityCopied": "Copied",
       "servers": {
         "nostr": "Nostr relays",
-        "nostrDescription": "Your devices announce themselves to each other through these. Applies the next time the vault is opened. The default servers can be switched off, your own also deleted.",
+        "nostrDescription": "Your devices announce themselves to each other through these. Applies at once. The default servers can be switched off, your own also deleted.",
         "iroh": "iroh relays",
         "irohDescription": "Your devices connect through these, also behind home routers. Applies at once. The default servers can be switched off, your own also deleted.",
         "default": "Default",

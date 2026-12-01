@@ -161,6 +161,7 @@ async fn a_fresh_meeting_from_a_listed_device_is_recorded_and_looked_up() {
             // The sender stays alive for the whole run: a dropped one closes
             // the channel, and `run` ends on a closed `changed`.
             let (_changed_tx, changed_rx) = tokio::sync::watch::channel(0u64);
+            let (_relays_tx, relays_rx) = tokio::sync::watch::channel(relay_urls);
             let _ = tokio::time::timeout(
                 Duration::from_secs(10),
                 run(
@@ -168,7 +169,7 @@ async fn a_fresh_meeting_from_a_listed_device_is_recorded_and_looked_up() {
                     &replica,
                     &keys,
                     vault,
-                    relay_urls,
+                    relays_rx,
                     changed_rx,
                     &wakeups,
                 ),

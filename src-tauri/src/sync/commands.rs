@@ -530,8 +530,8 @@ pub async fn sync_servers_get(state: State<'_, AppState>) -> Result<SyncServers>
     Ok(config.into())
 }
 
-/// Stores the servers. The iroh relays apply at once; the Nostr relays when
-/// the vault is opened next.
+/// Stores the servers. Both the iroh relays and the Nostr relays apply at once to the running
+/// session (spec 105).
 #[tauri::command]
 pub async fn sync_servers_set(
     state: State<'_, AppState>,
@@ -545,7 +545,7 @@ pub async fn sync_servers_set(
     let stored = config.clone();
     db.write(move |tx| servers::write(tx, &stored)).await?;
     if let Some(runtime) = registry.get() {
-        runtime.node.apply_relays(&config.relay_mode()).await;
+        runtime.servers.apply_now(&runtime.node).await;
     }
     Ok(())
 }

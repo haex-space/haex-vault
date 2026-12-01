@@ -8,7 +8,8 @@
 //! "nothing added, nothing switched off". A relay that cannot be reached
 //! never blocks local work (Constitution VII): callers only log a
 //! failure to apply a relay change, they never fail the vault open or the
-//! sync service over it.
+//! sync service over it. A change applies to the running session at once, whether it was made on
+//! this device or arrived by sync ([`crate::sync::servers_follow`], spec 105).
 
 use std::sync::Arc;
 
@@ -110,37 +111,39 @@ impl ServerConfig {
     /// The iroh `RelayMode` to bind or reconfigure the endpoint with. None
     /// in use means no relay: devices then reach each other directly only.
     pub fn relay_mode(&self) -> RelayMode {
-        let in_use = self.effective_iroh_relays();
-        if in_use == default_iroh_relays() {
-            return RelayMode::Default;
-        }
-        if in_use.is_empty() {
-            return RelayMode::Disabled;
-        }
-        // The built-in ones keep their own configuration (their host names
-        // end in a root-label dot the listed form leaves out).
-        let mut configs: Vec<RelayConfig> = RelayMode::Default
-            .relay_map()
-            .relays::<Vec<Arc<RelayConfig>>>()
-            .into_iter()
-            .filter(|config| in_use.contains(&pretty(&config.url)))
-            .map(|config| (*config).clone())
-            .collect();
-        for url in in_use
-            .iter()
-            .filter(|url| !default_iroh_relays().contains(url))
-        {
-            match url.parse::<RelayUrl>() {
-                Ok(url) => configs.push(RelayConfig::from(url)),
-                Err(error) => {
-                    log::warn!(
-                        "sync: {PREF_IROH_RELAYS} has an invalid relay URL {url:?}: {error}"
-                    );
-                }
+        relay_mode_for(&self.effective_iroh_relays())
+    }
+}
+
+/// The iroh `RelayMode` for exactly the relays in `in_use` (URLs the way a person types them).
+pub fn relay_mode_for(in_use: &[String]) -> RelayMode {
+    if in_use == default_iroh_relays() {
+        return RelayMode::Default;
+    }
+    if in_use.is_empty() {
+        return RelayMode::Disabled;
+    }
+    // The built-in ones keep their own configuration (their host names
+    // end in a root-label dot the listed form leaves out).
+    let mut configs: Vec<RelayConfig> = RelayMode::Default
+        .relay_map()
+        .relays::<Vec<Arc<RelayConfig>>>()
+        .into_iter()
+        .filter(|config| in_use.contains(&pretty(&config.url)))
+        .map(|config| (*config).clone())
+        .collect();
+    for url in in_use
+        .iter()
+        .filter(|url| !default_iroh_relays().contains(url))
+    {
+        match url.parse::<RelayUrl>() {
+            Ok(url) => configs.push(RelayConfig::from(url)),
+            Err(error) => {
+                log::warn!("sync: {PREF_IROH_RELAYS} has an invalid relay URL {url:?}: {error}");
             }
         }
-        RelayMode::Custom(RelayMap::from_iter(configs))
     }
+    RelayMode::Custom(RelayMap::from_iter(configs))
 }
 
 /// Reads the current server preferences; missing or unparseable values read
