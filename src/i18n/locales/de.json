@@ -1,8 +1,12 @@
 {
   "landing": {
-    "welcome": "Willkommen bei HaexVault",
+    "welcome": "HaexVault",
+    "create": "Neu anlegen",
+    "link": "Verknüpfen",
+    "import": "Datei öffnen",
     "lastUsed": "Zuletzt verwendet",
-    "language": "Sprache"
+    "language": "Sprache",
+    "open": "Öffnen"
   },
   "fields": {
     "show": "Passwort anzeigen",
@@ -13,16 +17,16 @@
   },
   "onboarding": {
     "create": {
-      "title": "Instanz anlegen",
+      "title": "Tresor anlegen",
       "name": "Name",
-      "passphrase": "Passphrase",
-      "passphraseConfirm": "Passphrase bestätigen",
-      "passphraseMismatch": "Die Passphrasen stimmen nicht überein.",
+      "passphrase": "Passwort",
+      "passphraseConfirm": "Passwort bestätigen",
+      "passphraseMismatch": "Die Passwörter stimmen nicht überein.",
       "submit": "Anlegen"
     },
     "unlock": {
-      "title": "Instanz entsperren",
-      "passphrase": "Passphrase",
+      "title": "Tresor entsperren",
+      "passphrase": "Passwort",
       "submit": "Entsperren"
     },
     "lock": {
@@ -32,7 +36,7 @@
       "loadingDeviceInfo": "Geräteinformationen werden geladen…"
     },
     "link": {
-      "title": "Mit einer Vault verknüpfen",
+      "title": "Tresor verknüpfen",
       "intro": "Zeige auf einem Hauptgerät unter „Föderation“ einen Code an und gib ihn hier ein. Die Vault entsteht erst, wenn das Hauptgerät zustimmt.",
       "code": "Code vom Hauptgerät",
       "codePlaceholder": "ABCD-EFGH-IJKL-MNOP-QRST-UV",
@@ -89,9 +93,9 @@
       }
     },
     "import": {
-      "button": "Vault-Datei öffnen",
-      "title": "Vault-Datei öffnen",
-      "passphrase": "Passphrase",
+      "button": "Tresor-Datei öffnen",
+      "title": "Tresor-Datei öffnen",
+      "passphrase": "Passwort",
       "submit": "Öffnen",
       "hint": "HaexVault legt eine Kopie der Datei an und öffnet sie. Die gewählte Datei bleibt, wie sie ist.",
       "errors": {

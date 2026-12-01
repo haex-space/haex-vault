@@ -69,7 +69,7 @@ scenario(
     ctx.step('with the vault locked the link waits and shows nothing')
 
     // The person unlocks in the same process: the preview comes up by itself.
-    await next.click('instance-entry')
+    await next.click('select-action')
     await next.type('unlock-passphrase', passphrase)
     await next.click('unlock-submit')
     await next.waitForDisplayed('contacts-import-preview', 60_000)

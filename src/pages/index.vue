@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PickedFile } from '@bindings/PickedFile'
 import { toast } from 'vue-sonner'
+import logo from '~/assets/branding/haex-vault-logo.webp'
 
 const { t } = useI18n()
 const colorScheme = useColorScheme()
@@ -141,22 +142,37 @@ async function onUnlocked(name: string) {
       class="relative flex w-full flex-1 flex-col items-center justify-center gap-6 p-8"
     >
       <SettingsSelect
-        class="absolute top-4 right-4 w-36"
+        class="absolute top-4 right-4 w-auto sm:w-36"
         :model-value="activeLanguage"
         :options="languageOptions"
         :aria-label="t('landing.language')"
+        choice-label-class="hidden sm:block"
         data-testid="landing-language"
         @update:model-value="chooseLanguage"
       />
-      <div class="flex flex-col items-center gap-2">
-        <h1 class="text-3xl font-semibold">
+      <div class="flex flex-col items-center gap-4">
+        <img
+          :src="logo"
+          alt=""
+          aria-hidden="true"
+          class="h-28 w-auto select-none sm:h-32"
+          draggable="false"
+          data-testid="landing-logo"
+        />
+        <h1
+          class="bg-linear-to-r from-brand-from to-brand-to bg-clip-text text-3xl font-black text-transparent"
+        >
           {{ t('landing.welcome') }}
         </h1>
       </div>
 
       <div class="flex flex-col gap-2 w-full max-w-md">
-        <UiButton class="w-full" @click="createSheetOpen = true">
-          {{ t('onboarding.create.title') }}
+        <UiButton
+          class="w-full"
+          data-testid="landing-create"
+          @click="createSheetOpen = true"
+        >
+          {{ t('landing.create') }}
         </UiButton>
         <UiButton
           class="w-full"
@@ -164,7 +180,7 @@ async function onUnlocked(name: string) {
           data-testid="landing-link"
           @click="linkSheetOpen = true"
         >
-          {{ t('onboarding.link.title') }}
+          {{ t('landing.link') }}
         </UiButton>
         <UiButton
           class="w-full"
@@ -172,11 +188,11 @@ async function onUnlocked(name: string) {
           data-testid="landing-import"
           @click="chooseVaultFileAsync"
         >
-          {{ t('onboarding.import.button') }}
+          {{ t('landing.import') }}
         </UiButton>
       </div>
 
-      <OnboardingInstancesList
+      <OnboardingInstancesSelect
         :instances="store.instances"
         @select="onSelect"
       />

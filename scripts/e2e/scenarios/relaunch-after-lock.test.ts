@@ -66,14 +66,15 @@ scenario(
     // instance list, not unlocked.
     await instance.stop()
     const fresh = await ctx.startInstance({ reusesRoot: instance.root })
-    const entryHook = `[data-testid="instance-entry"][data-instance-name="e2e-test"]`
+    const entryHook = '[data-testid="landing-vault"]'
     // The process being up (ctx.startInstance's own poll) does not mean the page has rendered the
-    // instance list yet - poll for it the same way click()/type() would, instead of one bare exec.
+    // vault choice yet - poll for it the same way click()/type() would, instead of one bare exec.
     await ctx.waitFor(
       'the created instance to be listed after the relaunch',
       () =>
         fresh.exec<boolean>(
-          `return document.querySelector('${entryHook}') !== null`,
+          `const el = document.querySelector('${entryHook}')
+           return el !== null && (el.textContent ?? '').includes('e2e-test')`,
         ),
     )
     const path = await fresh.exec<string>('return location.pathname')

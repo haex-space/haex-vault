@@ -1,8 +1,12 @@
 {
   "landing": {
-    "welcome": "Welcome to HaexVault",
+    "welcome": "HaexVault",
+    "create": "Create new",
+    "link": "Link",
+    "import": "Open file",
     "lastUsed": "Recently used",
-    "language": "Language"
+    "language": "Language",
+    "open": "Open"
   },
   "fields": {
     "show": "Show password",
@@ -13,7 +17,7 @@
   },
   "onboarding": {
     "create": {
-      "title": "Create instance",
+      "title": "Create vault",
       "name": "Name",
       "passphrase": "Passphrase",
       "passphraseConfirm": "Confirm passphrase",
@@ -21,7 +25,7 @@
       "submit": "Create"
     },
     "unlock": {
-      "title": "Unlock instance",
+      "title": "Unlock vault",
       "passphrase": "Passphrase",
       "submit": "Unlock"
     },
@@ -32,7 +36,7 @@
       "loadingDeviceInfo": "Loading device info…"
     },
     "link": {
-      "title": "Link to a vault",
+      "title": "Link vault",
       "intro": "On a main device, open “Federation” and show a code, then enter it here. The vault is only created once the main device agrees.",
       "code": "Code from the main device",
       "codePlaceholder": "ABCD-EFGH-IJKL-MNOP-QRST-UV",
