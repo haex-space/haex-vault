@@ -2,7 +2,8 @@
   "landing": {
     "welcome": "Willkommen bei HaexVault",
     "lastUsed": "Zuletzt verwendet",
-    "language": "Sprache"
+    "language": "Sprache",
+    "open": "Öffnen"
   },
   "fields": {
     "show": "Passwort anzeigen",

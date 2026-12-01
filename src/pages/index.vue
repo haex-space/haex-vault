@@ -186,7 +186,7 @@ async function onUnlocked(name: string) {
         </UiButton>
       </div>
 
-      <OnboardingInstancesList
+      <OnboardingInstancesSelect
         :instances="store.instances"
         @select="onSelect"
       />
