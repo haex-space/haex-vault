@@ -142,10 +142,11 @@ async function onUnlocked(name: string) {
       class="relative flex w-full flex-1 flex-col items-center justify-center gap-6 p-8"
     >
       <SettingsSelect
-        class="absolute top-4 right-4 w-36"
+        class="absolute top-4 right-4 w-auto sm:w-36"
         :model-value="activeLanguage"
         :options="languageOptions"
         :aria-label="t('landing.language')"
+        choice-label-class="hidden sm:block"
         data-testid="landing-language"
         @update:model-value="chooseLanguage"
       />

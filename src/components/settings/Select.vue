@@ -3,13 +3,13 @@
  * The select of a settings row (spec 023-settings-app, FR-013): haex-ui's `ShadcnSelect`, so it
  * is readable in both color schemes. Reka's items cannot carry `''`, so an empty value ("Keins",
  * "Wie alle Geräte") travels as a sentinel inside and as `''` outside. An option may carry badges
- * (a state such as "Aktiv"), shown after its label in the list and in the closed select, and a
- * description (a second line under the label, such as an address); the closed select shows the
- * text of its option only, so it draws the badged or described option itself.
- * Attributes such as `id` and `data-testid` go to the trigger, which a row's `<label for>` then
- * names; a `class` replaces the trigger's default width. In a `SettingsRow` the trigger is the
- * whole width of the row on a narrow window whatever its class says (`data-settings-field`, see
- * `SettingsRow`, spec 023 FR-025).
+ * (a state such as "Aktiv"), shown after its label in the list and in the closed select, a
+ * description (a second line under the label, such as an address), and an icon (an image URL or an
+ * icon name) before its label; the closed select shows the text of its option only, so it draws the
+ * badged, described or iconed option itself. Attributes such as `id` and `data-testid` go to the
+ * trigger, which a row's `<label for>` then names; a `class` replaces the trigger's default width.
+ * In a `SettingsRow` the trigger is the whole width of the row on a narrow window whatever its
+ * class says (`data-settings-field`, see `SettingsRow`, spec 023 FR-025).
  */
 defineOptions({ inheritAttrs: false })
 
@@ -40,6 +40,8 @@ const props = defineProps<{
     options: readonly SettingsSelectOption[]
   }[]
   disabled?: boolean
+  /** Extra classes of the closed choice's label, e.g. `hidden sm:block` to keep only its icon. */
+  choiceLabelClass?: string
 }>()
 
 const emit = defineEmits<{
@@ -56,13 +58,16 @@ const width = computed(() => (attrs.class as string | undefined) ?? 'w-56')
 const NONE = '__none__'
 const wire = (value: string) => (value === '' ? NONE : value)
 
-/** The chosen option when it has badges or a description: the closed select draws it, Reka only shows its text. */
-const badgedChoice = computed(() =>
+/** The chosen option when it has badges, a description or an icon: the closed select draws it, Reka only shows its text. */
+const drawnChoice = computed(() =>
   [...(props.options ?? []), ...(props.groups ?? []).flatMap((g) => g.options)]
     .filter((option) => option.value === props.modelValue)
     .find(
       (option) =>
-        (option.badges?.length ?? 0) > 0 || Boolean(option.description),
+        (option.badges?.length ?? 0) > 0 ||
+        Boolean(option.description) ||
+        Boolean(option.icon) ||
+        Boolean(option.iconUrl),
     ),
 )
 
@@ -83,17 +88,18 @@ function onUpdate(value: unknown) {
       data-settings-field
       :class="[
         'max-w-full bg-background text-sm',
-        badgedChoice?.description ? 'h-auto min-h-9 py-1.5' : 'h-9',
+        drawnChoice?.description ? 'h-auto min-h-9 py-1.5' : 'h-9',
         width,
       ]"
     >
-      <ShadcnSelectValue v-if="badgedChoice">
+      <ShadcnSelectValue v-if="drawnChoice">
         <SettingsSelectOptionLabel
-          :label="badgedChoice.label"
-          :badges="badgedChoice.badges"
-          :description="badgedChoice.description"
-          :icon="badgedChoice.icon"
-          :icon-url="badgedChoice.iconUrl"
+          :label="drawnChoice.label"
+          :badges="drawnChoice.badges"
+          :description="drawnChoice.description"
+          :icon="drawnChoice.icon"
+          :icon-url="drawnChoice.iconUrl"
+          :label-class="choiceLabelClass"
         />
       </ShadcnSelectValue>
       <ShadcnSelectValue v-else />
