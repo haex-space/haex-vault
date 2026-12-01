@@ -18,6 +18,16 @@ fn mock_app() -> AppHandle<tauri::test::MockRuntime> {
 
 /// Sync deps for `member`, bound to loopback with no relays at all.
 fn deps(member: &Member) -> SyncDeps<tauri::test::MockRuntime> {
+    member
+        .device
+        .db()
+        .write(|tx| {
+            crate::sync::servers::write(
+                tx,
+                &crate::sync::servers::ServerConfig::only(Vec::new(), Vec::new()),
+            )
+        })
+        .expect("store a no-relay server configuration");
     SyncDeps {
         replica: Arc::clone(&member.device.replica),
         keys: member.keys.clone(),

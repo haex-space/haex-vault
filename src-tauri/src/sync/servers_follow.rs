@@ -75,6 +75,7 @@ impl ServersFollower {
     /// Reads the lists and applies them now. A failure is logged, never returned: a relay that
     /// cannot be reached never blocks local work (Constitution VII).
     pub async fn apply_now(&self, node: &SyncNode) {
+        let mut last = self.last.lock().await;
         let config = match crate::storage::query::read(self.replica.db(), |r| servers::read(r)) {
             Ok(config) => config,
             Err(error) => {
@@ -83,7 +84,6 @@ impl ServersFollower {
             }
         };
         let plan = relay_plan(&config);
-        let mut last = self.last.lock().await;
         apply_plan(&plan, &mut last, node, &self.nostr).await;
     }
 

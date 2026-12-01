@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use nostr::types::RelayUrl;
 use nostr_sdk::client::Client;
 
 /// What to add to and remove from `have` to reach `want`. Order does not matter and an entry named
@@ -10,16 +11,25 @@ use nostr_sdk::client::Client;
 pub(crate) fn diff(have: &[String], want: &[String]) -> (Vec<String>, Vec<String>) {
     let mut add: Vec<String> = Vec::new();
     for url in want {
-        if !have.contains(url) && !add.contains(url) {
+        if !have.iter().any(|existing| same_relay(existing, url))
+            && !add.iter().any(|existing| same_relay(existing, url))
+        {
             add.push(url.clone());
         }
     }
     let remove = have
         .iter()
-        .filter(|url| !want.contains(url))
+        .filter(|url| !want.iter().any(|wanted| same_relay(url, wanted)))
         .cloned()
         .collect();
     (add, remove)
+}
+
+fn same_relay(left: &str, right: &str) -> bool {
+    match (RelayUrl::parse(left), RelayUrl::parse(right)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => left == right,
+    }
 }
 
 /// Moves `client` from the relays `have` to the relays `want`: the ones that left are dropped, the
