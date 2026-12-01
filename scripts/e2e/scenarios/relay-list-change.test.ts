@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { scenario } from '../lib/scenario.ts'
 import type { Device } from '../lib/group.ts'
@@ -57,7 +55,7 @@ scenario('relay-list-change', { timeoutMs: 600_000 }, async (ctx) => {
   const first = group.irohRelay
   assert.ok(first, 'the group has its own iroh-Relay')
   const second = await startIrohRelay({
-    logFile: join(mkdtempSync(join(tmpdir(), 'haex-e2e-relay-')), 'iroh-2.log'),
+    logFile: join(process.env.E2E_RUN_DIR ?? '.', ctx.name, 'iroh-relay-2.log'),
   })
   ctx.onTeardown(() => second.stop())
   const oldNostr = group.relay
