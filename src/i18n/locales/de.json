@@ -19,14 +19,14 @@
     "create": {
       "title": "Tresor anlegen",
       "name": "Name",
-      "passphrase": "Passphrase",
-      "passphraseConfirm": "Passphrase bestätigen",
-      "passphraseMismatch": "Die Passphrasen stimmen nicht überein.",
+      "passphrase": "Passwort",
+      "passphraseConfirm": "Passwort bestätigen",
+      "passphraseMismatch": "Die Passwörter stimmen nicht überein.",
       "submit": "Anlegen"
     },
     "unlock": {
       "title": "Tresor entsperren",
-      "passphrase": "Passphrase",
+      "passphrase": "Passwort",
       "submit": "Entsperren"
     },
     "lock": {
@@ -95,7 +95,7 @@
     "import": {
       "button": "Tresor-Datei öffnen",
       "title": "Tresor-Datei öffnen",
-      "passphrase": "Passphrase",
+      "passphrase": "Passwort",
       "submit": "Öffnen",
       "hint": "HaexVault legt eine Kopie der Datei an und öffnet sie. Die gewählte Datei bleibt, wie sie ist.",
       "errors": {
