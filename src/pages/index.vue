@@ -159,7 +159,9 @@ async function onUnlocked(name: string) {
           draggable="false"
           data-testid="landing-logo"
         />
-        <h1 class="text-3xl font-semibold">
+        <h1
+          class="bg-linear-to-r from-brand-from to-brand-to bg-clip-text text-3xl font-black text-transparent"
+        >
           {{ t('landing.welcome') }}
         </h1>
       </div>
