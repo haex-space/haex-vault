@@ -55,7 +55,7 @@ const REQUEST_RENEWAL_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 const OTHER_MAILBOXES: usize = 4;
 
 /// Runs presence for as long as this device's session lasts: connects to
-/// `relay_urls`, subscribes to today's and yesterday's mailbox, publishes
+/// the Nostr-Relays in `relays` (and follows it when the lists change, spec 105), subscribes to today's and yesterday's mailbox, publishes
 /// this device's own reachability on the contract's cadence — and also
 /// right away whenever `changed` fires, so a device list this session just
 /// issued (linking, removing) does not wait out the rest of the 60 s tick
@@ -69,7 +69,7 @@ pub async fn run(
     replica: &crate::sync::replica::Replica,
     keys: &DeviceKeys,
     vault: [u8; 32],
-    relay_urls: Vec<String>,
+    mut relays: tokio::sync::watch::Receiver<Vec<String>>,
     mut changed: tokio::sync::watch::Receiver<u64>,
     wakeups: &crate::sync::resume::Wakeups,
 ) {
@@ -77,6 +77,8 @@ pub async fn run(
 
     crate::sync::presence::ensure_crypto_provider();
     let client = nostr_sdk::client::Client::new();
+    let mut relay_urls = relays.borrow_and_update().clone();
+    let mut relays_open = true;
     for url in &relay_urls {
         if let Err(error) = client.add_relay(url.as_str()).await {
             log::warn!("sync: presence relay {url} is not a valid URL: {error}");
@@ -117,6 +119,30 @@ pub async fn run(
                 if result.is_err() {
                     return;
                 }
+                refresh_subscription(&client, replica, vault, keys, day, &mut subscribed).await;
+                if let Err(error) =
+                    publish_own(&client, node, replica, keys, vault, day, asking_since).await
+                {
+                    log::warn!("sync: publishing presence failed: {error}");
+                }
+            }
+            // The Nostr-Relay lists changed (this device's settings, or a list that arrived by
+            // sync, spec 105): move the client over, then listen and publish on the new set.
+            result = relays.changed(), if relays_open => {
+                if result.is_err() {
+                    relays_open = false;
+                    continue;
+                }
+                let want = relays.borrow_and_update().clone();
+                crate::sync::presence_relays::apply(
+                    &client,
+                    &relay_urls,
+                    &want,
+                    RELAY_CONNECT_TIMEOUT,
+                )
+                .await;
+                relay_urls = want;
+                subscribed = None;
                 refresh_subscription(&client, replica, vault, keys, day, &mut subscribed).await;
                 if let Err(error) =
                     publish_own(&client, node, replica, keys, vault, day, asking_since).await

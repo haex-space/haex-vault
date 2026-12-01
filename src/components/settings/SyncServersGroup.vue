@@ -3,8 +3,8 @@
  * The servers devices find each other through (spec 024, FR-008): Nostr-Relays for the presence
  * meetings and iroh-Relays for the connections. Each change is saved at once, without a save button
  * (spec 023 FR-021). The built-in public servers are always listed and can be switched off, not
- * removed; added ones can be switched off or removed. The iroh-Relays apply at once, the
- * Nostr-Relays when the vault is opened next.
+ * removed; added ones can be switched off or removed. Both kinds apply at once, also when the
+ * change comes from another device (spec 105).
  */
 import { toast } from 'vue-sonner'
 import type { SyncServers } from '@bindings/SyncServers'

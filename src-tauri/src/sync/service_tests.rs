@@ -140,3 +140,34 @@ async fn a_peer_ending_every_session_is_dialed_once_per_gap() {
     }
     assert_eq!(passes, 6);
 }
+
+/// Spec 105: a pull that applied vault preferences wakes the follower, so a server list that
+/// arrived by sync reaches the running endpoint and presence.
+#[tokio::test]
+async fn an_applied_preference_wakes_the_servers_follower_and_other_tables_do_not() {
+    use futures::FutureExt;
+
+    let member = Member::genesis();
+    let wake = Arc::new(Notify::new());
+    let (changed, _keep) = tokio::sync::watch::channel(0u64);
+    let sink = applied_event_sink(
+        mock_app(),
+        Arc::clone(&member.device.replica),
+        member.keys.clone(),
+        member.vault,
+        Arc::new(changed),
+        Arc::clone(&wake),
+    );
+
+    sink(["notes".to_string()].into_iter().collect());
+    assert!(
+        wake.notified().now_or_never().is_none(),
+        "a table that holds no server list must not wake the follower"
+    );
+
+    sink(["preferences".to_string()].into_iter().collect());
+    assert!(
+        wake.notified().now_or_never().is_some(),
+        "an applied preference must wake the follower"
+    );
+}

@@ -1094,7 +1094,7 @@
       "identityCopied": "Kopiert",
       "servers": {
         "nostr": "Nostr-Relays",
-        "nostrDescription": "Darüber melden sich deine Geräte beieinander. Gilt ab dem nächsten Öffnen der Vault. Die Standardserver lassen sich abschalten, eigene auch löschen.",
+        "nostrDescription": "Darüber melden sich deine Geräte beieinander. Gilt sofort. Die Standardserver lassen sich abschalten, eigene auch löschen.",
         "iroh": "iroh-Relays",
         "irohDescription": "Darüber verbinden sich deine Geräte, auch hinter Heimroutern. Gilt sofort. Die Standardserver lassen sich abschalten, eigene auch löschen.",
         "default": "Standard",
