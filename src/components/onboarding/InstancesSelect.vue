@@ -73,26 +73,13 @@ function open() {
     <h2 class="text-sm font-medium text-muted-foreground">
       {{ t('landing.lastUsed') }}
     </h2>
-    <ShadcnInputGroup>
-      <SettingsSelect
-        class="min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:border-0 focus:ring-0"
-        :model-value="selected ?? ''"
-        :options="options"
-        :choice-description="false"
-        :aria-label="t('landing.lastUsed')"
-        data-slot="input-group-control"
-        data-testid="landing-vault"
-        @update:model-value="selected = $event"
-      />
-      <ShadcnInputGroupAddon align="inline-end">
-        <ShadcnInputGroupButton
-          variant="secondary"
-          data-testid="landing-open"
-          @click="open"
-        >
-          {{ t('landing.open') }}
-        </ShadcnInputGroupButton>
-      </ShadcnInputGroupAddon>
-    </ShadcnInputGroup>
+    <UiSelectAction
+      v-model="selected"
+      :options="options"
+      :action-label="t('landing.open')"
+      :aria-label="t('landing.lastUsed')"
+      data-testid="landing-vault"
+      @action="open"
+    />
   </section>
 </template>

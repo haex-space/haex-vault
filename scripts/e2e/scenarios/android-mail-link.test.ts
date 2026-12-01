@@ -131,7 +131,7 @@ scenario(
       'no choice before unlocking',
     )
 
-    await next.click('landing-open')
+    await next.click('select-action')
     await next.type('unlock-passphrase', passphrase)
     await next.click('unlock-submit')
     await next.waitForDisplayed('mail-link-dialog', 60_000)
