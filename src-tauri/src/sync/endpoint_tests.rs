@@ -469,3 +469,38 @@ async fn a_dial_is_counted_once_per_address_however_long_the_relay_list_is() {
     }
     node.shutdown().await;
 }
+
+/// A dial that runs before the servers follower's first pass still names the bind-time relays.
+#[tokio::test]
+async fn the_dial_relays_start_as_the_bind_time_relays() {
+    let member = Member::genesis();
+    let relay_url = relay("https://one.example");
+    let node = SyncNode::bind(
+        Arc::clone(&member.device.replica),
+        member.keys.clone(),
+        member.vault,
+        NodeConfig {
+            relay_mode: RelayMode::Custom(iroh::RelayMap::from_iter([RelayConfig::from(
+                relay_url.clone(),
+            )])),
+            bind_addr: Some((std::net::Ipv4Addr::LOCALHOST, 0).into()),
+            session: None,
+        },
+        Arc::new(|_| {}),
+    )
+    .await
+    .expect("bind");
+    assert_eq!(
+        *node.inner.dial_relays.lock().unwrap(),
+        vec![relay_url],
+        "the dial relays are the bind-time ones"
+    );
+    node.shutdown().await;
+
+    let without = start(&Member::genesis()).await.node;
+    assert!(
+        without.inner.dial_relays.lock().unwrap().is_empty(),
+        "an empty relay map stays empty"
+    );
+    without.shutdown().await;
+}
