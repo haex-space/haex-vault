@@ -114,7 +114,7 @@ src-tauri/src/sync/
 
 src/
 ├── components/settings/SyncServersGroup.vue   # extend: grace rows and end-now
-├── components/settings/SettingsServerList.vue # extend: a read-only "phasing out" section
+├── components/settings/ServerList.vue         # extend: a read-only "phasing out" section (auto-imported as SettingsServerList)
 ├── lib/sync/serverEntries.ts                  # extend: grace entries
 ├── lib/sync/peersLost.ts                      # NEW: pure decision for the hint
 ├── stores/syncDevices.ts                      # extend: ticking clock for the hint
