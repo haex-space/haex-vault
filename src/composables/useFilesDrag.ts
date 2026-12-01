@@ -2,12 +2,22 @@ import type { Entry } from '@bindings/Entry'
 import type { SourceRef } from '@bindings/SourceRef'
 import {
   type DragPayload,
+  dragOutUriList,
   dragPayload,
   ENTRIES_MIME,
   parseDragPayload,
   dropOp,
   sameSource,
 } from '~/lib/files/clipboard'
+
+/** Whether a drag may carry files out to other programs: the Linux web view turns `text/uri-list`
+ * into a file drop. On Windows and macOS it would hand the target a link, and Android has no drag out.
+ * Only with Alt held at the start: a drag that carries the list is a file drop for the web view even
+ * inside haex-vault, so its HTML5 `drop` never comes (wry), and the drag inside would stop working. */
+const DRAG_OUT =
+  typeof navigator !== 'undefined' &&
+  /Linux/.test(navigator.userAgent) &&
+  !/Android/.test(navigator.userAgent)
 
 /** The drag under way inside haex-vault: the browser hides its data while it hovers, and the cursor
  * should say move or copy by then. Shared by all panels, as the drag crosses them. */
@@ -57,6 +67,14 @@ export function useFilesDrag(options: {
     dragging = { source: options.source(), folder: options.folder(), items }
     event.dataTransfer?.setData(ENTRIES_MIME, dragPayload(dragging))
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove'
+    // Out of haex-vault: the web view hands the paths on as files (see `DRAG_OUT`).
+    if (DRAG_OUT && event.altKey) {
+      const dragged = options
+        .entries()
+        .filter((candidate) => paths.includes(candidate.path))
+      const uris = dragOutUriList(options.source(), dragged)
+      if (uris) event.dataTransfer?.setData('text/uri-list', uris)
+    }
   }
 
   /** Accepts a drag of haex-vault's entries over a folder row (`entry`) or the open folder (`null`). */
