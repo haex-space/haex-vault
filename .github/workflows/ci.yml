@@ -886,7 +886,10 @@ jobs:
         with:
           workspaces: src-tauri
           shared-key: android-lint-${{ matrix.features }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Only the default lint saves its cache (1.1 GB). The no-default one (0.9 GB) built mostly
+          # the same crates and pushed the repository over its 10 GB quota, which evicted the macOS
+          # cache of the platform probe; a cold lint costs minutes, a cold macOS probe 90.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.features == 'default' }}
 
       - name: Set up Node.js
         if: matrix.features == 'default'
