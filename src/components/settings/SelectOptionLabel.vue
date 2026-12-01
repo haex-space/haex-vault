@@ -12,6 +12,8 @@ defineProps<{
   description?: string
   icon?: string
   iconUrl?: string
+  /** Extra classes of the label, e.g. `hidden sm:block` to show only the icon on a narrow window. */
+  labelClass?: string
 }>()
 
 const TONES: Record<SettingsSelectBadge['tone'], string> = {
@@ -27,12 +29,12 @@ const TONES: Record<SettingsSelectBadge['tone'], string> = {
       v-if="iconUrl"
       :src="iconUrl"
       alt=""
-      class="size-5 shrink-0 object-contain"
+      class="h-5 w-auto shrink-0 object-contain"
       draggable="false"
     />
     <Icon v-else-if="icon" :name="icon" class="size-5 shrink-0" />
     <span class="flex min-w-0 flex-col text-left">
-      <span class="truncate">{{ label }}</span>
+      <span class="truncate" :class="labelClass">{{ label }}</span>
       <span
         v-if="description"
         class="truncate text-xs text-muted-foreground"

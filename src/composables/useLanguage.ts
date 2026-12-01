@@ -7,11 +7,20 @@ import {
   parseLanguage,
   type Language,
 } from '~/lib/settings/language'
+import flagDe from '~/assets/flags/de.svg'
+import flagGb from '~/assets/flags/gb.svg'
 
-/** The choices of every language select, each language in its own words. */
+/** The flag of each language, so the choice is found without reading its name. */
+const LANGUAGE_FLAGS: Readonly<Record<Language, string>> = {
+  de: flagDe,
+  en: flagGb,
+}
+
+/** The choices of every language select, each language in its own words and with its flag. */
 const options = LANGUAGES.map((value) => ({
   value,
   label: LANGUAGE_NAMES[value],
+  iconUrl: LANGUAGE_FLAGS[value],
 }))
 
 /**

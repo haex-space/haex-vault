@@ -32,7 +32,7 @@ export default defineNuxtConfig({
   // `UiButtonReveal`, `UiButtonMoveUp`, `UiButtonMoveDown`, `UiButtonSave` and `UiButtonLink`.
   // #188 gives the copy, delete and download buttons the same plain colour as the other icon buttons.
   extends: [
-    'github:haex-space/haextension/packages/haex-ui#2f3f7540b64add5e08b4866e82258752fad1ae99',
+    'github:haex-space/haextension/packages/haex-ui#b46f67d86ade1c9c3fbe639609e7f6b3d8dcec5b',
   ],
   build: {
     transpile: ['reka-ui'],
