@@ -32,7 +32,7 @@ The hint (T023–T027) can land with C or on its own.
 
 ## Phase 1: Setup
 
-- [ ] T001 Check that `iroh = { version = "1.2", default-features = false, features = ["tls-ring", "test-utils"] }` builds as a **dev-dependency only** next to the app's feature set in `src-tauri/Cargo.toml` (the evidence crate builds it with `=1.3.0`). If it builds, keep it and write the result in research.md R9; if it does not, record that the relay cases run on the e2e rig only and drop T012's relay-backed test.
+- [x] T001 Check whether `iroh`'s `test-utils` feature can be a dev dependency of `src-tauri/Cargo.toml`. Result: it adds about 430 lines and dozens of crates to `Cargo.lock` (`axum`, `clap`, `x509-parser`, …). Rejected; research.md R9 and plan.md say so. The cases that need a relay run on the e2e rig (T016, T029); the Rust tests stay relay-free.
 - [ ] T002 [P] Add `"check:peers-lost": "node --test scripts/check-peers-lost.ts"` to `package.json` and a `corepack pnpm check:peers-lost` step next to `check:onboarding` in `.github/workflows/ci.yml`.
 
 ---
@@ -64,7 +64,7 @@ the next vault open (research, "What the code does today"). Every story needs th
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Dial tests in `sync/endpoint_tests.rs`: (a) with `dial_relays` set, the address `connect_sync` uses holds the relay URLs of the list besides those the address names, without duplicates, and an address that names a relay keeps it; (b) two nodes on local iroh relays (T001): B on relay 2, A given only B's endpoint id and the list `{1, 2, 3}` connects; A given a list without B's relay fails (the S5 shape, so a change in iroh shows); the S9b shape (peer moved to another relay, list covers it) connects.
+- [ ] T012 [P] [US1] Dial tests in `sync/endpoint_tests.rs`: (a) with `dial_relays` set, the address `connect_sync` uses holds the relay URLs of the list besides those the address names, without duplicates, and an address that names a relay keeps it; (b) a peer reached only through the list is a rig case (T016), not a Rust test: B on relay 2, A given only B's endpoint id and the list `{1, 2, 3}` connects; a list without B's relay fails (the S5 shape, so a change in iroh shows); the S9b shape (peer moved to another relay, list covers it) connects.
 - [ ] T013 [P] [US1] Tests in `sync/mod_tests.rs` for `reconnect_missing`: a listed device with no presence row is dialed at an address of its endpoint id from the device list; a listed device with a stored address is dialed at it; a connected device, this device and a device the list does not name are not dialed.
 - [ ] T014 [P] [US1] Grace tests in `sync/servers_grace_tests.rs` (extends T003):
   - config hash: one fixed vector for `SHA-256("haex/sync-servers/v1" || 0x00 || join("\n", sorted_unique(nostr_relays)) || 0x00 || join("\n", sorted_unique(iroh_relays)) || 0x00 || join("\n", sorted_unique(disabled)))`, lowercase hex; entry order does not change it; switching a built-in server off does;
@@ -103,7 +103,7 @@ the next vault open (research, "What the code does today"). Every story needs th
 
 **Independent test**: [quickstart.md](quickstart.md) step 1 (dial) and the rig case for US2/SC-003.
 
-- [ ] T028 [P] [US2] Tests in `sync/endpoint_tests.rs` (relay-backed as in T012): a list with a stopped relay (connection refused) and the peer's relay connects; a list with a relay that never answers (TEST-NET-1, `192.0.2.1`) connects and takes no more than 2 seconds longer than without it; ten relay URLs with the peer on one connect. Inject timing through the test, no arbitrary sleeps.
+- [ ] T028 [P] [US2] Tests in `sync/endpoint_tests.rs`, relay-free: an address built with ten relay URLs, a URL of a stopped relay and a TEST-NET-1 URL (`192.0.2.1`) holds all of them without error and without duplicates, and the merge itself takes no network. The timing and connection cases are T029.
 - [ ] T029 [P] [US2] Rig case in `scripts/e2e/scenarios/relay-list-change.test.ts`: a list with a stopped relay (`IrohRelay.stop()`), a relay that never answers and the peer's relay; the connection time compared with the same run without the bad entries differs by no more than 2 s (SC-003); the failure message prints both times.
 - [ ] T030 [US2] Verify and adjust in `sync/endpoint.rs`: dials to one device are not multiplied by the relay count (the `dialing` set is keyed by the address as given to `dial`, before the relays are merged); a dial that is waiting on dead relays does not hold up dials to other devices. Add a test for the second point to `sync/endpoint_tests.rs`.
 - [ ] T031 [US2] Check what the longer relay lists do to `MemoryLookup` (`add_endpoint_info` merges or replaces?): read the iroh 1.3 source and add a test that a stale relay URL left from an earlier dial does not break a later one (the S9a shape in reverse). If it grows without bound, bound it in `connect_alpn` and note the ceiling with a `ponytail:` comment.

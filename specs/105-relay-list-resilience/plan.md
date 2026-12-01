@@ -31,7 +31,7 @@ Nix devShell
 
 **Primary Dependencies**: existing only: `iroh` 1.x (`Endpoint`, `EndpointAddr`, `RelayMap`, `MemoryLookup`),
 `nostr-sdk` (`Client::add_relay` / `remove_relay`), `sha2`, `serde_json`, `haex_crdt`, `ts-rs`, `vue-sonner`. No new
-crate. `iroh`'s `test-utils` feature is enabled for dev builds only, if it compiles with the app's feature set (R9).
+crate. `iroh`'s `test-utils` dev feature was tried and rejected (R9): it adds about 430 lines and dozens of crates to `Cargo.lock`.
 
 **Storage**: two new vault-wide preference keys (`sync.servers.grace`, `sync.servers.applied.<device>`), synced like the
 other `sync.servers.*` keys. No migration, no new table ([data-model.md](data-model.md)).

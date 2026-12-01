@@ -168,9 +168,11 @@ keeping "applies when the vault opens next" (then the Nostr half of the marker w
 **Decision**:
 
 - Pure logic (the plan, the hash, the grace merge, expiry, the dial address): unit tests, no network, injected clock.
-- The second route: a two-node test against local iroh relays. The evidence crate uses `iroh::test_utils` with the
-  `test-utils` feature; the plan enables that feature for dev builds only if it builds with the app's feature set,
-  otherwise the same cases run on the e2e rig.
+- The second route: the address a dial uses is tested in Rust without a relay. Everything that needs a relay runs on
+  the e2e rig, which starts the real `iroh-relay` program. Tried and rejected on 2026-12-01: the `test-utils` feature of
+  `iroh` as a dev dependency for in-process relays. It adds about 430 lines and dozens of crates to `Cargo.lock`
+  (`axum`, `clap`, `x509-parser` and others) for a test the rig already covers, and the constitution asks for no new
+  dependency where one can be avoided. The evidence crate keeps using it, since it is outside the app's lock file.
 - Nostr relay changes: the existing in-process relay (`nostr-sdk` `local-relay`, already a dev dependency).
 - User stories 1 to 3 and SC-001/SC-004: the e2e rig (`scripts/e2e`, which already starts a local Nostr relay and an
   iroh relay and drives several devices). New scenario `relay-list-change.test.ts`; its failures name what they saw
