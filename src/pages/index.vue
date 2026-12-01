@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PickedFile } from '@bindings/PickedFile'
 import { toast } from 'vue-sonner'
+import logo from '~/assets/branding/haex-vault-logo.webp'
 
 const { t } = useI18n()
 const colorScheme = useColorScheme()
@@ -148,7 +149,15 @@ async function onUnlocked(name: string) {
         data-testid="landing-language"
         @update:model-value="chooseLanguage"
       />
-      <div class="flex flex-col items-center gap-2">
+      <div class="flex flex-col items-center gap-4">
+        <img
+          :src="logo"
+          alt=""
+          aria-hidden="true"
+          class="h-28 w-auto select-none sm:h-32"
+          draggable="false"
+          data-testid="landing-logo"
+        />
         <h1 class="text-3xl font-semibold">
           {{ t('landing.welcome') }}
         </h1>
