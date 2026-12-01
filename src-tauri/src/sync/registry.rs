@@ -20,6 +20,8 @@ pub struct SyncRuntime {
     pub replica: Arc<Replica>,
     pub keys: DeviceKeys,
     pub vault: [u8; 32],
+    /// The Nostr relays presence uses; a link's rendezvous uses them too.
+    pub nostr_relays: Vec<String>,
     /// Applies the server lists to this session (spec 105); the settings ask it to apply a change at once.
     pub servers: Arc<crate::sync::servers_follow::ServersFollower>,
     /// Ends with the vault session.

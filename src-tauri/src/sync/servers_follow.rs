@@ -72,11 +72,6 @@ impl ServersFollower {
         }
     }
 
-    /// The Nostr-Relays currently used by presence and new-device rendezvous.
-    pub fn nostr_relays(&self) -> Vec<String> {
-        self.nostr.borrow().clone()
-    }
-
     /// Reads the lists and applies them now. A failure is logged, never returned: a relay that
     /// cannot be reached never blocks local work (Constitution VII).
     pub async fn apply_now(&self, node: &SyncNode) {

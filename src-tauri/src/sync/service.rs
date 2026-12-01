@@ -272,6 +272,7 @@ async fn run<R: Runtime>(
         replica: Arc::clone(&replica),
         keys: presence_keys.clone(),
         vault,
+        nostr_relays: nostr_relays.clone(),
         servers: Arc::clone(&servers),
         cancel: session_cancel,
         link: LinkHost::new(Arc::new(move |status| {
