@@ -21,6 +21,8 @@ export function useCliTools() {
 
   const statuses = ref<CliToolStatus[]>([])
   const loaded = ref(false)
+  /** The last read of the state failed: the card shows the missing state instead of a toast. */
+  const statusFailed = ref(false)
   /** The latest progress of a running install, by vendor. */
   const progress = reactive<Record<string, CliToolProgress | undefined>>({})
   const unlisteners: UnlistenFn[] = []
@@ -36,10 +38,14 @@ export function useCliTools() {
     const request = ++statusRequest
     try {
       const tools = await invoke<CliToolStatus[]>('cli_tools_status')
-      if (request === statusRequest) statuses.value = tools
+      if (request === statusRequest) {
+        statuses.value = tools
+        statusFailed.value = false
+      }
     } catch {
       // No toast: a device without CLI tools (the phone) fails here on every open. The card
-      // shows the missing state itself.
+      // shows the missing state itself (`statusFailed`).
+      if (request === statusRequest) statusFailed.value = true
     } finally {
       loaded.value = true
     }
@@ -111,6 +117,7 @@ export function useCliTools() {
   return {
     statuses,
     loaded,
+    statusFailed,
     progress,
     statusOf,
     refreshAsync,

@@ -330,7 +330,13 @@ async function onRemove(vendor: DelegateVendor) {
 
     <SettingsGroup v-if="!loading">
       <template v-for="vendor in VENDORS" :key="vendor">
-        <template v-if="cliTools.statusOf(vendor) || connectedProvider(vendor)">
+        <template
+          v-if="
+            cliTools.statusOf(vendor) ||
+            connectedProvider(vendor) ||
+            (cliTools.statusFailed && capabilities?.cliDelegates !== false)
+          "
+        >
           <SettingsDelegateRow
             :vendor="vendor"
             :title="vendorLabel(vendor)"
