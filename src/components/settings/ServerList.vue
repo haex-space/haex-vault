@@ -3,7 +3,8 @@
  * One kind of server (spec 024, FR-008) as a list with an input to add one: in the settings, where
  * each change is saved at once, and in the link form of the landing page, where it only applies to
  * the link. The built-in servers are always listed and can be switched off, not removed; added
- * ones can be switched off or removed. Switched off ones stay listed.
+ * ones can be switched off or removed. Switched off ones stay listed. Adding is one icon button, so
+ * the field keeps its width on a phone.
  */
 import type { ServerEntry } from '~/lib/sync/serverEntries'
 
@@ -12,8 +13,8 @@ interface Props {
   description: string
   entries: ServerEntry[]
   placeholder: string
-  /** Said while every server is switched off. */
-  noneNote: string
+  /** Said while no server of the list is in use; without it the list says nothing about that. */
+  noneNote?: string
   /** Prefix of the test ids, e.g. `settings-servers-nostrRelays`. */
   testId: string
   busy?: boolean
@@ -80,7 +81,7 @@ async function onAdd() {
       />
     </li>
     <li
-      v-if="noneInUse"
+      v-if="noneInUse && props.noneNote"
       class="px-4 py-3 text-sm text-muted-foreground"
       :data-testid="`${props.testId}-none`"
     >
@@ -97,14 +98,12 @@ async function onAdd() {
         :data-testid="`${props.testId}-input`"
         @keydown.enter.prevent="onAdd"
       />
-      <UiButton
-        type="button"
+      <UiButtonAdd
+        :label="t('settings.federation.servers.add')"
         :disabled="props.busy || draft.trim() === ''"
         :data-testid="`${props.testId}-add`"
         @click="onAdd"
-      >
-        {{ t('settings.federation.servers.add') }}
-      </UiButton>
+      />
     </li>
   </SettingsGroup>
 </template>

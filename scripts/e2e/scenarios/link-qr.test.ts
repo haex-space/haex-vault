@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap } from '../lib/flows.ts'
 import { addThread, expectThreads, NO_IROH_RELAY } from '../lib/sync-flows.ts'
+import { typeChecked } from '../lib/fields.ts'
 import {
   linkProgress,
   openFederation,
@@ -53,6 +54,7 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
   )
   await phone.startUnopened()
   await phone.page.click('landing-link')
+  await phone.page.click('link-more')
   await phone.page.waitForDisplayed('link-code')
   await phone.page.type('link-code', text)
   // Typing is read when the field is left.
@@ -67,8 +69,8 @@ scenario('link-qr', { timeoutMs: 360_000 }, async (ctx) => {
   )
   ctx.step('the link text filled the form and folded the servers')
 
-  await phone.page.type('link-device-name', 'phone')
-  await phone.page.type('link-vault-name', phone.vaultName)
+  await typeChecked(phone.page, 'link-device-name', 'phone')
+  await typeChecked(phone.page, 'link-vault-name', phone.vaultName)
   await phone.page.type('#link-passphrase', phone.passphrase)
   await phone.page.type('#link-passphrase-confirm', phone.passphrase)
   await phone.page.click('link-submit')

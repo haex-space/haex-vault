@@ -2,19 +2,20 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap } from '../lib/flows.ts'
 import { expectOnline } from '../lib/group-expect.ts'
-import { addThread, expectThreads, NO_IROH_RELAY } from '../lib/sync-flows.ts'
+import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
   deviceRows,
   linkProgress,
   openFederation,
   openLinkedVault,
-  showLinkCode,
+  showLinkText,
   submitLinkForm,
 } from '../lib/sync-ui.ts'
 
 // Spec 024, user story 5 (M1 of its quickstart, SC-009, SC-011): linking a new device the way a person
 // does it. The main device shows a code in its window; the new installation is a second application
-// process whose start page takes the code, a device name, a vault name, a passphrase and the test relay.
+// process whose start page takes the link text of that code (which brings the test's servers), a device
+// name, a vault name and a passphrase.
 // The main device shows the new device's name and asks for the role, left at "no"; after "Verknüpfen"
 // the new device opens the vault with all of its data, and both list it as a linked device, online. A
 // device that is refused gets nothing and keeps no vault.
@@ -28,12 +29,10 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     const device = g.addDevice('anna', name)
     await device.startUnopened()
     await submitLinkForm(device.page, {
-      code: await showLinkCode(laptop.page),
+      code: await showLinkText(laptop.page),
       deviceName: name,
       vaultName: device.vaultName,
       passphrase: device.passphrase,
-      relayUrl: g.relay.url,
-      irohRelays: g.irohRelay ? [g.irohRelay.url] : NO_IROH_RELAY,
     })
     return device
   }
