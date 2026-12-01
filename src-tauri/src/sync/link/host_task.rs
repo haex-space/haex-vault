@@ -415,7 +415,7 @@ impl Rendezvous {
             .map_err(|e| LinkError::List(e.to_string()))?;
         crate::sync::presence::ensure_crypto_provider();
         let client = Client::new();
-        for url in &runtime.nostr_relays {
+        for url in runtime.servers.nostr_relays() {
             if let Err(error) = client.add_relay(url.as_str()).await {
                 log::warn!("sync: link relay {url} is not a valid URL: {error}");
             }
