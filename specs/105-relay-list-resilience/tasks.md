@@ -1,0 +1,185 @@
+# Tasks: Own devices keep finding each other when a relay list changes
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md),
+[contracts/](contracts/), [quickstart.md](quickstart.md)
+
+**Tests**: required. The constitution asks for tests with every behavior change, in files separate from production code
+(Rust: `*_tests.rs` declared with `#[cfg(test)] #[path = "…"] mod tests;`; frontend logic: `scripts/check-*.ts` run with
+`node --test`). Each user story phase lists its tests first; write them, see them fail, then implement.
+
+**Commands**: always through the devShell, from the worktree you work in:
+`nix develop --command scripts/with-nix-host-bridge.sh cargo test -j 4 --manifest-path src-tauri/Cargo.toml <filter>`
+and `nix develop --command pnpm <script>`. Run only targeted Rust tests.
+
+**Format**: `- [ ] T### [P?] [US?] description with file path`. `[P]` = a different file and no dependency on an open
+task. Paths are relative to the repository root; `sync/` means `src-tauri/src/sync/`.
+
+## Pull requests
+
+One PR per slice, each mergeable and green alone (plan.md, "Delivery stages"). Conventional Commits, no squash.
+
+| PR  | Tasks                             | Delivers                                                                  |
+| --- | --------------------------------- | ------------------------------------------------------------------------- |
+| B   | T001–T011                         | Foundational: lists apply to the running node on arrival                  |
+| A   | T012, T013, T017, T021, T028–T032 | the second route (US1 for a single changed list, US2 proof), no grace yet |
+| C   | T014–T016, T018–T020, T022–T027   | US1 grace record, marker, early end, standing hint                        |
+| D   | T033–T041                         | US3 settings rows, end now                                                |
+| F   | T042–T046                         | spec 024 amendment, real-device run, main CI check                        |
+
+T016 is written in two steps: the dial cases ship with A, the grace cases with C.
+
+The hint (T023–T027) can land with C or on its own.
+
+## Phase 1: Setup
+
+- [ ] T001 Check that `iroh = { version = "1.2", default-features = false, features = ["tls-ring", "test-utils"] }` builds as a **dev-dependency only** next to the app's feature set in `src-tauri/Cargo.toml` (the evidence crate builds it with `=1.3.0`). If it builds, keep it and write the result in research.md R9; if it does not, record that the relay cases run on the e2e rig only and drop T012's relay-backed test.
+- [ ] T002 [P] Add `"check:peers-lost": "node --test scripts/check-peers-lost.ts"` to `package.json` and a `corepack pnpm check:peers-lost` step next to `check:onboarding` in `.github/workflows/ci.yml`.
+
+---
+
+## Phase 2: Foundational (blocks every story)
+
+**Purpose**: today a list that arrives by sync is never applied to the running node, and the Nostr relays apply only at
+the next vault open (research, "What the code does today"). Every story needs this closed. No grace logic yet.
+
+- [ ] T003 [P] Tests for the relay plan with no grace record in `sync/servers_grace_tests.rs`: `nostr` and `iroh_dial` equal the effective sets; `iroh_map` equals the effective iroh set; an empty effective iroh set gives an empty map (`RelayMode::Disabled`, as today); an invalid URL is dropped. Declare the module in `sync/mod.rs`.
+- [ ] T004 Create `sync/servers_grace.rs` with the pure `relay_plan(config: &ServerConfig, grace: Option<&Grace>, all_applied: bool, now_ms: u64) -> RelayPlan { nostr, iroh_map, iroh_dial }` (data-model.md, "Relay plan"). In this task `Grace` is a stub type with no fields used; the grace branches arrive in T018. Make T003 pass.
+- [ ] T005 [P] Tests for the Nostr relay diff in `sync/presence_relays_tests.rs`: relays to add and to remove from `have` to `want`; no change gives no calls; an invalid URL is logged and skipped; against the in-process relay (`nostr-sdk` `local-relay`, already a dev dependency) a removed relay is no longer connected and an added one connects.
+- [ ] T006 Create `sync/presence_relays.rs`: `apply(client, have, want)` calling `Client::add_relay`, `remove_relay` and `connect().and_wait(..)` (confirm the 0.45 method names when writing). Make T005 pass.
+- [ ] T007 In `sync/presence_loop.rs` replace the `relay_urls: Vec<String>` parameter of `run` with a `tokio::sync::watch::Receiver<Vec<String>>`: connect to the initial value as today, and add a `select!` branch for a changed value that calls `presence_relays::apply`, re-subscribes (`subscribed = None`) and publishes at once. Update the call sites and the tests in `sync/presence_loop_tests.rs`, `presence_loop_relay_tests.rs`, `presence_loop_request_tests.rs`. The file is over 500 lines with a documented exception: add only the branch and the call, no new logic.
+- [ ] T008 [P] Tests for the follower in `sync/servers_follow_tests.rs` (injected clock, fake sinks): a wake with new lists calls `apply_relays` with the plan's map and sends the plan's Nostr set to the presence watch; a wake with unchanged lists does nothing; a failed apply is logged and returned as nothing (Constitution VII: a relay failure never fails the sync service).
+- [ ] T009 Create `sync/servers_follow.rs`: the follower loop. Wakes: session start, an explicit wake handle, and an hourly tick. Each wake reads `servers::read`, computes `relay_plan`, applies `iroh_map` through `SyncNode::apply_relays`, and sends `nostr` over the presence watch. To feed `apply_relays` a map, split `ServerConfig::relay_mode()` in `sync/servers.rs` so that a function takes an "in use" URL list (the built-in ones keep their own `RelayConfig`, see the existing comment) and `relay_mode()` calls it. Make T008 pass.
+- [ ] T010 In `sync/service.rs` start the follower in the `select!` of `run`, create the Nostr watch (seeded with `deps.nostr_relays`) and the wake handle, add the wake handle to `SyncRuntime` in `sync/registry.rs`, and wake it from `applied_event_sink` when the applied `tables` contain `preferences` (today it reacts to `device_lists` and `admission_requests` only). Add a test in `sync/mod_tests.rs` or `service` tests: a `preferences` apply wakes the follower.
+- [ ] T011 In `sync/commands.rs` make `sync_servers_set` wake the follower through the registry and wait for that run, instead of calling `apply_relays` itself (keep the `lock_sync_servers` guard around the write). Update `sync/commands_tests.rs`. Correct the stale texts: the doc comment of `sync_servers_set`, the header comment of `src/components/settings/SyncServersGroup.vue` ("the Nostr-Relays when the vault is opened next"), the module doc of `sync/servers.rs`, and the matching description keys in `src/i18n/locales/de.json` and `en.json` if they say so (`settings.federation.servers.nostrDescription`).
+
+**Checkpoint**: change the Nostr list on a running device, or let a changed list arrive by sync: the node and the presence client follow without a restart. PR B.
+
+---
+
+## Phase 3: User Story 1 - A relay-list change never cuts off a device that was offline (P1)
+
+**Goal**: B, offline while A replaced a list, finds A and receives the list within 60 seconds.
+
+**Independent test**: [quickstart.md](quickstart.md) step 2, the rows for US1 and SC-001/SC-002.
+
+### Tests for User Story 1
+
+- [ ] T012 [P] [US1] Dial tests in `sync/endpoint_tests.rs`: (a) with `dial_relays` set, the address `connect_sync` uses holds the relay URLs of the list besides those the address names, without duplicates, and an address that names a relay keeps it; (b) two nodes on local iroh relays (T001): B on relay 2, A given only B's endpoint id and the list `{1, 2, 3}` connects; A given a list without B's relay fails (the S5 shape, so a change in iroh shows); the S9b shape (peer moved to another relay, list covers it) connects.
+- [ ] T013 [P] [US1] Tests in `sync/mod_tests.rs` for `reconnect_missing`: a listed device with no presence row is dialed at an address of its endpoint id from the device list; a listed device with a stored address is dialed at it; a connected device, this device and a device the list does not name are not dialed.
+- [ ] T014 [P] [US1] Grace tests in `sync/servers_grace_tests.rs` (extends T003):
+  - config hash: one fixed vector for `SHA-256("haex/sync-servers/v1" || 0x00 || join("\n", sorted_unique(nostr_relays)) || 0x00 || join("\n", sorted_unique(iroh_relays)) || 0x00 || join("\n", sorted_unique(disabled)))`, lowercase hex; entry order does not change it; switching a built-in server off does;
+  - creating the record: a change that removes or switches off an iroh relay stores the iroh relays **before** the change and leaves `nostr` empty (and the reverse); an add-only change creates no record; `endsMs` = `startedMs` + 30 days; a second removing change merges the lists with the active record and restarts the clock; at most 20 entries per list on write;
+  - `relay_plan` with a live record: `nostr` = effective + record's `nostr`; `iroh_dial` = effective + record's `iroh`; `iroh_map` = the record's `iroh` when it is not empty, else the effective set;
+  - the record is not live once `endsMs` passed, once `all_applied`, or once no relay of it is outside the effective set;
+  - `all_applied`: true only when every **other** device the effective device list names has a marker equal to the current hash; a removed device and this device do not count; a missing marker counts as not applied.
+- [ ] T015 [P] [US1] Follower tests in `sync/servers_follow_tests.rs` (extends T008): after applying a plan the follower writes this device's marker `sync.servers.applied.<device pubkey in lowercase hex>` with the current hash, and only when the stored value differs; with every other device's marker equal it clears the record; with an expired record it clears it; the dial relays of the node follow the plan's `iroh_dial`.
+- [ ] T016 [P] [US1] e2e scenario `scripts/e2e/scenarios/relay-list-change.test.ts` for US1 and SC-001/SC-002 using the helpers of `scripts/e2e/lib/group.ts` and `sync-flows.ts`, a local Nostr relay and local iroh relays (`scripts/e2e/lib/iroh-relay.ts` starts one per call): B offline, A replaces the iroh list, B starts with the old list and connects within 60 s and has the new list; the same for the Nostr list and for both; B's relays `{R2, R4}` against A's `{R1, R2, R3}`, ten runs, 10 of 10 connect; three devices with one offline; B offline past the grace period (clock moved) may fail to connect. Failures name what they saw: relay connections per relay, path kinds, the markers of every device, B's applied list.
+
+### Implementation for User Story 1
+
+- [ ] T017 [US1] In `sync/endpoint.rs` add `dial_relays: Mutex<Vec<RelayUrl>>` to `Inner` with `SyncNode::set_dial_relays(Vec<RelayUrl>)`; make `connect_sync` merge them into the address with `EndpointAddr::with_relay_url` (only for the sync protocol; `dial_link` stays as it is). Log, once per new session, the path kinds that connected (relay or ip, selected marked) at `info` so the real-device run can read the route. Make T012(a) and (b) pass.
+- [ ] T018 [US1] In `sync/servers_grace.rs` implement `Grace { started_ms, ends_ms, nostr, iroh }` (JSON as in contracts/preferences.md: `startedMs`, `endsMs`, `nostr`, `iroh`), `GRACE_PERIOD` = 30 days as a constant, read/write through `storage::preferences` (key `sync.servers.grace`, invalid or missing reads as none and is logged once, invalid URLs dropped with `is_nostr_relay` / `is_iroh_relay`, at most 20 entries per list on write), the record merge, the live check, `config_hash`, the marker key and read/write, and `all_applied`. Complete `relay_plan` for a live record. Mark the last-writer-wins simplification with a `ponytail:` comment naming its ceiling (data-model.md). Make T014 pass.
+- [ ] T019 [US1] In `sync/servers.rs` `write` (called by `sync_servers_set`): inside the same transaction read the lists before the change, compute the effective sets before and after, and create or merge the grace record when a relay was removed or switched off (T018 helpers). Keep `own_card::refresh_quietly` as it is: the card still carries the effective Nostr relays only (research R12). Test in `sync/servers_tests.rs`.
+- [ ] T020 [US1] In `sync/servers_follow.rs` read the grace record and the markers, compute `all_applied` from the effective device list (`read_roster` or `device_list::effective`), apply the plan (`iroh_map` through `apply_relays`, `iroh_dial` through `set_dial_relays`, `nostr` through the watch), write this device's marker, and clear an ended record. Wake sources stay as in T009; the hourly tick covers expiry. Make T015 pass.
+- [ ] T021 [US1] In `sync/mod.rs` change `reconnect_missing` to walk the effective device list: dial the stored `endpoint_addr` of a device that has one, otherwise `EndpointAddr::new(endpoint_id)` (the relays come in through T017); keep skipping this device, connected devices and devices the list does not name; keep the candidate dials. Make T013 pass. Confirm that nothing in this path raises an error toast for an unreachable peer (FR-009): the dial failure stays an `info` log.
+- [ ] T022 [US1] Run T016 on the rig and fix what it shows. Do not weaken a case to make it pass; if iroh behaves differently from the evidence, add the case to `evidence/relay-dial/` and update spec.md Background.
+
+### Standing hint for User Story 1.4 (FR-007, SC-005)
+
+- [ ] T023 [P] [US1] Tests in `scripts/check-peers-lost.ts` for `peersLost(devices, nowMs, sessionStartMs)`: no hint within 10 minutes of the session start; no hint while any other device without a `problem` is `online`; the hint when the later of the device's `lastSeen` and the session start is more than 10 minutes ago for every other device; no hint for a vault of one device; a device with a `problem` is not "not found".
+- [ ] T024 [US1] Create `src/lib/sync/peersLost.ts` (pure, no Vue imports) and make T023 pass. Wire `check:peers-lost` (T002).
+- [ ] T025 [US1] In `src/stores/syncDevices.ts` add a clock that ticks every 30 seconds while the store is in use and the session start (the time the store initialised), and expose `peersLost` computed from `peersLost.ts`.
+- [ ] T026 [US1] Show the notice in the devices view (find the component that lists `VaultDevice`s through `useSyncDevicesStore`): title, body and link to the server settings per [contracts/ui.md](contracts/ui.md), test id `devices-peers-lost-hint`, not a toast and not dismissible. Add the three `settings.devices.peersLost.*` keys to `src/i18n/locales/de.json` and `en.json` (no `<…>` in messages).
+- [ ] T027 [US1] Extend the rig scenario (T016): one of two devices switched off for 10 minutes (clock moved), the hint shows on the other with the link; adding a server and bringing the device back removes it. Run `nix develop --command pnpm check:peers-lost`.
+
+**Checkpoint**: US1 works alone. PRs A and C.
+
+---
+
+## Phase 4: User Story 2 - A relay that is down does not slow or block connecting (P2)
+
+**Goal**: bad entries in the list cost nothing.
+
+**Independent test**: [quickstart.md](quickstart.md) step 1 (dial) and the rig case for US2/SC-003.
+
+- [ ] T028 [P] [US2] Tests in `sync/endpoint_tests.rs` (relay-backed as in T012): a list with a stopped relay (connection refused) and the peer's relay connects; a list with a relay that never answers (TEST-NET-1, `192.0.2.1`) connects and takes no more than 2 seconds longer than without it; ten relay URLs with the peer on one connect. Inject timing through the test, no arbitrary sleeps.
+- [ ] T029 [P] [US2] Rig case in `scripts/e2e/scenarios/relay-list-change.test.ts`: a list with a stopped relay (`IrohRelay.stop()`), a relay that never answers and the peer's relay; the connection time compared with the same run without the bad entries differs by no more than 2 s (SC-003); the failure message prints both times.
+- [ ] T030 [US2] Verify and adjust in `sync/endpoint.rs`: dials to one device are not multiplied by the relay count (the `dialing` set is keyed by the address as given to `dial`, before the relays are merged); a dial that is waiting on dead relays does not hold up dials to other devices. Add a test for the second point to `sync/endpoint_tests.rs`.
+- [ ] T031 [US2] Check what the longer relay lists do to `MemoryLookup` (`add_endpoint_info` merges or replaces?): read the iroh 1.3 source and add a test that a stale relay URL left from an earlier dial does not break a later one (the S9a shape in reverse). If it grows without bound, bound it in `connect_alpn` and note the ceiling with a `ponytail:` comment.
+- [ ] T032 [US2] Run T028 and T029 and fix what they show.
+
+**Checkpoint**: US1 and US2 together are the second route, proven against bad entries.
+
+---
+
+## Phase 5: User Story 3 - A removed relay is visibly phased out, and can be ended at once (P3)
+
+**Goal**: the person sees what is kept and can cut a relay off immediately.
+
+**Independent test**: [quickstart.md](quickstart.md) step 2, the US3 rows.
+
+### Tests for User Story 3
+
+- [ ] T033 [P] [US3] Tests in `sync/commands_tests.rs` for [contracts/tauri-commands.md](contracts/tauri-commands.md): `sync_servers_grace_get` returns `null` without a live record, otherwise the record's lists **minus** the effective set and `endsAtMs`, never both lists empty; `sync_servers_end_grace(kind, url)` removes the relay from its list, clears the record when no relay outside the effective set is left, wakes the follower and returns after that run (the relay set of the node changed); a relay that is not phased out gives `InvalidInput` with `this server is not being phased out`.
+- [ ] T034 [P] [US3] Tests for the grace entries in `src/lib/sync/serverEntries.ts` as a node check (add to an existing `scripts/check-*.ts` for that file or create `scripts/check-server-entries-grace.ts` and a `check:` script): a phased-out relay is not listed twice, a relay that is back in the list is not shown as phased out.
+- [ ] T035 [P] [US3] Rig case in `scripts/e2e/scenarios/relay-list-change.test.ts`: A removes a relay; its row shows in the settings with the end date and the end-now button; ending it leaves no connection from any device to that relay. For the count on the relay's side, check whether `iroh-relay` writes per-connection lines to the log that `startIrohRelay` already keeps; if it does not, enable its metrics on a free port in `relayConfig` (`scripts/e2e/lib/iroh-relay.ts` disables them today because of a fixed port) and read the connection counter. Also: every other device applies the list and the record is gone on every device without a person acting (US3.3).
+
+### Implementation for User Story 3
+
+- [ ] T036 [US3] In `sync/commands.rs` add `sync_servers_grace_get` and `sync_servers_end_grace(kind, url)`; export `ServersGrace { endsAtMs, nostrRelays, irohRelays }` with `ts-rs` to `src/types/bindings/`; register both in the Tauri handler list; run `nix develop --command pnpm generate:ts-types`. Make T033 pass.
+- [ ] T037 [US3] In `useSync()` add `syncServersGraceGetAsync` and `syncServersEndGraceAsync` wrappers (find the composable with `syncServersGetAsync`).
+- [ ] T038 [US3] In `src/lib/sync/serverEntries.ts` add the phased-out entries (read-only, with the end date); make T034 pass.
+- [ ] T039 [US3] In `src/components/settings/SettingsServerList.vue` add the read-only "phasing out" section below the person's list (URL, `phasingOutUntil` with the date, an end-now button), test ids `settings-servers-<kind>-phasing-out` and `settings-servers-<kind>-phasing-out-end`; the section does not exist when nothing is phased out. Wire it in `src/components/settings/SyncServersGroup.vue`: load the grace with the lists, reload on `onVaultTablesChanged(['preferences'])` (already there) and with a timer at the end date; a failed end-now is `toast.error`, a success has no message.
+- [ ] T040 [US3] Add the `settings.federation.servers.phasingOut`, `phasingOutUntil` and `endNow` keys to `src/i18n/locales/de.json` and `en.json` as in contracts/ui.md ("Nostr-Relay" / "iroh-Relay", never a bare "Relay"; no `<…>`).
+- [ ] T041 [US3] Run T035 and fix what it shows.
+
+**Checkpoint**: all three stories work. PR D.
+
+---
+
+## Phase 6: Polish and cross-cutting
+
+- [ ] T042 [P] Amend spec 024 in `specs/024-own-device-sync/spec.md` (FR-007, FR-008, FR-010) and `research.md` (R6, R7) with a short "amended by 105" note each: lists apply at runtime including on arrival, the second route, the grace period, no wire change. Keep the German spec text as it is; add the note in English.
+- [ ] T043 [P] Check the user-facing texts the settings show about servers (`settings.federation.servers.*` descriptions) still describe the behavior, in both languages.
+- [ ] T044 Real-device run, [quickstart.md](quickstart.md) step 5, desktop and Android on different networks with the public defaults. Write the outcome into `specs/105-relay-list-resilience/evidence/real-devices/README.md` (date, networks, app versions, per step what the log lines of T017 and the follower showed) and decide the open question (Nostr presence reduced later or not) in a line there. This task stays open until a person did it.
+- [ ] T045 Before handing off each PR: `nix develop --command pnpm typecheck`, `pnpm lint`, `pnpm lint:rust`, `pnpm exec prettier --write` on every changed Markdown/JSON/Vue/TS file, `pnpm check:peers-lost`, the targeted `cargo test` filters of that PR, and `pnpm test:e2e --grep relay-list-change` for the PRs that touch the dial or the follower. Report what ran and what could not.
+- [ ] T046 After the last PR is merged, check the main CI for the new scenario (e2e runs on `main` only) and read the failure material of any red run before calling the spec done.
+
+---
+
+## Dependencies and order
+
+```text
+T001, T002 ─────────────────────────────┐
+Phase 2 (T003 ‥ T011) ──────────────────┼──► Phase 3 US1 ──► Phase 4 US2
+                                         │                 └► Phase 5 US3 (needs T018, T020)
+                                         └──► T023 ‥ T027 (hint) needs only T002
+Phase 6: T042, T043 any time after Phase 2; T044 after T022; T045/T046 per PR
+```
+
+- T004 before T009; T006 before T007; T009 before T010 and T011.
+- T017 and T021 give the second route and need no grace code; they are PR A and can ship before C.
+- T018 before T019 and T020; T019 and T020 before T022.
+- US3 needs T018 and T020; US2's tests need T017.
+- `[P]` tasks inside a phase touch different files; the test tasks of a story can be written together.
+
+## Parallel example (User Story 1, tests)
+
+```text
+T012 sync/endpoint_tests.rs     T013 sync/mod_tests.rs
+T014 sync/servers_grace_tests.rs  T015 sync/servers_follow_tests.rs
+T016 scripts/e2e/scenarios/relay-list-change.test.ts  T023 scripts/check-peers-lost.ts
+```
+
+## Implementation strategy
+
+1. **PR B first** (Phase 2): it fixes a gap that exists today (lists received by sync are not applied) and is the base of
+   the marker. It can merge on its own.
+2. **MVP = PR A** (the second route, T012–T017, T021, T028–T032): a device finds a peer through the list when only one
+   list changed, with no grace logic. This already covers the single-list change the operator asked about first.
+3. **PR C** adds the grace period and the marker for the case where both lists change, then the hint.
+4. **PR D** makes it visible and endable.
+5. **PR F** is the real-device run and the 024 amendment; the spec is not Done until T044 happened.
+
+Each slice stays below the size where a PR becomes hard to review; if T017–T021 grow past about 600 net lines, split
+the reconnect change (T021) into its own PR.
