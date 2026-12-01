@@ -170,10 +170,15 @@ async function applyLinkTextAsync(raw: string): Promise<boolean> {
     disabledRelays.value = next.disabledRelays
     serversFromLink.value = next.serversFromLink
     serversOpen.value = false
-    if (parsed.droppedServers > 0)
+    if (parsed.droppedServers > 0) {
+      // The message sends the person to the servers, which sit in the closed accordion: show them
+      // instead of the one-line summary.
+      moreOpen.value = true
+      serversOpen.value = true
       toast.error(t('onboarding.link.serversDropped'), {
         id: 'link-servers-dropped',
       })
+    }
     return true
   } catch (e: unknown) {
     if (run !== parseRun) return false
