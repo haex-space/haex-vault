@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The start page's choice of a vault on this device (spec 001 US4, FR-004): a dropdown of the
- * recent vaults with the most recently used one chosen by default, and the button that unlocks it.
- * The list hides while there is no vault yet.
+ * recent vaults with the most recently used one chosen by default, and the button that unlocks it,
+ * both inside one field group so the action belongs to the choice. The list hides while there is no
+ * vault yet.
  */
 import type { InstanceInfo } from '@bindings/InstanceInfo'
 
@@ -41,6 +42,13 @@ watch(
   { immediate: true },
 )
 
+/** `DD.MM.YYYY HH:MM` in the device's zone, whatever the locale would print. */
+function formatLastUsed(ms: number): string {
+  const at = new Date(ms)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(at.getDate())}.${pad(at.getMonth() + 1)}.${at.getFullYear()} ${pad(at.getHours())}:${pad(at.getMinutes())}`
+}
+
 const options = computed(() =>
   props.instances.map((instance) => ({
     value: instance.name,
@@ -48,7 +56,7 @@ const options = computed(() =>
     description:
       instance.lastAccess === 0
         ? undefined
-        : new Date(instance.lastAccess).toLocaleString(),
+        : formatLastUsed(instance.lastAccess),
   })),
 )
 
@@ -65,18 +73,26 @@ function open() {
     <h2 class="text-sm font-medium text-muted-foreground">
       {{ t('landing.lastUsed') }}
     </h2>
-    <div class="flex gap-2">
+    <ShadcnInputGroup>
       <SettingsSelect
-        class="min-w-0 flex-1"
+        class="min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:border-0 focus:ring-0"
         :model-value="selected ?? ''"
         :options="options"
+        :choice-description="false"
         :aria-label="t('landing.lastUsed')"
+        data-slot="input-group-control"
         data-testid="landing-vault"
         @update:model-value="selected = $event"
       />
-      <UiButton data-testid="landing-open" @click="open">
-        {{ t('landing.open') }}
-      </UiButton>
-    </div>
+      <ShadcnInputGroupAddon align="inline-end">
+        <ShadcnInputGroupButton
+          variant="secondary"
+          data-testid="landing-open"
+          @click="open"
+        >
+          {{ t('landing.open') }}
+        </ShadcnInputGroupButton>
+      </ShadcnInputGroupAddon>
+    </ShadcnInputGroup>
   </section>
 </template>

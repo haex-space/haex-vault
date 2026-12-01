@@ -165,8 +165,12 @@ async function onUnlocked(name: string) {
       </div>
 
       <div class="flex flex-col gap-2 w-full max-w-md">
-        <UiButton class="w-full" @click="createSheetOpen = true">
-          {{ t('onboarding.create.title') }}
+        <UiButton
+          class="w-full"
+          data-testid="landing-create"
+          @click="createSheetOpen = true"
+        >
+          {{ t('landing.create') }}
         </UiButton>
         <UiButton
           class="w-full"
@@ -174,7 +178,7 @@ async function onUnlocked(name: string) {
           data-testid="landing-link"
           @click="linkSheetOpen = true"
         >
-          {{ t('onboarding.link.title') }}
+          {{ t('landing.link') }}
         </UiButton>
         <UiButton
           class="w-full"
@@ -182,7 +186,7 @@ async function onUnlocked(name: string) {
           data-testid="landing-import"
           @click="chooseVaultFileAsync"
         >
-          {{ t('onboarding.import.button') }}
+          {{ t('landing.import') }}
         </UiButton>
       </div>
 

@@ -31,18 +31,28 @@ export type SettingsSelectOption = {
   disabled?: boolean
 }
 
-const props = defineProps<{
-  modelValue: string
-  options?: readonly SettingsSelectOption[]
-  groups?: readonly {
-    key: string
-    label: string
-    options: readonly SettingsSelectOption[]
-  }[]
-  disabled?: boolean
-  /** Extra classes of the closed choice's label, e.g. `hidden sm:block` to keep only its icon. */
-  choiceLabelClass?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: string
+    options?: readonly SettingsSelectOption[]
+    groups?: readonly {
+      key: string
+      label: string
+      options: readonly SettingsSelectOption[]
+    }[]
+    disabled?: boolean
+    /** Extra classes of the closed choice's label, e.g. `hidden sm:block` to keep only its icon. */
+    choiceLabelClass?: string
+    /** Whether the closed choice shows its description too; a one-line field sets it to false. */
+    choiceDescription?: boolean
+  }>(),
+  {
+    options: () => [],
+    groups: () => [],
+    choiceLabelClass: '',
+    choiceDescription: true,
+  },
+)
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -88,7 +98,9 @@ function onUpdate(value: unknown) {
       data-settings-field
       :class="[
         'max-w-full bg-background text-sm',
-        drawnChoice?.description ? 'h-auto min-h-9 py-1.5' : 'h-9',
+        drawnChoice?.description && props.choiceDescription
+          ? 'h-auto min-h-9 py-1.5'
+          : 'h-9',
         width,
       ]"
     >
@@ -96,7 +108,9 @@ function onUpdate(value: unknown) {
         <SettingsSelectOptionLabel
           :label="drawnChoice.label"
           :badges="drawnChoice.badges"
-          :description="drawnChoice.description"
+          :description="
+            props.choiceDescription ? drawnChoice.description : undefined
+          "
           :icon="drawnChoice.icon"
           :icon-url="drawnChoice.iconUrl"
           :label-class="choiceLabelClass"

@@ -1,6 +1,9 @@
 {
   "landing": {
-    "welcome": "Willkommen bei HaexVault",
+    "welcome": "HaexVault",
+    "create": "Neu anlegen",
+    "link": "Verknüpfen",
+    "import": "Datei öffnen",
     "lastUsed": "Zuletzt verwendet",
     "language": "Sprache",
     "open": "Öffnen"
