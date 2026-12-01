@@ -11,6 +11,7 @@ fn without_changes_the_plan_is_the_effective_lists() {
     let plan = relay_plan(&config);
     assert_eq!(plan.nostr, default_nostr_relays());
     assert_eq!(plan.iroh_map, default_iroh_relays());
+    assert_eq!(plan.iroh_dial, default_iroh_relays());
 }
 
 #[test]

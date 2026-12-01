@@ -163,3 +163,70 @@ async fn a_device_back_at_a_new_address_is_dialed_while_the_old_dial_waits() {
     .expect("the new address is dialed without waiting for the old dial");
     assert_eq!(main_node.connected(), vec![linked.keys.device_pubkey]);
 }
+
+fn endpoint_of(seed: u8) -> [u8; 32] {
+    *iroh::SecretKey::from_bytes(&[seed; 32]).public().as_bytes()
+}
+
+fn row(device: [u8; 32], addr: Option<iroh::EndpointAddr>) -> presence::StoredPresence {
+    presence::StoredPresence {
+        device_pubkey: device,
+        last_seen_ms: 1,
+        endpoint_addr: addr,
+    }
+}
+
+/// Spec 105 (research R1): a listed device that presence never reported is dialed too; its
+/// endpoint id comes from the device list, the relays join in the dial.
+#[test]
+fn a_listed_device_without_a_presence_row_is_dialed_at_its_endpoint_id() {
+    let (own, heard, unheard) = ([1u8; 32], [2u8; 32], [3u8; 32]);
+    let listed = [
+        (own, endpoint_of(10)),
+        (heard, endpoint_of(11)),
+        (unheard, endpoint_of(12)),
+    ];
+    let stored = iroh::EndpointAddr::new(iroh::EndpointId::from_bytes(&endpoint_of(11)).unwrap())
+        .with_ip_addr("192.0.2.8:4000".parse().unwrap());
+    let rows = [row(heard, Some(stored.clone()))];
+
+    let targets = dial_targets(&listed, &rows, &own, &Default::default());
+
+    assert_eq!(targets.len(), 2, "this device is not dialed");
+    assert!(
+        targets.contains(&stored),
+        "a stored address is dialed as stored"
+    );
+    let bare = iroh::EndpointAddr::new(iroh::EndpointId::from_bytes(&endpoint_of(12)).unwrap());
+    assert!(
+        targets.contains(&bare),
+        "a device never heard is dialed at its endpoint id"
+    );
+}
+
+#[test]
+fn a_connected_device_and_a_device_the_list_does_not_name_are_not_dialed() {
+    let (own, connected, stranger) = ([1u8; 32], [2u8; 32], [3u8; 32]);
+    let listed = [(own, endpoint_of(10)), (connected, endpoint_of(11))];
+    let rows = [row(
+        stranger,
+        Some(iroh::EndpointAddr::new(
+            iroh::EndpointId::from_bytes(&endpoint_of(13)).unwrap(),
+        )),
+    )];
+    let connected_set: std::collections::HashSet<[u8; 32]> = [connected].into_iter().collect();
+
+    assert!(dial_targets(&listed, &rows, &own, &connected_set).is_empty());
+}
+
+#[test]
+fn a_device_whose_listed_endpoint_is_not_a_key_is_left_out() {
+    let (own, broken) = ([1u8; 32], [2u8; 32]);
+    // 32 bytes that are no point on the curve; the first of the repeated-byte keys that is none.
+    let not_a_key = (0u8..=255)
+        .map(|byte| [byte; 32])
+        .find(|key| iroh::EndpointId::from_bytes(key).is_err())
+        .expect("some repeated-byte key is no endpoint id");
+    let listed = [(own, endpoint_of(10)), (broken, not_a_key)];
+    assert!(dial_targets(&listed, &[], &own, &Default::default()).is_empty());
+}

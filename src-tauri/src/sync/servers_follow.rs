@@ -8,21 +8,26 @@ use std::sync::Arc;
 
 use tokio::sync::{watch, Mutex, Notify};
 
-use iroh::RelayMode;
+use iroh::{RelayMode, RelayUrl};
 
 use crate::sync::endpoint::SyncNode;
 use crate::sync::replica::Replica;
-use crate::sync::servers::{self, relay_mode_for};
+use crate::sync::servers::{self, parse_relay_urls, relay_mode_for};
 use crate::sync::servers_grace::{relay_plan, RelayPlan};
 
 /// What the follower moves on the endpoint; a trait so the decision logic is tested without one.
 pub(crate) trait IrohRelays {
     fn apply(&self, mode: &RelayMode) -> impl std::future::Future<Output = ()> + Send;
+    fn set_dial_relays(&self, relays: Vec<RelayUrl>);
 }
 
 impl IrohRelays for SyncNode {
     async fn apply(&self, mode: &RelayMode) {
         self.apply_relays(mode).await;
+    }
+
+    fn set_dial_relays(&self, relays: Vec<RelayUrl>) {
+        SyncNode::set_dial_relays(self, relays);
     }
 }
 
@@ -38,6 +43,7 @@ pub(crate) async fn apply_plan(
         return;
     }
     iroh.apply(&relay_mode_for(&plan.iroh_map)).await;
+    iroh.set_dial_relays(parse_relay_urls(&plan.iroh_dial));
     nostr.send_if_modified(|current| {
         if *current == plan.nostr {
             return false;

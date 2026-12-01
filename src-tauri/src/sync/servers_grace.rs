@@ -15,13 +15,17 @@ pub(crate) struct RelayPlan {
     pub nostr: Vec<String>,
     /// The iroh-Relays the endpoint may pick its home relay from.
     pub iroh_map: Vec<String>,
+    /// The iroh-Relays every sync dial names besides the peer's address (research R1, R2).
+    pub iroh_dial: Vec<String>,
 }
 
 /// The plan for `config`: the relays in use, without any address that is no server of its kind.
 pub(crate) fn relay_plan(config: &ServerConfig) -> RelayPlan {
+    let iroh = kept(config.effective_iroh_relays(), is_iroh_relay);
     RelayPlan {
         nostr: kept(config.effective_nostr_relays(), is_nostr_relay),
-        iroh_map: kept(config.effective_iroh_relays(), is_iroh_relay),
+        iroh_map: iroh.clone(),
+        iroh_dial: iroh,
     }
 }
 

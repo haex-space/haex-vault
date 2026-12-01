@@ -19,6 +19,7 @@ fn urls(list: &[&str]) -> Vec<String> {
 #[derive(Default)]
 struct Recorder {
     modes: Mutex<Vec<Vec<String>>>,
+    dial: Mutex<Vec<Vec<String>>>,
 }
 
 impl IrohRelays for Recorder {
@@ -31,6 +32,13 @@ impl IrohRelays for Recorder {
             .collect();
         seen.sort();
         self.modes.lock().unwrap().push(seen);
+    }
+
+    fn set_dial_relays(&self, relays: Vec<iroh::RelayUrl>) {
+        self.dial
+            .lock()
+            .unwrap()
+            .push(relays.iter().map(ToString::to_string).collect());
     }
 }
 
@@ -59,6 +67,30 @@ async fn new_lists_reach_the_endpoint_and_the_presence_client() {
             .any(|url| url.starts_with("https://iroh.example.org")),
         "the endpoint must run on the person's iroh server, got {:?}",
         modes[0]
+    );
+}
+
+/// Spec 105 (research R1): the relays every dial names follow the list, built-in ones included.
+#[tokio::test]
+async fn the_dial_relays_follow_the_iroh_list() {
+    let recorder = Recorder::default();
+    let (nostr, _rx) = watch::channel(Vec::<String>::new());
+    let mut last = None;
+    let plan = relay_plan(&config(
+        &[],
+        &["https://iroh.example.org", "https://two.example.org"],
+    ));
+
+    apply_plan(&plan, &mut last, &recorder, &nostr).await;
+
+    let dial = recorder.dial.lock().unwrap();
+    assert_eq!(dial.len(), 1);
+    assert_eq!(
+        dial[0],
+        vec![
+            "https://iroh.example.org/".to_string(),
+            "https://two.example.org/".to_string()
+        ]
     );
 }
 
