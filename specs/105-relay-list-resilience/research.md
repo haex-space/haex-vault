@@ -89,6 +89,13 @@ distrust it ends its grace (R6) and the endpoint moves at once.
 presence usually rescues it (then "either route alone is enough", FR-005, would be false during a change of both
 lists).
 
+**Guard when the old set is dead**: a person often replaces the iroh list because the old relays are gone or blocked.
+Restricting the endpoint to them would leave it without a home relay for up to 30 days. So the follower watches the
+endpoint: when it has had no home relay for 60 seconds while restricted, the map widens to the old and the new relays
+together until a home relay exists, and goes back to the old set only if the grace period still runs and an old relay
+answers again. Presence then names the new home relay, so a peer still connects (R3). The restriction therefore only
+holds while an old relay actually works, which is the only case in which it helps a peer on the old list.
+
 **Cost, stated plainly**: a person who adds a relay and removes another sees the new one used for dialing but not yet as
 home. This lasts until every device applied the list (usually minutes to days) or 30 days. Settings shows the phase-out
 rows, so the state is visible (R11).

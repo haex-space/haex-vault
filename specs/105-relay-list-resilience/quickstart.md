@@ -42,6 +42,7 @@ markers of every device).
 | A removes a relay, the settings show it with its end date, the person ends it, devices reconnect | US3, SC-004       | the ended relay has no connection from any device (counted on the relay)  |
 | every other device applies the list                                                              | US3.3             | the grace record is gone on every device, without a person acting         |
 | B offline longer than the grace period (clock moved)                                             | US1.4, FR-007     | B may not find A; the hint appears on B after 10 minutes                  |
+| A replaces the iroh list while every old iroh relay is stopped                                   | R4 guard          | A has a home relay on a new relay within 90 s; B finds A through presence |
 | three devices, one offline while the lists change                                                | edge case         | the returning device finds either online device and receives the new list |
 
 ## 3. The standing hint (FR-007, SC-005)

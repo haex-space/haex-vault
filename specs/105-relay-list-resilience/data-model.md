@@ -51,13 +51,17 @@ applied** is evaluated against the effective device list's devices (not removed 
 
 ## Derived: Relay plan
 
-A pure function of `(ServerConfig, Option<Grace>, all_applied, now)` in `servers_grace.rs`:
+A pure function of `(ServerConfig, Option<Grace>, all_applied, home_missing, now)` in `servers_grace.rs`:
 
 | Output      | Rule                                                                                            | Used by                         |
 | ----------- | ----------------------------------------------------------------------------------------------- | ------------------------------- |
 | `nostr`     | effective Nostr relays, plus the record's `nostr` when the record is live                       | presence loop (publish, listen) |
 | `iroh_map`  | the record's `iroh` when the record is live and it is not empty, else the effective iroh relays | `SyncNode::apply_relays` (home) |
 | `iroh_dial` | effective iroh relays, plus the record's `iroh` when the record is live                         | every sync dial (R1, R2)        |
+
+`iroh_map` is widened to the record's relays plus the effective ones while the endpoint has had no home relay for 60
+seconds (research R4, "Guard when the old set is dead"); the follower tracks that state, the pure function takes it as
+an input (`home_missing`).
 
 Invariants: `iroh_map` is never empty unless the person has no iroh relay at all (then `RelayMode::Disabled`, as
 today); every entry of the three outputs is a valid relay URL of its kind (invalid ones are logged and dropped, as
