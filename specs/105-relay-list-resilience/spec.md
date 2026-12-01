@@ -24,8 +24,10 @@ So the list is itself carried by the connection it is needed to make. When one d
 another is offline, the offline device keeps listening and dialing on the old lists, the changing device uses the
 new ones, and no sync can run to deliver the new list. The measurements show where the weak point is:
 
-- An iroh connection starts on a relay and moves to a direct path when one opens (measured: relay first, direct
-  path within 1.5 s). A device is reachable only at its home relay, so a dialer must name that relay.
+- A dialer that has the peer's direct addresses as well as its relay, as a presence message provides, connects on the
+  direct path at once when those addresses are reachable. Given only relays, an iroh connection starts on a relay and
+  moves to a direct path when one opens (measured: direct path within 1.5 s). A device is reachable through a relay
+  only at its home relay, so a dialer must name that relay.
 - A dialer that tries **every relay of the shared list** at once reaches a peer on any of them, a relay that is
   stopped or silent costs nothing, and ten relays in the list cost no noticeable time. A dialer with one stale
   relay URL fails.

@@ -189,6 +189,13 @@ async fn main() -> Res<()> {
         &dial(all.clone(), addr_of(id, &urls), GIVE_UP).await?,
     );
 
+    // The presence message names the relay and the direct addresses together: what path does the first
+    // connection take when A is given both?
+    show(
+        "S11 B's full address (relay and direct addresses, as in a presence message)",
+        &dial(all.clone(), b.addr(), GIVE_UP).await?,
+    );
+
     // B moves to relay 3 (same key); A still holds the old single URL, or the whole list.
     b.close().await;
     let b2 = endpoint(m3.clone(), Some(key)).await?;
