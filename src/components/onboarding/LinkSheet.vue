@@ -5,13 +5,17 @@
  * its own passphrase. The vault is created here and stays only when the link finishes; nothing is
  * created before the user chose to link, so there is no vault to leave behind (FR-025). The
  * passphrase never leaves this device. A main device that uses its own Nostr-Relays or iroh-Relays
- * cannot tell a new installation about them, so the form takes them: the built-in ones are listed
- * and can be switched off, added ones switched off or removed, as in the settings.
+ * cannot tell a new installation about them, so the form takes them: only the ones added here are
+ * listed, the built-in ones are always in use and need no row.
  *
  * Spec 085: the main device's QR code (or the link it copies) carries the code, the vault's name
  * and those servers. A scan on a phone, a scan with the webcam, a paste or typing it fills the
  * form, and only the name of this device and the passphrase are left; the server blocks fold to
  * one line then. Nothing is started by a scan alone.
+ *
+ * Scanning is the way in, so the form shows the scan button, the vault's name and the passphrase
+ * only. The code, the name of this device and the servers sit in one accordion, closed at first:
+ * they are what a person without a camera, or with servers of their own, needs.
  */
 import { toast } from 'vue-sonner'
 import {
@@ -46,23 +50,22 @@ const { errString } = useErrorString()
 const { joinStartAsync, joinCancelAsync, onJoinState, parseTextAsync } =
   useDeviceLink()
 const { usesPreview, scanAsync } = useQrScan()
-const { syncServersDefaultsAsync } = useSync()
 
 const code = ref('')
 const vaultName = ref('')
-const deviceName = ref('')
+const deviceName = ref(t('onboarding.firstOpen.device.defaultName'))
 const passphrase = ref('')
 const passphraseConfirm = ref('')
 /** The servers added here, and the ones of both kinds, built-in or added, switched off. */
 const nostrRelays = ref<string[]>([])
 const irohRelays = ref<string[]>([])
 const disabledRelays = ref<string[]>([])
-const defaultNostrRelays = ref<string[]>([])
-const defaultIrohRelays = ref<string[]>([])
 const submitting = ref(false)
 /** The servers came with a link text; the blocks fold to one line until the user opens them. */
 const serversFromLink = ref(false)
 const serversOpen = ref(false)
+/** The accordion with the code, the name of this device and the servers is open. */
+const moreOpen = ref(false)
 /** The camera preview of a desktop is showing. */
 const scannerOpen = ref(false)
 /** `null` while the form is shown. */
@@ -115,7 +118,7 @@ function reset() {
   parsePending = null
   code.value = ''
   vaultName.value = ''
-  deviceName.value = ''
+  deviceName.value = t('onboarding.firstOpen.device.defaultName')
   passphrase.value = ''
   passphraseConfirm.value = ''
   nostrRelays.value = []
@@ -123,6 +126,7 @@ function reset() {
   disabledRelays.value = []
   serversFromLink.value = false
   serversOpen.value = false
+  moreOpen.value = false
   scannerOpen.value = false
   state.value = null
 }
@@ -241,13 +245,6 @@ async function acceptScanned(raw: string): Promise<boolean> {
 
 let stopListening: (() => void) | undefined
 onMounted(async () => {
-  // Only for showing; linking works without, with the backend's own built-in servers.
-  syncServersDefaultsAsync()
-    .then((defaults) => {
-      defaultNostrRelays.value = defaults.nostrRelays
-      defaultIrohRelays.value = defaults.irohRelays
-    })
-    .catch(() => {})
   stopListening = await onJoinState((next) => {
     if (state.value !== null) state.value = next
   })
@@ -285,7 +282,6 @@ const canSubmit = computed(
   () =>
     code.value.trim().length > 0 &&
     vaultName.value.length > 0 &&
-    deviceName.value.trim().length > 0 &&
     passphrase.value.length >= 8 &&
     passphrase.value === passphraseConfirm.value &&
     !submitting.value,
@@ -306,7 +302,8 @@ async function onSubmit() {
     const started = await joinStartAsync({
       code: code.value,
       vaultName: vaultName.value,
-      deviceName: deviceName.value.trim(),
+      deviceName:
+        deviceName.value.trim() || t('onboarding.firstOpen.device.defaultName'),
       passphrase: passphrase.value,
       servers:
         nostrRelays.value.length ||
@@ -425,29 +422,11 @@ function onOpenVault() {
           {{ t('onboarding.link.intro') }}
         </p>
         <UiInput
-          id="link-code"
-          v-model="code"
-          :label="t('onboarding.link.code')"
-          :labels="fieldLabels.input.value"
-          autofocus
-          autocomplete="off"
-          spellcheck="false"
-          class="font-mono uppercase"
-          :placeholder="t('onboarding.link.codePlaceholder')"
-          data-testid="link-code"
-        />
-        <UiInput
-          id="link-device-name"
-          v-model="deviceName"
-          :label="t('onboarding.link.deviceName')"
-          :labels="fieldLabels.input.value"
-          data-testid="link-device-name"
-        />
-        <UiInput
           id="link-vault-name"
           v-model="vaultName"
           :label="t('onboarding.link.vaultName')"
           :labels="fieldLabels.input.value"
+          autofocus
           data-testid="link-vault-name"
         />
         <div class="space-y-1.5">
@@ -468,56 +447,89 @@ function onOpenVault() {
           :error="confirmError"
           :labels="fieldLabels.password.value"
         />
-        <div
-          v-if="serversFromLink && !serversOpen"
-          class="flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm"
-          data-testid="link-servers-summary"
+        <details
+          class="group rounded-xl border"
+          :open="moreOpen"
+          @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
         >
-          <span class="text-muted-foreground">
-            {{
-              t('onboarding.link.serversTaken', {
-                count: serversTakenOver(fields()),
-              })
-            }}
-          </span>
-          <UiButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-testid="link-servers-open"
-            @click="serversOpen = true"
+          <summary
+            class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+            data-testid="link-more"
           >
-            {{ t('onboarding.link.serversShow') }}
-          </UiButton>
-        </div>
-        <template v-else>
-          <SettingsServerList
-            :label="t('onboarding.link.nostr')"
-            :description="t('onboarding.link.nostrDescription')"
-            :entries="
-              serverEntries(defaultNostrRelays, nostrRelays, disabledRelays)
-            "
-            placeholder="wss://"
-            :none-note="t('settings.federation.servers.nostrNone')"
-            test-id="link-servers-nostr"
-            :add-async="(url: string) => addRelayAsync('nostr', url)"
-            @toggle="onToggleRelay"
-            @remove="onRemoveRelay('nostr', $event)"
-          />
-          <SettingsServerList
-            :label="t('onboarding.link.iroh')"
-            :description="t('onboarding.link.irohDescription')"
-            :entries="
-              serverEntries(defaultIrohRelays, irohRelays, disabledRelays)
-            "
-            placeholder="https://"
-            :none-note="t('settings.federation.servers.irohNone')"
-            test-id="link-servers-iroh"
-            :add-async="(url: string) => addRelayAsync('iroh', url)"
-            @toggle="onToggleRelay"
-            @remove="onRemoveRelay('iroh', $event)"
-          />
-        </template>
+            <span class="min-w-0 flex-1 text-sm font-medium">
+              {{ t('onboarding.link.more') }}
+            </span>
+            <Icon
+              name="lucide:chevron-down"
+              class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+              :aria-hidden="true"
+            />
+          </summary>
+          <div class="flex flex-col gap-4 border-t px-4 py-4">
+            <UiInput
+              id="link-code"
+              v-model="code"
+              :label="t('onboarding.link.code')"
+              :labels="fieldLabels.input.value"
+              autocomplete="off"
+              spellcheck="false"
+              class="font-mono uppercase"
+              :placeholder="t('onboarding.link.codePlaceholder')"
+              data-testid="link-code"
+            />
+            <UiInput
+              id="link-device-name"
+              v-model="deviceName"
+              :label="t('onboarding.link.deviceName')"
+              :labels="fieldLabels.input.value"
+              data-testid="link-device-name"
+            />
+            <div
+              v-if="serversFromLink && !serversOpen"
+              class="flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm"
+              data-testid="link-servers-summary"
+            >
+              <span class="text-muted-foreground">
+                {{
+                  t('onboarding.link.serversTaken', {
+                    count: serversTakenOver(fields()),
+                  })
+                }}
+              </span>
+              <UiButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid="link-servers-open"
+                @click="serversOpen = true"
+              >
+                {{ t('onboarding.link.serversShow') }}
+              </UiButton>
+            </div>
+            <template v-else>
+              <SettingsServerList
+                :label="t('onboarding.link.nostr')"
+                :description="t('onboarding.link.nostrDescription')"
+                :entries="serverEntries([], nostrRelays, disabledRelays)"
+                placeholder="wss://"
+                test-id="link-servers-nostr"
+                :add-async="(url: string) => addRelayAsync('nostr', url)"
+                @toggle="onToggleRelay"
+                @remove="onRemoveRelay('nostr', $event)"
+              />
+              <SettingsServerList
+                :label="t('onboarding.link.iroh')"
+                :description="t('onboarding.link.irohDescription')"
+                :entries="serverEntries([], irohRelays, disabledRelays)"
+                placeholder="https://"
+                test-id="link-servers-iroh"
+                :add-async="(url: string) => addRelayAsync('iroh', url)"
+                @toggle="onToggleRelay"
+                @remove="onRemoveRelay('iroh', $event)"
+              />
+            </template>
+          </div>
+        </details>
       </form>
 
       <div

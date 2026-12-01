@@ -405,3 +405,13 @@ button[role='combobox'] {
 :has(> [data-slot='input-group']) {
   min-width: 0;
 }
+
+/* Spec 043 (FR-012): a drawer sits on the bottom edge, and on a phone the on-screen keyboard covers
+   that edge, so its fields and its button went under the keyboard. The keyboard's height comes from
+   `plugins/deviceInsets.client.ts`; the drawer moves up by it and its height shrinks by the same
+   amount. Not in a layer, so it wins over the utilities that place the drawer (`bottom-0`,
+   `max-h-[85vh]`); without a keyboard (a desktop) nothing changes. */
+[data-slot='drawer-content'][data-vaul-drawer-direction='bottom'] {
+  bottom: var(--haex-inset-keyboard, 0px);
+  max-height: calc(85vh - var(--haex-inset-keyboard, 0px));
+}

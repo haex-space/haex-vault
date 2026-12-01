@@ -3,6 +3,7 @@
 // no platform specifics, only the page.
 import { waitForWorkspace } from './flows.ts'
 import type { FlowInstance } from './flows.ts'
+import { typeChecked } from './fields.ts'
 import type { Device } from './group.ts'
 import {
   openSettings,
@@ -85,14 +86,6 @@ export async function toggleServers(
   )
 }
 
-/** Switches off every built-in server of a list that is in use. */
-export function switchOffDefaultServers(
-  page: FlowInstance,
-  testId: string,
-): Promise<number> {
-  return toggleServers(page, testId, 'default', 'on')
-}
-
 /** Adds a server URL to a list through its input. */
 export async function addServer(
   page: FlowInstance,
@@ -149,36 +142,30 @@ export async function showLinkText(page: FlowInstance): Promise<string> {
 }
 
 export interface FormLink {
+  /** The code alone, or the whole link text of the main device, which also brings the servers. */
   code: string
   deviceName: string
   vaultName: string
   passphrase: string
-  /** The only Nostr server: the built-in ones are switched off and this one is added. */
-  relayUrl: string
-  /** The only iroh-Relays, as for the group's other devices: the built-in ones are switched off. */
-  irohRelays: string[]
 }
 
 /**
- * The form "Mit einer Vault verknüpfen" of the start page, filled as a person does it: the code, a name
- * for the device and for the vault, a passphrase twice, and the Nostr server of the test.
+ * The form "Mit einer Vault verknüpfen" of the start page, filled as a person does it: the code (or
+ * the whole link text), a name for the device and for the vault, and a passphrase twice. The code,
+ * the device name and the servers sit in the accordion "Code eingeben", which is opened first.
  */
 export async function submitLinkForm(
   page: FlowInstance,
   link: FormLink,
 ): Promise<void> {
   await page.click('landing-link')
+  await page.click('link-more')
   await page.waitForDisplayed('link-code')
   await page.type('link-code', link.code)
-  await page.type('link-device-name', link.deviceName)
-  await page.type('link-vault-name', link.vaultName)
+  await typeChecked(page, 'link-device-name', link.deviceName)
+  await typeChecked(page, 'link-vault-name', link.vaultName)
   await page.type('#link-passphrase', link.passphrase)
   await page.type('#link-passphrase-confirm', link.passphrase)
-  await addServer(page, 'link-servers-nostr', link.relayUrl)
-  await switchOffDefaultServers(page, 'link-servers-nostr')
-  for (const url of link.irohRelays)
-    await addServer(page, 'link-servers-iroh', url)
-  await switchOffDefaultServers(page, 'link-servers-iroh')
   await page.click('link-submit')
 }
 
