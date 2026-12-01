@@ -106,6 +106,10 @@ struct Inner {
     /// `Endpoint` has no getter for its own relay set, so this is the
     /// only record of it, seeded from the bind-time `RelayMode`.
     applied_relays: Mutex<Vec<RelayUrl>>,
+    /// The relays every sync dial names besides what the address says (spec 105, research R1):
+    /// the iroh-Relays in use, so a peer is found at any of them even when its address went
+    /// stale. Set by the servers follower.
+    dial_relays: Mutex<Vec<RelayUrl>>,
     /// Devices seen as duplicates lately; sync with them stays halted.
     duplicates: DuplicateWatch,
     /// Called when a device's problem was set or cleared (FR-034).
@@ -222,7 +226,8 @@ impl SyncNode {
             cancel: CancellationToken::new(),
             tracker: TaskTracker::new(),
             peers: Mutex::new(HashMap::new()),
-            applied_relays: Mutex::new(initial_relays),
+            applied_relays: Mutex::new(initial_relays.clone()),
+            dial_relays: Mutex::new(initial_relays),
             duplicates: DuplicateWatch::default(),
             devices_changed: Mutex::new(None),
             session_ended: Mutex::new(None),
@@ -429,6 +434,15 @@ impl SyncNode {
         }
     }
 
+    /// Sets the relays every sync dial names besides what its address says (spec 105).
+    pub fn set_dial_relays(&self, relays: Vec<RelayUrl>) {
+        *self
+            .inner
+            .dial_relays
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = relays;
+    }
+
     /// This endpoint's address now and whenever it changes: the relay connects only some time
     /// after the session started (spec 043), and the others need it to reach a device behind a NAT.
     pub fn addr_changes(&self) -> impl futures::Stream<Item = EndpointAddr> + Send + 'static {
@@ -464,9 +478,40 @@ impl SyncNode {
     }
 }
 
-/// Opens a connection to `addr` on the sync protocol.
+/// Opens a connection to `addr` on the sync protocol, through every relay the node dials with
+/// besides the ones the address names (spec 105, research R1).
 async fn connect_sync(inner: &Inner, addr: EndpointAddr) -> Result<Connection, NodeError> {
-    connect_alpn(inner, addr, SYNC_ALPN).await
+    let relays = inner
+        .dial_relays
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    connect_alpn(inner, with_relays(addr, &relays), SYNC_ALPN).await
+}
+
+/// `addr` with every relay of `relays` it does not name yet, and what it named besides kept.
+fn with_relays(mut addr: EndpointAddr, relays: &[RelayUrl]) -> EndpointAddr {
+    for relay in relays {
+        if !addr.relay_urls().any(|named| named == relay) {
+            addr = addr.with_relay_url(relay.clone());
+        }
+    }
+    addr
+}
+
+/// The paths a connection has open as `relay` or `ip`, the selected one marked `*`, for the log:
+/// which route a session started on, and where it ended.
+fn path_kinds(connection: &Connection) -> String {
+    connection
+        .paths()
+        .iter()
+        .map(|path| {
+            let kind = if path.is_relay() { "relay" } else { "ip" };
+            let selected = if path.is_selected() { "*" } else { "" };
+            format!("{kind}{selected}")
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// Opens a connection to `addr` on `alpn`, keeping the address for iroh.
@@ -564,8 +609,9 @@ async fn run_connection(inner: Arc<Inner>, connection: Connection, side: Side) {
         return;
     }
     log::info!(
-        "sync: session with {} started ({side:?})",
-        crate::sync::keys::hex(&peer.device_pubkey[..4])
+        "sync: session with {} started ({side:?}), paths {}",
+        crate::sync::keys::hex(&peer.device_pubkey[..4]),
+        path_kinds(&connection)
     );
     // The device is online now: its time is now, and the list shows it.
     mark_seen(&inner, peer.device_pubkey).await;
@@ -586,8 +632,9 @@ async fn run_connection(inner: Arc<Inner>, connection: Connection, side: Side) {
     };
     session::run(ctx, connection.clone(), send, recv, peer.clone()).await;
     log::info!(
-        "sync: session with {} ended",
-        crate::sync::keys::hex(&peer.device_pubkey[..4])
+        "sync: session with {} ended, paths {}",
+        crate::sync::keys::hex(&peer.device_pubkey[..4]),
+        path_kinds(&connection)
     );
 
     let was_live = {
