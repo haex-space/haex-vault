@@ -6,6 +6,10 @@
  * vault yet.
  */
 import type { InstanceInfo } from '@bindings/InstanceInfo'
+import {
+  choiceAfterChange,
+  formatLastUsed,
+} from '~/lib/onboarding/instanceChoice'
 
 const props = defineProps<{
   instances: InstanceInfo[]
@@ -17,17 +21,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/** The vault used last: the newest `lastAccess`, a vault never opened counting as the oldest. */
-const mostRecent = computed(() =>
-  props.instances.reduce<InstanceInfo | null>(
-    (newest, instance) =>
-      newest === null || instance.lastAccess > newest.lastAccess
-        ? instance
-        : newest,
-    null,
-  ),
-)
-
 const selected = ref<string | null>(null)
 
 // A vault created, linked or closed elsewhere changes the list: the choice stays while it is still
@@ -35,19 +28,10 @@ const selected = ref<string | null>(null)
 watch(
   () => props.instances,
   () => {
-    if (props.instances.some((instance) => instance.name === selected.value))
-      return
-    selected.value = mostRecent.value?.name ?? null
+    selected.value = choiceAfterChange(props.instances, selected.value)
   },
   { immediate: true },
 )
-
-/** `DD.MM.YYYY HH:MM` in the device's zone, whatever the locale would print. */
-function formatLastUsed(ms: number): string {
-  const at = new Date(ms)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${pad(at.getDate())}.${pad(at.getMonth() + 1)}.${at.getFullYear()} ${pad(at.getHours())}:${pad(at.getMinutes())}`
-}
 
 const options = computed(() =>
   props.instances.map((instance) => ({
