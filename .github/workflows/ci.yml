@@ -1097,11 +1097,17 @@ jobs:
   # the macOS build alone took 37 minutes and the agent browser tests 30, so one job ran into its
   # 90-minute limit. `probe` builds and runs the probe, `agent-browser` runs the spec 065 tests,
   # `drives` runs the spec 064 drives tests and the clippy over the OS backend.
+  #
+  # The macOS cache (1.2 GB, saved by `drives` on main) is the least recently used one and falls to
+  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: `agent-browser`
+  # spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
+  # failed the release run of v3.2.0 (it also failed main's CI on 2026-11-30 and 2026-12-01). A cold
+  # macOS part gets 240 minutes; Windows needs about 70 and keeps the short limit that catches a hang.
   platform-probe:
     name: Platform probe (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
     if: github.event_name != 'pull_request' || startsWith(github.head_ref, '064-')
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
     strategy:
       fail-fast: false
       matrix:
