@@ -364,16 +364,12 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: ${{ matrix.features }}-avx2
 
-      # Only main caches build outputs. Each feature set has its own entry because a cached
-      # llama.cpp keeps the CPU kernels it was built with (spec 070 R3); the key also changes when
-      # the GGML_* switches in `.cargo/config.toml` change.
-      - name: Cache cargo build
-        if: needs.changes.outputs.non_docs == 'true' && github.ref == 'refs/heads/main'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          cache-targets: true
-          shared-key: ${{ matrix.features }}-avx2-target
+      # No cache of the build outputs here. It held 2.5 GB (default) and 1.7 GB (no-default) and
+      # helped only main's runs; the runs of 2026-11 and 12 took 39 to 73 minutes on main and 38 to 78
+      # on pull requests, which have only the dependency cache above. The space went to the caches
+      # the repository's 10 GB quota was evicting (the macOS platform probe's, see `platform-probe`).
+      # Should a cached build return, a llama.cpp keeps the CPU kernels it was built with (spec 070
+      # R3): give it a key of the GGML_* switches in `.cargo/config.toml`.
 
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'default'
