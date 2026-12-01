@@ -7,7 +7,8 @@
  * and selecting, `lib/files/clipboard.ts`); a double click, Enter or Space opens it, a click on the
  * empty area clears the selection. Dragging with the mouse from the empty area pulls up a band that
  * selects the entries it touches (Ctrl, Cmd or Shift add to the selection). Entries drag onto a
- * folder row or the open folder (FR-018). The keyboard moves the focus through the entries (`focusEntry`, FR-017b), and a new folder takes the
+ * folder row or the open folder (FR-018); with Alt held at the start the device's files also drag out to
+ * other programs (Linux, `useFilesDrag.ts`). The keyboard moves the focus through the entries (`focusEntry`, FR-017b), and a new folder takes the
  * focus unless a text field has it.
  */
 import type { Entry } from '@bindings/Entry'

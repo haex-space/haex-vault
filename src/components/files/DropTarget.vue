@@ -5,6 +5,7 @@
  * `components/passwords/Attachments.vue`). The drop is a copy into the open folder.
  */
 import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { currentDrag } from '~/composables/useFilesDrag'
 
 const props = defineProps<{ disabled: boolean }>()
 const emit = defineEmits<{ drop: [paths: string[]] }>()
@@ -12,6 +13,9 @@ const emit = defineEmits<{ drop: [paths: string[]] }>()
 const { t } = useI18n()
 const root = useTemplateRef<HTMLElement>('root')
 const over = ref(false)
+/** The drag is haex-vault's own (an Alt drag carries paths, so the web view reports it as a drop from
+ * outside): not copied again into the open folder. Read at `enter`, as `dragend` comes before the drop. */
+let own = false
 
 function onArea(position: { x: number; y: number }): boolean {
   const rect = root.value?.getBoundingClientRect()
@@ -26,14 +30,20 @@ onMounted(async () => {
   try {
     unlisten = await getCurrentWebview().onDragDropEvent((event) => {
       const payload = event.payload
+      if (payload.type === 'enter') own = currentDrag() !== null
       if (payload.type === 'leave') {
         over.value = false
       } else if (payload.type === 'drop') {
         over.value = false
-        if (!props.disabled && payload.paths.length && onArea(payload.position))
+        if (
+          !own &&
+          !props.disabled &&
+          payload.paths.length &&
+          onArea(payload.position)
+        )
           emit('drop', payload.paths)
       } else if (payload.type === 'enter' || payload.type === 'over') {
-        over.value = !props.disabled && onArea(payload.position)
+        over.value = !own && !props.disabled && onArea(payload.position)
       }
     })
   } catch {

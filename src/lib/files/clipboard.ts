@@ -220,6 +220,31 @@ export function dropOp(
 /** The MIME type of entries dragged inside haex-vault. */
 export const ENTRIES_MIME = 'application/x-haex-files-entries'
 
+/** The fields of an entry that decide whether it may leave haex-vault by a drag. */
+export type DragOutEntry = {
+  path: string
+  haexOwned: boolean
+  noAccess: boolean
+  encrypted: unknown | null
+}
+
+/**
+ * The `text/uri-list` of a drag out of haex-vault into another program (a file manager, a chat, a
+ * browser), or `null` when nothing may leave. Only the device's own files go: a storage's keys are no
+ * paths, haex-vault's own places stay in the vault, an encrypted entry's name is a random id and an
+ * entry the system denies cannot be read by the target either. Entries that may not go are left out.
+ */
+export function dragOutUriList(
+  source: { kind: string },
+  entries: readonly DragOutEntry[],
+): string | null {
+  if (source.kind !== 'device') return null
+  const uris = entries
+    .filter((e) => !e.haexOwned && !e.noAccess && !e.encrypted)
+    .map((e) => `file://${e.path.split('/').map(encodeURIComponent).join('/')}`)
+  return uris.length ? uris.join('\r\n') + '\r\n' : null
+}
+
 /** What a drag inside haex-vault carries: the source, the folder and the entries. */
 export type DragPayload = Omit<FilesClipboard, 'op'>
 

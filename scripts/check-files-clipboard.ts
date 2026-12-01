@@ -8,6 +8,7 @@ import {
   bandBetween,
   bandSelection,
   clickEntry,
+  dragOutUriList,
   dragPayload,
   dropOp,
   EMPTY_SELECTION,
@@ -548,5 +549,41 @@ test('two source references are the same source when they name the same place', 
   assert.equal(
     sameSource({ kind: 'device' }, { kind: 'storage', storageId: 'abc' }),
     false,
+  )
+})
+
+const OUT = { haexOwned: false, noAccess: false, encrypted: null }
+
+test('a drag out carries the device files as an encoded uri list', () => {
+  const list = dragOutUriList({ kind: 'device' }, [
+    { ...OUT, path: '/home/u/a b.txt' },
+    { ...OUT, path: '/home/u/Ärger #1' },
+  ])
+  assert.equal(
+    list,
+    'file:///home/u/a%20b.txt\r\nfile:///home/u/%C3%84rger%20%231\r\n',
+  )
+})
+
+test('a drag out leaves out haex-vault places, encrypted and denied entries', () => {
+  const list = dragOutUriList({ kind: 'device' }, [
+    { ...OUT, path: '/x/own', haexOwned: true },
+    { ...OUT, path: '/x/enc', encrypted: { folder: true } },
+    { ...OUT, path: '/x/denied', noAccess: true },
+    { ...OUT, path: '/x/ok' },
+  ])
+  assert.equal(list, 'file:///x/ok\r\n')
+})
+
+test('a drag out carries nothing from a storage or when no entry may go', () => {
+  assert.equal(
+    dragOutUriList({ kind: 'storage' }, [{ ...OUT, path: 'a/b' }]),
+    null,
+  )
+  assert.equal(
+    dragOutUriList({ kind: 'device' }, [
+      { ...OUT, path: '/x', haexOwned: true },
+    ]),
+    null,
   )
 })
