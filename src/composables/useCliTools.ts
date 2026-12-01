@@ -11,7 +11,8 @@ import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
  * progress. The state on disk is the truth; a window reads it again whenever a tool changed, so a
  * second window of the same vault shows the same row. The install is also the update (the backend
  * installs the newest listed one next to the one in use), and a revert goes back from an update
- * that has not run yet. A failed action is a toast, with a fixed id
+ * that has not run yet. A failed action is a toast (reading the state is not an action: the card
+ * shows a missing state itself), with a fixed id
  * so that repeating it replaces the toast instead of piling up; the new state is the feedback of
  * a success, there is no success line.
  */
@@ -36,8 +37,9 @@ export function useCliTools() {
     try {
       const tools = await invoke<CliToolStatus[]>('cli_tools_status')
       if (request === statusRequest) statuses.value = tools
-    } catch (error) {
-      toast.error(errString(error), { id: 'cli-tools-status' })
+    } catch {
+      // No toast: a device without CLI tools (the phone) fails here on every open. The card
+      // shows the missing state itself.
     } finally {
       loaded.value = true
     }
