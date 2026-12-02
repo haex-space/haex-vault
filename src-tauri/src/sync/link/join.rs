@@ -125,7 +125,8 @@ where
 
     let mut inbox = Inbox::new();
     let mut progress = match expect_value(recv, FRAME_LIMIT).await? {
-        LinkMessage::Plan { total } => LinkProgress { done: 0, total },
+        // The link id is for a continuation after a break (a later change); nothing uses it yet.
+        LinkMessage::Plan { total, .. } => LinkProgress { done: 0, total },
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the plan of the transfer")),
     };
@@ -143,6 +144,16 @@ where
                 inbox = back;
                 received?;
                 on_stage(Stage::Transferring { progress });
+                // After every page, however fast they come: a few bytes against a page of
+                // megabytes, and the main device then shows what is stored here (FR-019).
+                // Only a report: when it does not get through, the connection is gone and the next
+                // read says so; what is stored here stays stored.
+                let applied = LinkMessage::Applied {
+                    done: progress.done,
+                };
+                if let Err(error) = write_value(send, &applied, FRAME_LIMIT).await {
+                    log::info!("sync: the link's progress did not reach the main device: {error}");
+                }
             }
             LinkMessage::Transfer {
                 link_id,

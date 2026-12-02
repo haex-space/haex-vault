@@ -1,4 +1,4 @@
-//! Messages of `haex-link/1` (contracts/sync-protocol.md, research R11).
+//! Messages of `haex-link/1` (contracts/sync-protocol.md, research R11; spec 106 contracts/wire.md).
 //!
 //! Frames are those of the sync protocol (`u32 BE length ‖ postcard`), with
 //! the 64 KiB limit until both proofs checked out and 4 MiB after.
@@ -92,6 +92,15 @@ pub enum LinkMessage {
     /// Either side: the link ends here.
     Abort { reason: AbortReason },
     /// H → N: right after the accepted decision, how much the pages that follow add up to (the sum
-    /// of their changes' `wire_size`), so N can show how far the transfer is.
-    Plan { total: u64 },
+    /// of their changes' `wire_size`), so N can show how far the transfer is, and the id of the
+    /// link, which N keeps for a continuation after a break.
+    Plan { total: u64, link_id: [u8; 32] },
+    /// N → H: after each stored page, how much N has stored since this connection's plan, in the
+    /// size the pages are filled by. The main device shows no more than the last one (spec 106
+    /// FR-019).
+    Applied { done: u64 },
 }
+
+#[cfg(test)]
+#[path = "wire_tests.rs"]
+mod tests;

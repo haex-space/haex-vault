@@ -8,14 +8,9 @@
 //! when it is used (the new installation's meeting arrived), cancelled, out
 //! of time, or with the vault session.
 
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use futures::{FutureExt, Stream, StreamExt};
-use nostr::event::Kind;
-use nostr::filter::Filter;
-use nostr_sdk::client::{Client, ClientNotification};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -26,7 +21,7 @@ use crate::sync::keys;
 use crate::sync::link::code::{LinkCode, CODE_LIFETIME};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::host::{self, Decision, Host, Outcome};
-use crate::sync::link::meeting;
+use crate::sync::link::rendezvous::Rendezvous;
 use crate::sync::link::status::{LinkCodeInfo, LinkProgress, LinkingStage, LinkingStatus};
 use crate::sync::link::text;
 use crate::sync::registry::SyncRuntime;
@@ -43,13 +38,9 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 /// How long the new device gets to read the last message before this side
 /// closes the connection.
 const CLOSE_GRACE: Duration = Duration::from_secs(3);
-/// How long the relays get to connect before the wait goes on without them.
-const RELAY_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// How far the transfer moves inside one percent before the interface is told again (spec 106,
 /// research R3): a megabyte, the unit the speed is shown in.
 const ANNOUNCE_BYTES: u64 = 1_000_000;
-/// The gift-wrap kind of a meeting (contracts/nostr-events.md).
-const GIFT_WRAP_KIND: Kind = Kind::Custom(21059);
 
 /// What the frontend is told whenever the link changes.
 pub type Emit = Arc<dyn Fn(Option<LinkingStatus>) + Send + Sync>;
@@ -410,92 +401,8 @@ async fn dial(
     }
 }
 
-/// The code's rendezvous: where the new installation's meetings arrive.
-struct Rendezvous {
-    client: Client,
-    notifications: Pin<Box<dyn Stream<Item = ClientNotification> + Send>>,
-    rv_sk: nostr::key::SecretKey,
-}
-
-impl Rendezvous {
-    async fn open(runtime: &Arc<SyncRuntime>, code: &LinkCode) -> Result<Self, LinkError> {
-        let (rv_sk, rv_pk) = code
-            .rendezvous_keys()
-            .map_err(|e| LinkError::List(e.to_string()))?;
-        crate::sync::presence::ensure_crypto_provider();
-        let client = Client::new();
-        for url in &runtime.nostr_relays {
-            if let Err(error) = client.add_relay(url.as_str()).await {
-                log::warn!("sync: link relay {url} is not a valid URL: {error}");
-            }
-        }
-        client.connect().and_wait(RELAY_CONNECT_TIMEOUT).await;
-        let notifications = client.notifications();
-        client
-            .subscribe(Filter::new().kind(GIFT_WRAP_KIND).pubkey(rv_pk))
-            .await
-            .map_err(|e| LinkError::List(e.to_string()))?;
-        Ok(Self {
-            client,
-            notifications,
-            rv_sk,
-        })
-    }
-
-    /// Where the new installation can be reached, from a received event; `None` for anything else.
-    fn meeting(&self, notification: ClientNotification) -> Option<iroh::EndpointAddr> {
-        let ClientNotification::Event { event, .. } = notification else {
-            return None;
-        };
-        let (_device, seen) = meeting::open(&event, &self.rv_sk).ok()?;
-        if !seen.is_fresh(now_ms()) {
-            return None;
-        }
-        let addr = seen.endpoint_addr().ok()?;
-        log::info!(
-            "sync: link meeting with {} direct addresses, relay: {}",
-            addr.ip_addrs().count(),
-            addr.relay_urls().next().is_some()
-        );
-        Some(addr)
-    }
-
-    /// Waits for the first fresh meeting, until the code expires.
-    async fn first(&mut self, expires_at: u64) -> Result<iroh::EndpointAddr, LinkError> {
-        let remaining = Duration::from_millis(expires_at.saturating_sub(now_ms()));
-        let found = tokio::time::timeout(remaining, async {
-            while let Some(notification) = self.notifications.next().await {
-                if let Some(addr) = self.meeting(notification) {
-                    return Some(addr);
-                }
-            }
-            None
-        })
-        .await;
-        match found {
-            Ok(Some(addr)) => Ok(addr),
-            _ => Err(LinkError::TimedOut),
-        }
-    }
-
-    /// The newest meeting that arrived since the last look, without waiting.
-    fn latest(&mut self) -> Option<iroh::EndpointAddr> {
-        let mut newest = None;
-        while let Some(Some(notification)) = self.notifications.next().now_or_never() {
-            if let Some(addr) = self.meeting(notification) {
-                newest = Some(addr);
-            }
-        }
-        newest
-    }
-
-    async fn close(self) {
-        self.client.shutdown().await;
-    }
-}
-
 /// Returns milliseconds since the Unix epoch, or zero if the clock precedes it.
-fn now_ms() -> u64 {
+pub(super) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
