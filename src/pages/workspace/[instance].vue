@@ -26,6 +26,8 @@ const route = useRoute()
 const router = useRouter()
 const instancesStore = useInstancesStore()
 const wm = useWindowManagerStore()
+// Anchor device reachability timers to the vault session, even if settings are opened later.
+useSyncDevicesStore()
 const colorScheme = useColorScheme()
 const appearance = useAppearance()
 const language = useLanguage()

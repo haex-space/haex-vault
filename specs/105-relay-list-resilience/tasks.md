@@ -34,7 +34,7 @@ The hint (T023–T027) can land with C or on its own.
 ## Phase 1: Setup
 
 - [x] T001 Check whether `iroh`'s `test-utils` feature can be a dev dependency of `src-tauri/Cargo.toml`. Result: it adds about 430 lines and dozens of crates to `Cargo.lock` (`axum`, `clap`, `x509-parser`, …). Rejected; research.md R9 and plan.md say so. The cases that need a relay run on the e2e rig (T016, T029); the Rust tests stay relay-free.
-- [ ] T002 [P] Add `"check:peers-lost": "node --test scripts/check-peers-lost.ts"` to `package.json` and a `corepack pnpm check:peers-lost` step next to `check:onboarding` in `.github/workflows/ci.yml`.
+- [x] T002 [P] Add `"check:peers-lost": "node --test scripts/check-peers-lost.ts"` to `package.json` and a `corepack pnpm check:peers-lost` step next to `check:onboarding` in `.github/workflows/ci.yml`.
 
 ---
 
@@ -88,11 +88,11 @@ the next vault open (research, "What the code does today"). Every story needs th
 
 ### Standing hint for User Story 1.4 (FR-007, SC-005)
 
-- [ ] T023 [P] [US1] Tests in `scripts/check-peers-lost.ts` for `peersLost(devices, nowMs, sessionStartMs)`: no hint within 10 minutes of the session start; no hint while any other device without a `problem` is `online`; the hint when the later of the device's `lastSeen` and the session start is more than 10 minutes ago for every other device; no hint for a vault of one device; a device with a `problem` is not "not found".
-- [ ] T024 [US1] Create `src/lib/sync/peersLost.ts` (pure, no Vue imports) and make T023 pass. Wire `check:peers-lost` (T002).
-- [ ] T025 [US1] In `src/stores/syncDevices.ts` add a clock that ticks every 30 seconds while the store is in use and the session start (the time the store initialised), and expose `peersLost` computed from `peersLost.ts`.
-- [ ] T026 [US1] Show the notice in the devices view (find the component that lists `VaultDevice`s through `useSyncDevicesStore`): title, body and link to the server settings per [contracts/ui.md](contracts/ui.md), test id `devices-peers-lost-hint`, not a toast and not dismissible. Add the three `settings.devices.peersLost.*` keys to `src/i18n/locales/de.json` and `en.json` (no `<…>` in messages).
-- [ ] T027 [US1] Extend the rig scenario (T016): one of two devices switched off for 10 minutes (clock moved), the hint shows on the other with the link; adding a server and bringing the device back removes it. Run `nix develop --command pnpm check:peers-lost`.
+- [x] T023 [P] [US1] Tests in `scripts/check-peers-lost.ts` for `peersLost(devices, nowMs, sessionStartMs)`: no hint within 10 minutes of the session start; no hint while any other device without a `problem` is `online`; the hint when the later of the device's `lastSeen` and the session start is more than 10 minutes ago for every other device; no hint for a vault of one device; a device with a `problem` is not "not found".
+- [x] T024 [US1] Create `src/lib/sync/peersLost.ts` (pure, no Vue imports) and make T023 pass. Wire `check:peers-lost` (T002).
+- [x] T025 [US1] In `src/stores/syncDevices.ts` add a clock that ticks every 30 seconds while the store is in use and the session start (the time the store initialised), and expose `peersLost` computed from `peersLost.ts`. The store holds the clock (`now`), the session start (the time the store was created) and `peersLost`; the clock starts with `startListening` and stops with `stopListening`.
+- [x] T026 [US1] Show the notice in the devices view (find the component that lists `VaultDevice`s through `useSyncDevicesStore`): title, body and link to the server settings per [contracts/ui.md](contracts/ui.md), test id `devices-peers-lost-hint`, not a toast and not dismissible. Add the three `settings.devices.peersLost.*` keys to `src/i18n/locales/de.json` and `en.json` (no `<…>` in messages). As built: the notice sits above the device list in `FederationView.vue`. The server lists are on the same page, so the link is a button that scrolls to them instead of a route (`settings-sync-servers`), test id `devices-peers-lost-action`.
+- [ ] T027 [US1] Extend the rig scenario (T016): one of two devices switched off for 10 minutes (clock moved), the hint shows on the other with the link; adding a server and bringing the device back removes it. Run `nix develop --command pnpm check:peers-lost`. Open after the hint PR: the rig has no clock to move, so the scenario would wait 11 real minutes on a shard; the rule itself is covered by `check:peers-lost`.
 
 **Checkpoint**: US1 works alone. PRs A and C.
 
