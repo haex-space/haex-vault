@@ -79,7 +79,10 @@ async fn joiner_that_vanishes(
                     stored += page.size();
                     write_value(
                         &mut join_send,
-                        &LinkMessage::Applied { done: stored },
+                        &LinkMessage::Applied {
+                            done: stored,
+                            page_done: true,
+                        },
                         FRAME_LIMIT,
                     )
                     .await
