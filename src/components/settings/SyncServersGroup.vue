@@ -45,6 +45,8 @@ const MAX_TIMER_MS = 2_147_483_647
 let endTimer: ReturnType<typeof setTimeout> | undefined
 
 async function loadAsync() {
+  clearTimeout(endTimer)
+  endTimer = undefined
   try {
     ;[servers.value, defaults.value, grace.value] = await Promise.all([
       syncServersGetAsync(),
@@ -54,6 +56,7 @@ async function loadAsync() {
     loaded.value = true
   } catch (e) {
     toast.error(errString(e))
+    return
   }
   armEndTimer()
 }
@@ -63,7 +66,10 @@ function armEndTimer() {
   clearTimeout(endTimer)
   if (grace.value === null) return
   const wait = Math.max(grace.value.endsAtMs - Date.now(), 1_000)
-  endTimer = setTimeout(loadAsync, Math.min(wait, MAX_TIMER_MS))
+  endTimer = setTimeout(() => {
+    endTimer = undefined
+    void loadAsync()
+  }, Math.min(wait, MAX_TIMER_MS))
 }
 
 onBeforeUnmount(() => clearTimeout(endTimer))
