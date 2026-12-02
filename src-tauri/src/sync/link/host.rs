@@ -232,7 +232,7 @@ async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
         let written = Instant::now();
         timings.first_page(written.duration_since(started));
-        let acknowledgement = applied::read_page(recv, send, plan, done, on_progress).await;
+        let acknowledgement = applied::read_page(recv, send, plan, done, &mut *on_progress).await;
         // The main device's work on a page is building and writing it; the rest is waiting for the
         // new device to store it.
         timings.page(size, written.elapsed(), written.duration_since(built));
