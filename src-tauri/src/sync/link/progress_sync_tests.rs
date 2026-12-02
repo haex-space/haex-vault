@@ -131,8 +131,14 @@ async fn the_done_after_the_acknowledgements_is_what_the_reader_returns() {
     let done = LinkMessage::Done { link_id: [3; 32] };
     let (result, seen) = read(
         &[
-            LinkMessage::Applied { done: 10 },
-            LinkMessage::Applied { done: 25 },
+            LinkMessage::Applied {
+                done: 10,
+                page_done: false,
+            },
+            LinkMessage::Applied {
+                done: 25,
+                page_done: true,
+            },
             done.clone(),
         ],
         progress(0, 25),
@@ -149,7 +155,13 @@ async fn an_abort_between_acknowledgements_is_returned_too() {
         reason: AbortReason::Cancelled,
     };
     let (result, seen) = read(
-        &[LinkMessage::Applied { done: 5 }, abort.clone()],
+        &[
+            LinkMessage::Applied {
+                done: 5,
+                page_done: false,
+            },
+            abort.clone(),
+        ],
         progress(0, 25),
     )
     .await;
@@ -160,7 +172,14 @@ async fn an_abort_between_acknowledgements_is_returned_too() {
 
 #[tokio::test]
 async fn an_acknowledgement_above_the_announced_total_ends_the_link() {
-    let (result, seen) = read(&[LinkMessage::Applied { done: 26 }], progress(0, 25)).await;
+    let (result, seen) = read(
+        &[LinkMessage::Applied {
+            done: 26,
+            page_done: true,
+        }],
+        progress(0, 25),
+    )
+    .await;
 
     assert!(
         matches!(result, Err(LinkError::Protocol(_))),
@@ -173,8 +192,14 @@ async fn an_acknowledgement_above_the_announced_total_ends_the_link() {
 async fn an_acknowledgement_below_an_earlier_one_ends_the_link() {
     let (result, seen) = read(
         &[
-            LinkMessage::Applied { done: 20 },
-            LinkMessage::Applied { done: 19 },
+            LinkMessage::Applied {
+                done: 20,
+                page_done: false,
+            },
+            LinkMessage::Applied {
+                done: 19,
+                page_done: true,
+            },
         ],
         progress(0, 25),
     )

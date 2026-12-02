@@ -15,19 +15,24 @@ H → N: Plan { total: u64, link_id: [u8; 32] }
 The `link_id` is new in `Plan`. The new device stores its resume record (data-model.md) on receiving it. Everything
 else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`, `Transfer`, `Done`, `Abort`) is unchanged.
 
-**Acknowledgement** (spec FR-019, research R12): after it has stored a page, the new device sends
+**Acknowledgement** (spec FR-019, SC-007, research R12): after it has stored a page, the new device sends one or
+more progress acknowledgements:
 
 ```text
-N → H: Applied { done: u64 }   // bytes stored since this connection's plan, in the size the pages are filled by
+N → H: Applied { done: u64, page_done: bool }
+H → N: AppliedAck { done: u64 }   // confirms that the main device has shown this value
 ```
 
-after every stored page. The main device waits for that acknowledgement before sending the next page, so the two
-devices stay within one page of each other. `done` counts from the start of **this connection's** plan, so a
-continued transfer reports what it stored in this connection; the main device adds the part before it (data-model.md,
-`plan_total`). `Applied` is the variant appended to `LinkMessage` by PR A2; the resume variants follow in a later PR.
-The main device reads these while it writes pages, shows the last `done` as its progress, and treats any other message
-as the next step (the `Done` after `Transfer`). It never shows more than the last `Applied`. A value above the
-announced total, or smaller than a previous one, ends the link as a protocol error.
+`done` counts bytes stored since the start of **this connection's** plan, in the size the pages are filled by. Each
+value advances by at most one page. If storing a page releases previously held groups, the new device reports the
+stored bytes in one-page steps and waits for the matching `AppliedAck` before sending the next step. The final value
+for a page has `page_done: true`; the host waits for it before sending the next page. If the page stores no additional
+bytes, it still sends an `Applied` with the unchanged `done` and `page_done: true`. This keeps the two devices within
+one page even when held groups become available together. A continued transfer reports what it stored in this
+connection; the main device adds the part before it (data-model.md, `plan_total`). `Applied` and `AppliedAck` are
+appended to `LinkMessage`; resume variants follow in a later PR. The main device shows each acknowledged `done` as
+progress. A value above the announced total, smaller than a previous one, or advancing by more than one page ends the
+link as a protocol error.
 
 ## `haex-link-resume/1` (continue)
 

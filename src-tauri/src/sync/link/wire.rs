@@ -95,10 +95,12 @@ pub enum LinkMessage {
     /// of their changes' `wire_size`), so N can show how far the transfer is, and the id of the
     /// link, which N keeps for a continuation after a break.
     Plan { total: u64, link_id: [u8; 32] },
-    /// N → H: after each stored page, how much N has stored since this connection's plan, in the
-    /// size the pages are filled by. The main device shows no more than the last one (spec 106
-    /// FR-019).
-    Applied { done: u64 },
+    /// N → H: the next stored progress value. `page_done` marks the last acknowledgement for the
+    /// page just received. A value advances by at most one page, even when storing a group releases
+    /// several previously held groups (spec 106 FR-019, SC-007).
+    Applied { done: u64, page_done: bool },
+    /// H → N: confirms that the main device has shown this progress value.
+    AppliedAck { done: u64 },
 }
 
 #[cfg(test)]

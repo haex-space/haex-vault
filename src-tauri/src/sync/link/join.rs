@@ -14,6 +14,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::storage::query;
+use crate::sync::change::PAGE_BUDGET;
 use crate::sync::content_keys;
 use crate::sync::device_list;
 use crate::sync::envelopes;
@@ -153,17 +154,33 @@ where
                 inbox = back;
                 timings.page(size, waited, applying.elapsed());
                 received?;
-                progress.done = inbox.stored_bytes();
-                on_stage(Stage::Transferring { progress });
-                // After every page, however fast they come: a few bytes against a page of
-                // megabytes, and the main device then shows what is stored here (FR-019).
-                // Only a report: when it does not get through, the connection is gone and the next
-                // read says so; what is stored here stays stored.
-                let applied = LinkMessage::Applied {
-                    done: progress.done,
-                };
-                if let Err(error) = write_value(send, &applied, FRAME_LIMIT).await {
-                    log::info!("sync: the link's progress did not reach the main device: {error}");
+                let target = inbox.stored_bytes();
+                if target > progress.total || target < progress.done {
+                    return Err(LinkError::Protocol("stored progress is outside the plan"));
+                }
+                // A page may release several earlier groups from Inbox::held. Report those bytes
+                // in one-page steps, each confirmed by the main device, so neither side can jump
+                // more than a page ahead of the other (spec 106 SC-007).
+                loop {
+                    let done = target.min(progress.done.saturating_add(PAGE_BUDGET as u64));
+                    let page_done = done == target;
+                    progress.done = done;
+                    on_stage(Stage::Transferring { progress });
+                    write_value(send, &LinkMessage::Applied { done, page_done }, FRAME_LIMIT)
+                        .await?;
+                    match expect_value(recv, FRAME_LIMIT).await? {
+                        LinkMessage::AppliedAck { done: acknowledged } if acknowledged == done => {
+                            if page_done {
+                                break;
+                            }
+                        }
+                        LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
+                        _ => {
+                            return Err(LinkError::Protocol(
+                                "expected acknowledgement receipt from the main device",
+                            ));
+                        }
+                    }
                 }
             }
             LinkMessage::Transfer {
