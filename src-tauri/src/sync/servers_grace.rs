@@ -45,6 +45,21 @@ impl PhasedOut {
     pub(crate) fn is_empty(&self) -> bool {
         self.nostr.is_empty() && self.iroh.is_empty()
     }
+
+    /// The phased-out relays of one kind.
+    pub(crate) fn of(&self, kind: RelayKind) -> &[String] {
+        match kind {
+            RelayKind::Nostr => &self.nostr,
+            RelayKind::Iroh => &self.iroh,
+        }
+    }
+}
+
+/// Which list a relay belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelayKind {
+    Nostr,
+    Iroh,
 }
 
 impl Grace {
@@ -61,6 +76,17 @@ impl Grace {
             nostr: outside(&self.nostr, config.effective_nostr_relays()),
             iroh: outside(&self.iroh, config.effective_iroh_relays()),
         }
+    }
+
+    /// The record without `url` of `kind`: the grace period of that one relay is over.
+    pub(crate) fn without(&self, kind: RelayKind, url: &str) -> Grace {
+        let mut next = self.clone();
+        let list = match kind {
+            RelayKind::Nostr => &mut next.nostr,
+            RelayKind::Iroh => &mut next.iroh,
+        };
+        list.retain(|entry| entry != url);
+        next
     }
 
     /// Whether the record still keeps a relay in use: the date has not passed, not every other

@@ -11,7 +11,7 @@ extension-channel ALPNs; `sync/link/join_task.rs:426`, the new device's link end
 no feature reads a path itself. For each connection the hook records `(remote id, ALPN, selected path)`, takes the
 snapshot with `Connection::paths()`, and keeps it current with `Connection::path_events()`, a stream that does not
 borrow the connection (the hook must not keep a strong `Connection`, which would stop close-on-drop). The task ends with
-the stream when the connection closes and removes its entry. The registry offers `paths_of(remote id)` (one entry per
+the stream when the connection closes and removes its entry. The registry offers `entries_of(remote id)` (one entry per
 open connection to that device, with its purpose from the ALPN) and a change notification, and the interface reads
 both through one command and one event (contracts/tauri-commands.md).
 

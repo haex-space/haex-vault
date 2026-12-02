@@ -8,7 +8,9 @@
  */
 import { toast } from 'vue-sonner'
 import type { SyncServers } from '@bindings/SyncServers'
+import type { ServersGrace } from '@bindings/ServersGrace'
 import {
+  phasedOutEntries,
   serverEntries,
   withEnabled,
   withoutServer,
@@ -16,8 +18,13 @@ import {
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { syncServersGetAsync, syncServersDefaultsAsync } = useSync()
+const {
+  syncServersGetAsync,
+  syncServersDefaultsAsync,
+  syncServersGraceGetAsync,
+} = useSync()
 const setServers = useActionOrThrow('settings.sync.servers.set')
+const endGrace = useActionOrThrow('settings.sync.servers.endGrace')
 
 const servers = ref<SyncServers>({
   nostrRelays: [],
@@ -29,21 +36,46 @@ const defaults = ref<SyncServers>({
   irohRelays: [],
   disabled: [],
 })
+const grace = ref<ServersGrace | null>(null)
 const loaded = ref(false)
 const busy = ref(false)
 
+/** The longest delay a timer takes; a grace period of 30 days is longer, so the timer re-arms. */
+const MAX_TIMER_MS = 2_147_483_647
+let endTimer: ReturnType<typeof setTimeout> | undefined
+
 async function loadAsync() {
+  clearTimeout(endTimer)
+  endTimer = undefined
   try {
-    ;[servers.value, defaults.value] = await Promise.all([
+    ;[servers.value, defaults.value, grace.value] = await Promise.all([
       syncServersGetAsync(),
       syncServersDefaultsAsync(),
+      syncServersGraceGetAsync(),
     ])
     loaded.value = true
   } catch (e) {
     toast.error(errString(e))
+    return
   }
+  armEndTimer()
 }
 
+/** Loads again when the grace period ends by date, so the rows disappear without a reload. */
+function armEndTimer() {
+  clearTimeout(endTimer)
+  if (grace.value === null) return
+  const wait = Math.max(grace.value.endsAtMs - Date.now(), 1_000)
+  endTimer = setTimeout(
+    () => {
+      endTimer = undefined
+      void loadAsync()
+    },
+    Math.min(wait, MAX_TIMER_MS),
+  )
+}
+
+onBeforeUnmount(() => clearTimeout(endTimer))
 onMounted(loadAsync)
 // The servers are vault preferences: a change made on another device shows here at once.
 onVaultTablesChanged(['preferences'], () => {
@@ -88,6 +120,20 @@ async function onRemove(kind: Kind, url: string) {
   await save({ ...servers.value, [kind]: rest.added, disabled: rest.disabled })
 }
 
+async function onEndGrace(kind: Kind, url: string) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await endGrace({ kind: kind === 'nostrRelays' ? 'nostr' : 'iroh', url })
+    await loadAsync()
+  } catch (e) {
+    const reason = (e as { reason?: string })?.reason
+    toast.error(reason ?? errString(e))
+  } finally {
+    busy.value = false
+  }
+}
+
 const groups = computed(() => [
   {
     kind: 'nostrRelays' as const,
@@ -124,9 +170,21 @@ const groups = computed(() => [
       :none-note="group.noneNote"
       :test-id="`settings-servers-${group.kind}`"
       :busy="busy"
+      :phased-out="
+        phasedOutEntries(
+          grace,
+          group.kind,
+          serverEntries(
+            defaults[group.kind],
+            servers[group.kind],
+            servers.disabled,
+          ),
+        )
+      "
       :add-async="(url: string) => addAsync(group.kind, url)"
       @toggle="onToggle"
       @remove="onRemove(group.kind, $event)"
+      @end-grace="onEndGrace(group.kind, $event)"
     />
   </section>
 </template>
