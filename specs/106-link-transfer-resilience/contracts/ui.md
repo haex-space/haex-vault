@@ -1,0 +1,65 @@
+# Contract: user interface
+
+## `LinkTransfer.vue` (shared by `LinkSheet.vue` and `LinkDeviceView.vue`)
+
+Props: `progress: LinkProgress | null`, `remoteId: string | null` (for the connection info), `paused: boolean`, `reconnecting: boolean`,
+`label: string` (what is happening, localized by the caller). Emits `cancel` from the paused state (continuing is automatic, so there is no `continue`).
+
+Layout, top to bottom, centered as the two views do today:
+
+1. The squirrel (`SquirrelNut`, 80 px) while `progress` moves and not paused; absent when paused, done, failed.
+2. The label.
+3. `UiProgress` (indeterminate while `progress` is `null`).
+4. One line: `47 %` · `212 of 480 MB` · `8.3 MB/s`. Each part is absent while unknown: no size before the total, no speed
+   before one is measured or after data stopped. Never `0 of 0 MB`, `NaN`, `Infinity`.
+5. `ConnectionInfo` (below) at the end of that line, given `remoteId`.
+6. Paused only: the standing state "Paused: <name>, <percent>", with a hint (`reconnecting` ? "Connecting again …" :
+   "Waiting for the other device") and the one button "Cancel". No error text inline; a refusal ending the pause is a
+   toast (`toast.error` with a fixed id `link-cannot-continue`).
+
+Reduced motion: as `Loader.vue` has it (the first frame, slowly fading); the squirrel is not animated.
+
+## `ConnectionInfo.vue` (one component, used everywhere)
+
+Lives in `src/components/connection/`. Props: `remoteId: string | null` (the other device's endpoint id; `null` or
+unknown shows "no connection"). It renders the info button (icon `lucide:info`, `aria-label` from `connection.info.open`)
+and its popover. It reads `connection_paths(remoteId)` and re-reads on `connections-changed` for that id, so it follows
+a path while open. It has no knowledge of linking, sync or files: the places that show another device pass its
+`remoteId`. Places: the link views (through `LinkTransfer`), the list of own devices, the file manager's places that
+are another device or a contact, the extension peers; the first task of stage B2 lists every UI place that shows such
+a device, and a place not on the list is a bug, not an exception.
+
+With several entries for one device (synchronization, file access, extension channel) the popover shows one block per
+entry, labeled by its purpose (`connection.info.purpose.*`); with none it shows the `none` block. Content of a block by
+`path.kind`:
+
+| kind       | Title                     | Line                                                                                                                                     |
+| ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`     | No connection yet         | The devices have not found each other yet.                                                                                               |
+| `local`    | Direct, local network     | The two devices talk to each other directly in your local network.                                                                       |
+| `internet` | Direct, over the internet | The two devices talk to each other directly over the internet.                                                                           |
+| `relay`    | Through an iroh-Relay     | The data goes through the iroh-Relay `<host>`. That is slower than a direct connection; it changes by itself when a direct one is found. |
+
+It follows the prop while open. It shows no address, no key, no other device's identifier. A link with the host name is
+not offered.
+
+## Texts
+
+Keys, German and English, under `connection.info.*` (shared by every place) and `link.paused.*`:
+`connection.info.open`, `connection.info.purpose.link`, `.sync`, `.files`, `.extensions`, `connection.info.none.title`, `connection.info.none.text`, `connection.info.local.title`, `connection.info.local.text`,
+`connection.info.internet.title`, `connection.info.internet.text`, `connection.info.relay.title`, `connection.info.relay.text`,
+`link.size` (`{done} of {total} MB`), `link.paused.title`, `link.paused.waiting`, `link.paused.reconnecting`,
+`link.paused.cancel`, `link.cannotContinue`. The user-facing name is HaexVault; the text says "iroh-Relay", never a bare
+"Relay". The existing `onboarding.link.percent` and `settings.link.percent` stay where they are used by e2e tests or
+move into the component with their test ids unchanged.
+
+## Test ids
+
+Kept: `link-progress`, `link-transfer-bar`, `link-progress-bar`, `link-progress-percent`. New: `link-transfer-size`,
+`link-transfer-speed`, `link-transfer-squirrel`, `connection-info-button`, `connection-info`, `connection-info-kind` (the
+`path.kind` as an attribute, one per entry), `link-paused`, `link-paused-cancel`.
+
+## Start page, after a restart (stage E)
+
+A paused vault is listed on the start page as an entry "Linking paused: <vault name>" with the button "Continue", which
+asks for the vault's passphrase under its field and calls `link_join_resume_after_restart`, and "Remove".
