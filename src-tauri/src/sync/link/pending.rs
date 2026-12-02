@@ -50,6 +50,13 @@ pub struct Pending {
     pub resume_secret: [u8; 32],
     pub state: State,
     pub created_at: i64,
+    /// The name the new device gave itself, so a paused link can be shown and cancelled by name
+    /// after a restart (spec 106); `None` on records from before.
+    pub peer_name: Option<String>,
+    /// The total of the first plan, in the size the pages are filled by (spec 106).
+    pub plan_total: Option<u64>,
+    /// Bytes sent across all attempts of this link; only ever grows (spec 106).
+    pub plan_done: Option<u64>,
 }
 
 /// Stores `pending`, replacing a record with the same link id.
@@ -57,8 +64,8 @@ pub fn store(tx: &mut CrdtTransaction<'_>, pending: &Pending) -> haex_crdt::Resu
     tx.execute(
         "INSERT OR REPLACE INTO pending_links_no_sync \
            (link_id, peer_device_pubkey, new_list_hash, new_list_payload, new_list_signature, \
-            role, resume_secret, state, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            role, resume_secret, state, created_at, peer_name, plan_total, plan_done) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             pending.link_id.as_slice(),
             pending.peer_device.as_slice(),
@@ -69,6 +76,9 @@ pub fn store(tx: &mut CrdtTransaction<'_>, pending: &Pending) -> haex_crdt::Resu
             pending.resume_secret.as_slice(),
             pending.state.as_str(),
             pending.created_at,
+            pending.peer_name,
+            pending.plan_total.map(to_sql),
+            pending.plan_done.map(to_sql),
         ],
     )?;
     Ok(())
@@ -106,22 +116,86 @@ pub fn delete_stale(tx: &mut CrdtTransaction<'_>, now_ms: i64) -> haex_crdt::Res
 
 /// Every stored record.
 pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<Pending>> {
-    type Row = (
-        Vec<u8>,
-        Vec<u8>,
-        Vec<u8>,
-        Vec<u8>,
-        Vec<u8>,
-        String,
-        Vec<u8>,
-        String,
-        i64,
-    );
+    load(q, "1 = 1", &[])
+}
+
+/// The records of links that are paused: still `transferring` and created at most [`MAX_AGE_MS`]
+/// before `now_ms`. The main device reads them to show and cancel them; a live link is also
+/// `transferring`, and the caller leaves out the one its running slot names.
+pub fn load_paused(q: &mut impl Query, now_ms: i64) -> haex_crdt::Result<Vec<Pending>> {
+    load(
+        q,
+        "state = 'transferring' AND created_at >= ?1",
+        &[&now_ms.saturating_sub(MAX_AGE_MS)],
+    )
+}
+
+/// Sets the total of the first plan of `link_id`.
+pub fn set_plan_total(
+    tx: &mut CrdtTransaction<'_>,
+    link_id: &[u8; 32],
+    total: u64,
+) -> haex_crdt::Result<()> {
+    tx.execute(
+        "UPDATE pending_links_no_sync SET plan_total = ?2 WHERE link_id = ?1",
+        params![link_id.as_slice(), to_sql(total)],
+    )?;
+    Ok(())
+}
+
+/// Sets how many bytes were sent in all attempts of `link_id`; a smaller value than the stored
+/// one changes nothing, so the progress of a link never goes back.
+pub fn set_plan_done(
+    tx: &mut CrdtTransaction<'_>,
+    link_id: &[u8; 32],
+    done: u64,
+) -> haex_crdt::Result<()> {
+    tx.execute(
+        "UPDATE pending_links_no_sync SET plan_done = ?2 \
+         WHERE link_id = ?1 AND (plan_done IS NULL OR plan_done < ?2)",
+        params![link_id.as_slice(), to_sql(done)],
+    )?;
+    Ok(())
+}
+
+/// A byte count as SQLite stores it; a count above `i64::MAX` cannot be a size of data.
+fn to_sql(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+fn from_sql(value: Option<i64>) -> Option<u64> {
+    value.and_then(|v| u64::try_from(v).ok())
+}
+
+type Row = (
+    Vec<u8>,
+    Vec<u8>,
+    Vec<u8>,
+    Vec<u8>,
+    Vec<u8>,
+    String,
+    Vec<u8>,
+    String,
+    i64,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// The records matching `condition`, oldest first.
+fn load(
+    q: &mut impl Query,
+    condition: &str,
+    args: &[&dyn haex_crdt::rusqlite::ToSql],
+) -> haex_crdt::Result<Vec<Pending>> {
     let rows: Vec<Row> = q.query_map(
-        "SELECT link_id, peer_device_pubkey, new_list_hash, new_list_payload, \
-                new_list_signature, role, resume_secret, state, created_at \
-         FROM pending_links_no_sync ORDER BY created_at",
-        &[],
+        &format!(
+            "SELECT link_id, peer_device_pubkey, new_list_hash, new_list_payload, \
+                    new_list_signature, role, resume_secret, state, created_at, \
+                    peer_name, plan_total, plan_done \
+             FROM pending_links_no_sync WHERE {condition} ORDER BY created_at"
+        ),
+        args,
         |r| {
             Ok((
                 r.get(0)?,
@@ -133,12 +207,28 @@ pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<Pending>> {
                 r.get(6)?,
                 r.get(7)?,
                 r.get(8)?,
+                r.get(9)?,
+                r.get(10)?,
+                r.get(11)?,
             ))
         },
     )?;
     rows.into_iter()
         .map(
-            |(link_id, peer, hash, payload, signature, role, secret, state, created_at)| {
+            |(
+                link_id,
+                peer,
+                hash,
+                payload,
+                signature,
+                role,
+                secret,
+                state,
+                created_at,
+                peer_name,
+                plan_total,
+                plan_done,
+            )| {
                 let bad = |what: &str| haex_crdt::Error::consumer(format!("pending link: {what}"));
                 Ok(Pending {
                     link_id: link_id.try_into().map_err(|_| bad("link_id"))?,
@@ -150,8 +240,15 @@ pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<Pending>> {
                     resume_secret: secret.try_into().map_err(|_| bad("secret"))?,
                     state: State::parse(&state).ok_or_else(|| bad("state"))?,
                     created_at,
+                    peer_name,
+                    plan_total: from_sql(plan_total),
+                    plan_done: from_sql(plan_done),
                 })
             },
         )
         .collect()
 }
+
+#[cfg(test)]
+#[path = "pending_tests.rs"]
+mod tests;

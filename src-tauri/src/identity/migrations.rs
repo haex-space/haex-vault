@@ -65,6 +65,7 @@ use super::migrations_extensions::SYNC_PARKING_0025;
 use super::migrations_file_shares::FILE_SHARES_0039;
 use super::migrations_haex_names::HAEX_NAMES_0065;
 use super::migrations_icon_sets::FILE_ICON_SETS_0036;
+use super::migrations_link_resume::LINK_RESUME_0073;
 use super::migrations_marketplaces::MARKETPLACES_0048;
 use super::migrations_mcp_agents::MCP_AGENTS_0045;
 use super::migrations_model_access::MODEL_ACCESS_0037;
@@ -914,6 +915,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0072_chat_gate_decision_revision"),
         CHAT_GATE_DECISION_REVISION_0072.to_owned(),
+    );
+    // Spec 106: continuing a link after a break (device-local tables only).
+    m.insert(
+        MigrationName::from("0073_link_resume"),
+        LINK_RESUME_0073.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))

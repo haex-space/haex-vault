@@ -9,6 +9,7 @@ pub mod join;
 pub mod join_task;
 pub mod meeting;
 pub mod pending;
+pub mod resume_record;
 pub mod status;
 pub mod text;
 pub mod wire;

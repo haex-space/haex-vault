@@ -257,6 +257,9 @@ fn store(
                     resume_secret: received.resume_secret,
                     state: State::AwaitingPublication,
                     created_at: i64::try_from(now_ms).unwrap_or(i64::MAX),
+                    peer_name: None,
+                    plan_total: None,
+                    plan_done: None,
                 },
             )?;
             Ok(as_main)
