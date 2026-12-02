@@ -15,24 +15,29 @@ One row at most: a vault is filled by one link.
 | `host_addr`     | BLOB    | The main device's last known address (direct addresses and relay URL), postcard of the iroh address.        |
 | `resume_secret` | BLOB 32 | Session secret of the first exchange (`LinkCode::session_secret`). Key material: only in this encrypted DB. |
 | `total`         | INTEGER | The snapshot's total in the size the pages are filled by, as announced in the first `Plan`.                 |
+| `done`          | INTEGER | Bytes of pages successfully stored across all attempts; advanced only after a page is applied.              |
 | `started_at`    | INTEGER | Milliseconds since the epoch; the retention time counts from here (research R11).                           |
 | `refusals`      | INTEGER | Consecutive refused dials; reset by a connection that gets as far as the proof (research R8).               |
 
-Written when the first `Plan` arrives (haex-link/2), deleted with the vault when the link finishes or is cancelled. A
-transfer over `haex-link/1` writes no row and cannot continue (research R5).
+Written when the first `Plan` arrives (haex-link/2), with `done = 0`. Updated after each page is applied. When the
+link finishes, delete the resume row and keep the vault. When the link is cancelled, delete the vault and the row with
+it. A transfer over `haex-link/1` writes no row and cannot continue (research R5).
 
-### `pending_links_no_sync` (existing, on the main device) + `peer_name`, `plan_total`
+### `pending_links_no_sync` (existing, on the main device) + `peer_name`, `plan_total`, `plan_done`
 
-Two columns added, both nullable: `peer_name TEXT`, the name the new device gave itself, so a paused link can be shown
+Three columns added, all nullable: `peer_name TEXT`, the name the new device gave itself, so a paused link can be shown
 and cancelled with a name after a restart (existing rows have `NULL` and show the device's list name as a fallback);
-`plan_total INTEGER`, the total of the first plan, set when the plan is known, so that after a continue the main device
-shows `plan_total − total_remaining + done` and not a percentage that starts again at zero (FR-019). No other change: the row already holds `link_id`, `resume_secret`, `state`, `created_at`.
+`plan_total INTEGER`, the total of the first plan, and `plan_done INTEGER`, the cumulative bytes sent across attempts.
+Both are set when known and updated as pages are sent. On a continued plan, use `done = plan_done` and
+`total = max(plan_total, plan_done + total_remaining)`. This preserves completed work and rebases the total upward if
+the host's data grew while paused (FR-019). No other change: the row already holds `link_id`, `resume_secret`,
+`state`, `created_at`.
 
 ### Marker file `<vault>.paused` (new, beside the partly filled vault)
 
-Empty. Replaces `<vault>.pending` while a link is paused so the start-up cleanup keeps the vault; removed when the link
-finishes (then the vault is kept as always) or is cancelled (the vault goes). The cleanup removes a `.paused` vault
-whose file is older than the retention time (24 hours).
+Empty. Replaces `<vault>.pending` while a link is paused so the start-up cleanup keeps the vault; its modification
+time is set to the transfer's `started_at`. It is removed when the link finishes (then the vault is kept as always) or
+is cancelled (the vault goes). The cleanup removes a `.paused` vault when that timestamp is at least 24 hours old.
 
 ## Derived (never stored)
 
@@ -66,8 +71,10 @@ session too (research R11). `transferring` and `paused` carry `new_device_name`;
 
 ### Progress of a resumed link
 
-`done = stored_total - remaining`, `total = stored_total`, where `remaining` is the `Plan` the main device sends for the
-continued transfer. The percent therefore does not fall back to zero.
+At the start of a continued transfer, `done` is the persisted count of successfully stored pages and
+`total = max(stored_total, done + remaining)`, where `remaining` is the continued `Plan` total from the main device.
+Each newly applied page advances `done` by its size. This keeps `done` nonnegative and monotonic, keeps it at or below
+`total`, and increases the announced total when the host's data grew while paused.
 
 ## Validation rules
 
