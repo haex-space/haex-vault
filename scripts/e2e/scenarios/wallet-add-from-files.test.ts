@@ -88,6 +88,10 @@ scenario(
         'the dialog shows the pass of the file',
       )
       await instance.click('wallet-import-skip')
+      await ctx.waitFor(
+        'the import dialog to close after the double-click flow',
+        async () => !(await present(instance, 'wallet-import-form')),
+      )
       ctx.step('double click: import dialog')
 
       // A text file is not offered; a pass file is.
@@ -105,6 +109,10 @@ scenario(
         ),
       )
       await instance.click('wallet-import-skip')
+      await ctx.waitFor(
+        'the import dialog to close after the context-menu flow',
+        async () => !(await present(instance, 'wallet-import-form')),
+      )
       ctx.step('menu: import dialog, text not offered')
 
       await contextMenu(instance, 'files-entry-scan.pdf')
@@ -144,6 +152,10 @@ scenario(
       )
       assert.equal(instance.sharedFileCopies().length, 1)
       await instance.click('wallet-import-skip')
+      await ctx.waitFor(
+        'the storage import dialog to close',
+        async () => !(await present(instance, 'wallet-import-form')),
+      )
       await ctx.waitFor(
         'the staged storage pass to be removed after the dialog closes',
         () => instance.sharedFileCopies().length === 0,
