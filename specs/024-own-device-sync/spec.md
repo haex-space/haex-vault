@@ -877,6 +877,12 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   direkten Sync im Bereich „Vault“: Uploads in das Postfach beim Sync-Server
   (Spec 026) und der Verkehr mit Mitgliedern von Spaces und Datenfreigaben
   (Specs 027, 028) bleiben auch mit einem einzigen Gerät erlaubt.
+
+  > _Amended by [spec 105](../105-relay-list-resilience/spec.md): the presence message still carries the
+  > current iroh address, and a device whose list names only itself still publishes nothing. New: the
+  > Nostr-Relays that presence uses follow the shared server lists at runtime, also when a change arrives
+  > from another device by sync. No change to the presence message or to the wire format._
+
 - **FR-008**: Geräte derselben Vault MÜSSEN sich über die Präsenzmeldungen
   finden und selbständig eine direkte Verbindung aufbauen, im selben Netz wie
   über das Internet, auch hinter üblichen Heimroutern. Die Nutzerin MUSS dafür
@@ -884,6 +890,15 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   Nostr-Relays und iroh-Relays nutzen, die der Nutzer in den Einstellungen
   ändern oder durch eigene Server ersetzen kann. Dieselben Server tragen auch
   die Antworten auf Einladungen zu Spaces und Datenfreigaben (Spec 027, FR-041).
+
+  > _Amended by [spec 105](../105-relay-list-resilience/spec.md): the lists apply at runtime, on this device
+  > and on arrival from another device, not at the next start. A dial goes through the presence address
+  > and through every iroh-Relay of the shared list (the second route), so two devices find each other
+  > after one of them changed its list while the other was offline. A relay that was removed or switched
+  > off stays in use for 30 days (the grace period) or until every other device reports that it applied
+  > the new lists, whichever comes first; the person can end it earlier in the server settings. A standing
+  > hint appears when no other device is reachable for 10 minutes. No change to the wire format._
+
 - **FR-009**: Beim Verbindungsaufbau MÜSSEN beide Seiten ihren Geräteschlüssel
   nennen, seinen Besitz beweisen und die Generation ihrer Geräteliste nennen;
   kennt eine Seite eine höhere Generation, MUSS sie diese Liste vorlegen, und
@@ -897,6 +912,11 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
 - **FR-010**: Geräte MÜSSEN die Verbindung selbständig wieder aufbauen, wenn sie
   abbricht oder sich die Erreichbarkeit eines Geräts ändert (anderes Netz,
   Aufwachen aus dem Ruhezustand).
+
+  > _Amended by [spec 105](../105-relay-list-resilience/spec.md): reconnecting also covers a change of the
+  > shared server lists. While the endpoint is limited to removed relays, a watch on its home relay
+  > widens the relay set again when the home relay is not among them, and a device that lost every peer
+  > says so in the settings (see FR-008). No change to the wire format._
 
 **Übertragung, Änderungspakete und Bereiche**
 
