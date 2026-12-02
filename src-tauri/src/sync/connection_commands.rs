@@ -58,9 +58,22 @@ pub fn connection_paths(
 /// Tells the interface which devices' connections changed, so it reads `connection_paths` again.
 pub fn forward_changes<R: Runtime>(registry: &ConnectionRegistry, app: &AppHandle<R>) {
     let app = app.clone();
+    let event_app = app.clone();
     registry.on_change(Arc::new(move |remote| {
-        events::emit(&app, CONNECTIONS_CHANGED, vec![remote]);
+        events::emit(&event_app, CONNECTIONS_CHANGED, vec![remote]);
     }));
+    // The endpoint may accept a connection before its runtime is published and before this sink
+    // is installed. Notify mounted views about every current remote after they can read the node.
+    let mut remotes: Vec<_> = registry
+        .entries_of(None)
+        .into_iter()
+        .map(|entry| entry.remote_id)
+        .collect();
+    remotes.sort_unstable();
+    remotes.dedup();
+    if !remotes.is_empty() {
+        events::emit(&app, CONNECTIONS_CHANGED, remotes);
+    }
 }
 
 #[cfg(test)]

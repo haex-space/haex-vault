@@ -255,9 +255,9 @@ async fn run<R: Runtime>(
     // attached context holds a `VaultDb`, so a context left behind kept the gate's tracker from
     // emptying and every close that aborted this service ended as stuck.
     let channels = ClearChannelsOnDrop(peer_host);
-    connection_commands::forward_changes(node.connections(), &devices_app);
+    let devices_changed_app = devices_app.clone();
     node.on_devices_changed(Arc::new(move || {
-        events::emit(&devices_app, SYNC_DEVICES_CHANGED, ());
+        events::emit(&devices_changed_app, SYNC_DEVICES_CHANGED, ());
     }));
     // Presence, the end of a session and the app coming back (spec 043) wake reconnect, so a
     // device that just appeared or came back is dialed without waiting out the tick.
@@ -293,6 +293,9 @@ async fn run<R: Runtime>(
     if let Some(registry) = &registry {
         registry.set(Arc::clone(&runtime));
     }
+    // Install the listener only after commands can read this node. Re-emit the current connections
+    // so entries accepted before the listener was installed are visible to already-mounted views.
+    connection_commands::forward_changes(node.connections(), &devices_app);
     // Cleared on every way out, an aborted drain included: a runtime left in the registry holds
     // the node, and with it the gate's tracker, so the drain would end as stuck.
     let registered = ClearOnDrop(registry);
