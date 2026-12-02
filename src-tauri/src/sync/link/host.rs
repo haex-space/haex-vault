@@ -19,12 +19,13 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::sync::device_list::{self, DeviceList, ListedDevice, Role as ListRole};
 use crate::sync::envelopes;
 use crate::sync::keys::{self, DeviceKeys};
+use crate::sync::link::applied;
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::pending::{self, Pending, State};
 use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::{AbortReason, LinkMessage, SecretBytes};
-use crate::sync::outbound::serve_pull;
+use crate::sync::outbound::{serve_pull, Outbox};
 use crate::sync::progress::Vector;
 use crate::sync::replica::Replica;
 use crate::sync::wire::{expect_value, write_value, SchemaVersion, Signature};
@@ -158,7 +159,7 @@ where
     let replica = Arc::clone(host.replica);
     let mut outbox =
         tokio::task::spawn_blocking(move || serve_pull(&replica, &Vector::new())).await??;
-    let mut progress = LinkProgress {
+    let progress = LinkProgress {
         done: 0,
         total: outbox.remaining_size(),
     };
@@ -166,16 +167,12 @@ where
         send,
         &LinkMessage::Plan {
             total: progress.total,
+            link_id: prepared.link_id,
         },
         FRAME_LIMIT,
     )
     .await?;
     on_progress(progress);
-    while let Some(page) = outbox.next_page() {
-        progress.done += page.size();
-        write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
-        on_progress(progress);
-    }
     let transfer = LinkMessage::Transfer {
         link_id: prepared.link_id,
         envelopes: prepared.envelopes,
@@ -183,9 +180,18 @@ where
         list_signature: Signature(prepared.list_signature),
         vault_secret: prepared.vault_secret,
     };
-    write_value(send, &transfer, FRAME_LIMIT).await?;
-
-    match expect_value(recv, FRAME_LIMIT).await? {
+    // The new device says what it stored, and that is what this side shows (spec 106 FR-019): the
+    // pages count when they are applied there, not when they were handed to the connection.
+    let reply = send_snapshot(
+        send,
+        recv,
+        &mut outbox,
+        &transfer,
+        progress,
+        &mut on_progress,
+    )
+    .await?;
+    match reply {
         LinkMessage::Done { link_id } if link_id == prepared.link_id => {}
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected Done for this link")),
@@ -195,6 +201,32 @@ where
         device: device_n,
         name,
     })
+}
+
+/// Writes each page, waits until the new device has stored it, then sends the transfer record.
+async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    send: &mut W,
+    recv: &mut R,
+    outbox: &mut Outbox,
+    transfer: &LinkMessage,
+    plan: LinkProgress,
+    on_progress: &mut impl FnMut(LinkProgress),
+) -> Result<LinkMessage, LinkError> {
+    let mut done = plan.done;
+    while let Some(page) = outbox.next_page() {
+        write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
+        done = applied::read_page(recv, send, plan, done, &mut *on_progress).await?;
+    }
+    write_value(send, transfer, FRAME_LIMIT).await?;
+    applied::read_until_other(
+        recv,
+        LinkProgress {
+            done,
+            total: plan.total,
+        },
+        on_progress,
+    )
+    .await
 }
 
 /// The new device as it introduced itself.
@@ -413,6 +445,9 @@ pub fn finish_pending(
 #[cfg(test)]
 #[path = "host_cut_tests.rs"]
 mod cut_tests;
+#[cfg(test)]
+#[path = "progress_sync_tests.rs"]
+mod progress_tests;
 #[cfg(test)]
 #[path = "host_tests.rs"]
 mod tests;

@@ -29,6 +29,8 @@ pub(super) struct Group {
     pub origin: Uuid,
     pub hlc: String,
     pub columns: Vec<ColumnChange>,
+    /// Bytes in the page stream; held groups are counted only once they are stored.
+    pub wire_bytes: u64,
 }
 
 /// What [`settle`] decided.

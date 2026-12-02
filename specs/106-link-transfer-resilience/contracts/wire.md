@@ -3,37 +3,36 @@
 Frames are those of the sync protocol (`u32 BE length ‖ postcard`), with the limits of `haex-link/1`: 64 KiB until
 both proofs checked out, 4 MiB after.
 
-## `haex-link/2` (first exchange)
+## `haex-link/1` (first exchange, as changed by spec 106)
 
-Same as `haex-link/1` (spec 024 `contracts/sync-protocol.md`) with two changes. First, after the accepted `Decision`, the
-host sends
-
-```text
-H → N: PlanV2 { total: u64, link_id: [u8; 32] }
-```
-
-instead of `Plan { total }`. `PlanV2` is a variant appended to `LinkMessage` (index after `Plan`). The new device stores
-its resume record (data-model.md) on receiving it. Everything else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`,
-`Transfer`, `Done`, `Abort`) is unchanged.
-
-**Acknowledgement** (spec FR-019, research R12): after it has stored a page, the new device sends
+Same as `haex-link/1` (spec 024 `contracts/sync-protocol.md`) with two changes, made in place because there is no
+installed version to stay compatible with (research R5). First, after the accepted `Decision`, the host sends
 
 ```text
-N → H: Applied { done: u64 }   // bytes stored since this connection's plan, in the size the pages are filled by
+H → N: Plan { total: u64, link_id: [u8; 32] }
 ```
 
-after every stored page (a page is a few MB at most and the frame a few bytes, so there is nothing to throttle, and
-the two devices stay within one page of each other). `done` counts from the start of **this connection's** plan, so a
-continued transfer reports what it stored in this connection; the main device adds the part before it (data-model.md,
-`plan_total`). `Applied` and `PlanV2` are the variants appended to `LinkMessage` by PR A2 (`Applied` first, then
-`PlanV2`); the resume variants follow in a later PR. The main device reads these while it writes pages, shows the last `done` as its
-progress, and treats any other message as the next step (the `Done` after `Transfer`). It never shows more than the last
-`Applied`. A value above the announced total, or smaller than a previous one, ends the link as a protocol error.
+The `link_id` is new in `Plan`. The new device stores its resume record (data-model.md) on receiving it. Everything
+else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`, `Transfer`, `Done`, `Abort`) is unchanged.
 
-Second, the acknowledgement above.
+**Acknowledgement** (spec FR-019, SC-007, research R12): after it has stored a page, the new device sends one or
+more progress acknowledgements:
 
-**Negotiation**: the new device's endpoint lists `haex-link/2` and `haex-link/1`; the host dials `/2` first and `/1`
-when the ALPN is refused. A `/1` link works as before and cannot continue after a break.
+```text
+N → H: Applied { done: u64, page_done: bool }
+H → N: AppliedAck { done: u64 }   // confirms that the main device has shown this value
+```
+
+`done` counts bytes stored since the start of **this connection's** plan, in the size the pages are filled by. Each
+value advances by at most one page. If storing a page releases previously held groups, the new device reports the
+stored bytes in one-page steps and waits for the matching `AppliedAck` before sending the next step. The final value
+for a page has `page_done: true`; the host waits for it before sending the next page. If the page stores no additional
+bytes, it still sends an `Applied` with the unchanged `done` and `page_done: true`. This keeps the two devices within
+one page even when held groups become available together. A continued transfer reports what it stored in this
+connection; the main device adds the part before it (data-model.md, `plan_total`). `Applied` and `AppliedAck` are
+appended to `LinkMessage`; resume variants follow in a later PR. The main device shows each acknowledged `done` as
+progress. A value above the announced total, smaller than a previous one, or advancing by more than one page ends the
+link as a protocol error.
 
 ## `haex-link-resume/1` (continue)
 

@@ -106,17 +106,22 @@ retried) and can cancel.
 
 ## R5. The protocol version
 
-**Decision**: new ALPN `haex-link/2` for the first exchange; the new device's endpoint accepts both `haex-link/2` and
-`haex-link/1`, and the host dials with `/2` first and falls back to `/1` when the ALPN is refused. `/2` differs from
-`/1` in one place: `Plan` also carries the `link_id` and the host's name for the endpoint, so the new device can store
-its resume record at the start of the transfer. With `/1` nothing changes: a break discards the vault as today.
+**Decision**: no new protocol version and no negotiation. `haex-link/1` is changed in place: `Plan` also carries the
+`link_id` (so the new device can store its resume record at the start of the transfer), and the new device acknowledges
+every stored page with a new `Applied` message (R12), appended at the end of `LinkMessage`.
 
-**Why**: a host and a new device of different versions must still link (spec 024 FR-029 is about _schema_, not about
-losing the ability to link at all). Appending a postcard variant would make an old new device fail on an unknown
-variant the host sent; negotiating by ALPN makes the choice before a byte of the exchange.
+**Why**: there are no users yet and so no old vaults and no old builds to stay compatible with (operator, 2026-12-02).
+A second ALPN, a `Version` carried through `host::run` and `join::run`, and a second plan message would be code for
+a compatibility nobody needs.
 
-**Weighed**: appending a variant and hoping (breaks old new devices); bumping `/1` in place (breaks old hosts and new
-devices both); sending `link_id` only in the final `Transfer` (too late: the break happens before it).
+**For later**: once there are installed devices, a change of the protocol can be introduced without a failed dial:
+iroh 1.3 lets a dialing endpoint offer several ALPNs in one handshake (`ConnectOptions::with_additional_alpns`), the
+accepting endpoint settles on one it supports, and both sides read the result from `Connection::alpn()` (iroh's own test
+`protocol.rs` shows it; it is not exercised in this repository). Then the new device would list the newer ALPN first
+and the main device would offer both.
+
+**Weighed**: `haex-link/2` with a fallback to `/1` (dropped: nothing to be compatible with); appending a variant only
+and keeping `Plan { total }` (the link id would then have to come from a later message than the break can precede).
 
 ## R6. What "continue" asks the main device for, and why a repeated page is safe
 
@@ -200,16 +205,17 @@ send buffer; it does not wait for the other side. The new device adds a page to 
 the page (`link/join.rs`, `Inbox::receive` inside `spawn_blocking`). So the main device leads by what is in flight plus
 the apply time of the last pages, and since a page is up to 4 MB (`PAGE_BUDGET`), both move in steps of that size.
 
-**Decision**: the new device sends `Applied { done: u64 }` (new device to main device, appended `LinkMessage` variant,
-`haex-link/2` only) after it has stored each page (no throttle: a page is a few MB at most, the frame a few bytes, and a
-throttle of 250 ms would let the main device lead by several pages on a fast link); the main device's page
-loop reads these acknowledgements while it writes (one reader that returns the first message that is not `Applied`, which
-is `Done`, to the existing logic) and reports `done` from them. Against a `haex-link/1` device nothing is acknowledged and
-the main device reports after the write, not before it as now. The speed of the main device follows from the confirmed
-progress, so it is the real speed of the new device and not of the buffer.
+**Decision**: the new device sends `Applied { done, page_done }` (new device to main device) after storing a page. Each
+progress value advances by at most one page and waits for a matching `AppliedAck { done }` from the main device before
+the new device reports another value. The final value for a page lets the host send the next page. This also covers a
+large transaction that only becomes storable after several pages: progress advances in one-page steps even though
+the receiver applied the transaction at once. Without this backpressure, a fast receiver can apply several buffered
+pages before the reader updates the main device, putting the two displays more than one page apart. After the transfer
+record, the reader returns `Done` to the existing logic. The speed of the main device follows from confirmed progress,
+so it tracks the new device's stored state rather than the send buffer.
 
-**Why**: the acknowledgement is also the right base for a continue (what is stored is what counts), it adds one small
-frame per page, and it needs no change to how pages are written.
+**Why**: the acknowledgement is also the right base for a continue (what is stored is what counts), and it bounds how
+far the two devices' displayed progress can move apart while the snapshot is sent.
 
 **Weighed**: shrinking the pages (more frames, no fix for the buffer lead); making the new device report the main
 device's number (the lead would still be the main device's own); polling the stream's unacknowledged bytes from iroh

@@ -145,20 +145,30 @@ impl Change {
 /// when a part chain is broken: a `continues` part followed by another cell
 /// or by nothing.
 pub fn join_parts(changes: Vec<Change>) -> Result<Vec<Change>, ChangeError> {
-    let mut joined: Vec<Change> = Vec::with_capacity(changes.len());
+    Ok(join_parts_with_sizes(changes)?
+        .into_iter()
+        .map(|(change, _)| change)
+        .collect())
+}
+
+/// Joins split values while preserving the wire size of all parts that made up each change.
+pub fn join_parts_with_sizes(changes: Vec<Change>) -> Result<Vec<(Change, u64)>, ChangeError> {
+    let mut joined: Vec<(Change, u64)> = Vec::with_capacity(changes.len());
     let mut open = false;
     for change in changes {
+        let wire_size = change.wire_size() as u64;
         if open {
-            let last = joined.last_mut().ok_or(ChangeError::Value)?;
+            let (last, bytes) = joined.last_mut().ok_or(ChangeError::Value)?;
             if !last.same_cell(&change) {
                 return Err(ChangeError::Value);
             }
             last.value.push_str(&change.value);
             last.continues = change.continues;
+            *bytes = bytes.saturating_add(wire_size);
         } else {
-            joined.push(change);
+            joined.push((change, wire_size));
         }
-        open = joined.last().is_some_and(|last| last.continues);
+        open = joined.last().is_some_and(|(last, _)| last.continues);
     }
     if open {
         return Err(ChangeError::Value);

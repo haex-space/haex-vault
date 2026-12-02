@@ -26,7 +26,7 @@ One PR per slice, each mergeable and green alone (plan.md, "Stages"). Convention
 | PR  | Tasks           | Delivers                                                                                      |
 | --- | --------------- | --------------------------------------------------------------------------------------------- |
 | A   | T001, T002–T013 | US1: size, speed, squirrel on both devices                                                    |
-| A2  | T014–T024       | US1: both devices show the same progress (`Applied`), `haex-link/2` negotiation               |
+| A2  | T014–T024       | US1: both devices show the same progress (`Applied`)                                          |
 | B1  | T025–T034       | Foundational: one registry of every iroh connection's path, replacing the two single readings |
 | B2  | T035–T043       | US2: `ConnectionInfo` in the link views, own devices, file places, extension peers            |
 | C   | T044–T048       | US4: measurement in the log, run on real devices, then the fix it points at (T048 is open)    |
@@ -36,7 +36,7 @@ One PR per slice, each mergeable and green alone (plan.md, "Stages"). Convention
 | G   | T083–T087       | spec 024 note, real-device runs, main CI check                                                |
 
 A, A2 and B1 do not depend on each other and can run in parallel. B2 needs A and B1. C needs B1. D needs A (the paused
-state is shown in `LinkTransfer`) and A2 (the `/2` negotiation and `Applied`, which a continue builds on). E needs D. D is large: if it nears 1000 lines, split after T061 (wire and host first, join
+state is shown in `LinkTransfer`) and A2 (`Plan` with the link id and `Applied`, which a continue builds on). E needs D. D is large: if it nears 1000 lines, split after T061 (wire and host first, join
 and UI second).
 
 ## Phase 1: Setup
@@ -75,16 +75,16 @@ visible until the end and gone after.
 
 **Independent test**: run a transfer in the two-device harness and sample both sides' progress; the main device's value is never above the new device's and they differ by at most one percent or one page.
 
-- [ ] T014 [US1] Extract `Rendezvous` (the struct and its `impl`, about lines 405–480) from `link/host_task.rs` into `link/rendezvous.rs` with no change in behavior, so that the later tasks that touch `host_task.rs` do not take it over 500 lines (it has 498). `link/host_task_tests.rs` passes unchanged; `host_task.rs` ends below 450 lines.
-- [ ] T015 [P] [US1] Tests in `link/wire_tests.rs`: `Applied { done }` and `PlanV2 { total, link_id }` round-trip through postcard; a pinned byte string of `Plan`, `Page`, `Abort` and `Done` from before this change still decodes (the new variant is appended).
-- [ ] T016 [US1] In `link/wire.rs` append `Applied { done: u64 }` (new device to main device) and `PlanV2 { total: u64, link_id: [u8; 32] }` (main device to new device) to `LinkMessage`, in that order (contracts/wire.md); in `sync/wire.rs` add `LINK_ALPN_V2 = b"haex-link/2"`. Make T015 pass.
-- [ ] T017 [US1] Spike for research R5: a test with a dial endpoint that offers `haex-link/2` against one that accepts only `haex-link/1`: record in `research.md` R5 how iroh 1.3 reports the refused ALPN (error type, time until it fails) and what `dial()` in `link/host_task.rs` has to match on to fall back to `/1`.
-- [ ] T018 [P] [US1] Tests of the negotiation in `link/host_tests.rs` and the join tests: a `/2` host and a `/2` new device end on `/2` (the connection's ALPN says so on both sides, the main device sent `PlanV2` and the new device read it; against `/1` it is `Plan`); a `/2` host with a `/1`-only new device ends on `/1` and links; a `/1`-only host with a `/2` new device ends on `/1` and links; the fallback costs at most one failed dial attempt.
-- [ ] T019 [US1] Implement the negotiation: `link/host_task.rs` `dial` tries `LINK_ALPN_V2`, then `LINK_ALPN` on the refusal T017 found; `link/join_task.rs` `bind` lists both ALPNs; the ALPN of the accepted or dialed connection (`Connection::alpn()`) is passed to `host::run` and `join::run` as a `Version { V1, V2 }`; on `/2` `link/host.rs` sends `PlanV2` and `link/join.rs` reads it (the `link_id` is kept for PR D and unused until then), on `/1` both keep `Plan`. Make T018 pass.
-- [ ] T020 [P] [US1] Tests of the confirmed progress in `link/progress_sync_tests.rs` on the two-device harness (`sync/test_support.rs`): on `/2` the values the main device reports are monotone, never above the last `Applied` it read, and end at the total; the new device sends `Applied` after each stored page with no throttle (after every page, however fast the pages come); on `/1` the main device reports a page only after `write_value` returned for it (never before, as `progress.done += page.size()` does today); an `Applied` above the announced total or below an earlier one ends the link as a protocol error; the `Done` after `Transfer` is still handled when `Applied` frames came before it.
-- [ ] T021 [US1] In `link/join.rs` send `Applied { done }` on `/2` after each page was stored (after every page, no throttle; `done` counts from the start of this connection's plan); the new device's own progress is unchanged. Make the join side of T020 pass.
-- [ ] T022 [US1] In `link/host.rs` read `Applied` frames while pages are written (one reader that returns the first message that is not `Applied`, which `host::run` then treats as the `Done` it waits for) and call `on_progress` from them on `/2`; on `/1` call it after the write. Put the reader in a new `link/applied.rs`, not into `host.rs` (415 lines). Make T020 pass.
-- [ ] T023 [P] [US1] SC-007 test in `link/progress_sync_tests.rs`: sample the main device's and the new device's progress at many moments of one transfer of several pages; the difference is at most one percent or one page and the main device's is never the larger. Failure messages name both values and the moment. Extend the link scenario in `scripts/e2e/lib/sync-ui.ts` to read both devices' `link-progress-percent` at the same time and assert the same.
+- [x] T014 [US1] Extract `Rendezvous` (the struct and its `impl`, about lines 405–480) from `link/host_task.rs` into `link/rendezvous.rs` with no change in behavior, so that the later tasks that touch `host_task.rs` do not take it over 500 lines (it has 498). `link/host_task_tests.rs` passes unchanged; `host_task.rs` ends below 450 lines.
+- [x] T015 [P] [US1] Tests in `link/wire_tests.rs`: `Plan { total, link_id }` and `Applied { done }` round-trip through postcard, and a frame of one does not read as the other.
+- [x] T016 [US1] In `link/wire.rs` change `Plan` to `Plan { total: u64, link_id: [u8; 32] }` and append `Applied { done: u64 }` (new device to main device) to `LinkMessage` (contracts/wire.md). There is no new ALPN and no version: the protocol changes in place (research R5). Make T015 pass.
+- [x] T017 [US1] (dropped, research R5) The spike for a second ALPN is not needed: there is no installed version to stay compatible with (operator, 2026-12-02). What iroh 1.3 offers for later (several ALPNs in one handshake) is recorded in `research.md` R5.
+- [x] T018 [US1] (dropped, research R5) No negotiation to test.
+- [x] T019 [US1] (dropped, research R5) No negotiation to implement; `Plan` carrying the link id and the join side reading it are part of T016 and T021.
+- [x] T020 [P] [US1] Tests of the confirmed progress in `link/progress_sync_tests.rs` on the two-device harness (`sync/test_support.rs`): the values the main device reports are monotone, equal to what the new device stored (the same sequence, so one report per stored page) and end at the total; an `Applied` above the announced total or below an earlier one ends the link as a protocol error (and is not shown); the `Done` after `Transfer` is still handled when `Applied` frames came before it, and so is an `Abort`.
+- [x] T021 [US1] In `link/join.rs` read the link id from `Plan` (kept for PR D, unused until then) and send `Applied { done }` after each page was stored (after every page, no throttle; `done` counts from the start of this connection's plan); the new device's own progress is unchanged. Make the join side of T020 pass.
+- [x] T022 [US1] In `link/host.rs` send `Plan` with the link id and read `Applied` frames while pages are written (one reader that returns the first message that is not `Applied`, which `host::run` then treats as the `Done` it waits for) and call `on_progress` from them. Put the reader in a new `link/applied.rs`, not into `host.rs` (415 lines). Make T020 pass.
+- [x] T023 [P] [US1] SC-007 test in `link/progress_sync_tests.rs`: sample the main device's and the new device's progress at many moments of one transfer of several pages; the difference is at most one percent or one page and the main device's is never the larger. Failure messages name both values and the moment. Extend the link scenario in `scripts/e2e/lib/sync-ui.ts` to read both devices' `link-progress-percent` at the same time and assert the same.
 - [ ] T024 [US1] Run `cargo fmt --check`, `cargo clippy`, the targeted `link` and `sync::wire` tests and `pnpm check:link`; manual M1 again on a phone: the two percentages move together (note it in the PR description).
 
 **Checkpoint**: PR A2.
@@ -172,7 +172,7 @@ progress, restore the connection, check the vault is complete and the total sent
 
 ### Protocol
 
-- [ ] T059 [US3] Resume record on top of the negotiation and `PlanV2` of PR A2 (research R5): tests in `link/host_tests.rs` and the join tests that a `/2` host and a `/2` new device store the record from `PlanV2` and link; a `/1` new device (no `/2` ALPN) still links with `Plan` and stores no record; a `/2` new device with a `/1` host gets `Plan` and stores no record; a break in either `/1` combination discards the vault as today. Implement: `link/join.rs` stores the record when `PlanV2` arrives (before the first page) with the host's endpoint id and the address of the selected path (`host_addr`).
+- [ ] T059 [US3] Resume record on top of the `Plan` with the link id of PR A2: tests in `link/host_tests.rs` and the join tests that the new device stores the record from `Plan` and links. Implement: `link/join.rs` stores the record when `Plan` arrives (before the first page) with the host's endpoint id and the address of the selected path (`host_addr`).
 - [ ] T060 [P] [US3] Tests in `link/resume_host_tests.rs` for the handler: a valid `ResumeHello` for a `transferring` record gets `ResumeAccept` and the pages from `serve_pull(&replica, &vector)` — **verbatim**: no page the vector already covers is sent; unknown link id, record not `transferring`, record older than 24 h, wrong MAC, wrong endpoint and a malformed vector each end with the connection closed **and no message sent** (the same observable outcome for all); a second resume for a link while one runs is refused; a record in a vault of another device is unknown. Persist cumulative `plan_done` as pages are sent. On continue, report `done = plan_done`, `total = max(plan_total, plan_done + total_remaining)`, then advance `done` by each sent page; test that growth while paused rebases total without decreasing progress or exceeding total.
 - [ ] T061 [US3] Create `link/resume_host.rs`: the `ProtocolHandler` for `LINK_RESUME_ALPN` (registered through `sync/endpoint_protocols.rs` `Protocols::with`, in the place the node builds its protocols), the checks of T060, the transfer loop shared with `link/host.rs` (extract the page loop of `host::run` into one function both call: one implementation), `Slot` shown as `transferring` while it runs, `FRAME_TIMEOUT` of 20 s on reads after the proofs, and the same throttle the extension channel's admission uses (`extensions/peers/throttle.rs`, `Throttle`; check with graphify that it is generic and extend it rather than copy it) so a stranger's repeated attempts are refused cheaply, with a test (`resume_host_tests.rs`: many attempts from one endpoint id → the later ones are closed before any MAC work). On `Done` run `publish` exactly as the first exchange does. Make T060 pass. Report that progress through the `on_progress` of the first exchange.
 - [ ] T062 [P] [US3] Tests in `link/resume_join_tests.rs` on the two-device harness (`sync/test_support.rs`): cut the connection before the first page, between pages (several cut points) and after the last page but before `Done`; each time the continue ends with the complete vault, equal to a transfer without a cut, with the total pages sent at most 10 % above the vault's size plus one page (SC-003); a page sent twice (replay the last page before the continue) is stored once (compare the stored rows, not the count); `Done` lost after `Transfer` ends as spec 024 R20 says; cancel after a cut leaves no vault and no marker (SC-006). After a continue the two devices' progress agrees as in SC-007 (sampled as in `link/progress_sync_tests.rs`).
@@ -220,7 +220,7 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 
 ## Phase 9: Closing — PR G
 
-- [ ] T083 [P] Amend spec 024's link section with a short pointer to this spec (haex-link/2, `haex-link-resume/1`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
+- [ ] T083 [P] Amend spec 024's link section with a short pointer to this spec (`Plan` with the link id, `Applied`, `haex-link-resume/1`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
 - [ ] T084 Remove the superseded `LinkMessage::Resume` from the documentation of `specs/024-own-device-sync/contracts/sync-protocol.md` if it is described there as a plan, not as built; leave the enum variant (indices).
 - [ ] T085 Run the quickstart's automated table end to end and the manual M1–M6 on a phone and two desktops; note any gap as a bug, never as "intended" (every device and OS).
 - [ ] T086 Check the CI of `main` after the merges (e2e runs only there); fix or name any flake before a release tag.
@@ -230,14 +230,14 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 
 ## Dependencies
 
-- T001 first (the check script exists before tests use it); T002–T013 (PR A), T014–T024 (PR A2) and T025–T034 (PR B1) are independent; inside A2, T014 (the `Rendezvous` extraction) comes first, then T017 (the spike) before T019.
+- T001 first (the check script exists before tests use it); T002–T013 (PR A), T014–T024 (PR A2) and T025–T034 (PR B1) are independent; inside A2, T014 (the `Rendezvous` extraction) comes first.
 - US2 (T035–T043) needs A (T008) and B1 (T033). US4 (T044–T048) needs B1; T048 waits for T047.
 - US3 needs A for the paused part of `LinkTransfer` (T069 after T008); the wire and host work (T049–T061) needs nothing else; T063 needs T058 and T061; T065 needs T063 and T064; T074 needs T065.
 - Inside a phase: tests first, then the task that makes them pass; `[P]` tasks touch different files.
 
 ## Parallel examples
 
-- A2: T015, T018, T020 (tests) in parallel after T014; T016 → T019 (needs T017) → T021/T022.
+- A2: T015, T020 (tests) in parallel after T014; T016 → T021/T022.
 - A: T002, T004, T007, T011 in parallel; T003 after T002; T005 after T004; T008 after T003, T006, T007; T009 after T008.
 - B1: T025, T027, T029, T032 in parallel (all test files); T026 → T028 → T030 → T031/T033 → T034.
 - D: T049, T051, T053, T055, T057 in parallel; the implementations T050, T052, T054, T056, T058 follow each its test.

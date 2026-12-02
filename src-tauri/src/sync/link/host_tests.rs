@@ -82,6 +82,8 @@ pub(super) struct Run {
     pub(super) host_progress: Vec<LinkProgress>,
     /// What the new device saw of the transfer, in order.
     pub(super) join_progress: Vec<LinkProgress>,
+    /// Both of the above in the order they happened, `true` for the main device's.
+    pub(super) timeline: Vec<(bool, LinkProgress)>,
 }
 
 /// Runs both sides against each other with the given code and decision.
@@ -99,6 +101,7 @@ pub(super) async fn link(
     let shown = std::sync::Mutex::new(None);
     let host_progress = std::sync::Mutex::new(Vec::new());
     let join_progress = std::sync::Mutex::new(Vec::new());
+    let timeline = std::sync::Mutex::new(Vec::new());
     let host = Host {
         replica: &main.device.replica,
         keys: &main.keys,
@@ -127,7 +130,10 @@ pub(super) async fn link(
             &host,
             |new| *shown.lock().expect("lock") = Some(new.name),
             async move { decision },
-            |progress| host_progress.lock().expect("lock").push(progress),
+            |progress| {
+                host_progress.lock().expect("lock").push(progress);
+                timeline.lock().expect("lock").push((true, progress));
+            },
         )
         .await
     };
@@ -141,6 +147,7 @@ pub(super) async fn link(
             |stage| {
                 if let join::Stage::Transferring { progress } = stage {
                     join_progress.lock().expect("lock").push(progress);
+                    timeline.lock().expect("lock").push((false, progress));
                 }
             },
         ),
@@ -151,6 +158,7 @@ pub(super) async fn link(
         shown: shown.into_inner().expect("lock"),
         host_progress: host_progress.into_inner().expect("lock"),
         join_progress: join_progress.into_inner().expect("lock"),
+        timeline: timeline.into_inner().expect("lock"),
     }
 }
 
