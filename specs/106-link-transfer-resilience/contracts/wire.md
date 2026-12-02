@@ -21,8 +21,8 @@ else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`, `Transfer`, `Done`, `Ab
 N → H: Applied { done: u64 }   // bytes stored since this connection's plan, in the size the pages are filled by
 ```
 
-after every stored page (a page is a few MB at most and the frame a few bytes, so there is nothing to throttle, and
-the two devices stay within one page of each other). `done` counts from the start of **this connection's** plan, so a
+after every stored page. The main device waits for that acknowledgement before sending the next page, so the two
+devices stay within one page of each other. `done` counts from the start of **this connection's** plan, so a
 continued transfer reports what it stored in this connection; the main device adds the part before it (data-model.md,
 `plan_total`). `Applied` is the variant appended to `LinkMessage` by PR A2; the resume variants follow in a later PR.
 The main device reads these while it writes pages, shows the last `done` as its progress, and treats any other message

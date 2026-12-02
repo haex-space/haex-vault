@@ -2,8 +2,8 @@
 //! contracts/wire.md): on `haex-link/2` it sends [`LinkMessage::Applied`] after every page it
 //! stored, and the main device shows that, not the number of pages it handed to the connection.
 //!
-//! The reader runs next to the writer of the pages, not between two writes: a frame is read whole
-//! or not at all, and a read that was cancelled half way would lose the rest of it.
+//! The host waits for one acknowledgement between pages, keeping both devices' progress within a
+//! page. Once the transfer record is sent, the reader also consumes the final `Done`.
 
 use tokio::io::AsyncRead;
 
@@ -41,5 +41,23 @@ pub(super) async fn read_until_other<R: AsyncRead + Unpin>(
             }
             other => return Ok(other),
         }
+    }
+}
+
+/// Reads the acknowledgement for the page just sent and checks that it is within the plan and
+/// does not go backwards.
+pub(super) async fn read_applied<R: AsyncRead + Unpin>(
+    recv: &mut R,
+    plan: LinkProgress,
+    last: u64,
+) -> Result<u64, LinkError> {
+    match expect_value(recv, FRAME_LIMIT).await? {
+        LinkMessage::Applied { done } if done <= plan.total && done >= last => Ok(done),
+        LinkMessage::Applied { done } if done > plan.total => {
+            Err(LinkError::Protocol("an acknowledgement above the plan"))
+        }
+        LinkMessage::Applied { .. } => Err(LinkError::Protocol("an acknowledgement went back")),
+        LinkMessage::Abort { reason } => Err(LinkError::Aborted(reason)),
+        _ => Err(LinkError::Protocol("expected an acknowledgement for the page")),
     }
 }

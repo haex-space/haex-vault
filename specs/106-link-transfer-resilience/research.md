@@ -206,15 +206,15 @@ the page (`link/join.rs`, `Inbox::receive` inside `spawn_blocking`). So the main
 the apply time of the last pages, and since a page is up to 4 MB (`PAGE_BUDGET`), both move in steps of that size.
 
 **Decision**: the new device sends `Applied { done: u64 }` (new device to main device, appended `LinkMessage` variant,
-`haex-link/1`) after it has stored each page (no throttle: a page is a few MB at most, the frame a few bytes, and a
-throttle of 250 ms would let the main device lead by several pages on a fast link); the main device's page
-loop reads these acknowledgements while it writes (one reader that returns the first message that is not `Applied`, which
-is `Done`, to the existing logic) and reports `done` from them. Against a `haex-link/1` device nothing is acknowledged and
-the main device reports after the write, not before it as now. The speed of the main device follows from the confirmed
-progress, so it is the real speed of the new device and not of the buffer.
+`haex-link/1`) after it has stored each page. The main device waits for that acknowledgement before sending the next
+page. Without this backpressure, a fast receiver can apply several buffered pages before the reader updates the main
+device, putting the two displays more than one page apart. The reader reports `done` from each acknowledgement and,
+after the transfer record, returns `Done` to the existing logic. Against a `haex-link/1` device nothing is acknowledged
+and the main device reports after the write, not before it as now. The speed of the main device follows from the
+confirmed progress, so it is the real speed of the new device and not of the buffer.
 
-**Why**: the acknowledgement is also the right base for a continue (what is stored is what counts), it adds one small
-frame per page, and it needs no change to how pages are written.
+**Why**: the acknowledgement is also the right base for a continue (what is stored is what counts), and it bounds how
+far the two devices' displayed progress can move apart while the snapshot is sent.
 
 **Weighed**: shrinking the pages (more frames, no fix for the buffer lead); making the new device report the main
 device's number (the lead would still be the main device's own); polling the stream's unacknowledged bytes from iroh

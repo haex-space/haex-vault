@@ -182,9 +182,15 @@ where
     };
     // The new device says what it stored, and that is what this side shows (spec 106 FR-019): the
     // pages count when they are applied there, not when they were handed to the connection.
-    let writer = send_snapshot(send, &mut outbox, &transfer);
-    let reader = applied::read_until_other(recv, progress, &mut on_progress);
-    let reply = tokio::try_join!(writer, reader)?.1;
+    let reply = send_snapshot(
+        send,
+        recv,
+        &mut outbox,
+        &transfer,
+        progress,
+        &mut on_progress,
+    )
+    .await?;
     match reply {
         LinkMessage::Done { link_id } if link_id == prepared.link_id => {}
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
@@ -197,17 +203,34 @@ where
     })
 }
 
-/// Writes every page of the snapshot and then the transfer.
-async fn send_snapshot<W: AsyncWrite + Unpin>(
+/// Writes each page, waits until the new device has stored it, then sends the transfer record.
+async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     send: &mut W,
+    recv: &mut R,
     outbox: &mut Outbox,
     transfer: &LinkMessage,
-) -> Result<(), LinkError> {
+    plan: LinkProgress,
+    on_progress: &mut impl FnMut(LinkProgress),
+) -> Result<LinkMessage, LinkError> {
+    let mut done = plan.done;
     while let Some(page) = outbox.next_page() {
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
+        done = applied::read_applied(recv, plan, done).await?;
+        on_progress(LinkProgress {
+            done,
+            total: plan.total,
+        });
     }
     write_value(send, transfer, FRAME_LIMIT).await?;
-    Ok(())
+    applied::read_until_other(
+        recv,
+        LinkProgress {
+            done,
+            total: plan.total,
+        },
+        on_progress,
+    )
+    .await
 }
 
 /// The new device as it introduced itself.
