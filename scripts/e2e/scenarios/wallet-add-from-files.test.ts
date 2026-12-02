@@ -149,7 +149,7 @@ scenario(
         () => instance.sharedFileCopies().length === 0,
       )
       assert.deepEqual(
-        await getObject(rustfs, BUCKET, 'storage.pkpass'),
+        Buffer.from(await getObject(rustfs, BUCKET, 'storage.pkpass')),
         storagePass,
       )
       ctx.step('storage pass: import dialog, staged copy removed')
