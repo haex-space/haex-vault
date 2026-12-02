@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use iroh::RelayUrl;
 
+use crate::sync::servers::pretty;
+
 /// How long the endpoint may have no home relay while limited before the map is widened.
 pub(crate) const HOME_MISSING_AFTER: Duration = Duration::from_secs(60);
 
@@ -47,7 +49,7 @@ impl HomeWatch {
         }
         if self.missing {
             // Back to the limited map once an old relay is the home relay again.
-            if home.is_some_and(|home| old.contains(home)) {
+            if home.is_some_and(|home| old.iter().any(|old| pretty(old) == pretty(home))) {
                 *self = Self {
                     limited,
                     ..Self::default()

@@ -72,6 +72,24 @@ fn the_map_goes_back_when_an_old_relay_is_the_home_relay_again() {
 }
 
 #[test]
+fn a_root_label_dot_does_not_keep_the_map_wide() {
+    let (old, start) = (vec![relay("old.example.org")], Instant::now());
+    let mut watch = HomeWatch::default();
+    watch.update(start, true, &old, None);
+    assert!(watch.update(start + HOME_MISSING_AFTER, true, &old, None));
+
+    assert!(
+        !watch.update(
+            start + HOME_MISSING_AFTER + Duration::from_secs(5),
+            true,
+            &old,
+            Some(&relay("old.example.org.")),
+        ),
+        "the home relay's fully qualified name matches the stored hostname"
+    );
+}
+
+#[test]
 fn the_state_is_forgotten_when_the_limit_ends() {
     let (old, start) = (vec![relay("old.example.org")], Instant::now());
     let mut watch = HomeWatch::default();
