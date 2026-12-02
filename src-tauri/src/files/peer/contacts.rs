@@ -30,6 +30,8 @@ pub const ANSWER_LIMIT: Duration = Duration::from_secs(10);
 pub struct FilesReceivedShare {
     /// The storage id `share:<id>`.
     pub storage_id: String,
+    /// The endpoint id of the serving device as hex, which its connections are listed by (spec 106).
+    pub endpoint_id: String,
     pub name: String,
     pub item_kind: FileShareItemKind,
     pub level: FileShareLevel,
@@ -72,6 +74,7 @@ fn view(
             .map(|row| FilesReceivedShare {
                 reachable: links.is_some_and(|links| links.reaches(&row.owner_endpoint_id)),
                 storage_id: format!("{SHARE_PREFIX}{}", row.id),
+                endpoint_id: row.owner_endpoint_id,
                 name: row.name,
                 item_kind: row.item_kind,
                 level: row.level,

@@ -200,6 +200,14 @@ export function hasActiveMenu(controls: readonly WmHeaderControl[]): boolean {
 }
 
 /**
+ * Whether one of these controls is a menu that pulses (`pulse`, system apps only): the overflow
+ * button then pulses too, so the pointer to the next step survives the control moving into the panel.
+ */
+export function hasPulsingMenu(controls: readonly WmHeaderControl[]): boolean {
+  return controls.some((c) => c.type === 'menu' && c.pulse === true)
+}
+
+/**
  * The controls of a description by area, with every search button at the end of the start area,
  * whichever area the app put it in: the button sits at the leading side and only its field opens
  * in the middle of the window (`HeaderSearchPopover`). The other controls keep their areas and

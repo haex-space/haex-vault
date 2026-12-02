@@ -7,6 +7,7 @@ import {
   deviceRows,
   linkProgress,
   linkTransferView,
+  readConnectionInfo,
   openFederation,
   openLinkedVault,
   showLinkText,
@@ -127,6 +128,34 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     { timeoutMs: 40_000, fixed: true },
   )
   ctx.step('both list the new device as a linked device, online')
+
+  // Spec 106, user story 2: the info of the device row says how the two are connected. Both devices
+  // of the rig are on one host, so the path is the local network (or, for a moment, a relay while
+  // the direct one is found: the info follows it).
+  for (const [name, device] of [
+    ['main device', laptop],
+    ['new device', phone],
+  ] as const) {
+    let seen: string[] = []
+    try {
+      await ctx.waitFor(
+        `the connection info of the ${name} to say the other device is reached in the local network`,
+        async () => {
+          seen = (await readConnectionInfo(device.page)).map(
+            (block) => `${block.purpose ?? 'none'}:${block.kind}`,
+          )
+          return seen.some((block) => block.endsWith(':local'))
+        },
+        { timeoutMs: 40_000, fixed: true },
+      )
+    } catch (error) {
+      throw new Error(
+        `${(error as Error).message}; the info of the ${name} showed: ${seen.join(' ') || 'nothing'}`,
+        { cause: error },
+      )
+    }
+    ctx.step(`connection info of the ${name}: ${seen.join(' ')}`)
+  }
 
   // A new device that is refused.
   const stranger = await join('stranger')

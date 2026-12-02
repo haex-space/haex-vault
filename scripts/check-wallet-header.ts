@@ -39,11 +39,35 @@ const checked = (control: WmHeaderControl | undefined) =>
       )
     : []
 
-test('a list shows the sidebar button, the search, the filters, tags, scan, import and "New"', () => {
+test('a list shows the sidebar button, the search, the filters, tags and the "+" menu', () => {
   const d = walletHeader(STATE, t)
   assert.deepEqual(ids(d.start), ['sidebar'])
   assert.deepEqual(ids(d.center), ['q'])
-  assert.deepEqual(ids(d.end), ['filters', 'tags', 'capture', 'import', 'new'])
+  assert.deepEqual(ids(d.end), ['filters', 'tags', 'add'])
+})
+
+test('the "+" menu holds "New pass", "Import from file" and "Scan a code" (spec 092, FR-044)', () => {
+  const add = find(STATE, 'add')
+  assert.ok(add?.type === 'menu')
+  assert.equal(add.icon, 'lucide:plus')
+  assert.equal(add.label, 'wallet.add.label')
+  assert.deepEqual(
+    add.items.map((i) => (i.type === 'item' ? [i.id, i.icon, i.label] : i)),
+    [
+      ['new', 'lucide:plus', 'wallet.new'],
+      ['import', 'lucide:file-down', 'wallet.import.button'],
+      ['capture', 'lucide:scan-line', 'wallet.capture.title'],
+    ],
+  )
+  // The three buttons are gone: the items are the only controls of those names.
+  const d = walletHeader(STATE, t)
+  const controls = [...(d.start ?? []), ...(d.center ?? []), ...(d.end ?? [])]
+  for (const id of ['new', 'import', 'capture'])
+    assert.equal(
+      controls.some((c) => c.id === id),
+      false,
+      id,
+    )
 })
 
 test('an open pass (or the trash) keeps the sidebar button only', () => {
@@ -112,16 +136,14 @@ test('the controls of today keep their test ids; entries are <menu>-<entry>', ()
   assert.equal(find(STATE, 'q')?.testId, 'wallet-search')
   assert.equal(find(STATE, 'filters')?.testId, 'wallet-filters')
   assert.equal(find(STATE, 'tags')?.testId, 'wallet-tags')
-  assert.equal(find(STATE, 'capture')?.testId, 'wallet-capture')
-  assert.equal(find(STATE, 'import')?.testId, 'wallet-import')
-  assert.equal(find(STATE, 'new')?.testId, 'wallet-new')
+  assert.equal(find(STATE, 'add')?.testId, 'wallet-add')
 })
 
-test('the search gives way first, "New" last', () => {
+test('the search gives way first, the "+" menu last', () => {
   const order = (id: string) => find(STATE, id)?.collapse?.order ?? 1001
   assert.equal(order('q'), 10)
-  for (const id of ['filters', 'tags', 'capture', 'import'])
-    assert.ok(order('q') < order(id) && order(id) < order('new'), id)
+  for (const id of ['filters', 'tags'])
+    assert.ok(order('q') < order(id) && order(id) < order('add'), id)
 })
 
 test('the description passes the header checks', () => {
@@ -160,8 +182,16 @@ test('events stand for the commands the toolbar had', () => {
   )
   assert.equal(cmd({ id: 'filters', kind: 'click', value: 'kind-zzz' }), null)
   assert.equal(cmd({ id: 'filters', kind: 'click', value: 'zzz' }), null)
-  for (const id of ['tags', 'capture', 'import', 'new'] as const)
-    assert.deepEqual(cmd({ id, kind: 'click' }), { kind: id })
+  assert.deepEqual(cmd({ id: 'tags', kind: 'click' }), { kind: 'tags' })
+  for (const entry of ['new', 'import', 'capture'] as const)
+    assert.deepEqual(cmd({ id: 'add', kind: 'click', value: entry }), {
+      kind: entry,
+    })
+  assert.equal(cmd({ id: 'add', kind: 'click', value: 'zzz' }), null)
+  assert.equal(cmd({ id: 'add', kind: 'click' }), null)
+  // The buttons of before are no controls any more.
+  for (const id of ['capture', 'import', 'new'])
+    assert.equal(cmd({ id, kind: 'click' }), null, id)
   assert.equal(cmd({ id: 'unknown', kind: 'click' }), null)
 })
 

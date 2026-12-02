@@ -3,7 +3,7 @@ import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import type { FlowInstance } from '../lib/flows.ts'
 import { deviceFiles } from '../lib/extension-files.ts'
-import { clickHeaderControl } from '../lib/header.ts'
+import { clickHeaderControl, clickHeaderMenuItem } from '../lib/header.ts'
 import {
   boxOverflow,
   createEntry,
@@ -104,7 +104,7 @@ scenario('wallet-narrow-window', {}, async (ctx) => {
   }
   ctx.step('import dialog fits')
 
-  await clickHeaderControl(instance, 'wallet-capture')
+  await clickHeaderMenuItem(instance, 'wallet-add', 'wallet-add-capture')
   await instance.waitForDisplayed('wallet-capture-dialog')
   assert.ok(
     (await boxOverflow(instance, 'wallet-capture-dialog')) <= 1,

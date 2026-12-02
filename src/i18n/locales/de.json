@@ -135,6 +135,34 @@
     "percent": "{percent} %",
     "size": "{done} von {total} {unit}"
   },
+  "connection": {
+    "info": {
+      "open": "Wie die Geräte verbunden sind",
+      "title": "Verbindung",
+      "purpose": {
+        "link": "Verknüpfen",
+        "sync": "Synchronisierung",
+        "files": "Dateizugriff",
+        "extensions": "Erweiterungskanal"
+      },
+      "none": {
+        "title": "Noch keine Verbindung",
+        "text": "Die Geräte haben sich noch nicht gefunden."
+      },
+      "local": {
+        "title": "Direkt, im lokalen Netz",
+        "text": "Die beiden Geräte sprechen direkt miteinander, in deinem lokalen Netz."
+      },
+      "internet": {
+        "title": "Direkt, über das Internet",
+        "text": "Die beiden Geräte sprechen direkt miteinander, über das Internet."
+      },
+      "relay": {
+        "title": "Über ein iroh-Relay",
+        "text": "Die Daten laufen über das iroh-Relay {host}. Das ist langsamer als eine direkte Verbindung; es wechselt von selbst, sobald eine direkte gefunden ist."
+      }
+    }
+  },
   "wm": {
     "keys": {
       "mod": "Strg",
@@ -3656,6 +3684,16 @@
     },
     "cancel": "Abbrechen",
     "drop": "Hierher kopieren",
+    "wallet": {
+      "failed": "Die Dateien konnten nicht an die Wallet übergeben werden.",
+      "refused": {
+        "unsupported": "„{name}“ ist keine Pass-Datei, kein PDF und kein Bild, das die Wallet liest.",
+        "encrypted": "„{name}“ liegt in einem verschlüsselten Ordner und kann nicht zur Wallet hinzugefügt werden.",
+        "tooLarge": "„{name}“ ist zu groß für die Wallet (höchstens 25 MB).",
+        "notAFile": "„{name}“ ist keine Datei.",
+        "unreachable": "„{name}“ konnte nicht gelesen werden."
+      }
+    },
     "openWith": {
       "recommended": "Empfohlen",
       "others": "Weitere Apps",
@@ -3666,6 +3704,7 @@
     },
     "actions": {
       "open": "Öffnen",
+      "addToWallet": "Zur Wallet hinzufügen",
       "openSystem": "Mit System-App öffnen",
       "openWith": "Öffnen mit …",
       "openWithChoose": "App zum Öffnen wählen",
@@ -5359,8 +5398,11 @@
     }
   },
   "wallet": {
+    "add": {
+      "label": "Hinzufügen"
+    },
     "new": "Neue Karte oder neues Ticket",
-    "empty": "Noch keine Karten oder Tickets. Mit „Neu“ legst du die erste an.",
+    "empty": "Noch keine Karten oder Tickets. Mit „+“ legst du die erste an.",
     "noMatches": "Keine passenden Karten oder Tickets",
     "search": {
       "label": "Karten und Tickets durchsuchen",

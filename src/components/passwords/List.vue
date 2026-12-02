@@ -11,6 +11,7 @@
  * move; and the list shortcuts, which the frame hands over while the list shows.
  */
 import { toast } from 'vue-sonner'
+import logo from '~/assets/branding/haex-vault-logo.webp'
 import type { GroupRow } from '@bindings/GroupRow'
 import type { CopyRequest } from '~/composables/usePasswordsActions'
 import type { BreadcrumbPlace } from '~/lib/passwords/breadcrumb'
@@ -341,6 +342,19 @@ watch(focusedId, (id) => {
           v-if="!store.hasLoadedOnce"
           testid="passwords-loading"
         />
+        <div
+          v-else-if="store.isEmpty && pasteHere"
+          class="flex justify-center py-16"
+          data-testid="passwords-welcome"
+        >
+          <img
+            :src="logo"
+            alt=""
+            aria-hidden="true"
+            class="h-28 w-auto select-none sm:h-32"
+            draggable="false"
+          />
+        </div>
         <p
           v-else-if="rowCount === 0"
           class="py-10 text-center text-muted-foreground"

@@ -25,6 +25,7 @@ const STATE: PasswordsHeaderState = {
     { id: 'home', name: 'Home', itemCount: 2 },
   ],
   activeTagId: null,
+  empty: false,
 }
 
 const ids = (controls: readonly WmHeaderControl[] | undefined) =>
@@ -41,6 +42,14 @@ test('a list shows the sidebar button, the search, the tag filter, "+" and the m
   assert.deepEqual(ids(d.start), ['sidebar'])
   assert.deepEqual(ids(d.center), ['q'])
   assert.deepEqual(ids(d.end), ['tag-filter', 'new', 'menu'])
+})
+
+test('"+" pulses while the vault holds no entry and no folder', () => {
+  const plus = (empty: boolean) => find({ ...STATE, empty }, 'new')
+  const pulse = (control: WmHeaderControl | undefined) =>
+    control?.type === 'menu' ? control.pulse : undefined
+  assert.equal(pulse(plus(true)), true)
+  assert.notEqual(pulse(plus(false)), true)
 })
 
 test('an open entry keeps the sidebar button, the search and the menu', () => {

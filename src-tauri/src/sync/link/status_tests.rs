@@ -44,6 +44,7 @@ fn the_status_sent_to_the_interface_names_the_progress_in_camel_case() {
         stage: LinkingStage::Transferring,
         new_device_name: Some("laptop".into()),
         progress: Some(progress(5, 10)),
+        remote_id: Some("ab".repeat(32)),
     };
     assert_eq!(
         serde_json::to_value(status).expect("serialize"),
@@ -51,20 +52,37 @@ fn the_status_sent_to_the_interface_names_the_progress_in_camel_case() {
             "stage": "transferring",
             "newDeviceName": "laptop",
             "progress": { "done": 5, "total": 10 },
+            "remoteId": "ab".repeat(32),
         })
     );
 }
 
 #[test]
-fn the_join_state_carries_the_progress_next_to_its_tag() {
+fn the_join_state_carries_the_progress_and_the_other_device_next_to_its_tag() {
     let state = LinkJoinState::Transferring {
         progress: progress(3, 4),
+        remote_id: "cd".repeat(32),
     };
     assert_eq!(
         serde_json::to_value(state).expect("serialize"),
         serde_json::json!({
             "state": "transferring",
             "progress": { "done": 3, "total": 4 },
+            "remoteId": "cd".repeat(32),
+        })
+    );
+}
+
+#[test]
+fn the_wait_for_the_answer_names_the_other_device_too() {
+    let state = LinkJoinState::WaitingForConfirmation {
+        remote_id: "ef".repeat(32),
+    };
+    assert_eq!(
+        serde_json::to_value(state).expect("serialize"),
+        serde_json::json!({
+            "state": "waiting_for_confirmation",
+            "remoteId": "ef".repeat(32),
         })
     );
 }

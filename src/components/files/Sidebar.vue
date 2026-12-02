@@ -194,8 +194,13 @@ const PEER_ICONS: Record<FilesPeerState, string> = {
         {{ t('files.sidebar.devices') }}
       </h2>
       <ul>
-        <li v-for="device in sources.devices" :key="device.id">
+        <li
+          v-for="device in sources.devices"
+          :key="device.id"
+          class="flex items-center"
+        >
           <SidebarRow
+            class="flex-1"
             :icon="PEER_ICONS[device.state]"
             :active="currentStorage === device.id"
             :disabled="device.state !== 'reachable'"
@@ -212,6 +217,10 @@ const PEER_ICONS: Record<FilesPeerState, string> = {
               </span>
             </template>
           </SidebarRow>
+          <ConnectionInfo
+            v-if="device.state === 'reachable'"
+            :remote-id="device.endpointId"
+          />
         </li>
       </ul>
     </section>
@@ -240,9 +249,13 @@ const PEER_ICONS: Record<FilesPeerState, string> = {
             >
               {{ t('files.shares.noShares') }}
             </li>
-            <li v-for="share in contact.shares" :key="share.storageId">
+            <li
+              v-for="share in contact.shares"
+              :key="share.storageId"
+              class="flex items-center"
+            >
               <SidebarRow
-                :class="share.reachable ? '' : 'opacity-60'"
+                :class="share.reachable ? 'flex-1' : 'flex-1 opacity-60'"
                 :icon="
                   share.itemKind === 'file'
                     ? 'lucide:file-symlink'
@@ -266,6 +279,10 @@ const PEER_ICONS: Record<FilesPeerState, string> = {
                   </span>
                 </template>
               </SidebarRow>
+              <ConnectionInfo
+                v-if="share.reachable"
+                :remote-id="share.endpointId"
+              />
             </li>
           </ul>
         </li>

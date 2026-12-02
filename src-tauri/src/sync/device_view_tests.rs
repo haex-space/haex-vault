@@ -203,6 +203,7 @@ fn it_serializes_camel_case_with_nulls() {
         serde_json::json!({
             "vaultDeviceUuid": Uuid::from_bytes([1; 16]).to_string(),
             "devicePubkey": hex(&[1; 32]),
+            "endpointId": hex(&[1; 32]),
             "alias": null,
             "role": "main",
             "isCurrent": true,
@@ -273,5 +274,24 @@ fn the_state_serializes_with_camel_case_names() {
     assert_eq!(
         json,
         serde_json::json!({ "protocol": 2, "haexMigration": 40, "crdtTrigger": 27 })
+    );
+}
+
+#[test]
+fn a_device_names_its_endpoint_id_which_connections_are_listed_by() {
+    let mut other = listed(2, Role::Linked);
+    other.endpoint_id = [77; 32];
+    let signed = list(vec![listed(1, Role::Main), other]);
+
+    let devices = build_with(&signed, &[], &HashMap::new(), &HashSet::new(), 1);
+
+    assert_eq!(
+        device_of(&devices, 2).endpoint_id,
+        hex(&[77; 32]),
+        "the endpoint id, not the device key"
+    );
+    assert_ne!(
+        device_of(&devices, 2).endpoint_id,
+        device_of(&devices, 2).device_pubkey
     );
 }

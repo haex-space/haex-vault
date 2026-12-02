@@ -103,6 +103,25 @@ export async function clickHeaderControl(instance: Instance, testId: string) {
   await menuGone(instance)
 }
 
+/**
+ * Clicks the entry `itemTestId` of the header menu `menuTestId`. In the row the menu's button opens
+ * a dropdown first; collapsed into the overflow sidebar its entries are rows of that sidebar, which
+ * `clickHeaderControl` opens. Both places give the entry the same test id (`<menu>-<entry>`).
+ */
+export async function clickHeaderMenuItem(
+  instance: Instance,
+  menuTestId: string,
+  itemTestId: string,
+) {
+  await headerSettled(instance, menuTestId)
+  if (!(await overflowOpen(instance)) && (await drawn(instance, menuTestId))) {
+    await instance.click(menuTestId)
+    await instance.click(itemTestId)
+    return
+  }
+  await clickHeaderControl(instance, itemTestId)
+}
+
 /** The field of the header search `testId`: a popover that its button opens. */
 const searchField = (testId: string) => `${testId}-input`
 

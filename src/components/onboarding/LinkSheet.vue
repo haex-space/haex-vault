@@ -87,6 +87,14 @@ const transferProgress = computed(() => {
   const current = state.value
   return current?.state === 'transferring' ? current.progress : null
 })
+/** The main device's endpoint id once connected, for the connection info. */
+const remoteId = computed(() => {
+  const current = state.value
+  return current?.state === 'transferring' ||
+    current?.state === 'waiting_for_confirmation'
+    ? current.remoteId
+    : null
+})
 const failureReason = computed(() => {
   const current = state.value
   return current?.state === 'failed' ? current.reason : 'openFailed'
@@ -476,6 +484,7 @@ function onOpenVault() {
           <LinkTransfer
             v-if="stateKind === 'transferring'"
             :progress="transferProgress"
+            :remote-id="remoteId"
             :label="t('onboarding.link.state.transferring')"
           />
           <template v-else>

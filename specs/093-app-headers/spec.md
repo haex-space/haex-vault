@@ -113,6 +113,9 @@ header. While a contact is open or a business card is being read, the search and
 
 ### User Story 3 - Wallet: the bar is in the header (Priority: P2)
 
+_Amended by spec 092 (session of 2026-12-02, FR-044): "Scan", "Import" and "+" are one "+" menu with the items "New pass",
+"Import from file" and "Scan a code"._
+
 Wallet shows the sidebar button, the search, the list filters (sort by date or title, by kind, hide expired), "Scan",
 "Import" and "+" (new pass) in the header. While a pass, the trash or another detail place is open, the search, the
 filters and the three buttons leave the header (as they leave the row today).

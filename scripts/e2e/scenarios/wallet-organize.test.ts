@@ -79,9 +79,7 @@ scenario('wallet-organize', {}, async (ctx) => {
     'wallet-sidebar-toggle',
     'wallet-search',
     'wallet-filters',
-    'wallet-capture',
-    'wallet-import',
-    'wallet-new',
+    'wallet-add',
   ] as const
   for (const hook of HOOKS)
     assert.ok(await inHeaderRow(instance, hook), `${hook} is not in the header`)

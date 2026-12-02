@@ -19,6 +19,8 @@ export type PasswordsHeaderState = {
   tags: readonly { id: string; name: string; itemCount: number }[]
   /** The tag that filters the list (`?tag=`), `null` for all tags. */
   activeTagId: string | null
+  /** The vault holds no entry and no folder yet: "+" pulses to point at the first step. */
+  empty: boolean
 }
 
 export type Translate = (key: string) => string
@@ -132,6 +134,7 @@ export function passwordsHeader(
       label: t('passwords.new'),
       icon: 'lucide:plus',
       testId: 'passwords-new',
+      pulse: state.empty,
       collapse: { order: 40 },
       items: [
         {

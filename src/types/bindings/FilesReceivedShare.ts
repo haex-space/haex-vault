@@ -9,7 +9,11 @@ export type FilesReceivedShare = {
 /**
  * The storage id `share:<id>`.
  */
-storageId: string, name: string, itemKind: FileShareItemKind, level: FileShareLevel,
+storageId: string,
+/**
+ * The endpoint id of the serving device as hex, which its connections are listed by (spec 106).
+ */
+endpointId: string, name: string, itemKind: FileShareItemKind, level: FileShareLevel,
 /**
  * Whether its device answered this session.
  */

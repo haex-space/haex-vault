@@ -42,6 +42,8 @@ const asMain = ref(false)
 const busy = ref(false)
 /** How far the vault has gone over; `null` until the backend knows how much there is. */
 const progress = ref<LinkProgress | null>(null)
+/** The new device's endpoint id once it is connected, for the connection info. */
+const remoteId = ref<string | null>(null)
 const now = ref(Date.now())
 let devicesChanged = false
 
@@ -83,6 +85,7 @@ onBeforeUnmount(() => {
 
 /** The backend's view of the link; `null` when no code is live any more. */
 function onStatus(status: LinkingStatus | null) {
+  remoteId.value = status?.remoteId ?? null
   if (status?.stage === 'awaiting_confirmation') {
     newDeviceName.value = status.newDeviceName ?? ''
     asMain.value = false
@@ -308,6 +311,7 @@ function onAgain() {
       <template v-if="phase === 'sending'">
         <LinkTransfer
           :progress="progress"
+          :remote-id="remoteId"
           :label="t('settings.link.sending', { name: newDeviceName })"
         />
       </template>

@@ -342,6 +342,15 @@ fn a_test_id_is_for_haexs_own_apps() {
 }
 
 #[test]
+fn a_pulse_is_for_haexs_own_apps() {
+    let message = refused(
+        json!({"end": [{"type": "menu", "id": "m", "label": "M", "icon": "i.svg",
+            "pulse": true, "items": [{"type": "item", "id": "a", "label": "A"}]}]}),
+    );
+    assert!(message.contains("pulse"));
+}
+
+#[test]
 fn texts_hold_no_control_or_bidirectional_formatting_character() {
     for bad in [
         "a\u{0}b",

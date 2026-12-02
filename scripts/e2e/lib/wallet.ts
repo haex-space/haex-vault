@@ -10,5 +10,5 @@ export async function openWallet(instance: FlowInstance): Promise<void> {
   await instance.click('[data-app-id="system.wallet"]')
   await instance.waitForDisplayed('wallet-search')
   await resizeAppWindow(instance, 'system.wallet', 760, 560)
-  await instance.waitForDisplayed('wallet-new')
+  await instance.waitForDisplayed('wallet-add')
 }

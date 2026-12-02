@@ -56,6 +56,7 @@ export function usePasswordsHeader(
           query: query.value,
           tags: store.loginTags,
           activeTagId: activeTagId.value,
+          empty: store.isEmpty,
         },
         (key) => t(key),
       ),
