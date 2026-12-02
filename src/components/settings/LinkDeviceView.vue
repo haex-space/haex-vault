@@ -14,7 +14,6 @@ import { toast } from 'vue-sonner'
 import type { LinkCodeInfo } from '@bindings/LinkCodeInfo'
 import type { LinkingStatus } from '@bindings/LinkingStatus'
 import type { LinkProgress } from '@bindings/LinkProgress'
-import { linkPercent } from '~/lib/sync/linkProgress'
 
 type Phase =
   | 'idle'
@@ -43,7 +42,6 @@ const asMain = ref(false)
 const busy = ref(false)
 /** How far the vault has gone over; `null` until the backend knows how much there is. */
 const progress = ref<LinkProgress | null>(null)
-const percent = computed(() => linkPercent(progress.value))
 const now = ref(Date.now())
 let devicesChanged = false
 
@@ -308,22 +306,10 @@ function onAgain() {
       :data-phase="phase"
     >
       <template v-if="phase === 'sending'">
-        <p class="font-medium">
-          {{ t('settings.link.sending', { name: newDeviceName }) }}
-        </p>
-        <UiProgress
-          class="w-full max-w-md"
-          :value="percent"
+        <LinkTransfer
+          :progress="progress"
           :label="t('settings.link.sending', { name: newDeviceName })"
-          data-testid="link-progress-bar"
         />
-        <p
-          v-if="percent !== null"
-          class="text-sm text-muted-foreground"
-          data-testid="link-progress-percent"
-        >
-          {{ t('settings.link.percent', { percent }) }}
-        </p>
       </template>
       <UiButton
         v-else

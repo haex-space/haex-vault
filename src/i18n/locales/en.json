@@ -75,7 +75,6 @@
       "retry": "Try again",
       "openVault": "Open vault",
       "searchingHint": "The code has to be showing on the main device right now.",
-      "percent": "{percent} %",
       "done": "The vault “{name}” is linked.",
       "doneHint": "Open it with the passphrase you just chose.",
       "failedHint": "Nothing was created on this device.",
@@ -131,6 +130,10 @@
         "submit": "Done"
       }
     }
+  },
+  "link": {
+    "percent": "{percent} %",
+    "size": "{done} of {total} {unit}"
   },
   "wm": {
     "keys": {
@@ -1134,7 +1137,6 @@
       "confirm": "Link",
       "reject": "Decline",
       "sending": "Sending the vault to “{name}” …",
-      "percent": "{percent} %",
       "done": "“{name}” is now linked to the vault.",
       "another": "Link another device",
       "again": "Show a new code",

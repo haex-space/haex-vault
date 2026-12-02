@@ -176,6 +176,25 @@ export function linkProgress(page: FlowInstance): Promise<string | null> {
   )
 }
 
+/** What the transfer of a link shows right now (spec 106): the squirrel, and the size and speed texts. */
+export interface LinkTransferView {
+  squirrel: boolean
+  /** `212 of 480 MB`, `null` while it is not shown. */
+  size: string | null
+  /** ` · 8.3 MB/s`, `null` while it is not shown. */
+  speed: string | null
+}
+
+/** Reads `LinkTransfer` of the link sheet (new device) or of the link view (main device). */
+export function linkTransferView(
+  page: FlowInstance,
+): Promise<LinkTransferView> {
+  return page.exec<LinkTransferView>(
+    `const text = (id) => document.querySelector('[data-testid="' + id + '"]')?.textContent.trim() ?? null
+     return { squirrel: document.querySelector('[data-testid="link-transfer-squirrel"]') !== null, size: text('link-transfer-size'), speed: text('link-transfer-speed') }`,
+  )
+}
+
 /** After a link: open the new vault from the list with its passphrase and wait for its workspace. */
 export async function openLinkedVault(
   page: FlowInstance,

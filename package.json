@@ -29,6 +29,7 @@
     "check:extensions": "node --test scripts/check-extensions-*.ts",
     "check:chat-model-search": "node --test scripts/check-chat-model-search.ts",
     "check:onboarding": "node --test scripts/check-first-open.ts scripts/check-instance-choice.ts",
+    "check:link": "node --test scripts/check-link-progress.ts",
     "check:vault-lifecycle": "node scripts/check-vault-lifecycle.ts",
     "check:vault-passphrase-lifetime": "node scripts/check-vault-passphrase-lifetime.ts",
     "check:templates": "node scripts/check-vue-templates.ts",
