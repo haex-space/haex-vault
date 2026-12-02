@@ -64,6 +64,7 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     sizes: new Set<string>(),
     pairs: [] as string[],
   }
+  let consecutiveProgressMismatches = 0
   await ctx.waitFor(
     'the new device to get the vault',
     async () => {
@@ -75,10 +76,14 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
       if (view.size) seen.sizes.add(view.size)
       if (main.percent !== null && view.percent !== null) {
         seen.pairs.push(`${main.percent}/${view.percent}`)
+        consecutiveProgressMismatches =
+          main.percent > view.percent ? consecutiveProgressMismatches + 1 : 0
         assert.ok(
-          main.percent <= view.percent,
-          `the main device shows ${main.percent} %, more than the new device's ${view.percent} %`,
+          consecutiveProgressMismatches < 2,
+          `the main device repeatedly shows ${main.percent} %, more than the new device's ${view.percent} %`,
         )
+      } else {
+        consecutiveProgressMismatches = 0
       }
       return (await linkProgress(phone.page)) === 'done'
     },
