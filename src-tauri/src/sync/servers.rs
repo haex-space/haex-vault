@@ -57,7 +57,7 @@ pub fn default_iroh_relays() -> Vec<String> {
 }
 
 /// A relay URL the way a person would type it.
-fn pretty(url: &RelayUrl) -> String {
+pub(crate) fn pretty(url: &RelayUrl) -> String {
     let text = url.to_string();
     text.trim_end_matches('/').trim_end_matches('.').to_string()
 }

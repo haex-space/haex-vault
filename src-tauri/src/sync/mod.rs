@@ -35,6 +35,8 @@ pub mod seen;
 pub mod servers;
 pub(crate) mod servers_follow;
 pub(crate) mod servers_grace;
+pub(crate) mod servers_grace_store;
+pub(crate) mod servers_home;
 mod service;
 mod service_protocols;
 pub mod session;
@@ -58,25 +60,14 @@ pub fn reconnect_missing(node: &endpoint::SyncNode, replica: &replica::Replica) 
             return;
         }
     };
-    let listed: Vec<([u8; 32], [u8; 32])> = match crate::storage::query::read(replica.db(), |r| {
-        let vault = keys::vault_pubkey(r)?.unwrap_or([0; 32]);
-        let valid = device_list::valid_lists(&device_list::load_all(r)?, &vault);
-        Ok(device_list::effective(&valid)
-            .map(|e| {
-                e.list
-                    .devices
-                    .iter()
-                    .map(|d| (d.device_pubkey, d.endpoint_id))
-                    .collect()
-            })
-            .unwrap_or_default())
-    }) {
-        Ok(listed) => listed,
-        Err(error) => {
-            log::warn!("sync: reconnect could not read the device list: {error}");
-            return;
-        }
-    };
+    let listed =
+        match crate::storage::query::read(replica.db(), |r| device_list::effective_devices(r)) {
+            Ok(listed) => listed,
+            Err(error) => {
+                log::warn!("sync: reconnect could not read the device list: {error}");
+                return;
+            }
+        };
     let connected: std::collections::HashSet<[u8; 32]> = node.connected().into_iter().collect();
     for addr in dial_targets(&listed, &rows, &node.device_pubkey(), &connected) {
         node.dial(addr);

@@ -443,6 +443,18 @@ impl SyncNode {
             .unwrap_or_else(|e| e.into_inner()) = relays;
     }
 
+    /// The relay this endpoint is connected to as its home relay, if any (spec 105, research R4).
+    pub fn home_relay(&self) -> Option<RelayUrl> {
+        use iroh::Watcher;
+        self.inner
+            .endpoint
+            .home_relay_status()
+            .get()
+            .into_iter()
+            .find(|status| status.is_connected())
+            .map(|status| status.url().clone())
+    }
+
     /// This endpoint's address now and whenever it changes: the relay connects only some time
     /// after the session started (spec 043), and the others need it to reach a device behind a NAT.
     pub fn addr_changes(&self) -> impl futures::Stream<Item = EndpointAddr> + Send + 'static {
