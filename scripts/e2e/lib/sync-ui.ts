@@ -206,6 +206,8 @@ export function linkProgress(page: FlowInstance): Promise<string | null> {
 /** What the transfer of a link shows right now (spec 106): the squirrel, and the size and speed texts. */
 export interface LinkTransferView {
   squirrel: boolean
+  /** The whole percent of the bar, `null` while it is not shown (`link-progress-percent`). */
+  percent: number | null
   /** `212 of 480 MB`, `null` while it is not shown. */
   size: string | null
   /** ` · 8.3 MB/s`, `null` while it is not shown. */
@@ -218,7 +220,8 @@ export function linkTransferView(
 ): Promise<LinkTransferView> {
   return page.exec<LinkTransferView>(
     `const text = (id) => document.querySelector('[data-testid="' + id + '"]')?.textContent.trim() ?? null
-     return { squirrel: document.querySelector('[data-testid="link-transfer-squirrel"]') !== null, size: text('link-transfer-size'), speed: text('link-transfer-speed') }`,
+     const percent = text('link-progress-percent')
+     return { squirrel: document.querySelector('[data-testid="link-transfer-squirrel"]') !== null, percent: percent === null ? null : Number.parseInt(percent, 10), size: text('link-transfer-size'), speed: text('link-transfer-speed') }`,
   )
 }
 

@@ -31,7 +31,7 @@ use haex_crdt::{compare_hlc_strings, ColumnChange, SkipReason};
 use uuid::Uuid;
 
 use crate::storage::query;
-use crate::sync::change::{group_bytes, join_parts, Change, ChangeError, Page};
+use crate::sync::change::{group_bytes, join_parts_with_sizes, Change, ChangeError, Page};
 use crate::sync::progress::{self, Vector};
 use crate::sync::replica::Replica;
 use crate::sync::resync::RowKey;
@@ -137,6 +137,8 @@ pub struct Inbox {
     noted: Vec<park::Noted>,
     /// Parked groups this pull asked for again ([`park::refetch`]).
     refetch: Vec<park::refetch::Floor>,
+    /// Wire bytes of groups stored locally; pending, held, and blocked groups are excluded.
+    stored_bytes: u64,
 }
 
 /// What a snapshot pull carried, for pruning what it did not
@@ -160,6 +162,11 @@ impl Inbox {
             snapshot: Some(Snapshot::default()),
             ..Self::default()
         }
+    }
+
+    /// Wire bytes represented by groups stored locally so far. Split values count each part as sent.
+    pub fn stored_bytes(&self) -> u64 {
+        self.stored_bytes
     }
 
     /// An inbox with a parking limit of `bytes` per extension.
@@ -216,7 +223,7 @@ impl Inbox {
             }
         }
 
-        let groups = groups(join_parts(changes)?)?;
+        let groups = groups(join_parts_with_sizes(changes)?)?;
         let mut context = query::read(db, |r| Context::read(r, db.device_id()))?;
         context.extend_noted(&self.noted);
         let limits = query::read(db, |r| removal_limits(r))?;
@@ -243,8 +250,12 @@ impl Inbox {
             }
             let columns = group
                 .iter()
-                .map(Change::to_column)
+                .map(|(change, _)| change.to_column())
                 .collect::<Result<Vec<_>, _>>()?;
+            let wire_bytes = group
+                .iter()
+                .map(|(_, bytes)| *bytes)
+                .fold(0, u64::saturating_add);
             let bytes = group_bytes(&columns)?;
             if bytes > limit {
                 return Err(InboundError::GroupTooLarge { bytes, limit });
@@ -265,10 +276,21 @@ impl Inbox {
                         origin,
                         hlc,
                         columns,
+                        wire_bytes,
                     });
                 }
                 Sorted::Park(group) => {
-                    self.park_group(&mut context, &mut parking, origin, hlc, group, bytes)?;
+                    self.park_group(
+                        &mut context,
+                        &mut parking,
+                        origin,
+                        hlc,
+                        group,
+                        receive_park::GroupBytes {
+                            stored: bytes,
+                            wire: wire_bytes,
+                        },
+                    )?;
                 }
             }
         }
@@ -277,6 +299,12 @@ impl Inbox {
         let candidates = self.park_with_parked(&mut context, &mut parking, candidates)?;
         received.parked_groups = parking.parked.len();
         let Settled { apply, held } = settle(db, candidates, !page.more)?;
+        self.stored_bytes = self.stored_bytes.saturating_add(
+            apply
+                .iter()
+                .map(|group| group.wire_bytes)
+                .fold(0, u64::saturating_add),
+        );
         let held_bytes = held.iter().try_fold(0usize, |total, group| {
             group_bytes(&group.columns).map(|bytes| total.saturating_add(bytes))
         })?;
@@ -454,17 +482,20 @@ fn changed_table(change: &ColumnChange) -> Option<String> {
         .flatten()
 }
 
+type SizedChange = (Change, u64);
+type SizedGroup = (String, Vec<SizedChange>);
+
 /// Splits `changes` into groups of one transaction HLC, which must follow
 /// in ascending order.
-fn groups(changes: Vec<Change>) -> Result<Vec<(String, Vec<Change>)>, InboundError> {
-    let mut groups: Vec<(String, Vec<Change>)> = Vec::new();
-    for change in changes {
+fn groups(changes: Vec<SizedChange>) -> Result<Vec<SizedGroup>, InboundError> {
+    let mut groups: Vec<SizedGroup> = Vec::new();
+    for (change, bytes) in changes {
         match groups.last_mut() {
-            Some((hlc, group)) if *hlc == change.hlc => group.push(change),
+            Some((hlc, group)) if *hlc == change.hlc => group.push((change, bytes)),
             Some((hlc, _)) if compare_hlc_strings(&change.hlc, hlc) != Ordering::Greater => {
                 return Err(InboundError::Malformed("groups out of HLC order"));
             }
-            _ => groups.push((change.hlc.clone(), vec![change])),
+            _ => groups.push((change.hlc.clone(), vec![(change, bytes)])),
         }
     }
     Ok(groups)

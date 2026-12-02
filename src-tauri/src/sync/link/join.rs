@@ -13,6 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::storage::query;
+use crate::sync::change::PAGE_BUDGET;
 use crate::sync::content_keys;
 use crate::sync::device_list;
 use crate::sync::envelopes;
@@ -125,7 +126,8 @@ where
 
     let mut inbox = Inbox::new();
     let mut progress = match expect_value(recv, FRAME_LIMIT).await? {
-        LinkMessage::Plan { total } => LinkProgress { done: 0, total },
+        // The link id is for a continuation after a break (a later change); nothing uses it yet.
+        LinkMessage::Plan { total, .. } => LinkProgress { done: 0, total },
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the plan of the transfer")),
     };
@@ -133,7 +135,6 @@ where
     let (link_id, envelopes, list_payload, list_signature, vault_secret) = loop {
         match expect_value(recv, FRAME_LIMIT).await? {
             LinkMessage::Page(page) => {
-                progress.done += page.size();
                 let replica = Arc::clone(join.replica);
                 let (back, received) = tokio::task::spawn_blocking(move || {
                     let received = inbox.receive(&replica, page);
@@ -142,7 +143,34 @@ where
                 .await?;
                 inbox = back;
                 received?;
-                on_stage(Stage::Transferring { progress });
+                let target = inbox.stored_bytes();
+                if target > progress.total || target < progress.done {
+                    return Err(LinkError::Protocol("stored progress is outside the plan"));
+                }
+                // A page may release several earlier groups from Inbox::held. Report those bytes
+                // in one-page steps, each confirmed by the main device, so neither side can jump
+                // more than a page ahead of the other (spec 106 SC-007).
+                loop {
+                    let done = target.min(progress.done.saturating_add(PAGE_BUDGET as u64));
+                    let page_done = done == target;
+                    progress.done = done;
+                    on_stage(Stage::Transferring { progress });
+                    write_value(send, &LinkMessage::Applied { done, page_done }, FRAME_LIMIT)
+                        .await?;
+                    match expect_value(recv, FRAME_LIMIT).await? {
+                        LinkMessage::AppliedAck { done: acknowledged } if acknowledged == done => {
+                            if page_done {
+                                break;
+                            }
+                        }
+                        LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
+                        _ => {
+                            return Err(LinkError::Protocol(
+                                "expected acknowledgement receipt from the main device",
+                            ));
+                        }
+                    }
+                }
             }
             LinkMessage::Transfer {
                 link_id,

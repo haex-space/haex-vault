@@ -14,6 +14,11 @@ use crate::storage::query;
 use crate::sync::change::group_bytes;
 use crate::sync::progress::Vector;
 
+pub(super) struct GroupBytes {
+    pub(super) stored: usize,
+    pub(super) wire: u64,
+}
+
 /// The groups a page parks, and the extensions that reached their limit in it.
 pub(super) struct Parking<'a> {
     db: &'a Database,
@@ -66,8 +71,9 @@ impl Inbox {
         origin: Uuid,
         hlc: String,
         group: Parked,
-        bytes: usize,
+        sizes: GroupBytes,
     ) -> Result<(), InboundError> {
+        let GroupBytes { stored, wire } = sizes;
         if let Some(snapshot) = &mut self.snapshot {
             snapshot.rows.extend(
                 group
@@ -79,7 +85,8 @@ impl Inbox {
         // Fetched again (progress stayed below it): stored and counted already.
         let origin_text = origin.to_string();
         if query::read(parking.db, |r| park::is_stored(r, &origin_text, &hlc))? {
-            parking.parked.push((hlc, group, bytes));
+            parking.parked.push((hlc, group, stored));
+            self.stored_bytes = self.stored_bytes.saturating_add(wire);
             return Ok(());
         }
         // Written by a device with an older version of the extension: no use parking it. It and
@@ -96,7 +103,7 @@ impl Inbox {
         }
         let limit = self.park_limit.unwrap_or(park::PARKED_LIMIT_BYTES);
         let full = self.full_prefixes.contains(&group.prefix)
-            || context.parked_bytes(&group.prefix).saturating_add(bytes) > limit;
+            || context.parked_bytes(&group.prefix).saturating_add(stored) > limit;
         if full {
             if self.full_prefixes.insert(group.prefix.clone()) {
                 parking.newly_full.push(group.prefix.clone());
@@ -114,8 +121,9 @@ impl Inbox {
             group.prefix,
             group.reason
         );
-        context.add_parked(&group.prefix, &hlc, bytes);
-        parking.parked.push((hlc, group, bytes));
+        context.add_parked(&group.prefix, &hlc, stored);
+        parking.parked.push((hlc, group, stored));
+        self.stored_bytes = self.stored_bytes.saturating_add(wire);
         Ok(())
     }
 
@@ -156,7 +164,17 @@ impl Inbox {
                 Sorted::Apply(columns) => kept.push(Group { columns, ..group }),
                 Sorted::Park(parked) => {
                     let bytes = group_bytes(&parked.columns)?;
-                    self.park_group(context, parking, group.origin, group.hlc, parked, bytes)?;
+                    self.park_group(
+                        context,
+                        parking,
+                        group.origin,
+                        group.hlc,
+                        parked,
+                        GroupBytes {
+                            stored: bytes,
+                            wire: group.wire_bytes,
+                        },
+                    )?;
                 }
             }
         }
