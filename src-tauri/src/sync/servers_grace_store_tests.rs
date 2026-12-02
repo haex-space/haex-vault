@@ -1,6 +1,6 @@
 use super::*;
 use crate::storage::query;
-use crate::sync::servers_grace::GRACE_PERIOD_MS;
+use crate::sync::servers_grace::{RelayKind, GRACE_PERIOD_MS};
 use crate::sync::test_support::Member;
 
 const NOW: u64 = 1_800_000_000_000;
@@ -196,4 +196,132 @@ fn a_marker_is_written_only_when_it_differs() {
     assert!(write("aa"), "the first marker is written");
     assert!(!write("aa"), "the same marker is not written again");
     assert!(write("bb"), "a new hash is written");
+}
+
+/// Two devices with `main` having removed one Nostr-Relay and one iroh-Relay at `NOW`.
+fn two_removed() -> (Member, Member) {
+    let (main, other) = two_devices();
+    seed(
+        &main,
+        &only(
+            &["wss://old.example", "wss://keep.example"],
+            &["https://old.example", "https://keep.example"],
+        ),
+    );
+    store(
+        &main,
+        &only(&["wss://keep.example"], &["https://keep.example"]),
+        NOW,
+    );
+    (main, other)
+}
+
+fn live_of(member: &Member, now_ms: u64) -> Option<(u64, crate::sync::servers_grace::PhasedOut)> {
+    let own = member.keys.device_pubkey;
+    query::read(member.device.db(), |r| {
+        live_phased_out(r, Some(&own), now_ms)
+    })
+    .expect("read the phased-out relays")
+}
+
+fn end(member: &Member, kind: RelayKind, url: &str) -> bool {
+    let url = url.to_string();
+    member
+        .device
+        .db()
+        .write(move |tx| end_relay(tx, kind, &url))
+        .expect("end the relay")
+}
+
+#[test]
+fn the_phased_out_relays_are_the_record_minus_the_lists_with_the_end_date() {
+    let (main, _other) = two_removed();
+
+    let (ends, phased) = live_of(&main, NOW + 1).expect("a live record");
+
+    assert_eq!(ends, NOW + GRACE_PERIOD_MS);
+    assert_eq!(phased.nostr, urls(&["wss://old.example"]));
+    assert_eq!(phased.iroh, urls(&["https://old.example"]));
+}
+
+#[test]
+fn no_relay_is_phased_out_after_the_date_without_a_record_or_once_everyone_applied() {
+    let (main, other) = two_removed();
+    assert_eq!(
+        live_of(&main, NOW + GRACE_PERIOD_MS),
+        None,
+        "the date passed"
+    );
+
+    let (alone, _) = (Member::genesis(), ());
+    assert_eq!(live_of(&alone, NOW), None, "no record");
+
+    let hash = config_hash(&config_of(&main));
+    let key = other.keys.device_pubkey;
+    main.device
+        .db()
+        .write(|tx| write_marker(tx, &key, &hash).map(|_| ()))
+        .expect("write the marker");
+    assert_eq!(live_of(&main, NOW + 1), None, "every other device applied");
+}
+
+#[test]
+fn a_relay_that_is_back_in_the_list_is_not_phased_out() {
+    let (main, _other) = two_removed();
+    store(
+        &main,
+        &only(
+            &["wss://keep.example", "wss://old.example"],
+            &["https://keep.example"],
+        ),
+        NOW + 1,
+    );
+
+    let (_, phased) = live_of(&main, NOW + 2).expect("the iroh relay is still phased out");
+
+    assert!(
+        phased.nostr.is_empty(),
+        "back in the list: {:?}",
+        phased.nostr
+    );
+    assert_eq!(phased.iroh, urls(&["https://old.example"]));
+}
+
+#[test]
+fn ending_one_relay_keeps_the_others_and_ending_the_last_removes_the_record() {
+    let (main, _other) = two_removed();
+
+    assert!(end(&main, RelayKind::Nostr, "wss://old.example"));
+    let (_, phased) = live_of(&main, NOW + 1).expect("the iroh relay is left");
+    assert!(phased.nostr.is_empty());
+    assert_eq!(phased.iroh, urls(&["https://old.example"]));
+
+    assert!(end(&main, RelayKind::Iroh, "https://old.example"));
+    assert_eq!(grace_of(&main), None, "nothing is left to wait for");
+}
+
+#[test]
+fn a_relay_that_is_not_phased_out_cannot_be_ended() {
+    let (main, _other) = two_removed();
+    let before = grace_of(&main);
+
+    assert!(
+        !end(&main, RelayKind::Nostr, "wss://keep.example"),
+        "in the list"
+    );
+    assert!(
+        !end(&main, RelayKind::Nostr, "https://old.example"),
+        "other kind"
+    );
+    assert!(
+        !end(&main, RelayKind::Iroh, "https://unknown.example"),
+        "unknown"
+    );
+    assert_eq!(grace_of(&main), before, "nothing changed");
+
+    let (alone, _) = (Member::genesis(), ());
+    assert!(
+        !end(&alone, RelayKind::Nostr, "wss://old.example"),
+        "no record"
+    );
 }

@@ -100,6 +100,13 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
     })
     return done
   })
+  on('settings.sync.servers.endGrace', async ({ input }) => {
+    await sync.syncServersEndGraceAsync(
+      input.kind as 'nostr' | 'iroh',
+      input.url as string,
+    )
+    return done
+  })
   on('settings.devices.remove', async ({ input }) => {
     await sync.deviceRemoveAsync(input.devicePubkey as string)
     return done

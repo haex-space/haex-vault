@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { ServerKind } from '@bindings/ServerKind'
+import type { ServersGrace } from '@bindings/ServersGrace'
 import type { SyncServers } from '@bindings/SyncServers'
 import type { SyncStatus } from '@bindings/SyncStatus'
 import type { VaultPublicIdentity } from '@bindings/VaultPublicIdentity'
@@ -32,6 +34,19 @@ export function useSync() {
     await invoke('sync_servers_set', { args })
   }
 
+  /** The relays still in use although they were removed or switched off, or `null` when none is. */
+  async function syncServersGraceGetAsync(): Promise<ServersGrace | null> {
+    return await invoke<ServersGrace | null>('sync_servers_grace_get')
+  }
+
+  /** Ends the grace period of one relay; this device stops using it before the call returns. */
+  async function syncServersEndGraceAsync(
+    kind: ServerKind,
+    url: string,
+  ): Promise<void> {
+    await invoke('sync_servers_end_grace', { kind, url })
+  }
+
   /** Removes a device from the vault (main device only, never this one). */
   async function deviceRemoveAsync(devicePubkey: string): Promise<void> {
     await invoke('device_remove', { args: { devicePubkey } })
@@ -56,6 +71,8 @@ export function useSync() {
     syncServersGetAsync,
     syncServersDefaultsAsync,
     syncServersSetAsync,
+    syncServersGraceGetAsync,
+    syncServersEndGraceAsync,
     deviceRemoveAsync,
     admissionDecideAsync,
     copyNoticeDismissAsync,

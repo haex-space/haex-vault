@@ -511,3 +511,38 @@ async fn the_marker_follows_a_new_list_and_tells_the_others_again() {
         "the new lists have a new hash"
     );
 }
+
+#[tokio::test]
+async fn ending_a_relay_takes_it_out_of_the_plan_at_once() {
+    let f = fixture();
+    f.seed(&config(&["wss://old.example"], &["https://old.example"]));
+    f.store(
+        &config(&["wss://new.example"], &["https://new.example"]),
+        NOW + 1,
+    );
+    f.look(NOW + 2, std::time::Instant::now()).await;
+    assert_eq!(
+        *f.nostr.borrow(),
+        urls(&["wss://new.example", "wss://old.example"])
+    );
+
+    f.main
+        .device
+        .db()
+        .write(|tx| {
+            store::end_relay(
+                tx,
+                crate::sync::servers_grace::RelayKind::Nostr,
+                "wss://old.example",
+            )
+        })
+        .expect("end the Nostr-Relay");
+    f.look(NOW + 3, std::time::Instant::now()).await;
+
+    assert_eq!(*f.nostr.borrow(), urls(&["wss://new.example"]));
+    let map = hosts(f.last_map());
+    assert!(
+        map.len() == 1 && map[0].starts_with("https://old.example"),
+        "the iroh relay stays: {map:?}"
+    );
+}
