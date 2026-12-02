@@ -21,6 +21,9 @@ export interface DeviceRow {
   problem: string | null
 }
 
+/** Preference key of the grace record of removed relays (specs/105-relay-list-resilience). */
+const GRACE_KEY = 'sync.servers.grace'
+
 export interface SyncServers {
   nostrRelays: string[]
   irohRelays: string[]
@@ -193,6 +196,9 @@ export class Device {
       nostrRelays: [],
       irohRelays: [],
     })
+    // Removing the relays starts a grace period that keeps the old ones in use (spec 105). An offline
+    // device must have none, so the record the change just wrote is cleared.
+    await this.clearGrace()
     this.offlineMode = true
     await this.restart()
     this.group.deps.step('device-offline', this.address, this.address)
@@ -218,6 +224,29 @@ export class Device {
     unwrap(
       'sync_servers_set',
       await this.page.invoke('sync_servers_set', { args: servers }),
+    )
+  }
+
+  /** The grace record of the vault as stored (JSON), or none (spec 105, `sync.servers.grace`). */
+  async grace(): Promise<string | null> {
+    return unwrap<string | null>(
+      'get_pref',
+      await this.page.invoke('get_pref', {
+        args: { scope: { kind: 'vault' }, key: GRACE_KEY },
+      }),
+    )
+  }
+
+  /**
+   * Removes the grace record, as when the 30 days have passed: the device then runs on the lists the
+   * person chose and nothing else. The removal syncs like any preference change.
+   */
+  async clearGrace(): Promise<void> {
+    unwrap(
+      'clear_pref',
+      await this.page.invoke('clear_pref', {
+        args: { scope: { kind: 'vault' }, key: GRACE_KEY },
+      }),
     )
   }
 

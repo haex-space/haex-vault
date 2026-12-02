@@ -23,6 +23,7 @@ use crate::sync::link::status::{LinkCodeInfo, LinkJoinState, LinkingStatus};
 use crate::sync::link::text;
 use crate::sync::registry::{SyncRegistry, SyncRuntime};
 use crate::sync::servers;
+use crate::sync::servers_grace_store;
 
 /// The running service of the open vault, or `NoActiveInstance`.
 fn runtime(registry: &SyncRegistry) -> Result<Arc<SyncRuntime>> {
@@ -543,7 +544,10 @@ pub async fn sync_servers_set(
     let _servers_guard = state.lock_sync_servers().await;
     let db = crate::state_utils::active_database(&state)?;
     let stored = config.clone();
-    db.write(move |tx| servers::write(tx, &stored)).await?;
+    let own = registry.get().map(|runtime| runtime.node.device_pubkey());
+    let now_ms = crate::sync::servers_follow::Clock::system().now_ms;
+    db.write(move |tx| servers_grace_store::store_change(tx, &stored, own.as_ref(), now_ms))
+        .await?;
     if let Some(runtime) = registry.get() {
         runtime.servers.apply_now(&runtime.node).await;
     }

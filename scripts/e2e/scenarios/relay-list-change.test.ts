@@ -20,6 +20,9 @@ import { onlyServers } from '../lib/sync-flows.ts'
 // - the tablet starts with its old lists: the address it stored for the laptop names the dead relay
 //   and the old ports.
 //
+// The grace period of spec 105 is ended on the laptop before it restarts, or the laptop would keep
+// announcing itself on the old Nostr-Relay and the tablet would hear it there.
+//
 // Without the second route the tablet cannot reach the laptop. The iroh list also holds ten entries,
 // among them one that refuses at once and one that never answers (TEST-NET-1): neither may keep the
 // tablet from connecting (user story 2). How long the connection takes is written into the timeline;
@@ -82,6 +85,10 @@ scenario('relay-list-change', { timeoutMs: 600_000 }, async (ctx) => {
   await laptop.setServers(
     await onlyServers(laptop.page, newNostr.url, irohList),
   )
+  // The removed Nostr-Relay starts a grace period, and the laptop would still announce itself there.
+  // This scenario is about the case where that period is over, so it ends here; the period itself is
+  // `relay-list-grace`.
+  await laptop.clearGrace()
   await laptop.restart()
   ctx.step(
     'the tablet is away, the first iroh-Relay is down and the laptop moved to a new Nostr-Relay',
