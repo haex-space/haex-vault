@@ -6,6 +6,7 @@ import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
   deviceRows,
   linkProgress,
+  linkTransferView,
   openFederation,
   openLinkedVault,
   showLinkText,
@@ -54,10 +55,32 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     'the role question is answered "no" (a linked device) by default',
   )
   await laptop.page.click('link-confirm')
+  // Spec 106, user story 1: the squirrel gnaws and the size shows while the vault goes over. The
+  // vault of this test is small, so the transfer may be over before a sample catches it: what was
+  // seen is reported in the step below, and only what must hold afterwards is asserted.
+  const seen = { squirrel: false, sizes: new Set<string>() }
   await ctx.waitFor(
     'the new device to get the vault',
-    async () => (await linkProgress(phone.page)) === 'done',
+    async () => {
+      const view = await linkTransferView(phone.page)
+      if (view.squirrel) seen.squirrel = true
+      if (view.size) seen.sizes.add(view.size)
+      return (await linkProgress(phone.page)) === 'done'
+    },
     { timeoutMs: 40_000, fixed: true },
+  )
+  for (const [name, device] of [
+    ['new device', phone],
+    ['main device', laptop],
+  ] as const) {
+    await ctx.waitFor(
+      `the squirrel of the ${name} to be gone after the transfer`,
+      async () => !(await linkTransferView(device.page)).squirrel,
+      { timeoutMs: 20_000, fixed: true },
+    )
+  }
+  ctx.step(
+    `transfer shown: squirrel seen ${seen.squirrel}, sizes seen ${[...seen.sizes].join(' | ') || 'none (the vault is too small to catch)'}`,
   )
   await openLinkedVault(phone.page, phone.passphrase)
   await expectThreads(

@@ -5,10 +5,8 @@
  * it landed while the answer is still on its way. It appears only after a short delay, so a local
  * folder that lists at once does not flash it, and it lets clicks through to the list below.
  *
- * The animation is a sprite of four frames side by side (`assets/loader/squirrel-nut.webp`, made
- * from the app icon with an image model), stepped through like a flip book.
+ * The animation itself is `SquirrelNut`.
  */
-import sprite from '~/assets/loader/squirrel-nut.webp'
 
 const props = defineProps<{ loading: boolean }>()
 
@@ -50,43 +48,10 @@ onBeforeUnmount(() => {
       role="status"
       data-testid="files-loading"
     >
-      <div class="size-20 overflow-hidden">
-        <img
-          :src="sprite"
-          alt=""
-          class="gnaw h-full w-[400%] max-w-none"
-          draggable="false"
-        />
-      </div>
+      <FilesSquirrelNut class="size-20" />
       <span class="text-sm text-muted-foreground">{{
         t('files.loading')
       }}</span>
     </div>
   </Transition>
 </template>
-
-<style scoped>
-/* Four frames, about six a second: each step moves the strip by one frame. */
-.gnaw {
-  animation: gnaw 660ms steps(4) infinite;
-}
-
-@keyframes gnaw {
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-/* Without motion the squirrel stays on its first frame and only fades in and out. */
-@keyframes breathe {
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gnaw {
-    animation: breathe 1.6s ease-in-out infinite;
-  }
-}
-</style>

@@ -45,6 +45,9 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const CLOSE_GRACE: Duration = Duration::from_secs(3);
 /// How long the relays get to connect before the wait goes on without them.
 const RELAY_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// How far the transfer moves inside one percent before the interface is told again (spec 106,
+/// research R3): a megabyte, the unit the speed is shown in.
+const ANNOUNCE_BYTES: u64 = 1_000_000;
 /// The gift-wrap kind of a meeting (contracts/nostr-events.md).
 const GIFT_WRAP_KIND: Kind = Kind::Custom(21059);
 
@@ -273,8 +276,10 @@ impl Shared {
         }
     }
 
-    /// Records and announces how far the snapshot has come, if `id` is still live. Announces only
-    /// when the whole percent changes, so a large vault does not flood the interface with events.
+    /// Records and announces how far the snapshot has come, if `id` is still live. Announces when
+    /// the whole percent changes or the total does, and also after every [`ANNOUNCE_BYTES`] inside one
+    /// percent, so a large vault does not flood the interface with events and the speed on the
+    /// screen (which averages over a few seconds) still gets a sample every megabyte.
     fn transferred(&self, id: u64, progress: LinkProgress) {
         let mut slot = self.slot();
         let Slot::Awaiting {
@@ -286,7 +291,11 @@ impl Shared {
             return;
         };
         if *live != id
-            || shown.is_some_and(|s| s.percent() == progress.percent() && s.total == progress.total)
+            || shown.is_some_and(|s| {
+                s.percent() == progress.percent()
+                    && s.total == progress.total
+                    && progress.done.saturating_sub(s.done) < ANNOUNCE_BYTES
+            })
         {
             return;
         }
