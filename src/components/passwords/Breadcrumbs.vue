@@ -3,13 +3,13 @@
  * The breadcrumbs above the list (spec 036, US3, FR-010, FR-020): "Alle Einträge", the ancestors
  * and the open folder as the big title of the page; in the trash, a tag view and the search the
  * name of the view. Every part but the last is a link and takes a drop of entries and folders,
- * which move there (a folder into itself is refused). A long path keeps the root and the last parts
- * and puts the middle ones into a menu. For an open entry (FR-010a) the default slot is the last
- * part, the entry's title, so a part of the path that is no target is plain text.
+ * which move there (a folder into itself is refused). When the path does not fit the row (a small
+ * screen, a long name) it gives way to the last part with a chevron, which opens a menu of the
+ * whole path, as the path bar of the file browser does. For an open entry (FR-010a) the default
+ * slot is the last part, the entry's title, so a part of the path that is no target is plain text.
  */
 import {
   breadcrumb,
-  collapseCrumbs,
   type BreadcrumbPlace,
   type Crumb,
 } from '~/lib/passwords/breadcrumb'
@@ -29,28 +29,24 @@ const store = usePasswordsStore()
 const { moveIdsAsync } = usePasswordsActions()
 
 const nav = useTemplateRef<HTMLElement>('nav')
-const { width } = useElementSize(nav)
-/** Below 28 rem the row shows at most three parts (root, "…", the open folder). */
-const max = computed(() => (width.value > 0 && width.value < 448 ? 3 : 5))
-
-/** The slot's title takes one of the places on the row. */
-const parts = computed(() =>
-  collapseCrumbs(
-    breadcrumb(store.groups, props.place),
-    slots.default ? max.value - 1 : max.value,
-  ),
-)
-
-type Shown = { kind: 'crumb'; crumb: Crumb } | { kind: 'more' }
-const shown = computed<Shown[]>(() => {
-  const [first, ...rest] = parts.value.visible
-  if (!first) return []
-  return [
-    { kind: 'crumb', crumb: first },
-    ...(parts.value.hidden.length > 0 ? [{ kind: 'more' as const }] : []),
-    ...rest.map((crumb) => ({ kind: 'crumb' as const, crumb })),
-  ]
+const ghost = useTemplateRef<HTMLElement>('ghost')
+const { width: navWidth } = useElementSize(nav, undefined, {
+  box: 'border-box',
 })
+const { width: ghostWidth } = useElementSize(ghost, undefined, {
+  box: 'border-box',
+})
+
+const crumbs = computed(() => breadcrumb(store.groups, props.place))
+const last = computed(() => crumbs.value[crumbs.value.length - 1])
+// The crumbs collapse when they do not fit, whatever the screen: a hidden copy of them at their
+// natural width is compared with the room the row has.
+const compact = computed(
+  () =>
+    crumbs.value.length > 1 &&
+    navWidth.value > 0 &&
+    ghostWidth.value > navWidth.value,
+)
 
 function keyOf(crumb: Crumb): string {
   if (crumb.kind === 'root') return 'root'
@@ -101,90 +97,140 @@ async function onDrop(event: DragEvent, crumb: Crumb) {
 <template>
   <nav
     ref="nav"
-    class="min-w-0"
+    class="relative min-w-0"
     :aria-label="t('passwords.breadcrumb.label')"
     data-testid="passwords-breadcrumbs"
   >
-    <ShadcnBreadcrumbList class="flex-nowrap items-baseline">
-      <template
-        v-for="(part, index) in shown"
-        :key="part.kind === 'more' ? 'more' : keyOf(part.crumb)"
-      >
-        <ShadcnBreadcrumbSeparator v-if="index > 0" class="self-center" />
-        <ShadcnBreadcrumbItem v-if="part.kind === 'more'" class="shrink-0">
+    <ShadcnBreadcrumbList class="flex-nowrap">
+      <!-- Too narrow for the path: the last part stands for it, a tap offers the whole path. -->
+      <ShadcnBreadcrumbItem v-if="compact && last" class="min-w-0 flex-1">
+        <component
+          :is="place.kind === 'entry' ? 'div' : 'h1'"
+          class="flex min-w-0"
+          :data-testid="place.kind === 'entry' ? undefined : 'passwords-title'"
+        >
           <ShadcnDropdownMenu>
             <ShadcnDropdownMenuTrigger as-child>
               <button
                 type="button"
-                class="flex items-center rounded hover:text-foreground"
-                :aria-label="t('passwords.breadcrumb.more')"
+                class="flex min-w-0 items-center gap-1 rounded px-1 text-foreground"
+                :class="
+                  place.kind === 'entry' ? 'text-base' : 'text-2xl font-bold'
+                "
+                :aria-label="t('passwords.breadcrumb.label')"
                 data-testid="passwords-crumb-more"
               >
-                <ShadcnBreadcrumbEllipsis class="size-6" />
+                <span class="truncate">{{ label(last) }}</span>
+                <Icon name="lucide:chevron-down" class="size-4 shrink-0" />
               </button>
             </ShadcnDropdownMenuTrigger>
             <ShadcnDropdownMenuContent align="start">
               <ShadcnDropdownMenuItem
-                v-for="hidden in parts.hidden"
-                :key="keyOf(hidden)"
-                :data-testid="`passwords-crumb-${keyOf(hidden)}`"
-                @select="go(hidden)"
+                v-for="(crumb, index) in crumbs"
+                :key="keyOf(crumb)"
+                class="gap-2 py-2.5 text-base"
+                :style="{ paddingLeft: `${0.5 + index * 0.75}rem` }"
+                :aria-current="index === crumbs.length - 1 ? 'page' : undefined"
+                :data-testid="`passwords-crumb-${keyOf(crumb)}`"
+                @select="go(crumb)"
               >
-                {{ label(hidden) }}
+                <Icon
+                  :name="
+                    crumb.kind === 'root'
+                      ? 'lucide:key-round'
+                      : index === crumbs.length - 1
+                        ? 'lucide:folder-open'
+                        : 'lucide:folder'
+                  "
+                  class="size-5 shrink-0"
+                />
+                <span class="min-w-0 truncate">{{ label(crumb) }}</span>
               </ShadcnDropdownMenuItem>
             </ShadcnDropdownMenuContent>
           </ShadcnDropdownMenu>
-        </ShadcnBreadcrumbItem>
-        <ShadcnBreadcrumbItem
-          v-else-if="part.crumb.target"
-          class="max-w-48 min-w-0 shrink"
-        >
-          <ShadcnBreadcrumbLink
-            as="button"
-            type="button"
-            class="flex min-w-0 items-baseline gap-1.5 rounded px-1 text-base"
-            :class="dropping === keyOf(part.crumb) ? 'ring-2 ring-primary' : ''"
-            :data-testid="`passwords-crumb-${keyOf(part.crumb)}`"
-            @click="go(part.crumb)"
-            @dragover="onDragOver($event, part.crumb)"
-            @dragleave="dropping = null"
-            @drop="onDrop($event, part.crumb)"
+        </component>
+      </ShadcnBreadcrumbItem>
+      <template v-else>
+        <template v-for="(crumb, index) in crumbs" :key="keyOf(crumb)">
+          <ShadcnBreadcrumbSeparator v-if="index > 0" />
+          <ShadcnBreadcrumbItem v-if="crumb.target" class="min-w-0 shrink">
+            <ShadcnBreadcrumbLink
+              as="button"
+              type="button"
+              class="flex min-w-0 items-center gap-1.5 rounded px-1 text-base"
+              :class="dropping === keyOf(crumb) ? 'ring-2 ring-primary' : ''"
+              :data-testid="`passwords-crumb-${keyOf(crumb)}`"
+              @click="go(crumb)"
+              @dragover="onDragOver($event, crumb)"
+              @dragleave="dropping = null"
+              @drop="onDrop($event, crumb)"
+            >
+              <Icon
+                v-if="crumb.kind === 'root'"
+                name="lucide:key-round"
+                class="size-4 shrink-0"
+              />
+              <span class="truncate">{{ label(crumb) }}</span>
+            </ShadcnBreadcrumbLink>
+          </ShadcnBreadcrumbItem>
+          <ShadcnBreadcrumbItem
+            v-else-if="place.kind === 'entry'"
+            class="min-w-0 shrink"
           >
-            <Icon
-              v-if="part.crumb.kind === 'root'"
-              name="lucide:key-round"
-              class="size-4 shrink-0 self-center"
-            />
-            <span class="truncate">{{ label(part.crumb) }}</span>
-          </ShadcnBreadcrumbLink>
-        </ShadcnBreadcrumbItem>
-        <ShadcnBreadcrumbItem
-          v-else-if="place.kind === 'entry'"
-          class="min-w-0 shrink"
-        >
-          <span
-            class="truncate px-1 text-base text-foreground"
-            aria-current="page"
-          >
-            {{ label(part.crumb) }}
-          </span>
-        </ShadcnBreadcrumbItem>
-        <ShadcnBreadcrumbItem v-else class="min-w-0 flex-1">
-          <h1
-            class="truncate px-1 text-2xl font-bold text-foreground"
-            aria-current="page"
-            data-testid="passwords-title"
-          >
-            {{ label(part.crumb) }}
-          </h1>
-        </ShadcnBreadcrumbItem>
+            <span
+              class="truncate px-1 text-base text-foreground"
+              aria-current="page"
+            >
+              {{ label(crumb) }}
+            </span>
+          </ShadcnBreadcrumbItem>
+          <ShadcnBreadcrumbItem v-else class="min-w-0 flex-1">
+            <h1
+              class="truncate px-1 text-2xl font-bold text-foreground"
+              aria-current="page"
+              data-testid="passwords-title"
+            >
+              {{ label(crumb) }}
+            </h1>
+          </ShadcnBreadcrumbItem>
+        </template>
       </template>
       <template v-if="slots.default">
-        <ShadcnBreadcrumbSeparator class="self-center" />
+        <ShadcnBreadcrumbSeparator />
         <ShadcnBreadcrumbItem class="min-w-0 flex-1">
           <slot />
         </ShadcnBreadcrumbItem>
       </template>
     </ShadcnBreadcrumbList>
+
+    <!-- The crumbs at their natural width, only to be measured. -->
+    <div
+      ref="ghost"
+      class="pointer-events-none invisible absolute left-0 top-0 w-max"
+      aria-hidden="true"
+      inert
+    >
+      <ShadcnBreadcrumbList class="flex-nowrap">
+        <template v-for="(crumb, index) in crumbs" :key="keyOf(crumb)">
+          <ShadcnBreadcrumbSeparator v-if="index > 0" />
+          <ShadcnBreadcrumbItem class="shrink-0">
+            <span
+              class="flex items-center gap-1.5 px-1"
+              :class="
+                crumb.target || place.kind === 'entry'
+                  ? 'text-base'
+                  : 'text-2xl font-bold'
+              "
+            >
+              <span
+                v-if="crumb.kind === 'root' && crumb.target"
+                class="size-4"
+              />
+              {{ label(crumb) }}
+            </span>
+          </ShadcnBreadcrumbItem>
+        </template>
+      </ShadcnBreadcrumbList>
+    </div>
   </nav>
 </template>
