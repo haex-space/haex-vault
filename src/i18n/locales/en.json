@@ -135,6 +135,34 @@
     "percent": "{percent} %",
     "size": "{done} of {total} {unit}"
   },
+  "connection": {
+    "info": {
+      "open": "How the devices are connected",
+      "title": "Connection",
+      "purpose": {
+        "link": "Linking",
+        "sync": "Synchronization",
+        "files": "File access",
+        "extensions": "Extension channel"
+      },
+      "none": {
+        "title": "No connection yet",
+        "text": "The devices have not found each other yet."
+      },
+      "local": {
+        "title": "Direct, local network",
+        "text": "The two devices talk to each other directly in your local network."
+      },
+      "internet": {
+        "title": "Direct, over the internet",
+        "text": "The two devices talk to each other directly over the internet."
+      },
+      "relay": {
+        "title": "Through an iroh-Relay",
+        "text": "The data goes through the iroh-Relay {host}. That is slower than a direct connection; it changes by itself when a direct one is found."
+      }
+    }
+  },
   "wm": {
     "keys": {
       "mod": "Ctrl",

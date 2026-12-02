@@ -361,14 +361,20 @@ async fn exchange(
         schema: local_schema(),
         now_ms: now_ms(),
     };
+    let remote = *connection.remote_id().as_bytes();
+    let remote_id = crate::sync::keys::hex(&remote);
     let on_stage = |stage: Stage| {
         let state = match stage {
-            Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation,
-            Stage::Transferring { progress } => LinkJoinState::Transferring { progress },
+            Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation {
+                remote_id: remote_id.clone(),
+            },
+            Stage::Transferring { progress } => LinkJoinState::Transferring {
+                progress,
+                remote_id: remote_id.clone(),
+            },
         };
         this.update(emit, state);
     };
-    let remote = *connection.remote_id().as_bytes();
     let run = async {
         let (mut send, mut recv) = tokio::time::timeout(STREAM_TIMEOUT, connection.accept_bi())
             .await

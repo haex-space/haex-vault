@@ -5,7 +5,9 @@
  * bar, and one line with the percent, how much has gone over of how much there is, and the speed.
  * Each part is left out while it is not known: no size before the host said how much there is, no
  * speed before one could be measured or once the data stopped. The speed is the file sync's
- * (`SyncRuleSpeed`), so a speed reads the same in both places.
+ * (`SyncRuleSpeed`), so a speed reads the same in both places. At the end of the line sits the
+ * connection info of the other device (how the two are connected), the same one every place that
+ * shows another device uses.
  */
 import type { LinkProgress } from '@bindings/LinkProgress'
 import { linkPercent, sizeText } from '~/lib/sync/linkProgress'
@@ -15,6 +17,8 @@ const props = defineProps<{
   progress: LinkProgress | null
   /** What is happening, already translated by the view that shows this. */
   label: string
+  /** The other device's endpoint id, for the connection info; `null` while it is not known. */
+  remoteId?: string | null
 }>()
 
 /** Host updates arrive once per MB; keep two samples for transfers around 100 kB/s. */
@@ -48,6 +52,7 @@ const size = computed(() => sizeText(props.progress))
         :window-ms="SPEED_WINDOW_MS"
         data-testid="link-transfer-speed"
       />
+      <ConnectionInfo :remote-id="remoteId ?? null" />
     </p>
   </div>
 </template>

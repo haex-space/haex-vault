@@ -23,6 +23,33 @@ export interface DeviceRowView {
   status: string | null
 }
 
+/** One block of the connection info (spec 106): how a device is reached, for what. */
+export interface ConnectionInfoBlock {
+  /** `none`, `local`, `internet` or `relay`. */
+  kind: string
+  /** `link`, `sync`, `files`, `extensions`; `null` for the one block of a device with no connection. */
+  purpose: string | null
+}
+
+/**
+ * Opens the connection info of the one device row that has it, reads its blocks and closes it
+ * again. The info of every place is the same component, so this reads any place that shows one
+ * button; with more than one on the page the first is read.
+ */
+export async function readConnectionInfo(
+  page: FlowInstance,
+): Promise<ConnectionInfoBlock[]> {
+  await page.click('connection-info-button')
+  await page.waitForDisplayed('connection-info')
+  const blocks = await page.exec<ConnectionInfoBlock[]>(
+    `return [...document.querySelectorAll('[data-testid="connection-info-kind"]')].map((el) => ({ kind: el.dataset.kind, purpose: el.dataset.purpose ?? null }))`,
+  )
+  await page.exec(
+    `document.querySelector('[data-testid="connection-info-button"]')?.click()`,
+  )
+  return blocks
+}
+
 /** Opens the category "Föderation" of the settings and waits for the device list. */
 export async function openFederation(page: FlowInstance): Promise<void> {
   if ((await settingsLocation(page)) === null) await openSettings(page)

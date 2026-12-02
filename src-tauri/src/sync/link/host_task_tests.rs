@@ -24,6 +24,7 @@ fn awaiting(shared: &Shared, id: u64, decided: bool) {
         name: "laptop".into(),
         decide: (!decided).then_some(decide),
         progress: None,
+        remote_id: "ab".repeat(32),
         cancel: CancellationToken::new(),
     };
 }
@@ -176,4 +177,14 @@ fn a_vault_below_a_megabyte_is_announced_per_percent_only() {
     let events = announced(500_000, &[0, 1_000, 4_999, 5_000, 499_999, 500_000]);
 
     assert_eq!(events, 4, "0 %, 1 %, 99 % and 100 %");
+}
+
+#[test]
+fn the_status_of_a_waiting_device_names_its_endpoint_for_the_connection_info() {
+    let (shared, _events) = host();
+    awaiting(&shared, 1, false);
+
+    let status = shared.slot().status().expect("a status");
+
+    assert_eq!(status.remote_id, Some("ab".repeat(32)));
 }
