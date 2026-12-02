@@ -415,6 +415,8 @@ export async function startAndroidInstance(
     ports: { driver: driver.port, native: 0 },
     driverPid: driver.pid,
     pid,
+    // Shared-file cache inspection is only supported by the Linux host instance.
+    sharedFileCopies: () => [],
     screenshot: (callLimitMs) => client.screenshot(callLimitMs),
     alive,
     stop,
