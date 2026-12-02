@@ -148,6 +148,7 @@ pub async fn link_join_start(
         }
         None => JoinConfig::production(),
     };
+    crate::sync::connection_commands::forward_changes(join.connections(), &app);
     let emit_app = app.clone();
     let emit = Arc::new(move |state: &LinkJoinState| {
         events::emit(&emit_app, LINK_JOIN_STATE_CHANGED, state.clone());

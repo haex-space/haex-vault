@@ -25,6 +25,7 @@ use crate::extensions::host::ExtensionHost;
 use crate::files::peer::connect::Connections;
 use crate::instances::paths::get_app_local_data;
 use crate::state::AppState;
+use crate::sync::connection_commands;
 use crate::sync::endpoint::{NodeConfig, SyncNode};
 use crate::sync::events::{self, LINK_HOST_STATE_CHANGED, SYNC_DEVICES_CHANGED};
 use crate::sync::keys::{self, DeviceKeys};
@@ -254,6 +255,7 @@ async fn run<R: Runtime>(
     // attached context holds a `VaultDb`, so a context left behind kept the gate's tracker from
     // emptying and every close that aborted this service ended as stuck.
     let channels = ClearChannelsOnDrop(peer_host);
+    connection_commands::forward_changes(node.connections(), &devices_app);
     node.on_devices_changed(Arc::new(move || {
         events::emit(&devices_app, SYNC_DEVICES_CHANGED, ());
     }));

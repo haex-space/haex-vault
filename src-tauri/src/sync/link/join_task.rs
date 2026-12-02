@@ -21,6 +21,7 @@ use tokio_util::sync::CancellationToken;
 use crate::error::HaexError;
 use crate::instances::link_vault::LinkVault;
 use crate::instances::passphrase::Passphrase;
+use crate::sync::connections::ConnectionRegistry;
 use crate::sync::handshake::local_schema;
 use crate::sync::link::code::{CodeError, LinkCode};
 use crate::sync::link::error::LinkError;
@@ -99,9 +100,17 @@ struct Running {
 #[derive(Clone, Default)]
 pub struct LinkJoin {
     slot: Arc<Mutex<Option<Running>>>,
+    /// The connections of the link endpoint this join binds (spec 106): the new installation has
+    /// no vault session yet, so no node of the sync service lists them.
+    connections: Arc<ConnectionRegistry>,
 }
 
 impl LinkJoin {
+    /// The connections of the link endpoint, for `connection_paths`.
+    pub fn connections(&self) -> &Arc<ConnectionRegistry> {
+        &self.connections
+    }
+
     /// The state of the current or last join, `None` if there was none.
     pub fn status(&self) -> Option<LinkJoinState> {
         self.slot().as_ref().map(|r| r.state.clone())
@@ -270,10 +279,12 @@ async fn drive(
     code: &LinkCode,
     config: &JoinConfig,
 ) -> Result<(), LinkFailure> {
-    let endpoint = bind(vault, config).await.map_err(|error| {
-        log::warn!("sync: the link endpoint did not bind: {error}");
-        LinkFailure::ConnectionLost
-    })?;
+    let endpoint = bind(vault, config, &this.connections)
+        .await
+        .map_err(|error| {
+            log::warn!("sync: the link endpoint did not bind: {error}");
+            LinkFailure::ConnectionLost
+        })?;
     let result = exchange(this, emit, cancel, vault, code, config, &endpoint).await;
     endpoint.close().await;
     result
@@ -422,11 +433,16 @@ fn failure_of(error: &LinkError) -> LinkFailure {
     }
 }
 
-async fn bind(vault: &LinkVault, config: &JoinConfig) -> Result<Endpoint, String> {
+async fn bind(
+    vault: &LinkVault,
+    config: &JoinConfig,
+    connections: &Arc<ConnectionRegistry>,
+) -> Result<Endpoint, String> {
     let mut builder = Endpoint::builder(presets::Minimal)
         .secret_key(SecretKey::from_bytes(&vault.keys.endpoint_secret))
         .alpns(vec![LINK_ALPN.to_vec()])
-        .relay_mode(config.relay_mode.clone());
+        .relay_mode(config.relay_mode.clone())
+        .hooks(connections.hooks());
     if let Some(addr) = config.bind_addr {
         builder = builder
             .clear_ip_transports()

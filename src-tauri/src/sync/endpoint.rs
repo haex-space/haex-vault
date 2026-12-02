@@ -28,6 +28,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 
+use crate::sync::connections::{self, ConnectionRegistry};
 use crate::sync::handshake::{self, local_schema, Local, Peer};
 use crate::sync::keys::DeviceKeys;
 use crate::sync::problems::{DuplicateWatch, Problem};
@@ -91,6 +92,9 @@ pub struct SyncNode {
 
 struct Inner {
     endpoint: Endpoint,
+    /// Every connection of this endpoint with its path (spec 106), fed by the hook installed on
+    /// the endpoint's builder.
+    connections: Arc<ConnectionRegistry>,
     lookup: MemoryLookup,
     replica: Arc<Replica>,
     keys: Arc<DeviceKeys>,
@@ -196,12 +200,14 @@ impl SyncNode {
         protocols: Protocols,
     ) -> Result<Self, NodeError> {
         let lookup = MemoryLookup::new();
+        let connections = Arc::new(ConnectionRegistry::default());
         let initial_relays = config.relay_mode.relay_map().urls::<Vec<RelayUrl>>();
         let mut builder = Endpoint::builder(presets::Minimal)
             .secret_key(SecretKey::from_bytes(&keys.endpoint_secret))
             .alpns(vec![SYNC_ALPN.to_vec()])
             .relay_mode(config.relay_mode)
-            .address_lookup(lookup.clone());
+            .address_lookup(lookup.clone())
+            .hooks(connections.hooks());
         if let Some(addr) = config.bind_addr {
             builder = builder
                 .clear_ip_transports()
@@ -216,6 +222,7 @@ impl SyncNode {
         let (bump, changed) = watch::channel(0u64);
         let inner = Arc::new(Inner {
             endpoint: endpoint.clone(),
+            connections,
             lookup,
             replica,
             keys: Arc::new(keys),
@@ -294,6 +301,11 @@ impl SyncNode {
     /// after a local commit. Close signals collapse into one.
     pub fn local_changed(&self) {
         self.inner.bump.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// Every connection of this endpoint, whichever protocol it runs (spec 106).
+    pub fn connections(&self) -> &Arc<ConnectionRegistry> {
+        &self.inner.connections
     }
 
     /// This device's own key, which is on its device list but never a peer.
@@ -511,21 +523,6 @@ fn with_relays(mut addr: EndpointAddr, relays: &[RelayUrl]) -> EndpointAddr {
     addr
 }
 
-/// The paths a connection has open as `relay` or `ip`, the selected one marked `*`, for the log:
-/// which route a session started on, and where it ended.
-fn path_kinds(connection: &Connection) -> String {
-    connection
-        .paths()
-        .iter()
-        .map(|path| {
-            let kind = if path.is_relay() { "relay" } else { "ip" };
-            let selected = if path.is_selected() { "*" } else { "" };
-            format!("{kind}{selected}")
-        })
-        .collect::<Vec<_>>()
-        .join("+")
-}
-
 /// Opens a connection to `addr` on `alpn`, keeping the address for iroh.
 async fn connect_alpn(
     inner: &Inner,
@@ -623,7 +620,7 @@ async fn run_connection(inner: Arc<Inner>, connection: Connection, side: Side) {
     log::info!(
         "sync: session with {} started ({side:?}), paths {}",
         crate::sync::keys::hex(&peer.device_pubkey[..4]),
-        path_kinds(&connection)
+        connections::path_kinds(&connection)
     );
     // The device is online now: its time is now, and the list shows it.
     mark_seen(&inner, peer.device_pubkey).await;
@@ -646,7 +643,7 @@ async fn run_connection(inner: Arc<Inner>, connection: Connection, side: Side) {
     log::info!(
         "sync: session with {} ended, paths {}",
         crate::sync::keys::hex(&peer.device_pubkey[..4]),
-        path_kinds(&connection)
+        connections::path_kinds(&connection)
     );
 
     let was_live = {
