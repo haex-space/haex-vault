@@ -147,6 +147,23 @@ attachments, a link between entries, a pkpass import and barcode capture.
     asked; the agent's search shows the narrowed header and never a code, and a restriction by grant or profile
     applies unchanged), and a second app changes nothing for them.
 
+### Session 2026-12-02 (operator)
+
+- Q: Which files does the file browser offer to add to Wallet, and from where? → A: `.pkpass`, PDF and image files (what the
+  import and the capture dialog already take), from the context menu and the selection bar, for one file or several. A
+  double click or Enter on a `.pkpass` runs the same command, because the file browser has no viewer for it; PDFs and images
+  keep opening in the viewer. Nothing is imported by the command itself: the person confirms in the dialog (FR-035).
+- Q: Files that are not on this device, or in an encrypted folder? → A: A file in a storage or on another device is copied
+  into the cache folder of shared files (25 MB at most, removed when read, FR-035). A file on this device is used where it
+  is: never copied, never deleted. A file in an encrypted folder is not offered (a decrypted copy would need the notice of
+  spec 048 FR-028); a later addition if it is wanted.
+- Q: One button or three for adding in Wallet? → A: One "+" menu in the header of Wallet with "New pass", "Import from file"
+  and "Scan a code". The three buttons of spec 093 US3 become its items (FR-044).
+- Q: What about the keys of a pass file that HaexVault does not keep (colours, `dateStyle` and `timeStyle`, places and
+  beacons)? → A: The import dialog keeps naming them (FR-028), unchanged by this session. The operator wants to extend this
+  spec so that more of it is kept (colours and date styles are the cheap part; places and beacons need local
+  notifications and a location permission, see Not in scope), but not now (Open Questions, 2).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Entries have a type, and nothing existing changes (Priority: P1)
@@ -358,6 +375,36 @@ pass and open it from the launcher.
 
 ---
 
+### User Story 9 - Add a file from the file browser, and one "+" menu (Priority: P2)
+
+In the file browser the user right-clicks a `.pkpass`, a PDF or a picture (or several) and chooses "Add to Wallet": Wallet
+opens with the import dialog or the capture dialog for them. A double click or Enter on a `.pkpass` does the same. In Wallet,
+"New pass", "Import from file" and "Scan a code" are the items of one "+" menu in the header.
+
+**Why this priority**: The file is often already on the disk or in a storage when the user thinks of the wallet; going to
+Wallet and picking it again is a detour. One menu keeps the three ways of adding a pass in one place.
+
+**Independent Test**: In the file browser, add a `.pkpass` from the device, one from a storage, and a selection of a
+`.pkpass` and a PDF; open the "+" menu in Wallet and use each item.
+
+**Acceptance Scenarios**:
+
+1. **Given** a `.pkpass` on this device, **When** the user chooses "Add to Wallet" (or presses Enter on it), **Then** Wallet
+   opens with the import dialog showing that pass, and the file on the disk is untouched afterwards.
+2. **Given** a PDF or a picture, **When** the user chooses "Add to Wallet", **Then** Wallet opens with the capture dialog
+   for it; a double click still opens the viewer.
+3. **Given** a selection of a `.pkpass` and a PDF, **When** the user chooses "Add to Wallet", **Then** the pass goes to the
+   import dialog and the PDF to the capture dialog, each file its own unit.
+4. **Given** a selection with a file of another kind, or a file in an encrypted folder, **When** the user opens the menu,
+   **Then** "Add to Wallet" is not offered.
+5. **Given** a `.pkpass` in a storage, **When** the user adds it, **Then** it is copied into the cache folder of shared
+   files, shown in the dialog and removed once read or dropped; one that is over the limit or cannot be fetched is named in a
+   message and the others of the selection are still added.
+6. **Given** Wallet is open, **When** the user opens "+", **Then** it lists "New pass", "Import from file" and "Scan a code",
+   each doing what its button did; while a pass or the trash is open the "+" leaves the header like the other controls.
+
+---
+
 ### Edge Cases
 
 - A pass with no title, no code and no date is valid, as an entry without a title is (034 FR-001); the list shows the
@@ -438,7 +485,7 @@ pass and open it from the launcher.
   lists passes only, so the filter by type is moot; Wallet keeps the filter by kind, the sort and the search.)_
 - **FR-011**: The "New" action (034 FR-009: today login or folder) MUST offer the pass as a third item. _(Amended by the
   session of 2026-11-12: the password manager's "New" keeps its two items, login and folder; the pass is made with "New"
-  in Wallet.)_
+  in Wallet. Amended by the session of 2026-12-02: in Wallet "New pass" is the first item of the "+" menu, FR-044.)_
 - **FR-012**: The editor of a pass MUST offer its typed fields, its codes (add, change, reorder, remove, copy the value of a
   code as text), the free fields and the attachments, in the style of 034 and with each value a user can copy (034 FR-006).
 
@@ -571,6 +618,23 @@ pass and open it from the launcher.
   follow the style of 034 FR-039 and FR-041; the icon of each type and kind of pass is one of the icons the password manager already uses for entries (a fixed set of
   `lucide:` names; the icon sets of spec 053 serve the file browser only and are not used here).
 
+**Adding from the file browser and one "+" menu** _(session of 2026-12-02)_
+
+- **FR-044**: The header of Wallet MUST hold one "+" menu in place of the buttons "Scan", "Import" and "New" (093 US3), with
+  the items "New pass" (in the folder shown, as before), "Import from file" (the file dialog for `.pkpass`) and "Scan a
+  code" (the capture dialog of FR-034), each doing what its button did. While a pass, the trash or another detail place is
+  open the menu leaves the header with the other controls; in a narrow window it collapses like them.
+- **FR-045**: The file browser MUST offer "Add to Wallet" in the context menu and the selection bar when every selected entry
+  is a file of `.pkpass`, PDF or image kind and none lies in an encrypted folder; a selection of one or several files is
+  accepted (at most 20). The command hands each pkpass to the import dialog and each PDF or image to the capture dialog
+  (FR-031, FR-034), opens Wallet, and imports or saves nothing by itself. A double click or Enter on a single `.pkpass`
+  MUST run the command; PDFs and images keep opening in the viewer. It works on every platform the file browser runs on
+  (FR-036).
+- **FR-046**: A file on this device MUST be used in place, never copied and never removed by the command. A file in a
+  storage or on another device MUST be copied into the cache folder of shared files (FR-035; 25 MB at most per file) and
+  removed when the dialog has read it or the file is dropped. A file that cannot be fetched or is over the limit MUST be
+  named in a message and MUST NOT stop the others of the selection.
+
 ### Key Entities
 
 - **Entry**: the common record of the password manager (034), now with a **type**, `login` or `pass`.
@@ -611,6 +675,9 @@ pass and open it from the launcher.
 - **SC-011**: The main flows (create, show large, link, import a pkpass, sort and filter) run as end-to-end tests against
   the built app on desktop; the Android flows (share target, shortcut, camera) run on the emulator where it can and are
   otherwise manual steps in the quickstart.
+- **SC-012**: As end-to-end tests on desktop, a `.pkpass` from the device, a `.pkpass` from a storage and a PDF reach their
+  dialog from the file browser, a mixed selection reaches both, the file on the device is unchanged and no copy is left in
+  the cache folder after the dialog ends; the "+" menu of Wallet holds the three items and each one works.
 
 ## Assumptions
 
@@ -636,6 +703,12 @@ Each has a default, so the plan can start; the operator can overrule any of them
    builds whose migrations or trigger version differ, and an old build refuses to open a vault that holds a migration it does
    not know. FR-042 therefore asks for a second layer only: an entry of a type this build does not know is never shown as an
    empty login, and every later type ships with a migration so the gate stays the enforcement.
+
+2. **Keeping more of a pass file.** Open, decided for later by the operator on 2026-12-02: extend this spec so that the
+   colours (`foregroundColor`, `backgroundColor`, `labelColor`) and the date styles (`dateStyle`, `timeStyle`) of a pass
+   file are kept and shown, with the data model and migration that needs. Places and beacons (`locations`, `beacons`,
+   `maxDistance`) stay named in the import report until the time- and place-based surfacing (Not in scope) is taken up.
+   Default until then: the report names them (FR-028).
 
 Resolved on 2026-11-11 (see Clarifications): UI name, search over folder names, signature check as an option, sort by date,
 linked passes stay in the list, the type of an entry is fixed.

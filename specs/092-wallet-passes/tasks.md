@@ -251,6 +251,29 @@ Most of this story is delivered by Phase 2; these tasks close the remaining acce
 
 ---
 
+## Phase 12: User Story 9 - Add a file from the file browser, and one "+" menu (Priority: P2)
+
+**Goal**: The file browser offers "Add to Wallet" for `.pkpass`, PDF and image files (one or several); Wallet's three adding buttons become one "+" menu (FR-044 to FR-046, session of 2026-12-02). Needs US6 (import dialog) and US7 (capture dialog), both merged.
+
+**Independent Test**: From the file browser add a `.pkpass` from the device, one from a storage, and a selection of a `.pkpass` and a PDF; use each item of the "+" menu.
+
+### Tests (write first)
+
+- [ ] T089 [P] [US9] Extend `scripts/check-wallet-header.ts`: `walletHeader` holds one `menu` control `add` with the items `new`, `import`, `capture` and no longer the buttons `new`, `import`, `capture`; a detail place removes it; `walletHeaderCommand` maps a click of each item to the commands `new`, `import`, `capture` (FR-044)
+- [ ] T090 [P] [US9] Pure rule in `src/lib/files/walletOffer.ts` with its check (extend `scripts/check-files-clipboard.ts` or a new `check-files-wallet.ts`): a selection is offered only when every entry is a file of `.pkpass`, PDF or image kind, none encrypted, 1 to 20 entries; the kinds split into import and capture lists (reuse `routeShared` of `lib/wallet/sharedRoute.ts`, do not copy it); `entriesMenu` shows `addToWallet` accordingly and Enter on a single `.pkpass` resolves to it (FR-045)
+- [ ] T091 [P] [US9] `src-tauri/src/files/browser_commands/wallet_stage_tests.rs` (a separate file, no inline test module): a device path comes back unchanged and is not copied; a storage file lands in the `shared-files` cache folder; a file over 25 MB, a folder, a missing file and an encrypted entry are refused with a reason per file while the others of the call succeed (FR-046)
+
+### Implementation
+
+- [ ] T092 [US9] Backend command `files_stage_for_wallet(source, paths)` next to `files_open_system` (`src-tauri/src/files/browser_commands/`): resolves each path with `place_of` and `device_path`, fetches storage files with the helper behind `download_to_open` into `shared_files::DIRECTORY`, returns per file `{ path, kind }` or its refusal; register it in `lib.rs`; `pnpm generate:ts-types` and strip trailing blanks from the bindings (see the ts-rs drift note)
+- [ ] T093 [US9] `src/lib/wallet/header.ts` and `useWalletHeader.ts`: replace the buttons `capture`, `import`, `new` by the `add` menu (icon `lucide:plus`, items with `lucide:plus`, `lucide:file-down`, `lucide:scan-line`), keep the commands and their handlers; texts `wallet.add.*` in `de.json` and `en.json` (FR-043)
+- [ ] T094 [US9] File browser: `addToWallet` in `lib/files/menus.ts` (`FilesCommand`, `entriesMenu` input `wallet`), the case in `useFilesManage.run`, the selection bar of `ActionBar.vue`, `activate()` for a single `.pkpass`; a small composable that calls T092, marks the copies with `markShared`, enqueues in `walletImport` and `walletCapture` through `routeShared` and opens Wallet with `wm.app.open` as `useSharedFile` does; texts `files.actions.addToWallet` and the refusal messages in German and English
+- [ ] T095 [US9] E2E: change `scripts/e2e/lib/wallet.ts` and the scenarios `wallet-basic`, `wallet-import`, `wallet-narrow-window`, `wallet-organize` and `android-wallet-share` to open the "+" menu first; new `scripts/e2e/scenarios/wallet-add-from-files.test.ts` for SC-012 (device pkpass, storage pkpass, PDF, mixed selection, no copy left)
+- [ ] T096 [US9] Gates and pull request: `pnpm check:*` that touch the files above, `pnpm typecheck`, `pnpm typecheck:scripts`, `pnpm lint`, `pnpm format:check` (from the worktree), `pnpm lint:rust` both feature sets and the Android clippy target, targeted `cargo test --lib files::browser_commands`; E2E does not run on pull requests, so start it with `gh workflow run ci.yml --ref <branch>` before the merge
+- [ ] T097 [US9] Manual check on the emulator or a phone: "Add to Wallet" from the file browser on Android (the command does not depend on the system's apps, FR-045); note it in the quickstart
+
+---
+
 ## Dependencies and order
 
 ```text
