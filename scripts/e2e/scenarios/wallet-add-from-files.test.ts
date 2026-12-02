@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import type { FlowInstance } from '../lib/flows.ts'
@@ -112,7 +111,7 @@ scenario('wallet-add-from-files', { timeoutMs: 180_000 }, async (ctx) => {
 
     // Nothing was copied or removed on the disk.
     for (const name of ['train.pkpass', 'shop.pkpass', 'scan.png', 'notes.txt'])
-      assert.ok(existsSync(files.path(name)), `${name} is still there`)
+      assert.ok(files.files().includes(name), `${name} is still there`)
   } finally {
     files.remove()
   }
