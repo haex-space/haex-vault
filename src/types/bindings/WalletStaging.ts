@@ -5,5 +5,4 @@ import type { WalletStaged } from "./WalletStaged";
 /**
  * The answer: one file's refusal never stops the others.
  */
-export type WalletStaging = {
-staged: Array<WalletStaged>, refused: Array<WalletRefused>, };
+export type WalletStaging = { staged: Array<WalletStaged>, refused: Array<WalletRefused>, };

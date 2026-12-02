@@ -4,5 +4,4 @@ import type { WalletRefusal } from "./WalletRefusal";
 /**
  * A file that was left out, by its name.
  */
-export type WalletRefused = {
-name: string, reason: WalletRefusal, };
+export type WalletRefused = { name: string, reason: WalletRefusal, };
