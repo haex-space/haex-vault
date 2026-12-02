@@ -441,7 +441,13 @@ pub(super) async fn copy_object(
             tokio::fs::create_dir_all(folder).await?;
         }
         let mut file = tokio::fs::File::create(target).await?;
-        tokio::io::copy(&mut reader, &mut file).await?;
+        let copied = tokio::io::copy(&mut reader, &mut file).await?;
+        if copied != size {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "storage object shorter than its recorded size",
+            ));
+        }
         Ok::<(), std::io::Error>(())
     }
     .await;
