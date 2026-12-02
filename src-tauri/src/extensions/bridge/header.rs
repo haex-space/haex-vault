@@ -178,6 +178,10 @@ pub enum WmHeaderControl {
         #[ts(optional)]
         #[serde(skip_serializing_if = "Option::is_none")]
         active: Option<bool>,
+        /// System apps only: the header pulses the control to point at the next step.
+        #[ts(optional)]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pulse: Option<bool>,
     },
     /// Events: `select` (the option's id).
     Choice {

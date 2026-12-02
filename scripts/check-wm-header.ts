@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 import {
   hasActiveMenu,
+  hasPulsingMenu,
   layoutHeader,
   minWidthOf,
   withSearchAtStart,
@@ -654,13 +655,18 @@ test('an event for a tab without a handler or a closed tab is dropped quietly', 
 // control that moved into the panel is an active menu.
 // ---------------------------------------------------------------------------
 
-const menu = (id: string, active?: boolean): WmHeaderControl => ({
+const menu = (
+  id: string,
+  active?: boolean,
+  pulse?: boolean,
+): WmHeaderControl => ({
   type: 'menu',
   id,
   label: id,
   icon: 'lucide:tag',
   items: [],
   ...(active === undefined ? {} : { active }),
+  ...(pulse === undefined ? {} : { pulse }),
 })
 const button = (id: string): WmHeaderControl => ({
   type: 'button',
@@ -674,6 +680,13 @@ test('the overflow dot shows iff an active menu is among the given controls', ()
   assert.equal(hasActiveMenu([button('a'), menu('m')]), false)
   assert.equal(hasActiveMenu([menu('m', false)]), false)
   assert.equal(hasActiveMenu([button('a'), menu('m', true)]), true)
+})
+
+test('the overflow pulses iff a pulsing menu is among the given controls', () => {
+  assert.equal(hasPulsingMenu([]), false)
+  assert.equal(hasPulsingMenu([button('a'), menu('m')]), false)
+  assert.equal(hasPulsingMenu([menu('m', undefined, false)]), false)
+  assert.equal(hasPulsingMenu([button('a'), menu('m', undefined, true)]), true)
 })
 
 test('a button with `active` is a problem for the console, a menu with it is not', () => {
