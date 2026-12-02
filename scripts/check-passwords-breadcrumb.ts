@@ -3,11 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  breadcrumb,
-  collapseCrumbs,
-  type Crumb,
-} from '../src/lib/passwords/breadcrumb.ts'
+import { breadcrumb, type Crumb } from '../src/lib/passwords/breadcrumb.ts'
 
 const GROUPS = [
   { id: 'work', name: 'Arbeit', parentId: null, sortOrder: 0 },
@@ -87,31 +83,4 @@ test('an entry in the trash or in a folder below it shows the trash', () => {
     assert.deepEqual(labels(crumbs), ['view:trash'])
     assert.equal(crumbs[0]!.target, false)
   }
-})
-
-test('a long path keeps the first and the last parts and puts the middle into the overflow', () => {
-  const crumbs = breadcrumb(GROUPS, { kind: 'folder', id: 'db' })
-  const short = collapseCrumbs(crumbs, 3)
-  assert.deepEqual(labels(short.visible), ['root', 'DB'])
-  assert.deepEqual(labels(short.hidden), ['Arbeit', 'Server'])
-  // With the overflow the row shows at most three parts: root, "…", the last one.
-  assert.ok(short.visible.length + 1 <= 3)
-  const roomy = collapseCrumbs(crumbs, 4)
-  assert.deepEqual(labels(roomy.visible), labels(crumbs))
-  assert.deepEqual(roomy.hidden, [])
-})
-
-test('a path that fits is not collapsed', () => {
-  const crumbs = breadcrumb(GROUPS, { kind: 'folder', id: 'work' })
-  const result = collapseCrumbs(crumbs, 3)
-  assert.deepEqual(labels(result.visible), ['root', 'Arbeit'])
-  assert.deepEqual(result.hidden, [])
-})
-
-test('with room for four, two parts stay at the end', () => {
-  const deep = [...GROUPS, { id: 'x', name: 'X', parentId: 'db', sortOrder: 0 }]
-  const crumbs = breadcrumb(deep, { kind: 'folder', id: 'x' })
-  const result = collapseCrumbs(crumbs, 4)
-  assert.deepEqual(labels(result.visible), ['root', 'DB', 'X'])
-  assert.deepEqual(labels(result.hidden), ['Arbeit', 'Server'])
 })

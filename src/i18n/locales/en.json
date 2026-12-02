@@ -3185,8 +3185,7 @@
     },
     "breadcrumb": {
       "label": "Path",
-      "search": "Search results",
-      "more": "More folders"
+      "search": "Search results"
     },
     "list": {
       "folders": "Folders",
