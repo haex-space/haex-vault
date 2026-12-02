@@ -700,3 +700,36 @@ frames included, from the start of the document, and presses the button that rej
 | N2b | Stage A: elements of frames, routed by number (US7, R20)                                                                                                              |
 | N3  | Stage B: view, marks, regions (US8, R21)                                                                                                                              |
 | N4  | Stage B: click by position, drag, model gating, spikes S3, S4 (US8, R22)                                                                                              |
+
+## R25 Filters on pages no session holds (revision 2026-12-03; FR-045)
+
+**Decision**: The browser gets a filter session of its own for every page target
+(`filter_watch.rs`), next to the sessions of the agent tabs: when the browser starts for the pages
+it has, and for each new page target before that page goes on (the target waits for
+`Runtime.runIfWaitingForDebugger`, see R9, until its requests are held). The session lives as long
+as the page does. It holds every request like an agent tab (`cdp/fetch.rs`) and runs the same filter
+engine over it through the same code (`tab_watch::watch`, without marker, consent script or
+rights check). While a session of an agent holds the page (`BrowserSessions::owns_target`), the
+watch lets each request go on at once, and the tab's own filter decides, so a block still fails
+the agent's tool with `blocked_by_filter` and is counted for the session; once no session holds the
+page, the watch's own filter decides alone.
+
+**Why**: The tab's filter lived and died with the tab's session: a tab the user opened never had
+one, and `Session::end` detaches from each tab, so the tab stayed open and unfiltered (FR-016).
+The ownership is checked per request, not at set-up, so there is no moment in which a page loses
+both filters when a session ends, and no hand-over to get wrong.
+
+**Checked 2026-12-03** (Chrome 158, headless, a probe over `--remote-debugging-pipe`): two
+sessions that both enable `Fetch` on one target each get every `Fetch.requestPaused`, one after
+the other, and the page loads once each continues it. The agent tab's session and the filter
+session can therefore sit on one page.
+
+**Rejected**: A filter extension in the agent browser (Chromium of this project starts with
+`--disable-extensions`; an extension would also see nothing of the agent's rules and counts); the
+filter only in the agent tabs plus a note in "KI → Browser" (the user's complaint is exactly that
+the browser they steer by hand shows advertisements); one session per page for both jobs (the tab
+would have to hand its session over on release, and a tab a page opens is adopted on the session
+the browser attached, which the tab detaches).
+
+**Cost**: Each request of a page an agent holds is held twice, once by the watch and once by the
+tab; the watch only continues it. Cosmetic filters stay out (R16).

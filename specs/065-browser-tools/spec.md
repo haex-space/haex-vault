@@ -180,6 +180,15 @@ und kann jederzeit eingreifen oder stoppen. Inhalte von Webseiten sind nicht ver
   V or anything else, because those reach the clipboard of the user or the browser itself
   (operator 2026-11-12, FR-049).
 
+### Session 2026-12-03 (revision: filters stay on)
+
+- Q: The tracker filters worked only while an agent's session held a tab; a tab the user opened
+  in the agent browser, or a tab left open when a session ended, showed every advertisement. When
+  must the filters work? → A: For every page of the agent browser, for as long as the browser runs,
+  whoever holds the page. A session's tabs are filtered as before (the block still ends the
+  agent's tool); a page no session holds is filtered by the browser itself. Switching blocking off
+  switches it off for both (operator, FR-045, R16).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Ein Agent erledigt eine Recherche im Agenten-Browser (Priority: P1)
@@ -662,7 +671,8 @@ asking the user to take over.
 - **FR-015**: HaexVault MUSS in seiner Oberfläche je laufender Browser-Sitzung Agent, Tab, Website und
   die letzte Handlung zeigen und dort „Eingreifen“ und „Stoppen“ anbieten.
 - **FR-016**: „Stoppen“ MUSS den laufenden Aufruf innerhalb einer Sekunde beenden, die
-  Browser-Sitzung beenden und die Tabs für den Nutzer offen lassen.
+  Browser-Sitzung beenden und die Tabs für den Nutzer offen lassen; die Filter aus FR-045 gelten
+  dort weiter.
 - **FR-017**: „Eingreifen“ MUSS den Agenten pausieren, bis der Nutzer „Zurückgeben“ wählt; eine
   Eingabe des Nutzers in einem gesteuerten Tab MUSS den Agenten ebenfalls pausieren.
 - **FR-018**: Ein Agent MUSS den Nutzer um Eingreifen bitten können; HaexVault zeigt die Bitte mit dem
@@ -785,7 +795,9 @@ asking the user to take over.
   for a first download, then goes on without blocking and says so in "KI → Browser", as it does
   for a list that fails. Blocking is on by default and can be switched off as a whole. A blocked
   request fails in the page like an ad blocker's; the log counts them per session (website,
-  count), never their content.
+  count), never their content. The filters apply to every page of the agent browser for as long
+  as it runs: also to a tab the user opens in it, to the tab it starts with, and to a tab left
+  open when a session ends or the user takes over (FR-016, FR-017).
 - **FR-046**: "KI → Browser" MUST show the profile: the websites with cookies, and per cookie its
   name, website, path, expiry and the flags Secure, HttpOnly and SameSite, with the value shown on
   a click. The user MUST be able to delete a cookie or all cookies of a website and to change a

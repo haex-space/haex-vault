@@ -346,6 +346,20 @@ impl BrowserSessions {
         })
     }
 
+    /// Whether a live session holds the page target `target`; the tracker filters of the pages no
+    /// session holds are the browser's own ([`super::filter_watch`]).
+    pub fn owns_target(&self, target: &str) -> bool {
+        self.shared
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .any(|entry| match entry {
+                Entry::Live(session) => session.tab_of_target(target).is_some(),
+                Entry::Stopped => false,
+            })
+    }
+
     /// The running sessions, for the sessions bar.
     pub fn list(&self) -> Vec<BrowserSessionView> {
         let mut views: Vec<BrowserSessionView> = self

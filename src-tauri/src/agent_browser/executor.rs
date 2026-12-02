@@ -24,6 +24,7 @@ use super::calls::{
 };
 use super::cdp::Connection;
 use super::error::BrowserError;
+use super::filter_watch::FilterWatch;
 use super::frames::FrameAccess;
 use super::prompts::{BrowserPrompts, ClosedNotice};
 use super::read;
@@ -74,6 +75,19 @@ impl BrowserTools {
         sessions: BrowserSessions,
     ) -> Self {
         browser.set_claim(sessions.claim());
+        browser.set_filter_watch(FilterWatch {
+            filter: {
+                let env = Arc::clone(&env);
+                Arc::new(move || {
+                    let env = Arc::clone(&env);
+                    Box::pin(async move { env.filter().await })
+                })
+            },
+            owned: {
+                let sessions = sessions.clone();
+                Arc::new(move |target| sessions.owns_target(target))
+            },
+        });
         Self {
             env,
             browser,
