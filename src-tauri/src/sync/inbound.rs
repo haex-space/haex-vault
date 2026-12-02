@@ -283,8 +283,10 @@ impl Inbox {
                         origin,
                         hlc,
                         group,
-                        bytes,
-                        wire_bytes,
+                        receive_park::GroupBytes {
+                            stored: bytes,
+                            wire: wire_bytes,
+                        },
                     )?;
                 }
             }
