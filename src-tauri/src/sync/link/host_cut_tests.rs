@@ -1,5 +1,5 @@
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
@@ -66,12 +66,25 @@ async fn joiner_that_vanishes(
         expect_value::<_, LinkMessage>(&mut join_recv, HANDSHAKE_FRAME_LIMIT)
             .await
             .expect("host proof");
+        // The main device waits for what the new device stored after every page (spec 106
+        // FR-019), so a joiner that only reads would leave it waiting: it says what it "stored".
+        let mut stored = 0;
         let link_id = loop {
             match expect_value::<_, LinkMessage>(&mut join_recv, FRAME_LIMIT)
                 .await
                 .expect("frame")
             {
                 LinkMessage::Transfer { link_id, .. } => break link_id,
+                LinkMessage::Page(page) => {
+                    stored += page.size();
+                    write_value(
+                        &mut join_send,
+                        &LinkMessage::Applied { done: stored },
+                        FRAME_LIMIT,
+                    )
+                    .await
+                    .expect("applied");
+                }
                 _ => continue,
             }
         };
@@ -202,12 +215,20 @@ async fn the_joiner_drops_its_record_once_the_host_list_names_it() {
     assert!(pending_of(&joiner.device).is_empty());
 }
 
-/// A writer that stops working once the joiner has begun to receive the snapshot, so that
-/// everything after the last page, the `Done`, never leaves the joiner.
+/// The value of [`CutAfterTransfer`]'s counter before it is armed.
+const NOT_ARMED: usize = usize::MAX;
+
+/// A writer that stops working once the joiner has stored the last page, so that everything after
+/// it, the `Done`, never leaves the joiner. The main device waits for what the joiner stored after
+/// every page (spec 106 FR-019), so the last acknowledgement must still get through: `cut` counts
+/// the writes that are still let through, [`NOT_ARMED`] before the last page.
 struct CutAfterTransfer<W> {
     inner: W,
-    cut: Arc<AtomicBool>,
+    cut: Arc<AtomicUsize>,
 }
+
+/// A frame is its length and then its bytes: two writes.
+const WRITES_OF_ONE_FRAME: usize = 2;
 
 impl<W: AsyncWrite + Unpin> AsyncWrite for CutAfterTransfer<W> {
     fn poll_write(
@@ -215,8 +236,10 @@ impl<W: AsyncWrite + Unpin> AsyncWrite for CutAfterTransfer<W> {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<std::io::Result<usize>> {
-        if self.cut.load(Ordering::SeqCst) {
-            return Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into()));
+        match self.cut.load(Ordering::SeqCst) {
+            NOT_ARMED => {}
+            0 => return Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into())),
+            left => self.cut.store(left - 1, Ordering::SeqCst),
         }
         Pin::new(&mut self.inner).poll_write(cx, buf)
     }
@@ -239,7 +262,7 @@ async fn link_whose_done_is_lost(
     let (host_side, join_side) = duplex(1 << 22);
     let (host_recv, host_send) = split(host_side);
     let (join_recv, join_send) = split(join_side);
-    let cut = Arc::new(AtomicBool::new(false));
+    let cut = Arc::new(AtomicUsize::new(NOT_ARMED));
     let host = Host {
         replica: &main.device.replica,
         keys: &main.keys,
@@ -284,7 +307,17 @@ async fn link_whose_done_is_lost(
             &mut recv,
             main.keys.endpoint_id,
             &joining,
-            |_| cut.store(true, Ordering::SeqCst),
+            |stage| {
+                // After the last page's acknowledgement nothing more leaves; with no page at all,
+                // nothing leaves from the plan on.
+                if let join::Stage::Transferring { progress } = stage {
+                    if progress.total == 0 {
+                        cut.store(0, Ordering::SeqCst);
+                    } else if progress.done == progress.total {
+                        cut.store(WRITES_OF_ONE_FRAME, Ordering::SeqCst);
+                    }
+                }
+            },
         )
         .await
     };
