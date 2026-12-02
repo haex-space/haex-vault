@@ -229,6 +229,13 @@ Protokoll (eine größere lokale Transaktion hielte den Abgleich ihres Ursprungs
 `paginate_changes` liefert eine zu große Gruppe nach seiner „≥1-Regel“ ohnehin als eigene Seite,
 geprüft).
 
+> _Amended by [spec 105](../105-relay-list-resilience/research.md): the relay mode is no longer fixed at
+> bind time. A follower applies the lists to the running endpoint (`apply_relays`), also when they arrive
+> by sync. A dial merges the relay URLs of the whole shared list into the address it is given (measured
+> with iroh 1.3.0: a peer is found only if its home relay is among the dialer's URLs, so overlap of the
+> lists alone is not enough). A removed relay stays in the plan for the grace period. Handshake,
+> frames and ALPNs are unchanged._
+
 ## R7 Präsenz über Nostr (FR-007, FR-008, FR-010)
 
 **Entscheidung**:
@@ -272,6 +279,14 @@ Ankunftszeit, und flüchtige Ereignisse speichert es nicht. Mit Verschiebung wü
 `created_at_lower_limit`) wiesen sie ab. Der tägliche Postfach-Schlüssel
 verhindert, dass ein Nostr-Relay dieselbe Vault über Tage verknüpft (D9 erlaubt Metadaten, verlangt es
 aber nicht).
+
+> _Amended by [spec 105](../105-relay-list-resilience/research.md): presence stays the channel for the
+> current iroh address and is not reduced. The Nostr-Relays it uses are the effective list plus the
+> relays in the grace record, and the presence loop follows the list at runtime. Each device writes
+> what it applied (`sync.servers.applied.<device key>`, a hash of its lists) into the vault preferences,
+> so the others know when the grace period can end early. The "built-in servers always listed, can be
+> switched off" rule above is unchanged; a switched-off built-in server also shows as phased out until
+> the period ends. No change to the presence message._
 
 **Verworfen**: Art 1059 mit NIP-40-Ablauf (gespeichert, Ablauf vor 2 Tagen unzuverlässig),
 Präsenz an jedes Gerät einzeln (mehr Ereignisse, Geräteanzahl sichtbar), mDNS im lokalen Netz
