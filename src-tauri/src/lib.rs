@@ -993,6 +993,8 @@ pub fn run() {
             sync::commands::sync_servers_defaults,
             sync::commands::sync_servers_get,
             sync::commands::sync_servers_set,
+            sync::commands::sync_servers_grace_get,
+            sync::commands::sync_servers_end_grace,
             get_pref,
             set_pref,
             clear_pref,

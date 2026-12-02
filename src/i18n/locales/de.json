@@ -1133,7 +1133,11 @@
         "irohNone": "Alle abgeschaltet: Deine Geräte verbinden sich nur direkt, nicht über das Internet hinter Routern.",
         "use": "{url} verwenden",
         "add": "Hinzufügen",
-        "remove": "{url} löschen"
+        "remove": "{url} löschen",
+        "phasingOut": "Läuft aus",
+        "phasingOutUntil": "Bleibt bis {date} in Benutzung, damit Geräte mit der alten Liste dieses Gerät noch finden.",
+        "endNow": "Jetzt beenden",
+        "endNowLabel": "{url} jetzt nicht mehr benutzen"
       },
       "deviceAccess": {
         "title": "Geräte-Dateizugriff",
@@ -2562,7 +2566,8 @@
       },
       "sync": {
         "servers": {
-          "set": "Verbindungsserver setzen"
+          "set": "Verbindungsserver setzen",
+          "endGrace": "Übergangszeit eines Servers beenden"
         }
       },
       "servers": {

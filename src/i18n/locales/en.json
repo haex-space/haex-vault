@@ -1133,7 +1133,11 @@
         "irohNone": "All switched off: your devices only connect directly, not over the internet behind routers.",
         "use": "Use {url}",
         "add": "Add",
-        "remove": "Delete {url}"
+        "remove": "Delete {url}",
+        "phasingOut": "Being phased out",
+        "phasingOutUntil": "Stays in use until {date} so devices with the old list can still find this device.",
+        "endNow": "End now",
+        "endNowLabel": "Stop using {url} now"
       },
       "deviceAccess": {
         "title": "File access from devices",
@@ -2562,7 +2566,8 @@
       },
       "sync": {
         "servers": {
-          "set": "Set the connection servers"
+          "set": "Set the connection servers",
+          "endGrace": "End a server's grace period"
         }
       },
       "servers": {
