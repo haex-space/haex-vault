@@ -25,7 +25,10 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // Scripts import pure modules from `src/` (e.g. `linkProgress.ts`), and those use the
+    // app's `@bindings` alias for the generated Rust types.
+    "paths": { "@bindings/*": ["./src/types/bindings/*.ts"] }
   },
   "include": ["scripts/**/*.ts"]
 }
