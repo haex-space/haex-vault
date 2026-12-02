@@ -193,6 +193,9 @@ impl Checker {
             "menu" => {
                 self.menu_items(object, own)?;
                 flag(object, "active", own)?;
+                if object.contains_key("pulse") {
+                    return Err(refuse(own, "pulse is for HaexVault's own apps"));
+                }
             }
             "choice" => self.options(object, own)?,
             "breadcrumb" => {

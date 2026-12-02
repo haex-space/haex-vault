@@ -13,7 +13,7 @@
  * under the header and closes the sidebar (`Window.vue`). Opening moves the focus into the sidebar,
  * closing gives it back to the toggle.
  */
-import { hasActiveMenu } from '~/lib/wm/headerLayout'
+import { hasActiveMenu, hasPulsingMenu } from '~/lib/wm/headerLayout'
 import { WM_OVERFLOW_OPEN, WM_SIDEBAR_HOST } from '~/lib/wm/overlay'
 import type { HeaderSearchField } from '~/composables/useHeaderSearches'
 import type { WmHeaderControl } from '~/types/bindings/WmHeaderControl'
@@ -35,6 +35,8 @@ const host = inject(WM_SIDEBAR_HOST, null)
 const open = inject(WM_OVERFLOW_OPEN, ref(false))
 /** A control in the sidebar is an active menu: the toggle carries its dot (FR-008). */
 const active = computed(() => hasActiveMenu(props.controls))
+/** A control in the sidebar pulses: so does the toggle, until the sidebar is open. */
+const pulsing = computed(() => hasPulsingMenu(props.controls) && !open.value)
 const anchor = useTemplateRef<HTMLElement>('anchor')
 const panel = useTemplateRef<{ $el: HTMLElement }>('panel')
 
@@ -117,6 +119,12 @@ function onKeydown(event: KeyboardEvent) {
         :aria-hidden="true"
       />
       <WmHeaderDot v-if="active" corner />
+      <span
+        v-if="pulsing"
+        class="pointer-events-none absolute inset-0 animate-ping rounded-md bg-primary/30 motion-reduce:animate-none motion-reduce:ring-2 motion-reduce:ring-primary/50"
+        aria-hidden="true"
+        data-testid="wm-header-pulse"
+      />
     </UiButton>
   </span>
   <Teleport :to="host" :disabled="!host">

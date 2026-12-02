@@ -115,6 +115,10 @@ checked?: boolean, } | { "type": "separator" }>, text?: string,
  */
 active?: boolean,
 /**
+ * System apps only: the header pulses the control to point at the next step.
+ */
+pulse?: boolean,
+/**
  * Unique in the description; comes back in the events.
  */
 id: string,

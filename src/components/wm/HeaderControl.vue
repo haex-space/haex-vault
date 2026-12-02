@@ -327,6 +327,12 @@ function onSearchKey(event: KeyboardEvent) {
           />
           <span v-if="text">{{ text }}</span>
           <WmHeaderDot v-if="control.active" corner />
+          <span
+            v-if="control.pulse"
+            class="pointer-events-none absolute inset-0 animate-ping rounded-md bg-primary/30 motion-reduce:animate-none motion-reduce:ring-2 motion-reduce:ring-primary/50"
+            aria-hidden="true"
+            data-testid="wm-header-pulse"
+          />
         </UiButton>
       </ShadcnDropdownMenuTrigger>
       <ShadcnDropdownMenuContent

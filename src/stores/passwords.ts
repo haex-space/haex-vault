@@ -4,6 +4,7 @@ import type { GroupRow } from '@bindings/GroupRow'
 import type { ItemHeader } from '@bindings/ItemHeader'
 import type { TagRow } from '@bindings/TagRow'
 import { inScope, loginTagsOf } from '~/lib/passwords/scope'
+import { isInTrash, trashGroupIds } from '~/lib/passwords/tree'
 import { loginGroupsOf, walletFoldersOf } from '~/lib/wallet/folders'
 import {
   keepUnchanged,
@@ -60,6 +61,17 @@ export const usePasswordsStore = defineStore('passwords', () => {
   /** The folders of the password manager: Wallet's root and folders are not among them. */
   const loginGroups = computed(() => loginGroupsOf(groups.value))
 
+  /** The password manager holds nothing yet: no entry and no folder outside the trash. False until
+   * the overview has loaded once, so the first paint never claims an empty vault. */
+  const isEmpty = computed(() => {
+    if (!hasLoadedOnce.value) return false
+    const trash = trashGroupIds(groups.value)
+    return (
+      !loginGroups.value.some((group) => !trash.has(group.id)) &&
+      !loginHeaders.value.some((header) => !isInTrash(header.groupId, trash))
+    )
+  })
+
   /** Wallet's live folders, the ones at its top without a parent, for the tree. */
   const walletFolders = computed(() => walletFoldersOf(groups.value))
 
@@ -113,6 +125,7 @@ export const usePasswordsStore = defineStore('passwords', () => {
     headersById,
     isLoading,
     hasLoadedOnce,
+    isEmpty,
     lastError,
     reloadAsync,
     quietReloadAsync,
