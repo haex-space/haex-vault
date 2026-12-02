@@ -121,7 +121,7 @@ function onKeydown(event: KeyboardEvent) {
       <WmHeaderDot v-if="active" corner />
       <span
         v-if="pulsing"
-        class="pointer-events-none absolute inset-0 animate-ping rounded-md bg-primary/30 motion-reduce:animate-none motion-reduce:ring-2 motion-reduce:ring-primary/50"
+        class="pointer-events-none absolute inset-0 animate-pulse rounded-md bg-primary/15 ring-1 ring-primary/40 motion-reduce:animate-none"
         aria-hidden="true"
         data-testid="wm-header-pulse"
       />
