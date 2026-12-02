@@ -983,6 +983,7 @@ pub fn run() {
             link_camera::commands::link_camera_start,
             link_camera::commands::link_camera_stop,
             sync::commands::link_join_status,
+            sync::connection_commands::connection_paths,
             sync::commands::link_join_cancel,
             sync::commands::device_remove,
             sync::commands::admission_decide,
