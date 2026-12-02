@@ -29,6 +29,13 @@ const notice = computed(() => {
   return place === 'awaiting_admission' || place === 'removed' ? place : null
 })
 
+/** The servers are on this page, below the devices: the hint's link takes the person there. */
+function showServers(): void {
+  document
+    .getElementById('settings-sync-servers')
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 watch(
   () => store.error,
   (error) => {
@@ -89,6 +96,28 @@ onBeforeUnmount(() => {
       {{ t('settings.federation.mainOnly') }}
     </p>
 
+    <div
+      v-if="!store.loading && !store.error && store.peersLost"
+      class="flex flex-col gap-2 rounded-xl bg-muted px-4 py-3 text-sm"
+      role="status"
+      data-testid="devices-peers-lost-hint"
+    >
+      <p class="font-medium">{{ t('settings.devices.peersLost.title') }}</p>
+      <p class="text-muted-foreground">
+        {{ t('settings.devices.peersLost.body') }}
+      </p>
+      <UiButton
+        class="self-start"
+        size="sm"
+        variant="outline"
+        type="button"
+        data-testid="devices-peers-lost-action"
+        @click="showServers"
+      >
+        {{ t('settings.devices.peersLost.action') }}
+      </UiButton>
+    </div>
+
     <SettingsGroup
       v-if="!store.loading && !store.error"
       :label="t('settings.federation.devicesLabel')"
@@ -103,7 +132,9 @@ onBeforeUnmount(() => {
       />
     </SettingsGroup>
 
-    <SettingsSyncServersGroup />
+    <div id="settings-sync-servers">
+      <SettingsSyncServersGroup />
+    </div>
 
     <SettingsFileDeviceAccessSetting />
   </section>

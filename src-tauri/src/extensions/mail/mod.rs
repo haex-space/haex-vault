@@ -73,9 +73,18 @@ impl From<MailError> for BridgeError {
             MailError::TooLarge | MailError::Timeout => ExtensionErrorCode::LimitExceeded,
             _ => ExtensionErrorCode::Web,
         };
-        BridgeError::new(code, error.to_string())
+        let bridge = BridgeError::new(code, error.to_string());
+        match error {
+            // 2005 also covers a lost connection and a failed TLS handshake; a refused login is
+            // the one an extension must tell apart, to ask the user for a new password.
+            MailError::Auth => bridge.with_details(json!({ "kind": AUTH_REFUSED })),
+            _ => bridge,
+        }
     }
 }
+
+/// `details.kind` of the 2005 for a login the server refused (IMAP or SMTP).
+pub const AUTH_REFUSED: &str = "authRefused";
 
 /// Whether `host` names this device: only there may a connection go unencrypted (a local bridge
 /// or a test server); everything else needs TLS or STARTTLS.
