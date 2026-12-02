@@ -21,7 +21,6 @@ const { entries, error, readAsync } = useConnectionPaths(
   computed(() => props.remoteId),
 )
 const blocks = computed(() => connectionBlocks(entries.value))
-const showPurpose = computed(() => blocks.value.length > 1)
 
 // Errors are toasts, never inline text; one fixed id so a repeated failure shows once.
 watch(error, (failure) => {
@@ -52,10 +51,7 @@ watch(error, (failure) => {
         :data-kind="block.kind"
         :data-purpose="block.purpose ?? undefined"
       >
-        <p
-          v-if="showPurpose && block.purpose"
-          class="text-xs text-muted-foreground"
-        >
+        <p v-if="block.purpose" class="text-xs text-muted-foreground">
           {{ t(`connection.info.purpose.${block.purpose}`) }}
         </p>
         <p class="font-medium">

@@ -48,7 +48,13 @@ export function useConnectionPaths(remoteId: Ref<string | null>) {
     else unlisten = stop
     await readAsync()
   })
-  watch(remoteId, () => void readAsync())
+  watch(remoteId, (wanted, previous) => {
+    if (wanted !== previous) {
+      entries.value = []
+      error.value = null
+    }
+    void readAsync()
+  })
   onBeforeUnmount(() => {
     stopped = true
     unlisten?.()
