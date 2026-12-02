@@ -5,6 +5,8 @@
 pub mod admission;
 pub mod change;
 pub mod commands;
+pub mod connection_commands;
+pub mod connections;
 pub mod content_keys;
 pub mod device_list;
 pub mod device_view;
