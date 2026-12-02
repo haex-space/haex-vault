@@ -143,7 +143,6 @@ where
                 let waited = waiting.elapsed();
                 timings.first_page(started.elapsed());
                 let size = page.size();
-                progress.done += size;
                 let replica = Arc::clone(join.replica);
                 let applying = Instant::now();
                 let (back, received) = tokio::task::spawn_blocking(move || {
@@ -154,6 +153,7 @@ where
                 inbox = back;
                 timings.page(size, waited, applying.elapsed());
                 received?;
+                progress.done = inbox.stored_bytes();
                 on_stage(Stage::Transferring { progress });
                 // After every page, however fast they come: a few bytes against a page of
                 // megabytes, and the main device then shows what is stored here (FR-019).
