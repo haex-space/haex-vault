@@ -1141,6 +1141,13 @@
         "failed": "The setting could not be changed"
       }
     },
+    "devices": {
+      "peersLost": {
+        "title": "Your devices cannot find each other",
+        "body": "No other device of this vault has been reachable for over 10 minutes. The devices may use different Nostr-Relays or iroh-Relays.",
+        "action": "Open the server settings and add servers by hand"
+      }
+    },
     "link": {
       "startTitle": "Link a new device",
       "startDescription": "Shows a code that you enter on the new device.",
