@@ -286,7 +286,11 @@ async fn both_sides_measure_the_same_pages_for_the_diagnostic_log() {
     .await;
     outcome.host.expect("linked");
 
-    let total = outcome.host_progress.last().expect("the host reports").total;
+    let total = outcome
+        .host_progress
+        .last()
+        .expect("the host reports")
+        .total;
     assert!(outcome.host_timings.pages > 0, "at least one page");
     assert_eq!(outcome.host_timings.pages, outcome.join_timings.pages);
     assert_eq!(outcome.host_timings.bytes, total);

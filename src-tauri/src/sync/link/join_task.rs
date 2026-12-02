@@ -393,7 +393,15 @@ async fn exchange(
             .await
             .map_err(|_| LinkError::TimedOut)?
             .map_err(|_| LinkError::TimedOut)?;
-        join::run(&mut send, &mut recv, remote, &joining, on_stage, &mut timings).await
+        join::run(
+            &mut send,
+            &mut recv,
+            remote,
+            &joining,
+            on_stage,
+            &mut timings,
+        )
+        .await
     };
     let result = tokio::select! {
         biased;

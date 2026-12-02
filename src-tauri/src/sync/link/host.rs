@@ -71,6 +71,9 @@ pub struct Host<'a> {
 /// proof checked out; `decision` resolves when the user answered; `on_progress` learns how far the
 /// snapshot has gone over once the user said yes. `timings` collects what the page exchange cost
 /// (spec 106, FR-009); the caller writes it to the log when the link ends.
+// Each argument is a separate thing the caller supplies: the stream's two halves, who is on the
+// other end, the host's data, three observers and the measurement.
+#[allow(clippy::too_many_arguments)]
 pub async fn run<W, R, F>(
     send: &mut W,
     recv: &mut R,
