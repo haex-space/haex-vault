@@ -15,11 +15,14 @@ export function useConnectionPaths(remoteId: Ref<string | null>) {
   const error = ref<unknown>(null)
   let unlisten: UnlistenFn | null = null
   let stopped = false
+  let latestRead = 0
 
   async function readAsync(): Promise<void> {
+    const read = ++latestRead
     const wanted = remoteId.value
     if (wanted === null) {
       entries.value = []
+      error.value = null
       return
     }
     try {
@@ -27,10 +30,12 @@ export function useConnectionPaths(remoteId: Ref<string | null>) {
         remoteId: wanted,
       })
       // An answer for a device the prop has left meanwhile is not this one's.
-      if (remoteId.value === wanted) entries.value = found
-      error.value = null
+      if (read === latestRead && remoteId.value === wanted) {
+        entries.value = found
+        error.value = null
+      }
     } catch (cause) {
-      error.value = cause
+      if (read === latestRead && remoteId.value === wanted) error.value = cause
     }
   }
 
