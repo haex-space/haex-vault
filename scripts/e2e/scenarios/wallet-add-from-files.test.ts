@@ -51,6 +51,11 @@ const closeMenu = async (instance: FlowInstance) => {
   await instance.click('files-entries')
 }
 
+const returnToFiles = async (instance: FlowInstance) => {
+  await instance.click('dock-item-system.files')
+  await instance.waitForDisplayed('files-entries')
+}
+
 // Spec 092, US9 (FR-045, FR-046): in the file browser a pass file opens in Wallet's import dialog
 // on a double click and through "Add to Wallet"; a text file is not offered; a pass file and a
 // picture selected together go to the import dialog and the capture dialog; the files on the disk
@@ -92,6 +97,7 @@ scenario(
         'the import dialog to close after the double-click flow',
         async () => !(await present(instance, 'wallet-import-form')),
       )
+      await returnToFiles(instance)
       ctx.step('double click: import dialog')
 
       // A text file is not offered; a pass file is.
@@ -113,6 +119,7 @@ scenario(
         'the import dialog to close after the context-menu flow',
         async () => !(await present(instance, 'wallet-import-form')),
       )
+      await returnToFiles(instance)
       ctx.step('menu: import dialog, text not offered')
 
       await contextMenu(instance, 'files-entry-scan.pdf')
