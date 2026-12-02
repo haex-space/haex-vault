@@ -115,6 +115,10 @@ checked?: boolean, } | { "type": "separator" }>, text?: string,
  */
 active?: boolean,
 /**
+ * System apps only: the header pulses the control to point at the next step.
+ */
+pulse?: boolean,
+/**
  * Unique in the description; comes back in the events.
  */
 id: string,
@@ -395,6 +399,10 @@ checked?: boolean, } | { "type": "separator" }>, text?: string,
  */
 active?: boolean,
 /**
+ * System apps only: the header pulses the control to point at the next step.
+ */
+pulse?: boolean,
+/**
  * Unique in the description; comes back in the events.
  */
 id: string,
@@ -674,6 +682,10 @@ checked?: boolean, } | { "type": "separator" }>, text?: string,
  * The menu's filter, sort or view is not at its default: the header draws a dot.
  */
 active?: boolean,
+/**
+ * System apps only: the header pulses the control to point at the next step.
+ */
+pulse?: boolean,
 /**
  * Unique in the description; comes back in the events.
  */
