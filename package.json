@@ -28,6 +28,7 @@
     "check:appearance": "node --test scripts/check-appearance*.ts",
     "check:extensions": "node --test scripts/check-extensions-*.ts",
     "check:chat-model-search": "node --test scripts/check-chat-model-search.ts",
+    "check:peers-lost": "node --test scripts/check-peers-lost.ts",
     "check:onboarding": "node --test scripts/check-first-open.ts scripts/check-instance-choice.ts",
     "check:vault-lifecycle": "node scripts/check-vault-lifecycle.ts",
     "check:vault-passphrase-lifetime": "node scripts/check-vault-passphrase-lifetime.ts",

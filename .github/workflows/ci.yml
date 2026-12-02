@@ -165,6 +165,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:onboarding
 
+      - name: Check peers-lost hint
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:peers-lost
+
       - name: Check vault lifecycle
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:vault-lifecycle
