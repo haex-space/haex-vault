@@ -195,6 +195,14 @@ einmal je Lieferung durchgeht.
   call ends, no mouse button stays held (the page shows `mouseup`). Move the mouse in the page
   while the agent presses keys: the agent pauses as for a click.
 
+## M19 Filters stay on in tabs the user holds (FR-045, R25)
+
+- With blocking on, let an agent open a page with advertisements, then press "Stoppen": the tab
+  stays open. Load another page with advertisements in it by hand, and open a new tab (Ctrl+T) and
+  load one there: the network filters block in both as in the agent's tab (no tracker requests in
+  the page's network panel). Switch blocking off in "KI → Browser" and open a new tab: nothing is
+  blocked there.
+
 ## M9 Eigener Browser (US6, zurückgestellt am 2026-11-01)
 
 - Erweiterung nach 049 zugelassen, Recht „Browser des Nutzers“ an. Einen Tab in der Erweiterung

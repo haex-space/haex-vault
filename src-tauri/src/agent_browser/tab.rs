@@ -166,7 +166,7 @@ impl Tab {
             guard,
             Arc::clone(&refused),
             Reports {
-                texts: hooks.texts.clone(),
+                texts: Some(hooks.texts.clone()),
                 paused: hooks.paused,
                 on_signal: hooks.on_signal,
                 on_target: hooks.on_target,
@@ -174,6 +174,7 @@ impl Tab {
                 on_blocked: hooks.on_blocked,
                 on_document_blocked: hooks.on_document_blocked,
                 consent,
+                skip: None,
             },
         ));
         let setup = async {

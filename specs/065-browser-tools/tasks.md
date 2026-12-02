@@ -384,6 +384,12 @@ US2 unchanged (FR-062).
 - [x] T136 [US10] `challenge` in the page result (FR-067); the agent instructions say: tick the checkbox once, wait with `browser.wait`, never try to solve images, take over when it fails; test with a fixture check
 - [x] T137 [US9] Settings, choice by choice and consent walls (R23, FR-065; spiegel.de and heise.de measured 2026-11-13): `consent.js` declines every purpose of a panel and saves, `consent: "wall"` when the save button stays unavailable (marker.rs, session.rs); fixtures consent-purposes.html and consent-wall.html and the reworked consent-settings.html, tests in agent_browser_consent.rs; review: choices only inside text that says cookies (fixture consent-privacy-dialog.html), disabled reject buttons skipped (consent-disabled.html)
 
+## Phase 13: Revision 2026-12-03 (filters stay on; FR-045, R25)
+
+- [x] T138 [P] Integration tests in src-tauri/tests/agent_browser_filters.rs: a tab the user opens (a target no session holds) and a tab whose session ended are filtered; they failed before the code (done in this PR)
+- [x] T139 `filter_watch.rs` (R25): a filter session per page target, a request of a page a session holds goes on untouched, `Reports.texts` optional and `Reports.skip` in `tab_watch.rs`; the new-target claim in `AgentBrowser` covers each page before it goes on, `cover_existing` the pages at the start; `BrowserSessions::owns_target`; wiring in `BrowserTools::new`
+- [ ] T140 Quickstart M19 on Linux: open a tab by hand in the agent browser after the agent's session ended and load a page with advertisements; the network filters block as in the agent's tab
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

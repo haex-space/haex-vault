@@ -19,8 +19,9 @@ use super::tab::{Guard, IsPaused, OnBlocked, OnSignal, OnTarget, Paused};
 /// What [`watch`] reports.
 #[derive(Clone)]
 pub(super) struct Reports {
-    /// The marker's texts and state, for the marker of each new document.
-    pub texts: MarkerTexts,
+    /// The marker's texts and state, for the marker of each new document; `None` for a page that
+    /// shows no marker (the filter watch of [`super::filter_watch`]).
+    pub texts: Option<MarkerTexts>,
     pub paused: IsPaused,
     pub on_signal: OnSignal,
     pub on_target: OnTarget,
@@ -31,7 +32,12 @@ pub(super) struct Reports {
     pub on_document_blocked: Option<OnBlocked>,
     /// Whether the consent script runs in the frames too.
     pub consent: bool,
+    /// When it says so, a paused request goes on untouched: another session of the page decides.
+    pub skip: Option<Skip>,
 }
+
+/// Whether another session of the page answers its requests.
+pub(super) type Skip = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// Answers the paused requests of `session` and sets up the frames that attach to it. A refused
 /// document of `main` (the tab's own frame, whose id is the target's) and any refused request that
@@ -54,6 +60,16 @@ pub(super) fn watch(
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {
+                    if reports.skip.as_ref().is_some_and(|skip| skip()) {
+                        if let Some(request) = event.params["requestId"].as_str() {
+                            let (connection, session, request) =
+                                (Arc::clone(&connection), session.clone(), request.to_owned());
+                            tokio::spawn(async move {
+                                let _ = fetch::go_on(&connection, &session, &request).await;
+                            });
+                        }
+                        continue;
+                    }
                     let frame = event.params["frameId"].as_str();
                     let is_main = main.is_some() && frame == main.as_deref();
                     let (connection, session, guard) =
@@ -126,7 +142,9 @@ pub(super) fn watch(
                         let _ = fetch::hold_requests(&connection, &child, all).await;
                         let _ = target::attach_frames(&connection, &child).await;
                         let _ = page::enable(&connection, &child).await;
-                        let _ = marker::install(&connection, &child, &texts).await;
+                        if let Some(texts) = &texts {
+                            let _ = marker::install(&connection, &child, texts).await;
+                        }
                         if consent {
                             let _ = super::consent::install(&connection, &child).await;
                         }
@@ -135,10 +153,12 @@ pub(super) fn watch(
                 }
                 "Runtime.bindingCalled" => match Signal::of(&event.params) {
                     // A new document's marker shows the agent steering; the user may have it.
-                    Some(Signal::Hello) if (reports.paused)() => {
+                    Some(Signal::Hello) if (reports.paused)() && reports.texts.is_some() => {
                         let context = event.params["executionContextId"].as_i64();
                         let (connection, session) = (Arc::clone(&connection), session.clone());
-                        let texts = reports.texts.clone();
+                        let Some(texts) = reports.texts.clone() else {
+                            continue;
+                        };
                         tokio::spawn(async move {
                             let _ =
                                 marker::update(&connection, &session, context, &texts, true).await;

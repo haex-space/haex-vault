@@ -23,6 +23,7 @@ pub mod executor;
 pub mod filter_fetch;
 pub mod filter_lists;
 pub mod filter_settings;
+pub mod filter_watch;
 pub mod filters;
 mod frames;
 pub mod keys;
@@ -106,6 +107,8 @@ struct Shared {
     profile_problem: Mutex<Option<String>>,
     /// Who takes the new targets of the browser (agent sessions, for tabs their pages open).
     claim: Mutex<Option<cdp::target::Claim>>,
+    /// The tracker filters for the pages no session holds; `None` in tests without an app.
+    filter_watch: Mutex<Option<Arc<filter_watch::FilterWatch>>>,
 }
 
 /// The agent browser of this app. Cheap to clone; every clone is the same browser.
@@ -219,17 +222,51 @@ impl AgentBrowser {
             .unwrap_or_else(PoisonError::into_inner) = Some(claim);
     }
 
+    /// Sets where the tracker filters of the pages no session holds come from; called once when
+    /// the browser tools are built (FR-045, amended 2026-12-03).
+    pub fn set_filter_watch(&self, watch: filter_watch::FilterWatch) {
+        *self
+            .shared
+            .filter_watch
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(watch));
+    }
+
+    fn filter_watch(&self) -> Option<Arc<filter_watch::FilterWatch>> {
+        self.shared
+            .filter_watch
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     fn claim(&self) -> cdp::target::Claim {
         let shared = Arc::downgrade(&self.shared);
         Arc::new(move |connection, attached| {
-            let claim = shared.upgrade().and_then(|shared| {
-                shared
-                    .claim
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone()
-            });
-            claim.is_some_and(|claim| claim(connection, attached))
+            let Some(shared) = shared.upgrade() else {
+                return false;
+            };
+            let claim = shared
+                .claim
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            let taken = claim.is_some_and(|claim| claim(connection, attached));
+            let watch = shared
+                .filter_watch
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            match watch {
+                // A page a session took gets the filter session beside the tab's own; a page
+                // nobody took gets it before it goes on.
+                Some(watch) if taken => {
+                    watch.cover_taken_page(connection, attached);
+                    true
+                }
+                Some(watch) => watch.take_new_page(connection, attached),
+                None => taken,
+            }
         })
     }
 
@@ -306,6 +343,10 @@ impl AgentBrowser {
             _child: child,
         };
         self.watch(&run);
+        if let Some(watch) = self.filter_watch() {
+            let connection = Arc::clone(&run.connection);
+            tokio::spawn(async move { watch.cover_existing(&connection).await });
+        }
         // ponytail: the profile is saved inside the close window of the vault (1 s before tasks
         // are aborted, spec 013). Ceiling: a large profile that takes longer is not saved on this
         // close; the one of the last orderly end (idle end, window closed) stays. Upgrade path:
@@ -441,6 +482,8 @@ mod entry_fill_tests;
 mod filter_lists_tests;
 #[cfg(test)]
 mod filter_settings_tests;
+#[cfg(test)]
+mod filter_watch_tests;
 #[cfg(test)]
 mod filters_tests;
 #[cfg(test)]

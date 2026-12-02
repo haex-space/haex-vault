@@ -15,7 +15,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use agent_browser_scene::{content, scene_with, Scene};
+use agent_browser_scene::{agent, content, scene_with, Scene};
+use haex_lib::agent_browser::cdp::Connection;
+use haex_lib::agent_browser::error::BrowserError;
 use haex_lib::agent_browser::filters::{LiveFilter, TrackerFilter};
 use haex_lib::mcp_server::grants::SiteLevel;
 
@@ -176,5 +178,155 @@ async fn a_tab_a_page_opens_for_an_advertisement_closes_itself() {
         );
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
+    scene.browser.stop().await.unwrap();
+}
+
+async fn connection(scene: &Scene) -> Arc<Connection> {
+    scene
+        .browser
+        .ensure(|| Err(BrowserError::Unavailable("already running".to_owned())))
+        .await
+        .expect("the browser runs")
+}
+
+/// Waits until the page of `target` has loaded, asking it through a session of the test's own.
+async fn wait_for_title(connection: &Connection, target: &str, title: &str) {
+    let attached = connection
+        .call(
+            "Target.attachToTarget",
+            json!({ "targetId": target, "flatten": true }),
+            None,
+        )
+        .await
+        .expect("attached");
+    let session = attached["sessionId"].as_str().unwrap().to_owned();
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        let read = connection
+            .call(
+                "Runtime.evaluate",
+                json!({ "expression": "document.readyState === 'complete' ? document.title : ''" }),
+                Some(&session),
+            )
+            .await
+            .expect("evaluated");
+        if read["result"]["value"] == title {
+            return;
+        }
+        assert!(Instant::now() < until, "waited for the page {title}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// A tab the user opens (no session holds it) is filtered like an agent's tab, so manual browsing
+/// in the agent browser stays free of what the lists name (FR-045, amended 2026-12-03).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tab_the_user_opens_is_filtered() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    filter_on(&scene);
+    scene.auto("browser.tabs.list", json!({})).await.unwrap();
+    let connection = connection(&scene).await;
+
+    let created = connection
+        .call(
+            "Target.createTarget",
+            json!({ "url": scene.site.url("/tracked.html") }),
+            None,
+        )
+        .await
+        .expect("a tab");
+    wait_for_title(
+        &connection,
+        created["targetId"].as_str().unwrap(),
+        "Mit Trackern",
+    )
+    .await;
+    wait_until("the page's own files", || {
+        scene.site.count("GET", "/lib.js") == 1
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        scene.site.count("GET", "/ads/pixel.gif"),
+        0,
+        "pixel blocked"
+    );
+    assert_eq!(
+        scene.site.count("GET", "/ads/track.js"),
+        0,
+        "script blocked"
+    );
+    scene.browser.stop().await.unwrap();
+}
+
+/// The tab an agent worked in stays open when its session ends, and its page keeps being filtered
+/// when the user goes on in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tab_stays_filtered_after_its_session_ended() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    filter_on(&scene);
+    scene
+        .auto(
+            "browser.open",
+            json!({ "url": scene.site.url("/index.html") }),
+        )
+        .await
+        .expect("the page opens");
+    scene.sessions.end(&agent()).await;
+    let connection = connection(&scene).await;
+    let targets = connection
+        .call("Target.getTargets", json!({}), None)
+        .await
+        .expect("targets");
+    let target = targets["targetInfos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|info| {
+            info["type"] == "page" && info["url"].as_str().unwrap().ends_with("/index.html")
+        })
+        .expect("the tab is still open")["targetId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // The user goes on in it.
+    let attached = connection
+        .call(
+            "Target.attachToTarget",
+            json!({ "targetId": target, "flatten": true }),
+            None,
+        )
+        .await
+        .expect("attached");
+    let session = attached["sessionId"].as_str().unwrap().to_owned();
+    connection
+        .call(
+            "Page.navigate",
+            json!({ "url": scene.site.url("/tracked.html") }),
+            Some(&session),
+        )
+        .await
+        .expect("navigated");
+    wait_for_title(&connection, &target, "Mit Trackern").await;
+    wait_until("the page's own files", || {
+        scene.site.count("GET", "/lib.js") == 1
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        scene.site.count("GET", "/ads/pixel.gif"),
+        0,
+        "pixel blocked"
+    );
+    assert_eq!(
+        scene.site.count("GET", "/ads/track.js"),
+        0,
+        "script blocked"
+    );
     scene.browser.stop().await.unwrap();
 }
