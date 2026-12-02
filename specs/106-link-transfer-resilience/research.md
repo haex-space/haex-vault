@@ -205,13 +205,14 @@ send buffer; it does not wait for the other side. The new device adds a page to 
 the page (`link/join.rs`, `Inbox::receive` inside `spawn_blocking`). So the main device leads by what is in flight plus
 the apply time of the last pages, and since a page is up to 4 MB (`PAGE_BUDGET`), both move in steps of that size.
 
-**Decision**: the new device sends `Applied { done: u64 }` (new device to main device, appended `LinkMessage` variant,
-`haex-link/1`) after it has stored each page. The main device waits for that acknowledgement before sending the next
-page. Without this backpressure, a fast receiver can apply several buffered pages before the reader updates the main
-device, putting the two displays more than one page apart. The reader reports `done` from each acknowledgement and,
-after the transfer record, returns `Done` to the existing logic. Against a `haex-link/1` device nothing is acknowledged
-and the main device reports after the write, not before it as now. The speed of the main device follows from the
-confirmed progress, so it is the real speed of the new device and not of the buffer.
+**Decision**: the new device sends `Applied { done, page_done }` (new device to main device) after storing a page. Each
+progress value advances by at most one page and waits for a matching `AppliedAck { done }` from the main device before
+the new device reports another value. The final value for a page lets the host send the next page. This also covers a
+large transaction that only becomes storable after several pages: progress advances in one-page steps even though
+the receiver applied the transaction at once. Without this backpressure, a fast receiver can apply several buffered
+pages before the reader updates the main device, putting the two displays more than one page apart. After the transfer
+record, the reader returns `Done` to the existing logic. The speed of the main device follows from confirmed progress,
+so it tracks the new device's stored state rather than the send buffer.
 
 **Why**: the acknowledgement is also the right base for a continue (what is stored is what counts), and it bounds how
 far the two devices' displayed progress can move apart while the snapshot is sent.
