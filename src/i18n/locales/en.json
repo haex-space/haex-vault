@@ -3684,6 +3684,16 @@
     },
     "cancel": "Cancel",
     "drop": "Copy here",
+    "wallet": {
+      "failed": "The files could not be handed to Wallet.",
+      "refused": {
+        "unsupported": "“{name}” is not a pass file, a PDF or a picture that Wallet reads.",
+        "encrypted": "“{name}” is in an encrypted folder and cannot be added to Wallet.",
+        "tooLarge": "“{name}” is too large for Wallet (25 MB at most).",
+        "notAFile": "“{name}” is not a file.",
+        "unreachable": "“{name}” could not be read."
+      }
+    },
     "openWith": {
       "recommended": "Recommended",
       "others": "Other apps",
@@ -3694,6 +3704,7 @@
     },
     "actions": {
       "open": "Open",
+      "addToWallet": "Add to Wallet",
       "openSystem": "Open with system app",
       "openWith": "Open with …",
       "openWithChoose": "Choose an app to open with",
@@ -5387,8 +5398,11 @@
     }
   },
   "wallet": {
+    "add": {
+      "label": "Add"
+    },
     "new": "New card or ticket",
-    "empty": "No cards or tickets yet. Use “New” to add the first one.",
+    "empty": "No cards or tickets yet. Use “+” to add the first one.",
     "noMatches": "No matching cards or tickets",
     "search": {
       "label": "Search cards and tickets",

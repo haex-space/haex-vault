@@ -15,6 +15,8 @@ defineProps<{
   split?: boolean
   /** The other panel's folder takes no changes. */
   readOnlyTarget?: boolean
+  /** The selection may go to Wallet: pass files, PDFs and pictures (spec 092 FR-045). */
+  wallet?: boolean
 }>()
 const emit = defineEmits<{ run: [command: FilesCommand]; clear: [] }>()
 
@@ -40,6 +42,13 @@ const { t } = useI18n()
         data-testid="files-action-copy"
         @click="emit('run', 'copy')"
         ><Icon name="lucide:copy" class="size-4"
+      /></UiButtonIcon>
+      <UiButtonIcon
+        v-if="wallet"
+        :label="t('files.actions.addToWallet')"
+        data-testid="files-action-wallet"
+        @click="emit('run', 'addToWallet')"
+        ><Icon name="lucide:wallet" class="size-4"
       /></UiButtonIcon>
       <UiButtonIcon
         :label="t('files.actions.cut')"

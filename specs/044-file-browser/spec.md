@@ -420,6 +420,9 @@ internen Speicher und die SD-Karte wie auf dem Desktop.
 - **FR-017a**: Mit der Maus MUSS ein Klick einen Eintrag auswählen und ein Doppelklick ihn öffnen;
   Enter und Leertaste MÜSSEN ihn ebenfalls öffnen. Auf Touch MUSS ein Tippen ihn öffnen, solange
   nichts ausgewählt ist.
+  _Ergänzt durch Spec 092 (FR-045, Sitzung 2026-12-02): Bei einer einzelnen `.pkpass` öffnet das
+  „Zur Wallet hinzufügen“, weil es dafür keinen Viewer gibt; das Menü und die Auswahlleiste bieten den
+  Befehl für `.pkpass`, PDF und Bilder an._
 - **FR-017b**: Der Dateibrowser MUSS sich mit der Tastatur bedienen lassen (Kürzel siehe
   Klärung 2026-10-16, auf macOS Cmd statt Strg, Löschen dort auch mit ⌫). Die Kürzel DÜRFEN nicht in
   einem Textfeld, einem Dialog, dem Viewer oder auf markiertem Text wirken und nicht die Kürzel des

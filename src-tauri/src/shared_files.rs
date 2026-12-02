@@ -109,6 +109,12 @@ impl SharedFiles {
         }
     }
 
+    /// The directory of the copies. A copy the file browser makes for Wallet (spec 092 FR-046) goes
+    /// directly into it, so [`SharedFiles::discard`] accepts it like one the share target made.
+    pub fn directory(&self) -> &Path {
+        &self.dir
+    }
+
     /// Whether `path` is a file directly inside the directory of the copies: absolute, no `..`,
     /// and (after resolving links) really there.
     fn inside(&self, path: &Path) -> bool {

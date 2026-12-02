@@ -11,6 +11,7 @@ pub mod navigate;
 pub mod peers;
 pub mod search;
 pub mod view;
+pub mod wallet;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

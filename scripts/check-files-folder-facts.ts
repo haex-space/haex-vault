@@ -11,6 +11,7 @@ import * as encrypted from '../src/lib/files/encrypted.ts'
 import * as menus from '../src/lib/files/menus.ts'
 import * as registry from '../src/lib/files/registry.ts'
 import * as syncRules from '../src/lib/files/syncRules.ts'
+import * as walletOffer from '../src/lib/files/walletOffer.ts'
 import type { SourceRef } from '../src/types/bindings/SourceRef.ts'
 
 test('open-folder sync rules require current, successful and eligible folder facts', async (t) => {
@@ -43,6 +44,7 @@ test('open-folder sync rules require current, successful and eligible folder fac
     '~/lib/files/menus': menus,
     '~/lib/files/registry': registry,
     '~/lib/files/syncRules': syncRules,
+    '~/lib/files/walletOffer': walletOffer,
     'vue-sonner': { toast: { error: assert.fail } },
     '@tauri-apps/api/core': { invoke: assert.fail },
   }

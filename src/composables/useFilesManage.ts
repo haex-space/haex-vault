@@ -28,6 +28,7 @@ import {
   syncRuleOffer,
 } from '~/lib/files/registry'
 import { pickedFromEntry } from '~/lib/files/syncRules'
+import { walletOffer } from '~/lib/files/walletOffer'
 import type { PickedFolder } from '~/components/files/FolderPicker.vue'
 import {
   entriesMenu,
@@ -71,6 +72,8 @@ export function useFilesManage(options: {
   /** Starts a sync rule with this folder or file as its source place (spec 073): the panel opens the
    * sync rule dialog with it. */
   syncRule?: (place: PickedFolder) => void
+  /** Hands the selected pass files, PDFs and pictures to Wallet's dialogs (spec 092 US9). */
+  wallet?: (entries: Entry[]) => void
 }) {
   const { source, path, shown, tabId, reload, activate } = options
   const { t } = useI18n()
@@ -170,6 +173,7 @@ export function useFilesManage(options: {
       readOnly: readOnly.value || entries.some((entry) => entry.haexOwned),
       selecting: selecting.value,
       systemApps: !isAndroid.value,
+      wallet: !!options.wallet && walletOffer(entries),
       shareable:
         !!options.share &&
         !entries.some((entry) => entry.haexOwned) &&
@@ -194,6 +198,10 @@ export function useFilesManage(options: {
   }
 
   const menuEntries = computed(() => menuFor(menuTargets.value))
+  /** The selection may go to Wallet (the selection bar's button, spec 092 FR-045). */
+  const walletOffered = computed(
+    () => !!options.wallet && walletOffer(entriesOf(selection.value)),
+  )
   /** The other panel's folder takes no changes (the action bar disables its buttons). */
   const otherReadOnly = computed(() => isLocked(options.otherTarget?.()?.lock))
 
@@ -441,6 +449,10 @@ export function useFilesManage(options: {
       case 'share':
         if (first) options.share?.(first)
         break
+      case 'addToWallet':
+        // The same rule as the menu, so the bar and the keyboard cannot hand over more than it does.
+        if (walletOffer(entries)) options.wallet?.(entries)
+        break
       case 'syncRule':
         // The one entry, or the open folder when the menu was opened on the empty area.
         if (first)
@@ -564,6 +576,7 @@ export function useFilesManage(options: {
     folderForeign,
     canPaste,
     menuEntries,
+    walletOffered,
     canEncrypt,
     dimmed,
     errorText,

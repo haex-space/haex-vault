@@ -297,6 +297,8 @@ export interface PhoneControls extends ContactControls {
 
 export interface Instance extends Page {
   root: string
+  /** Files currently staged for a share or Wallet import in this desktop instance. */
+  sharedFileCopies(): string[]
   marker: string
   logFile: string
   ports: { driver: number; native: number }
@@ -479,6 +481,15 @@ export async function startInstance(
   return {
     ...page,
     root: options.root,
+    sharedFileCopies: () => {
+      const directory = join(
+        options.root,
+        'cache',
+        'space.haex.vault',
+        'shared-files',
+      )
+      return existsSync(directory) ? readdirSync(directory).sort() : []
+    },
     marker: options.marker,
     logFile: options.logFile,
     ports,
