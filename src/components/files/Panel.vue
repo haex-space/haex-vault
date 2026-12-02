@@ -25,6 +25,7 @@ import { shownNameKey } from '~/lib/files/encrypted'
 import { isRemoteStorage } from '~/lib/files/registry'
 import type { SplitSide } from '~/lib/files/split'
 import { childPath, parentPath, visibleEntries } from '~/lib/files/state'
+import { walletOpens } from '~/lib/files/walletOffer'
 import { useSyncRulesStore } from '~/stores/syncRules'
 
 const props = defineProps<{ side: SplitSide }>()
@@ -189,6 +190,7 @@ const {
   folderForeign,
   canPaste,
   menuEntries,
+  walletOffered,
   canEncrypt,
   dimmed,
   onPress,
@@ -229,6 +231,7 @@ const {
   split: context.split,
   pins: useFilesPinCommands(source, context.sources),
   syncRule: startSyncRule,
+  wallet: (entries) => void addToWalletAsync(entries),
   otherTarget: () => context.other()?.target() ?? null,
   toOther: (op, entries) => void toOtherAsync(op, entries),
   dropped: (payload, op) => droppedFromOther(payload, op),
@@ -244,9 +247,16 @@ const { toOtherAsync, droppedFromOther } = useFilesOtherPanel({
   clearSelection: () => clearSelection(),
 })
 
+const { addAsync: addToWalletAsync } = useFilesWallet(source)
+
 function activate(entry: Entry) {
   if (entry.kind === 'dir') {
     if (!entry.noAccess) go(entry.path)
+    return
+  }
+  // A pass file has no viewer: opening it adds it to Wallet (spec 092 FR-045).
+  if (walletOpens(entry)) {
+    void addToWalletAsync([entry])
     return
   }
   context.setQuery({ open: entry.name }, { push: true })
@@ -549,6 +559,7 @@ watch(context.tabActive, (active) => {
         :read-only="readOnly"
         :split="context.split.value"
         :read-only-target="otherReadOnly"
+        :wallet="walletOffered"
         @run="runBar"
         @clear="clearSelection()"
       />

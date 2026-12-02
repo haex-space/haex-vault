@@ -150,7 +150,8 @@ attachments, a link between entries, a pkpass import and barcode capture.
 ### Session 2026-12-02 (operator)
 
 - Q: Which files does the file browser offer to add to Wallet, and from where? → A: `.pkpass`, PDF and image files (what the
-  import and the capture dialog already take), from the context menu and the selection bar, for one file or several. A
+  import and the capture dialog already take: PNG, JPEG, WebP and GIF, as the share target of FR-037; SVG, BMP and AVIF
+  open in the viewer only), from the context menu and the selection bar, for one file or several. A
   double click or Enter on a `.pkpass` runs the same command, because the file browser has no viewer for it; PDFs and images
   keep opening in the viewer. Nothing is imported by the command itself: the person confirms in the dialog (FR-035).
 - Q: Files that are not on this device, or in an encrypted folder? → A: A file in a storage or on another device is copied
@@ -625,7 +626,7 @@ Wallet and picking it again is a detour. One menu keeps the three ways of adding
   code" (the capture dialog of FR-034), each doing what its button did. While a pass, the trash or another detail place is
   open the menu leaves the header with the other controls; in a narrow window it collapses like them.
 - **FR-045**: The file browser MUST offer "Add to Wallet" in the context menu and the selection bar when every selected entry
-  is a file of `.pkpass`, PDF or image kind and none lies in an encrypted folder; a selection of one or several files is
+  is a file of `.pkpass`, PDF or image kind (PNG, JPEG, WebP, GIF) and none lies in an encrypted folder; a selection of one or several files is
   accepted (at most 20). The command hands each pkpass to the import dialog and each PDF or image to the capture dialog
   (FR-031, FR-034), opens Wallet, and imports or saves nothing by itself. A double click or Enter on a single `.pkpass`
   MUST run the command; PDFs and images keep opening in the viewer. It works on every platform the file browser runs on

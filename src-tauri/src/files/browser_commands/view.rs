@@ -409,29 +409,43 @@ async fn download_to_open(
         .join("files-opened")
         .join(uuid::Uuid::new_v4().to_string());
     let target = folder.join(&entry.name);
+    if let Err(error) = copy_object(storage, path, entry.size.unwrap_or(0), &target).await {
+        let _ = tokio::fs::remove_dir_all(&folder).await;
+        return Err(error);
+    }
+    Ok(target)
+}
+
+/// Writes the object `path` of `storage` (`size` bytes) to the file `target`, making its folder. A
+/// failure leaves what was written: the caller removes it, it knows what it owns (a folder of its
+/// own, or only the file).
+pub(super) async fn copy_object(
+    storage: &StorageFiles,
+    path: &str,
+    size: u64,
+    target: &std::path::Path,
+) -> Result<(), FilesError> {
     let mut reader = storage
         .store()
         .get_range(
             storage.access(),
             &object_key(path)?,
             0,
-            entry.size.unwrap_or(0),
+            size,
             tokio::time::Instant::now() + std::time::Duration::from_secs(60),
         )
         .await
         .map_err(storage_error)?;
     let written = async {
-        tokio::fs::create_dir_all(&folder).await?;
-        let mut file = tokio::fs::File::create(&target).await?;
+        if let Some(folder) = target.parent() {
+            tokio::fs::create_dir_all(folder).await?;
+        }
+        let mut file = tokio::fs::File::create(target).await?;
         tokio::io::copy(&mut reader, &mut file).await?;
         Ok::<(), std::io::Error>(())
     }
     .await;
-    if written.is_err() {
-        let _ = tokio::fs::remove_dir_all(&folder).await;
-        return Err(storage_error(crate::remote_storage::StorageError::Network));
-    }
-    Ok(target)
+    written.map_err(|_| storage_error(crate::remote_storage::StorageError::Network))
 }
 
 #[cfg(test)]

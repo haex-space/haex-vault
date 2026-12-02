@@ -19,6 +19,8 @@ export type FilesCommand =
   | 'openSystem'
   | 'openWith'
   | 'share'
+  /** Spec 092: the selected pass files, PDFs and pictures to Wallet's import or capture dialog. */
+  | 'addToWallet'
   /** Spec 071: the folder into the sidebar's Orte, or out of it. */
   | 'pin'
   | 'unpin'
@@ -59,6 +61,8 @@ export type EntriesMenuInput = {
   pin?: PinCommand
   /** The one entry may be the source place of a sync rule (spec 073, `syncRuleOffer`). */
   syncRule?: boolean
+  /** Every selected entry is a file Wallet takes (spec 092 FR-045, `walletOffer`). */
+  wallet?: boolean
 }
 
 export type PinCommand = 'pin' | 'unpin'
@@ -92,6 +96,7 @@ export function entriesMenu(input: EntriesMenuInput): FilesMenuEntry[] {
   if (single) entries.push(item('open'))
   if (single && input.singleFile && input.systemApps !== false)
     entries.push(item('openSystem'), item('openWith'))
+  if (input.wallet) entries.push(item('addToWallet'))
   if (single && input.shareable) entries.push(item('share'))
   if (single && input.pin) entries.push(item(input.pin))
   if (single && input.syncRule) entries.push(item('syncRule'))
