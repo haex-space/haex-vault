@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { createFolder, createPass, overview } from '../lib/passwords.ts'
+import { clickHeaderMenuItem } from '../lib/header.ts'
 import { openWallet } from '../lib/wallet.ts'
 
 const QR_VALUE = 'SECRET-MARKER-E2E-PASS-QR'
@@ -102,7 +103,7 @@ scenario('wallet-basic', {}, async (ctx) => {
 
   // The editor: "New" opens the editor, a typed code is saved and drawn.
   await instance.click('wallet-back')
-  await instance.click('wallet-new')
+  await clickHeaderMenuItem(instance, 'wallet-add', 'wallet-add-new')
   await instance.waitForDisplayed('passwords-editor')
   await instance.type('passwords-field-title', 'Typed pass')
   await instance.click('wallet-code-add')

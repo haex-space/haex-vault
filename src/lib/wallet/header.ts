@@ -39,6 +39,17 @@ export type WalletHeaderCommand =
   | { kind: 'import' }
   | { kind: 'new' }
 
+/** The items of the "+" menu, in order (spec 092, FR-044). */
+const ADD_ITEMS = [
+  { id: 'new', icon: 'lucide:plus', labelKey: 'wallet.new' },
+  { id: 'import', icon: 'lucide:file-down', labelKey: 'wallet.import.button' },
+  {
+    id: 'capture',
+    icon: 'lucide:scan-line',
+    labelKey: 'wallet.capture.title',
+  },
+] as const
+
 const SORTS: readonly WalletSort[] = ['date', 'title']
 const SORT_ICONS: Record<WalletSort, string> = {
   date: 'lucide:calendar',
@@ -132,9 +143,21 @@ export function walletHeader(
       },
       // The tag manager of the password manager (spec 100): tags are one namespace for both apps.
       button('tags', t('passwords.tags.manage'), 'lucide:tags', 22),
-      button('capture', t('wallet.capture.title'), 'lucide:scan-line', 25),
-      button('import', t('wallet.import.button'), 'lucide:file-down', 30),
-      button('new', t('wallet.new'), 'lucide:plus', 40),
+      // The three ways of adding a pass in one menu (spec 092, FR-044).
+      {
+        type: 'menu',
+        id: 'add',
+        label: t('wallet.add.label'),
+        icon: 'lucide:plus',
+        testId: 'wallet-add',
+        collapse: { order: 40 },
+        items: ADD_ITEMS.map(({ id, icon, labelKey }) => ({
+          type: 'item' as const,
+          id,
+          label: t(labelKey),
+          icon,
+        })),
+      },
     ],
   }
 }
@@ -161,10 +184,12 @@ export function walletHeaderCommand(
       return kind ? { kind: 'kind', value: kind } : null
     }
     case 'tags':
-    case 'capture':
-    case 'import':
-    case 'new':
-      return event.kind === 'click' ? { kind: event.id } : null
+      return event.kind === 'click' ? { kind: 'tags' } : null
+    case 'add': {
+      if (event.kind !== 'click') return null
+      const item = ADD_ITEMS.find((candidate) => candidate.id === event.value)
+      return item ? { kind: item.id } : null
+    }
     default:
       return null
   }
