@@ -1113,6 +1113,13 @@
         "failed": "Die Einstellung konnte nicht geändert werden"
       }
     },
+    "devices": {
+      "peersLost": {
+        "title": "Deine Geräte finden sich nicht",
+        "body": "Seit über 10 Minuten ist kein anderes Gerät dieses Vaults erreichbar. Vielleicht nutzen die Geräte verschiedene Nostr- oder iroh-Relays.",
+        "action": "Server-Einstellungen öffnen und Server von Hand hinzufügen"
+      }
+    },
     "link": {
       "startTitle": "Neues Gerät verknüpfen",
       "startDescription": "Zeigt einen Code, den du auf dem neuen Gerät eingibst.",
