@@ -91,8 +91,16 @@ pub struct PathTimeline {
     first_direct: Option<(Duration, &'static str)>,
     /// Whether any path was seen at all.
     seen: bool,
-    /// The last path seen is a direct one.
-    direct_now: bool,
+    /// The latest path state, including a missing observation.
+    current: PathState,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum PathState {
+    Direct,
+    Relay,
+    #[default]
+    None,
 }
 
 impl PathTimeline {
@@ -104,7 +112,11 @@ impl PathTimeline {
             ConnectionPath::Relay { .. } | ConnectionPath::None => None,
         };
         self.seen |= !matches!(path, ConnectionPath::None);
-        self.direct_now = class.is_some();
+        self.current = match path {
+            ConnectionPath::Local | ConnectionPath::Internet => PathState::Direct,
+            ConnectionPath::Relay { .. } => PathState::Relay,
+            ConnectionPath::None => PathState::None,
+        };
         if let (None, Some(class)) = (self.first_direct, class) {
             self.first_direct = Some((at, class));
         }
@@ -112,18 +124,25 @@ impl PathTimeline {
 
     /// Whether the path is direct now.
     pub fn is_direct(&self) -> bool {
-        self.direct_now
+        self.current == PathState::Direct
     }
 
     /// The path in words for the line.
     pub fn summary(&self) -> String {
-        match (self.first_direct, self.seen) {
-            (Some((at, class)), _) if self.direct_now => {
+        match (self.first_direct, self.current, self.seen) {
+            (Some((at, class)), PathState::Direct, _) => {
                 format!("path {class} after {}", seconds(at))
             }
-            (Some((at, class)), _) => format!("path {class} after {}, now a relay", seconds(at)),
-            (None, true) => "path stayed a relay".to_string(),
-            (None, false) => "no path seen".to_string(),
+            (Some((at, class)), PathState::Relay, _) => {
+                format!("path {class} after {}, now a relay", seconds(at))
+            }
+            (Some((at, class)), PathState::None, _) => {
+                format!("path {class} after {}, now unavailable", seconds(at))
+            }
+            (None, PathState::Relay, _) => "path stayed a relay".to_string(),
+            (None, PathState::None, true) => "path unavailable".to_string(),
+            (None, PathState::None, false) => "no path seen".to_string(),
+            (None, PathState::Direct, _) => unreachable!("a direct path sets first_direct"),
         }
     }
 }

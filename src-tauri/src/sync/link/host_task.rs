@@ -346,10 +346,22 @@ async fn drive(
             relays: format!("{} in use", runtime.node.relay_count()),
         },
     );
-    let (mut send, mut recv) = connection
-        .open_bi()
-        .await
-        .map_err(|e| LinkError::List(e.to_string()))?;
+    let (mut send, mut recv) = match connection.open_bi().await {
+        Ok(streams) => streams,
+        Err(error) => {
+            let timings = LinkTimings::default();
+            log::info!(
+                "{}",
+                timings.line(
+                    "hosting",
+                    PathOutcome::Failed,
+                    started.elapsed(),
+                    &watch.finish()
+                )
+            );
+            return Err(LinkError::List(error.to_string()));
+        }
+    };
 
     let (decide, answer) = oneshot::channel();
     let on_new_device = {
