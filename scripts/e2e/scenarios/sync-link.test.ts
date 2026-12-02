@@ -58,13 +58,27 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
   // Spec 106, user story 1: the squirrel gnaws and the size shows while the vault goes over. The
   // vault of this test is small, so the transfer may be over before a sample catches it: what was
   // seen is reported in the step below, and only what must hold afterwards is asserted.
-  const seen = { squirrel: false, sizes: new Set<string>() }
+  const seen = {
+    squirrel: false,
+    sizes: new Set<string>(),
+    pairs: [] as string[],
+  }
   await ctx.waitFor(
     'the new device to get the vault',
     async () => {
+      // The main device is read first: what it shows is what the new device stored by then, so
+      // the new device's reading, taken a moment later, is never below it (spec 106 SC-007).
+      const main = await linkTransferView(laptop.page)
       const view = await linkTransferView(phone.page)
       if (view.squirrel) seen.squirrel = true
       if (view.size) seen.sizes.add(view.size)
+      if (main.percent !== null && view.percent !== null) {
+        seen.pairs.push(`${main.percent}/${view.percent}`)
+        assert.ok(
+          main.percent <= view.percent,
+          `the main device shows ${main.percent} %, more than the new device's ${view.percent} %`,
+        )
+      }
       return (await linkProgress(phone.page)) === 'done'
     },
     { timeoutMs: 40_000, fixed: true },
@@ -80,7 +94,7 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     )
   }
   ctx.step(
-    `transfer shown: squirrel seen ${seen.squirrel}, sizes seen ${[...seen.sizes].join(' | ') || 'none (the vault is too small to catch)'}`,
+    `transfer shown: squirrel seen ${seen.squirrel}, sizes seen ${[...seen.sizes].join(' | ') || 'none (the vault is too small to catch)'}, percent main/new ${seen.pairs.join(' ') || 'none caught'}`,
   )
   await openLinkedVault(phone.page, phone.passphrase)
   await expectThreads(

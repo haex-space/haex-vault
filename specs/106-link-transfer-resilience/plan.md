@@ -12,8 +12,8 @@ Four changes to the link transfer of spec 024, in the order they can land indepe
    (`Change::wire_size`) on both sides; a shared component shows percent, "212 of 480 MB", the speed from the
    file sync's `useTransferSpeed`, and the squirrel sprite of `files/Loader.vue`.
    The main device and the new device show the same progress: the new device confirms every stored page with an
-   `Applied { done }` message (haex-link/2) and the main device shows that, not what it handed to the connection
-   (research R12). This brings the `haex-link/2` negotiation forward into its own stage A2.
+   `Applied { done }` message and the main device shows that, not what it handed to the connection
+   (research R12). This is its own stage A2.
 2. **Connection info (story 2), everywhere iroh is used**: one `ConnectionRegistry` fed by one iroh `EndpointHooks`
    (`after_handshake`) that both of the app's two endpoints install, so every incoming and outgoing connection (link,
    sync, file access, extension channels) is registered once, with its selected path classified as _local network_,
@@ -57,7 +57,7 @@ and the resume; the existing two-device harness `sync/test_support.rs` for cut-a
 
 **Constraints**: no second path reading anywhere; no new inbound surface that answers a stranger with anything but a closed connection, and it is throttled like the extension channel's admission (`extensions/peers/throttle.rs`); no key material
 in logs, status or info text; progress events stay throttled (a large vault must not flood the interface);
-`haex-link/1` devices keep working (research R5).
+the protocol changes in place, with no compatibility with older builds (research R5).
 
 **Scale/Scope**: vaults from empty to some GB; one link at a time per main device, several paused ones allowed.
 
@@ -118,7 +118,7 @@ specs/106-link-transfer-resilience/
 ├── quickstart.md            # manual and e2e validation
 ├── contracts/
 │   ├── tauri-commands.md    # new and changed commands and events, bindings
-│   ├── wire.md              # haex-link/2 and haex-link-resume/1
+│   ├── wire.md              # haex-link/1 as changed, and haex-link-resume/1
 │   └── ui.md                # the shared component, the info, texts, test ids
 ├── checklists/requirements.md
 └── tasks.md                 # by /speckit-tasks
@@ -147,7 +147,7 @@ src-tauri/src/sync/connections_tests.rs      # NEW
 src-tauri/src/sync/endpoint.rs               # installs the hook; path_kinds() asks the registry
 src-tauri/src/files/peer/client.rs           # route() asks the registry
 src-tauri/src/sync/endpoint_protocols.rs     # registers the resume handler
-src-tauri/src/sync/wire.rs                   # + LINK_RESUME_ALPN, LINK_ALPN_V2
+src-tauri/src/sync/wire.rs                   # + LINK_RESUME_ALPN
 src-tauri/src/sync/commands.rs               # + link_join_resume_now, link_paused_list, link_paused_cancel
 src-tauri/src/instances/link_vault.rs        # keep-on-pause, `.paused` marker, reopen with passphrase
 src-tauri/src/identity/migrations.rs         # + link_join_resume_no_sync, pending_links peer_name
@@ -168,17 +168,17 @@ brings `LinkSheet.vue` below the boundary.
 
 ## Stages (one PR each)
 
-| Stage | Content                                                                                                                                                             | Needs                            | Spec                  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------- |
-| A     | `LinkTransfer.vue`, size and speed, squirrel (and the `SquirrelNut` refactor if approved)                                                                           | nothing                          | FR-001 to FR-004, US1 |
-| A2    | `link/rendezvous.rs` extracted from `host_task.rs`, `haex-link/2` negotiation with `PlanV2`, `Applied { done }` acknowledgements, host shows the confirmed progress | nothing                          | FR-019, US1           |
-| B1    | `connections.rs` (registry, hook on both endpoints, classification), command + event, replace `path_kinds` and `PeerClient::route`, diagnostic timings              | nothing                          | FR-005 to FR-009, US2 |
-| B2    | `ConnectionInfo.vue`, placed in the link views, own-devices list, file manager's remote places, extension peers (the inventory of UI places is the first task)      | A, B1                            | FR-005, FR-008, US2   |
-| C     | Measurement on two real devices, then the fix it points at                                                                                                          | B                                | US4, SC-004           |
-| D     | Pause and continue in the running app: wire, resume handler, resume dial, `Paused` UI                                                                               | A (state shown in the component) | FR-010 to FR-014, US3 |
-| E     | Survive an app restart: marker, start-page entry, passphrase, cleanup rule                                                                                          | D                                | FR-015                |
-| F     | Optional: Android foreground service                                                                                                                                | D measured on a phone (SC-005)   | FR-016                |
-| G     | Closing: spec 024 pointer, real-device runs, main CI check                                                                                                          | all                              | all                   |
+| Stage | Content                                                                                                                                                        | Needs                            | Spec                  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------- |
+| A     | `LinkTransfer.vue`, size and speed, squirrel (and the `SquirrelNut` refactor if approved)                                                                      | nothing                          | FR-001 to FR-004, US1 |
+| A2    | `link/rendezvous.rs` extracted from `host_task.rs`, `Plan` with the link id, `Applied { done }` acknowledgements, host shows the confirmed progress            | nothing                          | FR-019, US1           |
+| B1    | `connections.rs` (registry, hook on both endpoints, classification), command + event, replace `path_kinds` and `PeerClient::route`, diagnostic timings         | nothing                          | FR-005 to FR-009, US2 |
+| B2    | `ConnectionInfo.vue`, placed in the link views, own-devices list, file manager's remote places, extension peers (the inventory of UI places is the first task) | A, B1                            | FR-005, FR-008, US2   |
+| C     | Measurement on two real devices, then the fix it points at                                                                                                     | B                                | US4, SC-004           |
+| D     | Pause and continue in the running app: wire, resume handler, resume dial, `Paused` UI                                                                          | A (state shown in the component) | FR-010 to FR-014, US3 |
+| E     | Survive an app restart: marker, start-page entry, passphrase, cleanup rule                                                                                     | D                                | FR-015                |
+| F     | Optional: Android foreground service                                                                                                                           | D measured on a phone (SC-005)   | FR-016                |
+| G     | Closing: spec 024 pointer, real-device runs, main CI check                                                                                                     | all                              | all                   |
 
 A and B are P1 and small; D is the large one and is split in two commits groups (wire + host, then join + UI) if it
 approaches 1000 lines.

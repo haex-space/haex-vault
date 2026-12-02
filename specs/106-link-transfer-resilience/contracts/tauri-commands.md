@@ -63,8 +63,8 @@ type LinkJoinState =
 ```
 
 `LinkFailure` gains `cannot_continue` (FR-013: refused three times, retention time over, storage full, version
-mismatch on continue). `connection_lost` is no longer the result of a break in a `haex-link/2` transfer; it stays for
-a break before the transfer and for `haex-link/1`.
+mismatch on continue). `connection_lost` is no longer the result of a break during the transfer; it stays for
+a break before the transfer.
 
 ## New: `link_join_resume_now`
 

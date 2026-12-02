@@ -3,18 +3,17 @@
 Frames are those of the sync protocol (`u32 BE length ‖ postcard`), with the limits of `haex-link/1`: 64 KiB until
 both proofs checked out, 4 MiB after.
 
-## `haex-link/2` (first exchange)
+## `haex-link/1` (first exchange, as changed by spec 106)
 
-Same as `haex-link/1` (spec 024 `contracts/sync-protocol.md`) with two changes. First, after the accepted `Decision`, the
-host sends
+Same as `haex-link/1` (spec 024 `contracts/sync-protocol.md`) with two changes, made in place because there is no
+installed version to stay compatible with (research R5). First, after the accepted `Decision`, the host sends
 
 ```text
-H → N: PlanV2 { total: u64, link_id: [u8; 32] }
+H → N: Plan { total: u64, link_id: [u8; 32] }
 ```
 
-instead of `Plan { total }`. `PlanV2` is a variant appended to `LinkMessage` (index after `Plan`). The new device stores
-its resume record (data-model.md) on receiving it. Everything else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`,
-`Transfer`, `Done`, `Abort`) is unchanged.
+The `link_id` is new in `Plan`. The new device stores its resume record (data-model.md) on receiving it. Everything
+else (`Hello`, `Proof`, `HostProof`, `Decision`, `Page`, `Transfer`, `Done`, `Abort`) is unchanged.
 
 **Acknowledgement** (spec FR-019, research R12): after it has stored a page, the new device sends
 
@@ -25,15 +24,10 @@ N → H: Applied { done: u64 }   // bytes stored since this connection's plan, i
 after every stored page (a page is a few MB at most and the frame a few bytes, so there is nothing to throttle, and
 the two devices stay within one page of each other). `done` counts from the start of **this connection's** plan, so a
 continued transfer reports what it stored in this connection; the main device adds the part before it (data-model.md,
-`plan_total`). `Applied` and `PlanV2` are the variants appended to `LinkMessage` by PR A2 (`Applied` first, then
-`PlanV2`); the resume variants follow in a later PR. The main device reads these while it writes pages, shows the last `done` as its
-progress, and treats any other message as the next step (the `Done` after `Transfer`). It never shows more than the last
-`Applied`. A value above the announced total, or smaller than a previous one, ends the link as a protocol error.
-
-Second, the acknowledgement above.
-
-**Negotiation**: the new device's endpoint lists `haex-link/2` and `haex-link/1`; the host dials `/2` first and `/1`
-when the ALPN is refused. A `/1` link works as before and cannot continue after a break.
+`plan_total`). `Applied` is the variant appended to `LinkMessage` by PR A2; the resume variants follow in a later PR.
+The main device reads these while it writes pages, shows the last `done` as its progress, and treats any other message
+as the next step (the `Done` after `Transfer`). It never shows more than the last `Applied`. A value above the
+announced total, or smaller than a previous one, ends the link as a protocol error.
 
 ## `haex-link-resume/1` (continue)
 

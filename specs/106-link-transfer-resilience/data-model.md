@@ -10,7 +10,7 @@ One row at most: a vault is filled by one link.
 
 | Column          | Type    | Notes                                                                                                       |
 | --------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `link_id`       | BLOB 32 | Sent by the main device in `Plan` (haex-link/2); names the link on both sides.                              |
+| `link_id`       | BLOB 32 | Sent by the main device in `Plan`; names the link on both sides.                                            |
 | `host_endpoint` | BLOB 32 | The main device's iroh endpoint id (the remote id of the first connection).                                 |
 | `host_addr`     | BLOB    | The main device's last known address (direct addresses and relay URL), postcard of the iroh address.        |
 | `resume_secret` | BLOB 32 | Session secret of the first exchange (`LinkCode::session_secret`). Key material: only in this encrypted DB. |
@@ -19,9 +19,9 @@ One row at most: a vault is filled by one link.
 | `started_at`    | INTEGER | Milliseconds since the epoch; the retention time counts from here (research R11).                           |
 | `refusals`      | INTEGER | Consecutive refused dials; reset by a connection that gets as far as the proof (research R8).               |
 
-Written when the first `Plan` arrives (haex-link/2), with `done = 0`. Updated after each page is applied. When the
+Written when the first `Plan` arrives, with `done = 0`. Updated after each page is applied. When the
 link finishes, delete the resume row and keep the vault. When the link is cancelled, delete the vault and the row with
-it. A transfer over `haex-link/1` writes no row and cannot continue (research R5).
+it.
 
 ### `pending_links_no_sync` (existing, on the main device) + `peer_name`, `plan_total`, `plan_done`
 
