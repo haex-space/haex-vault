@@ -11,7 +11,9 @@ use crate::storage::query::Query;
 use crate::sync::device_list;
 use crate::sync::keys::hex;
 use crate::sync::servers::{self, is_iroh_relay, is_nostr_relay, ServerConfig};
-use crate::sync::servers_grace::{config_hash, record_change, Grace, MAX_RELAYS};
+use crate::sync::servers_grace::{
+    config_hash, record_change, Grace, PhasedOut, RelayKind, MAX_RELAYS,
+};
 
 /// Preference key of the grace record. Value: a JSON object, see [`Grace`].
 pub(crate) const PREF_GRACE: &str = "sync.servers.grace";
@@ -85,6 +87,57 @@ pub(crate) fn store_change(
         write_grace(tx, &record)?;
     }
     Ok(())
+}
+
+/// The relays that are being phased out right now and when that ends, or `None` when no record is
+/// live: the date has not passed, not every other device applied the lists (`own` unknown reads as
+/// not applied), and a relay of the record is outside the person's lists.
+pub(crate) fn live_phased_out(
+    q: &mut impl Query,
+    own: Option<&[u8; 32]>,
+    now_ms: u64,
+) -> haex_crdt::Result<Option<(u64, PhasedOut)>> {
+    let Some(record) = read_grace(q)? else {
+        return Ok(None);
+    };
+    let config = servers::read(q)?;
+    let all_applied = match own {
+        Some(own) => applied_by_others(q, &config, own)?.0,
+        None => false,
+    };
+    if !record.is_live(&config, now_ms, all_applied) {
+        return Ok(None);
+    }
+    Ok(Some((record.ends_ms, record.phased_out(&config))))
+}
+
+/// Ends the grace period of one relay: takes `url` out of the record, and removes the record when
+/// no relay outside the person's lists is left in it. `false` when `url` is not being phased out,
+/// and nothing changes.
+pub(crate) fn end_relay(
+    tx: &mut CrdtTransaction<'_>,
+    kind: RelayKind,
+    url: &str,
+) -> haex_crdt::Result<bool> {
+    let Some(record) = read_grace(tx)? else {
+        return Ok(false);
+    };
+    let config = servers::read(tx)?;
+    if !record
+        .phased_out(&config)
+        .of(kind)
+        .iter()
+        .any(|entry| entry == url)
+    {
+        return Ok(false);
+    }
+    let next = record.without(kind, url);
+    if next.phased_out(&config).is_empty() {
+        clear_grace(tx)?;
+    } else {
+        write_grace(tx, &next)?;
+    }
+    Ok(true)
 }
 
 /// Whether every other device the effective list names runs on `config`'s lists, and whether

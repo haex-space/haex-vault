@@ -29,6 +29,7 @@ import {
   sortDevices,
 } from '../src/lib/sync/deviceStatus.ts'
 import {
+  phasedOutEntries,
   serverEntries,
   withEnabled,
   withoutServer,
@@ -574,4 +575,39 @@ test('removing an added server forgets that it was switched off', () => {
     withoutServer(['wss://c', 'wss://d'], ['wss://c', 'wss://b'], 'wss://c'),
     { added: ['wss://d'], disabled: ['wss://b'] },
   )
+})
+
+test('phased-out relays are the grace record of that kind, without a record there are none', () => {
+  const grace = {
+    endsAtMs: 5,
+    nostrRelays: ['wss://old'],
+    irohRelays: ['https://old'],
+  }
+  assert.deepEqual(phasedOutEntries(null, 'nostrRelays', []), [])
+  assert.deepEqual(phasedOutEntries(grace, 'nostrRelays', []), [
+    { url: 'wss://old', endsAtMs: 5 },
+  ])
+  assert.deepEqual(phasedOutEntries(grace, 'irohRelays', []), [
+    { url: 'https://old', endsAtMs: 5 },
+  ])
+})
+
+test('a relay that is back in the list and switched on is not shown as phased out', () => {
+  const grace = {
+    endsAtMs: 5,
+    nostrRelays: ['wss://a', 'wss://b'],
+    irohRelays: [],
+  }
+  const listed = serverEntries([], ['wss://a'], [])
+  assert.deepEqual(phasedOutEntries(grace, 'nostrRelays', listed), [
+    { url: 'wss://b', endsAtMs: 5 },
+  ])
+})
+
+test('a built-in server that is switched off is listed and still shown as phased out', () => {
+  const grace = { endsAtMs: 5, nostrRelays: ['wss://a'], irohRelays: [] }
+  const listed = serverEntries(['wss://a'], [], ['wss://a'])
+  assert.deepEqual(phasedOutEntries(grace, 'nostrRelays', listed), [
+    { url: 'wss://a', endsAtMs: 5 },
+  ])
 })
