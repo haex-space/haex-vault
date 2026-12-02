@@ -96,6 +96,7 @@ async fn joiner_that_vanishes(
         drop(join_recv);
         link_id
     };
+    let mut timings = LinkTimings::default();
     let (host_result, link_id) = tokio::join!(
         run(
             &mut host_send,
@@ -105,6 +106,7 @@ async fn joiner_that_vanishes(
             |_| {},
             async { Decision::Accept { as_main: false } },
             |_| {},
+            &mut timings,
         ),
         script,
     );
@@ -293,6 +295,7 @@ async fn link_whose_done_is_lost(
             |_| {},
             async { Decision::Accept { as_main: false } },
             |_| {},
+            &mut LinkTimings::default(),
         )
         .await
     };
@@ -321,6 +324,7 @@ async fn link_whose_done_is_lost(
                     }
                 }
             },
+            &mut LinkTimings::default(),
         )
         .await
     };

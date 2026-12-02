@@ -84,6 +84,9 @@ pub(super) struct Run {
     pub(super) join_progress: Vec<LinkProgress>,
     /// Both of the above in the order they happened, `true` for the main device's.
     pub(super) timeline: Vec<(bool, LinkProgress)>,
+    /// What each side measured of the page exchange (spec 106, FR-009).
+    pub(super) host_timings: LinkTimings,
+    pub(super) join_timings: LinkTimings,
 }
 
 /// Runs both sides against each other with the given code and decision.
@@ -102,6 +105,8 @@ pub(super) async fn link(
     let host_progress = std::sync::Mutex::new(Vec::new());
     let join_progress = std::sync::Mutex::new(Vec::new());
     let timeline = std::sync::Mutex::new(Vec::new());
+    let mut host_timings = LinkTimings::default();
+    let mut join_timings = LinkTimings::default();
     let host = Host {
         replica: &main.device.replica,
         keys: &main.keys,
@@ -134,6 +139,7 @@ pub(super) async fn link(
                 host_progress.lock().expect("lock").push(progress);
                 timeline.lock().expect("lock").push((true, progress));
             },
+            &mut host_timings,
         )
         .await
     };
@@ -150,6 +156,7 @@ pub(super) async fn link(
                     timeline.lock().expect("lock").push((false, progress));
                 }
             },
+            &mut join_timings,
         ),
     );
     Run {
@@ -159,6 +166,8 @@ pub(super) async fn link(
         host_progress: host_progress.into_inner().expect("lock"),
         join_progress: join_progress.into_inner().expect("lock"),
         timeline: timeline.into_inner().expect("lock"),
+        host_timings,
+        join_timings,
     }
 }
 
@@ -255,6 +264,39 @@ async fn both_sides_count_the_transfer_the_same_way() {
         outcome.join_progress, outcome.host_progress,
         "the new device sees what the host reports"
     );
+}
+
+#[tokio::test]
+async fn both_sides_measure_the_same_pages_for_the_diagnostic_log() {
+    let main = Member::genesis();
+    for id in ["t1", "t2", "t3"] {
+        write_thread(&main.device, id);
+    }
+    let joiner = newcomer();
+    let code = LinkCode::generate();
+
+    let outcome = link(
+        &main,
+        &joiner,
+        &code,
+        &code,
+        Decision::Accept { as_main: false },
+        local_schema(),
+    )
+    .await;
+    outcome.host.expect("linked");
+
+    let total = outcome
+        .host_progress
+        .last()
+        .expect("the host reports")
+        .total;
+    assert!(outcome.host_timings.pages > 0, "at least one page");
+    assert_eq!(outcome.host_timings.pages, outcome.join_timings.pages);
+    assert_eq!(outcome.host_timings.bytes, total);
+    assert_eq!(outcome.join_timings.bytes, total);
+    assert!(outcome.host_timings.first_page.is_some());
+    assert!(outcome.join_timings.first_page.is_some());
 }
 
 #[tokio::test]

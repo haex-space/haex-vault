@@ -446,6 +446,15 @@ impl SyncNode {
         }
     }
 
+    /// How many iroh-Relays this endpoint uses now (for the diagnostic log of a link, spec 106).
+    pub fn relay_count(&self) -> usize {
+        self.inner
+            .applied_relays
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
+    }
+
     /// Sets the relays every sync dial names besides what its address says (spec 105).
     pub fn set_dial_relays(&self, relays: Vec<RelayUrl>) {
         *self

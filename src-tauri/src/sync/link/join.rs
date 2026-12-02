@@ -8,6 +8,7 @@
 //! `Done` this side sent, the caller deletes it (FR-025).
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
@@ -21,6 +22,7 @@ use crate::sync::inbound::Inbox;
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
+use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending, State};
 use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::LinkMessage;
@@ -62,13 +64,15 @@ pub struct Joined {
 }
 
 /// Runs the joining side on `send`/`recv`, the stream the host opened on the
-/// connection from the endpoint `remote_endpoint`.
+/// connection from the endpoint `remote_endpoint`. `timings` collects what the pages cost here
+/// (spec 106, FR-009); the caller writes it to the log when the link ends.
 pub async fn run<W, R>(
     send: &mut W,
     recv: &mut R,
     remote_endpoint: [u8; 32],
     join: &Join<'_>,
     on_stage: impl Fn(Stage),
+    timings: &mut LinkTimings,
 ) -> Result<Joined, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
@@ -132,16 +136,23 @@ where
         _ => return Err(LinkError::Protocol("expected the plan of the transfer")),
     };
     on_stage(Stage::Transferring { progress });
+    let started = Instant::now();
     let (link_id, envelopes, list_payload, list_signature, vault_secret) = loop {
+        let waiting = Instant::now();
         match expect_value(recv, FRAME_LIMIT).await? {
             LinkMessage::Page(page) => {
+                let waited = waiting.elapsed();
+                timings.first_page(started.elapsed());
+                let size = page.size();
                 let replica = Arc::clone(join.replica);
+                let applying = Instant::now();
                 let (back, received) = tokio::task::spawn_blocking(move || {
                     let received = inbox.receive(&replica, page);
                     (inbox, received)
                 })
                 .await?;
                 inbox = back;
+                timings.page(size, waited, applying.elapsed());
                 received?;
                 let target = inbox.stored_bytes();
                 if target > progress.total || target < progress.done {
