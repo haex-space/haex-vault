@@ -165,6 +165,22 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
     effect: 'write',
   }),
   setting({
+    // Changes where devices find each other: a guardrail, never callable by agents (FR-036).
+    id: 'settings.sync.servers.endGrace',
+    description:
+      'End the grace period of one Nostr or iroh server the person removed or switched off: this device stops using it at once, and devices that still have it in their lists no longer find this device through it.',
+    input: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['nostr', 'iroh'] },
+        url: { type: 'string' },
+      },
+      required: ['kind', 'url'],
+    },
+    scope: 'guardrails',
+    effect: 'destructive',
+  }),
+  setting({
     // Locks a device out of the vault: a guardrail, never callable by agents (FR-036).
     id: 'settings.devices.remove',
     description:

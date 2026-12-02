@@ -48,3 +48,36 @@ export function withoutServer(
     disabled: disabled.filter((entry) => entry !== url),
   }
 }
+
+/** A relay that stays in use for a while although the person removed or switched it off (spec 105). */
+export type PhasedOutEntry = {
+  url: string
+  /** When it stops being used by date, in milliseconds since the epoch. */
+  endsAtMs: number
+}
+
+/** The grace period as `sync_servers_grace_get` returns it. */
+export type GraceFacts = {
+  endsAtMs: number
+  nostrRelays: readonly string[]
+  irohRelays: readonly string[]
+}
+
+/**
+ * The relays of one kind that are phased out, read-only, below the person's list. A relay that is
+ * in use in the list (listed and switched on) is never shown here, so a relay the person added
+ * again does not show twice; a built-in server that was switched off stays listed and shows here as
+ * well, because it still receives connections until the period ends.
+ */
+export function phasedOutEntries(
+  grace: GraceFacts | null,
+  kind: 'nostrRelays' | 'irohRelays',
+  entries: readonly ServerEntry[],
+): PhasedOutEntry[] {
+  if (grace === null) return []
+  return grace[kind]
+    .filter(
+      (url) => !entries.some((entry) => entry.url === url && entry.enabled),
+    )
+    .map((url) => ({ url, endsAtMs: grace.endsAtMs }))
+}
