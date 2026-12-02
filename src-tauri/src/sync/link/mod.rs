@@ -9,6 +9,8 @@ pub mod host_task;
 pub mod join;
 pub mod join_task;
 pub mod meeting;
+pub mod path_log;
+pub mod path_watch;
 pub mod pending;
 pub mod rendezvous;
 pub mod status;

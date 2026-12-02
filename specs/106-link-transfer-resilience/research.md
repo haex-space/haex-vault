@@ -62,6 +62,11 @@ diagnostic log, no key material) gets, per link and side:
    writes pages back to back; on a phone the apply time, not the network, may bound the speed.
 3. The pages are small, so the per-page cost dominates (page size is `Change::wire_size`-bounded; the frame limit is
    4 MiB).
+4. The main device waits for the new device's `Applied` after every page (stage A2, FR-019): network and apply never
+   overlap, so a page costs transfer time plus apply time plus one round trip. Before A2 the host wrote pages back to
+   back and only the connection's flow control held it. The log line tells it apart from the apply-bound case: a
+   large `waited` on the new device with a small `worked` is the network or the round trip; a large `worked` is the
+   apply.
 
 **Why**: story 4 is the operator's actual complaint, and a plan that picks one of three plausible causes would fix a
 cause it has not seen. The measurement code is small and stays as diagnostics.

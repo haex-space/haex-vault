@@ -27,6 +27,8 @@ use crate::sync::link::code::{CodeError, LinkCode};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::join::{self, Join, Stage};
 use crate::sync::link::meeting::{self, LinkMeeting};
+use crate::sync::link::path_log::{LinkTimings, Outcome as PathOutcome};
+use crate::sync::link::path_watch::{relay_mode_name, DirectContext, PathWatch};
 use crate::sync::link::status::{LinkFailure, LinkJoinState};
 use crate::sync::link::wire::AbortReason;
 use crate::sync::replica::Replica;
@@ -369,18 +371,38 @@ async fn exchange(
         this.update(emit, state);
     };
     let remote = *connection.remote_id().as_bytes();
+    let started = std::time::Instant::now();
+    let watch = PathWatch::start(
+        Arc::clone(&this.connections),
+        remote,
+        DirectContext {
+            direct_offered: endpoint.addr().ip_addrs().count(),
+            bound_to_one_address: crate::sync::endpoint::app_bind_addr().is_some(),
+            relays: relay_mode_name(&config.relay_mode).to_string(),
+        },
+    );
+    let mut timings = LinkTimings::default();
     let run = async {
         let (mut send, mut recv) = tokio::time::timeout(STREAM_TIMEOUT, connection.accept_bi())
             .await
             .map_err(|_| LinkError::TimedOut)?
             .map_err(|_| LinkError::TimedOut)?;
-        join::run(&mut send, &mut recv, remote, &joining, on_stage).await
+        join::run(&mut send, &mut recv, remote, &joining, on_stage, &mut timings).await
     };
     let result = tokio::select! {
         biased;
         _ = cancel.cancelled() => Err(LinkError::Aborted(AbortReason::Cancelled)),
         result = run => result,
     };
+    let ended = match &result {
+        Ok(_) => PathOutcome::Linked,
+        Err(LinkError::Declined) => PathOutcome::Declined,
+        Err(_) => PathOutcome::Failed,
+    };
+    log::info!(
+        "{}",
+        timings.line("joining", ended, started.elapsed(), &watch.finish())
+    );
     match result {
         Ok(_) => {
             wait_for_close(&connection, cancel).await;

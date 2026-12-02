@@ -13,6 +13,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Instant;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -22,6 +23,7 @@ use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::applied;
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
+use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending, State};
 use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::{AbortReason, LinkMessage, SecretBytes};
@@ -67,7 +69,8 @@ pub struct Host<'a> {
 /// Runs the host side on `send`/`recv`, the stream to the endpoint
 /// `remote_endpoint`. `on_new_device` learns the new device's name once its
 /// proof checked out; `decision` resolves when the user answered; `on_progress` learns how far the
-/// snapshot has gone over once the user said yes.
+/// snapshot has gone over once the user said yes. `timings` collects what the page exchange cost
+/// (spec 106, FR-009); the caller writes it to the log when the link ends.
 pub async fn run<W, R, F>(
     send: &mut W,
     recv: &mut R,
@@ -76,6 +79,7 @@ pub async fn run<W, R, F>(
     on_new_device: impl FnOnce(NewDevice),
     decision: F,
     mut on_progress: impl FnMut(LinkProgress),
+    timings: &mut LinkTimings,
 ) -> Result<Outcome, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
@@ -189,6 +193,7 @@ where
         &transfer,
         progress,
         &mut on_progress,
+        timings,
     )
     .await?;
     match reply {
@@ -211,11 +216,23 @@ async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     transfer: &LinkMessage,
     plan: LinkProgress,
     on_progress: &mut impl FnMut(LinkProgress),
+    timings: &mut LinkTimings,
 ) -> Result<LinkMessage, LinkError> {
+    let started = Instant::now();
     let mut done = plan.done;
-    while let Some(page) = outbox.next_page() {
+    loop {
+        let built = Instant::now();
+        let Some(page) = outbox.next_page() else {
+            break;
+        };
+        let size = page.size();
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
+        let written = Instant::now();
         done = applied::read_applied(recv, plan, done).await?;
+        timings.first_page(started.elapsed());
+        // The main device's work on a page is building and writing it; the rest is waiting for the
+        // new device to store it.
+        timings.page(size, written.elapsed(), written.duration_since(built));
         on_progress(LinkProgress {
             done,
             total: plan.total,

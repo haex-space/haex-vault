@@ -21,6 +21,8 @@ use crate::sync::keys;
 use crate::sync::link::code::{LinkCode, CODE_LIFETIME};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::host::{self, Decision, Host, Outcome};
+use crate::sync::link::path_log::{LinkTimings, Outcome as PathOutcome};
+use crate::sync::link::path_watch::{DirectContext, PathWatch};
 use crate::sync::link::rendezvous::Rendezvous;
 use crate::sync::link::status::{LinkCodeInfo, LinkProgress, LinkingStage, LinkingStatus};
 use crate::sync::link::text;
@@ -313,10 +315,21 @@ async fn drive(
         found = rendezvous.first(expires_at) => found?,
     };
     // The code counts as used from here on.
+    let direct_offered = addr.ip_addrs().count();
     let dialed = dial(runtime, &mut rendezvous, addr).await;
     rendezvous.close().await;
     let connection = dialed?;
     let remote = *connection.remote_id().as_bytes();
+    let started = std::time::Instant::now();
+    let watch = PathWatch::start(
+        Arc::clone(runtime.node.connections()),
+        remote,
+        DirectContext {
+            direct_offered,
+            bound_to_one_address: crate::sync::endpoint::app_bind_addr().is_some(),
+            relays: format!("{} in use", runtime.node.relay_count()),
+        },
+    );
     let (mut send, mut recv) = connection
         .open_bi()
         .await
@@ -346,6 +359,7 @@ async fn drive(
         schema: local_schema(),
         now_ms: now_ms(),
     };
+    let mut timings = LinkTimings::default();
     let outcome = host::run(
         &mut send,
         &mut recv,
@@ -354,8 +368,18 @@ async fn drive(
         on_new_device,
         decision,
         on_progress,
+        &mut timings,
     )
     .await;
+    let ended = match &outcome {
+        Ok(Outcome::Linked { .. }) => PathOutcome::Linked,
+        Ok(Outcome::Rejected) => PathOutcome::Declined,
+        Err(_) => PathOutcome::Failed,
+    };
+    log::info!(
+        "{}",
+        timings.line("hosting", ended, started.elapsed(), &watch.finish())
+    );
     let _ = send.finish();
     if matches!(outcome, Ok(Outcome::Linked { .. })) {
         // The list changed behind `VaultDb`, so tell the session and
