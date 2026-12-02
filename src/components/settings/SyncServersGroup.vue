@@ -66,10 +66,13 @@ function armEndTimer() {
   clearTimeout(endTimer)
   if (grace.value === null) return
   const wait = Math.max(grace.value.endsAtMs - Date.now(), 1_000)
-  endTimer = setTimeout(() => {
-    endTimer = undefined
-    void loadAsync()
-  }, Math.min(wait, MAX_TIMER_MS))
+  endTimer = setTimeout(
+    () => {
+      endTimer = undefined
+      void loadAsync()
+    },
+    Math.min(wait, MAX_TIMER_MS),
+  )
 }
 
 onBeforeUnmount(() => clearTimeout(endTimer))
