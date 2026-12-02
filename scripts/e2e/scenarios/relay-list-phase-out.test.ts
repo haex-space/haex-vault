@@ -27,6 +27,9 @@ scenario('relay-list-phase-out', { timeoutMs: 300_000 }, async (ctx) => {
   const laptop = group.device('anna/laptop')
   const tablet = group.device('anna/tablet')
   await expectOnline(ctx, laptop, tablet, true)
+  // Keep the grace record live until this scenario ends it manually. If the tablet applies the
+  // replacement list first, the automatic applied-marker rule ends grace before the assertions.
+  await tablet.stop()
 
   await openSettings(laptop.page)
   await laptop.page.click('settings-category-federation')
