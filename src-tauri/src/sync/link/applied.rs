@@ -58,6 +58,8 @@ pub(super) async fn read_applied<R: AsyncRead + Unpin>(
         }
         LinkMessage::Applied { .. } => Err(LinkError::Protocol("an acknowledgement went back")),
         LinkMessage::Abort { reason } => Err(LinkError::Aborted(reason)),
-        _ => Err(LinkError::Protocol("expected an acknowledgement for the page")),
+        _ => Err(LinkError::Protocol(
+            "expected an acknowledgement for the page",
+        )),
     }
 }
