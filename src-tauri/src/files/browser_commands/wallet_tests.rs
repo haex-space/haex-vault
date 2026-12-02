@@ -100,9 +100,10 @@ async fn two_copies_of_one_file_have_two_names() {
     let scene = Scene::new();
     put(&scene, "/", "a.pdf", b"pdf").await;
     let dir = tempfile::tempdir().unwrap();
+    let files = scene.files();
     let stage = || {
         stage_storage(
-            &scene.files(),
+            &files,
             "/a.pdf",
             dir.path(),
             "a.pdf".into(),
