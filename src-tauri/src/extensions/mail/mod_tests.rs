@@ -64,6 +64,23 @@ fn errors_name_no_secret_and_map_to_bridge_codes() {
 }
 
 #[test]
+fn only_a_refused_login_names_its_kind() {
+    let auth: BridgeError = MailError::Auth.into();
+    assert_eq!(auth.code.as_u16(), 2005);
+    assert_eq!(auth.details, Some(json!({ "kind": "authRefused" })));
+    for other in [
+        MailError::Connect("imap.example.org:993".into()),
+        MailError::Tls("expired".into()),
+        MailError::Imap("NO".into()),
+        MailError::Smtp("550".into()),
+        MailError::Timeout,
+    ] {
+        let bridge: BridgeError = other.into();
+        assert_eq!(bridge.details, None);
+    }
+}
+
+#[test]
 fn a_date_is_a_real_day_written_year_month_day() {
     assert_eq!(parse_date("2026-01-02"), Some((2026, 1, 2)));
     assert_eq!(parse_date("2024-02-29"), Some((2024, 2, 29)), "a leap year");
