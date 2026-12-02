@@ -17,14 +17,15 @@ export const SPEED_WINDOW_MS = 4000
 
 /**
  * The speed of a transfer in bytes per second, averaged over the samples of the last
- * `SPEED_WINDOW_MS`; `null` while those span less than half a second, which is also what a
- * stalled transfer shows once its last sample is older than the window.
+ * `windowMs` (the shared `SPEED_WINDOW_MS` by default); `null` while those span less than half a
+ * second, which is also what a stalled transfer shows once its last sample is older than the window.
  */
 export function downloadSpeed(
   samples: readonly ProgressSample[],
   now: number,
+  windowMs = SPEED_WINDOW_MS,
 ): number | null {
-  const recent = samples.filter((sample) => sample.at >= now - SPEED_WINDOW_MS)
+  const recent = samples.filter((sample) => sample.at >= now - windowMs)
   const first = recent[0]
   const last = recent[recent.length - 1]
   if (!first || !last) return null

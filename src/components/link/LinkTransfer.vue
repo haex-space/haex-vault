@@ -17,6 +17,9 @@ const props = defineProps<{
   label: string
 }>()
 
+/** Host updates arrive once per MB; keep two samples for transfers around 100 kB/s. */
+const SPEED_WINDOW_MS = 20_000
+
 const { t } = useI18n()
 
 const percent = computed(() => linkPercent(props.progress))
@@ -42,6 +45,7 @@ const size = computed(() => sizeText(props.progress))
       }}</span>
       <FilesSyncRuleSpeed
         :bytes="progress?.done ?? null"
+        :window-ms="SPEED_WINDOW_MS"
         data-testid="link-transfer-speed"
       />
     </p>

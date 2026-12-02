@@ -72,9 +72,9 @@ cause it has not seen. The measurement code is small and stays as diagnostics.
 
 **Decision**: the amount is `done` and `total` of `LinkProgress`, in decimal MB (the unit `formatSpeed` already uses),
 shown as `"212 of 480 MB"`; below 1 MB it shows kB. Speed is `useTransferSpeed(() => done)` and `formatSpeed`
-unchanged. The host announces progress only when the whole percent changes (`Shared::transferred`); a four-second
-speed window is fed at least once per percent, which is fine above roughly 40 MB and coarse below; the change is to
-announce also when `done` moved by at least 1 MB, which stays a few hundred events for a few hundred MB.
+unchanged. The host announces progress when the whole percent changes or `done` moved by at least 1 MB
+(`Shared::transferred`). The speed window is 20 seconds so that consecutive 1 MB samples remain available at about
+100 kB/s (one sample every 10 seconds), while stale speed still disappears after a bounded pause.
 
 **Why**: the speed logic is the file sync's, by the operator's request and the one-implementation rule. The new
 device already reports every page.
@@ -122,8 +122,11 @@ devices both); sending `link_id` only in the final `Transfer` (too late: the bre
 
 **Decision**: the continuing new device sends the **vector** of what its vault holds (the same `Vector` the sync
 protocol uses to ask for a pull); the main device runs `serve_pull(&replica, &vector)` and sends `Plan { total }` for
-the rest, the pages, the `Transfer` message and waits for `Done`, exactly as in the first exchange. The new device's
-percent continues as `stored_total - remaining`, where `stored_total` is kept in the resume record.
+the rest, the pages, the `Transfer` message and waits for `Done`, exactly as in the first exchange. Both sides persist
+cumulative completed bytes (`done` on the new device, `plan_done` on the main device). On continue, start with that
+completed count and set `total = max(previous_total, completed + total_remaining)`. Each sent or applied page advances
+`done`; if host data grew while paused, the total grows by the same amount while completed progress is preserved.
+Thus `0 <= done <= total` and progress never decreases across attempts.
 
 **Why**: the first exchange uses `serve_pull(&replica, &Vector::new())`, so a non-empty vector is the existing,
 tested path. Pages are applied by the sync inbox, which is idempotent for changes it already holds (verified in stage
@@ -135,12 +138,13 @@ connections: page boundaries move); a byte offset (the same).
 ## R7. Where the new device keeps what it needs, and the restart
 
 **Decision**: in the encrypted partly filled vault, a table `link_join_resume_no_sync` holds the host's endpoint
-id, the address to dial, the link id, the **session secret**, the total and the retention start. The secret is key
-material, so it never leaves the encrypted database. Beside the vault a marker file `<vault>.paused` (empty) replaces
+id, the address to dial, the link id, the **session secret**, the total, cumulative completed bytes and the retention
+start. The secret is key material, so it never leaves the encrypted database. Beside the vault a marker file
+`<vault>.paused` (empty) replaces
 the `.pending` marker while a link is paused, so the start-up cleanup (which cannot open the database) does not
-remove the vault; the cleanup removes a `.paused` vault older than the retention time by the file's modification
-time. To continue after a restart the person types the vault's passphrase (the one they chose when linking); the app
-then opens the vault, reads the record and runs the same resume.
+remove the vault; the marker's modification time preserves the transfer's start time, so cleanup removes a `.paused`
+vault when 24 hours have elapsed since the first plan. To continue after a restart the person types the vault's
+passphrase (the one they chose when linking); the app then opens the vault, reads the record and runs the same resume.
 
 **Why**: the vault is encrypted with that passphrase, so there is no way to open it without the person (and none
 should be added). This is why stage E is separate: stages A to D already give the standby case (the process stays
