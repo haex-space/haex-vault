@@ -215,7 +215,7 @@ async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     let mut done = plan.done;
     while let Some(page) = outbox.next_page() {
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
-        done = applied::read_page(recv, send, plan, done, on_progress).await?;
+        done = applied::read_page(recv, send, plan, done, &mut *on_progress).await?;
     }
     write_value(send, transfer, FRAME_LIMIT).await?;
     applied::read_until_other(
