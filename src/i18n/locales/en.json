@@ -2531,7 +2531,8 @@
       },
       "sync": {
         "servers": {
-          "set": "Set the connection servers"
+          "set": "Set the connection servers",
+          "endGrace": "End a server's grace period"
         }
       },
       "servers": {

@@ -2531,7 +2531,8 @@
       },
       "sync": {
         "servers": {
-          "set": "Verbindungsserver setzen"
+          "set": "Verbindungsserver setzen",
+          "endGrace": "Übergangszeit eines Servers beenden"
         }
       },
       "servers": {
