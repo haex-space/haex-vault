@@ -19,19 +19,12 @@
  */
 import { toast } from 'vue-sonner'
 import {
-  serverEntries,
-  withEnabled,
-  withoutServer,
-} from '~/lib/sync/serverEntries'
-import {
   isLinkTextInput,
   serversTakenOver,
   withLinkText,
   type LinkFormFields,
 } from '~/lib/sync/linkForm'
-import type { Ref } from 'vue'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
-import { linkPercent } from '~/lib/sync/linkProgress'
 
 interface Props {
   open: boolean
@@ -89,12 +82,10 @@ const doneVaultName = computed(() => {
   const current = state.value
   return current?.state === 'done' ? current.vaultName : ''
 })
-/** While the vault goes over: the whole percent; otherwise `undefined`. */
-const transferPercent = computed(() => {
+/** While the vault goes over: how far it has come; otherwise `null`. */
+const transferProgress = computed(() => {
   const current = state.value
-  return current?.state === 'transferring'
-    ? (linkPercent(current.progress) ?? 0)
-    : undefined
+  return current?.state === 'transferring' ? current.progress : null
 })
 const failureReason = computed(() => {
   const current = state.value
@@ -353,33 +344,6 @@ async function onCancel() {
   await joinCancelAsync()
 }
 
-type Kind = 'nostr' | 'iroh'
-const added: Record<Kind, Ref<string[]>> = {
-  nostr: nostrRelays,
-  iroh: irohRelays,
-}
-
-async function addRelayAsync(kind: Kind, url: string): Promise<boolean> {
-  serversFromLink.value = false
-  added[kind].value = [...added[kind].value, url]
-  serversFromLink.value = false
-  return true
-}
-
-function onToggleRelay(url: string, enabled: boolean) {
-  serversFromLink.value = false
-  disabledRelays.value = withEnabled(disabledRelays.value, url, enabled)
-  serversFromLink.value = false
-}
-
-function onRemoveRelay(kind: Kind, url: string) {
-  serversFromLink.value = false
-  const rest = withoutServer(added[kind].value, disabledRelays.value, url)
-  added[kind].value = rest.added
-  disabledRelays.value = rest.disabled
-  serversFromLink.value = false
-}
-
 /** Back to the form after a failure. */
 function onRetry() {
   state.value = null
@@ -489,50 +453,14 @@ function onOpenVault() {
               :labels="fieldLabels.input.value"
               data-testid="link-device-name"
             />
-            <div
-              v-if="serversFromLink && !serversOpen"
-              class="flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm"
-              data-testid="link-servers-summary"
-            >
-              <span class="text-muted-foreground">
-                {{
-                  t('onboarding.link.serversTaken', {
-                    count: serversTakenOver(fields()),
-                  })
-                }}
-              </span>
-              <UiButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid="link-servers-open"
-                @click="serversOpen = true"
-              >
-                {{ t('onboarding.link.serversShow') }}
-              </UiButton>
-            </div>
-            <template v-else>
-              <SettingsServerList
-                :label="t('onboarding.link.nostr')"
-                :description="t('onboarding.link.nostrDescription')"
-                :entries="serverEntries([], nostrRelays, disabledRelays)"
-                placeholder="wss://"
-                test-id="link-servers-nostr"
-                :add-async="(url: string) => addRelayAsync('nostr', url)"
-                @toggle="onToggleRelay"
-                @remove="onRemoveRelay('nostr', $event)"
-              />
-              <SettingsServerList
-                :label="t('onboarding.link.iroh')"
-                :description="t('onboarding.link.irohDescription')"
-                :entries="serverEntries([], irohRelays, disabledRelays)"
-                placeholder="https://"
-                test-id="link-servers-iroh"
-                :add-async="(url: string) => addRelayAsync('iroh', url)"
-                @toggle="onToggleRelay"
-                @remove="onRemoveRelay('iroh', $event)"
-              />
-            </template>
+            <OnboardingLinkServerSettings
+              v-model:nostr-relays="nostrRelays"
+              v-model:iroh-relays="irohRelays"
+              v-model:disabled-relays="disabledRelays"
+              v-model:from-link="serversFromLink"
+              v-model:open="serversOpen"
+              :taken-over="serversTakenOver(fields())"
+            />
           </div>
         </details>
       </form>
@@ -545,23 +473,15 @@ function onOpenVault() {
         :data-state="stateKind"
       >
         <template v-if="running">
-          <Icon
-            v-if="transferPercent === undefined"
-            name="lucide:loader-circle"
-            class="size-8 animate-spin"
+          <LinkTransfer
+            v-if="stateKind === 'transferring'"
+            :progress="transferProgress"
+            :label="t('onboarding.link.state.transferring')"
           />
-          <p class="font-medium">
-            {{ t(`onboarding.link.state.${stateKind}`) }}
-          </p>
-          <template v-if="transferPercent !== undefined">
-            <UiProgress
-              class="w-full max-w-md"
-              :value="transferPercent"
-              :label="t('onboarding.link.state.transferring')"
-              data-testid="link-transfer-bar"
-            />
-            <p class="text-sm text-muted-foreground">
-              {{ t('onboarding.link.percent', { percent: transferPercent }) }}
+          <template v-else>
+            <Icon name="lucide:loader-circle" class="size-8 animate-spin" />
+            <p class="font-medium">
+              {{ t(`onboarding.link.state.${stateKind}`) }}
             </p>
           </template>
           <p

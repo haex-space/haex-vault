@@ -75,7 +75,6 @@
       "retry": "Erneut versuchen",
       "openVault": "Vault öffnen",
       "searchingHint": "Der Code muss auf dem Hauptgerät gerade angezeigt werden.",
-      "percent": "{percent} %",
       "done": "Die Vault „{name}“ ist verknüpft.",
       "doneHint": "Öffne sie mit der Passphrase, die du eben vergeben hast.",
       "failedHint": "Auf diesem Gerät wurde nichts angelegt.",
@@ -131,6 +130,10 @@
         "submit": "Fertig"
       }
     }
+  },
+  "link": {
+    "percent": "{percent} %",
+    "size": "{done} von {total} {unit}"
   },
   "wm": {
     "keys": {
@@ -1141,7 +1144,6 @@
       "confirm": "Verknüpfen",
       "reject": "Ablehnen",
       "sending": "Übertrage die Vault an „{name}“ …",
-      "percent": "{percent} %",
       "done": "„{name}“ ist jetzt mit der Vault verknüpft.",
       "another": "Weiteres Gerät verknüpfen",
       "again": "Neuen Code anzeigen",
@@ -3192,8 +3194,7 @@
     },
     "breadcrumb": {
       "label": "Pfad",
-      "search": "Suchergebnisse",
-      "more": "Weitere Ordner"
+      "search": "Suchergebnisse"
     },
     "list": {
       "folders": "Ordner",

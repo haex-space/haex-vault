@@ -169,6 +169,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:peers-lost
 
+      - name: Check link transfer progress
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:link
+
       - name: Check vault lifecycle
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:vault-lifecycle

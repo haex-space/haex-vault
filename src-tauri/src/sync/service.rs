@@ -422,8 +422,9 @@ fn applied_event_sink<R: Runtime>(
     servers_wake: Arc<Notify>,
 ) -> Arc<dyn Fn(std::collections::BTreeSet<String>) + Send + Sync> {
     Arc::new(move |tables| {
-        // A server list that arrived by sync applies to the running endpoint and presence (spec 105).
-        if tables.contains("preferences") {
+        // A server list that arrived by sync applies to the running endpoint and presence (spec 105);
+        // a new device list changes who has to confirm it.
+        if tables.contains("preferences") || tables.contains("device_lists") {
             servers_wake.notify_one();
         }
         // The writes below are counted with the vault's close (`Replica::hold`), taken before their

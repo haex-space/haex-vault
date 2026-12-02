@@ -400,6 +400,23 @@ pub fn insert(tx: &mut CrdtTransaction<'_>, signed: &SignedList) -> haex_crdt::R
     Ok(())
 }
 
+/// The devices the effective list names, as `(device_pubkey, endpoint_id)`; empty while the
+/// vault has no valid list yet.
+pub fn effective_devices(q: &mut impl Query) -> haex_crdt::Result<Vec<([u8; 32], [u8; 32])>> {
+    let vault = crate::sync::keys::vault_pubkey(q)?.unwrap_or([0; 32]);
+    let valid = valid_lists(&load_all(q)?, &vault);
+    Ok(effective(&valid)
+        .map(|signed| {
+            signed
+                .list
+                .devices
+                .iter()
+                .map(|d| (d.device_pubkey, d.endpoint_id))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 /// Every stored list, unchecked.
 pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<StoredList>> {
     q.query_map(

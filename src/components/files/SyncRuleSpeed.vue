@@ -7,9 +7,9 @@
  */
 import { formatSpeed } from '~/lib/transferSpeed'
 
-const props = defineProps<{ bytes: number | null }>()
+const props = defineProps<{ bytes: number | null; windowMs?: number }>()
 
-const speed = useTransferSpeed(() => props.bytes)
+const speed = useTransferSpeed(() => props.bytes, props.windowMs)
 </script>
 
 <template>

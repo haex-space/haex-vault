@@ -64,18 +64,3 @@ export function breadcrumb(
   if (place.kind === 'folder') crumbs[crumbs.length - 1]!.target = false
   return crumbs
 }
-
-/** Shortens a path to at most `max` parts on the row, counting the overflow "…" as one: the root
- * stays first, the last parts stay at the end, the middle goes into `hidden`. */
-export function collapseCrumbs(
-  crumbs: readonly Crumb[],
-  max: number,
-): { visible: Crumb[]; hidden: Crumb[] } {
-  if (crumbs.length <= max) return { visible: [...crumbs], hidden: [] }
-  // Root and the overflow take two places; the rest goes to the end of the path (at least one).
-  const tail = Math.max(1, max - 2)
-  return {
-    visible: [crumbs[0]!, ...crumbs.slice(crumbs.length - tail)],
-    hidden: crumbs.slice(1, crumbs.length - tail),
-  }
-}

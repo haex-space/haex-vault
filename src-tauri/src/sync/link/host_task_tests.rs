@@ -137,3 +137,43 @@ fn the_end_of_the_link_clears_the_status_after_a_transfer() {
     assert_eq!(stage_of(&shared), None);
     assert_eq!(events.lock().expect("lock").last(), Some(&None));
 }
+
+/// How many events a run of `done` values produced, announced against `total`.
+fn announced(total: u64, steps: &[u64]) -> usize {
+    let (shared, events) = host();
+    awaiting(&shared, 1, true);
+    for done in steps {
+        shared.transferred(1, progress(*done, total));
+    }
+    let count = events.lock().expect("lock").len();
+    count
+}
+
+#[test]
+fn a_large_vault_is_announced_again_after_a_megabyte_inside_one_percent() {
+    // 1 GB: one percent is 10 MB, so the speed on the screen would be fed ten times too rarely.
+    let events = announced(
+        1_000_000_000,
+        &[0, 500_000, 999_999, 1_000_000, 1_500_000, 2_000_000],
+    );
+
+    assert_eq!(
+        events, 3,
+        "the first value, then one more megabyte, then another"
+    );
+}
+
+#[test]
+fn less_than_a_megabyte_inside_one_percent_is_not_announced() {
+    let events = announced(1_000_000_000, &[0, 100_000, 400_000, 999_999]);
+
+    assert_eq!(events, 1, "only the first value");
+}
+
+#[test]
+fn a_vault_below_a_megabyte_is_announced_per_percent_only() {
+    // 500 kB: a megabyte is more than the whole transfer, so the percent alone decides.
+    let events = announced(500_000, &[0, 1_000, 4_999, 5_000, 499_999, 500_000]);
+
+    assert_eq!(events, 4, "0 %, 1 %, 99 % and 100 %");
+}
