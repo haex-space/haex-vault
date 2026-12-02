@@ -10,6 +10,10 @@ export type FilesPeerDevice = {
  */
 id: string,
 /**
+ * The endpoint id as hex, which the device's connections are listed by (spec 106).
+ */
+endpointId: string,
+/**
  * `None` for a device without a name yet.
  */
 name: string | null, state: FilesPeerState, };

@@ -9,4 +9,9 @@ export type LinkingStatus = { stage: LinkingStage, newDeviceName?: string,
 /**
  * While the vault goes over; `None` until the host knows how much there is.
  */
-progress?: LinkProgress, };
+progress?: LinkProgress,
+/**
+ * The new device's endpoint id as hex, once it is connected: the key `connection_paths` lists
+ * its connection by (spec 106).
+ */
+remoteId?: string, };

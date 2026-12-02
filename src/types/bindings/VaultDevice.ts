@@ -12,6 +12,10 @@ export type VaultDevice = { vaultDeviceUuid: string,
  */
 devicePubkey: string,
 /**
+ * The endpoint id as hex: what the connections to this device are listed by (spec 106).
+ */
+endpointId: string,
+/**
  * `None` for a device that has no name yet.
  */
 alias: string | null, role: DeviceRole, isCurrent: boolean,

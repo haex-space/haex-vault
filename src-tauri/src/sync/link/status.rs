@@ -50,6 +50,10 @@ pub struct LinkingStatus {
     /// While the vault goes over; `None` until the host knows how much there is.
     #[ts(optional)]
     pub progress: Option<LinkProgress>,
+    /// The new device's endpoint id as hex, once it is connected: the key `connection_paths` lists
+    /// its connection by (spec 106).
+    #[ts(optional)]
+    pub remote_id: Option<String>,
 }
 
 /// The code a main device shows.
@@ -93,10 +97,17 @@ pub enum LinkFailure {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum LinkJoinState {
     Searching,
-    WaitingForConfirmation,
+    /// Connected to the main device, which has not answered yet. `remote_id` is the main device's
+    /// endpoint id as hex: the key `connection_paths` lists the connection by (spec 106).
+    #[serde(rename_all = "camelCase")]
+    WaitingForConfirmation {
+        remote_id: String,
+    },
     /// The snapshot arrives, `progress` of the way.
+    #[serde(rename_all = "camelCase")]
     Transferring {
         progress: LinkProgress,
+        remote_id: String,
     },
     #[serde(rename_all = "camelCase")]
     Done {

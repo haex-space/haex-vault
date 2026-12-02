@@ -98,6 +98,7 @@ const status = computed(() => {
     >
       {{ t('settings.federation.status.online') }}
     </span>
+    <ConnectionInfo v-if="!device.isCurrent" :remote-id="device.endpointId" />
     <UiButton
       v-if="removable && !device.isCurrent"
       variant="outline"

@@ -82,6 +82,8 @@ pub struct VaultDevice {
     pub vault_device_uuid: Uuid,
     /// The device key as hex.
     pub device_pubkey: String,
+    /// The endpoint id as hex: what the connections to this device are listed by (spec 106).
+    pub endpoint_id: String,
     /// `None` for a device that has no name yet.
     pub alias: Option<String>,
     pub role: DeviceRole,
@@ -154,6 +156,7 @@ pub fn build(inputs: &Inputs<'_>) -> Vec<VaultDevice> {
                 VaultDevice {
                     vault_device_uuid: listed.vault_device_uuid,
                     device_pubkey: hex(&listed.device_pubkey),
+                    endpoint_id: hex(&listed.endpoint_id),
                     alias,
                     role: match listed.role {
                         Role::Main => DeviceRole::Main,

@@ -44,6 +44,8 @@ pub enum FilesPeerState {
 pub struct FilesPeerDevice {
     /// The storage id `peer:<vault_device_uuid>`.
     pub id: String,
+    /// The endpoint id as hex, which the device's connections are listed by (spec 106).
+    pub endpoint_id: String,
     /// `None` for a device without a name yet.
     pub name: Option<String>,
     pub state: FilesPeerState,
@@ -95,6 +97,7 @@ pub async fn peer_devices<R: Runtime>(
             };
             FilesPeerDevice {
                 id,
+                endpoint_id: device.endpoint_id,
                 name: device.alias,
                 state,
             }

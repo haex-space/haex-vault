@@ -67,6 +67,8 @@ enum Slot {
         decide: Option<oneshot::Sender<Decision>>,
         /// Set once the user said yes and the snapshot goes over.
         progress: Option<LinkProgress>,
+        /// The new device's endpoint id as hex, for `connection_paths` (spec 106).
+        remote_id: String,
         cancel: CancellationToken,
     },
 }
@@ -80,8 +82,14 @@ impl Slot {
                 stage: LinkingStage::CodeShown,
                 new_device_name: None,
                 progress: None,
+                remote_id: None,
             }),
-            Slot::Awaiting { name, progress, .. } => Some(LinkingStatus {
+            Slot::Awaiting {
+                name,
+                progress,
+                remote_id,
+                ..
+            } => Some(LinkingStatus {
                 stage: if progress.is_some() {
                     LinkingStage::Transferring
                 } else {
@@ -89,6 +97,7 @@ impl Slot {
                 },
                 new_device_name: Some(name.clone()),
                 progress: *progress,
+                remote_id: Some(remote_id.clone()),
             }),
         }
     }
@@ -258,7 +267,13 @@ impl Shared {
     }
 
     /// Records and announces a device awaiting approval if `id` is still shown.
-    fn awaiting(&self, id: u64, name: String, decide: oneshot::Sender<Decision>) {
+    fn awaiting(
+        &self,
+        id: u64,
+        name: String,
+        remote_id: String,
+        decide: oneshot::Sender<Decision>,
+    ) {
         let mut slot = self.slot();
         if let Slot::CodeShown { id: live, cancel } = &*slot {
             if *live == id {
@@ -268,6 +283,7 @@ impl Shared {
                     name,
                     decide: Some(decide),
                     progress: None,
+                    remote_id,
                     cancel,
                 };
                 drop(slot);
@@ -334,7 +350,9 @@ async fn drive(
     let (decide, answer) = oneshot::channel();
     let on_new_device = {
         let shared = Arc::clone(shared);
-        move |new: host::NewDevice| shared.awaiting(id, new.name, decide)
+        move |new: host::NewDevice| {
+            shared.awaiting(id, new.name, crate::sync::keys::hex(&remote), decide)
+        }
     };
     let decision = async {
         tokio::select! {

@@ -66,6 +66,11 @@ pub(super) async fn shared(level: FileShareLevel) -> (Device, Device, Connection
     assert_eq!(found.shares.len(), 1);
     assert!(found.shares[0].reachable);
     assert_eq!(found.shares[0].name, "Fotos");
+    assert_eq!(
+        found.shares[0].endpoint_id,
+        crate::sync::keys::hex(&anna.member.keys.endpoint_id),
+        "the share names the endpoint its connections are listed by"
+    );
     let storage_id = found.shares[0].storage_id.clone();
     (anna, ben, links, storage_id)
 }
