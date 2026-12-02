@@ -6,27 +6,27 @@ import type { DeviceSchema } from "./DeviceSchema";
 /**
  * One device of the vault for the settings' device list.
  */
-export type VaultDevice = { vaultDeviceUuid: string, 
+export type VaultDevice = { vaultDeviceUuid: string,
 /**
  * The device key as hex.
  */
-devicePubkey: string, 
+devicePubkey: string,
 /**
  * The endpoint id as hex: what the connections to this device are listed by (spec 106).
  */
-endpointId: string, 
+endpointId: string,
 /**
  * `None` for a device that has no name yet.
  */
-alias: string | null, role: DeviceRole, isCurrent: boolean, 
+alias: string | null, role: DeviceRole, isCurrent: boolean,
 /**
  * Whether a session with it is open right now.
  */
-online: boolean, 
+online: boolean,
 /**
  * Milliseconds since the epoch; `None` when this device knows of no time.
  */
-lastSeen: number | null, problem: DeviceProblem | null, 
+lastSeen: number | null, problem: DeviceProblem | null,
 /**
  * This device's own state for the row of this device; for the others the state they showed in
  * their last handshake with this device, `None` while it never saw one (spec 059, FR-007).
