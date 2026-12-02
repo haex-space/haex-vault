@@ -63,3 +63,28 @@ Kept: `link-progress`, `link-transfer-bar`, `link-progress-bar`, `link-progress-
 
 A paused vault is listed on the start page as an entry "Linking paused: <vault name>" with the button "Continue", which
 asks for the vault's passphrase under its field and calls `link_join_resume_after_restart`, and "Remove".
+
+## Places (stage B2, T038)
+
+Every place of the interface that shows another device, or a contact's device, reachable over iroh, with the field that
+gives its endpoint id. A place that is missing here is a bug, not an exception (FR-005).
+
+| Place                                           | Component                                                | Endpoint id from                | Shown                                 |
+| ----------------------------------------------- | -------------------------------------------------------- | ------------------------------- | ------------------------------------- |
+| Link, main device                               | `link/LinkTransfer.vue` in `settings/LinkDeviceView.vue` | `LinkingStatus.remoteId`        | from the new device's connection on   |
+| Link, new device                                | `link/LinkTransfer.vue` in `onboarding/LinkSheet.vue`    | `LinkJoinState.remoteId`        | from the main device's connection on  |
+| Devices of the vault (settings, "Föderation")   | `settings/DeviceRow.vue`                                 | `VaultDevice.endpointId`        | every other device, online or not     |
+| File manager, "Geräte" in the sidebar           | `files/Sidebar.vue` (devices section)                    | `FilesPeerDevice.endpointId`    | while the device is reachable         |
+| File manager, a contact's shares in the sidebar | `files/Sidebar.vue` (contacts section, one per share)    | `FilesReceivedShare.endpointId` | while the share's device is reachable |
+
+Not places, with the reason:
+
+- `contacts/FileSharesSection.vue`, `files/SharesList.vue`: the shares this vault _gave_ to contacts and their levels.
+  Nothing is dialed from here; a contact's device connects to this one, and no row shows that connection.
+- `files/Places.vue` ("Favoriten"): pinned folders of other sources. It names a source but opens no connection of
+  its own; the source's row in the sidebar above carries the info.
+- Extension peers (`extensions/PeerInvitationDialog.vue`): the prompt comes before any connection exists, and once
+  an invitation is accepted the lobby and its peers are drawn by the extension inside its own frame, not by the host's
+  interface. There is no host list of connected extension peers to put the info on. The registry lists these
+  connections (`purpose = extensions`), so they show in the info of the contact's device wherever that is shown.
+- `chat/PeerConversation.vue`: a conversation runs over Nostr gift wraps, not iroh (spec 072); it has no connection.
