@@ -67,6 +67,7 @@ impl Inbox {
         hlc: String,
         group: Parked,
         bytes: usize,
+        wire_bytes: u64,
     ) -> Result<(), InboundError> {
         if let Some(snapshot) = &mut self.snapshot {
             snapshot.rows.extend(
@@ -80,6 +81,7 @@ impl Inbox {
         let origin_text = origin.to_string();
         if query::read(parking.db, |r| park::is_stored(r, &origin_text, &hlc))? {
             parking.parked.push((hlc, group, bytes));
+            self.stored_bytes = self.stored_bytes.saturating_add(wire_bytes);
             return Ok(());
         }
         // Written by a device with an older version of the extension: no use parking it. It and
@@ -116,6 +118,7 @@ impl Inbox {
         );
         context.add_parked(&group.prefix, &hlc, bytes);
         parking.parked.push((hlc, group, bytes));
+        self.stored_bytes = self.stored_bytes.saturating_add(wire_bytes);
         Ok(())
     }
 
@@ -156,7 +159,15 @@ impl Inbox {
                 Sorted::Apply(columns) => kept.push(Group { columns, ..group }),
                 Sorted::Park(parked) => {
                     let bytes = group_bytes(&parked.columns)?;
-                    self.park_group(context, parking, group.origin, group.hlc, parked, bytes)?;
+                    self.park_group(
+                        context,
+                        parking,
+                        group.origin,
+                        group.hlc,
+                        parked,
+                        bytes,
+                        group.wire_bytes,
+                    )?;
                 }
             }
         }

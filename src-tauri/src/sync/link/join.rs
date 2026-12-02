@@ -134,7 +134,6 @@ where
     let (link_id, envelopes, list_payload, list_signature, vault_secret) = loop {
         match expect_value(recv, FRAME_LIMIT).await? {
             LinkMessage::Page(page) => {
-                progress.done += page.size();
                 let replica = Arc::clone(join.replica);
                 let (back, received) = tokio::task::spawn_blocking(move || {
                     let received = inbox.receive(&replica, page);
@@ -143,6 +142,7 @@ where
                 .await?;
                 inbox = back;
                 received?;
+                progress.done = inbox.stored_bytes();
                 on_stage(Stage::Transferring { progress });
                 // After every page, however fast they come: a few bytes against a page of
                 // megabytes, and the main device then shows what is stored here (FR-019).

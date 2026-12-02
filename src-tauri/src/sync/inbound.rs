@@ -137,6 +137,8 @@ pub struct Inbox {
     noted: Vec<park::Noted>,
     /// Parked groups this pull asked for again ([`park::refetch`]).
     refetch: Vec<park::refetch::Floor>,
+    /// Bytes from this pull stored locally; pending, held, and blocked groups are excluded.
+    stored_bytes: u64,
 }
 
 /// What a snapshot pull carried, for pruning what it did not
@@ -160,6 +162,11 @@ impl Inbox {
             snapshot: Some(Snapshot::default()),
             ..Self::default()
         }
+    }
+
+    /// Bytes from this pull stored locally so far.
+    pub fn stored_bytes(&self) -> u64 {
+        self.stored_bytes
     }
 
     /// An inbox with a parking limit of `bytes` per extension.
@@ -245,6 +252,7 @@ impl Inbox {
                 .iter()
                 .map(Change::to_column)
                 .collect::<Result<Vec<_>, _>>()?;
+            let wire_bytes = group.iter().map(Change::wire_size).sum::<usize>() as u64;
             let bytes = group_bytes(&columns)?;
             if bytes > limit {
                 return Err(InboundError::GroupTooLarge { bytes, limit });
@@ -265,10 +273,19 @@ impl Inbox {
                         origin,
                         hlc,
                         columns,
+                        wire_bytes,
                     });
                 }
                 Sorted::Park(group) => {
-                    self.park_group(&mut context, &mut parking, origin, hlc, group, bytes)?;
+                    self.park_group(
+                        &mut context,
+                        &mut parking,
+                        origin,
+                        hlc,
+                        group,
+                        bytes,
+                        wire_bytes,
+                    )?;
                 }
             }
         }
@@ -277,6 +294,12 @@ impl Inbox {
         let candidates = self.park_with_parked(&mut context, &mut parking, candidates)?;
         received.parked_groups = parking.parked.len();
         let Settled { apply, held } = settle(db, candidates, !page.more)?;
+        self.stored_bytes = self.stored_bytes.saturating_add(
+            apply
+                .iter()
+                .map(|group| group.wire_bytes)
+                .fold(0, u64::saturating_add),
+        );
         let held_bytes = held.iter().try_fold(0usize, |total, group| {
             group_bytes(&group.columns).map(|bytes| total.saturating_add(bytes))
         })?;
