@@ -482,10 +482,13 @@ fn changed_table(change: &ColumnChange) -> Option<String> {
         .flatten()
 }
 
+type SizedChange = (Change, u64);
+type SizedGroup = (String, Vec<SizedChange>);
+
 /// Splits `changes` into groups of one transaction HLC, which must follow
 /// in ascending order.
-fn groups(changes: Vec<(Change, u64)>) -> Result<Vec<(String, Vec<(Change, u64)>)>, InboundError> {
-    let mut groups: Vec<(String, Vec<(Change, u64)>)> = Vec::new();
+fn groups(changes: Vec<SizedChange>) -> Result<Vec<SizedGroup>, InboundError> {
+    let mut groups: Vec<SizedGroup> = Vec::new();
     for (change, bytes) in changes {
         match groups.last_mut() {
             Some((hlc, group)) if *hlc == change.hlc => group.push((change, bytes)),
