@@ -238,6 +238,35 @@ fn a_pass_file_wallet_refuses_is_reported_as_not_opened() {
     )
     .unwrap();
     assert_eq!(opened["success"], false);
+    assert!(lock(&s.dialogs.opened).is_empty());
+}
+
+#[test]
+fn a_file_that_is_no_pass_goes_to_the_viewer_and_not_to_wallet() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let opened = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "notes.txt", "mimeType": "text/plain" }),
+    )
+    .unwrap();
+    assert_eq!(opened["success"], true);
+    assert_eq!(lock(&s.dialogs.opened).len(), 1);
+    assert!(lock(&s.dialogs.passes).is_empty());
+}
+
+#[test]
+fn a_pass_without_a_file_name_is_refused_and_not_offered() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let refused = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "..", "mimeType": "application/vnd.apple.pkpass" }),
+    );
+    assert_eq!(code(refused), 3001);
+    assert!(lock(&s.dialogs.passes).is_empty());
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]

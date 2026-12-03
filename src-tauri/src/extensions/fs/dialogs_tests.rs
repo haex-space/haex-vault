@@ -148,3 +148,14 @@ fn every_ending_taken_from_a_type_is_one_the_viewer_opens() {
         assert!(VIEWABLE.contains(&extension), "{mime} gives {extension}");
     }
 }
+
+#[test]
+fn a_pass_is_known_by_its_ending_or_its_type() {
+    assert!(is_pass(
+        "ticket",
+        Some("Application/Vnd.Apple.Pkpass; charset=binary")
+    ));
+    assert!(is_pass("x.PKPASS", Some("text/plain")));
+    assert!(!is_pass("a.pdf", Some("application/pdf")));
+    assert!(!is_pass("ticket", None));
+}
