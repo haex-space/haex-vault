@@ -133,7 +133,17 @@
   },
   "link": {
     "percent": "{percent} %",
-    "size": "{done} of {total} {unit}"
+    "size": "{done} of {total} {unit}",
+    "paused": {
+      "list": "Paused links",
+      "title": "Paused: {name}, {percent} %",
+      "titleUnnamed": "Paused at {percent} %",
+      "waiting": "Waiting for the other device. The transfer goes on by itself.",
+      "reconnecting": "Connecting again …",
+      "until": "Can go on until {time}",
+      "cancel": "Cancel"
+    },
+    "cannotContinue": "The link could not be continued. Start again with a new code."
   },
   "connection": {
     "info": {

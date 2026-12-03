@@ -54,6 +54,16 @@ export function useDeviceLink() {
     await invoke('link_join_cancel')
   }
 
+  /** Tries to continue a paused link now instead of at the next retry (spec 106). */
+  async function joinResumeNowAsync(): Promise<void> {
+    await invoke('link_join_resume_now')
+  }
+
+  /** Gives up a link a new device broke off; a new device that returns is refused (spec 106). */
+  async function pausedCancelAsync(linkId: string): Promise<void> {
+    await invoke('link_paused_cancel', { args: { linkId } })
+  }
+
   function onHostState(
     handler: (status: LinkingStatus | null) => void,
   ): Promise<UnlistenFn> {
@@ -77,6 +87,8 @@ export function useDeviceLink() {
     rejectAsync,
     joinStartAsync,
     joinCancelAsync,
+    joinResumeNowAsync,
+    pausedCancelAsync,
     parseTextAsync,
     onHostState,
     onJoinState,
