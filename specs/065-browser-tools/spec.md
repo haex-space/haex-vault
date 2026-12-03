@@ -188,6 +188,12 @@ und kann jederzeit eingreifen oder stoppen. Inhalte von Webseiten sind nicht ver
   whoever holds the page. A session's tabs are filtered as before (the block still ends the
   agent's tool); a page no session holds is filtered by the browser itself. Switching blocking off
   switches it off for both (operator, FR-045, R16).
+- Q: The settings page of the agent browser grows with every cookie and filter list. How is it
+  kept short? → A: The cookies move to a page of their own under "KI → Browser", one accordion
+  per website, closed at first; the filter lists are one accordion, closed at first, with how
+  many are on in its header. The row for the cookies, a note on what else the profile holds (it
+  cannot be viewed) and "Profil löschen" sit together in one group "Profil" (operator 2026-12-03,
+  FR-045, FR-046).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -798,7 +804,9 @@ asking the user to take over.
   count), never their content. The filters apply to every page of the agent browser for as long
   as it runs: also to a tab the user opens in it, to the tab it starts with, and to a tab left
   open when a session ends or the user takes over (FR-016, FR-017).
-- **FR-046**: "KI → Browser" MUST show the profile: the websites with cookies, and per cookie its
+- **FR-046**: "KI → Browser" MUST show the profile on a page of its own, reached from a row there:
+  one accordion per website, closed at first, with the website's cookie count in its header, and
+  per cookie its
   name, website, path, expiry and the flags Secure, HttpOnly and SameSite, with the value shown on
   a click. The user MUST be able to delete a cookie or all cookies of a website and to change a
   cookie's value and expiry, as well as delete the whole profile. The values never reach an agent,

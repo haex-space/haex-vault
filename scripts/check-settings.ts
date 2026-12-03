@@ -59,6 +59,7 @@ const LOCATION_PATHS: Record<string, string> = {
   'ai.access': '/ai/access',
   'ai.access.log': '/ai/access/6d637021-4a3e-4b8c-9f12-0e7d5a21c021/log',
   'ai.browser': '/ai/browser',
+  'ai.browser.cookies': '/ai/browser/cookies',
   'ai.providers': '/ai/providers',
   'ai.providers.provider': '/ai/providers/0b9f1c2e-5d6a-4e7b-8c9d-0a1b2c3d4e5f',
   'ai.local': '/ai/local',

@@ -172,7 +172,16 @@ function stateOf(list: TrackerOverview['lists'][number]): string {
       >
         {{ t('agentBrowser.settings.trackers.loading') }}
       </p>
-      <SettingsGroup :label="t('agentBrowser.settings.trackers.lists')">
+      <SettingsAccordion
+        :title="t('agentBrowser.settings.trackers.lists')"
+        :summary="
+          t('agentBrowser.settings.trackers.listsActive', {
+            on: overview.lists.filter((list) => list.enabled).length,
+            total: overview.lists.length,
+          })
+        "
+        data-testid="agent-browser-tracker-lists"
+      >
         <SettingsRow
           v-for="list in overview.lists"
           :key="list.id"
@@ -245,7 +254,7 @@ function stateOf(list: TrackerOverview['lists'][number]): string {
             {{ t('agentBrowser.settings.trackers.addHint') }}
           </p>
         </div>
-      </SettingsGroup>
+      </SettingsAccordion>
     </template>
   </template>
 </template>

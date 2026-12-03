@@ -926,7 +926,11 @@
         "browser": {
           "title": "Agent browser",
           "description": "Which browser agents steer, tracker lists and cookies",
-          "keywords": "browser agent Chromium Chrome websites profile browser-use"
+          "keywords": "browser agent Chromium Chrome websites profile browser-use",
+          "cookies": {
+            "title": "Cookies in the profile",
+            "keywords": "cookies profile websites logins delete agent browser"
+          }
         },
         "profiles": {
           "title": "Agent profiles",
@@ -5198,12 +5202,16 @@
       "profileProblem": "The saved profile could not be read; the browser started without logins.",
       "profile": "Profile",
       "profileHint": "Logins on websites are stored encrypted on this device.",
+      "profileOther": "Other data",
+      "profileOtherHint": "Website data (Local Storage, IndexedDB) and browser settings are also in the profile but cannot be viewed. The agent browser keeps no history and no passwords.",
       "clear": "Remove profile",
       "cancel": "Cancel",
       "cleared": "Profile removed. The next start begins without logins.",
       "cookies": {
         "title": "Cookies in the profile",
         "hint": "Shows the cookies the agent browser has stored. It starts for this when it is not running.",
+        "rowHint": "View, change and delete stored cookies by website",
+        "rowTitle": "Cookies",
         "load": "Show",
         "reload": "Refresh",
         "count": "{n} cookies",
@@ -5253,8 +5261,9 @@
       "trackers": {
         "title": "Block trackers",
         "enabled": "Block trackers and ads",
-        "enabledHint": "The agent browser does not load what the filter lists block, like uBlock Origin. Open tabs follow at once.",
+        "enabledHint": "The agent browser does not load what the filter lists block, like uBlock Origin. This applies to every tab of the agent browser, also those you open yourself.",
         "lists": "Filter lists",
+        "listsActive": "{on} of {total} on",
         "defaultHint": "The default lists of uBlock Origin are downloaded from their publishers and refreshed after seven days.",
         "loading": "The lists are downloaded for the first time. Nothing is blocked until they are there.",
         "fetched": "Downloaded {date}",

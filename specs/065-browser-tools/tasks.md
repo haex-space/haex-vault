@@ -388,6 +388,7 @@ US2 unchanged (FR-062).
 
 - [x] T138 [P] Integration tests in src-tauri/tests/agent_browser_filters.rs: a tab the user opens (a target no session holds) and a tab whose session ended are filtered; they failed before the code (done in this PR)
 - [x] T139 `filter_watch.rs` (R25): a filter session per page target, a request of a page a session holds goes on untouched, `Reports.texts` optional and `Reports.skip` in `tab_watch.rs`; the new-target claim in `AgentBrowser` covers each page before it goes on, `cover_existing` the pages at the start; `BrowserSessions::owns_target`; wiring in `BrowserTools::new`
+- [x] T141 [P] Settings: `SettingsAccordion`, the cookies as a page of their own (`ai.browser.cookies`, `ProfileCookiesView.vue`) with one accordion per website, the filter lists as one accordion (FR-045, FR-046)
 - [ ] T140 Quickstart M19 on Linux: open a tab by hand in the agent browser after the agent's session ended and load a page with advertisements; the network filters block as in the agent's tab
 
 ## Dependencies & Execution Order
