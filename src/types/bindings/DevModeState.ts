@@ -3,7 +3,7 @@
 /**
  * Developer mode on this device and whether haex-vault's window can show development servers yet.
  */
-export type DevModeState = { enabled: boolean, 
+export type DevModeState = { enabled: boolean,
 /**
  * The document haex-vault's window shows was served with the development origins; when `enabled`
  * differs, the window reloads to take the new policy.
