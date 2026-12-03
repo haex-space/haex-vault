@@ -117,10 +117,7 @@ impl<'a> RunGuard<'a> {
 
 impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
-        let mut running = self
-            .running
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
         running.remove(&self.link_id);
         self.running_cancel
             .lock()
@@ -174,10 +171,7 @@ impl ResumeHost {
         let control = {
             // Admission and cancellation share the running lock. A continuation cannot pass its
             // cancellation check and enter `running_cancel` after this operation sees no control.
-            let _running = self
-                .running
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let _running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
             self.cancelling
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
