@@ -121,17 +121,17 @@ fn the_progress_of_a_plan_never_goes_back() {
 }
 
 #[test]
-fn a_record_that_is_not_there_takes_no_plan() {
+fn a_missing_record_cannot_take_a_plan() {
     let device = Device::new();
 
-    let changed = device
+    let updated = device
         .db()
         .write(|tx| {
             set_plan_total(tx, &[9; 32], 5)?;
             set_plan_done(tx, &[9; 32], 5)
         })
-        .is_ok();
+        .is_err();
 
-    assert!(changed, "an update of nothing is not an error");
+    assert!(updated, "planning requires a pending link record");
     assert!(paused(&device, 0).is_empty());
 }
