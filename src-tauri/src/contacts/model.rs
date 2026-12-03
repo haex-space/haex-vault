@@ -133,7 +133,7 @@ pub struct Contact {
     pub targets: Vec<ContactTarget>,
     /// Changes that did not reach a phone (FR-025).
     pub issues: Vec<ContactIssue>,
-    /// The confirmed haex-vault addresses, from the contact's Visitenkarte (FR-008).
+    /// The confirmed haex-vault addresses, from the contact's vault address (FR-008).
     pub card: Option<crate::contacts::card::received::ContactCardInfo>,
     /// The own contact, "Ich" (spec 060): the person of this vault. `name` stays the name its
     /// name parts give; only the window shows the word "Ich".
@@ -194,7 +194,7 @@ pub struct ContactHeader {
     pub targets: Vec<String>,
     /// Why a change did not reach a phone, if one did not.
     pub issue: Option<IssueReason>,
-    /// The contact has confirmed haex-vault addresses (a Visitenkarte).
+    /// The contact has confirmed haex-vault addresses (confirmed by a signed vault address).
     pub has_card: bool,
     /// The own contact, "Ich" (spec 060).
     pub is_self: bool,

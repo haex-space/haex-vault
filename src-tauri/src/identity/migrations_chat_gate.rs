@@ -1,6 +1,6 @@
 //! SQL of migration `0070_chat_gate` (spec 099, data-model.md): a request keeps when its stranger
 //! knocked first and last, the sender's side notes that the other vault blocked it, a block entry
-//! keeps the Visitenkarte of a declined stranger, and the answers still to send wait on the device.
+//! keeps the vault address of a declined stranger, and the answers still to send wait on the device.
 //!
 //! `chat_threads` and `haex_contacts_blocked_vaults` are tracked by haex-crdt, so the new columns
 //! raise [`super::migrations::HAEX_TRIGGER_VERSION`]; `chat_gate_notices_no_sync` stays on the device.

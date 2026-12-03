@@ -34,7 +34,7 @@ struct Setup {
     ctx: CallContext,
     /// Carla, in the group "Arbeit", with a photo.
     colleague: String,
-    /// Anna, in the group "Privat", with a Visitenkarte and a value of a kind haex-vault does not know.
+    /// Anna, in the group "Privat", with a vault address and a value of a kind haex-vault does not know.
     friend: String,
     /// Bodo, in no group.
     other: String,
@@ -67,7 +67,7 @@ fn png() -> Vec<u8> {
     bytes
 }
 
-/// The text of a Visitenkarte of another vault.
+/// The text of a vault address of another vault.
 fn card_text() -> String {
     let secret = [7u8; 32];
     let card = ContactCard {

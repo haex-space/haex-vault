@@ -1,4 +1,4 @@
-//! Commands of the window for sharing a contact, reading a Visitenkarte and blocked vaults (spec 051
+//! Commands of the window for sharing a contact, reading a vault address and blocked vaults (spec 051
 //! US4, spec 060 contracts/tauri-commands.md).
 
 use serde::Deserialize;
@@ -111,7 +111,7 @@ pub async fn contacts_share_build(
         .await
 }
 
-/// Checks a share (or an old Visitenkarte text) and shows what reading it in would do.
+/// Checks a share (or an old vault address text) and shows what reading it in would do.
 #[tauri::command]
 pub async fn contacts_share_preview(
     state: State<'_, AppState>,

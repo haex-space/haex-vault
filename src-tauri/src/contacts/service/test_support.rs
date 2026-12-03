@@ -94,7 +94,7 @@ pub(crate) fn add_phone(
 }
 
 /// A vault with its own identity and device list, made on a main device (spec 024 genesis), so it
-/// has a Visitenkarte.
+/// has a vault address.
 pub(crate) fn card_vault() -> TestVault {
     let (dir, db) = open_test_vault();
     crate::sync::genesis::ensure_sync_state(&db, uuid::Uuid::new_v4(), true).expect("genesis");

@@ -1,4 +1,4 @@
-//! The iroh home relay each device of the vault is reached at, as the vault's own Visitenkarte
+//! The iroh home relay each device of the vault is reached at, as the vault's own vault address
 //! names it (spec 051 FR-009, FR-010; spec 057 research R5).
 //!
 //! The card takes a device's relay from `device_presence_no_sync`, where a device is recorded when

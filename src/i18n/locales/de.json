@@ -116,7 +116,7 @@
       },
       "contact": {
         "title": "Wer bist du?",
-        "description": "Dein Name steht auf deiner Kontaktkarte. Teilst du sie, sehen die anderen, wie du heißt.",
+        "description": "Dein Name gehört zu deiner Vault-Adresse. Teilst du sie, sehen die anderen, wie du heißt.",
         "next": "Weiter",
         "skip": "Später",
         "saveFailed": "Name konnte nicht gespeichert werden"
@@ -269,7 +269,7 @@
       "group": "Gruppe",
       "entry": "Kontakt",
       "edit": "Kontakt bearbeiten",
-      "import": "Visitenkarte einlesen"
+      "import": "Vault-Adresse einlesen"
     },
     "marketplace": {
       "catalog": "Erweiterungen entdecken",
@@ -514,7 +514,7 @@
       "textDownload": "Text herunterladen ({size})",
       "textRetry": "Erneut versuchen",
       "textGone": "Text nicht mehr verfügbar",
-      "ownRelaysInstead": "Die Visitenkarte dieses Kontakts nennt keinen Nostr-Relay. Nachrichten gehen über deine eigenen Nostr-Relays.",
+      "ownRelaysInstead": "Die Vault-Adresse dieses Kontakts nennt keinen Nostr-Relay. Nachrichten gehen über deine eigenen Nostr-Relays.",
       "attach": "Datei anhängen",
       "removeFile": "{name} entfernen",
       "sendingFile": "Wird gesendet …",
@@ -563,7 +563,7 @@
       },
       "reason": {
         "noRelay": "Kein Nostr-Relay hat die Nachricht angenommen. Sie wird weiter versucht.",
-        "noDevices": "Die Visitenkarte nennt kein Gerät.",
+        "noDevices": "Die Vault-Adresse nennt kein Gerät.",
         "tooLarge": "Die Nachricht ist zu groß.",
         "unknown": "Die Zustellung ist fehlgeschlagen.",
         "blocked": "Nimmt keine Nachrichten von dir an. Sie wird gesendet, sobald du angenommen wirst."
@@ -3987,7 +3987,7 @@
       "name": "Name der Freigabe",
       "contacts": "Kontakte",
       "addContact": "Kontakt hinzufügen",
-      "noContacts": "Noch kein Kontakt mit Visitenkarte. Füge die Karte eines Kontakts hinzu, um mit ihm zu teilen.",
+      "noContacts": "Noch kein Kontakt mit Vault-Adresse. Lies die Vault-Adresse eines Kontakts ein, um mit ihm zu teilen.",
       "level": {
         "read": "Lesen",
         "readWrite": "Lesen und Schreiben"
@@ -4492,7 +4492,7 @@
       "haex": "In HaexVault angelegt auf {device}",
       "haexBy": "In HaexVault angelegt auf {device} von {caller}",
       "phone": "Vom Telefon {device} übernommen ({account})",
-      "card": "Aus einer Visitenkarte, eingelesen auf {device}",
+      "card": "Aus einer Vault-Adresse, eingelesen auf {device}",
       "thisDevice": "diesem Gerät",
       "otherDevice": "einem anderen Gerät"
     },
@@ -4554,10 +4554,10 @@
     },
     "error": {
       "contactsDenied": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen. Du kannst es in den Android-Einstellungen unter Apps › HaexVault › Berechtigungen › Kontakte erlauben.",
-      "cardInvalid": "Das ist keine gültige Visitenkarte, oder sie wurde verändert.",
-      "cardOwn": "Das ist die Visitenkarte deiner eigenen Vault.",
-      "cardOlder": "Diese Visitenkarte ist älter als die gespeicherte. Es bleibt alles, wie es ist.",
-      "cardTooLarge": "Die Visitenkarte ist zu groß.",
+      "cardInvalid": "Das ist keine gültige Vault-Adresse, oder sie wurde verändert.",
+      "cardOwn": "Das ist die Vault-Adresse deiner eigenen Vault.",
+      "cardOlder": "Diese Vault-Adresse ist älter als die gespeicherte. Es bleibt alles, wie es ist.",
+      "cardTooLarge": "Die Vault-Adresse ist zu groß.",
       "self": "Das ist dein eigener Kontakt. Er lässt sich nicht löschen, und sein Anzeigename ist immer „Ich“.",
       "shareInvalid": "Das ist keine gültige Weitergabe, oder sie stammt aus einer neueren Version von HaexVault.",
       "shareTooLarge": "Die Weitergabe ist für einen Link zu groß. Wähle einige Angaben ab."
@@ -4590,7 +4590,7 @@
     "import": {
       "menu": "Kontakt einlesen",
       "title": "Kontakt einlesen",
-      "paste": "Link, Text oder Visitenkarte",
+      "paste": "Link, Text oder Vault-Adresse",
       "check": "Prüfen",
       "scan": "Scannen",
       "preview": "Vorschau",
@@ -4600,7 +4600,7 @@
       "identityMismatch": "Dieser Kontakt gehört zu einer anderen Vault ({npub}). Seine Vault-Identität wird nie ersetzt; wähle einen neuen Kontakt.",
       "unreachable": "Dieser Kontakt ist nicht über HaexVault erreichbar: Die Weitergabe enthält keine haex-Adressen.",
       "skipped": "Eine ungültige Angabe wurde übergangen. | {count} ungültige Angaben wurden übergangen.",
-      "legacy": "Das ist eine Visitenkarte im älteren Format.",
+      "legacy": "Das ist eine Vault-Adresse im älteren Format.",
       "target": "Wohin?",
       "targetLabel": "Kontakt",
       "targetNew": "Neuer Kontakt",
@@ -4622,7 +4622,7 @@
       },
       "replaces": "Ersetzt",
       "replacesOne": "Ersetzt: {value}",
-      "replaceHint": "Ersetzt die gespeicherten haex-Adressen dieser Vault durch die dieser Karte.",
+      "replaceHint": "Ersetzt die gespeicherten haex-Adressen dieser Vault durch die aus dieser Weitergabe.",
       "addresses": "Vault {npub} · {devices} Geräte, {relays} Relays, davon neu: {newDevices} Geräte, {newRelays} Relays",
       "summary": "{added} hinzufügen, {updated} aktualisieren, {skipped} nicht übernehmen",
       "accept": "Übernehmen",

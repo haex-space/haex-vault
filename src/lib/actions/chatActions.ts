@@ -137,7 +137,7 @@ export const CHAT_ACTIONS: readonly ActionDefinition[] = [
   inChat({
     id: 'chat.request.accept',
     description:
-      "Accept a request: open the preview of the sender's Visitenkarte in the address book.",
+      "Accept a request: open the preview of the sender's vault address in the address book.",
     input: {
       type: 'object',
       properties: { threadId: THREAD_ID },

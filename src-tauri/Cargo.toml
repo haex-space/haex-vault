@@ -413,7 +413,7 @@ ndk-context = "0.1"
 # there is no OpenMP.
 llama-cpp-2 = { version = "=0.1.160", optional = true, default-features = false, features = ["android-static-stdcxx"] }
 
-# Spec 051 (research R13): Visitenkarten are scanned as QR codes on phones; the official plugin asks
+# Spec 051 (research R13): vault addresses are scanned as QR codes on phones; the official plugin asks
 # for the camera itself. Desktops paste the link instead.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-barcode-scanner = "2.5.3"

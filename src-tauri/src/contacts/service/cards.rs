@@ -1,4 +1,4 @@
-//! Stored Visitenkarten and blocked vaults in the service (spec 051 FR-013, FR-039): what the address
+//! Stored vault addresses and blocked vaults in the service (spec 051 FR-013, FR-039): what the address
 //! book knows of a vault for haex-vault's own handshakes, and blocking. Reading cards in is
 //! `service/share.rs` (spec 060).
 

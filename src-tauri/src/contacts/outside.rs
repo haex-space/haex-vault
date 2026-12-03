@@ -46,7 +46,7 @@ pub struct OutsideDevice {
     pub iroh_relay: Option<String>,
 }
 
-/// The confirmed haex-vault addresses, from the contact's Visitenkarte.
+/// The confirmed haex-vault addresses, from the contact's vault address.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutsideAddresses {

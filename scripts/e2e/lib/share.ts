@@ -1,5 +1,5 @@
 // Helpers for scenarios that share a contact (spec 060): building the text of a share through the
-// command, and the `haex:card:` text of the card inside it, which the Visitenkarte import of spec
+// command, and the `haex:card:` text of the card inside it, which the vault address import of spec
 // 051 still reads until the import of shares replaces it.
 import { unwrap } from './flows.ts'
 import type { FlowInstance } from './flows.ts'
@@ -152,7 +152,7 @@ export async function shareLink(
   ).link
 }
 
-/** The Visitenkarte of the vault behind `instance`, named `name`, as the older import reads it. */
+/** The vault address of the vault behind `instance`, named `name`, as the older import reads it. */
 export async function ownCardText(
   instance: Pick<FlowInstance, 'invoke'>,
   name: string,

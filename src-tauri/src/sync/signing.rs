@@ -19,7 +19,7 @@ pub enum Domain {
     Admission,
     Link,
     LinkResume,
-    /// A Visitenkarte of the vault (spec 051, contracts/contact-card.md).
+    /// A vault address of the vault (spec 051, contracts/contact-card.md).
     ContactCard,
     /// A device of another vault proving itself on `haex-ext-peer/1` (spec 057 research R4).
     ExtPeerAuth,

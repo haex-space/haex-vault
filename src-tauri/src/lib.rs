@@ -338,7 +338,7 @@ pub fn run() {
     let builder = builder.manage(sync::link::join_task::LinkJoin::default());
     // Spec 017: files of extensions for their sandboxed frames.
     let builder = extensions::protocol::handler::register(builder);
-    // Spec 051 (research R13): QR codes of Visitenkarten from the camera, on phones only.
+    // Spec 051 (research R13): QR codes of vault addresses from the camera, on phones only.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
