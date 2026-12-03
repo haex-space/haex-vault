@@ -123,6 +123,7 @@ pub(super) async fn link(
         name: "new laptop",
         schema: joiner_schema,
         now_ms: 1_000,
+        host_addr: &[],
     };
     // As on a real connection, the host's end of the stream closes when
     // its side is over, so a joiner waiting on it learns that.

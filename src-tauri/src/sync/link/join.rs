@@ -24,8 +24,9 @@ use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
 use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending, State};
+use crate::sync::link::resume_record::{self, ResumeRecord};
 use crate::sync::link::status::LinkProgress;
-use crate::sync::link::wire::LinkMessage;
+use crate::sync::link::wire::{read_message, LinkMessage};
 use crate::sync::replica::Replica;
 use crate::sync::signing;
 use crate::sync::wire::{expect_value, write_value, SchemaVersion};
@@ -43,6 +44,9 @@ pub struct Join<'a> {
     pub name: &'a str,
     pub schema: SchemaVersion,
     pub now_ms: u64,
+    /// The main device's address as this side saw it on the first connection (iroh address as
+    /// bytes; empty when unknown), kept in the resume record for dialing it again.
+    pub host_addr: &'a [u8],
 }
 
 /// Where the link stands, for the progress the user sees.
@@ -128,23 +132,143 @@ where
         _ => return Err(LinkError::Protocol("expected the host's decision")),
     }
 
-    let mut inbox = Inbox::new();
-    let mut progress = match expect_value(recv, FRAME_LIMIT).await? {
-        // The link id is for a continuation after a break (a later change); nothing uses it yet.
-        LinkMessage::Plan { total, .. } => LinkProgress { done: 0, total },
+    let plan_total = match expect_value(recv, FRAME_LIMIT).await? {
+        LinkMessage::Plan { total, link_id } => {
+            // The record a break is continued from, before the first page (spec 106, T059).
+            let (replica, record) = (
+                Arc::clone(join.replica),
+                ResumeRecord {
+                    link_id,
+                    host_endpoint: remote_endpoint,
+                    host_addr: join.host_addr.to_vec(),
+                    resume_secret: *join.code.session_secret(&nonce_h, &nonce_n),
+                    total,
+                    done: 0,
+                    started_at: i64::try_from(join.now_ms).unwrap_or(i64::MAX),
+                    refusals: 0,
+                },
+            );
+            tokio::task::spawn_blocking(move || {
+                replica.db().write(|tx| resume_record::store(tx, &record))
+            })
+            .await??;
+            total
+        }
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the plan of the transfer")),
     };
-    on_stage(Stage::Transferring { progress });
+    let snapshot = receive_snapshot(
+        send,
+        recv,
+        join.replica,
+        plan_total,
+        &mut |progress| {
+            // Only after the page is stored, and only ever up: what a continuation starts from.
+            if let Err(error) = join
+                .replica
+                .db()
+                .write(|tx| resume_record::set_done(tx, progress.done))
+            {
+                log::info!("sync: the progress of a link was not stored: {error}");
+            }
+            on_stage(Stage::Transferring { progress });
+        },
+        timings,
+    )
+    .await?;
+    finish(
+        send,
+        join.replica,
+        join.keys,
+        join.now_ms,
+        snapshot,
+        *join.code.session_secret(&nonce_h, &nonce_n),
+        device_h,
+    )
+    .await
+}
+
+/// Stores what the `Transfer` carried and tells the main device. Shared by the first exchange and
+/// the continuation. `resume_secret` is the session secret of the first exchange and `peer_device`
+/// the main device's device key.
+pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
+    send: &mut W,
+    replica: &Arc<Replica>,
+    keys: &DeviceKeys,
+    now_ms: u64,
+    snapshot: Snapshot,
+    resume_secret: [u8; 32],
+    peer_device: [u8; 32],
+) -> Result<Joined, LinkError> {
+    let Snapshot {
+        link_id,
+        envelopes,
+        list_payload,
+        list_signature,
+        vault_secret,
+    } = snapshot;
+    let record = Received {
+        link_id,
+        envelopes,
+        list_payload,
+        list_signature,
+        secret: vault_secret.map(|s| s.0),
+        resume_secret,
+        peer_device,
+    };
+    let (replica, own) = (Arc::clone(replica), keys.clone());
+    let as_main =
+        tokio::task::spawn_blocking(move || store(&replica, &own, record, now_ms)).await??;
+    // Everything is stored. A `Done` that does not get through does not undo that: the host keeps
+    // its record, and the two devices meet through this device's newer list as soon as both are
+    // online (research R20), so the link ends the same way.
+    if let Err(error) = write_value(send, &LinkMessage::Done { link_id }, FRAME_LIMIT).await {
+        log::info!("sync: the link's Done did not reach the main device: {error}");
+    }
+    Ok(Joined { link_id, as_main })
+}
+
+/// What the `Transfer` message carries, after the last page.
+pub(super) struct Snapshot {
+    pub(super) link_id: [u8; 32],
+    pub(super) envelopes: Vec<content_keys::StoredEnvelope>,
+    pub(super) list_payload: Vec<u8>,
+    pub(super) list_signature: [u8; 64],
+    pub(super) vault_secret: Option<crate::sync::link::wire::SecretBytes>,
+}
+
+/// Receives the pages of one connection's plan of `plan_total` bytes until the `Transfer`, storing
+/// each as it arrives and reporting what is stored in steps of at most one page, each confirmed by
+/// the main device (spec 106 FR-019, SC-007). Shared by the first exchange and the continuation:
+/// `on_progress` gets the progress of this connection only, and a continuation adds what the
+/// vault held before.
+pub(super) async fn receive_snapshot<W, R>(
+    send: &mut W,
+    recv: &mut R,
+    replica: &Arc<Replica>,
+    plan_total: u64,
+    on_progress: &mut impl FnMut(LinkProgress),
+    timings: &mut LinkTimings,
+) -> Result<Snapshot, LinkError>
+where
+    W: AsyncWrite + Unpin + Send,
+    R: AsyncRead + Unpin + Send,
+{
+    let mut inbox = Inbox::new();
+    let mut progress = LinkProgress {
+        done: 0,
+        total: plan_total,
+    };
+    on_progress(progress);
     let started = Instant::now();
-    let (link_id, envelopes, list_payload, list_signature, vault_secret) = loop {
+    loop {
         let waiting = Instant::now();
-        match expect_value(recv, FRAME_LIMIT).await? {
+        match read_message(recv, FRAME_LIMIT).await? {
             LinkMessage::Page(page) => {
                 let waited = waiting.elapsed();
                 timings.first_page(started.elapsed());
                 let size = page.size();
-                let replica = Arc::clone(join.replica);
+                let replica = Arc::clone(replica);
                 let applying = Instant::now();
                 let (back, received) = tokio::task::spawn_blocking(move || {
                     let received = inbox.receive(&replica, page);
@@ -165,10 +289,10 @@ where
                     let done = target.min(progress.done.saturating_add(PAGE_BUDGET as u64));
                     let page_done = done == target;
                     progress.done = done;
-                    on_stage(Stage::Transferring { progress });
+                    on_progress(progress);
                     write_value(send, &LinkMessage::Applied { done, page_done }, FRAME_LIMIT)
                         .await?;
-                    match expect_value(recv, FRAME_LIMIT).await? {
+                    match read_message(recv, FRAME_LIMIT).await? {
                         LinkMessage::AppliedAck { done: acknowledged } if acknowledged == done => {
                             if page_done {
                                 break;
@@ -190,37 +314,18 @@ where
                 list_signature,
                 vault_secret,
             } => {
-                break (
+                return Ok(Snapshot {
                     link_id,
                     envelopes,
                     list_payload,
-                    list_signature.0,
+                    list_signature: list_signature.0,
                     vault_secret,
-                )
+                })
             }
             LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
             _ => return Err(LinkError::Protocol("expected a page or the transfer")),
         }
-    };
-
-    let record = Received {
-        link_id,
-        envelopes,
-        list_payload,
-        list_signature,
-        secret: vault_secret.map(|s| s.0),
-        resume_secret: *join.code.session_secret(&nonce_h, &nonce_n),
-        peer_device: device_h,
-    };
-    let (replica, own, now) = (Arc::clone(join.replica), join.keys.clone(), join.now_ms);
-    let as_main = tokio::task::spawn_blocking(move || store(&replica, &own, record, now)).await??;
-    // Everything is stored. A `Done` that does not get through does not undo that: the host keeps
-    // its record, and the two devices meet through this device's newer list as soon as both are
-    // online (research R20), so the link ends the same way.
-    if let Err(error) = write_value(send, &LinkMessage::Done { link_id }, FRAME_LIMIT).await {
-        log::info!("sync: the link's Done did not reach the main device: {error}");
     }
-    Ok(Joined { link_id, as_main })
 }
 
 /// What the transfer carried besides the snapshot.
@@ -284,6 +389,8 @@ fn store(
             if content_keys::unwrap_own_envelopes(tx, own, &valid)? == 0 {
                 return Err(list_error("no content key could be opened"));
             }
+            // The link is stored whole: nothing is left to continue.
+            resume_record::delete(tx)?;
             pending::store(
                 tx,
                 &Pending {

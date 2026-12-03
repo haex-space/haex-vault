@@ -9,7 +9,7 @@ use crate::sync::handshake::local_schema;
 use crate::sync::test_support::{Device, Member};
 
 /// Writes `count` threads of about `bytes` each, so that the snapshot fills several pages.
-fn write_big_threads(device: &Device, count: usize, bytes: usize) {
+pub(super) fn write_big_threads(device: &Device, count: usize, bytes: usize) {
     let title = "x".repeat(bytes);
     device
         .db()
@@ -27,7 +27,7 @@ fn write_big_threads(device: &Device, count: usize, bytes: usize) {
 }
 
 /// A main device whose snapshot is several pages, and a new device.
-fn several_pages() -> (Member, Newcomer) {
+pub(super) fn several_pages() -> (Member, Newcomer) {
     let main = Member::genesis();
     write_big_threads(&main.device, 8, 1_500_000);
     (main, newcomer())

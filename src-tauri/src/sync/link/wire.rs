@@ -11,7 +11,12 @@ use zeroize::Zeroize;
 
 use crate::sync::change::Page;
 use crate::sync::content_keys::StoredEnvelope;
+use crate::sync::progress::Vector;
 use crate::sync::wire::{SchemaVersion, Signature};
+
+/// How long a read after the proofs waits for the other side before the connection counts as lost
+/// and the link as paused (spec 106 research R8, contracts/wire.md).
+pub const FRAME_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// Why a side ends the link on purpose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,8 +87,8 @@ pub enum LinkMessage {
     },
     /// N → H: N stored everything and now waits for the new list.
     Done { link_id: [u8; 32] },
-    /// H → N: resumes a link after a break, authenticated with the session
-    /// secret instead of the used-up code.
+    /// Superseded by [`LinkMessage::ResumeHello`] and [`LinkMessage::ResumeAccept`]; nothing sends
+    /// it. Left in place so the variants after it keep their indices.
     Resume {
         link_id: [u8; 32],
         state: String,
@@ -101,6 +106,41 @@ pub enum LinkMessage {
     Applied { done: u64, page_done: bool },
     /// H → N: confirms that the main device has shown this progress value.
     AppliedAck { done: u64 },
+    /// N → H, on `haex-link-resume/1`: continues the link `link_id` after a break, with what the
+    /// vault of N already holds. Replaces the unused [`LinkMessage::Resume`] above, which stays
+    /// where it is so that no variant index moves (spec 106, contracts/wire.md).
+    ResumeHello {
+        link_id: [u8; 32],
+        /// Fresh per attempt.
+        nonce_n: [u8; 32],
+        /// Progress per origin of N's vault: the main device sends what N lacks.
+        vector: Vector,
+        mac_n: [u8; 32],
+    },
+    /// H → N: accepts the continuation; the pages and the `Transfer` follow as in the first
+    /// exchange.
+    ResumeAccept {
+        /// Fresh per attempt.
+        nonce_h: [u8; 32],
+        /// What the pages that follow add up to.
+        total_remaining: u64,
+        mac_h: [u8; 32],
+    },
+}
+
+/// Reads the next message of the link, waiting at most [`FRAME_TIMEOUT`]: a side that does not
+/// answer in that time counts as gone (spec 106, research R8).
+pub async fn read_message<R: tokio::io::AsyncRead + Unpin>(
+    reader: &mut R,
+    limit: usize,
+) -> Result<LinkMessage, crate::sync::link::error::LinkError> {
+    tokio::time::timeout(
+        FRAME_TIMEOUT,
+        crate::sync::wire::expect_value::<_, LinkMessage>(reader, limit),
+    )
+    .await
+    .map_err(|_| crate::sync::link::error::LinkError::TimedOut)?
+    .map_err(Into::into)
 }
 
 #[cfg(test)]

@@ -10,8 +10,8 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::sync::change::PAGE_BUDGET;
 use crate::sync::link::error::LinkError;
 use crate::sync::link::status::LinkProgress;
-use crate::sync::link::wire::LinkMessage;
-use crate::sync::wire::{expect_value, write_value, FRAME_LIMIT};
+use crate::sync::link::wire::{read_message, LinkMessage};
+use crate::sync::wire::{write_value, FRAME_LIMIT};
 
 /// Reads messages until one that is not an acknowledgement and returns it (after the transfer,
 /// that is the `Done` the main device waits for). Every acknowledgement is handed to
@@ -26,7 +26,7 @@ pub(super) async fn read_until_other<R: AsyncRead + Unpin>(
 ) -> Result<LinkMessage, LinkError> {
     let mut last = plan.done;
     loop {
-        match expect_value(recv, FRAME_LIMIT).await? {
+        match read_message(recv, FRAME_LIMIT).await? {
             LinkMessage::Applied { done, .. } => {
                 if done > plan.total {
                     return Err(LinkError::Protocol("an acknowledgement above the plan"));
@@ -56,7 +56,7 @@ pub(super) async fn read_page<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 ) -> Result<u64, LinkError> {
     let mut last = last;
     loop {
-        match expect_value(recv, FRAME_LIMIT).await? {
+        match read_message(recv, FRAME_LIMIT).await? {
             LinkMessage::Applied { done, page_done } => {
                 if done > plan.total {
                     return Err(LinkError::Protocol("an acknowledgement above the plan"));

@@ -16,6 +16,9 @@ use crate::sync::progress::Vector;
 pub const SYNC_ALPN: &[u8] = b"haex-sync/1";
 /// ALPN of linking a new installation (user story 5).
 pub const LINK_ALPN: &[u8] = b"haex-link/1";
+/// ALPN of continuing a link after a break (spec 106 research R4): the new device dials the main
+/// device, which accepts it on the node's router like `haex-sync/1`.
+pub const LINK_RESUME_ALPN: &[u8] = b"haex-link-resume/1";
 /// ALPN of channels between extensions on devices of different vaults (spec 057 research R1).
 pub const EXT_PEER_ALPN: &[u8] = b"haex-ext-peer/1";
 /// ALPN of file access between own devices and file shares with contacts (spec 056 research R5).

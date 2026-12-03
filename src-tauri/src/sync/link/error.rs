@@ -32,6 +32,10 @@ pub enum LinkError {
     Inbound(#[from] crate::sync::inbound::InboundError),
     #[error("a database task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
+    /// The main device closed the continuation without an answer: it does not know the link, the
+    /// proof did not check, or it is not willing now (spec 106 FR-013). One outcome for all.
+    #[error("the main device did not accept the continuation")]
+    Refused,
     #[error("the link ran out of time")]
     TimedOut,
 }
