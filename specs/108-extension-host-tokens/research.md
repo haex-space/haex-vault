@@ -87,8 +87,9 @@ map into every frame).
 
 ## R6: Does the SDK hand `tokens` on without a change?
 
-**Verified** (vault-sdk `origin/main`, 6.1.0): the iframe path asks `extension_context_get` and stores the answer as
-`_context`; `processEvent` takes `event.data.context` of a `haextension:context:changed` event and replaces
+**Verified** (`haex-space/vault-sdk@1624dc6d0c01d172fbd273865ca18734d4cbbd10`, 6.1.0): the iframe path asks
+`extension_context_get` and stores the answer as `_context`; `processEvent` takes `event.data.context` of a
+`haextension:context:changed` event and replaces
 `_context` and notifies subscribers (`src/client/events.ts`, `src/client.ts`). Neither picks fields, so `tokens`
 arrives at runtime with an SDK from before the change; only the type is missing (`src/types.ts`
 `ApplicationContext`). The layer's plugin reads `$haexVault.state.value.context.tokens` duck-typed (spec 107 R6), so

@@ -124,10 +124,12 @@ starts later gets them in its first context.
       `[scheme, locale, map]` (`immediate: true`) that calls `extension_host_context_set` with
       `{ theme, locale, tokens }` through `throttleLatest(…, 100)`; keep the error logging. Update the doc comment of
       the composable (it reports the colours too).
-- [ ] T016 [US2] Check by reading the order of events that a frame opened after a change asks `extension_context_get`
-      and gets the stored map (Rust stores before it looks for frames), and that `clear()` of the appearance (map
-      `{}`) reaches frames as `tokens: {}` (research R8); add a case to
-      `src-tauri/src/extensions/host_tests.rs` for the second if it is not covered.
+- [ ] T016 [US2] Check by reading the order of events that a frame opened after a settled change asks
+      `extension_context_get` and gets the stored map (Rust stores before it looks for frames). For a request during a
+      pending throttle update, verify that the answer may contain the last committed map, then the latest coalesced
+      context-change event follows the initial response and replaces it without regression. Also verify that
+      `clear()` of the appearance (map `{}`) reaches frames as `tokens: {}` (research R8); add cases to
+      `src-tauri/src/extensions/host_tests.rs` if not covered.
 - [ ] T017 Run every gate of T002: all `pnpm check:*`, `pnpm typecheck`, `pnpm typecheck:scripts`,
       `prettier --check .` from the worktree's directory, then the Rust tests and clippy again.
 - [ ] T018 Hand check in `tauri dev` (quickstart 1 and 3): log an open extension's `context`; change the accent, drag a

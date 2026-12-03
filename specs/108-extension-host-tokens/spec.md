@@ -81,21 +81,24 @@ appearance settings: the extension's primary colour changes within a second. Swi
 
 ---
 
-### User Story 2 - An extension that starts later has the colours from its first moment (Priority: P1)
+### User Story 2 - An extension that starts later gets the last context and catches pending colours (Priority: P1)
 
-A person opens an extension (or reloads its tab) after they have changed colours. The extension shows those colours
-from its first paint, not the defaults followed by a jump.
+A person opens an extension (or reloads its tab) after they have changed colours. When no update is pending, the
+extension shows those colours from its first context. If it opens during the throttle window, it gets the last
+committed context first and then the latest coalesced context event.
 
 **Why this priority**: Equal in weight to story 1: most extension starts happen after the person set their colours.
-A flash of the wrong colours on every start would look like a defect.
+If an update is pending, the latest coalesced context must follow promptly so stale colours do not remain visible.
 
-**Independent Test**: Change the accent, then open an extension: its first context already carries the colours, and
-it never shows the default accent.
+**Independent Test**: Change the accent, wait for the throttle window to settle, then open an extension: its first
+context already carries the colours. Also open a frame during a burst and confirm the latest coalesced context event
+replaces the last committed map.
 
 **Acceptance Scenarios**:
 
-1. **Given** a changed appearance, **When** an extension frame asks for its context, **Then** the answer carries the
-   current colours next to the scheme and the language.
+1. **Given** a changed appearance with no pending throttled update, **When** an extension frame asks for its context,
+   **Then** the answer carries the current colours next to the scheme and the language. During a pending update it may
+   receive the last committed map first, followed by the latest coalesced context-change event.
 2. **Given** a frame that is already open, **When** the colours change, **Then** it hears the change as an event
    with the whole new context.
 3. **Given** the vault is locked or none is open, **When** the appearance changes, **Then** nothing is sent to a frame
@@ -176,8 +179,8 @@ extra field is the only difference in its context.
   are not flooded; the last state always arrives.
 - The scheme is `system` and the system's scheme changes while no frame is open: the next frame gets the colours of
   the scheme then shown.
-- A frame is opened in the instant between a change and its event: it gets either the old or the new context, never
-  a mix, and the event or the next change corrects it.
+- A frame is opened while a token update is pending: its initial answer may contain the last committed map; the latest
+  coalesced context-change event follows that answer and replaces it before the throttle interval elapses.
 - The host's derivation has a value that is not a valid colour: it is never sent (the map holds only valid colours);
   the extension keeps the layer's default for that name.
 - A token the host does not derive yet (the tertiary colour, until step 3 adds its control) is left out; the
@@ -204,8 +207,9 @@ extra field is the only difference in its context.
 - **FR-006**: A change that changes the colours shown—an appearance control, reset, scheme change, or system-scheme
   change while the setting is `system`—MUST update the map. The resulting context MUST be sent to every open frame
   with the whole new context, subject to the burst coalescing in FR-009.
-- **FR-007**: A frame that asks for its context MUST get the current colours in the same answer, so an extension that
-  starts after a change shows them from its first paint.
+- **FR-007**: A frame that asks for its context MUST get the latest map already committed by the host. If a newer map
+  is pending under FR-009, the answer may contain the prior map, but the latest coalesced context-change event MUST
+  follow the initial response and replace it before the throttle interval elapses.
 - **FR-008**: Colours the host learns while no frame is open (locked or no vault) MUST be kept and given to the next
   frame; no frame is addressed in that state.
 - **FR-009**: Bursts of changes MUST be coalesced so that frames are not flooded; the last state MUST always be sent,
