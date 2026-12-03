@@ -914,7 +914,11 @@
         "browser": {
           "title": "Agenten-Browser",
           "description": "Welchen Browser Agenten steuern, Tracker-Listen und Cookies",
-          "keywords": "Browser Agent Chromium Chrome Websites Profil browser-use"
+          "keywords": "Browser Agent Chromium Chrome Websites Profil browser-use",
+          "cookies": {
+            "title": "Cookies im Profil",
+            "keywords": "Cookies Profil Websites Anmeldungen löschen Agenten-Browser"
+          }
         },
         "profiles": {
           "title": "Agentenprofile",
@@ -5186,12 +5190,16 @@
       "profileProblem": "Das gespeicherte Profil ließ sich nicht lesen; der Browser startete ohne Anmeldungen.",
       "profile": "Profil",
       "profileHint": "Anmeldungen auf Websites liegen verschlüsselt auf diesem Gerät.",
+      "profileOther": "Weitere Daten",
+      "profileOtherHint": "Websitedaten (Local Storage, IndexedDB) und Browser-Einstellungen liegen ebenfalls im Profil, lassen sich aber nicht einsehen. Verlauf und Passwörter speichert der Agenten-Browser nicht.",
       "clear": "Profil löschen",
       "cancel": "Abbrechen",
       "cleared": "Profil gelöscht. Der nächste Start beginnt ohne Anmeldungen.",
       "cookies": {
         "title": "Cookies im Profil",
         "hint": "Zeigt die Cookies, die der Agenten-Browser gespeichert hat. Dafür startet er, falls er nicht läuft.",
+        "rowHint": "Gespeicherte Cookies nach Website ansehen, ändern und löschen",
+        "rowTitle": "Cookies",
         "load": "Anzeigen",
         "reload": "Aktualisieren",
         "count": "{n} Cookies",
@@ -5241,8 +5249,9 @@
       "trackers": {
         "title": "Tracker blockieren",
         "enabled": "Tracker und Werbung blockieren",
-        "enabledHint": "Der Agenten-Browser lädt nichts nach, was die Filterlisten blockieren, wie uBlock Origin. Das gilt auch für offene Tabs.",
+        "enabledHint": "Der Agenten-Browser lädt nichts nach, was die Filterlisten blockieren, wie uBlock Origin. Das gilt für alle Tabs des Agenten-Browsers, auch für die, die du selbst öffnest.",
         "lists": "Filterlisten",
+        "listsActive": "{on} von {total} aktiv",
         "defaultHint": "Die Standardlisten von uBlock Origin werden von ihren Herausgebern geladen und nach sieben Tagen erneuert.",
         "loading": "Die Listen werden zum ersten Mal geladen. Bis sie da sind, wird nichts blockiert.",
         "fetched": "Geladen am {date}",

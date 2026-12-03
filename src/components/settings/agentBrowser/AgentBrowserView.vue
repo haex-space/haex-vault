@@ -145,9 +145,18 @@ onMounted(reloadAsync)
 
       <SettingsAgentBrowserDnsSetting />
 
-      <SettingsAgentBrowserProfileCookies :running="status.running != null" />
-
       <SettingsGroup :label="t('agentBrowser.settings.profile')">
+        <SettingsRow
+          :title="t('agentBrowser.settings.cookies.rowTitle')"
+          :description="t('agentBrowser.settings.cookies.rowHint')"
+          to="/ai/browser/cookies"
+          data-testid="agent-browser-cookies-link"
+        />
+        <SettingsRow
+          :title="t('agentBrowser.settings.profileOther')"
+          :description="t('agentBrowser.settings.profileOtherHint')"
+          data-testid="agent-browser-profile-other"
+        />
         <div class="flex flex-wrap items-center justify-between gap-2 p-4">
           <span class="text-sm text-muted-foreground">
             {{

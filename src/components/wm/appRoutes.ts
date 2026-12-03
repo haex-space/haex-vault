@@ -114,6 +114,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'ai.browser': defineAsyncComponent(
     () => import('~/components/settings/agentBrowser/AgentBrowserView.vue'),
   ),
+  'ai.browser.cookies': defineAsyncComponent(
+    () => import('~/components/settings/agentBrowser/ProfileCookiesView.vue'),
+  ),
   storage: defineAsyncComponent(
     () => import('~/components/settings/storage/StorageListView.vue'),
   ),

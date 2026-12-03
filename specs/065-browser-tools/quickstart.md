@@ -202,6 +202,9 @@ einmal je Lieferung durchgeht.
   load one there: tracker requests show a blocked or failed status without a successful transfer
   in the page's network panel, and an allowed resource loads. Switch blocking off in "KI → Browser"
   and open a new tab: tracker requests load there.
+- "KI → Browser" stays short: the filter lists are one closed accordion ("5 von 8 aktiv"), and
+  "Cookies im Profil" opens a page with one closed accordion per website; "Alle löschen" and the
+  cookie rows are inside it.
 
 ## M9 Eigener Browser (US6, zurückgestellt am 2026-11-01)
 

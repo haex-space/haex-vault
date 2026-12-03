@@ -254,6 +254,9 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     group: 'agents',
     overviewRow: true,
   }),
+  // Spec 065 FR-046: the cookies of the agent browser's profile, by website; reached from the
+  // agent browser's page, never searched for.
+  subView('ai.browser.cookies', 'ai/browser/cookies', 'ai.browser'),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.
   categoryLocation('storage'),
