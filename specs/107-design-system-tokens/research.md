@@ -4,11 +4,13 @@ Findings of 2026-12-03. "Verified" means run or read in this session; everything
 
 ## R1: How does one shared check reach two repositories?
 
-**Decision**: The check is a script of the layer (`packages/haex-ui/scripts/check-design.ts`). A consuming repository
+**Decision**: The check is a script of the layer (`packages/haex-ui/scripts/check-design.js`). A consuming repository
 installs the layer as a dev dependency pinned by the full commit SHA of the haextension repository and a sub-path:
 `"@haex-space/ui": "github:haex-space/haextension#<sha>&path:/packages/haex-ui"`. The script then sits at
-`node_modules/@haex-space/ui/scripts/check-design.ts`, and the repository's `package.json` runs it as
-`"check:design": "node node_modules/@haex-space/ui/scripts/check-design.ts"`.
+`node_modules/@haex-space/ui/scripts/check-design.js`, and the repository's `package.json` runs it as
+`"check:design": "node node_modules/@haex-space/ui/scripts/check-design.js"`.
+
+**Corrected in stage C**: Node refuses to strip types of files under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`), so the script and the modules it imports are plain JavaScript with JSDoc (`.js`), not TypeScript; the colour-name list moved to `lib/colour-names.js` because the check and `lib/tokens.ts` both read it. Proven in an empty project with a commit of the stage C branch.
 
 **Verified**: in an empty project `pnpm add -D "github:haex-space/haextension#b46f67d8…&path:/packages/haex-ui"`
 installed `@haex-space/ui 0.2.0` with `assets`, `components`, `lib`, … at that path. The shorter form with a
@@ -65,7 +67,7 @@ dependencies for the same findings). Rejected.
 
 ## R4: Which files does the check read?
 
-**Decision**: `git ls-files`, filtered by the extensions of R3 and the config's ignore globs.
+**Decision**: `git ls-files --cached --others --exclude-standard` (a new file is checked before it is committed), filtered by the extensions of R3, the config's `include` and never `node_modules`. Paths in the config are relative to the directory of the config file, so the layer's own run and a run from the repository root follow the same rule.
 
 **Rationale**: It follows `.gitignore` exactly, so build output (`.output`, `.nuxt`, `dist`, `node_modules`) is out
 without a list; it is fast. A repository that is not a git checkout is out of scope for the check and the script says
@@ -84,7 +86,7 @@ finding says "decide: neutral (use `muted` / `hover`) or brand (keep `secondary`
 **Rationale**: `secondary` keeps its name with a new meaning, so by name alone an old neutral use cannot be told from
 a new brand use. Listing every use once is the only exact way; after the migration the repository sets `migration` to
 false and the rule is silent (a new brand use is then legal). The layer's own config has the mode on in stage A and off
-when the 27 component files are converted.
+when the layer's 26 component files are converted.
 
 **Alternatives considered**: Detecting by context (hover, chip, selected) with heuristics: wrong both ways. Rejected.
 Renaming the old neutral to a throw-away name first and back: two passes over a hundred files. Rejected.
@@ -118,12 +120,14 @@ default appearance has no jump (FR-012). That is a property of the context's arr
 
 **Decision**: Primary: Sky as holzi's `--primary` (light `oklch(0.628 0.137 237)`, dark `oklch(0.7 0.153 237)`).
 Secondary: Fuchsia as holzi's `--brand-to` (`oklch(0.62 0.21 322)`), the dark step chosen as the primary's is.
-Tertiary: Amber, starting from the Tailwind amber step (`oklch(0.769 0.188 70.08)`).
+Tertiary: gold, `oklch(0.84 0.17 90)` light and `oklch(0.86 0.16 90)` dark (decided in stage A, below).
 
-**Open**: holzi's `--warning` is `oklch(0.745 0.15 74.304)`, close to that amber. Stage A measures the distance
-between tertiary and warning in OKLab, and the contrast of each `-foreground` (at least 4.5:1, the rule of the
-appearance code), and moves the tertiary toward gold (higher hue) if the two read as one. The numbers go into a test of
-the defaults, so the choice is not by eye. The use of the two roles stays apart by the rules of the `DESIGN.md`.
+**Settled in stage A** (haex-space/haextension#194): holzi's `--warning` is `oklch(0.745 0.15 74.304)`. The Tailwind
+amber step (`oklch(0.769 0.188 70.08)`) is 0.047 from it in OKLab, i.e. the two read as one colour, so the tertiary moved
+toward gold: `oklch(0.84 0.17 90)` is 0.106 from the light `warning`, and the dark pair is 0.2 apart. A test pins a
+distance of at least 0.1 in both schemes, so the choice is not by eye. The contrast of each `-foreground` is at least
+4.5:1 in both schemes (tested); white on Sky (3.3:1) and on Fuchsia (3.9:1) does not reach it, so all three roles use the
+dark text colour. The use of the two roles stays apart by the rules of the `DESIGN.md`.
 
 **Rationale**: Re-using the existing values keeps the haex-vault look; only the tertiary is new.
 
@@ -137,6 +141,17 @@ the defaults, so the choice is not by eye. The use of the two roles stays apart 
 `theme.css` is imported by the app's CSS after `@import 'tailwindcss'`, so they stay unlayered there too.
 
 **Rationale**: They depend on the layer's own markup (`data-slot`, the `h-9` family), so they belong with the layer.
+
+**Outcome of the split (T006)**:
+
+| holzi `tailwind.css`                                                                                                                                                         | Moved to the layer?                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--spacing`, type steps as `:root` variables, least height of plain buttons, `[data-slot=button\|input\|input-group\|textarea]` sizes, menu and list entries and their icons | Yes (compact mode)                                                                                                                                     |
+| `.chat-markdown` and its monospace stack                                                                                                                                     | No, holzi's own content                                                                                                                                |
+| `haex-safe-area`, `haex-keyboard-room`, the drawer rules                                                                                                                     | No, they read holzi's `--haex-inset-*` from its own plugin                                                                                             |
+| the dialog scrollbar gap `[role='dialog'] > …`                                                                                                                               | No (the plan keeps it in holzi)                                                                                                                        |
+| the empty `[data-slot='input'], … { }` rule                                                                                                                                  | Dead, not copied                                                                                                                                       |
+| one background for fields (`--background` on `input`, `input-group`, `textarea`, `floating-label`, combobox trigger); `min-width: 0` for `:has(> [data-slot='input-group'])` | **Open**: they style the layer's controls but are outside this spec's scope list; moving them changes how fields look in extensions. Decide in step 3. |
 
 **Risk**: holzi also has rules for its own elements (`.chat-markdown`, the dialog scrollbar gap, `button:not([data-slot])`);
 those that style the layer's controls move, those that style holzi's own components stay in holzi. Stage A lists

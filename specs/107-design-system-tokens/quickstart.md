@@ -9,7 +9,7 @@ Run from a haextension checkout on the stage's branch. `P` is `packages/haex-ui`
 2. Open the same screen kinds in haex-vault (holzi) and in the extension: a button, a field, a card, a menu, the
    sidebar. Compare the light and the dark scheme, then below 768 px.
 3. Expected: palette, spacing, radius, type scale and touch sizes are the same; only the content differs.
-4. With no override the primary is Sky, the secondary Fuchsia, the tertiary Amber (the defaults of the layer).
+4. With no override the primary is Sky, the secondary Fuchsia, the tertiary gold (the defaults of the layer).
 
 ## 2. Roles follow a runtime change (story 2)
 

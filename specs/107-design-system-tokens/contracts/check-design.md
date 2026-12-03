@@ -1,14 +1,14 @@
 # Contract: `check:design`
 
-The script `packages/haex-ui/scripts/check-design.ts`, run from the root of a consuming repository.
+The script `packages/haex-ui/scripts/check-design.js`, run from the root of a consuming repository. All paths in the config are relative to the directory of the config file.
 
 ## Run
 
 ```text
-node node_modules/@haex-space/ui/scripts/check-design.ts [--config <path>]
+node node_modules/@haex-space/ui/scripts/check-design.js [--config <path>]
 ```
 
-In a repository's `package.json`: `"check:design": "node node_modules/@haex-space/ui/scripts/check-design.ts"`. The
+In a repository's `package.json`: `"check:design": "node node_modules/@haex-space/ui/scripts/check-design.js"`. The
 default config is `design-check.config.json` in the working directory. In the layer itself the script runs from
 `scripts/` with the layer's own config.
 
@@ -28,8 +28,9 @@ One line per finding, sorted by file and line:
 <file>:<line>  <rule>  <match>  <message>
 ```
 
-The files it reads: `git ls-files`, the extensions `.vue`, `.ts`, `.css`, `.html`, narrowed by the config's `include`
-when it has one. The theme file named in the config is skipped for the colour rules.
+The files it reads: `git ls-files --cached --others --exclude-standard` (so a new file counts before it is committed),
+the extensions `.vue`, `.ts`, `.css`, `.html`, narrowed by the config's `include` when it has one; `node_modules` is
+never read. The script is plain JavaScript because Node does not strip types of files under `node_modules`. The theme file named in the config is skipped for the colour rules.
 
 ## Rules
 
@@ -61,7 +62,7 @@ Not flagged: `black`, `white`, `transparent`, `current`, `inherit`; `url(#…)` 
 }
 ```
 
-- `themeFile`: required, a repository-relative path (no absolute path, constitution II).
+- `themeFile`: required, a path relative to the config file (no absolute path, constitution II).
 - `migration`: optional, default `false`.
 - `include`: optional globs.
 - `exceptions`: optional list; each needs `path` and a non-empty `reason`; `rules` is optional and defaults to all

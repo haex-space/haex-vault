@@ -14,14 +14,14 @@ holzi only keeps the spec and, in later steps, consumes the result. Five deliver
 1. **Theme (stories 1, 2)**: `assets/css/theme.css` gets the brand roles `primary`/`secondary`/`tertiary`, the neutral
    surfaces `muted`/`hover`/`sidebar-hover`, and what holzi carries locally for the layer's components today: spacing,
    radius, type scale, the compact mode below 768 px (holzi's chat-markdown headings and monospace stack stay in holzi). The layer's own components move off the old neutral
-   meaning of `secondary`/`accent` (27 component files) in the same change.
+   meaning of `secondary`/`accent` (26 component files; `ui/select-action` only names a variant) in the same change.
 2. **Token list (interface to steps 2-3)**: `lib/tokens.ts` is the one list of the token names a host may send
    (`HOST_TOKEN_NAMES`) and of the colour tokens it never sends (`FIXED_TOKEN_NAMES`). The plugin, the check and, in
    the later steps, the host and holzi's appearance code read it.
 3. **Plugin (story 3)**: `plugins/apply-host-tokens.client.ts` applies a map of token names and values to `<html>`
    from the app's `$haexVault` context when one is there (a soft dependency: duck-typed, the layer does not depend on
    the SDK).
-4. **Check (story 5)**: `scripts/check-design.ts` plus pure rule modules and tests; exceptions live in a
+4. **Check (story 5)**: `scripts/check-design.js` plus pure rule modules and tests; exceptions live in a
    `design-check.config.json` of each consuming repository. The layer is installed into a repository as a pinned
    git-subdirectory dev dependency, so the script has a stable path (research R1).
 5. **`DESIGN.md` (story 4)** in the layer, and the layer's README updated.
@@ -101,7 +101,7 @@ packages/haex-ui/
 ├── assets/css/
 │   ├── theme.css                 # roles, neutral surfaces, spacing, radius, type, compact mode
 │   └── tailwind.css              # (existing) unchanged unless the theme import order needs it
-├── components/shadcn/**          # the 27 files that used neutral secondary/accent move to muted/hover
+├── components/shadcn/**          # the 26 files that used neutral secondary/accent move to muted/hover
 ├── DESIGN.md                     # new
 ├── README.md                     # updated: the roles, the plugin, the check
 ├── lib/
@@ -109,12 +109,12 @@ packages/haex-ui/
 ├── plugins/
 │   └── apply-host-tokens.client.ts
 ├── scripts/
-│   ├── check-design.ts           # CLI entry
+│   ├── check-design.js           # CLI entry
 │   └── design-check/
-│       ├── config.ts             # read and validate design-check.config.json
-│       ├── files.ts              # list the repository's source files
-│       ├── rules.ts              # colour literal, palette class, arbitrary colour, old neutral, token parity
-│       └── report.ts             # findings -> text, exit code
+│       ├── config.js             # read and validate design-check.config.json
+│       ├── files.js              # list the repository's source files
+│       ├── rules.js              # colour literal, palette class, arbitrary colour, old neutral, token parity
+│       └── report.js             # findings -> text, exit code
 ├── tests/
 │   ├── tokens.test.ts
 │   ├── theme.test.ts             # parity of theme.css and the token lists
@@ -136,7 +136,7 @@ Each stage is a pull request in haextension and keeps the layer's own check gree
 
 | Stage | Content                                                                                                                                      | Stories | Verifies by                                                                                        |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| A     | `theme.css`: roles, neutral surfaces, spacing, radius, type, compact mode; the 27 component files; `tokens.ts` lists; `theme.test.ts` parity | 1, 2    | tests; a sample app extending the layer beside holzi, light/dark, narrow and wide (quickstart 1-3) |
+| A     | `theme.css`: roles, neutral surfaces, spacing, radius, type, compact mode; the 26 component files; `tokens.ts` lists; `theme.test.ts` parity | 1, 2    | tests; a sample app extending the layer beside holzi, light/dark, narrow and wide (quickstart 1-3) |
 | B     | Plugin and `applyTokens`, tests                                                                                                              | 3       | tests; quickstart 4                                                                                |
 | C     | Check: rules, config, CLI, tests, the layer's own config; run against the layer, report-only against an app                                  | 5       | tests; planted violations (quickstart 5)                                                           |
 | D     | `DESIGN.md`, README                                                                                                                          | 4       | review against SC-006, SC-007                                                                      |
@@ -146,10 +146,10 @@ design; until then the layer's new `theme.css` is not consumed, which is why not
 
 ## Risks
 
-- **A one-pass rename with a name that keeps a valid class** (`bg-secondary`): the layer's 27 files are converted in
+- **A one-pass rename with a name that keeps a valid class** (`bg-secondary`): the layer's 26 files are converted in
   stage A and verified by the old-neutral rule (R5) run against the layer with an empty exception list. The apps are
   covered by the same rule in their own steps.
-- **Amber against `warning`**: the two are close in hue. Stage A picks the values (research R7); the contrast and
+- **Tertiary against `warning`**: Amber was 0.047 from it and moved to gold (research R7); the contrast and
   distinguishability are checked by the contrast test of the appearance code's rules re-used as a test of the
   defaults, not by eye.
 - **The `+10 %` spacing in games and drawing tools** can change their layouts; accepted as holzi did, recorded in the
