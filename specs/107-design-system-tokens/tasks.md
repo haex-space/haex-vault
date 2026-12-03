@@ -167,11 +167,11 @@ neutral use in the layer).
 **Independent Test**: `node --test tests/apply-tokens.test.ts`; a host that sends the map arrives with step 2 of the
 design.
 
-- [ ] T029 [P] [US3] Write `P/tests/apply-tokens.test.ts` first with a stub element (`{ style: { setProperty,
-    removeProperty } }`): first map sets known entries; a changed map updates and removes the omitted names it set
-      before; the same map twice is idempotent; an unknown name, a non-string and an invalid colour are dropped while
-      the rest applies; an empty map and `null` remove all it set; a property it never set is never removed; a map for
-      the other scheme replaces the previous one completely.
+- [ ] T029 [P] [US3] Write `P/tests/apply-tokens.test.ts` first with a stub element that has a `style` object with
+      `setProperty` and `removeProperty`: first map sets known entries; a changed map updates and removes the omitted
+      names it set before; the same map twice is idempotent; an unknown name, a non-string and an invalid colour are
+      dropped while the rest applies; an empty map and `null` remove all it set; a property it never set is never
+      removed; a map for the other scheme replaces the previous one completely.
 - [ ] T030 [US3] In `P/lib/tokens.ts` add `applyTokens(el, next, applied): Set<string>` as in
       contracts/token-map.md (pure; the element is a parameter). Make T029 pass.
 - [ ] T031 [US3] Create `P/plugins/apply-host-tokens.client.ts`: read `useNuxtApp().$haexVault` duck-typed (no import of
