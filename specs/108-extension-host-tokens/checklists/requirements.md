@@ -32,5 +32,5 @@
 ## Notes
 
 - Two corrections to the request, from reading the code: the SDK is the repository `haex-space/vault-sdk` (6.1.0), not a package of `haextension`; and haex-vault opens extensions only as tabs (`displayMode` is ignored, spec 017 FR-014), so the "native webview mode" has no delivery path in the host and is out of scope rather than untested.
-- FR-016 is the one place where the spec reaches into step 3: until holzi renames its neutral tokens, the host translates `accent` and `sidebar-accent` when it builds the map, while omitting neutral `secondary` because `muted` already carries that value. It is a decision the plan should confirm, not an open question.
+- FR-016 is the one place where the spec reaches into step 3: until haex-vault renames its neutral tokens, the host translates `accent` and `sidebar-accent` when it builds the map, while omitting neutral `secondary` because `muted` already carries that value. It is a decision the plan should confirm, not an open question.
 - Open for the plan: how the burst coalescing (FR-009) interacts with the existing "changed" comparison in the Rust context; where the host's copy of the name list lives and how the parity test with the layer works before the pin moves (FR-015); the SDK release path (release-please).

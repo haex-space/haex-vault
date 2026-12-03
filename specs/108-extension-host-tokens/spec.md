@@ -7,12 +7,12 @@
 **Status**: Draft
 
 **Input**: User description (operator, 2026-12-03): design system step 2, host and SDK. The host sends the colour
-tokens to extensions in the context, next to theme and locale. Holzi derives the finished token map for the colour
+tokens to extensions in the context, next to theme and locale. haex-vault derives the finished token map for the colour
 scheme currently shown (contrast and tints stay in the appearance code, once) and sends it as a flat map in the
 extension context, field `tokens`; it is re-sent on every appearance or scheme change, so the SDK fires
 `haextension:context:changed`. The SDK gets `tokens` in `ApplicationContext` as pure data and applies nothing. The
 layer's plugin (haextension#196) and its token lists are step 1 and are the interface. Out of scope: the appearance
-controls (seven instead of five), the rename in holzi, holzi's pin, the migration of the extensions (steps 3 and 4).
+controls (seven instead of five), the rename in haex-vault, haex-vault's pin, the migration of the extensions (steps 3 and 4).
 Third-party extensions only receive the data and may ignore it. No backward compatibility. The design is
 [`docs/plans/2026-12-03-design-system-design.md`](../../docs/plans/2026-12-03-design-system-design.md), section
 "Delivery to the extensions"; step 1 is [spec 107](../107-design-system-tokens/spec.md).
@@ -50,7 +50,7 @@ Three findings from reading the code shape the scope:
 - Q: Who derives the values? → A: The host, once, in the appearance code. The extension receives finished values.
 - Q: Third-party extensions? → A: They receive the same data and may ignore it; only extensions of ours are checked
   (spec 107).
-- Q: Backward compatibility? → A: None. holzi has no users yet; a field is added, nothing is aliased.
+- Q: Backward compatibility? → A: None. haex-vault has no users yet; a field is added, nothing is aliased.
 - Q: One map per scheme or only the scheme shown? → A: Only the scheme shown; the `theme` field stays separate and
   `system` is resolved by the host.
 
@@ -224,13 +224,13 @@ extra field is the only difference in its context.
   scheme or language.
 - **FR-014**: The host MUST add the field without removing or renaming one of the existing context fields; an
   extension built on an SDK from before the change MUST keep working.
-- **FR-015**: There MUST be a test in holzi that pins the names the host may send to the contract's list, and a way
-  to compare it with the layer's own list once holzi consumes the layer (step 3), so the two lists cannot drift.
-- **FR-016**: While holzi's appearance code still uses the old neutral names, the host MUST translate `accent` to
+- **FR-015**: There MUST be a test in haex-vault that pins the names the host may send to the contract's list, and a way
+  to compare it with the layer's own list once haex-vault consumes the layer (step 3), so the two lists cannot drift.
+- **FR-016**: While haex-vault's appearance code still uses the old neutral names, the host MUST translate `accent` to
   `hover` and `sidebar-accent` to `sidebar-hover`, including their `-foreground` tokens, at the one place the map is
   built. It MUST omit the neutral `secondary` and its foreground because `muted` already carries that value; it MUST
   NOT send either under `secondary` or duplicate it under `muted`. The translations are removed when step 3 renames
-  the tokens in holzi.
+  the tokens in haex-vault.
 - **FR-017**: The map MUST contain colour values only. It MUST NOT carry any other setting, identity or content of
   the person.
 

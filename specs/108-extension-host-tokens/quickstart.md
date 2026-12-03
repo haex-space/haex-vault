@@ -1,6 +1,6 @@
 # Quickstart: verify the host side by hand
 
-Run from the stage's branch in a holzi checkout. Stage C needs step 1 merged (haextension#194 to #197) and an
+Run from the stage's branch in a haex-vault checkout. Stage C needs step 1 merged (haextension#194 to #197) and an
 extension that extends the layer and uses an SDK with the field.
 
 ## 1. The context carries the map (stage A)
