@@ -314,12 +314,15 @@ async fn run<R: Runtime>(
                     progress.name,
                     progress.progress,
                 ),
-                ResumeEvent::Linked(_) => {
-                    runtime.link.resume_ended();
+                ResumeEvent::Linked(resumed) => {
+                    runtime.link.resume_ended_with_id(&resumed.link_id);
                     (runtime.wake)();
                     runtime.node.announce_devices_changed();
                 }
-                ResumeEvent::Ended { .. } => runtime.link.resume_ended(),
+                ResumeEvent::Ended {
+                    link_id: Some(link_id),
+                } => runtime.link.resume_ended_with_id(&link_id),
+                ResumeEvent::Ended { link_id: None } => {}
             }
         }));
     }

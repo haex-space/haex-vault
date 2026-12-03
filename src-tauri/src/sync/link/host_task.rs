@@ -178,6 +178,18 @@ impl LinkHost {
         self.shared.announce();
     }
 
+    /// A continuation's terminal event clears only that link's displayed status.
+    pub fn resume_ended_with_id(&self, link_id: &[u8; 32]) {
+        let link_id = crate::sync::keys::hex(link_id);
+        let mut slot = self.shared.slot();
+        if !matches!(&*slot, Slot::Continuing { link_id: current, .. } if current == &link_id) {
+            return;
+        }
+        *slot = Slot::Idle;
+        drop(slot);
+        self.shared.announce();
+    }
+
     /// The endpoint id as hex of the new device of the link on screen, when there is one.
     pub fn live_remote(&self) -> Option<String> {
         match &*self.shared.slot() {
