@@ -151,9 +151,7 @@ async function endSending(endingName: string) {
   const eventsBeforeRead = transferEvents
   const paused = await readPaused()
   if (paused === null || transferEvents !== eventsBeforeRead) return
-  if (
-    paused.some((link) => (link.newDeviceName ?? '') === endingName)
-  ) {
+  if (paused.some((link) => (link.newDeviceName ?? '') === endingName)) {
     phase.value = 'idle'
     return
   }
