@@ -220,8 +220,8 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 
 ## Phase 9: Closing — PR G
 
-- [X] T083 [P] Amend spec 024's link section with a short pointer to this spec (`Plan` with the link id, `Applied`, `haex-link-resume/1`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
-- [X] T084 Remove the superseded `LinkMessage::Resume` from the documentation of `specs/024-own-device-sync/contracts/sync-protocol.md` if it is described there as a plan, not as built; leave the enum variant (indices).
+- [x] T083 [P] Amend spec 024's link section with a short pointer to this spec (`Plan` with the link id, `Applied`, `haex-link-resume/1`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
+- [x] T084 Remove the superseded `LinkMessage::Resume` from the documentation of `specs/024-own-device-sync/contracts/sync-protocol.md` if it is described there as a plan, not as built; leave the enum variant (indices).
 - [ ] T085 Run the quickstart's automated table end to end and the manual M1–M6 on a phone and two desktops; note any gap as a bug, never as "intended" (every device and OS).
 - [ ] T086 Check the CI of `main` after the merges (e2e runs only there); fix or name any flake before a release tag.
 - [ ] T087 `/speckit-analyze` after this file and again before the last PR; resolve what it finds.
