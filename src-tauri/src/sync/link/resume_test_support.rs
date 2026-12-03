@@ -390,3 +390,22 @@ pub(in crate::sync::link) fn joiner_record(joiner: &Newcomer) -> Option<ResumeRe
 pub(in crate::sync::link) fn joiner_sizes(joiner: &Newcomer) -> Vec<(String, i64)> {
     thread_sizes(&joiner.device)
 }
+
+/// The new device as the link vault the running app would hold, named `name`; its markers lie
+/// beside a file name in the device's directory.
+pub(in crate::sync::link) fn joiner_vault(
+    joiner: &Newcomer,
+    name: &str,
+) -> crate::instances::link_vault::LinkVault {
+    crate::instances::link_vault::LinkVault::from_parts(
+        name,
+        joiner.device.database(),
+        joiner.keys.clone(),
+        joiner.device.dir().join("vault.db"),
+    )
+}
+
+/// The directory of a new device's vault file.
+pub(in crate::sync::link) fn joiner_dir(joiner: &Newcomer) -> std::path::PathBuf {
+    joiner.device.dir().to_path_buf()
+}

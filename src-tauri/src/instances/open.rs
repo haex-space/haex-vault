@@ -73,7 +73,8 @@ pub async fn open_instance_core<R: Runtime>(
     }
     // A pending marker means Genesis for this name never completed —
     // treat the file as non-instance until startup cleanup runs.
-    if pending_marker.exists() {
+    // A vault whose link is paused is not an instance either, until the link has finished.
+    if pending_marker.exists() || super::paused::is_paused(&db_path) {
         return Err(HaexError::NotFound {
             name: name.to_string(),
         });
@@ -228,7 +229,7 @@ pub(super) fn open_existing_database(
 
 /// SQLCipher rejects a bad key by reporting `SQLITE_NOTADB` from the first page read, wherever
 /// in haex-crdt's open path that read happens.
-fn is_wrong_passphrase(err: &haex_crdt::Error) -> bool {
+pub(super) fn is_wrong_passphrase(err: &haex_crdt::Error) -> bool {
     err.sqlite_error()
         .and_then(rusqlite::Error::sqlite_error_code)
         == Some(rusqlite::ErrorCode::NotADatabase)

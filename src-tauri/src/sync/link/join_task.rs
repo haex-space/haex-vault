@@ -186,29 +186,78 @@ impl LinkJoin {
         let this = self.clone();
         tokio::spawn(async move {
             let outcome = drive(&this, &emit, &cancel, &vault, &code, &config).await;
-            let name = vault.name.clone();
-            let end = match outcome {
-                Ok(()) if cancel.is_cancelled() => {
-                    vault.discard();
+            this.conclude(&emit, cancel, done, vault, outcome);
+        });
+        Ok(state)
+    }
+
+    /// What a join ends with: a kept vault and `Done`, or a removed one and `Failed`.
+    fn conclude(
+        &self,
+        emit: &Emit,
+        cancel: CancellationToken,
+        done: Arc<Notify>,
+        vault: LinkVault,
+        outcome: Result<(), LinkFailure>,
+    ) {
+        let name = vault.name.clone();
+        let end = match outcome {
+            Ok(()) if cancel.is_cancelled() => {
+                vault.discard();
+                LinkJoinState::Failed {
+                    reason: LinkFailure::ConnectionLost,
+                }
+            }
+            Ok(()) => match vault.keep() {
+                Ok(()) => LinkJoinState::Done { vault_name: name },
+                Err(error) => {
+                    log::warn!("sync: the linked vault could not be kept: {error}");
                     LinkJoinState::Failed {
                         reason: LinkFailure::ConnectionLost,
                     }
                 }
-                Ok(()) => match vault.keep() {
-                    Ok(()) => LinkJoinState::Done { vault_name: name },
-                    Err(error) => {
-                        log::warn!("sync: the linked vault could not be kept: {error}");
-                        LinkJoinState::Failed {
-                            reason: LinkFailure::ConnectionLost,
-                        }
-                    }
-                },
-                Err(failure) => {
-                    vault.discard();
-                    LinkJoinState::Failed { reason: failure }
-                }
-            };
-            this.set(&emit, cancel, done, end);
+            },
+            Err(failure) => {
+                vault.discard();
+                LinkJoinState::Failed { reason: failure }
+            }
+        };
+        self.set(emit, cancel, done, end);
+    }
+
+    /// Goes on with a link that was paused when the app closed (spec 106, FR-015): opens the
+    /// vault `name` again with its passphrase and lets the loop of a paused link dial the main
+    /// device. Input the person can fix (a wrong passphrase) comes back as an error, everything
+    /// after that through `emit` and [`LinkJoin::status`].
+    pub async fn resume_after_restart<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        emit: Emit,
+        name: &str,
+        passphrase: Passphrase,
+        config: JoinConfig,
+    ) -> Result<LinkJoinState, HaexError> {
+        if self.slot().as_ref().is_some_and(|r| !is_over(&r.state)) {
+            return Err(HaexError::InvalidInput {
+                reason: "a link is already in progress".into(),
+            });
+        }
+        let vault = LinkVault::reopen(app, name, passphrase).await?;
+        let Some(record) = resume::record_of(&vault.db) else {
+            // A paused vault without the record of its link cannot be continued.
+            vault.discard();
+            return Err(HaexError::NotFound {
+                name: name.to_string(),
+            });
+        };
+        let cancel = CancellationToken::new();
+        let done = Arc::new(Notify::new());
+        let state = resume::paused_state(&record, false);
+        self.set(&emit, cancel.clone(), done.clone(), state.clone());
+        let this = self.clone();
+        tokio::spawn(async move {
+            let outcome = drive_resume(&this, &emit, &cancel, &vault, &config, record).await;
+            this.conclude(&emit, cancel, done, vault, outcome);
         });
         Ok(state)
     }
@@ -299,6 +348,38 @@ async fn drive(
             LinkFailure::ConnectionLost
         })?;
     let result = exchange(this, emit, cancel, vault, code, config, &endpoint).await;
+    endpoint.close().await;
+    result
+}
+
+/// The link of a vault that was paused when the app closed: bind, then wait for the main device
+/// and continue, as a link that broke off while the app ran.
+async fn drive_resume(
+    this: &LinkJoin,
+    emit: &Emit,
+    cancel: &CancellationToken,
+    vault: &LinkVault,
+    config: &JoinConfig,
+    record: crate::sync::link::resume_record::ResumeRecord,
+) -> Result<(), LinkFailure> {
+    let endpoint = bind(vault, config, &this.connections)
+        .await
+        .map_err(|error| {
+            log::warn!("sync: the link endpoint did not bind: {error}");
+            LinkFailure::ConnectionLost
+        })?;
+    let replica = Arc::new(Replica::new(Arc::clone(&vault.db)));
+    let result = resume::continue_link(
+        this,
+        emit,
+        cancel,
+        &replica,
+        &vault.keys,
+        config,
+        &endpoint,
+        record,
+    )
+    .await;
     endpoint.close().await;
     result
 }
@@ -442,6 +523,10 @@ async fn exchange(
             // (spec 106). Anything else ends it as before.
             if resume::is_a_break(&error) && !cancel.is_cancelled() {
                 if let Some(record) = resume::record_of(&vault.db) {
+                    // The vault stays over a restart of the app while the link waits.
+                    if let Err(error) = vault.mark_paused(record.started_at) {
+                        log::warn!("sync: the paused link could not be marked: {error}");
+                    }
                     return resume::continue_link(
                         this,
                         emit,

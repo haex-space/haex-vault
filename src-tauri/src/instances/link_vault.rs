@@ -21,6 +21,7 @@ use crate::instances::passphrase::Passphrase;
 use crate::instances::paths::{
     get_app_local_data, get_instance_path, get_pending_marker_path, validate_instance_name,
 };
+use crate::instances::paused;
 use crate::instances::reserve::reserve;
 use crate::instances::vault_config::vault_config;
 use crate::sync::keys::{self, DeviceKeys};
@@ -91,15 +92,86 @@ impl LinkVault {
         }
     }
 
+    /// A link vault over an open database, for tests of what runs on it.
+    #[cfg(test)]
+    pub(crate) fn from_parts(
+        name: &str,
+        db: Arc<Database>,
+        keys: DeviceKeys,
+        db_path: PathBuf,
+    ) -> Self {
+        Self {
+            name: name.to_string(),
+            db,
+            keys,
+            pending_marker: get_pending_marker_path(&db_path),
+            db_path,
+        }
+    }
+
     /// The link finished: closes the vault and lets it stay. The user opens
     /// it like any other, with the passphrase they chose.
     pub fn keep(self) -> Result<()> {
         let Self {
-            db, pending_marker, ..
+            db,
+            db_path,
+            pending_marker,
+            ..
         } = self;
         drop(db);
-        std::fs::remove_file(pending_marker)?;
+        // A vault that was paused has the other marker; either may be gone already.
+        match std::fs::remove_file(pending_marker) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+        paused::clear(&db_path)?;
         Ok(())
+    }
+
+    /// The link waits for the main device (spec 106): the vault keeps what it holds and carries the
+    /// `.paused` marker instead of the `.pending` one, so the next start does not take it back
+    /// while the retention time lasts. `started_at_ms` is the start of the transfer.
+    pub fn mark_paused(&self, started_at_ms: i64) -> Result<()> {
+        paused::mark_paused(&self.db_path, started_at_ms)?;
+        Ok(())
+    }
+
+    /// Opens the paused vault `name` again, after the app was closed, with its own passphrase.
+    /// Nothing is made new: the vault identity, the data and the list are the main device's, and
+    /// the keys are the ones this installation made for it. A wrong passphrase is
+    /// `WrongPassphrase`; a name without a vault that is paused and young enough is `NotFound`.
+    pub async fn reopen<R: Runtime>(
+        app: &AppHandle<R>,
+        name: &str,
+        passphrase: Passphrase,
+    ) -> Result<Self> {
+        validate_instance_name(name)?;
+        let db_path = get_instance_path(app, name)?;
+        let not_found = || HaexError::NotFound {
+            name: name.to_string(),
+        };
+        if !db_path.is_file()
+            || !paused::is_paused(&db_path)
+            || paused::is_expired(&db_path, std::time::SystemTime::now())
+        {
+            return Err(not_found());
+        }
+        let installation_id_file = installation_id_path(&get_app_local_data(app)?);
+        let (open_path, id_file) = (db_path.clone(), installation_id_file);
+        let (db, keys) = tauri::async_runtime::spawn_blocking(move || {
+            reopen_database(passphrase.as_str(), &open_path, &id_file)
+        })
+        .await
+        .map_err(|e| HaexError::CrdtInit {
+            reason: format!("database open task failed: {e}"),
+        })??;
+        Ok(Self {
+            name: name.to_string(),
+            db,
+            keys,
+            pending_marker: get_pending_marker_path(&db_path),
+            db_path,
+        })
     }
 
     /// The link did not finish: closes the vault and removes it.
@@ -108,6 +180,30 @@ impl LinkVault {
         drop(db);
         take_back(&db_path);
     }
+}
+
+/// Opens a partly filled vault again: no genesis (the identity comes from the main device), and
+/// the keys this installation made for it, which are only read back.
+fn reopen_database(
+    passphrase: &str,
+    db_path: &std::path::Path,
+    installation_id_file: &std::path::Path,
+) -> Result<(Arc<Database>, DeviceKeys)> {
+    let mut config = vault_config(passphrase, db_path, installation_id_file, false);
+    config.bootstrap = Arc::new(HaexBootstrap::new(installation_id_file.to_path_buf()));
+    let db = match Database::open(config) {
+        Ok(db) => db,
+        Err(e) if super::open::is_wrong_passphrase(&e) => return Err(HaexError::WrongPassphrase),
+        Err(e) => return Err(HaexError::from(e)),
+    };
+    crate::storage::maintenance::run_after_open(&db);
+    let installation = crate::identity::read_or_mint_installation_uuid(installation_id_file)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0);
+    let keys = db.write(|tx| keys::ensure_device_keys(tx, installation, now))?;
+    Ok((Arc::new(db), keys))
 }
 
 /// Opens the new vault with no genesis and creates this installation's keys.
@@ -130,3 +226,7 @@ fn open_empty(
     let keys = db.write(|tx| keys::ensure_device_keys(tx, installation, now))?;
     Ok((Arc::new(db), keys))
 }
+
+#[cfg(test)]
+#[path = "link_vault_tests.rs"]
+mod tests;

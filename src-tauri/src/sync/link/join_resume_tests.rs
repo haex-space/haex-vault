@@ -10,8 +10,8 @@ use iroh::{Endpoint, RelayMode, SecretKey};
 
 use super::*;
 use crate::sync::link::host::resume_support::{
-    broken_at, config, joiner_parts, joiner_record, joiner_sizes, serve, several_groups,
-    thread_sizes,
+    broken_at, config, joiner_dir, joiner_parts, joiner_record, joiner_sizes, joiner_vault, serve,
+    several_groups, thread_sizes,
 };
 use crate::sync::link::paused;
 use crate::sync::link::status::LinkJoinState;
@@ -244,4 +244,47 @@ async fn the_paused_state_shows_where_the_link_stopped() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+/// FR-015: a link that was paused when the app closed goes on when the vault is opened again: the
+/// loop dials the main device and the vault ends as one that was linked without a break.
+#[tokio::test]
+async fn a_vault_paused_before_the_app_closed_continues_when_the_app_is_back() {
+    let (main, joiner) = several_groups();
+    let served = serve(&main).await;
+    let record = broken_at(
+        &main,
+        &joiner,
+        postcard::to_allocvec(&served.node.addr()).expect("address"),
+    )
+    .await;
+    let vault = joiner_vault(&joiner, "anna");
+    vault
+        .mark_paused(record.started_at)
+        .expect("pause the vault");
+    let (emit, seen) = collector();
+    let (join, config) = (LinkJoin::default(), join_config());
+    let cancel = CancellationToken::new();
+
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(60),
+        drive_resume(&join, &emit, &cancel, &vault, &config, record),
+    )
+    .await
+    .expect("the join ends");
+
+    assert_eq!(outcome, Ok(()));
+    assert_eq!(joiner_sizes(&joiner), thread_sizes(&main.device));
+    assert_eq!(joiner_record(&joiner), None);
+    let (done, cancel) = (Arc::new(Notify::new()), CancellationToken::new());
+    join.conclude(&emit, cancel, done, vault, outcome);
+    let states = seen.lock().expect("lock").clone();
+    assert!(
+        matches!(states.last(), Some(LinkJoinState::Done { vault_name }) if vault_name == "anna"),
+        "{states:?}"
+    );
+    assert!(
+        !joiner_dir(&joiner).join("vault.db.paused").exists(),
+        "the paused marker went with the link"
+    );
 }
