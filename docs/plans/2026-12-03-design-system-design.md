@@ -101,7 +101,7 @@ Moved from holzi's `src/assets/css/tailwind.css` into the haex-ui theme, so the 
 them:
 
 - `--spacing: 0.275rem`, `--radius: 0.625rem` and the derived radii;
-- the type scale, the heading sizes and the monospace font;
+- the type scale (holzi's chat-markdown headings and monospace stack style only holzi's own content and stay there);
 - the compact mode below 768 px: larger type steps, buttons and fields of 44/48 px, with the
   opt-out class for dense places.
 

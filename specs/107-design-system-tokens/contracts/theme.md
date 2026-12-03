@@ -42,8 +42,8 @@ Status colours are never used as brand accents and brand roles never as status (
 
 ## Not colours (in the theme, not in the token lists)
 
-`--spacing` (the unit), `--radius` and its steps, the type scale (`--text-xs` … and line heights), the monospace font,
-`--spacing-header` where a layer user needs it, and the compact mode's rules below 768 px. The opt-out of the compact
+`--spacing` (the unit), `--radius` and its steps, the type scale (`--text-xs` … and line heights), and the compact
+mode's rules below 768 px. Fonts stay Tailwind's defaults. The opt-out of the compact
 mode is the class `haex-dense`.
 
 ## Mapping from the old names (migration aid for the later steps)

@@ -239,8 +239,9 @@ does not.
 **Shared non-colour tokens**
 
 - **FR-007**: The layer MUST hold the spacing unit (`0.275rem`), the radius (`0.625rem`) with its derived steps, the
-  type scale, the heading sizes and the monospace font that holzi carries locally today, so that an app that extends
-  the layer gets them without a declaration of its own.
+  type scale that holzi carries locally today, so that an app that extends the layer gets them without a declaration of
+  its own. The heading sizes and the monospace stack of holzi's `tailwind.css` style only holzi's own chat markdown;
+  they stay in holzi, and the layer keeps Tailwind's defaults for both until a component of the layer needs them.
 - **FR-008**: Below 768 px the layer MUST apply the compact mode as holzi has it: one step larger text, a least touch
   height for every plain button, the larger sizes of the layer's controls, and menu and list entries as tall as the
   buttons; a control that a caller gave a size of its own, and one with the opt-out class, MUST stay as it was.

@@ -84,7 +84,7 @@ finding says "decide: neutral (use `muted` / `hover`) or brand (keep `secondary`
 **Rationale**: `secondary` keeps its name with a new meaning, so by name alone an old neutral use cannot be told from
 a new brand use. Listing every use once is the only exact way; after the migration the repository sets `migration` to
 false and the rule is silent (a new brand use is then legal). The layer's own config has the mode on in stage A and off
-when the 21 files are converted.
+when the 27 component files are converted.
 
 **Alternatives considered**: Detecting by context (hover, chip, selected) with heuristics: wrong both ways. Rejected.
 Renaming the old neutral to a throw-away name first and back: two passes over a hundred files. Rejected.
