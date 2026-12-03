@@ -42,7 +42,11 @@ scenario('relay-list-phase-out', { timeoutMs: 300_000 }, async (ctx) => {
     'nothing is phased out before a relay is removed',
   )
 
-  await laptop.setServers(await onlyServers(laptop.page, newNostr.url))
+  // The iroh-Relays stay as the group has them (the phone rig has one): only the Nostr-Relay is removed,
+  // so only it is phased out and ending it leaves no record.
+  await laptop.setServers(
+    await onlyServers(laptop.page, newNostr.url, group.deps.irohRelays),
+  )
   await laptop.page.waitForDisplayed(
     'settings-servers-nostrRelays-phasing-out',
     30_000,
