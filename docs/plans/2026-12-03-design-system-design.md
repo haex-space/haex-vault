@@ -138,8 +138,9 @@ Steps 1 and 2 are independent. 3 and 4 start when both are released.
 
 ## Open points
 
-- The equality of neutral `secondary`/`muted`/`accent` was only read in the light defaults; verify
-  the dark scheme and the tints before the rename.
+- The equality of neutral `secondary`/`muted`/`accent` holds in the light and the dark defaults
+  (read in `tailwind.css`); verify the tints of the "component" control in the holzi step before
+  the rename.
 - Native `webview` mode of extensions: does the context reach it unchanged?
 - Which of the 78 extension files with colour literals are legitimate (games, drawing, image
   editing) and go into the exception list.
