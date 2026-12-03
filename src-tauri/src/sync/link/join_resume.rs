@@ -21,6 +21,8 @@ use crate::sync::wire::LINK_RESUME_ALPN;
 const DIAL_TIMEOUT: Duration = Duration::from_secs(20);
 /// The code the main device closes a connection with that it refuses (`resume_protocol`).
 const REFUSED: u32 = 1;
+/// A temporary throttle rejection from the main device; retry it without counting a refusal.
+const THROTTLED: u32 = 2;
 
 /// Whether a link that ended with `error` is paused rather than over: the connection broke or went
 /// quiet, as opposed to a decision of the main device, a proof that did not check or a failure of
@@ -185,6 +187,11 @@ impl Resumer for Dialing<'_> {
                 connection.close_reason(),
                 Some(ConnectionError::ApplicationClosed(close)) if close.error_code == VarInt::from(REFUSED)
             );
+        let throttled_by_close = !proof
+            && matches!(
+                connection.close_reason(),
+                Some(ConnectionError::ApplicationClosed(close)) if close.error_code == VarInt::from(THROTTLED)
+            );
         let ended = if result.is_ok() {
             PathOutcome::Linked
         } else {
@@ -207,6 +214,11 @@ impl Resumer for Dialing<'_> {
             Err(error) => {
                 log::info!("sync: continuing the link did not work: {error}");
                 connection.close(0u32.into(), b"ended");
+                if throttled_by_close {
+                    return Tried::Lost {
+                        reached_proof: proof,
+                    };
+                }
                 match error {
                     LinkError::Refused | LinkError::BadProof => Tried::Refused,
                     _ if refused_by_close => Tried::Refused,

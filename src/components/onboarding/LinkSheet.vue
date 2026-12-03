@@ -31,9 +31,14 @@ interface Props {
   /** A paused link the person went on with from the start page (spec 106): the sheet follows it
    * instead of asking for a code. */
   resumed?: LinkJoinState | null
+  /** A start-page resume is in flight; keep status events until its initial snapshot arrives. */
+  resuming?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { resumed: null })
+const props = withDefaults(defineProps<Props>(), {
+  resumed: null,
+  resuming: false,
+})
 const emit = defineEmits<{
   'update:open': [value: boolean]
   /** The link finished; the vault exists and can be unlocked. */
@@ -66,13 +71,28 @@ const moreOpen = ref(false)
 const scannerOpen = ref(false)
 /** `null` while the form is shown. */
 const state = ref<LinkJoinState | null>(null)
+let pendingResumeState: LinkJoinState | null = null
 // A link that goes on from the start page shows from its state on, as one started here does.
 watch(
   () => props.resumed,
   (next) => {
-    if (next !== null) state.value = next
+    if (next !== null) {
+      state.value = pendingResumeState ?? next
+      pendingResumeState = null
+    }
   },
   { immediate: true },
+)
+watch(
+  () => props.resuming,
+  (next) => {
+    if (next) {
+      pendingResumeState = null
+      state.value = null
+    } else if (props.resumed === null) {
+      pendingResumeState = null
+    }
+  },
 )
 let parseRun = 0
 let parsePending: Promise<boolean> | null = null
@@ -281,6 +301,7 @@ let stopListening: (() => void) | undefined
 onMounted(async () => {
   stopListening = await onJoinState((next) => {
     if (state.value !== null) state.value = next
+    else if (props.resuming) pendingResumeState = next
   })
 })
 onBeforeUnmount(() => stopListening?.())

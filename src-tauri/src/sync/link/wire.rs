@@ -128,14 +128,16 @@ pub enum LinkMessage {
     },
 }
 
-/// Reads the next message of the link, waiting at most [`FRAME_TIMEOUT`]: a side that does not
-/// answer in that time counts as gone (spec 106, research R8).
+/// Reads the next message of the link. The base timeout detects a silent peer; larger frames get
+/// transfer time at 64 KiB/s so a slow but progressing snapshot page does not time out midway.
 pub async fn read_message<R: tokio::io::AsyncRead + Unpin>(
     reader: &mut R,
     limit: usize,
 ) -> Result<LinkMessage, crate::sync::link::error::LinkError> {
+    let transfer_seconds = limit.div_ceil(64 * 1024) as u64;
+    let timeout = FRAME_TIMEOUT + std::time::Duration::from_secs(transfer_seconds);
     tokio::time::timeout(
-        FRAME_TIMEOUT,
+        timeout,
         crate::sync::wire::expect_value::<_, LinkMessage>(reader, limit),
     )
     .await

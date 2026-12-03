@@ -200,6 +200,18 @@ impl LinkJoin {
         vault: LinkVault,
         outcome: Result<(), LinkFailure>,
     ) {
+        self.conclude_with(emit, cancel, done, vault, outcome, false);
+    }
+
+    fn conclude_with(
+        &self,
+        emit: &Emit,
+        cancel: CancellationToken,
+        done: Arc<Notify>,
+        vault: LinkVault,
+        outcome: Result<(), LinkFailure>,
+        preserve_on_failure: bool,
+    ) {
         let name = vault.name.clone();
         let end = match outcome {
             Ok(()) if cancel.is_cancelled() => {
@@ -218,7 +230,9 @@ impl LinkJoin {
                 }
             },
             Err(failure) => {
-                vault.discard();
+                if !preserve_on_failure || cancel.is_cancelled() {
+                    vault.discard();
+                }
                 LinkJoinState::Failed { reason: failure }
             }
         };
@@ -287,8 +301,9 @@ impl LinkJoin {
         self.set(&emit, cancel.clone(), done.clone(), state.clone());
         let this = self.clone();
         tokio::spawn(async move {
-            let outcome = drive_resume(&this, &emit, &cancel, &vault, &config, record).await;
-            this.conclude(&emit, cancel, done, vault, outcome);
+            let (outcome, preserve) =
+                drive_resume(&this, &emit, &cancel, &vault, &config, record).await;
+            this.conclude_with(&emit, cancel, done, vault, outcome, preserve);
         });
         Ok(state)
     }
@@ -392,13 +407,17 @@ async fn drive_resume(
     vault: &LinkVault,
     config: &JoinConfig,
     record: crate::sync::link::resume_record::ResumeRecord,
-) -> Result<(), LinkFailure> {
+) -> (Result<(), LinkFailure>, bool) {
     let endpoint = bind(vault, config, &this.connections)
         .await
         .map_err(|error| {
             log::warn!("sync: the link endpoint did not bind: {error}");
             LinkFailure::ConnectionLost
-        })?;
+        });
+    let endpoint = match endpoint {
+        Ok(endpoint) => endpoint,
+        Err(failure) => return (Err(failure), true),
+    };
     let replica = Arc::new(Replica::new(Arc::clone(&vault.db)));
     let result = resume::continue_link(
         this,
@@ -412,7 +431,7 @@ async fn drive_resume(
     )
     .await;
     endpoint.close().await;
-    result
+    (result, false)
 }
 
 async fn exchange(

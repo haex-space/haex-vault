@@ -138,6 +138,8 @@
       "list": "Paused links",
       "title": "Paused: {name}, {percent} %",
       "titleUnnamed": "Paused at {percent} %",
+      "titleUnknown": "Paused: {name}",
+      "titleUnnamedUnknown": "Paused",
       "waiting": "Waiting for the other device. The transfer goes on by itself.",
       "reconnecting": "Connecting again …",
       "until": "Can go on until {time}",

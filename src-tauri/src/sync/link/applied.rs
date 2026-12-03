@@ -22,7 +22,8 @@ use crate::sync::wire::{write_value, FRAME_LIMIT};
 pub(super) async fn read_until_other<R: AsyncRead + Unpin>(
     recv: &mut R,
     plan: LinkProgress,
-    mut on_progress: impl FnMut(LinkProgress),
+    link_id: [u8; 32],
+    mut on_progress: impl FnMut([u8; 32], LinkProgress),
 ) -> Result<LinkMessage, LinkError> {
     let mut last = plan.done;
     loop {
@@ -35,10 +36,13 @@ pub(super) async fn read_until_other<R: AsyncRead + Unpin>(
                     return Err(LinkError::Protocol("an acknowledgement went back"));
                 }
                 last = done;
-                on_progress(LinkProgress {
-                    done,
-                    total: plan.total,
-                });
+                on_progress(
+                    link_id,
+                    LinkProgress {
+                        done,
+                        total: plan.total,
+                    },
+                );
             }
             other => return Ok(other),
         }
@@ -51,8 +55,9 @@ pub(super) async fn read_page<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     recv: &mut R,
     send: &mut W,
     plan: LinkProgress,
+    link_id: [u8; 32],
     last: u64,
-    mut on_progress: impl FnMut(LinkProgress),
+    mut on_progress: impl FnMut([u8; 32], LinkProgress),
 ) -> Result<u64, LinkError> {
     let mut last = last;
     loop {
@@ -70,10 +75,13 @@ pub(super) async fn read_page<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
                     ));
                 }
                 last = done;
-                on_progress(LinkProgress {
-                    done,
-                    total: plan.total,
-                });
+                on_progress(
+                    link_id,
+                    LinkProgress {
+                        done,
+                        total: plan.total,
+                    },
+                );
                 write_value(send, &LinkMessage::AppliedAck { done }, FRAME_LIMIT).await?;
                 if page_done {
                     return Ok(done);
