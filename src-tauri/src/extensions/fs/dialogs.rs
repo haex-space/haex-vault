@@ -318,6 +318,7 @@ fn viewable_extension(mime: &str) -> Option<&'static str> {
         "application/vnd.oasis.opendocument.text" => "odt",
         "application/vnd.oasis.opendocument.spreadsheet" => "ods",
         "application/vnd.oasis.opendocument.presentation" => "odp",
+        "application/vnd.oasis.opendocument.graphics" => "odg",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => "docx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => "xlsx",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation" => "pptx",

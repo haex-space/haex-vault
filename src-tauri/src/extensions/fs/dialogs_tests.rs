@@ -104,3 +104,47 @@ fn a_chosen_document_that_is_gone_no_longer_exists() {
         json!(false)
     );
 }
+
+#[test]
+fn every_ending_taken_from_a_type_is_one_the_viewer_opens() {
+    for mime in [
+        "application/pdf",
+        "text/plain",
+        "text/markdown",
+        "text/csv",
+        "text/tab-separated-values",
+        "application/json",
+        "text/calendar",
+        "text/vcard",
+        "text/x-vcard",
+        "application/epub+zip",
+        "application/vnd.oasis.opendocument.text",
+        "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+        "application/vnd.oasis.opendocument.graphics",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/bmp",
+        "image/tiff",
+        "image/heic",
+        "image/avif",
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/ogg",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/flac",
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+        "video/x-matroska",
+    ] {
+        let extension = viewable_extension(mime).unwrap_or_else(|| panic!("{mime} has no ending"));
+        assert!(VIEWABLE.contains(&extension), "{mime} gives {extension}");
+    }
+}
