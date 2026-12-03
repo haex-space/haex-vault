@@ -13,6 +13,7 @@ pub mod path_log;
 pub mod path_watch;
 pub mod pending;
 pub mod rendezvous;
+pub mod resume_record;
 pub mod status;
 pub mod text;
 pub mod wire;

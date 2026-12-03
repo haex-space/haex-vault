@@ -178,3 +178,168 @@ fn the_code_never_shows_in_debug_output() {
     assert!(!debug.contains(&code.display().replace('-', "")));
     assert!(!debug.contains(&crate::sync::keys::hex(code.0.as_slice())));
 }
+
+// --- Continuing a paused link (spec 106, contracts/wire.md `haex-link-resume/1`) ---
+
+fn hello() -> ResumeHello {
+    ResumeHello {
+        link_id: [1; 32],
+        nonce_n: [2; 32],
+        endpoint_n: [3; 32],
+        endpoint_h: [4; 32],
+        vector_hash: [5; 32],
+    }
+}
+
+fn accept() -> ResumeAccept {
+    ResumeAccept {
+        link_id: [1; 32],
+        nonce_n: [2; 32],
+        nonce_h: [6; 32],
+        endpoint_n: [3; 32],
+        endpoint_h: [4; 32],
+        total_remaining: 1_000,
+    }
+}
+
+#[test]
+fn the_new_devices_resume_mac_checks_under_its_secret_and_fields() {
+    let secret = [7u8; 32];
+    let mac = resume_mac_new(&secret, &hello());
+
+    assert!(verify_resume_mac_new(&secret, &hello(), &mac));
+    assert!(!verify_resume_mac_new(&[8; 32], &hello(), &mac), "secret");
+    for changed in [
+        ResumeHello {
+            link_id: [9; 32],
+            ..hello()
+        },
+        ResumeHello {
+            nonce_n: [9; 32],
+            ..hello()
+        },
+        ResumeHello {
+            endpoint_n: [9; 32],
+            ..hello()
+        },
+        ResumeHello {
+            endpoint_h: [9; 32],
+            ..hello()
+        },
+        ResumeHello {
+            vector_hash: [9; 32],
+            ..hello()
+        },
+    ] {
+        assert!(
+            !verify_resume_mac_new(&secret, &changed, &mac),
+            "{changed:?}"
+        );
+    }
+}
+
+#[test]
+fn the_main_devices_resume_mac_checks_under_its_secret_and_fields() {
+    let secret = [7u8; 32];
+    let mac = resume_mac_host(&secret, &accept());
+
+    assert!(verify_resume_mac_host(&secret, &accept(), &mac));
+    assert!(!verify_resume_mac_host(&[8; 32], &accept(), &mac), "secret");
+    for changed in [
+        ResumeAccept {
+            link_id: [9; 32],
+            ..accept()
+        },
+        ResumeAccept {
+            nonce_n: [9; 32],
+            ..accept()
+        },
+        ResumeAccept {
+            nonce_h: [9; 32],
+            ..accept()
+        },
+        ResumeAccept {
+            endpoint_n: [9; 32],
+            ..accept()
+        },
+        ResumeAccept {
+            endpoint_h: [9; 32],
+            ..accept()
+        },
+        ResumeAccept {
+            total_remaining: 1_001,
+            ..accept()
+        },
+    ] {
+        assert!(
+            !verify_resume_mac_host(&secret, &changed, &mac),
+            "{changed:?}"
+        );
+    }
+}
+
+#[test]
+fn the_two_roles_cannot_stand_in_for_each_other() {
+    let secret = [7u8; 32];
+    // The same bytes in both roles' places: only the role letter keeps the MACs apart.
+    let hello = ResumeHello {
+        link_id: [1; 32],
+        nonce_n: [2; 32],
+        endpoint_n: [3; 32],
+        endpoint_h: [4; 32],
+        vector_hash: [0; 32],
+    };
+    let accept = ResumeAccept {
+        link_id: [1; 32],
+        nonce_n: [2; 32],
+        nonce_h: [0; 32],
+        endpoint_n: [3; 32],
+        endpoint_h: [4; 32],
+        total_remaining: 0,
+    };
+
+    let from_new = resume_mac_new(&secret, &hello);
+    let from_host = resume_mac_host(&secret, &accept);
+
+    assert_ne!(from_new, from_host);
+    assert!(!verify_resume_mac_host(&secret, &accept, &from_new));
+    assert!(!verify_resume_mac_new(&secret, &hello, &from_host));
+}
+
+#[test]
+fn two_attempts_with_fresh_nonces_give_different_macs() {
+    let secret = [7u8; 32];
+    let first = resume_mac_new(&secret, &hello());
+    let second = resume_mac_new(
+        &secret,
+        &ResumeHello {
+            nonce_n: [10; 32],
+            ..hello()
+        },
+    );
+
+    assert_ne!(first, second, "a recorded hello does not work again");
+}
+
+#[test]
+fn a_mac_of_the_wrong_length_does_not_check() {
+    let secret = [7u8; 32];
+    let mac = resume_mac_new(&secret, &hello());
+
+    assert!(!verify_resume_mac_new(&secret, &hello(), &mac[..31]));
+    assert!(!verify_resume_mac_host(&secret, &accept(), &[]));
+}
+
+#[test]
+fn the_hash_of_a_vector_depends_on_its_content_only() {
+    use crate::sync::progress::Vector;
+    let a = uuid::Uuid::from_bytes([1; 16]);
+    let b = uuid::Uuid::from_bytes([2; 16]);
+    let one: Vector = [(a, "x".to_string()), (b, "y".to_string())].into();
+    let same: Vector = [(b, "y".to_string()), (a, "x".to_string())].into();
+    let other: Vector = [(a, "x".to_string()), (b, "z".to_string())].into();
+
+    assert_eq!(vector_hash(&one), vector_hash(&same));
+    assert_ne!(vector_hash(&one), vector_hash(&other));
+    assert_ne!(vector_hash(&one), vector_hash(&Vector::new()));
+}

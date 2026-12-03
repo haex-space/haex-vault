@@ -333,6 +333,9 @@ async fn prepare(
                     resume_secret,
                     state: State::Transferring,
                     created_at: i64::try_from(now).unwrap_or(i64::MAX),
+                    peer_name: Some(joiner.name.clone()),
+                    plan_total: None,
+                    plan_done: None,
                 },
             )?;
             Ok(Prepared {

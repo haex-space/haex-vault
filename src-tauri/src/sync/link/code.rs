@@ -15,7 +15,7 @@ use sha2::Sha256;
 use zeroize::Zeroizing;
 
 use crate::sync::keys::random_bytes;
-use crate::sync::signing::lp;
+use crate::sync::signing::{lp, Domain};
 
 /// Bytes of randomness in a code: 128 bits.
 pub const CODE_BYTES: usize = 16;
@@ -241,6 +241,95 @@ fn resume_bytes(link_id: &[u8; 32], state: &str) -> Vec<u8> {
         b"haex-link-resume/v1".to_vec(),
         lp(link_id),
         lp(state.as_bytes()),
+    ]
+    .concat()
+}
+
+/// What the new device's `ResumeHello` commits to (contracts/wire.md, `haex-link-resume/1`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResumeHello {
+    pub link_id: [u8; 32],
+    /// Fresh per attempt, so a recorded hello does not work again.
+    pub nonce_n: [u8; 32],
+    pub endpoint_n: [u8; 32],
+    pub endpoint_h: [u8; 32],
+    /// [`vector_hash`] of the vector the new device sends.
+    pub vector_hash: [u8; 32],
+}
+
+/// What the main device's `ResumeAccept` commits to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResumeAccept {
+    pub link_id: [u8; 32],
+    pub nonce_n: [u8; 32],
+    /// Fresh per attempt.
+    pub nonce_h: [u8; 32],
+    pub endpoint_n: [u8; 32],
+    pub endpoint_h: [u8; 32],
+    pub total_remaining: u64,
+}
+
+/// A SHA-256 over the postcard bytes of `vector`; a `BTreeMap`, so the bytes depend on the content
+/// only.
+pub fn vector_hash(vector: &crate::sync::progress::Vector) -> [u8; 32] {
+    use sha2::Digest;
+    let bytes = postcard::to_stdvec(vector).expect("a vector of strings encodes");
+    Sha256::digest(bytes).into()
+}
+
+/// The new device's MAC of a `ResumeHello`: `MAC(secret, "N" ‖ link_id ‖ nonce_n ‖ endpoint_n ‖
+/// endpoint_h ‖ hash(vector))` in the domain `Domain::LinkResume`.
+pub fn resume_mac_new(secret: &[u8; 32], hello: &ResumeHello) -> [u8; 32] {
+    let mut mac = resume_hmac(secret);
+    mac.update(&resume_hello_bytes(hello));
+    mac.finalize().into_bytes().into()
+}
+
+/// Whether `tag` is [`resume_mac_new`], in constant time.
+pub fn verify_resume_mac_new(secret: &[u8; 32], hello: &ResumeHello, tag: &[u8]) -> bool {
+    let mut mac = resume_hmac(secret);
+    mac.update(&resume_hello_bytes(hello));
+    mac.verify_slice(tag).is_ok()
+}
+
+/// The main device's MAC of a `ResumeAccept`: `MAC(secret, "H" ‖ link_id ‖ nonce_n ‖ nonce_h ‖
+/// endpoint_n ‖ endpoint_h ‖ total_remaining)`.
+pub fn resume_mac_host(secret: &[u8; 32], accept: &ResumeAccept) -> [u8; 32] {
+    let mut mac = resume_hmac(secret);
+    mac.update(&resume_accept_bytes(accept));
+    mac.finalize().into_bytes().into()
+}
+
+/// Whether `tag` is [`resume_mac_host`], in constant time.
+pub fn verify_resume_mac_host(secret: &[u8; 32], accept: &ResumeAccept, tag: &[u8]) -> bool {
+    let mut mac = resume_hmac(secret);
+    mac.update(&resume_accept_bytes(accept));
+    mac.verify_slice(tag).is_ok()
+}
+
+fn resume_hello_bytes(hello: &ResumeHello) -> Vec<u8> {
+    [
+        Domain::LinkResume.tag().to_vec(),
+        lp(b"N"),
+        lp(&hello.link_id),
+        lp(&hello.nonce_n),
+        lp(&hello.endpoint_n),
+        lp(&hello.endpoint_h),
+        lp(&hello.vector_hash),
+    ]
+    .concat()
+}
+
+fn resume_accept_bytes(accept: &ResumeAccept) -> Vec<u8> {
+    [
+        Domain::LinkResume.tag().to_vec(),
+        lp(b"H"),
+        lp(&accept.link_id),
+        lp(&accept.nonce_n),
+        lp(&accept.nonce_h),
+        lp(&accept.endpoint_n),
+        lp(&accept.endpoint_h),
+        lp(&accept.total_remaining.to_be_bytes()),
     ]
     .concat()
 }
