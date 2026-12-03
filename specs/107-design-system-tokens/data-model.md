@@ -40,20 +40,20 @@ map removes everything the plugin set.
 
 ## Check configuration (`design-check.config.json`, per consuming repository)
 
-| Field        | Type                         | Meaning                                                                                      |
-| ------------ | ---------------------------- | -------------------------------------------------------------------------------------------- |
-| `themeFile`  | `string`                     | Repository-relative path of the theme; its colour literals are the definition, not findings. |
-| `migration`  | `boolean`                    | Report every use of the old names `secondary`/`accent` (R5 of the research).                 |
-| `include`    | `string[]` (globs, optional) | Source globs to scan; default: all `.vue`, `.ts`, `.css`, `.html` files of `git ls-files`.   |
-| `exceptions` | `Exception[]`                | Declared places where a colour is allowed outside the theme.                                 |
+| Field        | Type                         | Meaning                                                                                              |
+| ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `themeFile`  | `string`                     | Path of the theme relative to the config file; its colour literals are the definition, not findings. |
+| `migration`  | `boolean`                    | Report every use of the old names `secondary`/`accent` (R5 of the research).                         |
+| `include`    | `string[]` (globs, optional) | Source globs to scan; default: all `.vue`, `.ts`, `.css`, `.html` files of `git ls-files`.           |
+| `exceptions` | `Exception[]`                | Declared places where a colour is allowed outside the theme.                                         |
 
 ### Exception
 
-| Field    | Type                                             | Meaning                                              |
-| -------- | ------------------------------------------------ | ---------------------------------------------------- |
-| `path`   | `string` (a path or a glob, repository-relative) | The file or files the exception covers.              |
-| `rules`  | `Rule[]` (optional, default: all colour rules)   | Which rules the exception silences.                  |
-| `reason` | `string`, non-empty                              | Why (a game with its own palette, user pictures, …). |
+| Field    | Type                                                     | Meaning                                              |
+| -------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| `path`   | `string` (a path or a glob, relative to the config file) | The file or files the exception covers.              |
+| `rules`  | `Rule[]` (optional, default: all colour rules)           | Which rules the exception silences.                  |
+| `reason` | `string`, non-empty                                      | Why (a game with its own palette, user pictures, …). |
 
 An exception without a `reason`, an empty `path`, an unknown rule, or a `path` that matches no file, or that matches
 files without any finding it silences, is itself a finding (rule `exception`).

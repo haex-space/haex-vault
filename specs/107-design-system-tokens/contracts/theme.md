@@ -12,7 +12,7 @@ are not repeated here (spec FR-017, SC-007); only the defaults' origin is named.
 | `primary-foreground`                                            | Content on `primary`                                     | by contrast               |
 | `secondary`                                                     | Second emphasis: secondary actions, badges, gradient end | Fuchsia (was `brand-to`)  |
 | `secondary-foreground`                                          | Content on `secondary`                                   | by contrast               |
-| `tertiary`                                                      | Third emphasis: hints, charts, rare accents              | Amber (research R7)       |
+| `tertiary`                                                      | Third emphasis: hints, charts, rare accents              | Gold (research R7)        |
 | `tertiary-foreground`                                           | Content on `tertiary`                                    | by contrast               |
 | `ring`                                                          | Focus ring (follows `primary`)                           | = `primary`               |
 | `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-ring` | The same in the sidebar                                  | = `primary` pair, `ring`  |
@@ -37,7 +37,7 @@ are not repeated here (spec FR-017, SC-007); only the defaults' origin is named.
 `destructive`, `destructive-foreground`, `error`, `error-foreground`, `success`, `success-foreground`, `warning`,
 `warning-foreground`, `chart-1` … `chart-5`.
 
-Status colours are never used as brand accents and brand roles never as status (the `DESIGN.md` says why for Amber and
+Status colours are never used as brand accents and brand roles never as status (the `DESIGN.md` says why for the tertiary and
 `warning`).
 
 ## Not colours (in the theme, not in the token lists)

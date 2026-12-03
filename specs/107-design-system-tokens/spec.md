@@ -53,7 +53,7 @@ together, so the neutral meaning can go into `muted` and a new `hover` without a
 - Q: How far does the first step go? → A: Tokens, `DESIGN.md` and the automatic check, not the tokens alone.
 - Q: Which colour roles? → A: Three, `primary`, `secondary` and `tertiary`, each with a `-foreground` chosen by
   contrast; the user can change all three in the appearance settings. Defaults: Sky (hue 237, as now), Fuchsia (as
-  haex-vault 2.x and the wordmark gradient), Amber.
+  haex-vault 2.x and the wordmark gradient), Amber (stage A measured it too close to `warning` and moved it to gold; research R7).
 - Q: The shadcn names or `brand-*`? → A: The shadcn names. The neutral tokens that used them are renamed in one pass
   (`secondary` to `muted`, `accent` to `hover`), as the operator wants one clean scheme and holzi has no users yet, so
   nothing is kept as an alias (decision 10 of the design).
@@ -85,7 +85,7 @@ the content.
 2. **Given** that app on a viewport narrower than 768 px, **When** it shows buttons, fields and menu entries, **Then**
    the text steps and touch heights of the compact mode apply without a class on any component.
 3. **Given** the layer without any app-side override, **When** the default appearance applies, **Then** the primary is
-   Sky, the secondary Fuchsia and the tertiary Amber.
+   Sky, the secondary Fuchsia and the tertiary a gold.
 
 ---
 
@@ -161,7 +161,7 @@ for a hover row, which for a hint; where an exception for a colour is declared.
 2. **Given** the `DESIGN.md` and the theme, **When** a value in the theme changes, **Then** no sentence of the document
    becomes wrong, as the document names tokens only.
 3. **Given** the `DESIGN.md`, **When** a person wants to use a status colour as a brand accent or the reverse, **Then**
-   the document says not to, and why (Amber is close to `warning`).
+   the document says not to, and why (the tertiary is warm like `warning`).
 
 ---
 
@@ -224,7 +224,7 @@ does not.
 
 - **FR-001**: The layer's theme MUST define the brand roles `primary`, `secondary` and `tertiary`, each with a
   `-foreground`, usable as utility classes for background, text, border and ring.
-- **FR-002**: The default values MUST be Sky (hue 237) for `primary`, Fuchsia for `secondary` and Amber for `tertiary`,
+- **FR-002**: The default values MUST be Sky (hue 237) for `primary`, Fuchsia for `secondary` and a gold for `tertiary` (Amber was too close to `warning`, research R7),
   in the light and the dark scheme, each `-foreground` with readable contrast.
 - **FR-003**: The neutral surfaces MUST be `muted` (chips, secondary button, quiet backgrounds) and `hover` (hover and
   selected rows), each with a `-foreground`, and `sidebar-hover` with its `-foreground` for the sidebar. The tokens
@@ -333,7 +333,7 @@ does not.
   both colour schemes (read in holzi's `tailwind.css`), and the appearance's "component" tint sets them together, so
   merging the neutral `secondary` into `muted` and renaming `accent` to `hover` loses nothing. A tint that sets them to
   different values would have to be checked in the holzi step.
-- The tertiary default (Amber) is close to `warning`; the two roles stay apart by use and by the rules of the
+- The tertiary default (gold) is warm like `warning`, kept at a measured distance; the two roles stay apart by use and by the rules of the
   `DESIGN.md`, not by a technical block.
 - The host's step derives contrast and tints once (as spec 035 does) and sends the finished values; the layer does not
   derive anything.

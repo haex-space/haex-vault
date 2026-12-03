@@ -20,7 +20,7 @@ deviations.
 | 3   | Scope of the first step?                             | Tokens in haex-ui, `DESIGN.md`, and an automatic check (`pnpm check:design`).                                                                                                                                   |
 | 4   | Brand colour roles?                                  | Three: `primary`, `secondary`, `tertiary`, each with a `-foreground` chosen by contrast. All three are user-changeable in the appearance settings.                                                              |
 | 5   | Names of the roles?                                  | The shadcn names. The neutral tokens that used them are renamed (below), in one pass across haex-ui, haex-vault and all extensions of ours.                                                                     |
-| 6   | Default colours?                                     | Primary Sky (hue 237, as now), Secondary Fuchsia (as haex-vault 2.x and the wordmark gradient), Tertiary Amber.                                                                                                 |
+| 6   | Default colours?                                     | Primary Sky (hue 237, as now), Secondary Fuchsia (as haex-vault 2.x and the wordmark gradient), Tertiary gold (Amber measured too close to `warning`).                                                          |
 | 7   | What does an extension receive?                      | Token names and their current values, next to `theme` and `locale`. Whether it uses them is its own business; the SDK applies nothing.                                                                          |
 | 8   | Who must follow the system?                          | Our own extensions, via the haex-ui plugin and the check. Third-party extensions are not checked.                                                                                                               |
 | 9   | Per-app accent colours (notes violet, mail teal, …)? | Dropped for our tool extensions. Games (tetris, unicorn, …) keep their colours as a documented exception.                                                                                                       |
@@ -36,7 +36,7 @@ Brand roles (the colours of the user's choice):
 | Secondary | `--secondary` | Second emphasis: secondary actions, badges, gradient end |
 | Tertiary  | `--tertiary`  | Third emphasis: hints, charts, rare accents              |
 
-Each has a `-foreground`. Amber is close to `--warning`: the check and `DESIGN.md` keep the two
+Each has a `-foreground`. The tertiary is warm like `--warning`: the check and `DESIGN.md` keep the two
 roles apart (status colours are never used as a brand accent and the other way round).
 
 Neutral tokens. The shadcn `--secondary` and `--accent` were neutral surfaces. In the defaults
@@ -139,9 +139,13 @@ Steps 1 and 2 are independent. 3 and 4 start when both are released.
 ## Open points
 
 - The equality of neutral `secondary`/`muted`/`accent` holds in the light and the dark defaults
-  (read in `tailwind.css`); verify the tints of the "component" control in the holzi step before
-  the rename.
+  (read in `tailwind.css`, and `muted` equals `hover` in the layer's theme, tested in step 1). Still
+  to verify in the holzi step: the tints of the "component" control before the rename.
 - Native `webview` mode of extensions: does the context reach it unchanged?
-- Which of the 78 extension files with colour literals are legitimate (games, drawing, image
-  editing) and go into the exception list.
+- Which extension files with colour literals are legitimate (games, drawing, image editing) and go
+  into the exception list. Baseline of step 1 (`apps/**`, migration mode, no exceptions, 740 files,
+  0.9 s): 851 findings, namely `old-neutral` 276 in 56 files, `colour-literal` 512 in 88 files,
+  `palette-class` 63 in 18 files, `arbitrary-colour` 0. Per app: haex-notes 175, haex-draw 148,
+  haex-pass-browser 130, haex-code 130, haex-doom 112, haex-mail 53, haex-image 37, haex-tetris 23,
+  haex-calendar 22, haex-puzzle 9, haex-files 9, haex-game-unicorn 3.
 - Whether a spaex atom ("read `DESIGN.md` before UI changes") pays off, once `DESIGN.md` exists.
