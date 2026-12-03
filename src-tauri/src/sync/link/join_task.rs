@@ -246,7 +246,12 @@ impl LinkJoin {
         // must see the in-flight restart while this await is running.
         let cancel = CancellationToken::new();
         let done = Arc::new(Notify::new());
-        self.set(&emit, cancel.clone(), done.clone(), LinkJoinState::Searching);
+        self.set(
+            &emit,
+            cancel.clone(),
+            done.clone(),
+            LinkJoinState::Searching,
+        );
         let vault = match LinkVault::reopen(app, name, passphrase).await {
             Ok(vault) => vault,
             Err(error) => {
