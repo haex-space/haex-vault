@@ -140,6 +140,11 @@ pub static METHODS: &[Method] = &[
         module: fs::dialogs::MODULE,
     },
     Method {
+        name: "extension_filesystem_save_files",
+        handler: fs::dialogs::save_files,
+        module: fs::dialogs::MODULE,
+    },
+    Method {
         name: "extension_filesystem_open_file",
         handler: fs::dialogs::open_file,
         module: fs::dialogs::MODULE,

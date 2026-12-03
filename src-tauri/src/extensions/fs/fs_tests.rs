@@ -6,6 +6,9 @@ use std::path::Path;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::time::{Duration, Instant};
 
+// Only the save-files tests encode data, and they do not exist on mobile.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use base64::Engine;
 use serde_json::Value;
 
 use super::test_support::setup;
@@ -486,4 +489,116 @@ fn a_watch_a_dialog_choice_allowed_ends_with_its_frame() {
         .fs
         .watches
         .running(ctx.session.extension_id, "chosen"));
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn save_files(ctx: &CallContext, files: Value) -> Result<Value, BridgeError> {
+    call(
+        ctx,
+        "extension_filesystem_save_files",
+        &json!({ "files": files }),
+    )
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn b64(data: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(data)
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_puts_each_one_in_the_chosen_folder_without_packing_them() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+
+    let saved = save_files(
+        &ctx,
+        json!([
+            { "fileName": "a.txt", "data": b64(b"eins") },
+            { "fileName": "b.pdf", "data": b64(b"zwei") },
+        ]),
+    )
+    .unwrap();
+
+    assert_eq!(std::fs::read(folder.join("a.txt")).unwrap(), b"eins");
+    assert_eq!(std::fs::read(folder.join("b.pdf")).unwrap(), b"zwei");
+    assert_eq!(saved["saved"].as_array().unwrap().len(), 2);
+    assert_eq!(saved["failed"], json!([]));
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "no archive");
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_never_overwrites_and_numbers_equal_names_whatever_their_case() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("a.txt"), "alt").unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+
+    let saved = save_files(
+        &ctx,
+        json!([
+            { "fileName": "a.txt", "data": b64(b"neu1") },
+            { "fileName": "A.TXT", "data": b64(b"neu2") },
+            { "fileName": "../../b.txt", "data": b64(b"b") },
+        ]),
+    )
+    .unwrap();
+
+    assert_eq!(std::fs::read(folder.join("a.txt")).unwrap(), b"alt");
+    assert_eq!(std::fs::read(folder.join("a (2).txt")).unwrap(), b"neu1");
+    assert_eq!(std::fs::read(folder.join("A (3).TXT")).unwrap(), b"neu2");
+    assert_eq!(std::fs::read(folder.join("b.txt")).unwrap(), b"b");
+    let names: Vec<_> = saved["saved"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["fileName"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["a (2).txt", "A (3).TXT", "b.txt"]);
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_writes_nothing_when_one_entry_is_invalid_or_the_user_cancels() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+    let validation = ExtensionErrorCode::Validation.as_u16();
+
+    assert_eq!(
+        code(save_files(
+            &ctx,
+            json!([
+                { "fileName": "a.txt", "data": b64(b"x") },
+                { "fileName": "b.txt", "data": "***" },
+            ])
+        )),
+        validation
+    );
+    assert_eq!(code(save_files(&ctx, json!([]))), validation);
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+
+    *lock(&s.dialogs.choice) = None;
+    assert_eq!(
+        save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).unwrap(),
+        Value::Null
+    );
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_refuses_the_protected_places_of_haex_vault() {
+    let s = setup();
+    *lock(&s.dialogs.choice) = Some(s.protected.clone());
+    let ctx = s.frame("good-notes-like.xt");
+    assert!(save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).is_err());
+    assert!(!s.protected.join("a.txt").exists());
 }
