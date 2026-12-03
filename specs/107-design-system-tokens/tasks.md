@@ -262,7 +262,7 @@ design.
 
 ## Phase 8: Polish and holzi documents
 
-- [ ] T051 In holzi, after A-D merged, put the merged haextension commit into the spec as the layer revision the
+- [x] T051 In holzi, after A-D merged, put the merged haextension commit into the spec as the layer revision the
       holzi step pins (`specs/107-design-system-tokens/plan.md`, "Summary") and tick the tasks of A-D here.
 - [x] T052 [P] In holzi update `docs/plans/2026-12-03-design-system-design.md` "Open points": tick what steps 1 settled
       (dark-scheme equality, the exception list's first entries) and add the baseline counts of T043.

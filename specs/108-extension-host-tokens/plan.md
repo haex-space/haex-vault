@@ -57,6 +57,10 @@ the context (FR-011); no alias of an old name and no compatibility shim beyond F
 `haex-space/haextension@ccabe90f34a9a3abc18823f7da8774088fcb46cd` (PR 196). These are the immutable source
 revisions for the findings below, not the later merge revisions tracked by T021 and T026.
 
+**Merged (2026-12-03)**: stage A is `haex-space/haex-vault@faaca5b659f147db73ef7b79a4c8248c56f2da9c` (PR 1250), stage B is
+`haex-space/vault-sdk@069ace0020e305f30a0bd8945b9d0fb70232c4ae` (PR 124), released as `@haex-space/vault-sdk` **6.2.0**.
+The extensions of step 4 move to 6.2.0 or later. Open: the hand check T018 and the end to end check T027 and T028.
+
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._

@@ -9,7 +9,8 @@
 
 This spec is step 1 of four of the design. All of its code lands in the **haextension** repository, in the layer
 `packages/haex-ui` (cited as `haex-space/haextension@c8c187481cf480623d057f9fe98743d392053a8b:packages/haex-ui`);
-holzi only keeps the spec and, in later steps, consumes the result. Five deliverables, in the order they can land:
+holzi only keeps the spec and, in later steps, consumes the result. Pull requests A-D are merged; the layer revision
+the holzi step pins is `haex-space/haextension@bd8883f2c59adf48d84d9b70ad205f39d5afcf4a:packages/haex-ui` (PR 197, the last of A-D). Five deliverables, in the order they can land:
 
 1. **Theme (stories 1, 2)**: `assets/css/theme.css` gets the brand roles `primary`/`secondary`/`tertiary`, the neutral
    surfaces `muted`/`hover`/`sidebar-hover`, and what holzi carries locally for the layer's components today: spacing,
