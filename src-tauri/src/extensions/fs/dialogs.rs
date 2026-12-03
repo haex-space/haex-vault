@@ -279,9 +279,10 @@ pub fn prune_scratch(scratch: &Path) {
 /// `.command`, a document with macros); a page (`.html`, `.svg`) would run scripts with access to
 /// local files.
 const VIEWABLE: &[&str] = &[
-    "pdf", "txt", "md", "csv", "tsv", "json", "ics", "vcf", "epub", "odt", "ods", "odp", "odg",
-    "docx", "xlsx", "pptx", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic",
-    "avif", "mp3", "m4a", "ogg", "oga", "opus", "wav", "flac", "mp4", "m4v", "webm", "mkv", "mov",
+    "pdf", "txt", "log", "md", "csv", "tsv", "json", "ics", "vcf", "epub", "odt", "ods", "odp",
+    "odg", "docx", "xlsx", "pptx", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff",
+    "heic", "avif", "mp3", "m4a", "ogg", "oga", "opus", "wav", "flac", "mp4", "m4v", "webm", "mkv",
+    "mov",
 ];
 
 /// Whether the system's viewer may open a file named `name`. Also refused: `:` (an alternate data
@@ -296,12 +297,71 @@ fn viewable(name: &str) -> bool {
         .is_some_and(|e| VIEWABLE.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// The ending the viewer knows for a type a sender names; `None` for types it does not take.
+fn viewable_extension(mime: &str) -> Option<&'static str> {
+    let mime = mime
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    Some(match mime.as_str() {
+        "application/pdf" => "pdf",
+        "text/plain" => "txt",
+        "text/markdown" => "md",
+        "text/csv" => "csv",
+        "text/tab-separated-values" => "tsv",
+        "application/json" => "json",
+        "text/calendar" => "ics",
+        "text/vcard" | "text/x-vcard" => "vcf",
+        "application/epub+zip" => "epub",
+        "application/vnd.oasis.opendocument.text" => "odt",
+        "application/vnd.oasis.opendocument.spreadsheet" => "ods",
+        "application/vnd.oasis.opendocument.presentation" => "odp",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => "docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => "xlsx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" => "pptx",
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/bmp" => "bmp",
+        "image/tiff" => "tiff",
+        "image/heic" => "heic",
+        "image/avif" => "avif",
+        "audio/mpeg" => "mp3",
+        "audio/mp4" => "m4a",
+        "audio/ogg" => "ogg",
+        "audio/wav" | "audio/x-wav" => "wav",
+        "audio/flac" => "flac",
+        "video/mp4" => "mp4",
+        "video/webm" => "webm",
+        "video/quicktime" => "mov",
+        "video/x-matroska" => "mkv",
+        _ => return None,
+    })
+}
+
+/// `name` as the viewer gets it: unchanged when its ending is viewable, otherwise the ending of
+/// `mime` is added. The extension passes the type it knows and needs no list of endings.
+fn viewer_name(name: &str, mime: Option<&str>) -> String {
+    if viewable(name) {
+        return name.to_owned();
+    }
+    match mime.and_then(viewable_extension) {
+        Some(extension) => format!("{}.{extension}", name.trim_end_matches(['.', ' '])),
+        None => name.to_owned(),
+    }
+}
+
 /// `{data, fileName, mimeType?}`: the system's viewer opens a copy (FR-046), only of a document,
-/// picture or media file ([`VIEWABLE`]).
+/// picture or media file ([`VIEWABLE`]). The ending of `mimeType` is used when the name has no
+/// viewable ending.
 pub fn open_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let environment = ctx.host.fs.environment()?;
     let data = bytes(params, max_bytes(ctx)?)?;
     let name = text(params, "fileName").ok_or_else(|| invalid("fileName is missing"))?;
+    let name = viewer_name(&name, text(params, "mimeType").as_deref());
     if !viewable(&name) {
         return Err(invalid("this file type cannot be opened"));
     }
