@@ -185,3 +185,93 @@ fn a_saved_name_is_a_plain_file_name() {
     assert_eq!(safe_name(".."), None);
     assert_eq!(safe_name(""), None);
 }
+
+#[test]
+fn a_saved_name_holds_no_character_a_system_refuses_or_that_reorders_text() {
+    assert_eq!(
+        safe_name("a<b>c\"d|e?f*g\\h.txt").as_deref(),
+        Some("a_b_c_d_e_f_g_h.txt")
+    );
+    assert_eq!(
+        safe_name("fdp.\u{202E}gpj.exe").as_deref(),
+        Some("fdp._gpj.exe")
+    );
+    assert_eq!(
+        safe_name("a\u{200E}b\u{200F}c\u{2066}d\u{2069}e").as_deref(),
+        Some("a_b_c_d_e")
+    );
+}
+
+#[test]
+fn a_saved_name_is_never_a_device_of_windows_or_a_hidden_file() {
+    for name in [
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "Aux",
+        "PRN.",
+        "COM1",
+        "lpt9.pdf",
+    ] {
+        let cleaned = safe_name(name).unwrap();
+        assert!(cleaned.starts_with('_'), "{name} -> {cleaned}");
+    }
+    assert_eq!(safe_name("CON.txt").as_deref(), Some("_CON.txt"));
+    for name in ["COM0", "COM10", "CONSOLE.txt", "console", "LPT"] {
+        assert_eq!(safe_name(name).as_deref(), Some(name), "{name}");
+    }
+    assert_eq!(safe_name(".bashrc").as_deref(), Some("_.bashrc"));
+    assert_eq!(safe_name("dir/.profile").as_deref(), Some("_.profile"));
+    assert_eq!(safe_name("...").as_deref(), None);
+}
+
+#[test]
+fn a_long_saved_name_is_cut_in_its_stem_and_keeps_its_ending() {
+    let long = format!("{}.txt", "x".repeat(300));
+    let cut = safe_name(&long).unwrap();
+    assert_eq!(cut.len(), MAX_NAME_BYTES);
+    assert!(cut.ends_with(".txt"));
+
+    let wide = format!("{}.pdf", "\u{e4}".repeat(300));
+    let cut = safe_name(&wide).unwrap();
+    assert!(cut.len() <= MAX_NAME_BYTES);
+    assert!(cut.ends_with(".pdf"));
+    assert!(cut.starts_with('\u{e4}'));
+
+    let no_ending = safe_name(&"y".repeat(300)).unwrap();
+    assert_eq!(no_ending.len(), MAX_NAME_BYTES);
+
+    let odd_ending = safe_name(&format!("a.{}", "e".repeat(300))).unwrap();
+    assert!(odd_ending.len() <= MAX_NAME_BYTES);
+
+    assert_eq!(safe_name("short.txt").as_deref(), Some("short.txt"));
+}
+
+#[test]
+fn the_budget_of_a_call_ends_at_its_limit() {
+    assert_eq!(within_budget(0, 10), Some(10));
+    assert_eq!(
+        within_budget(MAX_SAVE_TOTAL_BYTES - 1, 1),
+        Some(MAX_SAVE_TOTAL_BYTES)
+    );
+    assert_eq!(within_budget(MAX_SAVE_TOTAL_BYTES, 1), None);
+    assert_eq!(within_budget(usize::MAX, 1), None);
+}
+
+#[test]
+fn a_new_file_never_touches_an_existing_one_and_a_failed_write_leaves_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let taken = dir.path().join("a.txt");
+    std::fs::write(&taken, "alt").unwrap();
+    assert!(write_new(&taken, b"neu").is_err());
+    assert_eq!(std::fs::read(&taken).unwrap(), b"alt");
+
+    let fresh = dir.path().join("b.txt");
+    write_new(&fresh, b"neu").unwrap();
+    assert_eq!(std::fs::read(&fresh).unwrap(), b"neu");
+
+    let missing = dir.path().join("none").join("c.txt");
+    assert!(write_new(&missing, b"x").is_err());
+    assert!(!missing.exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}

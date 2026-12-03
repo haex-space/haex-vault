@@ -80,6 +80,12 @@ scenario('android-not-available', { needs: { phone: true } }, async (ctx) => {
       'extension_filesystem_select_folder',
       {},
     ),
+    'a save-files dialog': await probeRequest(
+      instance,
+      probe,
+      'extension_filesystem_save_files',
+      { files: [{ fileName: 'a.txt', data: 'eA==' }] },
+    ),
     'a watched folder': await probeRequest(
       instance,
       probe,
