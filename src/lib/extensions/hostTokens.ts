@@ -40,7 +40,7 @@ export const HOST_TOKEN_NAMES: readonly string[] = [
 
 /**
  * The appearance still names its neutral tokens the old way; the layer's names are the new ones.
- * Removed when holzi renames the tokens at the source (step 3 of the design system). The neutral
+ * Removed when the tokens are renamed at the source (step 3 of the design system). The neutral
  * `secondary` and its foreground have no entry on purpose: in the layer `secondary` is a brand
  * role, so sending the neutral grey under that name would colour every brand-secondary element of
  * every extension grey. `muted` carries the neutral value.
