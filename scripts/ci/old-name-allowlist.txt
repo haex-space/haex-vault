@@ -8,6 +8,10 @@
 # The spec of the rename talks about the old name all the time.
 path | specs/054-haex-vault-rename/** | The spec describes the rename and quotes the old name.
 
+# The design-system plan and spec compare the old local theme to its replacement.
+path | docs/plans/2026-12-03-design-system-design.md | The design plan names the existing app and its local theme.
+path | specs/107-design-system-tokens/** | The design-system spec records the migration from the app's local theme.
+
 # The directory keeps its name (FR-018); every mention of its path is allowed, a second use of the name on the same line is not.
 pathname | specs/032-model-operates-holzi | The spec directory keeps its name (FR-018).
 line | ^(?:032-model-operates-holzi|(?!(?i:holzi)).)*$ | A line that only names the path of the spec 032 directory, which keeps its name (FR-018).
