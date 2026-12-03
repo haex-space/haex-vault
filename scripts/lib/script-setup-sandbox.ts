@@ -28,6 +28,7 @@ export interface ScriptSetupGlobals {
   useErrorString?: () => unknown
   useLanguage?: () => unknown
   usePickedFile?: () => unknown
+  useDeviceLink?: () => unknown
   useMcpAgentsStore?: () => unknown
   useAgentProfilesStore?: () => unknown
   usePasswordsStore?: () => unknown
@@ -129,6 +130,7 @@ export function loadScriptSetup<T>(
     useErrorString: globals.useErrorString ?? notProvided('useErrorString'),
     useLanguage: globals.useLanguage ?? notProvided('useLanguage'),
     usePickedFile: globals.usePickedFile ?? notProvided('usePickedFile'),
+    useDeviceLink: globals.useDeviceLink ?? notProvided('useDeviceLink'),
     useMcpAgentsStore:
       globals.useMcpAgentsStore ?? notProvided('useMcpAgentsStore'),
     useAgentProfilesStore:
