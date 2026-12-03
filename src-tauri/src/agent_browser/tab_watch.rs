@@ -27,6 +27,8 @@ pub(super) struct Reports {
     pub on_target: OnTarget,
     /// The tracker filters; a request they block never leaves the browser (research R16).
     pub filter: Option<LiveFilter>,
+    /// Documents already committed before this watch started, keyed by frame id.
+    pub initial_pages: HashMap<String, String>,
     pub on_blocked: OnBlocked,
     /// Called for a page of the tab's own frame the lists block.
     pub on_document_blocked: Option<OnBlocked>,
@@ -56,7 +58,7 @@ pub(super) fn watch(
     Box::pin(async move {
         // The address of the document in each frame of this session, the source the tracker
         // filters judge a request by (research R16).
-        let mut pages: HashMap<String, String> = HashMap::new();
+        let mut pages = reports.initial_pages.clone();
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {

@@ -152,7 +152,6 @@ impl Tab {
         hooks: TabHooks,
         waiting: bool,
     ) -> Result<Self> {
-        (hooks.on_target)(&target);
         let events = connection.subscribe(Some(&session));
         let refused = Arc::new(Mutex::new(None));
         let filter = hooks.filter.clone();
@@ -171,6 +170,7 @@ impl Tab {
                 on_signal: hooks.on_signal,
                 on_target: hooks.on_target,
                 filter,
+                initial_pages: Default::default(),
                 on_blocked: hooks.on_blocked,
                 on_document_blocked: hooks.on_document_blocked,
                 consent,
@@ -179,6 +179,9 @@ impl Tab {
         ));
         let setup = async {
             fetch::hold_requests(connection, &session, blocking).await?;
+            // The browser-wide filter watch may bypass targets held by a session. Claim only after
+            // this tab has its own request interception in place.
+            (hooks.on_target)(&target);
             target::attach_frames(connection, &session).await?;
             if waiting {
                 runtime::run_if_waiting(connection, &session).await?;

@@ -173,11 +173,12 @@ impl FilterLists {
             .cloned()
     }
 
-    /// What a new tab asks per request: `None` while blocking is off; otherwise the engine as it is
-    /// now and after every rebuild (see [`Self::engine`]), so every tab gets lists that arrive late.
+    /// What a tab watches per request: the live handle also while blocking is off, so an open page
+    /// begins using a filter immediately when the setting is turned on. The engine is rebuilt when
+    /// the setting changes or a list arrives (see [`Self::engine`]).
     pub async fn live(self: &Arc<Self>) -> Option<LiveFilter> {
         self.engine().await;
-        self.settings().enabled.then(|| self.live.clone())
+        Some(self.live.clone())
     }
 
     /// The engine over the lists that are switched on; `None` while blocking is off or no list is

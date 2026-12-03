@@ -8,6 +8,7 @@
 //! every request go on at once and the tab's filter decides, so a block still ends the agent's tool
 //! as before; once no session holds it, the watch decides alone.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use futures::future::BoxFuture;
@@ -66,6 +67,19 @@ impl FilterWatch {
             on_document_blocked: None,
             consent: false,
             skip: Some(Arc::new(move || owned(&held))),
+            initial_pages: HashMap::new(),
+        };
+        fetch::hold_requests(connection, &session, true).await?;
+        target::attach_frames(connection, &session).await?;
+        page::enable(connection, &session).await?;
+        let frame_tree = connection
+            .call("Page.getFrameTree", serde_json::json!({}), Some(&session))
+            .await?;
+        let mut initial_pages = HashMap::new();
+        collect_frame_pages(&frame_tree["frameTree"], &mut initial_pages);
+        let reports = Reports {
+            initial_pages,
+            ..reports
         };
         let watching = watch(
             Arc::clone(connection),
@@ -93,9 +107,7 @@ impl FilterWatch {
                 () = ended => {}
             }
         });
-        fetch::hold_requests(connection, &session, true).await?;
-        target::attach_frames(connection, &session).await?;
-        page::enable(connection, &session).await
+        Ok(())
     }
 
     /// Covers the pages the browser already has.
@@ -135,6 +147,12 @@ impl FilterWatch {
         tokio::spawn(async move {
             if let Err(error) = watch.cover(&connection, &page).await {
                 log::debug!("agent browser: a new page without the filters: {error}");
+                if let Err(close_error) = target::close(&connection, &page).await {
+                    log::debug!(
+                        "agent browser: an uncovered new page could not be closed: {close_error}"
+                    );
+                }
+                return;
             }
             if let Err(error) = runtime::run_if_waiting(&connection, &waiting).await {
                 log::debug!("agent browser: a new page did not go on: {error}");
@@ -154,6 +172,20 @@ impl FilterWatch {
                 log::debug!("agent browser: a taken page without the filters: {error}");
             }
         });
+    }
+}
+
+/// Adds the current documents in a frame tree, so request rules can use their page address even
+/// when the page committed before this filter session attached.
+fn collect_frame_pages(tree: &Value, pages: &mut HashMap<String, String>) {
+    let frame = &tree["frame"];
+    if let (Some(id), Some(url)) = (frame["id"].as_str(), frame["url"].as_str()) {
+        pages.insert(id.to_owned(), url.to_owned());
+    }
+    if let Some(children) = tree["childFrames"].as_array() {
+        for child in children {
+            collect_frame_pages(child, pages);
+        }
     }
 }
 
