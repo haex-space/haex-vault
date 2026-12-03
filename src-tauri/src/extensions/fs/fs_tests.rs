@@ -297,6 +297,56 @@ fn the_viewer_opens_documents_and_media_but_no_programs_or_pages() {
 }
 
 #[test]
+fn the_viewer_takes_its_ending_from_the_type_when_the_name_has_none() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let open = |name: &str, mime: &str| {
+        call(
+            &ctx,
+            "extension_filesystem_open_file",
+            &json!({ "data": [1], "fileName": name, "mimeType": mime }),
+        )
+    };
+    assert_eq!(open("scan", "application/pdf").unwrap()["success"], true);
+    assert_eq!(open("photo", "image/jpeg").unwrap()["success"], true);
+    assert_eq!(
+        open("notes", "text/plain; charset=utf-8").unwrap()["success"],
+        true
+    );
+    assert_eq!(
+        open("server.log", "application/octet-stream").unwrap()["success"],
+        true
+    );
+    // A viewable ending of the name stays as it is.
+    assert_eq!(
+        open("report.pdf", "application/octet-stream").unwrap()["success"],
+        true
+    );
+    // A name with a foreign ending gets the type's ending after it, so the system never
+    // sees `.bin` as the ending.
+    assert_eq!(
+        open("report.bin", "application/pdf").unwrap()["success"],
+        true
+    );
+    let opened = lock(&s.dialogs.opened).clone();
+    let last = opened
+        .last()
+        .unwrap()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    assert_eq!(last, "report.bin.pdf");
+
+    let validation = ExtensionErrorCode::Validation.as_u16();
+    assert_eq!(code(open("page", "text/html")), validation);
+    assert_eq!(code(open("image", "image/svg+xml")), validation);
+    assert_eq!(code(open("blob", "application/octet-stream")), validation);
+    assert_eq!(code(open("tool", "application/x-msdownload")), validation);
+    assert_eq!(code(open("evil:x", "application/pdf")), validation);
+}
+
+#[test]
 fn reading_takes_only_regular_files() {
     let s = setup();
     let ctx = s.frame("good-notes-like.xt");
