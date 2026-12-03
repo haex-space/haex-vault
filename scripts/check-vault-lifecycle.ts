@@ -217,6 +217,7 @@ function loadIndexPage(
     useInstance: () => ({
       activeNameAsync: async () => activeName,
     }),
+    useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
     usePickedFile: () => ({
       pickOneAsync: async () => null,
       nameOfAsync: async () => '',
