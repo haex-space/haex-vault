@@ -33,11 +33,14 @@ pub fn remove_vault_files(db_path: &Path) -> bool {
     // before the paused one goes, so a crash half way still leaves the marker that tells the next
     // startup to finish the job.
     let paused = super::paused::get_paused_marker_path(db_path);
+    let mut all = true;
     if paused.exists() {
-        let _ = fs::write(get_pending_marker_path(db_path), b"");
-        remove(&paused);
+        if fs::write(get_pending_marker_path(db_path), b"").is_err() {
+            return false;
+        }
+        all &= remove(&paused);
     }
-    let mut all = remove(db_path);
+    all &= remove(db_path);
     for suffix in SIDECAR_SUFFIXES {
         all &= remove(&db_path.with_file_name(format!("{file_name}{suffix}")));
     }

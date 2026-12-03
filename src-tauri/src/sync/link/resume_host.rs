@@ -93,7 +93,9 @@ impl<'a> RunGuard<'a> {
         }
         // Not `then_some`: that builds the guard even when the link is taken, and dropping it
         // would then free the running one's place (and lock the set a second time).
-        if set.insert(link_id) {
+        // The visible status slot can represent one continued link. Do not let a second link
+        // replace it and later clear the first link's status when its attempt ends.
+        if set.is_empty() && set.insert(link_id) {
             let control = RunControl {
                 cancel: CancellationToken::new(),
                 done: Arc::new(Notify::new()),
