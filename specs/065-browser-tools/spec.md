@@ -194,6 +194,9 @@ und kann jederzeit eingreifen oder stoppen. Inhalte von Webseiten sind nicht ver
   many are on in its header. The row for the cookies, a note on what else the profile holds (it
   cannot be viewed) and "Profil löschen" sit together in one group "Profil" (operator 2026-12-03,
   FR-045, FR-046).
+- Q: Does "KI → Browser" explain what the agent can operate? → A: No. The group "Was der Agent
+  bedienen kann" (pages, keys, screenshots and positions) is removed; the settings show
+  settings, not documentation (operator 2026-12-03).
 
 ## User Scenarios & Testing _(mandatory)_
 
