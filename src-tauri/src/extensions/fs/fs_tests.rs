@@ -307,36 +307,39 @@ fn the_viewer_takes_its_ending_from_the_type_when_the_name_has_none() {
             &json!({ "data": [1], "fileName": name, "mimeType": mime }),
         )
     };
-    assert_eq!(open("scan", "application/pdf").unwrap()["success"], true);
-    assert_eq!(open("photo", "image/jpeg").unwrap()["success"], true);
+    for (name, mime) in [
+        ("scan", "application/pdf"),
+        ("photo", "image/jpeg"),
+        ("notes", "text/plain; charset=utf-8"),
+        ("server.log", "application/octet-stream"),
+        // A viewable ending of the name stays as it is.
+        ("report.pdf", "application/octet-stream"),
+        // A name with a foreign ending gets the type's ending after it, so the system never
+        // sees `.bin` as the ending.
+        ("report.bin", "application/pdf"),
+        // The type is matched without regard to case; a trailing dot is dropped.
+        ("upper", "Application/PDF"),
+        ("report.", "application/pdf"),
+    ] {
+        assert_eq!(open(name, mime).unwrap()["success"], true, "{name}");
+    }
+    let opened: Vec<String> = lock(&s.dialogs.opened)
+        .iter()
+        .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(
-        open("notes", "text/plain; charset=utf-8").unwrap()["success"],
-        true
+        opened,
+        [
+            "scan.pdf",
+            "photo.jpg",
+            "notes.txt",
+            "server.log",
+            "report.pdf",
+            "report.bin.pdf",
+            "upper.pdf",
+            "report.pdf",
+        ]
     );
-    assert_eq!(
-        open("server.log", "application/octet-stream").unwrap()["success"],
-        true
-    );
-    // A viewable ending of the name stays as it is.
-    assert_eq!(
-        open("report.pdf", "application/octet-stream").unwrap()["success"],
-        true
-    );
-    // A name with a foreign ending gets the type's ending after it, so the system never
-    // sees `.bin` as the ending.
-    assert_eq!(
-        open("report.bin", "application/pdf").unwrap()["success"],
-        true
-    );
-    let opened = lock(&s.dialogs.opened).clone();
-    let last = opened
-        .last()
-        .unwrap()
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
-    assert_eq!(last, "report.bin.pdf");
 
     let validation = ExtensionErrorCode::Validation.as_u16();
     assert_eq!(code(open("page", "text/html")), validation);
