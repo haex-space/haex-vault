@@ -3,4 +3,4 @@
 /**
  * Why a join failed.
  */
-export type LinkFailure = "expired" | "used" | "wrong_code" | "rejected" | "incompatible" | "connection_lost";
+export type LinkFailure = "expired" | "used" | "wrong_code" | "rejected" | "incompatible" | "connection_lost" | "cannot_continue";

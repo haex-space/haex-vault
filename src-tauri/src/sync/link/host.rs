@@ -531,6 +531,9 @@ pub fn finish_pending(
 #[path = "host_cut_tests.rs"]
 mod cut_tests;
 #[cfg(test)]
+#[path = "paused_tests.rs"]
+mod paused_tests;
+#[cfg(test)]
 #[path = "progress_sync_tests.rs"]
 mod progress_tests;
 #[cfg(test)]

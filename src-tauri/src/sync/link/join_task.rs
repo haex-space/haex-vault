@@ -105,9 +105,17 @@ pub struct LinkJoin {
     /// The connections of the link endpoint this join binds (spec 106): the new installation has
     /// no vault session yet, so no node of the sync service lists them.
     connections: Arc<ConnectionRegistry>,
+    /// Asks a paused link to try at once (spec 106).
+    resume_now: crate::sync::link::resume_loop::ResumeNow,
 }
 
 impl LinkJoin {
+    /// Tries to continue a paused link now instead of at the next retry; does nothing in any other
+    /// state.
+    pub fn resume_now(&self) {
+        self.resume_now.now();
+    }
+
     /// The connections of the link endpoint, for `connection_paths`.
     pub fn connections(&self) -> &Arc<ConnectionRegistry> {
         &self.connections
@@ -263,6 +271,9 @@ impl LinkJoin {
         emit(&state);
     }
 }
+
+#[path = "join_resume.rs"]
+mod resume;
 
 fn is_over(state: &LinkJoinState) -> bool {
     matches!(
@@ -427,6 +438,23 @@ async fn exchange(
         Err(error) => {
             log::info!("sync: joining ended without a link: {error}");
             connection.close(0u32.into(), b"ended");
+            // A break after the plan keeps the vault: the link is paused and continued, not lost
+            // (spec 106). Anything else ends it as before.
+            if resume::is_a_break(&error) && !cancel.is_cancelled() {
+                if let Some(record) = resume::record_of(&vault.db) {
+                    return resume::continue_link(
+                        this,
+                        emit,
+                        cancel,
+                        &replica,
+                        &vault.keys,
+                        config,
+                        endpoint,
+                        record,
+                    )
+                    .await;
+                }
+            }
             Err(failure_of(&error))
         }
     }

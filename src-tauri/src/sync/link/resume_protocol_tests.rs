@@ -3,91 +3,23 @@
 //! closed before any MAC is computed (spec 106 research R4, R8).
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
-use iroh::RelayMode;
-
-use super::resume_support::{break_link, record_of, several_groups, thread_sizes, Cut};
-use super::tests::{pending_of, Newcomer};
+use super::resume_support::{
+    break_link, dialer, record_of, serve, several_groups, thread_sizes, Cut,
+};
+use super::tests::pending_of;
 use super::*;
 use crate::extensions::peers::throttle::ATTEMPTS_PER_ENDPOINT;
-use crate::sync::endpoint::{NodeConfig, Protocols, SyncNode};
 use crate::sync::link::code::{resume_mac_new, vector_hash, ResumeHello};
 use crate::sync::link::host_task::now_ms;
 use crate::sync::link::join::Stage;
 use crate::sync::link::path_log::LinkTimings;
-use crate::sync::link::resume_host::ResumeHost;
 use crate::sync::link::resume_join::{self, ResumeJoin};
-use crate::sync::link::resume_protocol::{ResumeEvent, ResumeEvents, ResumeProtocol};
+use crate::sync::link::resume_protocol::ResumeEvent;
 use crate::sync::progress::Vector;
-use crate::sync::test_support::Member;
 use crate::sync::wire::{write_value, HANDSHAKE_FRAME_LIMIT, LINK_RESUME_ALPN};
-
-fn config() -> NodeConfig {
-    NodeConfig {
-        relay_mode: RelayMode::Disabled,
-        bind_addr: Some((std::net::Ipv4Addr::LOCALHOST, 0).into()),
-        session: None,
-    }
-}
-
-/// A main device with the continue handler registered, the host behind it, and what its handler
-/// reported.
-struct Served {
-    node: SyncNode,
-    host: Arc<ResumeHost>,
-    events: Arc<Mutex<Vec<ResumeEvent>>>,
-}
-
-async fn serve(main: &Member) -> Served {
-    let host = Arc::new(ResumeHost::new(
-        Arc::clone(&main.device.replica),
-        main.keys.clone(),
-        main.vault,
-    ));
-    let reported = Arc::new(Mutex::new(Vec::new()));
-    let events = Arc::new(ResumeEvents::default());
-    {
-        let reported = Arc::clone(&reported);
-        events.set(Arc::new(move |event| {
-            reported.lock().expect("lock").push(event)
-        }));
-    }
-    let (handler_host, handler_events) = (Arc::clone(&host), Arc::clone(&events));
-    let protocols = Protocols::default().with(LINK_RESUME_ALPN, move |tasks| {
-        ResumeProtocol::new(handler_host, tasks, handler_events)
-    });
-    let node = SyncNode::bind_with(
-        Arc::clone(&main.device.replica),
-        main.keys.clone(),
-        main.vault,
-        config(),
-        Arc::new(|_| {}),
-        protocols,
-    )
-    .await
-    .expect("bind the main device");
-    Served {
-        node,
-        host,
-        events: reported,
-    }
-}
-
-/// The new device's endpoint, bound with the keys the main device's record names.
-async fn dialer(main: &Member, joiner: &Newcomer) -> SyncNode {
-    SyncNode::bind_with(
-        Arc::clone(&joiner.device.replica),
-        joiner.keys.clone(),
-        main.vault,
-        config(),
-        Arc::new(|_| {}),
-        Protocols::default(),
-    )
-    .await
-    .expect("bind the new device")
-}
 
 #[tokio::test]
 async fn a_broken_link_is_continued_over_a_real_connection() {
@@ -108,6 +40,7 @@ async fn a_broken_link_is_continued_over_a_real_connection() {
         keys: &joiner.keys,
         record: &record,
         now_ms: now_ms(),
+        reached_proof: &std::sync::atomic::AtomicBool::new(false),
     };
     let seen = Mutex::new(Vec::new());
     let joined = resume_join::run(

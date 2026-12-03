@@ -188,3 +188,74 @@ fn the_status_of_a_waiting_device_names_its_endpoint_for_the_connection_info() {
 
     assert_eq!(status.remote_id, Some("ab".repeat(32)));
 }
+
+fn link_host() -> (LinkHost, Events) {
+    let events: Events = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&events);
+    (
+        LinkHost::new(Arc::new(move |status| {
+            sink.lock().expect("lock").push(status)
+        })),
+        events,
+    )
+}
+
+#[test]
+fn a_continued_link_shows_as_a_transfer_with_the_progress_of_all_attempts() {
+    let (host, events) = link_host();
+
+    host.resume_progress(Some("laptop".into()), progress(400, 1_000));
+
+    let status = host.status().expect("a status");
+    assert_eq!(status.stage, LinkingStage::Transferring);
+    assert_eq!(status.new_device_name.as_deref(), Some("laptop"));
+    assert_eq!(status.progress, Some(progress(400, 1_000)));
+    assert_eq!(events.lock().expect("lock").len(), 1, "announced");
+}
+
+#[test]
+fn the_end_of_a_continuation_takes_what_it_showed_away() {
+    let (host, events) = link_host();
+    host.resume_progress(None, progress(1, 2));
+
+    host.resume_ended();
+
+    assert_eq!(host.status(), None);
+    assert_eq!(events.lock().expect("lock").last(), Some(&None));
+}
+
+#[test]
+fn a_continuation_does_not_push_aside_a_new_device_that_waits_for_its_answer() {
+    let (host, _) = link_host();
+    *host.shared.slot() = Slot::Awaiting {
+        id: 1,
+        name: "waiting".into(),
+        decide: None,
+        progress: None,
+        remote_id: "ab".repeat(32),
+        cancel: CancellationToken::new(),
+    };
+
+    host.resume_progress(Some("other".into()), progress(1, 2));
+    host.resume_ended();
+
+    let status = host.status().expect("still on screen");
+    assert_eq!(status.stage, LinkingStage::AwaitingConfirmation);
+    assert_eq!(status.new_device_name.as_deref(), Some("waiting"));
+}
+
+#[test]
+fn a_continuation_does_not_replace_a_shown_code() {
+    let (host, _) = link_host();
+    *host.shared.slot() = Slot::CodeShown {
+        id: 1,
+        cancel: CancellationToken::new(),
+    };
+
+    host.resume_progress(None, progress(1, 2));
+
+    assert_eq!(
+        host.status().expect("status").stage,
+        LinkingStage::CodeShown
+    );
+}

@@ -86,3 +86,32 @@ fn the_wait_for_the_answer_names_the_other_device_too() {
         })
     );
 }
+
+#[test]
+fn a_paused_join_carries_where_it_stopped_and_whether_it_is_trying_again() {
+    let state = LinkJoinState::Paused {
+        progress: progress(3, 4),
+        reconnecting: true,
+        remote_id: "ab".repeat(32),
+    };
+    assert_eq!(
+        serde_json::to_value(state).expect("serialize"),
+        serde_json::json!({
+            "state": "paused",
+            "progress": { "done": 3, "total": 4 },
+            "reconnecting": true,
+            "remoteId": "ab".repeat(32),
+        })
+    );
+}
+
+#[test]
+fn a_link_that_cannot_continue_names_its_reason() {
+    assert_eq!(
+        serde_json::to_value(LinkJoinState::Failed {
+            reason: LinkFailure::CannotContinue
+        })
+        .expect("serialize"),
+        serde_json::json!({ "state": "failed", "reason": "cannot_continue" })
+    );
+}

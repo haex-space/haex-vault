@@ -5,4 +5,4 @@ import type { LinkProgress } from "./LinkProgress";
 /**
  * The join on the new installation.
  */
-export type LinkJoinState = { "state": "searching" } | { "state": "waiting_for_confirmation", remoteId: string, } | { "state": "transferring", progress: LinkProgress, remoteId: string, } | { "state": "done", vaultName: string, } | { "state": "failed", reason: LinkFailure, };
+export type LinkJoinState = { "state": "searching" } | { "state": "waiting_for_confirmation", remoteId: string, } | { "state": "transferring", progress: LinkProgress, remoteId: string, } | { "state": "paused", progress: LinkProgress, reconnecting: boolean, remoteId: string, } | { "state": "done", vaultName: string, } | { "state": "failed", reason: LinkFailure, };

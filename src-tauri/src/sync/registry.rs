@@ -27,6 +27,8 @@ pub struct SyncRuntime {
     /// Ends with the vault session.
     pub cancel: CancellationToken,
     pub link: LinkHost,
+    /// Serves the continuation of links the new device broke off (spec 106).
+    pub resume: Arc<crate::sync::link::resume_host::ResumeHost>,
     /// Wakes the session and presence as a local commit does, for changes
     /// that bypass `VaultDb` (a device list the link just published).
     pub wake: Arc<dyn Fn() + Send + Sync>,

@@ -64,6 +64,12 @@ enum Slot {
         remote_id: String,
         cancel: CancellationToken,
     },
+    /// A paused link is being continued by the new device (spec 106): shown as a transfer, with
+    /// progress counted over every attempt. Nothing to answer, nothing to cancel here.
+    Continuing {
+        name: Option<String>,
+        progress: LinkProgress,
+    },
 }
 
 impl Slot {
@@ -75,6 +81,12 @@ impl Slot {
                 stage: LinkingStage::CodeShown,
                 new_device_name: None,
                 progress: None,
+                remote_id: None,
+            }),
+            Slot::Continuing { name, progress } => Some(LinkingStatus {
+                stage: LinkingStage::Transferring,
+                new_device_name: name.clone(),
+                progress: Some(*progress),
                 remote_id: None,
             }),
             Slot::Awaiting {
@@ -117,6 +129,37 @@ impl LinkHost {
                 next_id: Mutex::new(0),
                 emit,
             }),
+        }
+    }
+
+    /// A continued link has come this far. Shown only while nothing else is on screen: a code or a
+    /// new device that waits for its answer comes first.
+    pub fn resume_progress(&self, name: Option<String>, progress: LinkProgress) {
+        let mut slot = self.shared.slot();
+        if !matches!(&*slot, Slot::Idle | Slot::Continuing { .. }) {
+            return;
+        }
+        *slot = Slot::Continuing { name, progress };
+        drop(slot);
+        self.shared.announce();
+    }
+
+    /// A continuation ended, linked or not: what it showed goes.
+    pub fn resume_ended(&self) {
+        let mut slot = self.shared.slot();
+        if !matches!(&*slot, Slot::Continuing { .. }) {
+            return;
+        }
+        *slot = Slot::Idle;
+        drop(slot);
+        self.shared.announce();
+    }
+
+    /// The endpoint id as hex of the new device of the link on screen, when there is one.
+    pub fn live_remote(&self) -> Option<String> {
+        match &*self.shared.slot() {
+            Slot::Awaiting { remote_id, .. } => Some(remote_id.clone()),
+            _ => None,
         }
     }
 
@@ -234,7 +277,7 @@ impl Shared {
         let old = std::mem::replace(&mut *self.slot(), next);
         match old {
             Slot::CodeShown { cancel, .. } | Slot::Awaiting { cancel, .. } => cancel.cancel(),
-            Slot::Idle => {}
+            Slot::Idle | Slot::Continuing { .. } => {}
         }
     }
 
@@ -456,7 +499,7 @@ async fn dial(
 }
 
 /// Returns milliseconds since the Unix epoch, or zero if the clock precedes it.
-pub(super) fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
