@@ -199,9 +199,9 @@ einmal je Lieferung durchgeht.
 
 - With blocking on, let an agent open a page with advertisements, then press "Stoppen": the tab
   stays open. Load another page with advertisements in it by hand, and open a new tab (Ctrl+T) and
-  load one there: the network filters block in both as in the agent's tab (no tracker requests in
-  the page's network panel). Switch blocking off in "KI → Browser" and open a new tab: nothing is
-  blocked there.
+  load one there: tracker requests show a blocked or failed status without a successful transfer
+  in the page's network panel, and an allowed resource loads. Switch blocking off in "KI → Browser"
+  and open a new tab: tracker requests load there.
 
 ## M9 Eigener Browser (US6, zurückgestellt am 2026-11-01)
 

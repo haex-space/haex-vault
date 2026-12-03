@@ -716,8 +716,10 @@ page, the watch's own filter decides alone.
 
 **Why**: The tab's filter lived and died with the tab's session: a tab the user opened never had
 one, and `Session::end` detaches from each tab, so the tab stayed open and unfiltered (FR-016).
-The ownership is checked per request, not at set-up, so there is no moment in which a page loses
-both filters when a session ends, and no hand-over to get wrong.
+The ownership is checked per request, not at set-up. There is a teardown boundary: if the watch
+skips a request while an agent owns the page, then that agent session detaches before answering
+its copy of the request, Chromium may resume that copy without either filter. The browser's filter
+session continues to cover later requests; this design does not close that in-flight boundary.
 
 **Checked 2026-12-03** (Chrome 158, headless, a probe over `--remote-debugging-pipe`): two
 sessions that both enable `Fetch` on one target each get every `Fetch.requestPaused`, one after
