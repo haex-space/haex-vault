@@ -456,15 +456,49 @@ fn publish_now(
     link_id: &[u8; 32],
 ) -> haex_crdt::Result<bool> {
     replica.db().write(|tx| {
-        let Some(record) = pending::load_all(tx)?
+        let Some(mut record) = pending::load_all(tx)?
             .into_iter()
             .find(|p| &p.link_id == link_id && p.state == State::AwaitingPublication)
         else {
             return Ok(false);
         };
-        let signed =
+        let prepared =
             device_list::check_pushed(&record.list_payload, &record.list_signature, &vault)
                 .map_err(haex_crdt::Error::consumer)?;
+        let rows = device_list::load_all(tx)?;
+        let valid = device_list::valid_lists(&rows, &vault);
+        let effective = device_list::effective(&valid).cloned().ok_or_else(|| {
+            haex_crdt::Error::consumer(LinkError::List("no effective list".into()))
+        })?;
+        let signed = if prepared.list.base_list_hash == Some(effective.hash) {
+            prepared
+        } else {
+            // A paused link may outlive another completed device link. Rebase this addition on the
+            // current effective list so publishing it cannot drop devices that joined meanwhile.
+            let next = device_list::merge_next(
+                &effective,
+                &[&prepared],
+                keys.device_pubkey,
+                super::host_task::now_ms(),
+            );
+            if !next
+                .devices
+                .iter()
+                .any(|device| device.device_pubkey == record.peer_device)
+            {
+                pending::delete(tx, link_id)?;
+                return Ok(false);
+            }
+            let secret = crate::sync::keys::vault_secret(tx)?
+                .ok_or_else(|| haex_crdt::Error::consumer(LinkError::NotMainDevice))?;
+            let rebased =
+                device_list::sign_list(next, &secret).map_err(haex_crdt::Error::consumer)?;
+            record.list_hash = rebased.hash;
+            record.list_payload = rebased.payload.clone();
+            record.list_signature = rebased.signature;
+            pending::store(tx, &record)?;
+            rebased
+        };
         device_list::insert(tx, &signed)?;
         crate::contacts::card::own_card::refresh_quietly(tx);
         let held = envelopes::held_keys(tx)?;

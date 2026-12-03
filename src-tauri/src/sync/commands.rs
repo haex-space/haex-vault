@@ -486,13 +486,14 @@ pub async fn link_paused_cancel(
 ) -> Result<()> {
     let link_id = parse_device(&args.link_id)?;
     let runtime = runtime(&registry)?;
-    let known = tokio::task::spawn_blocking(move || {
-        crate::sync::link::paused::cancel(&runtime.replica, &link_id)
-    })
-    .await
-    .map_err(|e| HaexError::CrdtInit {
-        reason: format!("link task: {e}"),
-    })??;
+    let _cancel = runtime.resume.block_and_stop(&link_id).await;
+    let replica = Arc::clone(&runtime.replica);
+    let known =
+        tokio::task::spawn_blocking(move || crate::sync::link::paused::cancel(&replica, &link_id))
+            .await
+            .map_err(|e| HaexError::CrdtInit {
+                reason: format!("link task: {e}"),
+            })??;
     if known {
         Ok(())
     } else {

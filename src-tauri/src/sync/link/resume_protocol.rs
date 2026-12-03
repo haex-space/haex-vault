@@ -112,6 +112,7 @@ impl ResumeProtocol {
         let started = Instant::now();
         let mut timings = LinkTimings::default();
         let events = Arc::clone(&self.events);
+        let mut reported_link_id = None;
         let result = self
             .host
             .serve(
@@ -119,7 +120,10 @@ impl ResumeProtocol {
                 &mut recv,
                 endpoint,
                 now_ms(),
-                |progress| events.emit(ResumeEvent::Progress(progress)),
+                |progress| {
+                    reported_link_id = Some(progress.link_id);
+                    events.emit(ResumeEvent::Progress(progress));
+                },
                 &mut timings,
             )
             .await;
@@ -146,12 +150,20 @@ impl ResumeProtocol {
             }
             Err(LinkError::Refused) => {
                 refuse(&connection);
-                self.events.emit(ResumeEvent::Ended { link_id: None });
+                if let Some(link_id) = reported_link_id {
+                    self.events.emit(ResumeEvent::Ended {
+                        link_id: Some(link_id),
+                    });
+                }
             }
             Err(error) => {
                 log::info!("sync: a continued link ended without linking: {error}");
                 refuse(&connection);
-                self.events.emit(ResumeEvent::Ended { link_id: None });
+                if let Some(link_id) = reported_link_id {
+                    self.events.emit(ResumeEvent::Ended {
+                        link_id: Some(link_id),
+                    });
+                }
             }
         }
     }
