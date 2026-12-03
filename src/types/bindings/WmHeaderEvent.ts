@@ -3,11 +3,11 @@
 /**
  * The same shape for an extension and a system app.
  */
-export type WmHeaderEvent = {
+export type WmHeaderEvent = { 
 /**
  * The control's id.
  */
-id: string, kind: "click" | "toggle" | "input" | "submit" | "select",
+id: string, kind: "click" | "toggle" | "input" | "submit" | "select", 
 /**
  * Absent for the `click` of a button.
  */
