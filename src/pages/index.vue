@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { LinkJoinState } from '@bindings/LinkJoinState'
+import type { PausedVaultInfo } from '@bindings/PausedVaultInfo'
 import type { PickedFile } from '@bindings/PickedFile'
 import { toast } from 'vue-sonner'
 import logo from '~/assets/branding/haex-vault-logo.webp'
@@ -9,6 +11,7 @@ const language = useLanguage()
 const { language: activeLanguage, options: languageOptions } = language
 const store = useInstancesStore()
 const { activeNameAsync } = useInstance()
+const { pausedVaultsAsync } = useDeviceLink()
 // A failed read of the vault list shows as a toast.
 watch(
   () => store.lastError,
@@ -23,6 +26,10 @@ const unlockSheetOpen = ref(false)
 const importSheetOpen = ref(false)
 const selectedName = ref<string | null>(null)
 const { pickOneAsync, nameOfAsync } = usePickedFile()
+/** Vaults whose link was paused when the app closed (spec 106). */
+const pausedVaults = ref<PausedVaultInfo[]>([])
+/** The paused link the person went on with: the link sheet follows it. */
+const resumedLink = ref<LinkJoinState | null>(null)
 const importFile = ref<PickedFile | null>(null)
 const importFileName = ref('')
 
@@ -30,7 +37,27 @@ const importFileName = ref('')
  * 013 US4, FR-021: this process's own `instance-list-changed` listener above only ever hears
  * about its own local changes). */
 function onFocusOrVisible() {
-  if (document.visibilityState === 'visible') void store.syncAsync()
+  if (document.visibilityState === 'visible') {
+    void store.syncAsync()
+    void readPausedAsync()
+  }
+}
+
+/** Reads the paused links again; a failure is a toast and the list stays as it was. */
+async function readPausedAsync() {
+  try {
+    pausedVaults.value = await pausedVaultsAsync()
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e), {
+      id: 'link-paused-read',
+    })
+  }
+}
+
+/** A paused link goes on: the link sheet opens and follows it. */
+function onResumed(state: LinkJoinState) {
+  resumedLink.value = state
+  linkSheetOpen.value = true
 }
 
 onMounted(async () => {
@@ -61,6 +88,7 @@ onMounted(async () => {
   }
 
   await store.syncAsync()
+  await readPausedAsync()
   if (listenerError !== undefined) {
     store.lastError =
       listenerError instanceof Error
@@ -111,7 +139,9 @@ async function onCreated(name: string) {
 /** A link finished: the new vault exists, so it appears in the list and opens like any other, with
  * the passphrase chosen for it. */
 async function onLinked(name: string) {
+  resumedLink.value = null
   await store.syncAsync()
+  await readPausedAsync()
   onSelect(name)
 }
 
@@ -192,6 +222,12 @@ async function onUnlocked(name: string) {
         </UiButton>
       </div>
 
+      <OnboardingPausedLinks
+        :vaults="pausedVaults"
+        @resumed="onResumed"
+        @changed="readPausedAsync"
+      />
+
       <OnboardingInstancesSelect
         :instances="store.instances"
         @select="onSelect"
@@ -203,7 +239,11 @@ async function onUnlocked(name: string) {
       @created="onCreated"
     />
 
-    <OnboardingLinkSheet v-model:open="linkSheetOpen" @linked="onLinked" />
+    <OnboardingLinkSheet
+      v-model:open="linkSheetOpen"
+      :resumed="resumedLink"
+      @linked="onLinked"
+    />
 
     <OnboardingImportVaultSheet
       v-model:open="importSheetOpen"

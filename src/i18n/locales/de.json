@@ -143,7 +143,11 @@
       "until": "Kann weitergehen bis {time}",
       "cancel": "Abbrechen",
       "titleUnknown": "Pausiert: {name}",
-      "titleUnnamedUnknown": "Pausiert"
+      "titleUnnamedUnknown": "Pausiert",
+      "vault": "Verknüpfung pausiert: {name}",
+      "continue": "Fortsetzen",
+      "remove": "Entfernen",
+      "passphrase": "Passphrase dieser Vault"
     },
     "cannotContinue": "Die Verknüpfung konnte nicht fortgesetzt werden. Beginne mit einem neuen Code von vorn."
   },

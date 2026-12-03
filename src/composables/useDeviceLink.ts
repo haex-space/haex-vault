@@ -5,6 +5,7 @@ import type { LinkJoinState } from '@bindings/LinkJoinState'
 import type { LinkJoinStartArgs } from '@bindings/LinkJoinStartArgs'
 import type { LinkingStatus } from '@bindings/LinkingStatus'
 import type { LinkText } from '@bindings/LinkText'
+import type { PausedVaultInfo } from '@bindings/PausedVaultInfo'
 
 const LINK_HOST_STATE_CHANGED = 'link-host-state-changed'
 const LINK_JOIN_STATE_CHANGED = 'link-join-state-changed'
@@ -64,6 +65,29 @@ export function useDeviceLink() {
     await invoke('link_paused_cancel', { args: { linkId } })
   }
 
+  /** The vaults whose link was paused when the app closed and may still be continued (spec 106). */
+  async function pausedVaultsAsync(): Promise<PausedVaultInfo[]> {
+    return await invoke<PausedVaultInfo[]>('link_paused_vaults')
+  }
+
+  /**
+   * Goes on with the link of a paused vault: opens it with its own passphrase and dials the main
+   * device. Rejects with `WrongPassphrase` for a wrong passphrase and changes nothing then.
+   */
+  async function resumeAfterRestartAsync(
+    vaultName: string,
+    passphrase: string,
+  ): Promise<LinkJoinState> {
+    return await invoke<LinkJoinState>('link_join_resume_after_restart', {
+      args: { vaultName, passphrase },
+    })
+  }
+
+  /** Gives up a paused link whose vault waits on this device; the vault is removed. */
+  async function pausedVaultRemoveAsync(vaultName: string): Promise<void> {
+    await invoke('link_paused_vault_remove', { args: { vaultName } })
+  }
+
   function onHostState(
     handler: (status: LinkingStatus | null) => void,
   ): Promise<UnlistenFn> {
@@ -89,6 +113,9 @@ export function useDeviceLink() {
     joinCancelAsync,
     joinResumeNowAsync,
     pausedCancelAsync,
+    pausedVaultsAsync,
+    resumeAfterRestartAsync,
+    pausedVaultRemoveAsync,
     parseTextAsync,
     onHostState,
     onJoinState,
