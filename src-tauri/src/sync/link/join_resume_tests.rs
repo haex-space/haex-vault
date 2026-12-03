@@ -273,11 +273,11 @@ async fn a_vault_paused_before_the_app_closed_continues_when_the_app_is_back() {
     .await
     .expect("the join ends");
 
-    assert_eq!(outcome, Ok(()));
+    assert_eq!(outcome.0, Ok(()));
     assert_eq!(joiner_sizes(&joiner), thread_sizes(&main.device));
     assert_eq!(joiner_record(&joiner), None);
     let (done, cancel) = (Arc::new(Notify::new()), CancellationToken::new());
-    join.conclude(&emit, cancel, done, vault, outcome);
+    join.conclude_with(&emit, cancel, done, vault, outcome.0, outcome.1);
     let states = seen.lock().expect("lock").clone();
     assert!(
         matches!(states.last(), Some(LinkJoinState::Done { vault_name }) if vault_name == "anna"),
