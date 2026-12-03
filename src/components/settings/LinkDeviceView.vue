@@ -76,7 +76,7 @@ let ticker: ReturnType<typeof setInterval> | undefined
 const stops: UnlistenFn[] = []
 
 /** Reads the paused links again; a failure is a toast, the list stays as it was. */
-async function readPaused(): Promise<PausedLink[]> {
+async function readPaused(): Promise<PausedLink[] | null> {
   try {
     pausedLinks.value = (await syncStatusAsync()).pausedLinks
   } catch (e) {
@@ -152,7 +152,7 @@ async function endSending(endingLinkId: string | null) {
   if (devicesChanged) return finish('done')
   const eventsBeforeRead = transferEvents
   const paused = await readPaused()
-  if (transferEvents !== eventsBeforeRead) return
+  if (paused === null || transferEvents !== eventsBeforeRead) return
   if (
     endingLinkId !== null &&
     paused.some((link) => link.linkId === endingLinkId)
