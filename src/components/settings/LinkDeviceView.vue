@@ -153,6 +153,7 @@ async function endSending(endingLinkId: string | null) {
   const eventsBeforeRead = transferEvents
   const paused = await readPaused()
   if (paused === null || transferEvents !== eventsBeforeRead) return
+  if (devicesChanged) return finish('done')
   if (
     endingLinkId !== null &&
     paused.some((link) => link.linkId === endingLinkId)
