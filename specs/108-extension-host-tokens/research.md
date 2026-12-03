@@ -74,8 +74,8 @@ never theme from one and map from the other (spec edge case).
 
 **Decision**: The list lives once in holzi's frontend (`HOST_TOKEN_NAMES` in `hostTokens.ts`), pinned by a test against
 the 27 names of the spec 107 contract. In step 3, when holzi consumes the layer, a test compares it with the layer's
-`HOST_TOKEN_NAMES`. Rust knows the **shape**, not the list: at most 64 entries, a name matching
-`^[a-z0-9][a-z0-9-]{0,47}$`, a value of 1 to 120 characters from `[A-Za-z0-9 .,%/()#+-]`; an entry that fails is
+`HOST_TOKEN_NAMES`. Rust knows the **shape**, not the list: at most 64 entries, a key matching
+`^--[a-z0-9][a-z0-9-]{0,47}$`, a value of 1 to 120 characters from `[A-Za-z0-9 .,%/()#+-]`; an entry that fails is
 dropped. That bounds the size (SC-006) and keeps a stray value from reaching a frame, without a second list to
 maintain.
 

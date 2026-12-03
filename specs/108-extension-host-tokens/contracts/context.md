@@ -10,7 +10,7 @@ Before: `{ theme: string, locale: string }`. After:
 | `locale`  | string                   | as today                                                           |
 | `tokens`  | object, string to string | the token map (data-model.md); `{}` for none; required, no default |
 
-Rust sanitises `tokens` (at most 64 entries; a name matches `^[a-z0-9][a-z0-9-]{0,47}$`; a value is 1 to 120
+Rust sanitises `tokens` (at most 64 entries; a key matches `^--[a-z0-9][a-z0-9-]{0,47}$`; a value is 1 to 120
 characters from `[A-Za-z0-9 .,%/()#+-]`; an entry that fails is dropped), stores the whole context, and when it
 differs from the stored one sends the event below to every open frame. An unchanged context sends nothing. With no
 open vault it stores and sends nothing. Callable only by haex-vault's own window: the bridge's allowlist is unchanged

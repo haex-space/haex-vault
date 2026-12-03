@@ -53,7 +53,7 @@ every change event.
 - [ ] T003 [P] Write `src-tauri/src/extensions/host_tests.rs` first and register it in
       `src-tauri/src/extensions/mod.rs` like `capabilities_tests`: `set_context` stores a map and `context()` returns it;
       the same theme, locale and map again returns `false`; a changed map alone returns `true`; a changed theme with
-      the same map returns `true`; an entry with a name outside `^[a-z0-9][a-z0-9-]{0,47}$`, with an empty value, a
+      the same map returns `true`; an entry with a key outside `^--[a-z0-9][a-z0-9-]{0,47}$`, with an empty value, a
       value over 120 characters or a character outside `[A-Za-z0-9 .,%/()#+-]` is dropped and the rest stays; more
       than 64 valid entries keep the first 64 by name; an empty map is valid and replaces a stored one. See it fail.
 - [ ] T004 In `src-tauri/src/extensions/host.rs` give `HostContext` a field
