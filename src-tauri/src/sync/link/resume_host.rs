@@ -8,10 +8,12 @@
 //! [`LinkError::Refused`], and the caller closes the connection without a message, so a stranger
 //! learns nothing about which links exist (research R8).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
 
 use crate::storage::query;
 use crate::sync::device_list;
@@ -36,6 +38,8 @@ pub struct ResumeHost {
     pub vault: [u8; 32],
     /// The links a continuation runs for now: at most one each (contracts/wire.md).
     pub(super) running: Mutex<HashSet<[u8; 32]>>,
+    running_cancel: Mutex<HashMap<[u8; 32], RunControl>>,
+    cancelling: Mutex<HashSet<[u8; 32]>>,
     /// How many hellos got as far as the MAC check, for the tests of the throttle in front.
     #[cfg(test)]
     pub(super) macs_checked: std::sync::atomic::AtomicUsize,
@@ -60,16 +64,51 @@ pub struct Resumed {
 /// Holds the right to run the continuation of one link; gives it back when dropped.
 struct RunGuard<'a> {
     running: &'a Mutex<HashSet<[u8; 32]>>,
+    running_cancel: &'a Mutex<HashMap<[u8; 32], RunControl>>,
     link_id: [u8; 32],
+    cancel: CancellationToken,
+    done: Arc<Notify>,
+}
+
+#[derive(Clone)]
+struct RunControl {
+    cancel: CancellationToken,
+    done: Arc<Notify>,
 }
 
 impl<'a> RunGuard<'a> {
-    fn acquire(running: &'a Mutex<HashSet<[u8; 32]>>, link_id: [u8; 32]) -> Option<Self> {
+    fn acquire(
+        running: &'a Mutex<HashSet<[u8; 32]>>,
+        running_cancel: &'a Mutex<HashMap<[u8; 32], RunControl>>,
+        cancelling: &Mutex<HashSet<[u8; 32]>>,
+        link_id: [u8; 32],
+    ) -> Option<Self> {
         let mut set = running.lock().unwrap_or_else(PoisonError::into_inner);
+        if cancelling
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&link_id)
+        {
+            return None;
+        }
         // Not `then_some`: that builds the guard even when the link is taken, and dropping it
         // would then free the running one's place (and lock the set a second time).
         if set.insert(link_id) {
-            Some(Self { running, link_id })
+            let control = RunControl {
+                cancel: CancellationToken::new(),
+                done: Arc::new(Notify::new()),
+            };
+            running_cancel
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(link_id, control.clone());
+            Some(Self {
+                running,
+                running_cancel,
+                link_id,
+                cancel: control.cancel,
+                done: control.done,
+            })
         } else {
             None
         }
@@ -79,6 +118,28 @@ impl<'a> RunGuard<'a> {
 impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
         self.running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.link_id);
+        self.running_cancel
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.link_id);
+        self.done.notify_waiters();
+    }
+}
+
+/// Keeps new continuations out and waits for any current one to stop before a paused link is
+/// deleted. Drop releases the temporary block even if the storage operation fails.
+pub struct CancelGuard<'a> {
+    host: &'a ResumeHost,
+    link_id: [u8; 32],
+}
+
+impl Drop for CancelGuard<'_> {
+    fn drop(&mut self) {
+        self.host
+            .cancelling
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.link_id);
@@ -92,6 +153,8 @@ impl ResumeHost {
             keys,
             vault,
             running: Mutex::new(HashSet::new()),
+            running_cancel: Mutex::new(HashMap::new()),
+            cancelling: Mutex::new(HashSet::new()),
             #[cfg(test)]
             macs_checked: std::sync::atomic::AtomicUsize::new(0),
         }
@@ -103,6 +166,35 @@ impl ResumeHost {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(link_id)
+    }
+
+    pub async fn block_and_stop(&self, link_id: &[u8; 32]) -> CancelGuard<'_> {
+        self.cancelling
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(*link_id);
+        let control = self
+            .running_cancel
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(link_id)
+            .cloned();
+        if let Some(control) = control {
+            control.cancel.cancel();
+            loop {
+                let notified = control.done.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+                if !self.is_running(link_id) {
+                    break;
+                }
+                notified.await;
+            }
+        }
+        CancelGuard {
+            host: self,
+            link_id: *link_id,
+        }
     }
 
     /// Serves one continuation on `send`/`recv`, the stream of a connection from the endpoint
@@ -150,7 +242,13 @@ impl ResumeHost {
         if !verify_resume_mac_new(&record.resume_secret, &hello, &mac_n) {
             return Err(LinkError::Refused);
         }
-        let _running = RunGuard::acquire(&self.running, link_id).ok_or(LinkError::Refused)?;
+        let _running = RunGuard::acquire(
+            &self.running,
+            &self.running_cancel,
+            &self.cancelling,
+            link_id,
+        )
+        .ok_or(LinkError::Refused)?;
 
         let replica = Arc::clone(&self.replica);
         let mut outbox = tokio::task::spawn_blocking(move || serve_pull(&replica, &vector))
@@ -206,28 +304,28 @@ impl ResumeHost {
                 total: remaining,
             }),
         });
-        let reply = send_snapshot(
-            send,
-            recv,
-            &mut outbox,
-            &transfer,
-            LinkProgress {
-                done: 0,
-                total: remaining,
-            },
-            &mut |connection: LinkProgress| {
-                let progress = shown(connection);
-                // Only ever grows, so a repeated or late value changes nothing.
-                store_plan_done(&replica, &link_id, progress.done);
-                on_progress(ResumeProgress {
-                    link_id,
-                    name: name.clone(),
-                    progress,
-                });
-            },
-            timings,
-        )
-        .await?;
+        let reply = tokio::select! {
+            biased;
+            _ = _running.cancel.cancelled() => return Err(LinkError::Refused),
+            reply = send_snapshot(
+                send,
+                recv,
+                &mut outbox,
+                &transfer,
+                LinkProgress { done: 0, total: remaining },
+                &mut |connection: LinkProgress| {
+                    let progress = shown(connection);
+                    // Only ever grows, so a repeated or late value changes nothing.
+                    store_plan_done(&replica, &link_id, progress.done);
+                    on_progress(ResumeProgress {
+                        link_id,
+                        name: name.clone(),
+                        progress,
+                    });
+                },
+                timings,
+            ) => reply?,
+        };
         match reply {
             LinkMessage::Done { link_id: done } if done == link_id => {}
             LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),

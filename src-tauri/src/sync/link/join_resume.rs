@@ -223,13 +223,16 @@ impl Resumer for Dialing<'_> {
         }
     }
 
-    fn count_refusal(&mut self) -> u32 {
+    fn count_refusal(&mut self) -> Result<u32, LinkFailure> {
         // Done on a thread of its own by the caller's runtime: a short write.
         let replica = Arc::clone(&self.replica);
         replica
             .db()
             .write(resume_record::count_refusal)
-            .unwrap_or(0)
+            .map_err(|error| {
+                log::error!("sync: could not store a refused link attempt: {error}");
+                LinkFailure::CannotContinue
+            })
     }
 
     fn reset_refusals(&mut self) {

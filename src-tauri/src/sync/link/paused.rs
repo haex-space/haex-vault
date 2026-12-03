@@ -26,10 +26,8 @@ pub struct PausedLink {
     /// The link id as hex.
     pub link_id: String,
     /// The name the new device gave itself; `None` for a record from before the name was kept.
-    #[ts(optional)]
     pub new_device_name: Option<String>,
     /// How far the transfer had come, when the main device knows.
-    #[ts(optional)]
     pub progress: Option<LinkProgress>,
     /// Milliseconds since the epoch when the link can no longer be continued.
     #[ts(type = "number")]

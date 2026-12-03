@@ -13,11 +13,11 @@ linkId: string,
 /**
  * The name the new device gave itself; `None` for a record from before the name was kept.
  */
-newDeviceName?: string,
+newDeviceName: string | null,
 /**
  * How far the transfer had come, when the main device knows.
  */
-progress?: LinkProgress,
+progress: LinkProgress | null,
 /**
  * Milliseconds since the epoch when the link can no longer be continued.
  */

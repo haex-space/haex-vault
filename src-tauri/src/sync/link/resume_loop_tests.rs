@@ -36,9 +36,9 @@ impl Resumer for Script {
         self.tries.pop_front().expect("a scripted try")
     }
 
-    fn count_refusal(&mut self) -> u32 {
+    fn count_refusal(&mut self) -> Result<u32, LinkFailure> {
         self.refusals += 1;
-        self.refusals
+        Ok(self.refusals)
     }
 
     fn reset_refusals(&mut self) {
