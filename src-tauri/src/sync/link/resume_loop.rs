@@ -61,7 +61,7 @@ pub trait Resumer {
     /// Counts one more refusal in the stored record and returns the count of refusals in a row.
     fn count_refusal(&mut self) -> Result<u32, LinkFailure>;
     /// A connection got as far as the proof: the refusals before it do not count any more.
-    fn reset_refusals(&mut self);
+    fn reset_refusals(&mut self) -> Result<(), LinkFailure>;
     /// The loop waits or tries.
     fn paused(&mut self, state: Pause);
     /// Milliseconds since the epoch.
@@ -131,7 +131,7 @@ pub async fn run<R: Resumer>(
             }
             Tried::Lost { reached_proof } => {
                 if reached_proof {
-                    resumer.reset_refusals();
+                    resumer.reset_refusals().map_err(Ended::Failed)?;
                 }
             }
             Tried::CannotContinue => return Err(Ended::Failed(LinkFailure::CannotContinue)),

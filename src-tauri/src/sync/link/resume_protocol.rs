@@ -25,6 +25,8 @@ use crate::sync::link::wire::FRAME_TIMEOUT;
 
 /// The close code of a refused or failed continuation.
 const REFUSED: u32 = 1;
+/// A temporary throttle rejection does not count as a refusal of the paused link.
+const THROTTLED: u32 = 2;
 /// How long the new device gets to read the last message before this side closes.
 const CLOSE_GRACE: Duration = Duration::from_secs(3);
 
@@ -103,7 +105,8 @@ impl ResumeProtocol {
         let endpoint = *connection.remote_id().as_bytes();
         // Before any work: a stranger's repeated attempts cost a counter, not a MAC.
         let Some(_place) = self.throttle.handshake(endpoint, Instant::now()) else {
-            return refuse(&connection);
+            connection.close(THROTTLED.into(), b"");
+            return;
         };
         let streams = tokio::time::timeout(FRAME_TIMEOUT, connection.accept_bi()).await;
         let Ok(Ok((mut send, mut recv))) = streams else {

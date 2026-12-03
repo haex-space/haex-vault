@@ -62,12 +62,14 @@ enum Slot {
         progress: Option<LinkProgress>,
         /// The new device's endpoint id as hex, for `connection_paths` (spec 106).
         remote_id: String,
+        link_id: Option<String>,
         cancel: CancellationToken,
     },
     /// A paused link is being continued by the new device (spec 106): shown as a transfer, with
     /// progress counted over every attempt. Nothing to answer, nothing to cancel here.
     Continuing {
         name: Option<String>,
+        link_id: String,
         progress: LinkProgress,
     },
 }
@@ -82,17 +84,24 @@ impl Slot {
                 new_device_name: None,
                 progress: None,
                 remote_id: None,
+                link_id: None,
             }),
-            Slot::Continuing { name, progress } => Some(LinkingStatus {
+            Slot::Continuing {
+                name,
+                link_id,
+                progress,
+            } => Some(LinkingStatus {
                 stage: LinkingStage::Transferring,
                 new_device_name: name.clone(),
                 progress: Some(*progress),
                 remote_id: None,
+                link_id: Some(link_id.clone()),
             }),
             Slot::Awaiting {
                 name,
                 progress,
                 remote_id,
+                link_id,
                 ..
             } => Some(LinkingStatus {
                 stage: if progress.is_some() {
@@ -103,6 +112,7 @@ impl Slot {
                 new_device_name: Some(name.clone()),
                 progress: *progress,
                 remote_id: Some(remote_id.clone()),
+                link_id: link_id.clone(),
             }),
         }
     }
@@ -135,11 +145,24 @@ impl LinkHost {
     /// A continued link has come this far. Shown only while nothing else is on screen: a code or a
     /// new device that waits for its answer comes first.
     pub fn resume_progress(&self, name: Option<String>, progress: LinkProgress) {
+        self.resume_progress_with_id([0; 32], name, progress);
+    }
+
+    pub fn resume_progress_with_id(
+        &self,
+        link_id: [u8; 32],
+        name: Option<String>,
+        progress: LinkProgress,
+    ) {
         let mut slot = self.shared.slot();
         if !matches!(&*slot, Slot::Idle | Slot::Continuing { .. }) {
             return;
         }
-        *slot = Slot::Continuing { name, progress };
+        *slot = Slot::Continuing {
+            name,
+            link_id: crate::sync::keys::hex(&link_id),
+            progress,
+        };
         drop(slot);
         self.shared.announce();
     }
@@ -320,6 +343,7 @@ impl Shared {
                     decide: Some(decide),
                     progress: None,
                     remote_id,
+                    link_id: None,
                     cancel,
                 };
                 drop(slot);
@@ -333,10 +357,15 @@ impl Shared {
     /// percent, so a large vault does not flood the interface with events and the speed on the
     /// screen (which averages over a few seconds) still gets a sample every megabyte.
     fn transferred(&self, id: u64, progress: LinkProgress) {
+        self.transferred_with_id(id, [0; 32], progress);
+    }
+
+    fn transferred_with_id(&self, id: u64, link_id: [u8; 32], progress: LinkProgress) {
         let mut slot = self.slot();
         let Slot::Awaiting {
             id: live,
             progress: shown,
+            link_id: stored_link_id,
             ..
         } = &mut *slot
         else {
@@ -352,6 +381,7 @@ impl Shared {
             return;
         }
         *shown = Some(progress);
+        *stored_link_id = Some(crate::sync::keys::hex(&link_id));
         drop(slot);
         self.announce();
     }
@@ -422,7 +452,9 @@ async fn drive(
     };
     let on_progress = {
         let shared = Arc::clone(shared);
-        move |progress: LinkProgress| shared.transferred(id, progress)
+        move |link_id: [u8; 32], progress: LinkProgress| {
+            shared.transferred_with_id(id, link_id, progress)
+        }
     };
     let host = Host {
         replica: &runtime.replica,

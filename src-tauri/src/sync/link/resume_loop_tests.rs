@@ -41,8 +41,9 @@ impl Resumer for Script {
         Ok(self.refusals)
     }
 
-    fn reset_refusals(&mut self) {
+    fn reset_refusals(&mut self) -> Result<(), LinkFailure> {
         self.refusals = 0;
+        Ok(())
     }
 
     fn paused(&mut self, state: Pause) {

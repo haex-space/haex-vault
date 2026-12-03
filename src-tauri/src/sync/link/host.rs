@@ -81,7 +81,7 @@ pub async fn run<W, R, F>(
     host: &Host<'_>,
     on_new_device: impl FnOnce(NewDevice),
     decision: F,
-    mut on_progress: impl FnMut(LinkProgress),
+    mut on_progress: impl FnMut([u8; 32], LinkProgress),
     timings: &mut LinkTimings,
 ) -> Result<Outcome, LinkError>
 where
@@ -179,7 +179,7 @@ where
         FRAME_LIMIT,
     )
     .await?;
-    on_progress(progress);
+    on_progress(prepared.link_id, progress);
     // What a continuation after a break shows and sends on from (spec 106, data-model.md).
     {
         let (replica, link_id, total) =
@@ -206,9 +206,9 @@ where
         &mut outbox,
         &transfer,
         progress,
-        &mut |progress| {
+        &mut |link_id, progress| {
             store_plan_done(host.replica, &prepared.link_id, progress.done);
-            on_progress(progress);
+            on_progress(link_id, progress);
         },
         timings,
     )
@@ -232,9 +232,13 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     outbox: &mut Outbox,
     transfer: &LinkMessage,
     plan: LinkProgress,
-    on_progress: &mut impl FnMut(LinkProgress),
+    on_progress: &mut impl FnMut([u8; 32], LinkProgress),
     timings: &mut LinkTimings,
 ) -> Result<LinkMessage, LinkError> {
+    let link_id = match transfer {
+        LinkMessage::Transfer { link_id, .. } => *link_id,
+        _ => return Err(LinkError::Protocol("expected a transfer")),
+    };
     let started = Instant::now();
     let mut done = plan.done;
     loop {
@@ -246,7 +250,8 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
         let written = Instant::now();
         timings.first_page(written.duration_since(started));
-        let acknowledgement = applied::read_page(recv, send, plan, done, &mut *on_progress).await;
+        let acknowledgement =
+            applied::read_page(recv, send, plan, link_id, done, &mut *on_progress).await;
         // The main device's work on a page is building and writing it; the rest is waiting for the
         // new device to store it.
         timings.page(size, written.elapsed(), written.duration_since(built));
@@ -259,6 +264,7 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
             done,
             total: plan.total,
         },
+        link_id,
         on_progress,
     )
     .await

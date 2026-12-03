@@ -235,8 +235,14 @@ impl Resumer for Dialing<'_> {
             })
     }
 
-    fn reset_refusals(&mut self) {
-        let _ = self.replica.db().write(resume_record::reset_refusals);
+    fn reset_refusals(&mut self) -> Result<(), LinkFailure> {
+        self.replica
+            .db()
+            .write(resume_record::reset_refusals)
+            .map_err(|error| {
+                log::error!("sync: could not reset refused link attempts: {error}");
+                LinkFailure::CannotContinue
+            })
     }
 
     fn paused(&mut self, state: Pause) {

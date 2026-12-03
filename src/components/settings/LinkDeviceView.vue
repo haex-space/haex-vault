@@ -44,12 +44,15 @@ const code = ref<LinkCodeInfo | null>(null)
 const newDeviceName = ref('')
 const asMain = ref(false)
 const busy = ref(false)
+const cancellingPaused = ref(new Set<string>())
 /** How far the vault has gone over; `null` until the backend knows how much there is. */
 const progress = ref<LinkProgress | null>(null)
 /** The new device's endpoint id once it is connected, for the connection info. */
 const remoteId = ref<string | null>(null)
+const linkId = ref<string | null>(null)
 const now = ref(Date.now())
 let devicesChanged = false
+let transferEvents = 0
 /** Links a new device broke off and may continue (spec 106): read from the backend, which keeps
  * them over a restart. */
 const pausedLinks = ref<PausedLink[]>([])
@@ -103,7 +106,9 @@ onBeforeUnmount(() => {
 
 /** The backend's view of the link; `null` when no code is live any more. */
 function onStatus(status: LinkingStatus | null) {
+  const endingLinkId = linkId.value
   remoteId.value = status?.remoteId ?? null
+  linkId.value = status?.linkId ?? null
   if (status?.stage === 'awaiting_confirmation') {
     newDeviceName.value = status.newDeviceName ?? ''
     asMain.value = false
@@ -111,9 +116,16 @@ function onStatus(status: LinkingStatus | null) {
     return
   }
   if (status?.stage === 'transferring') {
+    transferEvents += 1
     // Our own answer already moved the view to `sending`. A paused link whose device came back
     // continues without any answer: its transfer shows from here on.
-    if (phase.value === 'idle' || phase.value === 'ended') {
+    if (
+      phase.value === 'idle' ||
+      phase.value === 'ended' ||
+      phase.value === 'done' ||
+      phase.value === 'failed' ||
+      phase.value === 'declined'
+    ) {
       devicesChanged = false
       newDeviceName.value = status.newDeviceName ?? ''
       phase.value = 'sending'
@@ -123,7 +135,7 @@ function onStatus(status: LinkingStatus | null) {
   }
   if (status?.stage === 'code_shown') return
   if (phase.value === 'sending') {
-    void endSending()
+    void endSending(endingLinkId)
   } else if (phase.value === 'code' || phase.value === 'confirm') {
     finish('ended')
   } else {
@@ -136,11 +148,15 @@ function onStatus(status: LinkingStatus | null) {
  * broke and the link waits to be continued, which is not a failure (the list of paused links shows
  * it).
  */
-async function endSending() {
+async function endSending(endingLinkId: string | null) {
   if (devicesChanged) return finish('done')
+  const eventsBeforeRead = transferEvents
   const paused = await readPaused()
-  const name = newDeviceName.value
-  if (paused.some((link) => (link.newDeviceName ?? '') === name)) {
+  if (transferEvents !== eventsBeforeRead) return
+  if (
+    endingLinkId !== null &&
+    paused.some((link) => link.linkId === endingLinkId)
+  ) {
     phase.value = 'idle'
     return
   }
@@ -154,20 +170,29 @@ function pausedTitle(link: PausedLink): string {
     link.newDeviceName ?? null,
     false,
   )
-  const percent = text.percent ?? 0
+  if (text.percent === null) {
+    return text.name === null
+      ? t('link.paused.titleUnnamedUnknown')
+      : t('link.paused.titleUnknown', { name: text.name })
+  }
   return text.name === null
-    ? t('link.paused.titleUnnamed', { percent })
-    : t('link.paused.title', { name: text.name, percent })
+    ? t('link.paused.titleUnnamed', { percent: text.percent })
+    : t('link.paused.title', { name: text.name, percent: text.percent })
 }
 
 /** Gives up a paused link; a new device that returns is then refused. */
 async function onCancelPaused(link: PausedLink) {
+  if (cancellingPaused.value.has(link.linkId)) return
+  cancellingPaused.value.add(link.linkId)
   try {
     await pausedCancelAsync(link.linkId)
+    await readPaused()
   } catch (e) {
     toast.error(errString(e))
+    await readPaused()
+  } finally {
+    cancellingPaused.value.delete(link.linkId)
   }
-  await readPaused()
 }
 
 /** The end of a link: its outcome is a toast, the view keeps only the button to start again. */
@@ -276,6 +301,7 @@ function onAgain() {
       >
         <UiButton
           variant="outline"
+          :disabled="cancellingPaused.has(link.linkId)"
           data-testid="link-paused-cancel"
           @click="onCancelPaused(link)"
         >
