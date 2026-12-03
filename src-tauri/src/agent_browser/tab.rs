@@ -155,6 +155,7 @@ impl Tab {
         let events = connection.subscribe(Some(&session));
         let refused = Arc::new(Mutex::new(None));
         let filter = hooks.filter.clone();
+        let on_target = Arc::clone(&hooks.on_target);
         let blocking = filter.is_some();
         let consent = hooks.consent;
         let guard_task = tokio::spawn(watch(
@@ -168,7 +169,7 @@ impl Tab {
                 texts: Some(hooks.texts.clone()),
                 paused: hooks.paused,
                 on_signal: hooks.on_signal,
-                on_target: hooks.on_target,
+                on_target: Arc::clone(&on_target),
                 filter,
                 initial_pages: Default::default(),
                 on_blocked: hooks.on_blocked,
@@ -181,7 +182,7 @@ impl Tab {
             fetch::hold_requests(connection, &session, blocking).await?;
             // The browser-wide filter watch may bypass targets held by a session. Claim only after
             // this tab has its own request interception in place.
-            (hooks.on_target)(&target);
+            on_target(&target);
             target::attach_frames(connection, &session).await?;
             if waiting {
                 runtime::run_if_waiting(connection, &session).await?;
