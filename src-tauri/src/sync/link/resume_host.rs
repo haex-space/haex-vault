@@ -117,14 +117,16 @@ impl<'a> RunGuard<'a> {
 
 impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
-        self.running
+        let mut running = self
+            .running
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.link_id);
+            .unwrap_or_else(PoisonError::into_inner);
+        running.remove(&self.link_id);
         self.running_cancel
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.link_id);
+        drop(running);
         self.done.notify_waiters();
     }
 }
@@ -169,11 +171,17 @@ impl ResumeHost {
 
     /// Blocks new continuations and stops any active one before its paused record is removed.
     pub async fn block_and_stop(&self, link_id: &[u8; 32]) -> CancelGuard<'_> {
-        self.cancelling
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(*link_id);
         let control = {
+            // Admission and cancellation share the running lock. A continuation cannot pass its
+            // cancellation check and enter `running_cancel` after this operation sees no control.
+            let _running = self
+                .running
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            self.cancelling
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(*link_id);
             self.running_cancel
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -250,6 +258,16 @@ impl ResumeHost {
             link_id,
         )
         .ok_or(LinkError::Refused)?;
+
+        // Cancellation may have removed the record after the first read and MAC check. Re-read
+        // it once this continuation owns the running slot, and authenticate against that record.
+        let record = self
+            .paused_record(&link_id, remote_endpoint, now_ms)
+            .await?
+            .ok_or(LinkError::Refused)?;
+        if !verify_resume_mac_new(&record.resume_secret, &hello, &mac_n) {
+            return Err(LinkError::Refused);
+        }
 
         let replica = Arc::clone(&self.replica);
         let mut outbox = tokio::task::spawn_blocking(move || serve_pull(&replica, &vector))

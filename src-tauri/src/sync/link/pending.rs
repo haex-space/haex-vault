@@ -136,10 +136,13 @@ pub fn set_plan_total(
     link_id: &[u8; 32],
     total: u64,
 ) -> haex_crdt::Result<()> {
-    tx.execute(
+    let updated = tx.execute(
         "UPDATE pending_links_no_sync SET plan_total = ?2 WHERE link_id = ?1",
         params![link_id.as_slice(), to_sql(total)],
     )?;
+    if updated == 0 {
+        return Err(haex_crdt::Error::consumer("pending link: missing record"));
+    }
     Ok(())
 }
 
