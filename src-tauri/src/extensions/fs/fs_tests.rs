@@ -197,6 +197,49 @@ fn opening_a_file_uses_only_its_name_in_haexs_scratch_folder() {
     assert_eq!(path.parent().unwrap().parent().unwrap(), s.scratch);
 }
 
+#[test]
+fn a_pass_file_goes_to_wallet_and_not_to_the_system_viewer() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let open = |name: &str, mime: Option<&str>| {
+        call(
+            &ctx,
+            "extension_filesystem_open_file",
+            &json!({ "data": [1, 2], "fileName": name, "mimeType": mime }),
+        )
+    };
+    assert_eq!(open("Ticket.PKPASS", None).unwrap()["success"], true);
+    assert_eq!(
+        open("../ticket", Some("application/vnd.apple.pkpass")).unwrap()["success"],
+        true
+    );
+    assert_eq!(
+        *lock(&s.dialogs.passes),
+        vec![
+            ("Ticket.PKPASS".to_owned(), vec![1, 2]),
+            ("ticket".to_owned(), vec![1, 2]),
+        ]
+    );
+    assert!(
+        lock(&s.dialogs.opened).is_empty(),
+        "no system viewer for a pass"
+    );
+}
+
+#[test]
+fn a_pass_file_wallet_refuses_is_reported_as_not_opened() {
+    let s = setup();
+    *lock(&s.dialogs.pass_refused) = true;
+    let ctx = s.frame("good-notes-like.xt");
+    let opened = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "a.pkpass" }),
+    )
+    .unwrap();
+    assert_eq!(opened["success"], false);
+}
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[test]
 fn a_watch_belongs_to_its_extension_and_reports_only_to_its_frames() {

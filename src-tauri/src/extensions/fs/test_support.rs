@@ -44,6 +44,8 @@ pub(crate) struct FakeDialogs {
     pub(crate) choice: Mutex<Option<PathBuf>>,
     pub(crate) document: Mutex<Option<String>>,
     pub(crate) opened: Mutex<Vec<PathBuf>>,
+    pub(crate) passes: Mutex<Vec<(String, Vec<u8>)>>,
+    pub(crate) pass_refused: Mutex<bool>,
 }
 
 impl FakeDialogs {
@@ -67,6 +69,13 @@ impl FileDialogs for FakeDialogs {
     }
     fn open(&self, path: &Path) -> Result<(), String> {
         lock(&self.opened).push(path.to_path_buf());
+        Ok(())
+    }
+    fn offer_pass(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        if *lock(&self.pass_refused) {
+            return Err("refused".to_owned());
+        }
+        lock(&self.passes).push((name.to_owned(), data.to_vec()));
         Ok(())
     }
 }

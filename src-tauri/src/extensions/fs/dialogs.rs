@@ -13,13 +13,14 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
 use super::{resolve, touches_denied, Access, FsEnvironment, Reach};
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::picked::{self, PickedFile};
+use crate::shared_files::{self, Incoming, SharedFiles};
 
 pub const MODULE: &str = module_path!();
 
@@ -41,6 +42,8 @@ pub trait FileDialogs: Send + Sync {
     fn pick_files(&self, request: DialogRequest) -> Option<Vec<PickedFile>>;
     /// Opens `path` with the system's default program.
     fn open(&self, path: &Path) -> Result<(), String>;
+    /// Offers a pass file to Wallet: the import dialog opens and the person confirms there.
+    fn offer_pass(&self, name: &str, data: &[u8]) -> Result<(), String>;
 }
 
 /// The dialogs of tauri-plugin-dialog and the viewer of tauri-plugin-opener.
@@ -123,6 +126,32 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
     #[cfg(mobile)]
     fn open(&self, _path: &Path) -> Result<(), String> {
         Err("no viewer on this platform".to_owned())
+    }
+
+    /// A copy in the folder of shared files, parked like one of the share target; the window takes
+    /// it, queues it for the import dialog and opens Wallet (`useSharedFile`).
+    fn offer_pass(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        let shared = self
+            .0
+            .try_state::<SharedFiles>()
+            .ok_or("no folder for shared files")?;
+        std::fs::create_dir_all(shared.directory()).map_err(|e| e.to_string())?;
+        let path = shared
+            .directory()
+            .join(format!("{}.pkpass", uuid::Uuid::new_v4()));
+        std::fs::write(&path, data).map_err(|e| e.to_string())?;
+        let incoming = Incoming {
+            path: path.to_string_lossy().into_owned(),
+            name: name.to_owned(),
+            mime: "application/vnd.apple.pkpass".to_owned(),
+        };
+        // `park` removes the copy when it refuses it (too large, list full).
+        shared
+            .park(incoming)
+            .ok_or("Wallet did not take the file")?;
+        self.0
+            .emit(shared_files::EVENT, ())
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -355,14 +384,42 @@ fn viewer_name(name: &str, mime: Option<&str>) -> String {
     }
 }
 
+/// Whether the file is a pass file (Apple Wallet): by its ending or by its type.
+fn is_pass(name: &str, mime: Option<&str>) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pkpass"))
+        || mime.is_some_and(|m| {
+            m.split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case("application/vnd.apple.pkpass")
+        })
+}
+
 /// `{data, fileName, mimeType?}`: the system's viewer opens a copy (FR-046), only of a document,
 /// picture or media file ([`VIEWABLE`]). The ending of `mimeType` is used when the name has no
-/// viewable ending.
+/// viewable ending. A pass file (`.pkpass`) does not go to a viewer: it is offered to Wallet, whose
+/// import dialog the person confirms; `success` tells whether Wallet took it.
 pub fn open_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let environment = ctx.host.fs.environment()?;
     let data = bytes(params, max_bytes(ctx)?)?;
     let name = text(params, "fileName").ok_or_else(|| invalid("fileName is missing"))?;
-    let name = viewer_name(&name, text(params, "mimeType").as_deref());
+    let mime = text(params, "mimeType");
+    if is_pass(&name, mime.as_deref()) {
+        let shown = Path::new(&name)
+            .file_name()
+            .ok_or_else(|| invalid("fileName must name a file"))?
+            .to_string_lossy()
+            .into_owned();
+        let offered = environment.dialogs.offer_pass(&shown, &data);
+        if let Err(error) = &offered {
+            log::warn!("extensions: Wallet did not take a pass file: {error}");
+        }
+        return Ok(json!({ "success": offered.is_ok() }));
+    }
+    let name = viewer_name(&name, mime.as_deref());
     if !viewable(&name) {
         return Err(invalid("this file type cannot be opened"));
     }
