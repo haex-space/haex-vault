@@ -168,6 +168,108 @@ pub async fn link_join_start(
     .await
 }
 
+/// A vault whose link is paused, as the start page lists it (spec 106, FR-015).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct PausedVaultInfo {
+    pub name: String,
+    /// Milliseconds since the epoch when its link can no longer be continued.
+    #[ts(type = "number")]
+    pub expires_at: u64,
+}
+
+/// The vaults whose link was paused when the app closed and may still be continued. Works with no
+/// vault open, like the other join commands.
+#[tauri::command]
+pub fn link_paused_vaults(app: AppHandle) -> Result<Vec<PausedVaultInfo>> {
+    let dir = crate::instances::paths::vault_paths(&app)?.vaults_dir();
+    Ok(
+        crate::instances::paused::list_paused(&dir, std::time::SystemTime::now())
+            .into_iter()
+            .map(|vault| PausedVaultInfo {
+                name: vault.name,
+                expires_at: vault.expires_at,
+            })
+            .collect(),
+    )
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct LinkResumeAfterRestartArgs {
+    pub vault_name: String,
+    #[ts(type = "string")]
+    pub passphrase: Passphrase,
+}
+
+/// Goes on with a link that was paused when the app closed: opens its vault again with the
+/// passphrase and dials the main device. A wrong passphrase is `WrongPassphrase` and leaves the
+/// vault and its marker as they were.
+#[tauri::command]
+pub async fn link_join_resume_after_restart(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    join: State<'_, LinkJoin>,
+    args: LinkResumeAfterRestartArgs,
+) -> Result<LinkJoinState> {
+    state.gate().ensure_can_open()?;
+    crate::sync::connection_commands::forward_changes(join.connections(), &app);
+    let emit_app = app.clone();
+    let emit = Arc::new(move |state: &LinkJoinState| {
+        events::emit(&emit_app, LINK_JOIN_STATE_CHANGED, state.clone());
+    });
+    join.resume_after_restart(
+        &app,
+        emit,
+        &args.vault_name,
+        args.passphrase,
+        JoinConfig::production(),
+    )
+    .await
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct LinkPausedVaultRemoveArgs {
+    pub vault_name: String,
+}
+
+/// Gives up a paused link whose vault waits on this device: the vault goes. Only a vault with the
+/// paused marker, and not while a join runs.
+#[tauri::command]
+pub async fn link_paused_vault_remove(
+    app: AppHandle,
+    join: State<'_, LinkJoin>,
+    args: LinkPausedVaultRemoveArgs,
+) -> Result<()> {
+    if join.status().is_some_and(|state| {
+        !matches!(
+            state,
+            LinkJoinState::Done { .. } | LinkJoinState::Failed { .. }
+        )
+    }) {
+        return Err(HaexError::InvalidInput {
+            reason: "a link is in progress".into(),
+        });
+    }
+    let db_path = crate::instances::paths::get_instance_path(&app, &args.vault_name)?;
+    if !crate::instances::paused::is_paused(&db_path) {
+        return Err(HaexError::NotFound {
+            name: args.vault_name,
+        });
+    }
+    if crate::instances::cleanup::take_back(&db_path) {
+        Ok(())
+    } else {
+        Err(HaexError::InvalidInput {
+            reason: "the vault could not be removed".into(),
+        })
+    }
+}
+
 /// Where the join stands.
 #[tauri::command]
 pub async fn link_join_status(join: State<'_, LinkJoin>) -> Result<LinkJoinState> {

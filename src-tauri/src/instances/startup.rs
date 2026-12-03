@@ -36,6 +36,14 @@ pub fn cleanup_orphans_on_startup(app: &AppHandle) -> Result<()> {
 /// that holds nothing at all (a creation that stopped before its marker) goes too. Returns the
 /// number of folders removed. A missing `vaults_dir` is not an error.
 pub fn cleanup_orphans_in_dir(vaults_dir: &Path) -> Result<usize> {
+    cleanup_orphans_at(vaults_dir, std::time::SystemTime::now())
+}
+
+/// [`cleanup_orphans_in_dir`] at the time `now`. A vault whose link is paused (spec 106) stays
+/// while it is younger than the retention time and goes, whole folder, once it is not; the
+/// `.pending` marker a crash may have left beside its `.paused` one is removed, so that it cannot
+/// take the vault back.
+pub fn cleanup_orphans_at(vaults_dir: &Path, now: std::time::SystemTime) -> Result<usize> {
     if !vaults_dir.exists() {
         return Ok(0);
     }
@@ -51,7 +59,15 @@ pub fn cleanup_orphans_in_dir(vaults_dir: &Path) -> Result<usize> {
             continue;
         }
         let database = folder.join(DATABASE_FILE);
-        if get_pending_marker_path(&database).exists() {
+        if super::paused::is_paused(&database) {
+            if super::paused::is_expired(&database, now) {
+                if super::cleanup::take_back(&database) {
+                    removed += 1;
+                }
+            } else {
+                let _ = fs::remove_file(get_pending_marker_path(&database));
+            }
+        } else if get_pending_marker_path(&database).exists() {
             // The vault's files first, with its sidecar files and temporary copies (spec 043),
             // then the folder. A deletion failure retains the marker so the file cannot be
             // published as a healthy instance.

@@ -46,7 +46,7 @@ pub async fn list_instances(app: AppHandle) -> Result<Vec<InstanceInfo>> {
             continue;
         }
         // Instance whose Genesis is still in progress: skip until cleanup.
-        if get_pending_marker_path(&database).exists() {
+        if get_pending_marker_path(&database).exists() || super::paused::is_paused(&database) {
             continue;
         }
         let metadata = fs::metadata(&database).map_err(HaexError::from)?;

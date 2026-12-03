@@ -69,6 +69,18 @@ pub(super) async fn continue_link(
     }
 }
 
+/// What the interface shows for a paused link whose record is `record`.
+pub(super) fn paused_state(record: &ResumeRecord, reconnecting: bool) -> LinkJoinState {
+    LinkJoinState::Paused {
+        progress: LinkProgress {
+            done: record.done.min(record.total),
+            total: record.total,
+        },
+        reconnecting,
+        remote_id: crate::sync::keys::hex(&record.host_endpoint),
+    }
+}
+
 /// The real tries: a dial of the main device and the exchange on it.
 struct Dialing<'a> {
     this: &'a LinkJoin,
@@ -108,15 +120,7 @@ impl Dialing<'_> {
     }
 
     fn state(&self, reconnecting: bool) -> LinkJoinState {
-        let record = self.stored();
-        LinkJoinState::Paused {
-            progress: LinkProgress {
-                done: record.done.min(record.total),
-                total: record.total,
-            },
-            reconnecting,
-            remote_id: self.remote_id.clone(),
-        }
+        paused_state(&self.stored(), reconnecting)
     }
 }
 

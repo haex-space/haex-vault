@@ -29,6 +29,14 @@ pub fn remove_vault_files(db_path: &Path) -> bool {
     let Some(file_name) = db_path.file_name().and_then(|name| name.to_str()) else {
         return false;
     };
+    // A paused vault (spec 106) goes the way a pending one does: its pending marker is made again
+    // before the paused one goes, so a crash half way still leaves the marker that tells the next
+    // startup to finish the job.
+    let paused = super::paused::get_paused_marker_path(db_path);
+    if paused.exists() {
+        let _ = fs::write(get_pending_marker_path(db_path), b"");
+        remove(&paused);
+    }
     let mut all = remove(db_path);
     for suffix in SIDECAR_SUFFIXES {
         all &= remove(&db_path.with_file_name(format!("{file_name}{suffix}")));

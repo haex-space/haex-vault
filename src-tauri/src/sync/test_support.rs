@@ -77,6 +77,11 @@ impl Device {
             .expect("a vault handle")
     }
 
+    /// The open vault database.
+    pub fn database(&self) -> Arc<Database> {
+        Arc::clone(&self.database)
+    }
+
     /// The directory holding this device's vault file.
     pub fn dir(&self) -> &Path {
         self._dir.path()
