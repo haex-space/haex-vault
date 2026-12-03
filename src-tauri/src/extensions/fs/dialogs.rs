@@ -9,6 +9,8 @@
 //! system named; for an address it reads and writes exactly that document through the file plugin
 //! and never learns a path.
 
+use std::collections::HashSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -277,6 +279,118 @@ pub fn save_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
         .fs
         .grant(&ctx.session.frame, path.clone(), Access::Write, Reach::Path);
     Ok(json!({ "path": path.to_string_lossy(), "success": true }))
+}
+
+/// The most files one `save_files` call writes.
+const MAX_SAVE_FILES: usize = 200;
+
+/// `name` reduced to a plain file name that every system accepts: no folders, no `:` (an alternate
+/// data stream on Windows), no control characters, no trailing dot or space. `None` when nothing
+/// is left.
+fn safe_name(name: &str) -> Option<String> {
+    let plain = Path::new(name).file_name()?.to_string_lossy().into_owned();
+    let cleaned: String = plain
+        .chars()
+        .map(|c| if c == ':' || c.is_control() { '_' } else { c })
+        .collect();
+    let cleaned = cleaned.trim_end_matches(['.', ' ']);
+    (!cleaned.is_empty()).then(|| cleaned.to_owned())
+}
+
+/// `name`, or `name (2)`, `name (3)`, ... before the last ending, the first one `taken` does not
+/// know.
+fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(name) {
+        return name.to_owned();
+    }
+    let path = Path::new(name);
+    let stem = path
+        .file_stem()
+        .map_or(name.to_owned(), |s| s.to_string_lossy().into_owned());
+    let ending = path.extension().map(|e| e.to_string_lossy().into_owned());
+    (2..)
+        .map(|n| match &ending {
+            Some(ending) => format!("{stem} ({n}).{ending}"),
+            None => format!("{stem} ({n})"),
+        })
+        .find(|candidate| !taken(candidate))
+        .unwrap_or_else(|| name.to_owned())
+}
+
+/// Writes `data` into a new file; an existing one is never touched, even when it appeared a moment
+/// ago.
+fn write_new(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?
+        .write_all(data)
+}
+
+/// `{files: [{fileName, data (base64)}], title?}` -> `{folder, saved: [{fileName, path}], failed:
+/// [{fileName, error}]}`, or `null` when the user cancels. The user chooses one folder; each file
+/// goes straight into it under its own name (numbered when the name is taken, whatever the case,
+/// so it holds on case-insensitive systems too). The frame gets no access to the folder: the
+/// files are written here, in the same call.
+pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
+    BridgeError::unless(crate::platform::capabilities().folder_pick)?;
+    let environment = ctx.host.fs.environment()?;
+    let files = params
+        .get("files")
+        .and_then(Value::as_array)
+        .filter(|files| !files.is_empty() && files.len() <= MAX_SAVE_FILES)
+        .ok_or_else(|| invalid("files must hold between 1 and 200 entries"))?;
+    let max = max_bytes(ctx)?;
+    // Everything is read before the dialog opens, so an invalid entry writes nothing.
+    let mut decoded = Vec::with_capacity(files.len());
+    for file in files {
+        let name = file
+            .get("fileName")
+            .and_then(Value::as_str)
+            .and_then(safe_name)
+            .ok_or_else(|| invalid("fileName must name a file"))?;
+        let data = file
+            .get("data")
+            .and_then(Value::as_str)
+            .and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).ok())
+            .ok_or_else(|| invalid("data must be base64"))?;
+        if data.len() > max {
+            return Err(BridgeError::new(
+                ExtensionErrorCode::LimitExceeded,
+                "data too large",
+            ));
+        }
+        decoded.push((name, data));
+    }
+    let request = DialogRequest {
+        title: text(params, "title"),
+        ..DialogRequest::default()
+    };
+    let Some(chosen) = environment.dialogs.pick_folder(request) else {
+        return Ok(Value::Null);
+    };
+    let folder = resolve(&chosen.to_string_lossy())?;
+    if touches_denied(&environment, &folder, Reach::Tree) {
+        return Err(super::protected());
+    }
+    // Lowercase, so a name differing only in case counts as taken (macOS and Windows).
+    let mut used: HashSet<String> = std::fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().to_lowercase())
+        .collect();
+    let (mut saved, mut failed) = (Vec::new(), Vec::new());
+    for (name, data) in decoded {
+        let final_name = free_name(&name, |candidate| used.contains(&candidate.to_lowercase()));
+        used.insert(final_name.to_lowercase());
+        let path = folder.join(&final_name);
+        match write_new(&path, &data) {
+            Ok(()) => saved.push(json!({ "fileName": final_name, "path": path.to_string_lossy() })),
+            Err(error) => failed.push(json!({ "fileName": name, "error": error.to_string() })),
+        }
+    }
+    Ok(json!({ "folder": folder.to_string_lossy(), "saved": saved, "failed": failed }))
 }
 
 /// A fresh folder in haex-vault's scratch place and `name` reduced to a plain file name in it.

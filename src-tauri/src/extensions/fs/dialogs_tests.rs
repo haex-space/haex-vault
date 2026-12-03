@@ -159,3 +159,29 @@ fn a_pass_is_known_by_its_ending_or_its_type() {
     assert!(!is_pass("a.pdf", Some("application/pdf")));
     assert!(!is_pass("ticket", None));
 }
+
+#[test]
+fn a_free_name_keeps_the_name_and_numbers_a_taken_one() {
+    let taken = |taken: &'static [&'static str]| move |name: &str| taken.contains(&name);
+    assert_eq!(free_name("a.txt", taken(&[])), "a.txt");
+    assert_eq!(free_name("a.txt", taken(&["a.txt"])), "a (2).txt");
+    assert_eq!(
+        free_name("a.txt", taken(&["a.txt", "a (2).txt"])),
+        "a (3).txt"
+    );
+    assert_eq!(free_name("archive", taken(&["archive"])), "archive (2)");
+    assert_eq!(free_name("x.tar.gz", taken(&["x.tar.gz"])), "x.tar (2).gz");
+}
+
+#[test]
+fn a_saved_name_is_a_plain_file_name() {
+    assert_eq!(safe_name("../../x.txt").as_deref(), Some("x.txt"));
+    assert_eq!(
+        safe_name("Rechnung 12:30.pdf").as_deref(),
+        Some("Rechnung 12_30.pdf")
+    );
+    assert_eq!(safe_name("a\u{0007}b.txt").as_deref(), Some("a_b.txt"));
+    assert_eq!(safe_name("name. ").as_deref(), Some("name"));
+    assert_eq!(safe_name(".."), None);
+    assert_eq!(safe_name(""), None);
+}
