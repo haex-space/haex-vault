@@ -45,7 +45,7 @@ keeps its defaults (Fuchsia, gold) for them.
 **Rationale**: sending the neutral grey under the name `secondary` would turn every brand-secondary element of every
 extension grey, the silent meaning change spec 107's design warns about. Dropping it is the only safe reading. `muted`
 already carries the neutral value (it equals the old `secondary` in the defaults), so the neutral surface is not lost.
-The four translated names are removed in step 3 when holzi renames them at the source.
+The four translated names are removed in step 3 when haex-vault renames them at the source.
 
 **Alternatives considered**: send the old names as they are (the layer would not know them; `hover` would never
 arrive); send neutral `secondary` under `muted` as well (a second, possibly different value for `muted`).
@@ -72,8 +72,8 @@ never theme from one and map from the other (spec edge case).
 
 ## R5: Where does the host's list of names live, and what does Rust check?
 
-**Decision**: The list lives once in holzi's frontend (`HOST_TOKEN_NAMES` in `hostTokens.ts`), pinned by a test against
-the 27 names of the spec 107 contract. In step 3, when holzi consumes the layer, a test compares it with the layer's
+**Decision**: The list lives once in haex-vault's frontend (`HOST_TOKEN_NAMES` in `hostTokens.ts`), pinned by a test against
+the 27 names of the spec 107 contract. In step 3, when haex-vault consumes the layer, a test compares it with the layer's
 `HOST_TOKEN_NAMES`. Rust knows the **shape**, not the list: at most 64 entries, a key matching
 `^--[a-z0-9][a-z0-9-]{0,47}$`, a value of 1 to 120 characters from `[A-Za-z0-9 .,%/()#+-]`; an entry that fails is
 dropped. That bounds the size (SC-006) and keeps a stray value from reaching a frame, without a second list to
@@ -109,5 +109,5 @@ path of the SDK is not part of this spec and is not tested here.
 
 **Decision**: Before a vault's appearance applies, and after `clear()`, `tokens` is `null`, so the map is empty; an
 empty map reaches a frame as `tokens: {}`, which the plugin answers by removing what it set (spec 107 contract
-`token-map.md`), so the layer's defaults show (they equal holzi's defaults). With no open vault `set_context` stores
+`token-map.md`), so the layer's defaults show (they equal haex-vault's defaults). With no open vault `set_context` stores
 the value first and finds no frame to tell (existing order in `extension_host_context_set`), which is FR-008.

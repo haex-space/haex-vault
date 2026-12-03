@@ -3,7 +3,7 @@
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md),
 [contracts/context.md](contracts/context.md), [quickstart.md](quickstart.md)
 
-**Where**: stage A is in this repository (holzi), stage B in `haex-space/vault-sdk`, stage C by hand. Paths are
+**Where**: stage A is in this repository (haex-vault), stage B in `haex-space/vault-sdk`, stage C by hand. Paths are
 relative to the repository named by the stage.
 
 **Tests**: required (the constitution asks for tests with a behavior change). Written first and seen to fail; Rust tests
@@ -34,7 +34,7 @@ A and B are independent. C needs both and step 1 (haextension#194 to #197).
 
 ## Phase 1: Setup (stage A)
 
-- [ ] T001 In the holzi checkout fetch and create a worktree for stage A:
+- [ ] T001 In the haex-vault checkout fetch and create a worktree for stage A:
       `git worktree add .worktrees/108-host-context-tokens -b feat/108-host-context-tokens --no-track origin/main`
       (first check that `git log origin/main..HEAD` is empty in the checkout you start from). Work in it from now on.
 - [ ] T002 Record the gates in the pull request description: `pnpm check:extensions`, `pnpm check:appearance`, all other
@@ -134,7 +134,7 @@ starts later gets them in its first context.
       `prettier --check .` from the worktree's directory, then the Rust tests and clippy again.
 - [ ] T018 Hand check in `tauri dev` (quickstart 1 and 3): log an open extension's `context`; change the accent, drag a
       control for 5 seconds, switch the scheme, reset. Write down what you saw; do not claim more than you ran.
-- [ ] T019 Open pull request A in holzi citing this spec, with the gates of T002 and the hand check; state that the
+- [ ] T019 Open pull request A in haex-vault citing this spec, with the gates of T002 and the hand check; state that the
       end to end check (SC-001) waits for stage C.
 
 **Checkpoint**: US1 to US3 and US5 work on the host side; the plugin of the layer receives the map once an extension
@@ -184,9 +184,9 @@ runs it.
 ## Phase 7: Polish and documents
 
 - [ ] T029 After A and B merged, put the merge commits into this spec (the Constitution IV row of `plan.md`:
-      `haex-space/vault-sdk@<sha>` and the holzi commit) and tick the tasks.
+      `haex-space/vault-sdk@<sha>` and the haex-vault commit) and tick the tasks.
 - [ ] T030 Open the pull request for this spec's documents (this directory) from branch `docs/108-host-tokens`: before
-      pushing, `git fetch` and check `git log origin/main..HEAD`; use the `gh` account that holzi's remote needs and fall
+      pushing, `git fetch` and check `git log origin/main..HEAD`; use the `gh` account that haex-vault's remote needs and fall
       back to `gh api` if `gh pr create` fails on GraphQL.
 
 ---

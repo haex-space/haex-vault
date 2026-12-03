@@ -12,10 +12,10 @@ The appearance code already derives the final colours once, for the scheme on sc
 (`useAppearance().tokens`, set by `apply()` which also runs on a change of the scheme, the system's included). This
 spec puts that map into the context that frames receive:
 
-1. **holzi, frontend**: a pure function turns the derived tokens into the map the layer expects (translates the old
+1. **haex-vault, frontend**: a pure function turns the derived tokens into the map the layer expects (translates the old
    neutral names, drops the two that would change meaning, keeps only names of the host list), and `useExtensionHost`
    sends it together with scheme and language in one call, throttled so a slider drag does not flood.
-2. **holzi, Rust**: `HostContext` holds the map, `extension_host_context_set` takes it, `context_of` puts it into the
+2. **haex-vault, Rust**: `HostContext` holds the map, `extension_host_context_set` takes it, `context_of` puts it into the
    answer of `extension_context_get` and into every `haextension:context:changed`; the stored value is bounded and
    compared, so an unchanged context emits nothing.
 3. **`haex-space/vault-sdk`**: `ApplicationContext.tokens` as an optional flat string map. Data only. This part is its
@@ -28,7 +28,7 @@ No extension and no layer code changes here. The tests in this repository run th
 ## Technical Context
 
 **Language/Version**: TypeScript (Nuxt 4 / Vue 3, Node 22.19+ type stripping for the `scripts/check-*.ts` runs) and Rust
-(Tauri 2) in holzi; TypeScript in the SDK.
+(Tauri 2) in haex-vault; TypeScript in the SDK.
 
 **Primary Dependencies**: none new. Rust: `serde_json`, `std::collections::BTreeMap`. TypeScript: Vue's `watch`.
 
@@ -95,7 +95,7 @@ specs/108-extension-host-tokens/
 ### Source Code
 
 ```text
-holzi (this repository)
+haex-vault (this repository)
 ├── src/lib/extensions/hostTokens.ts            # HOST_TOKEN_NAMES, hostTokensOf(): translate, filter (pure)
 ├── src/lib/extensions/throttleLatest.ts        # leading + trailing throttle that never drops the last value (pure)
 ├── src/composables/useExtensionHost.ts         # watches scheme, locale, tokens; one call per change
@@ -138,7 +138,7 @@ Rust-only change would break the window's call until the frontend sends it. B is
   an old name (research R2).
 - **Flooding while a control is dragged**: throttled in the frontend (R3); Rust drops an unchanged context.
 - **The two name lists drifting** (host copy, layer's list): pinned by a test now, compared with the layer's own list in
-  step 3 when holzi consumes it (R5). Until then a change of the layer's list needs a change here; the layer's
+  step 3 when haex-vault consumes it (R5). Until then a change of the layer's list needs a change here; the layer's
   `DESIGN.md` and spec 107 contract name this spec.
 - **A frame opened between a change and its event** gets old or new, never a mix, because scheme, language and map
   are one call and one stored value (R4).
