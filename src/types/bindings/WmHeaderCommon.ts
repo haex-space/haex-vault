@@ -3,36 +3,36 @@
 /**
  * The fields every control has.
  */
-export type WmHeaderCommon = {
+export type WmHeaderCommon = { 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.

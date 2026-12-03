@@ -1,4 +1,4 @@
-import { onScopeDispose, watch } from 'vue'
+import { computed, onScopeDispose, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -6,9 +6,12 @@ import { toast } from 'vue-sonner'
 import type { DevModeState } from '@bindings/DevModeState'
 import type { ExtensionPeerInvitation } from '@bindings/ExtensionPeerInvitation'
 import type { ExtensionPeerInvitationGone } from '@bindings/ExtensionPeerInvitationGone'
+import { useAppearance } from '~/composables/useAppearance'
 import { useColorScheme } from '~/composables/useColorScheme'
 import { readyFrames } from '~/lib/extensions/agentFrames'
 import { extensionAppId } from '~/lib/extensions/apps'
+import { hostTokensOf } from '~/lib/extensions/hostTokens'
+import { throttleLatest } from '~/lib/extensions/throttleLatest'
 import { useExtensionPeerInvitationsStore } from '~/stores/extensionPeerInvitations'
 import { useExtensionModelReplacementStore } from '~/stores/extensionModelReplacement'
 import { useExtensionPermissionsStore } from '~/stores/extensionPermissions'
@@ -17,9 +20,13 @@ import { useWindowManagerStore } from '~/stores/windowManager'
 
 /**
  * The extension host on the workspace page (spec 017): the extension list for the app list of the
- * window manager, and the color scheme and language haex-vault applies, which extensions read through
- * `extension_context_get` (contracts/tauri-commands.md `extension_host_context_set`).
+ * window manager, and the color scheme, language and colour token values haex-vault applies, which
+ * extensions read through `extension_context_get` (contracts/tauri-commands.md
+ * `extension_host_context_set`, spec 108).
  */
+/** How often at most the context goes to the frames while a colour control is dragged (spec 108, SC-004). */
+const CONTEXT_THROTTLE_MS = 100
+
 /** Set before the one reload for developer mode, so a document that still lacks the development
  * origins (in `tauri dev` haex-vault's hook does not run) does not reload again and again. */
 const DEV_RELOAD_KEY = 'haex.extensions.devReload'
@@ -75,18 +82,27 @@ export function useExtensionHost() {
   const replacements = useExtensionModelReplacementStore()
   const invitations = useExtensionPeerInvitationsStore()
   const { scheme } = useColorScheme()
+  const { tokens: appearanceTokens } = useAppearance()
   const { locale, t } = useI18n()
 
-  watch(
-    [scheme, locale],
-    ([theme, language]) => {
+  // The colours are the values the appearance code derived for the scheme on screen (spec 108): no
+  // second derivation. Scheme, language and map go in one call, so a frame never sees a mix.
+  const hostTokens = computed(() => hostTokensOf(appearanceTokens.value))
+  const reportContext = throttleLatest(
+    (theme: string, language: string, tokens: Record<string, string>) => {
       void invoke('extension_host_context_set', {
         theme,
         locale: language,
+        tokens,
       }).catch((error: unknown) => {
         console.error('[extensions] reporting the context failed', error)
       })
     },
+    CONTEXT_THROTTLE_MS,
+  )
+  watch(
+    [scheme, locale, hostTokens],
+    ([theme, language, tokens]) => reportContext(theme, language, tokens),
     { immediate: true },
   )
 

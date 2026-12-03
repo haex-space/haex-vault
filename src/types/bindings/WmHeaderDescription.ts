@@ -3,859 +3,859 @@
 /**
  * The description of a window's header: three areas of controls. A missing area is empty.
  */
-export type WmHeaderDescription = { start?: Array<{ "type": "button", text?: string,
+export type WmHeaderDescription = { start?: Array<{ "type": "button", text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string,
+group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "search", value: string, placeholder?: string,
+group?: string, }, } | { "type": "search", value: string, placeholder?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean,
+group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean, 
 /**
  * A check mark at the end of the row: the entry is a switched-on setting, not an action.
  */
-checked?: boolean, } | { "type": "separator" }>, text?: string,
+checked?: boolean, } | { "type": "separator" }>, text?: string, 
 /**
  * The menu's filter, sort or view is not at its default: the header draws a dot.
  */
-active?: boolean,
+active?: boolean, 
 /**
  * System apps only: the header pulses the control to point at the next step.
  */
-pulse?: boolean,
+pulse?: boolean, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string,
+group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string,
+group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "title", text: string,
+group?: string, }, } | { "type": "title", text: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "separator",
+group?: string, }, } | { "type": "separator", 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, }>, center?: Array<{ "type": "button", text?: string,
+group?: string, }, }>, center?: Array<{ "type": "button", text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string,
+group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "search", value: string, placeholder?: string,
+group?: string, }, } | { "type": "search", value: string, placeholder?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean,
+group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean, 
 /**
  * A check mark at the end of the row: the entry is a switched-on setting, not an action.
  */
-checked?: boolean, } | { "type": "separator" }>, text?: string,
+checked?: boolean, } | { "type": "separator" }>, text?: string, 
 /**
  * The menu's filter, sort or view is not at its default: the header draws a dot.
  */
-active?: boolean,
+active?: boolean, 
 /**
  * System apps only: the header pulses the control to point at the next step.
  */
-pulse?: boolean,
+pulse?: boolean, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string,
+group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string,
+group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "title", text: string,
+group?: string, }, } | { "type": "title", text: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "separator",
+group?: string, }, } | { "type": "separator", 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, }>, end?: Array<{ "type": "button", text?: string,
+group?: string, }, }>, end?: Array<{ "type": "button", text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string,
+group?: string, }, } | { "type": "toggle", pressed: boolean, text?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "search", value: string, placeholder?: string,
+group?: string, }, } | { "type": "search", value: string, placeholder?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean,
+group?: string, }, } | { "type": "menu", items: Array<{ "type": "item", id: string, label: string, icon?: string, disabled?: boolean, 
 /**
  * A check mark at the end of the row: the entry is a switched-on setting, not an action.
  */
-checked?: boolean, } | { "type": "separator" }>, text?: string,
+checked?: boolean, } | { "type": "separator" }>, text?: string, 
 /**
  * The menu's filter, sort or view is not at its default: the header draws a dot.
  */
-active?: boolean,
+active?: boolean, 
 /**
  * System apps only: the header pulses the control to point at the next step.
  */
-pulse?: boolean,
+pulse?: boolean, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string,
+group?: string, }, } | { "type": "choice", options: Array<{ id: string, label: string, icon?: string, }>, selected: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string,
+group?: string, }, } | { "type": "breadcrumb", segments: Array<{ id: string, label: string, }>, editable?: boolean, editValue?: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "title", text: string,
+group?: string, }, } | { "type": "title", text: string, 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, } | { "type": "separator",
+group?: string, }, } | { "type": "separator", 
 /**
  * Unique in the description; comes back in the events.
  */
-id: string,
+id: string, 
 /**
  * The accessible name; required for every type except `title` and `separator`.
  */
-label?: string,
+label?: string, 
 /**
  * A system app: an Iconify name (`lucide:…`). An extension: a path in its own bundle.
  */
-icon?: string,
+icon?: string, 
 /**
  * System apps only: the test id of the drawn control (default `wm-header-<id>`).
  */
-testId?: string,
+testId?: string, 
 /**
  * Draw the picture in the primary colour from its alpha channel (extension pictures).
  */
-monochrome?: boolean,
+monochrome?: boolean, 
 /**
  * Default is the label.
  */
-tooltip?: string, disabled?: boolean, collapse?: {
+tooltip?: string, disabled?: boolean, collapse?: { 
 /**
  * 0 to 1000; the lowest collapses first. Without it the control collapses after every
  * control that has one, by its place (data-model.md).
  */
-order?: number, form?: "overflow" | "icon" | "shrink" | "keep",
+order?: number, form?: "overflow" | "icon" | "shrink" | "keep", 
 /**
  * Controls of one area with the same group name move into the overflow menu together: when
  * one of them gives way, all do (back and forward, say). At most 64 characters.
  */
-group?: string, }, }>,
+group?: string, }, }>, 
 /**
  * Added by Rust, never by the app: the pictures not yet sent for this frame, path to
  * `data:` URL; the frontend merges them into the tab's icon table (research R9).
