@@ -19,6 +19,10 @@ const emit = defineEmits<{
   resumed: [state: LinkJoinState]
   /** A vault was removed, so the list is read again. */
   changed: []
+  /** A paused link is starting; its status events may arrive before `resumed`. */
+  resumeStarted: []
+  /** The resume command failed before handing control to the link sheet. */
+  resumeFailed: []
 }>()
 
 const { t } = useI18n()
@@ -51,6 +55,7 @@ watch(passphrase, () => (fieldError.value = undefined))
 async function onContinue(name: string) {
   if (passphrase.value.length === 0 || busy.value) return
   busy.value = true
+  emit('resumeStarted')
   try {
     const state = await resumeAfterRestartAsync(name, passphrase.value)
     // Kept only until the vault is open.
@@ -58,6 +63,7 @@ async function onContinue(name: string) {
     asking.value = null
     emit('resumed', state)
   } catch (e) {
+    emit('resumeFailed')
     if (errorKind(e) === 'WrongPassphrase')
       fieldError.value = t('errors.wrongPassphrase')
     else toast.error(errString(e), { id: 'link-paused-continue' })

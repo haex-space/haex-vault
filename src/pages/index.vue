@@ -30,6 +30,7 @@ const { pickOneAsync, nameOfAsync } = usePickedFile()
 const pausedVaults = ref<PausedVaultInfo[]>([])
 /** The paused link the person went on with: the link sheet follows it. */
 const resumedLink = ref<LinkJoinState | null>(null)
+const resumingLink = ref(false)
 const importFile = ref<PickedFile | null>(null)
 const importFileName = ref('')
 
@@ -56,6 +57,7 @@ async function readPausedAsync() {
 
 /** A paused link goes on: the link sheet opens and follows it. */
 function onResumed(state: LinkJoinState) {
+  resumingLink.value = false
   resumedLink.value = state
   linkSheetOpen.value = true
 }
@@ -224,6 +226,8 @@ async function onUnlocked(name: string) {
 
       <OnboardingPausedLinks
         :vaults="pausedVaults"
+        @resume-started="resumingLink = true"
+        @resume-failed="resumingLink = false"
         @resumed="onResumed"
         @changed="readPausedAsync"
       />
@@ -242,6 +246,7 @@ async function onUnlocked(name: string) {
     <OnboardingLinkSheet
       v-model:open="linkSheetOpen"
       :resumed="resumedLink"
+      :resuming="resumingLink"
       @linked="onLinked"
     />
 

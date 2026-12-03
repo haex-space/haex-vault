@@ -138,6 +138,8 @@
       "list": "Pausierte Verknüpfungen",
       "title": "Pausiert: {name}, {percent} %",
       "titleUnnamed": "Pausiert bei {percent} %",
+      "titleUnknown": "Pausiert: {name}",
+      "titleUnnamedUnknown": "Pausiert",
       "waiting": "Warte auf das andere Gerät. Die Übertragung geht von selbst weiter.",
       "reconnecting": "Verbinde erneut …",
       "until": "Kann weitergehen bis {time}",
