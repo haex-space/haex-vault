@@ -131,6 +131,9 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
     /// A copy in the folder of shared files, parked like one of the share target; the window takes
     /// it, queues it for the import dialog and opens Wallet (`useSharedFile`).
     fn offer_pass(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        if data.len() as u64 > shared_files::MAX_BYTES {
+            return Err("file too large for Wallet".to_owned());
+        }
         let shared = self
             .0
             .try_state::<SharedFiles>()
@@ -139,7 +142,10 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
         let path = shared
             .directory()
             .join(format!("{}.pkpass", uuid::Uuid::new_v4()));
-        std::fs::write(&path, data).map_err(|e| e.to_string())?;
+        std::fs::write(&path, data).map_err(|e| {
+            let _ = std::fs::remove_file(&path);
+            e.to_string()
+        })?;
         let incoming = Incoming {
             path: path.to_string_lossy().into_owned(),
             name: name.to_owned(),
@@ -149,9 +155,11 @@ impl<R: Runtime> FileDialogs for TauriDialogs<R> {
         shared
             .park(incoming)
             .ok_or("Wallet did not take the file")?;
-        self.0
-            .emit(shared_files::EVENT, ())
-            .map_err(|e| e.to_string())
+        // The file is queued already and the window takes it on its next `shared_files_take`.
+        if let Err(error) = self.0.emit(shared_files::EVENT, ()) {
+            log::warn!("extensions: the shared-files event of a pass was not sent: {error}");
+        }
+        Ok(())
     }
 }
 
