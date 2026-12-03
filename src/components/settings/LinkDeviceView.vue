@@ -49,6 +49,7 @@ const cancellingPaused = ref(new Set<string>())
 const progress = ref<LinkProgress | null>(null)
 /** The new device's endpoint id once it is connected, for the connection info. */
 const remoteId = ref<string | null>(null)
+const linkId = ref<string | null>(null)
 const now = ref(Date.now())
 let devicesChanged = false
 let transferEvents = 0
@@ -105,8 +106,9 @@ onBeforeUnmount(() => {
 
 /** The backend's view of the link; `null` when no code is live any more. */
 function onStatus(status: LinkingStatus | null) {
-  const endingName = newDeviceName.value
+  const endingLinkId = linkId.value
   remoteId.value = status?.remoteId ?? null
+  linkId.value = status?.linkId ?? null
   if (status?.stage === 'awaiting_confirmation') {
     newDeviceName.value = status.newDeviceName ?? ''
     asMain.value = false
@@ -133,7 +135,7 @@ function onStatus(status: LinkingStatus | null) {
   }
   if (status?.stage === 'code_shown') return
   if (phase.value === 'sending') {
-    void endSending(endingName)
+    void endSending(endingLinkId)
   } else if (phase.value === 'code' || phase.value === 'confirm') {
     finish('ended')
   } else {
@@ -146,12 +148,15 @@ function onStatus(status: LinkingStatus | null) {
  * broke and the link waits to be continued, which is not a failure (the list of paused links shows
  * it).
  */
-async function endSending(endingName: string) {
+async function endSending(endingLinkId: string | null) {
   if (devicesChanged) return finish('done')
   const eventsBeforeRead = transferEvents
   const paused = await readPaused()
   if (paused === null || transferEvents !== eventsBeforeRead) return
-  if (paused.some((link) => (link.newDeviceName ?? '') === endingName)) {
+  if (
+    endingLinkId !== null &&
+    paused.some((link) => link.linkId === endingLinkId)
+  ) {
     phase.value = 'idle'
     return
   }
