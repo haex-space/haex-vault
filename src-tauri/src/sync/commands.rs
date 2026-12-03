@@ -176,6 +176,14 @@ pub async fn link_join_status(join: State<'_, LinkJoin>) -> Result<LinkJoinState
     })
 }
 
+/// Tries to continue a paused join now, instead of waiting for the next retry; does nothing in any
+/// other state.
+#[tauri::command]
+pub async fn link_join_resume_now(join: State<'_, LinkJoin>) -> Result<()> {
+    join.resume_now();
+    Ok(())
+}
+
 /// Cancels the join; its vault is removed.
 #[tauri::command]
 pub async fn link_join_cancel(join: State<'_, LinkJoin>) -> Result<()> {
@@ -274,6 +282,9 @@ pub struct SyncStatus {
     /// file that was signed under other texts (spec 054, FR-016). Syncing is not possible until a
     /// device list is made again; the data stays readable.
     pub device_list_unverifiable: bool,
+    /// Links a new device broke off and may continue (spec 106): they stay for the retention
+    /// time, also over a restart of this device.
+    pub paused_links: Vec<crate::sync::link::paused::PausedLink>,
 }
 
 /// The public key of the vault identity (FR-046).
@@ -415,13 +426,80 @@ pub async fn sync_status(
             ))
         })
         .await?;
+    let runtime = registry.get();
+    let paused_links = match &runtime {
+        Some(runtime) => paused_links(runtime).await?,
+        None => Vec::new(),
+    };
     Ok(SyncStatus {
         this_device: this,
         open_admissions,
-        linking: registry.get().and_then(|runtime| runtime.link.status()),
+        linking: runtime.and_then(|runtime| runtime.link.status()),
         copy_enrolled_as_main,
         device_list_unverifiable,
+        paused_links,
     })
+}
+
+/// The links of `runtime`'s vault that are paused now.
+async fn paused_links(
+    runtime: &Arc<crate::sync::registry::SyncRuntime>,
+) -> Result<Vec<crate::sync::link::paused::PausedLink>> {
+    let runtime = Arc::clone(runtime);
+    tokio::task::spawn_blocking(move || {
+        crate::sync::link::paused::list(
+            &runtime.replica,
+            runtime.vault,
+            crate::sync::link::host_task::now_ms(),
+            runtime.link.live_remote().as_deref(),
+            &runtime.resume,
+        )
+    })
+    .await
+    .map_err(|e| HaexError::CrdtInit {
+        reason: format!("link task: {e}"),
+    })?
+    .map_err(HaexError::from)
+}
+
+/// The links a new device broke off and that can still be continued.
+#[tauri::command]
+pub async fn link_paused_list(
+    registry: State<'_, Arc<SyncRegistry>>,
+) -> Result<Vec<crate::sync::link::paused::PausedLink>> {
+    paused_links(&runtime(&registry)?).await
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct LinkPausedCancelArgs {
+    /// The link id as hex.
+    pub link_id: String,
+}
+
+/// Gives up a paused link: its record goes and a new device that returns is refused.
+#[tauri::command]
+pub async fn link_paused_cancel(
+    registry: State<'_, Arc<SyncRegistry>>,
+    args: LinkPausedCancelArgs,
+) -> Result<()> {
+    let link_id = parse_device(&args.link_id)?;
+    let runtime = runtime(&registry)?;
+    let known = tokio::task::spawn_blocking(move || {
+        crate::sync::link::paused::cancel(&runtime.replica, &link_id)
+    })
+    .await
+    .map_err(|e| HaexError::CrdtInit {
+        reason: format!("link task: {e}"),
+    })??;
+    if known {
+        Ok(())
+    } else {
+        Err(HaexError::InvalidInput {
+            reason: "no such paused link".into(),
+        })
+    }
 }
 
 /// Whether the vault holds stored device lists of which none verifies against the vault identity.

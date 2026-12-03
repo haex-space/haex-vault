@@ -12,18 +12,28 @@ use tokio::io::{duplex, split, AsyncWrite};
 use super::tests::Newcomer;
 use super::*;
 use crate::storage::query::{self, Query};
+use crate::sync::endpoint::{NodeConfig, Protocols, SyncNode};
 use crate::sync::handshake::local_schema;
 use crate::sync::link::join::{self, Join, Joined};
 use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::resume_host::{ResumeHost, ResumeProgress, Resumed};
 use crate::sync::link::resume_join::{self, ResumeJoin};
+use crate::sync::link::resume_protocol::{ResumeEvent, ResumeEvents, ResumeProtocol};
 use crate::sync::link::resume_record::{self, ResumeRecord};
 use crate::sync::link::status::LinkProgress;
+use crate::sync::replica::Replica;
 use crate::sync::test_support::{Device, Member};
+use crate::sync::wire::LINK_RESUME_ALPN;
+use iroh::RelayMode;
 
 /// Writes `count` threads of about `bytes` each, every one in a transaction of its own: a group is
 /// stored whole or not at all, so only several groups leave partial progress to continue from.
-pub(super) fn write_threads(device: &Device, prefix: &str, count: usize, bytes: usize) {
+pub(in crate::sync::link) fn write_threads(
+    device: &Device,
+    prefix: &str,
+    count: usize,
+    bytes: usize,
+) {
     let title = "x".repeat(bytes);
     for index in 0..count {
         device
@@ -41,7 +51,7 @@ pub(super) fn write_threads(device: &Device, prefix: &str, count: usize, bytes: 
 }
 
 /// A main device whose snapshot is several pages made of several groups, and a new device.
-pub(super) fn several_groups() -> (Member, Newcomer) {
+pub(in crate::sync::link) fn several_groups() -> (Member, Newcomer) {
     let main = Member::genesis();
     write_threads(&main.device, "big", 8, 1_500_000);
     (main, super::tests::newcomer())
@@ -49,7 +59,7 @@ pub(super) fn several_groups() -> (Member, Newcomer) {
 
 /// When the first exchange is cut.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Cut {
+pub(in crate::sync::link) enum Cut {
     /// Right after the plan: not one page was sent.
     BeforeTheFirstPage,
     /// After about a third of the bytes were confirmed, between two pages.
@@ -96,15 +106,15 @@ impl<W: AsyncWrite + Unpin> AsyncWrite for Cutting<W> {
 }
 
 /// What the first exchange left behind.
-pub(super) struct Broken {
-    pub(super) host: Result<Outcome, LinkError>,
-    pub(super) join: Result<Joined, LinkError>,
+pub(in crate::sync::link) struct Broken {
+    pub(in crate::sync::link) host: Result<Outcome, LinkError>,
+    pub(in crate::sync::link) join: Result<Joined, LinkError>,
     /// The pages' bytes the main device had confirmed when the link broke.
-    pub(super) sent: u64,
+    pub(in crate::sync::link) sent: u64,
 }
 
 /// Runs the first exchange between `main` and `joiner` and cuts it at `cut`.
-pub(super) async fn break_link(
+pub(in crate::sync::link) async fn break_link(
     main: &Member,
     joiner: &Newcomer,
     code: &LinkCode,
@@ -177,17 +187,17 @@ pub(super) async fn break_link(
 }
 
 /// A continuation over a new stream.
-pub(super) struct Continued {
-    pub(super) host: Result<Resumed, LinkError>,
-    pub(super) join: Result<Joined, LinkError>,
+pub(in crate::sync::link) struct Continued {
+    pub(in crate::sync::link) host: Result<Resumed, LinkError>,
+    pub(in crate::sync::link) join: Result<Joined, LinkError>,
     /// What both sides reported, in the order it happened, `true` for the main device's.
-    pub(super) timeline: Vec<(bool, LinkProgress)>,
-    pub(super) host_timings: LinkTimings,
+    pub(in crate::sync::link) timeline: Vec<(bool, LinkProgress)>,
+    pub(in crate::sync::link) host_timings: LinkTimings,
 }
 
 /// What each thread holds, by id and the size of its title, so a thread that exists with part of
 /// its content is told from a complete one.
-pub(super) fn thread_sizes(device: &Device) -> Vec<(String, i64)> {
+pub(in crate::sync::link) fn thread_sizes(device: &Device) -> Vec<(String, i64)> {
     query::read(device.db(), |r| {
         r.query_map(
             "SELECT id, length(title) FROM chat_threads ORDER BY id",
@@ -199,12 +209,12 @@ pub(super) fn thread_sizes(device: &Device) -> Vec<(String, i64)> {
 }
 
 /// The record of the new device, as the break left it.
-pub(super) fn record_of(device: &Device) -> Option<ResumeRecord> {
+pub(in crate::sync::link) fn record_of(device: &Device) -> Option<ResumeRecord> {
     query::read(device.db(), |r| resume_record::load(r)).expect("read the record")
 }
 
 /// A main device that serves continuations from `main`'s vault.
-pub(super) fn resume_host(main: &Member) -> ResumeHost {
+pub(in crate::sync::link) fn resume_host(main: &Member) -> ResumeHost {
     ResumeHost::new(
         Arc::clone(&main.device.replica),
         main.keys.clone(),
@@ -213,7 +223,7 @@ pub(super) fn resume_host(main: &Member) -> ResumeHost {
 }
 
 /// Continues the link `record` names, `now_ms` after the epoch.
-pub(super) async fn continue_link(
+pub(in crate::sync::link) async fn continue_link(
     main: &Member,
     joiner: &Newcomer,
     record: &ResumeRecord,
@@ -246,6 +256,7 @@ pub(super) async fn continue_link(
         keys: &joiner.keys,
         record,
         now_ms,
+        reached_proof: &std::sync::atomic::AtomicBool::new(false),
     };
     let (host_result, join_result) = tokio::join!(host_result, async {
         resume_join::run(
@@ -268,4 +279,114 @@ pub(super) async fn continue_link(
         timeline: timeline.into_inner().expect("lock"),
         host_timings,
     }
+}
+
+/// The replica and the keys of a new device, for code that runs without the harness' types.
+pub(in crate::sync::link) fn joiner_parts(
+    joiner: &Newcomer,
+) -> (Arc<Replica>, crate::sync::keys::DeviceKeys) {
+    (Arc::clone(&joiner.device.replica), joiner.keys.clone())
+}
+
+// --- Real endpoints ---
+
+pub(in crate::sync::link) fn config() -> NodeConfig {
+    NodeConfig {
+        relay_mode: RelayMode::Disabled,
+        bind_addr: Some((std::net::Ipv4Addr::LOCALHOST, 0).into()),
+        session: None,
+    }
+}
+
+/// A main device with the continue handler registered, the host behind it, and what its handler
+/// reported.
+pub(in crate::sync::link) struct Served {
+    pub(in crate::sync::link) node: SyncNode,
+    pub(in crate::sync::link) host: Arc<ResumeHost>,
+    pub(in crate::sync::link) events: Arc<Mutex<Vec<ResumeEvent>>>,
+}
+
+pub(in crate::sync::link) async fn serve(main: &Member) -> Served {
+    let host = Arc::new(ResumeHost::new(
+        Arc::clone(&main.device.replica),
+        main.keys.clone(),
+        main.vault,
+    ));
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let events = Arc::new(ResumeEvents::default());
+    {
+        let reported = Arc::clone(&reported);
+        events.set(Arc::new(move |event| {
+            reported.lock().expect("lock").push(event)
+        }));
+    }
+    let (handler_host, handler_events) = (Arc::clone(&host), Arc::clone(&events));
+    let protocols = Protocols::default().with(LINK_RESUME_ALPN, move |tasks| {
+        ResumeProtocol::new(handler_host, tasks, handler_events)
+    });
+    let node = SyncNode::bind_with(
+        Arc::clone(&main.device.replica),
+        main.keys.clone(),
+        main.vault,
+        config(),
+        Arc::new(|_| {}),
+        protocols,
+    )
+    .await
+    .expect("bind the main device");
+    Served {
+        node,
+        host,
+        events: reported,
+    }
+}
+
+/// The new device's endpoint, bound with the keys the main device's record names.
+pub(in crate::sync::link) async fn dialer(main: &Member, joiner: &Newcomer) -> SyncNode {
+    SyncNode::bind_with(
+        Arc::clone(&joiner.device.replica),
+        joiner.keys.clone(),
+        main.vault,
+        config(),
+        Arc::new(|_| {}),
+        Protocols::default(),
+    )
+    .await
+    .expect("bind the new device")
+}
+
+/// A link of the harness' vault that broke off between two pages, whose record names `host_addr`
+/// (the main device's address, for the new device to dial).
+pub(in crate::sync::link) async fn broken_at(
+    main: &Member,
+    joiner: &Newcomer,
+    host_addr: Vec<u8>,
+) -> ResumeRecord {
+    let code = LinkCode::generate();
+    break_link(
+        main,
+        joiner,
+        &code,
+        Cut::BetweenPages,
+        crate::sync::link::host_task::now_ms(),
+    )
+    .await;
+    let mut record = record_of(&joiner.device).expect("record");
+    record.host_addr = host_addr;
+    joiner
+        .device
+        .db()
+        .write(|tx| resume_record::store(tx, &record))
+        .expect("store the address");
+    record
+}
+
+/// The resume record of a new device.
+pub(in crate::sync::link) fn joiner_record(joiner: &Newcomer) -> Option<ResumeRecord> {
+    record_of(&joiner.device)
+}
+
+/// What each thread of a new device holds.
+pub(in crate::sync::link) fn joiner_sizes(joiner: &Newcomer) -> Vec<(String, i64)> {
+    thread_sizes(&joiner.device)
 }

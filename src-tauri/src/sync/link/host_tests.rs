@@ -12,7 +12,7 @@ use crate::sync::test_support::{Device, Member};
 
 /// A fresh installation: an empty vault of its own and device keys, no
 /// identity and no data (what the join flow creates).
-pub(super) struct Newcomer {
+pub(in crate::sync::link) struct Newcomer {
     pub(super) device: Device,
     pub(super) keys: DeviceKeys,
 }

@@ -34,6 +34,9 @@ pub struct ResumeJoin<'a> {
     /// The record of the first exchange.
     pub record: &'a ResumeRecord,
     pub now_ms: u64,
+    /// Set once the main device's proof checked: a connection that got that far was the main
+    /// device, which a stranger cannot be, so the refusals before it stop counting.
+    pub reached_proof: &'a std::sync::atomic::AtomicBool,
 }
 
 /// Continues the link on `send`/`recv`, the stream to the endpoint `remote_endpoint`. `on_stage`
@@ -107,6 +110,8 @@ where
     if !verify_resume_mac_host(&record.resume_secret, &accept, &mac_h) {
         return Err(LinkError::BadProof);
     }
+    join.reached_proof
+        .store(true, std::sync::atomic::Ordering::SeqCst);
 
     // What the vault held before this connection counts as done, and the total only grows: a
     // host whose data grew while the link was paused raises it without taking progress back.

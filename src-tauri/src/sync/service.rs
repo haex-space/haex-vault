@@ -223,7 +223,8 @@ async fn run<R: Runtime>(
     let (peer_protocols, peer_ctx) = peer_protocols(deps.peers, &deps.keys, vault, &devices_app);
     let (protocols, files) = file_protocols(peer_protocols, deps.files, &deps.keys, vault);
     // Spec 106: a link the new device broke off is continued on its own protocol.
-    let (protocols, resume_events) = resume_protocols(protocols, &deps.replica, &deps.keys, vault);
+    let (protocols, resume_events, resume_host) =
+        resume_protocols(protocols, &deps.replica, &deps.keys, vault);
     // Spec 056: the shares this device serves follow the vault's changes.
     let served_loop = crate::files::share::served::follow(files.clone());
     let node = match SyncNode::bind_with(
@@ -280,6 +281,7 @@ async fn run<R: Runtime>(
         nostr_relays: nostr_relays.clone(),
         servers: Arc::clone(&servers),
         cancel: session_cancel,
+        resume: resume_host,
         link: LinkHost::new(Arc::new(move |status| {
             events::emit(&link_app, LINK_HOST_STATE_CHANGED, status);
         })),
@@ -303,11 +305,19 @@ async fn run<R: Runtime>(
     {
         let runtime = Arc::downgrade(&runtime);
         resume_events.set(Arc::new(move |event| {
-            if let ResumeEvent::Linked(_) = event {
-                if let Some(runtime) = runtime.upgrade() {
+            let Some(runtime) = runtime.upgrade() else {
+                return;
+            };
+            match event {
+                ResumeEvent::Progress(progress) => runtime
+                    .link
+                    .resume_progress(progress.name, progress.progress),
+                ResumeEvent::Linked(_) => {
+                    runtime.link.resume_ended();
                     (runtime.wake)();
                     runtime.node.announce_devices_changed();
                 }
+                ResumeEvent::Ended { .. } => runtime.link.resume_ended(),
             }
         }));
     }

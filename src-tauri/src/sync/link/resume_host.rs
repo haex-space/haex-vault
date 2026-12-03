@@ -97,6 +97,14 @@ impl ResumeHost {
         }
     }
 
+    /// Whether a continuation of `link_id` runs now.
+    pub fn is_running(&self, link_id: &[u8; 32]) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(link_id)
+    }
+
     /// Serves one continuation on `send`/`recv`, the stream of a connection from the endpoint
     /// `remote_endpoint`. `on_progress` learns how far the link has come, counted over all its
     /// attempts. `timings` collects what the pages cost (FR-009).

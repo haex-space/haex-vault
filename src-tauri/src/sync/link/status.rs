@@ -89,6 +89,10 @@ pub enum LinkFailure {
     /// The two devices run versions that cannot sync (FR-029).
     Incompatible,
     ConnectionLost,
+    /// A paused link cannot be continued: the main device refused three times in a row, the
+    /// retention time ran out, or the two devices no longer fit (spec 106 FR-013). The person
+    /// starts again with a new code.
+    CannotContinue,
 }
 
 /// The join on the new installation.
@@ -107,6 +111,14 @@ pub enum LinkJoinState {
     #[serde(rename_all = "camelCase")]
     Transferring {
         progress: LinkProgress,
+        remote_id: String,
+    },
+    /// The connection broke and the link waits to be continued (spec 106): `progress` is where it
+    /// stopped, `reconnecting` says a try is running now. The vault stays, partly filled.
+    #[serde(rename_all = "camelCase")]
+    Paused {
+        progress: LinkProgress,
+        reconnecting: bool,
         remote_id: String,
     },
     #[serde(rename_all = "camelCase")]

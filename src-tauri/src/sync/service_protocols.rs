@@ -130,6 +130,7 @@ pub fn resume_protocols(
 ) -> (
     Protocols,
     Arc<crate::sync::link::resume_protocol::ResumeEvents>,
+    Arc<crate::sync::link::resume_host::ResumeHost>,
 ) {
     use crate::sync::link::resume_host::ResumeHost;
     use crate::sync::link::resume_protocol::{ResumeEvents, ResumeProtocol};
@@ -137,8 +138,9 @@ pub fn resume_protocols(
     let host = Arc::new(ResumeHost::new(Arc::clone(replica), keys.clone(), vault));
     let events = Arc::new(ResumeEvents::default());
     let sink = Arc::clone(&events);
+    let handler = Arc::clone(&host);
     let protocols = protocols.with(crate::sync::wire::LINK_RESUME_ALPN, move |tasks| {
-        ResumeProtocol::new(host, tasks, sink)
+        ResumeProtocol::new(handler, tasks, sink)
     });
-    (protocols, events)
+    (protocols, events, host)
 }
