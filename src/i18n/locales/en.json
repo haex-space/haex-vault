@@ -560,7 +560,7 @@
     "newContact": {
       "title": "Write to a contact",
       "search": "Search contacts",
-      "empty": "None of your contacts has shared a business card. You can write to a contact once it has shared one.",
+      "empty": "No confirmed vault address is stored for any of your contacts. Without one, HaexVault does not know where to send the message.",
       "noMatch": "No contact matches the search."
     },
     "delivery": {

@@ -560,7 +560,7 @@
     "newContact": {
       "title": "Mit Kontakt schreiben",
       "search": "Kontakt suchen",
-      "empty": "Keiner deiner Kontakte hat eine Visitenkarte geteilt. Erst mit einer Visitenkarte kannst du einem Kontakt schreiben.",
+      "empty": "Für keinen deiner Kontakte ist eine bestätigte Vault-Adresse gespeichert. Ohne sie weiß HaexVault nicht, wohin die Nachricht gehen soll.",
       "noMatch": "Kein Kontakt passt zur Suche."
     },
     "delivery": {

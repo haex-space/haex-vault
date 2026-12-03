@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * "Mit Kontakt schreiben" (spec 072 US1, FR-004): picks a contact to write to. Only contacts with a
- * confirmed Visitenkarte of another vault are offered, never the own contact. Groups (several
+ * confirmed vault address of another vault are offered, never the own contact. Groups (several
  * contacts plus a name) join with spec 072 US4.
  */
 import type { ContactHeader } from '@bindings/ContactHeader'
