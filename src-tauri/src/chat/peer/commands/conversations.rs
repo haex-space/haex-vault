@@ -154,7 +154,7 @@ fn thread_id(raw: &str) -> Result<Uuid> {
 
 fn no_card() -> HaexError {
     HaexError::InvalidInput {
-        reason: "the contact has no confirmed Visitenkarte of another vault".into(),
+        reason: "the contact has no confirmed vault address of another vault".into(),
     }
 }
 

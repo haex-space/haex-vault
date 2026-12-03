@@ -2,7 +2,7 @@
 /**
  * The answer to a request (spec 099 FR-006) in place of the composer: who knocked, when last, and
  * "Annehmen" or "Ablehnen". Nothing of the stranger's messages was kept (FR-002). Accepting opens
- * the sender's Visitenkarte in the address book's preview (spec 060); the conversation moves to the
+ * the sender's vault address in the address book's preview (spec 060); the conversation moves to the
  * list once the contact is stored. Declining blocks the vault and tells it, so it asks first.
  */
 const props = defineProps<{ name: string; lastAt: number | null }>()

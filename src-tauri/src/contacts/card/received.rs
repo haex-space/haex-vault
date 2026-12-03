@@ -1,4 +1,4 @@
-//! Visitenkarten read in, as rows of `haex_contacts_cards` (spec 051 FR-008, FR-012, FR-013): one
+//! Vault addresses read in, as rows of `haex_contacts_cards` (spec 051 FR-008, FR-012, FR-013): one
 //! card per vault identity, on one contact; its devices and relays are the contact's confirmed
 //! haex-vault addresses. Blocked vaults (`haex_contacts_blocked_vaults`) live here too.
 
@@ -15,7 +15,7 @@ use crate::passwords::clock;
 use crate::storage::query::Query;
 use crate::sync::keys::hex;
 
-/// The confirmed haex-vault addresses of a contact, from its Visitenkarte (FR-008, FR-009).
+/// The confirmed haex-vault addresses of a contact, from its vault address (FR-008, FR-009).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/types/bindings/")]
 #[serde(rename_all = "camelCase")]
@@ -376,7 +376,7 @@ pub fn is_blocked(q: &mut impl Query, vault: &[u8; 32]) -> Result<bool> {
     Ok(found.is_some())
 }
 
-/// The Visitenkarte the block entry of `vault` kept (spec 099 research R12): the card of a declined
+/// The vault address the block entry of `vault` kept (spec 099 research R12): the card of a declined
 /// stranger; `None` for a blocked contact, an entry from before, or no entry.
 pub fn blocked_card(q: &mut impl Query, vault: &[u8; 32]) -> Result<Option<SignedCard>> {
     let bytes: Option<Option<Vec<u8>>> = q.query_row(
@@ -404,7 +404,7 @@ pub fn block(tx: &mut CrdtTransaction<'_>, vault_pubkey: &str) -> Result<()> {
     Ok(())
 }
 
-/// Blocks `vault_pubkey` and keeps `card`, the Visitenkarte a declined stranger carried (spec 099
+/// Blocks `vault_pubkey` and keeps `card`, the vault address a declined stranger carried (spec 099
 /// research R12), so its blocked answer can reach it and unblocking can make it a contact. An entry
 /// that is there already keeps its card when `card` is `None`.
 pub fn block_with_card(

@@ -1,5 +1,5 @@
 //! The JSON inside a chat rumor (spec 072 contracts/nostr-chat.md, research R2, R5): the envelope of
-//! kind 24120 and the receipt of kind 24121. Both carry the sender's current Visitenkarte so every
+//! kind 24120 and the receipt of kind 24121. Both carry the sender's current vault address so every
 //! receiver knows the sender's devices and Nostr-Relays without a lookup.
 //!
 //! This build knows the envelope type `message` with text and file attachments (US3); contact
@@ -108,7 +108,7 @@ pub struct Envelope {
     pub at: i64,
     /// The sender's vault identity, hex.
     pub from: String,
-    /// The sender's signed Visitenkarte, `haex:card:` text.
+    /// The sender's signed vault address, `haex:card:` text.
     pub card: String,
     pub to: To,
 }

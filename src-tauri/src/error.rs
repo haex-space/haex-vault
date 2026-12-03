@@ -251,19 +251,19 @@ pub enum HaexError {
     #[error("No such browser extension")]
     BrowserBridgeClientNotFound,
 
-    /// A Visitenkarte that is not one, or whose signature does not verify (FR-011).
+    /// A vault address that is not one, or whose signature does not verify (FR-011).
     #[error("Invalid business card: {reason}")]
     CardInvalid { reason: String },
 
-    /// The Visitenkarte of this vault itself (FR-011).
+    /// The address of this vault itself (FR-011).
     #[error("This is your own business card")]
     CardOwn,
 
-    /// A Visitenkarte older than the one already stored for its vault (FR-012).
+    /// A vault address older than the one already stored for its vault (FR-012).
     #[error("An older business card")]
     CardOlder,
 
-    /// The own Visitenkarte does not fit 2,048 characters even without values.
+    /// The own vault address does not fit 2,048 characters even without values.
     #[error("The business card is too large")]
     CardTooLarge,
 

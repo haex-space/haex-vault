@@ -1,4 +1,4 @@
-//! The Visitenkarte as data and as text (spec 051 FR-009, FR-011, contracts/contact-card.md): a
+//! The vault address as data and as text (spec 051 FR-009, FR-011, contracts/contact-card.md): a
 //! postcard struct signed by the vault identity, as `haex:card:` and base64url of
 //! `len(u16 BE) ‖ postcard ‖ signature`, at most 2,048 characters. A card carries no key and no
 //! secret: the vault's public key, its devices with their network ids, the Nostr-Relays, a name and

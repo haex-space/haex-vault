@@ -116,7 +116,7 @@
       },
       "contact": {
         "title": "Who are you?",
-        "description": "Your name goes on your contact card. When you share it, others see what you are called.",
+        "description": "Your name belongs to your vault address. When you share it, others see what you are called.",
         "next": "Next",
         "skip": "Later",
         "saveFailed": "The name could not be saved"
@@ -279,7 +279,7 @@
       "group": "Group",
       "entry": "Contact",
       "edit": "Edit contact",
-      "import": "Read a business card"
+      "import": "Read a vault address"
     },
     "marketplace": {
       "catalog": "Discover extensions",
@@ -524,7 +524,7 @@
       "textDownload": "Download the text ({size})",
       "textRetry": "Try again",
       "textGone": "Text no longer available",
-      "ownRelaysInstead": "This contact's card names no Nostr-Relay. Messages go over your own Nostr-Relays.",
+      "ownRelaysInstead": "This contact's vault address names no Nostr-Relay. Messages go over your own Nostr-Relays.",
       "attach": "Attach a file",
       "removeFile": "Remove {name}",
       "sendingFile": "Sending …",
@@ -573,7 +573,7 @@
       },
       "reason": {
         "noRelay": "No Nostr-Relay accepted the message. It is tried again.",
-        "noDevices": "The card names no device.",
+        "noDevices": "The vault address names no device.",
         "tooLarge": "The message is too large.",
         "unknown": "The delivery failed.",
         "blocked": "Does not take messages from you. It is sent once you are accepted."
@@ -3997,7 +3997,7 @@
       "name": "Share name",
       "contacts": "Contacts",
       "addContact": "Add contact",
-      "noContacts": "No contact with a card yet. Add a contact’s card to share with them.",
+      "noContacts": "No contact with a vault address yet. Read in a contact’s vault address to share with them.",
       "level": {
         "read": "Read",
         "readWrite": "Read and write"
@@ -4502,7 +4502,7 @@
       "haex": "Created in HaexVault on {device}",
       "haexBy": "Created in HaexVault on {device} by {caller}",
       "phone": "Taken over from the phone {device} ({account})",
-      "card": "From a business card, read on {device}",
+      "card": "From a vault address, read on {device}",
       "thisDevice": "this device",
       "otherDevice": "another device"
     },
@@ -4564,10 +4564,10 @@
     },
     "error": {
       "contactsDenied": "HaexVault may not access the phone's contacts. You can allow it in the Android settings under Apps › HaexVault › Permissions › Contacts.",
-      "cardInvalid": "This is no valid business card, or it was changed.",
-      "cardOwn": "This is the business card of your own vault.",
-      "cardOlder": "This business card is older than the stored one. Everything stays as it is.",
-      "cardTooLarge": "The business card is too large.",
+      "cardInvalid": "This is no valid vault address, or it was changed.",
+      "cardOwn": "This is the vault address of your own vault.",
+      "cardOlder": "This vault address is older than the stored one. Everything stays as it is.",
+      "cardTooLarge": "The vault address is too large.",
       "self": "This is your own contact. It cannot be deleted, and its display name is always “Me”.",
       "shareInvalid": "This is not a valid share, or it comes from a newer version of HaexVault.",
       "shareTooLarge": "The share is too large for a link. Deselect some details."
@@ -4600,7 +4600,7 @@
     "import": {
       "menu": "Read a contact",
       "title": "Read a contact",
-      "paste": "Link, text or business card",
+      "paste": "Link, text or vault address",
       "check": "Check",
       "scan": "Scan",
       "preview": "Preview",
@@ -4610,7 +4610,7 @@
       "identityMismatch": "This contact belongs to another vault ({npub}). Its vault identity is never replaced; choose a new contact.",
       "unreachable": "This contact cannot be reached through HaexVault: the share holds no HaexVault addresses.",
       "skipped": "One invalid detail was left out. | {count} invalid details were left out.",
-      "legacy": "This is a business card in the older format.",
+      "legacy": "This is a vault address in the older format.",
       "target": "Where to?",
       "targetLabel": "Contact",
       "targetNew": "New contact",
@@ -4632,7 +4632,7 @@
       },
       "replaces": "Replaces",
       "replacesOne": "Replaces: {value}",
-      "replaceHint": "Replaces this vault's stored HaexVault addresses with those of this card.",
+      "replaceHint": "Replaces this vault's stored HaexVault addresses with those of this share.",
       "addresses": "Vault {npub} · {devices} devices, {relays} relays, of which new: {newDevices} devices, {newRelays} relays",
       "summary": "{added} to add, {updated} to update, {skipped} not taken",
       "accept": "Take over",

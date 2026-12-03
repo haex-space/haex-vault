@@ -4,7 +4,7 @@ import type { ContactsActions } from '~/composables/useContactsActions'
 /**
  * The first row of the address book is its window's header (spec 093-app-headers, US2; the row of
  * spec 051, FR-002 and FR-004 before). The sidebar button, the search bound to `?q=` of the place
- * and "+" (a new contact, a new group, reading a Visitenkarte in) come from the description of
+ * and "+" (a new contact, a new group, reading a vault address in) come from the description of
  * `lib/contacts/header.ts`; this holds the state it is derived from and what its events do.
  */
 export function useContactsHeader(

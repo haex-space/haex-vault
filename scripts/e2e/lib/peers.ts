@@ -1,4 +1,4 @@
-// Helpers for the scene of channels between extensions (spec 057): exchanging Visitenkarten, and
+// Helpers for the scene of channels between extensions (spec 057): exchanging vault addresses, and
 // calling the test extension `peers` inside its frame (`window.peersProbe`, see
 // `src-tauri/tests/fixtures/extension_e2e/peers/main.js`).
 import { unwrap } from './flows.ts'
@@ -85,7 +85,7 @@ export async function eventsOf(
   return read<ProbeEvent[]>(device, 'events', type)
 }
 
-/** Reads a share or a Visitenkarte in as a new contact with the defaults; the contact's id. */
+/** Reads a share or a vault address in as a new contact with the defaults; the contact's id. */
 export async function acceptCard(page: Page, text: string): Promise<string> {
   return unwrap<{ id: string }>(
     'contacts_share_accept',

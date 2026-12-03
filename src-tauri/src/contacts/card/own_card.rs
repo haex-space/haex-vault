@@ -1,4 +1,4 @@
-//! The vault's own Visitenkarte (spec 051 FR-009, FR-010, research R12; spec 060). Only a main device
+//! The vault's own address (spec 051 FR-009, FR-010, research R12; spec 060). Only a main device
 //! holds the vault secret and signs one. A main device keeps the newest card in the synced
 //! `haex_contacts_own_card` (made when the device list or the Nostr-Relays change); a share of the
 //! own contact signs a fresh card with only the devices and relays the person chose, then advances

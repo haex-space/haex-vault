@@ -27,7 +27,7 @@ const HEARING_MS = process.env.E2E_PLATFORM === 'android' ? 2_000 : 1_000
 const MAX_MEDIAN_DELAY_MS = process.env.E2E_PLATFORM === 'android' ? 2_000 : 100
 
 scenario('extension-peers', { timeoutMs: 600_000 }, async (ctx) => {
-  // Ben has a second device: a Visitenkarte names the relay only of the devices its issuer has seen
+  // Ben has a second device: a vault address names the relay only of the devices its issuer has seen
   // (never its own), so Anna reaches Ben through his tablet, where the prompt appears.
   const group = await ctx.group({
     users: { anna: ['laptop'], ben: ['desktop', 'tablet'], dave: ['pc'] },

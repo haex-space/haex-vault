@@ -335,11 +335,11 @@ of **Angaben**: rows with an open **Art** (`kind`: phone, email, address,
 messenger, …, custom, HaexVault addresses), so later kinds need no migration and
 an older device keeps and shows a kind it does not know, read-only. The
 **Herkunft** says where a contact came from (made in HaexVault, taken over from a
-phone, read from a **Visitenkarte**) and never changes. An **Abgleichsziel** is
+phone, read from signed **HaexVault-Adressen**) and never changes. An **Abgleichsziel** is
 a phone and account a contact is written to; contacts made in HaexVault have none
 until the user picks one. **HaexVault-Adressen** are the vault identity, devices
 and Nostr-Relays of another vault, confirmed when they come from its signed
-Visitenkarte.
+share (the signed card inside a Weitergabe).
 _Avoid_: "Kontaktbuch" (the operator says Adressbuch); "Kontakte" for the
 sharing identities of haex-vault 2.x, which HaexVault does not have.
 
@@ -370,7 +370,7 @@ The **Echtheitsnachweis der HaexVault-Adressen** is the signed card of a vault i
 a Weitergabe (or an older `haex:card:` text): it proves only that the addresses
 belong to that vault, not who the person is. The interface never shows the word
 "Karte".
-_Avoid_: "Visitenkarte" and "Karte" in what the user reads; "Export" or "vCard"
+_Avoid_: "Visitenkarte" (the word is gone everywhere; they are Vault-Adressen) and "Karte" in what the user reads; "Export" or "vCard"
 for the Weitergabe.
 
 **Abgleich / Telefon-Adressbuch / Roh-Kontakt / Zuordnung** (spec 051 US2):
@@ -730,9 +730,9 @@ chat; a message of a Fremde Vault leaves at most an Anfrage. In the UI: "Fremde"
 Fremden zulassen").
 
 **Anfrage** (request, spec 099):
-What a message of a Fremde Vault leaves on the receiving vault: the sender's name and Visitenkarte
+What a message of a Fremde Vault leaves on the receiving vault: the sender's name and Vault-Adressen
 and when it knocked, never text or files of the message, and one per vault however often it
-knocks. It has two answers: "Annehmen" stores the Visitenkarte as a contact, "Ablehnen" puts the
+knocks. It has two answers: "Annehmen" stores the Vault-Adressen as a contact, "Ablehnen" puts the
 vault on the block list; the sender is told either way.
 _Avoid_: "Nachrichtenanfrage", "Kontaktanfrage" (nothing of the message is kept).
 
@@ -740,7 +740,7 @@ _Avoid_: "Nachrichtenanfrage", "Kontaktanfrage" (nothing of the message is kept)
 A vault on the block list of spec 051, whether declined as an Anfrage or blocked as a contact
 ("Sperren"). Its messages are dropped, it is told once, and its contact is hidden everywhere but on
 the phones, not deleted. "Entsperren" in the settings restores the contact, or makes one from the
-Visitenkarte a declined Anfrage left.
+Vault-Adressen a declined Anfrage left.
 _Avoid_: "blockiert" in what the user reads; "abgelehnt" for a blocked contact.
 
 ### Gedächtnis der Agenten (spec 097)

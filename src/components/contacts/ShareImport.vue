@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Reading a contact in (spec 060 US4, FR-021 to FR-025a): paste the text of a share or an old
- * Visitenkarte, or scan its QR code on a phone. haex-vault checks it and shows a preview with the target
+ * vault address, or scan its QR code on a phone. haex-vault checks it and shows a preview with the target
  * (a new contact, or the one that has the vault already, or one the person picks) and one row per
  * item with its choices. Nothing is stored before "Übernehmen"; the defaults add what is new and
  * replace nothing, and a vault identity of a contact is never replaced.

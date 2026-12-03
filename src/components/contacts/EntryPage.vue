@@ -2,10 +2,10 @@
 /**
  * One contact (spec 051, FR-002, FR-003, FR-006, FR-007, FR-018a): photo or initials, name and
  * organization, every value grouped by kind with copy and open, the haex-vault addresses (confirmed ones
- * from the contact's Visitenkarte, FR-008), the note, the
+ * from the contact's vault address, FR-008), the note, the
  * groups, the phones it goes to and where the contact came from. Values of a kind this version does not know show as they
  * are, read-only. Reloads quietly when the contact changes elsewhere. "Sperren" blocks a contact
- * with a Visitenkarte (spec 099 FR-014); the contact is hidden then.
+ * with a vault address (spec 099 FR-014); the contact is hidden then.
  */
 import { toast } from 'vue-sonner'
 import type { Contact } from '@bindings/Contact'

@@ -1,4 +1,4 @@
-//! Reading in a Visitenkarte text of spec 051 (`haex:card:`) through the share path (spec 060
+//! Reading in a vault address text of spec 051 (`haex:card:`) through the share path (spec 060
 //! FR-020): the same previews and choices, with the old card's name and details as an envelope.
 
 use super::*;
