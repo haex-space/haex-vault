@@ -15,8 +15,9 @@ use crate::passwords::service::PasswordsService;
 /// What the executor needs from the app.
 #[async_trait]
 pub trait BrowserEnv: Send + Sync + 'static {
-    /// The tracker filters (FR-045) a new tab asks per request; `None` while blocking is off. The
-    /// first call after a start may wait for the first download of the lists.
+    /// The live tracker filter for a new tab (FR-045); `None` when the filter service is
+    /// unavailable. The handle stays present while blocking is off so settings can take effect in
+    /// tabs that are already open. The first call may wait for the first download of the lists.
     async fn filter(&self) -> Option<crate::agent_browser::filters::LiveFilter> {
         None
     }
