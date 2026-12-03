@@ -93,6 +93,10 @@ fn the_purpose_comes_from_the_alpn_and_an_unknown_one_has_none() {
     assert_eq!(purpose_of(FILES_ALPN), Some(Purpose::Files));
     assert_eq!(purpose_of(EXT_PEER_ALPN), Some(Purpose::Extensions));
     assert_eq!(purpose_of(LINK_ALPN), Some(Purpose::Link));
+    assert_eq!(
+        purpose_of(crate::sync::wire::LINK_RESUME_ALPN),
+        Some(Purpose::Link)
+    );
     assert_eq!(purpose_of(b"haex-nobody/1"), None, "never guessed as sync");
 }
 

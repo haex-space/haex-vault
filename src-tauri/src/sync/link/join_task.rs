@@ -354,6 +354,7 @@ async fn exchange(
     let connection = connection.ok_or(LinkFailure::ConnectionLost)?;
 
     let replica = Arc::new(Replica::new(Arc::clone(&vault.db)));
+    let host_addr = crate::sync::connections::remote_addr_bytes(&connection);
     let joining = Join {
         replica: &replica,
         keys: &vault.keys,
@@ -362,6 +363,7 @@ async fn exchange(
         name: &device_name(&replica, vault),
         schema: local_schema(),
         now_ms: now_ms(),
+        host_addr: &host_addr,
     };
     let remote = *connection.remote_id().as_bytes();
     let remote_id = crate::sync::keys::hex(&remote);

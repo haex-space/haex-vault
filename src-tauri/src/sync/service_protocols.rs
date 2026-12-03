@@ -118,3 +118,27 @@ pub fn file_protocols(
     });
     (protocols, Some(ctx))
 }
+
+/// `protocols` with the handler of `haex-link-resume/1` (spec 106 research R4), which continues a
+/// link a new device broke off, and the events it reports. The events go nowhere until the session
+/// sets their sink.
+pub fn resume_protocols(
+    protocols: Protocols,
+    replica: &Arc<crate::sync::replica::Replica>,
+    keys: &DeviceKeys,
+    vault: [u8; 32],
+) -> (
+    Protocols,
+    Arc<crate::sync::link::resume_protocol::ResumeEvents>,
+) {
+    use crate::sync::link::resume_host::ResumeHost;
+    use crate::sync::link::resume_protocol::{ResumeEvents, ResumeProtocol};
+
+    let host = Arc::new(ResumeHost::new(Arc::clone(replica), keys.clone(), vault));
+    let events = Arc::new(ResumeEvents::default());
+    let sink = Arc::clone(&events);
+    let protocols = protocols.with(crate::sync::wire::LINK_RESUME_ALPN, move |tasks| {
+        ResumeProtocol::new(host, tasks, sink)
+    });
+    (protocols, events)
+}

@@ -94,6 +94,7 @@ fn the_signature_domains_have_fixed_tags_and_digests() {
 fn the_protocols_have_fixed_alpns() {
     assert_eq!(SYNC_ALPN, b"haex-sync/1");
     assert_eq!(LINK_ALPN, b"haex-link/1");
+    assert_eq!(super::wire::LINK_RESUME_ALPN, b"haex-link-resume/1");
     assert_eq!(EXT_PEER_ALPN, b"haex-ext-peer/1");
     assert_eq!(FILES_ALPN, b"haex-files/1");
 }

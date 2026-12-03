@@ -16,7 +16,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::sync::keys;
-use crate::sync::wire::{EXT_PEER_ALPN, FILES_ALPN, LINK_ALPN, SYNC_ALPN};
+use crate::sync::wire::{EXT_PEER_ALPN, FILES_ALPN, LINK_ALPN, LINK_RESUME_ALPN, SYNC_ALPN};
 
 /// How a connection reaches the other device, as far as the user needs to know.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -97,7 +97,8 @@ pub fn purpose_of(alpn: &[u8]) -> Option<Purpose> {
         SYNC_ALPN => Some(Purpose::Sync),
         FILES_ALPN => Some(Purpose::Files),
         EXT_PEER_ALPN => Some(Purpose::Extensions),
-        LINK_ALPN => Some(Purpose::Link),
+        // Continuing a link is the link: its connection is shown where the link is.
+        LINK_ALPN | LINK_RESUME_ALPN => Some(Purpose::Link),
         _ => None,
     }
 }
@@ -302,6 +303,19 @@ pub fn selected_route(connection: &Connection) -> Option<SelectedRoute> {
         path: classify(Some(path.remote_addr())),
         rtt_ms: u32::try_from(path.rtt().as_millis()).unwrap_or(u32::MAX),
     })
+}
+
+/// The address of the other end of `connection` as its open paths name it, as bytes (postcard of
+/// the iroh address), for dialing the device again later (spec 106, research R4). Holds addresses:
+/// it is stored in an encrypted vault and never logged or shown.
+pub fn remote_addr_bytes(connection: &Connection) -> Vec<u8> {
+    let addrs = connection
+        .paths()
+        .iter()
+        .map(|path| path.remote_addr().clone())
+        .collect::<Vec<_>>();
+    let addr = iroh::EndpointAddr::from_parts(connection.remote_id(), addrs);
+    postcard::to_allocvec(&addr).unwrap_or_default()
 }
 
 /// The paths a connection has open as `relay` or `ip`, the selected one marked `*`, for the log:

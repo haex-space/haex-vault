@@ -284,6 +284,7 @@ async fn link_whose_done_is_lost(
         name: "new laptop",
         schema: local_schema(),
         now_ms: 1_000,
+        host_addr: &[],
     };
     let host_side = async {
         let (mut send, mut recv) = (host_send, host_recv);

@@ -180,6 +180,17 @@ where
     )
     .await?;
     on_progress(progress);
+    // What a continuation after a break shows and sends on from (spec 106, data-model.md).
+    {
+        let (replica, link_id, total) =
+            (Arc::clone(host.replica), prepared.link_id, progress.total);
+        tokio::task::spawn_blocking(move || {
+            replica
+                .db()
+                .write(|tx| pending::set_plan_total(tx, &link_id, total))
+        })
+        .await??;
+    }
     let transfer = LinkMessage::Transfer {
         link_id: prepared.link_id,
         envelopes: prepared.envelopes,
@@ -195,7 +206,10 @@ where
         &mut outbox,
         &transfer,
         progress,
-        &mut on_progress,
+        &mut |progress| {
+            store_plan_done(host.replica, &prepared.link_id, progress.done);
+            on_progress(progress);
+        },
         timings,
     )
     .await?;
@@ -212,7 +226,7 @@ where
 }
 
 /// Writes each page, waits until the new device has stored it, then sends the transfer record.
-async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     send: &mut W,
     recv: &mut R,
     outbox: &mut Outbox,
@@ -351,6 +365,56 @@ async fn prepare(
     .map_err(unwrap_link_error)
 }
 
+/// Notes in the record of `link_id` how many bytes were sent in all attempts; it only ever grows.
+/// A report, not a condition: when it cannot be stored the link goes on.
+pub(super) fn store_plan_done(replica: &Replica, link_id: &[u8; 32], done: u64) {
+    if let Err(error) = replica
+        .db()
+        .write(|tx| pending::set_plan_done(tx, link_id, done))
+    {
+        log::info!("sync: the progress of a link was not stored: {error}");
+    }
+}
+
+/// The `Transfer` message of the link `record` names: the content keys wrapped for the new
+/// device under the new list, the list, and the vault secret when the new device becomes a main
+/// device. Everything comes from the stored record and this vault, so a continuation after a
+/// break (spec 106) sends the same as the first exchange would have (`publish_now` derives the
+/// envelopes the same way).
+pub(super) async fn transfer_message(
+    replica: &Arc<Replica>,
+    keys: &DeviceKeys,
+    vault: [u8; 32],
+    record: &Pending,
+) -> Result<LinkMessage, LinkError> {
+    let (replica, own, record) = (Arc::clone(replica), keys.clone(), record.clone());
+    tokio::task::spawn_blocking(move || {
+        crate::storage::query::read(replica.db(), |r| {
+            let signed =
+                device_list::check_pushed(&record.list_payload, &record.list_signature, &vault)
+                    .map_err(haex_crdt::Error::consumer)?;
+            let held = envelopes::held_keys(r)?;
+            let wrapped = envelopes::envelopes_for(&held, &signed, &own, &record.peer_device)?;
+            let vault_secret = if record.as_main {
+                Some(SecretBytes(*keys::vault_secret(r)?.ok_or_else(|| {
+                    haex_crdt::Error::consumer(LinkError::NotMainDevice)
+                })?))
+            } else {
+                None
+            };
+            Ok(LinkMessage::Transfer {
+                link_id: record.link_id,
+                envelopes: wrapped,
+                list_payload: record.list_payload.clone(),
+                list_signature: Signature(record.list_signature),
+                vault_secret,
+            })
+        })
+    })
+    .await?
+    .map_err(unwrap_link_error)
+}
+
 /// A [`LinkError`] that crossed a storage transaction as a consumer error,
 /// or the storage error itself.
 fn unwrap_link_error(error: haex_crdt::Error) -> LinkError {
@@ -469,6 +533,18 @@ mod cut_tests;
 #[cfg(test)]
 #[path = "progress_sync_tests.rs"]
 mod progress_tests;
+#[cfg(test)]
+#[path = "resume_host_tests.rs"]
+mod resume_host_tests;
+#[cfg(test)]
+#[path = "resume_join_tests.rs"]
+mod resume_join_tests;
+#[cfg(test)]
+#[path = "resume_protocol_tests.rs"]
+mod resume_protocol_tests;
+#[cfg(test)]
+#[path = "resume_test_support.rs"]
+pub(super) mod resume_support;
 #[cfg(test)]
 #[path = "host_tests.rs"]
 mod tests;

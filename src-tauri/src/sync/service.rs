@@ -30,12 +30,13 @@ use crate::sync::endpoint::{NodeConfig, SyncNode};
 use crate::sync::events::{self, LINK_HOST_STATE_CHANGED, SYNC_DEVICES_CHANGED};
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::host_task::LinkHost;
+use crate::sync::link::resume_protocol::ResumeEvent;
 use crate::sync::registry::{SyncRegistry, SyncRuntime};
 use crate::sync::replica::Replica;
 use crate::sync::resume::Wakeups;
 use crate::sync::servers_follow::ServersFollower;
 use crate::sync::service_protocols::{
-    file_protocols, files_deps, peer_protocols, FilesDeps, PeerDeps,
+    file_protocols, files_deps, peer_protocols, resume_protocols, FilesDeps, PeerDeps,
 };
 use crate::vault_gate::VaultGate;
 
@@ -221,6 +222,8 @@ async fn run<R: Runtime>(
     let peer_host = deps.peers.as_ref().map(|peers| Arc::clone(&peers.host));
     let (peer_protocols, peer_ctx) = peer_protocols(deps.peers, &deps.keys, vault, &devices_app);
     let (protocols, files) = file_protocols(peer_protocols, deps.files, &deps.keys, vault);
+    // Spec 106: a link the new device broke off is continued on its own protocol.
+    let (protocols, resume_events) = resume_protocols(protocols, &deps.replica, &deps.keys, vault);
     // Spec 056: the shares this device serves follow the vault's changes.
     let served_loop = crate::files::share::served::follow(files.clone());
     let node = match SyncNode::bind_with(
@@ -292,6 +295,21 @@ async fn run<R: Runtime>(
     });
     if let Some(registry) = &registry {
         registry.set(Arc::clone(&runtime));
+    }
+    // A continued link that ended with the list published is a link like any other: the session
+    // and presence learn of the new device the way they do after a first exchange (FR-007).
+    // Only weakly: the node owns the router, the router the handler and the handler this sink, so
+    // a strong reference back would keep the node, and with it the gate's tracker, alive.
+    {
+        let runtime = Arc::downgrade(&runtime);
+        resume_events.set(Arc::new(move |event| {
+            if let ResumeEvent::Linked(_) = event {
+                if let Some(runtime) = runtime.upgrade() {
+                    (runtime.wake)();
+                    runtime.node.announce_devices_changed();
+                }
+            }
+        }));
     }
     // Install the listener only after commands can read this node. Re-emit the current connections
     // so entries accepted before the listener was installed are visible to already-mounted views.
