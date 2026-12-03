@@ -12,9 +12,9 @@ This spec is step 1 of four of the design. All of its code lands in the **haexte
 holzi only keeps the spec and, in later steps, consumes the result. Five deliverables, in the order they can land:
 
 1. **Theme (stories 1, 2)**: `assets/css/theme.css` gets the brand roles `primary`/`secondary`/`tertiary`, the neutral
-   surfaces `muted`/`hover`/`sidebar-hover`, and everything holzi carries locally today: spacing, radius, type scale,
-   heading sizes, monospace font, the compact mode below 768 px. The layer's own components move off the old neutral
-   meaning of `secondary`/`accent` (21 files, 56 hits) in the same change.
+   surfaces `muted`/`hover`/`sidebar-hover`, and what holzi carries locally for the layer's components today: spacing,
+   radius, type scale, the compact mode below 768 px (holzi's chat-markdown headings and monospace stack stay in holzi). The layer's own components move off the old neutral
+   meaning of `secondary`/`accent` (27 component files) in the same change.
 2. **Token list (interface to steps 2-3)**: `lib/tokens.ts` is the one list of the token names a host may send
    (`HOST_TOKEN_NAMES`) and of the colour tokens it never sends (`FIXED_TOKEN_NAMES`). The plugin, the check and, in
    the later steps, the host and holzi's appearance code read it.
@@ -55,8 +55,8 @@ plugin; Node on a developer machine and in CI for the check.
 baked into a class; the layer must not depend on holzi or on the SDK; no alias of an old token name (spec
 assumption).
 
-**Scale/Scope**: about 100 files use the old neutral names across the layer (21), holzi (25) and the extensions (52);
-this spec converts the layer's 21 only. 41 shadcn components in the layer.
+**Scale/Scope**: about 100 files use the old neutral names across the layer (27), holzi (25) and the extensions (52);
+this spec converts the layer's 27 only. 41 shadcn components in the layer.
 
 ## Constitution Check
 
@@ -101,7 +101,7 @@ packages/haex-ui/
 ├── assets/css/
 │   ├── theme.css                 # roles, neutral surfaces, spacing, radius, type, compact mode
 │   └── tailwind.css              # (existing) unchanged unless the theme import order needs it
-├── components/shadcn/**          # the 21 files that used neutral secondary/accent move to muted/hover
+├── components/shadcn/**          # the 27 files that used neutral secondary/accent move to muted/hover
 ├── DESIGN.md                     # new
 ├── README.md                     # updated: the roles, the plugin, the check
 ├── lib/
@@ -136,7 +136,7 @@ Each stage is a pull request in haextension and keeps the layer's own check gree
 
 | Stage | Content                                                                                                                                      | Stories | Verifies by                                                                                        |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| A     | `theme.css`: roles, neutral surfaces, spacing, radius, type, compact mode; the 21 component files; `tokens.ts` lists; `theme.test.ts` parity | 1, 2    | tests; a sample app extending the layer beside holzi, light/dark, narrow and wide (quickstart 1-3) |
+| A     | `theme.css`: roles, neutral surfaces, spacing, radius, type, compact mode; the 27 component files; `tokens.ts` lists; `theme.test.ts` parity | 1, 2    | tests; a sample app extending the layer beside holzi, light/dark, narrow and wide (quickstart 1-3) |
 | B     | Plugin and `applyTokens`, tests                                                                                                              | 3       | tests; quickstart 4                                                                                |
 | C     | Check: rules, config, CLI, tests, the layer's own config; run against the layer, report-only against an app                                  | 5       | tests; planted violations (quickstart 5)                                                           |
 | D     | `DESIGN.md`, README                                                                                                                          | 4       | review against SC-006, SC-007                                                                      |
@@ -146,7 +146,7 @@ design; until then the layer's new `theme.css` is not consumed, which is why not
 
 ## Risks
 
-- **A one-pass rename with a name that keeps a valid class** (`bg-secondary`): the layer's 21 files are converted in
+- **A one-pass rename with a name that keeps a valid class** (`bg-secondary`): the layer's 27 files are converted in
   stage A and verified by the old-neutral rule (R5) run against the layer with an empty exception list. The apps are
   covered by the same rule in their own steps.
 - **Amber against `warning`**: the two are close in hue. Stage A picks the values (research R7); the contrast and
