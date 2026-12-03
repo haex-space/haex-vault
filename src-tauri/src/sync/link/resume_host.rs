@@ -304,6 +304,16 @@ impl ResumeHost {
                 total: remaining,
             }),
         });
+        let mut report_progress = |connection: LinkProgress| {
+            let progress = shown(connection);
+            // Only ever grows, so a repeated or late value changes nothing.
+            store_plan_done(&replica, &link_id, progress.done);
+            on_progress(ResumeProgress {
+                link_id,
+                name: name.clone(),
+                progress,
+            });
+        };
         let reply = tokio::select! {
             biased;
             _ = _running.cancel.cancelled() => return Err(LinkError::Refused),
@@ -313,16 +323,7 @@ impl ResumeHost {
                 &mut outbox,
                 &transfer,
                 LinkProgress { done: 0, total: remaining },
-                &mut |connection: LinkProgress| {
-                    let progress = shown(connection);
-                    // Only ever grows, so a repeated or late value changes nothing.
-                    store_plan_done(&replica, &link_id, progress.done);
-                    on_progress(ResumeProgress {
-                        link_id,
-                        name: name.clone(),
-                        progress,
-                    });
-                },
+                &mut report_progress,
                 timings,
             ) => reply?,
         };
