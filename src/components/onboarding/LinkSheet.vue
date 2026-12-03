@@ -28,9 +28,12 @@ import type { LinkJoinState } from '@bindings/LinkJoinState'
 
 interface Props {
   open: boolean
+  /** A paused link the person went on with from the start page (spec 106): the sheet follows it
+   * instead of asking for a code. */
+  resumed?: LinkJoinState | null
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { resumed: null })
 const emit = defineEmits<{
   'update:open': [value: boolean]
   /** The link finished; the vault exists and can be unlocked. */
@@ -63,6 +66,14 @@ const moreOpen = ref(false)
 const scannerOpen = ref(false)
 /** `null` while the form is shown. */
 const state = ref<LinkJoinState | null>(null)
+// A link that goes on from the start page shows from its state on, as one started here does.
+watch(
+  () => props.resumed,
+  (next) => {
+    if (next !== null) state.value = next
+  },
+  { immediate: true },
+)
 let parseRun = 0
 let parsePending: Promise<boolean> | null = null
 /** The code `applyLinkTextAsync` put into the field itself; the watcher of the field must not read
