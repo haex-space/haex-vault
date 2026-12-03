@@ -68,3 +68,7 @@ pub mod default_limits {
 #[cfg(test)]
 #[path = "capabilities_tests.rs"]
 mod capabilities_tests;
+
+#[cfg(test)]
+#[path = "host_tests.rs"]
+mod host_tests;

@@ -1,6 +1,7 @@
 //! `extension_frame_open`, `extension_frame_close`, `extension_frame_reloaded` and
 //! `extension_bridge_call` (contracts/tauri-commands.md §Rahmen).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -245,18 +246,20 @@ pub async fn extension_bridge_call(
     Ok(answer(id, outcome))
 }
 
-/// haex-vault's window reports its color scheme and language (for `extension_context_get`); when
-/// either changed, every open frame hears `haextension:context:changed {context}` (T084). Only
-/// haex-vault's own window can call this; an extension reaches nothing but `extension_bridge_call`.
+/// haex-vault's window reports its color scheme, language and the colour token map of the scheme
+/// shown (for `extension_context_get`, spec 108); when any changed, every open frame hears
+/// `haextension:context:changed {context}` (T084). Only haex-vault's own window can call this; an
+/// extension reaches nothing but `extension_bridge_call`.
 #[tauri::command]
 pub async fn extension_host_context_set(
     app: AppHandle,
     state: State<'_, AppState>,
     theme: String,
     locale: String,
+    tokens: BTreeMap<String, String>,
 ) -> Result<()> {
     let host = state.extensions();
-    if !host.set_context(&theme, &locale) {
+    if !host.set_context(&theme, &locale, &tokens) {
         return Ok(());
     }
     // Without an open vault there is no frame to tell.

@@ -1,6 +1,7 @@
 // These tests switch an extension off directly in the registry.
 #![allow(clippy::disallowed_methods)]
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Condvar, Mutex};
 
@@ -109,14 +110,24 @@ fn code(outcome: Result<Value, BridgeError>) -> u16 {
 #[test]
 fn context_and_info_describe_haex_and_the_calling_extension_only() {
     let s = setup();
-    s.ctx.host.set_context("dark", "en");
+    // Without a map the context still has the field, an empty object (spec 108).
+    s.ctx.host.set_context("dark", "en", &BTreeMap::new());
     let context = call(&s.ctx, "extension_context_get", &Value::Null).unwrap();
     assert_eq!(context["theme"], "dark");
     assert_eq!(context["locale"], "en");
     assert_eq!(context["deviceId"], s.ctx.device.to_string());
     assert_eq!(context["platform"], std::env::consts::OS);
+    assert_eq!(context["tokens"], json!({}));
 
-    s.ctx.host.set_context("sepia", "de");
+    let tokens = BTreeMap::from([("--primary".to_owned(), "oklch(0.628 0.137 237)".to_owned())]);
+    s.ctx.host.set_context("dark", "en", &tokens);
+    let context = call(&s.ctx, "extension_context_get", &Value::Null).unwrap();
+    assert_eq!(
+        context["tokens"],
+        json!({"--primary": "oklch(0.628 0.137 237)"})
+    );
+
+    s.ctx.host.set_context("sepia", "de", &BTreeMap::new());
     let context = call(&s.ctx, "extension_context_get", &Value::Null).unwrap();
     assert_eq!(context["theme"], "system");
 
@@ -124,6 +135,24 @@ fn context_and_info_describe_haex_and_the_calling_extension_only() {
     assert_eq!(info["name"], "notes-like");
     assert_eq!(info["displayName"], "Notes");
     assert_eq!(info["version"], "1.2.0");
+}
+
+#[test]
+fn no_method_lets_a_frame_set_the_context() {
+    // Only haex-vault's own window sets scheme, language and the colour tokens, through a Tauri
+    // command; a frame can read the context and nothing more (spec 108, FR-011).
+    assert!(!crate::extensions::bridge::allowlist::METHODS
+        .iter()
+        .any(|m| m.name.contains("context_set")));
+    let s = setup();
+    assert_eq!(
+        code(call(
+            &s.ctx,
+            "extension_host_context_set",
+            &json!({"tokens": {}})
+        )),
+        ExtensionErrorCode::NotSupported.as_u16(),
+    );
 }
 
 #[test]
