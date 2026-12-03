@@ -490,6 +490,9 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
         let final_name = free_name(&name, |candidate| used.contains(&candidate.to_lowercase()));
         used.insert(final_name.to_lowercase());
         let path = folder.join(&final_name);
+        if touches_denied(&environment, &path, Reach::Path) {
+            return Err(super::protected());
+        }
         match write_new(&path, &data) {
             Ok(()) => {
                 written.push(json!({ "fileName": final_name, "path": path.to_string_lossy() }));
