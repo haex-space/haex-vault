@@ -54,6 +54,9 @@ pub struct LinkingStatus {
     /// its connection by (spec 106).
     #[ts(optional)]
     pub remote_id: Option<String>,
+    /// The stable transfer id, for matching a paused link after a break.
+    #[ts(optional)]
+    pub link_id: Option<String>,
 }
 
 /// The code a main device shows.

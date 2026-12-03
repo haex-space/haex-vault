@@ -309,9 +309,11 @@ async fn run<R: Runtime>(
                 return;
             };
             match event {
-                ResumeEvent::Progress(progress) => runtime
-                    .link
-                    .resume_progress(progress.name, progress.progress),
+                ResumeEvent::Progress(progress) => runtime.link.resume_progress_with_id(
+                    progress.link_id,
+                    progress.name,
+                    progress.progress,
+                ),
                 ResumeEvent::Linked(_) => {
                     runtime.link.resume_ended();
                     (runtime.wake)();

@@ -129,8 +129,7 @@ impl Drop for RunGuard<'_> {
     }
 }
 
-/// Keeps new continuations out and waits for any current one to stop before a paused link is
-/// deleted. Drop releases the temporary block even if the storage operation fails.
+/// Prevents a new continuation until the cancelled link record has been removed.
 pub struct CancelGuard<'a> {
     host: &'a ResumeHost,
     link_id: [u8; 32],
@@ -168,17 +167,19 @@ impl ResumeHost {
             .contains(link_id)
     }
 
+    /// Blocks new continuations and stops any active one before its paused record is removed.
     pub async fn block_and_stop(&self, link_id: &[u8; 32]) -> CancelGuard<'_> {
         self.cancelling
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(*link_id);
-        let control = self
-            .running_cancel
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(link_id)
-            .cloned();
+        let control = {
+            self.running_cancel
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(link_id)
+                .cloned()
+        };
         if let Some(control) = control {
             control.cancel.cancel();
             loop {
@@ -304,7 +305,7 @@ impl ResumeHost {
                 total: remaining,
             }),
         });
-        let mut report_progress = |connection: LinkProgress| {
+        let mut report_progress = |_: [u8; 32], connection: LinkProgress| {
             let progress = shown(connection);
             // Only ever grows, so a repeated or late value changes nothing.
             store_plan_done(&replica, &link_id, progress.done);
@@ -332,7 +333,9 @@ impl ResumeHost {
             LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
             _ => return Err(LinkError::Protocol("expected Done for this link")),
         }
-        publish(&self.replica, &self.keys, self.vault, &link_id).await?;
+        if !publish(&self.replica, &self.keys, self.vault, &link_id).await? {
+            return Err(LinkError::Refused);
+        }
         Ok(Resumed {
             link_id,
             name: record.peer_name,

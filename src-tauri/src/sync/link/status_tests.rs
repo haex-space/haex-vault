@@ -45,6 +45,7 @@ fn the_status_sent_to_the_interface_names_the_progress_in_camel_case() {
         new_device_name: Some("laptop".into()),
         progress: Some(progress(5, 10)),
         remote_id: Some("ab".repeat(32)),
+        link_id: None,
     };
     assert_eq!(
         serde_json::to_value(status).expect("serialize"),
@@ -53,6 +54,7 @@ fn the_status_sent_to_the_interface_names_the_progress_in_camel_case() {
             "newDeviceName": "laptop",
             "progress": { "done": 5, "total": 10 },
             "remoteId": "ab".repeat(32),
+            "linkId": null,
         })
     );
 }

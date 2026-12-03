@@ -122,7 +122,7 @@ async fn read(
     }
     send.flush().await.expect("flush");
     let mut seen = Vec::new();
-    let result = applied::read_until_other(&mut recv, plan, |p| seen.push(p)).await;
+    let result = applied::read_until_other(&mut recv, plan, [0; 32], |_, p| seen.push(p)).await;
     (result, seen)
 }
 

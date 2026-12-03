@@ -14,4 +14,4 @@ progress?: LinkProgress,
  * The new device's endpoint id as hex, once it is connected: the key `connection_paths` lists
  * its connection by (spec 106).
  */
-remoteId?: string, };
+remoteId?: string, linkId?: string, };
