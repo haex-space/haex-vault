@@ -141,7 +141,9 @@
       "waiting": "Warte auf das andere Gerät. Die Übertragung geht von selbst weiter.",
       "reconnecting": "Verbinde erneut …",
       "until": "Kann weitergehen bis {time}",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "titleUnknown": "Pausiert: {name}",
+      "titleUnnamedUnknown": "Pausiert"
     },
     "cannotContinue": "Die Verknüpfung konnte nicht fortgesetzt werden. Beginne mit einem neuen Code von vorn."
   },

@@ -30,8 +30,8 @@ pub(super) fn is_a_break(error: &LinkError) -> bool {
 }
 
 /// The record this vault continues from, if the first exchange got as far as the plan.
-pub(super) fn record_of(db: &haex_crdt::Database) -> Option<ResumeRecord> {
-    query::read(db, |r| resume_record::load(r)).ok().flatten()
+pub(super) fn record_of(db: &haex_crdt::Database) -> haex_crdt::Result<Option<ResumeRecord>> {
+    query::read(db, |r| resume_record::load(r))
 }
 
 /// Waits in the paused state and tries to continue until the link is over. `Ok` when it was

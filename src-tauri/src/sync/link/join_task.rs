@@ -242,16 +242,42 @@ impl LinkJoin {
                 reason: "a link is already in progress".into(),
             });
         }
-        let vault = LinkVault::reopen(app, name, passphrase).await?;
-        let Some(record) = resume::record_of(&vault.db) else {
-            // A paused vault without the record of its link cannot be continued.
-            vault.discard();
-            return Err(HaexError::NotFound {
-                name: name.to_string(),
-            });
-        };
+        // Reserve the running slot before opening the vault. Removal and other resume commands
+        // must see the in-flight restart while this await is running.
         let cancel = CancellationToken::new();
         let done = Arc::new(Notify::new());
+        self.set(&emit, cancel.clone(), done.clone(), LinkJoinState::Searching);
+        let vault = match LinkVault::reopen(app, name, passphrase).await {
+            Ok(vault) => vault,
+            Err(error) => {
+                self.clear_if(&done);
+                return Err(error);
+            }
+        };
+        let record = match resume::record_of(&vault.db) {
+            Ok(Some(record)) => record,
+            Ok(None) => {
+                // A paused vault without the record of its link cannot be continued.
+                vault.discard();
+                self.clear_if(&done);
+                return Err(HaexError::NotFound {
+                    name: name.to_string(),
+                });
+            }
+            Err(error) => {
+                // A failed read does not prove that the paused vault is incomplete.
+                self.clear_if(&done);
+                return Err(error.into());
+            }
+        };
+        if cancel.is_cancelled() {
+            vault.discard();
+            let state = LinkJoinState::Failed {
+                reason: LinkFailure::ConnectionLost,
+            };
+            self.set(&emit, cancel, done, state.clone());
+            return Ok(state);
+        }
         let state = resume::paused_state(&record, false);
         self.set(&emit, cancel.clone(), done.clone(), state.clone());
         let this = self.clone();
@@ -522,22 +548,30 @@ async fn exchange(
             // A break after the plan keeps the vault: the link is paused and continued, not lost
             // (spec 106). Anything else ends it as before.
             if resume::is_a_break(&error) && !cancel.is_cancelled() {
-                if let Some(record) = resume::record_of(&vault.db) {
-                    // The vault stays over a restart of the app while the link waits.
-                    if let Err(error) = vault.mark_paused(record.started_at) {
-                        log::warn!("sync: the paused link could not be marked: {error}");
+                match resume::record_of(&vault.db) {
+                    Ok(Some(record)) => {
+                        // The vault stays over a restart of the app while the link waits.
+                        if let Err(error) = vault.mark_paused(record.started_at) {
+                            log::warn!("sync: the paused link could not be marked: {error}");
+                            return Err(LinkFailure::ConnectionLost);
+                        }
+                        return resume::continue_link(
+                            this,
+                            emit,
+                            cancel,
+                            &replica,
+                            &vault.keys,
+                            config,
+                            endpoint,
+                            record,
+                        )
+                        .await;
                     }
-                    return resume::continue_link(
-                        this,
-                        emit,
-                        cancel,
-                        &replica,
-                        &vault.keys,
-                        config,
-                        endpoint,
-                        record,
-                    )
-                    .await;
+                    Ok(None) => {}
+                    Err(error) => {
+                        log::warn!("sync: could not read the paused link record: {error}");
+                        return Err(LinkFailure::CannotContinue);
+                    }
                 }
             }
             Err(failure_of(&error))

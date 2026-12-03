@@ -141,7 +141,9 @@
       "waiting": "Waiting for the other device. The transfer goes on by itself.",
       "reconnecting": "Connecting again …",
       "until": "Can go on until {time}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleUnknown": "Paused: {name}",
+      "titleUnnamedUnknown": "Paused"
     },
     "cannotContinue": "The link could not be continued. Start again with a new code."
   },

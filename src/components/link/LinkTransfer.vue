@@ -81,11 +81,15 @@ const paused = computed(() =>
       <p class="font-medium" role="status" data-testid="link-paused">
         {{
           paused.name === null
-            ? t('link.paused.titleUnnamed', { percent: paused.percent ?? 0 })
-            : t('link.paused.title', {
-                name: paused.name,
-                percent: paused.percent ?? 0,
-              })
+            ? paused.percent === null
+              ? t('link.paused.titleUnnamedUnknown')
+              : t('link.paused.titleUnnamed', { percent: paused.percent })
+            : paused.percent === null
+              ? t('link.paused.titleUnknown', { name: paused.name })
+              : t('link.paused.title', {
+                  name: paused.name,
+                  percent: paused.percent,
+                })
         }}
       </p>
       <p class="text-sm text-muted-foreground" data-testid="link-paused-hint">
