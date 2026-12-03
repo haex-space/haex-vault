@@ -256,7 +256,8 @@ async fn blocking_switched_off_takes_the_engine_from_open_tabs() {
     let mut settings = only_mine();
     settings.enabled = false;
     lists.set_settings(settings);
-    assert!(lists.live().await.is_none());
+    let live_after = lists.live().await.expect("open tabs keep watching filters");
+    assert!(live_after.get().is_none());
     assert!(live.get().is_none(), "an open tab blocks nothing any more");
 }
 
