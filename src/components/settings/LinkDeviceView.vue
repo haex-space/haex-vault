@@ -14,6 +14,8 @@ import { toast } from 'vue-sonner'
 import type { LinkCodeInfo } from '@bindings/LinkCodeInfo'
 import type { LinkingStatus } from '@bindings/LinkingStatus'
 import type { LinkProgress } from '@bindings/LinkProgress'
+import type { PausedLink } from '@bindings/PausedLink'
+import { pausedText } from '~/lib/sync/linkProgress'
 
 type Phase =
   | 'idle'
@@ -32,8 +34,10 @@ const {
   cancelCodeAsync,
   confirmAsync,
   rejectAsync,
+  pausedCancelAsync,
   onHostState,
 } = useDeviceLink()
+const { syncStatusAsync } = useSync()
 
 const phase = ref<Phase>('idle')
 const code = ref<LinkCodeInfo | null>(null)
@@ -46,6 +50,9 @@ const progress = ref<LinkProgress | null>(null)
 const remoteId = ref<string | null>(null)
 const now = ref(Date.now())
 let devicesChanged = false
+/** Links a new device broke off and may continue (spec 106): read from the backend, which keeps
+ * them over a restart. */
+const pausedLinks = ref<PausedLink[]>([])
 
 // `null` when the text is too long for a QR code that scans reliably (spec 085, research R7).
 const qrSource = computed(() =>
@@ -65,7 +72,18 @@ const remaining = computed(() => {
 let ticker: ReturnType<typeof setInterval> | undefined
 const stops: UnlistenFn[] = []
 
+/** Reads the paused links again; a failure is a toast, the list stays as it was. */
+async function readPaused(): Promise<PausedLink[]> {
+  try {
+    pausedLinks.value = (await syncStatusAsync()).pausedLinks
+  } catch (e) {
+    toast.error(errString(e), { id: 'link-paused-read' })
+  }
+  return pausedLinks.value
+}
+
 onMounted(async () => {
+  void readPaused()
   ticker = setInterval(() => (now.value = Date.now()), 1000)
   stops.push(
     await onHostState(onStatus),
@@ -93,16 +111,63 @@ function onStatus(status: LinkingStatus | null) {
     return
   }
   if (status?.stage === 'transferring') {
-    // Our own answer already moved the view to `sending`; this keeps the bar current.
+    // Our own answer already moved the view to `sending`. A paused link whose device came back
+    // continues without any answer: its transfer shows from here on.
+    if (phase.value === 'idle' || phase.value === 'ended') {
+      devicesChanged = false
+      newDeviceName.value = status.newDeviceName ?? ''
+      phase.value = 'sending'
+    }
     if (phase.value === 'sending') progress.value = status.progress ?? null
     return
   }
   if (status?.stage === 'code_shown') return
   if (phase.value === 'sending') {
-    finish(devicesChanged ? 'done' : 'failed')
+    void endSending()
   } else if (phase.value === 'code' || phase.value === 'confirm') {
     finish('ended')
+  } else {
+    void readPaused()
   }
+}
+
+/**
+ * The status went away while the vault was going over: either the link ended, or the connection
+ * broke and the link waits to be continued, which is not a failure (the list of paused links shows
+ * it).
+ */
+async function endSending() {
+  if (devicesChanged) return finish('done')
+  const paused = await readPaused()
+  const name = newDeviceName.value
+  if (paused.some((link) => (link.newDeviceName ?? '') === name)) {
+    phase.value = 'idle'
+    return
+  }
+  finish('failed')
+}
+
+/** "Paused: <name>, <percent> %", or without the name when the record from before did not keep it. */
+function pausedTitle(link: PausedLink): string {
+  const text = pausedText(
+    link.progress ?? null,
+    link.newDeviceName ?? null,
+    false,
+  )
+  const percent = text.percent ?? 0
+  return text.name === null
+    ? t('link.paused.titleUnnamed', { percent })
+    : t('link.paused.title', { name: text.name, percent })
+}
+
+/** Gives up a paused link; a new device that returns is then refused. */
+async function onCancelPaused(link: PausedLink) {
+  try {
+    await pausedCancelAsync(link.linkId)
+  } catch (e) {
+    toast.error(errString(e))
+  }
+  await readPaused()
 }
 
 /** The end of a link: its outcome is a toast, the view keeps only the button to start again. */
@@ -192,6 +257,33 @@ function onAgain() {
 
 <template>
   <section class="flex flex-col gap-3" data-testid="link-device-view">
+    <SettingsGroup
+      v-if="pausedLinks.length > 0 && phase !== 'sending'"
+      :label="t('link.paused.list')"
+      data-testid="link-paused-list"
+    >
+      <SettingsRow
+        v-for="link in pausedLinks"
+        :key="link.linkId"
+        icon="lucide:pause"
+        :title="pausedTitle(link)"
+        :description="
+          t('link.paused.until', {
+            time: new Date(link.expiresAt).toLocaleString(),
+          })
+        "
+        data-testid="link-paused"
+      >
+        <UiButton
+          variant="outline"
+          data-testid="link-paused-cancel"
+          @click="onCancelPaused(link)"
+        >
+          {{ t('link.paused.cancel') }}
+        </UiButton>
+      </SettingsRow>
+    </SettingsGroup>
+
     <SettingsGroup v-if="phase === 'idle'">
       <SettingsRow
         icon="lucide:qr-code"

@@ -82,15 +82,27 @@ const doneVaultName = computed(() => {
   const current = state.value
   return current?.state === 'done' ? current.vaultName : ''
 })
-/** While the vault goes over: how far it has come; otherwise `null`. */
+/** While the vault goes over, or the link waits to go on: how far it has come; otherwise `null`. */
 const transferProgress = computed(() => {
   const current = state.value
-  return current?.state === 'transferring' ? current.progress : null
+  return current?.state === 'transferring' || current?.state === 'paused'
+    ? current.progress
+    : null
+})
+/** The link broke off and waits to be continued (spec 106). */
+const paused = computed(() => state.value?.state === 'paused')
+// Back from standby, the first try need not wait out the rest of a pause.
+useLinkResumeOnReturn(() => paused.value)
+/** A try to continue runs now. */
+const reconnecting = computed(() => {
+  const current = state.value
+  return current?.state === 'paused' && current.reconnecting
 })
 /** The main device's endpoint id once connected, for the connection info. */
 const remoteId = computed(() => {
   const current = state.value
   return current?.state === 'transferring' ||
+    current?.state === 'paused' ||
     current?.state === 'waiting_for_confirmation'
     ? current.remoteId
     : null
@@ -102,7 +114,14 @@ const failureReason = computed(() => {
 
 // The end of a link shows as a toast; the sheet keeps the button that goes on from there.
 watch(stateKind, (kind) => {
-  if (kind === 'failed')
+  // A link that cannot be continued is not an error of this device: one fixed toast, and the
+  // button to start again with a new code stays (spec 106, FR-013).
+  if (kind === 'failed' && failureReason.value === 'cannot_continue')
+    toast.error(t('link.cannotContinue'), {
+      id: 'link-cannot-continue',
+      description: t('onboarding.link.failedHint'),
+    })
+  else if (kind === 'failed')
     toast.error(t(`onboarding.link.failed.${failureReason.value}`), {
       description: t('onboarding.link.failedHint'),
     })
@@ -482,10 +501,13 @@ function onOpenVault() {
       >
         <template v-if="running">
           <LinkTransfer
-            v-if="stateKind === 'transferring'"
+            v-if="stateKind === 'transferring' || paused"
             :progress="transferProgress"
             :remote-id="remoteId"
+            :paused="paused"
+            :reconnecting="reconnecting"
             :label="t('onboarding.link.state.transferring')"
+            @cancel="onCancel"
           />
           <template v-else>
             <Icon name="lucide:loader-circle" class="size-8 animate-spin" />
@@ -521,7 +543,7 @@ function onOpenVault() {
         {{ t('onboarding.link.submit') }}
       </UiButton>
       <UiButton
-        v-else-if="running"
+        v-else-if="running && !paused"
         variant="outline"
         class="w-full"
         @click="onCancel"
@@ -536,6 +558,8 @@ function onOpenVault() {
       >
         {{ t('onboarding.link.openVault') }}
       </UiButton>
+      <!-- Paused: the button to give up is part of the paused view itself. -->
+      <template v-else-if="paused" />
       <UiButton v-else class="w-full" @click="onRetry">
         {{ t('onboarding.link.retry') }}
       </UiButton>

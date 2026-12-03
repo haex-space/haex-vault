@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { linkPercent, sizeText } from '../src/lib/sync/linkProgress.ts'
+import {
+  linkPercent,
+  pausedText,
+  sizeText,
+} from '../src/lib/sync/linkProgress.ts'
 import { downloadSpeed, type ProgressSample } from '../src/lib/transferSpeed.ts'
 
 test('a known transfer reads as done and total in MB', () => {
@@ -93,4 +97,49 @@ test('no speed from a single sample or from less than half a second', () => {
     ),
     null,
   )
+})
+
+test('a paused link shows the percent where it stopped', () => {
+  assert.deepEqual(pausedText({ done: 120, total: 480 }, 'Laptop', false), {
+    percent: 25,
+    name: 'Laptop',
+    hint: 'waiting',
+  })
+})
+
+test('a try that runs reads as connecting again, a wait as waiting', () => {
+  assert.equal(
+    pausedText({ done: 1, total: 2 }, null, true).hint,
+    'reconnecting',
+  )
+  assert.equal(pausedText({ done: 1, total: 2 }, null, false).hint, 'waiting')
+})
+
+test('a paused link without a known total shows no percent, and no name when none was given', () => {
+  assert.deepEqual(pausedText(null, undefined, false), {
+    percent: null,
+    name: null,
+    hint: 'waiting',
+  })
+  assert.equal(pausedText({ done: 1, total: 2 }, '   ', false).name, null)
+})
+
+test('after a continuation the percent does not fall back below where the break left it', () => {
+  // The break left 40 %; the continued transfer counts on from there (spec 106 FR-019).
+  const broke = pausedText({ done: 400, total: 1000 }, null, false).percent
+  const continued = [
+    { done: 400, total: 1000 },
+    { done: 520, total: 1000 },
+    { done: 1000, total: 1000 },
+  ].map((progress) => linkPercent(progress))
+  assert.equal(broke, 40)
+  assert.ok(continued.every((percent) => percent !== null && percent >= 40))
+  assert.deepEqual(
+    continued,
+    [...continued].sort((a, b) => (a ?? 0) - (b ?? 0)),
+  )
+})
+
+test('the percent of a paused link is capped at 100', () => {
+  assert.equal(pausedText({ done: 900, total: 500 }, null, false).percent, 100)
 })

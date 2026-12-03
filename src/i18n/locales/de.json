@@ -133,7 +133,17 @@
   },
   "link": {
     "percent": "{percent} %",
-    "size": "{done} von {total} {unit}"
+    "size": "{done} von {total} {unit}",
+    "paused": {
+      "list": "Pausierte Verknüpfungen",
+      "title": "Pausiert: {name}, {percent} %",
+      "titleUnnamed": "Pausiert bei {percent} %",
+      "waiting": "Warte auf das andere Gerät. Die Übertragung geht von selbst weiter.",
+      "reconnecting": "Verbinde erneut …",
+      "until": "Kann weitergehen bis {time}",
+      "cancel": "Abbrechen"
+    },
+    "cannotContinue": "Die Verknüpfung konnte nicht fortgesetzt werden. Beginne mit einem neuen Code von vorn."
   },
   "connection": {
     "info": {

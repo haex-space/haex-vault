@@ -39,3 +39,31 @@ export function sizeText(
   const done = Math.max(0, Math.min(progress.done, progress.total))
   return { done: text(done), total: text(progress.total), unit }
 }
+
+/** What a paused link shows (spec 106, user story 3): where it stopped and what it waits for. */
+export interface PausedText {
+  /** Whole percent where the transfer stopped, `null` while the total is not known. */
+  percent: number | null
+  /** The other device's name; `null` when it is not known (the new device never learns the main
+   * device's name before the link ends). */
+  name: string | null
+  /** `waiting` until a try runs, `reconnecting` while one does. */
+  hint: 'waiting' | 'reconnecting'
+}
+
+/**
+ * The standing state of a paused link. The percent is the one of the transfer itself, so after a
+ * continuation, whose progress starts where the break left it, it does not fall back.
+ */
+export function pausedText(
+  progress: LinkProgress | null | undefined,
+  name: string | null | undefined,
+  reconnecting: boolean,
+): PausedText {
+  const trimmed = name?.trim() ?? ''
+  return {
+    percent: linkPercent(progress),
+    name: trimmed === '' ? null : trimmed,
+    hint: reconnecting ? 'reconnecting' : 'waiting',
+  }
+}
