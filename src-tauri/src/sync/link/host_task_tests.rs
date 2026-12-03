@@ -25,6 +25,7 @@ fn awaiting(shared: &Shared, id: u64, decided: bool) {
         decide: (!decided).then_some(decide),
         progress: None,
         remote_id: "ab".repeat(32),
+        link_id: None,
         cancel: CancellationToken::new(),
     };
 }
@@ -233,6 +234,7 @@ fn a_continuation_does_not_push_aside_a_new_device_that_waits_for_its_answer() {
         decide: None,
         progress: None,
         remote_id: "ab".repeat(32),
+        link_id: None,
         cancel: CancellationToken::new(),
     };
 

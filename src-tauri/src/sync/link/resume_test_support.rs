@@ -157,7 +157,7 @@ pub(in crate::sync::link) async fn break_link(
             &host,
             |_| {},
             async { Decision::Accept { as_main: false } },
-            |progress| {
+            |_, progress| {
                 *sent.lock().expect("lock") = progress.done;
                 if cut.reached(progress) {
                     flag.store(true, Ordering::SeqCst);

@@ -136,7 +136,7 @@ pub(super) async fn link(
             &host,
             |new| *shown.lock().expect("lock") = Some(new.name),
             async move { decision },
-            |progress| {
+            |_, progress| {
                 host_progress.lock().expect("lock").push(progress);
                 timeline.lock().expect("lock").push((true, progress));
             },
