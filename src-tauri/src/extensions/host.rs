@@ -1,7 +1,7 @@
 //! The in-memory state of the extension host for the one vault of this process (ADR-0003): open
 //! frame sessions and the started bundles the protocol handler serves. It ends with the process.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -23,6 +23,9 @@ pub struct HostContext {
     /// `light`, `dark` or `system`, as the SDK's `ApplicationContext` names them.
     pub theme: &'static str,
     pub locale: String,
+    /// The colour token values for the scheme shown (spec 108): variable name with `--` to a CSS
+    /// colour, sanitised by `sanitize_tokens`. A sorted map, so equality and JSON are stable.
+    pub tokens: BTreeMap<String, String>,
 }
 
 impl Default for HostContext {
@@ -30,8 +33,43 @@ impl Default for HostContext {
         Self {
             theme: "system",
             locale: "de".to_owned(),
+            tokens: BTreeMap::new(),
         }
     }
+}
+
+/// Entries of a token map a frame may receive (spec 108, research R5).
+const MAX_TOKENS: usize = 64;
+const MAX_TOKEN_NAME: usize = 48;
+const MAX_TOKEN_VALUE: usize = 120;
+
+/// Keeps the entries that have the shape of a colour token: a name `--` plus 1 to 48 of
+/// `[a-z0-9-]` starting with a letter or digit, a value of 1 to 120 characters from
+/// `[A-Za-z0-9 .,%/()#+-]`, at most 64 entries (the first by name). The caller is haex-vault's own
+/// window; this only keeps a stray value from reaching every frame and bounds the size.
+fn sanitize_tokens(tokens: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let name_ok = |key: &str| {
+        key.strip_prefix("--").is_some_and(|name| {
+            (1..=MAX_TOKEN_NAME).contains(&name.len())
+                && name.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        })
+    };
+    let value_ok = |value: &str| {
+        (1..=MAX_TOKEN_VALUE).contains(&value.len())
+            && value.chars().all(|c| {
+                c.is_ascii_alphanumeric()
+                    || matches!(c, ' ' | '.' | ',' | '%' | '/' | '(' | ')' | '#' | '+' | '-')
+            })
+    };
+    tokens
+        .iter()
+        .filter(|(key, value)| name_ok(key) && value_ok(value))
+        .take(MAX_TOKENS)
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }
 
 /// What haex-vault does outside its window for extensions (US8): the app sets it once at start; tests
@@ -235,9 +273,15 @@ impl ExtensionHost {
             .clone()
     }
 
-    /// Takes over the color scheme and language haex-vault's window reports (a theme outside the SDK's
-    /// names counts as `system`); returns whether either changed.
-    pub fn set_context(&self, theme: &str, locale: &str) -> bool {
+    /// Takes over the color scheme, language and colour token map haex-vault's window reports (a
+    /// theme outside the SDK's names counts as `system`; the map is bounded by `sanitize_tokens`);
+    /// returns whether any of them changed.
+    pub fn set_context(
+        &self,
+        theme: &str,
+        locale: &str,
+        tokens: &BTreeMap<String, String>,
+    ) -> bool {
         let theme = match theme {
             "light" => "light",
             "dark" => "dark",
@@ -246,6 +290,7 @@ impl ExtensionHost {
         let next = HostContext {
             theme,
             locale: locale.to_owned(),
+            tokens: sanitize_tokens(tokens),
         };
         let mut current = self.context.lock().unwrap_or_else(PoisonError::into_inner);
         let changed = *current != next;

@@ -16,7 +16,8 @@ use crate::storage::query::Query;
 
 pub const MODULE: &str = module_path!();
 
-/// The SDK's `ApplicationContext` on `device`: `{theme, locale, platform, deviceId}`.
+/// The SDK's `ApplicationContext` on `device`: `{theme, locale, platform, deviceId, tokens}`; `tokens`
+/// is always an object, `{}` without a map (spec 108).
 pub fn context_of(host: &ExtensionHost, device: Uuid) -> Value {
     let context = host.context();
     json!({
@@ -24,10 +25,11 @@ pub fn context_of(host: &ExtensionHost, device: Uuid) -> Value {
         "locale": context.locale,
         "platform": crate::platform::os_name(),
         "deviceId": device.to_string(),
+        "tokens": context.tokens,
     })
 }
 
-/// `{theme, locale, platform, deviceId}`.
+/// `{theme, locale, platform, deviceId, tokens}`.
 pub fn context_get(ctx: &CallContext, _params: &Value) -> Result<Value, BridgeError> {
     Ok(context_of(&ctx.host, ctx.device))
 }

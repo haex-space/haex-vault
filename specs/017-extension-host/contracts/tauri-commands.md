@@ -69,9 +69,13 @@ außerhalb wird mit `InvalidInput` abgelehnt, nichts wird geschrieben.
 
 Ereignis `extension-frame-event {frame, type, data, timestamp}`.
 
-`extension_host_context_set {theme, locale}` (nur haex-vaults Fenster): Farbschema (`light` | `dark` | `system`) und
-Sprache, wie haex-vaults Oberfläche sie anwendet; Grundlage von `extension_context_get`. So liest nur das Frontend
-die Einstellungen, und Rust kennt sie trotzdem.
+`extension_host_context_set {theme, locale, tokens}` (nur haex-vaults Fenster): Farbschema (`light` | `dark` | `system`),
+Sprache und die Farbwerte (`tokens`, ein Objekt von Variablenname mit `--` auf CSS-Farbe, für das gezeigte Schema, `{}` ohne
+Werte), wie haex-vaults Oberfläche sie anwendet; Grundlage von `extension_context_get`, das `{theme, locale, platform,
+deviceId, tokens}` liefert. Rust begrenzt die Form von `tokens` (höchstens 64 Einträge, Name `--` plus
+`[a-z0-9-]`, Wert 1 bis 120 Zeichen aus `[A-Za-z0-9 .,%/()#+-]`; anderes wird verworfen) und meldet unveränderte
+Werte nicht weiter (Spec 108, `specs/108-extension-host-tokens/contracts/context.md`). So liest nur das Frontend die
+Einstellungen, und Rust kennt sie trotzdem.
 
 ## Weitere Ereignisse
 
