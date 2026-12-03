@@ -20,6 +20,7 @@ const deleteCookies = useActionOrThrow(
 
 const cookies = ref<CookieView[] | null>(null)
 const loading = ref(false)
+let loadRequest = 0
 /** The website whose "alle löschen" waits for its confirmation. */
 const confirming = ref<string | null>(null)
 
@@ -32,13 +33,15 @@ const sites = computed(() => {
 })
 
 async function loadAsync() {
+  const request = ++loadRequest
   loading.value = true
   try {
-    cookies.value = await invoke<CookieView[]>('agent_browser_cookies')
+    const loaded = await invoke<CookieView[]>('agent_browser_cookies')
+    if (request === loadRequest) cookies.value = loaded
   } catch (error) {
-    toast.error(errString(error))
+    if (request === loadRequest) toast.error(errString(error))
   } finally {
-    loading.value = false
+    if (request === loadRequest) loading.value = false
   }
 }
 
