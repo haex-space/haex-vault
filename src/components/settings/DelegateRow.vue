@@ -229,6 +229,15 @@ function confirmRemove() {
     >
       {{ t('settings.cliTools.cancel') }}
     </UiButton>
+    <div v-if="status && installing(status)" class="hidden @3xl:flex">
+      <UiButtonDelete
+        class="invisible"
+        aria-hidden="true"
+        tabindex="-1"
+        disabled
+        :label="t('settings.cliTools.remove')"
+      />
+    </div>
     <template v-else>
       <UiButton
         v-if="status && installable(status)"
@@ -307,6 +316,16 @@ function confirmRemove() {
           :disabled="removing || connecting"
           :data-testid="`cli-tool-remove-${vendor}`"
           @click="removeOpen = true"
+        />
+        <!-- Without a removal the slot stays as wide as with it, so Install, Connect and Cancel end
+             at the same place in every row. -->
+        <UiButtonDelete
+          v-else
+          class="invisible"
+          aria-hidden="true"
+          tabindex="-1"
+          disabled
+          :label="t('settings.cliTools.remove')"
         />
       </div>
       <ShadcnDropdownMenu v-if="(status && usable(status)) || removable">
