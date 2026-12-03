@@ -41,6 +41,18 @@ pub(super) struct Reports {
 /// Whether another session of the page answers its requests.
 pub(super) type Skip = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// Child frame watches must stop when the parent watch ends, including when its future is canceled.
+#[derive(Default)]
+struct ChildWatches(HashMap<String, tokio::task::JoinHandle<()>>);
+
+impl Drop for ChildWatches {
+    fn drop(&mut self) {
+        for watch in self.0.values() {
+            watch.abort();
+        }
+    }
+}
+
 /// Answers the paused requests of `session` and sets up the frames that attach to it. A refused
 /// document of `main` (the tab's own frame, whose id is the target's) and any refused request that
 /// would have changed something fail a tool; a refused frame stays empty. What the marker reports
@@ -59,7 +71,7 @@ pub(super) fn watch(
         // The address of the document in each frame of this session, the source the tracker
         // filters judge a request by (research R16).
         let mut pages = reports.initial_pages.clone();
-        let mut child_watches = HashMap::new();
+        let mut child_watches = ChildWatches::default();
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {
@@ -136,7 +148,7 @@ pub(super) fn watch(
                         Arc::clone(&refused),
                         reports.clone(),
                     ));
-                    child_watches.insert(child.clone(), child_watch);
+                    child_watches.0.insert(child.clone(), child_watch);
                     let connection = Arc::clone(&connection);
                     let texts = reports.texts.clone();
                     let all = reports.filter.is_some();
@@ -157,7 +169,7 @@ pub(super) fn watch(
                 }
                 "Target.detachedFromTarget" => {
                     if let Some(child) = event.params["sessionId"].as_str() {
-                        if let Some(watch) = child_watches.remove(child) {
+                        if let Some(watch) = child_watches.0.remove(child) {
                             watch.abort();
                         }
                     }
@@ -180,9 +192,6 @@ pub(super) fn watch(
                 },
                 _ => {}
             }
-        }
-        for (_, child_watch) in child_watches {
-            child_watch.abort();
         }
     })
 }
