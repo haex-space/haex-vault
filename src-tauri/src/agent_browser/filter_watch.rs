@@ -69,12 +69,22 @@ impl FilterWatch {
             skip: Some(Arc::new(move || owned(&held))),
             initial_pages: HashMap::new(),
         };
-        fetch::hold_requests(connection, &session, true).await?;
-        target::attach_frames(connection, &session).await?;
-        page::enable(connection, &session).await?;
-        let frame_tree = connection
-            .call("Page.getFrameTree", serde_json::json!({}), Some(&session))
-            .await?;
+        let prepared: Result<Value> = async {
+            fetch::hold_requests(connection, &session, true).await?;
+            target::attach_frames(connection, &session).await?;
+            page::enable(connection, &session).await?;
+            connection
+                .call("Page.getFrameTree", serde_json::json!({}), Some(&session))
+                .await
+        }
+        .await;
+        let frame_tree = match prepared {
+            Ok(tree) => tree,
+            Err(error) => {
+                let _ = target::detach(connection, &session).await;
+                return Err(error);
+            }
+        };
         let mut initial_pages = HashMap::new();
         collect_frame_pages(&frame_tree["frameTree"], &mut initial_pages);
         let reports = Reports {

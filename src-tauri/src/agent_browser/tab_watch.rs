@@ -59,6 +59,7 @@ pub(super) fn watch(
         // The address of the document in each frame of this session, the source the tracker
         // filters judge a request by (research R16).
         let mut pages = reports.initial_pages.clone();
+        let mut child_watches = HashMap::new();
         while let Some(event) = events.recv().await {
             match event.method.as_str() {
                 "Fetch.requestPaused" => {
@@ -126,7 +127,7 @@ pub(super) fn watch(
                         (reports.on_target)(frame);
                     }
                     let child_events = connection.subscribe(Some(&child));
-                    tokio::spawn(watch(
+                    let child_watch = tokio::spawn(watch(
                         Arc::clone(&connection),
                         child.clone(),
                         None,
@@ -135,6 +136,7 @@ pub(super) fn watch(
                         Arc::clone(&refused),
                         reports.clone(),
                     ));
+                    child_watches.insert(child.clone(), child_watch);
                     let connection = Arc::clone(&connection);
                     let texts = reports.texts.clone();
                     let all = reports.filter.is_some();
@@ -152,6 +154,13 @@ pub(super) fn watch(
                         }
                         let _ = runtime::run_if_waiting(&connection, &child).await;
                     });
+                }
+                "Target.detachedFromTarget" => {
+                    if let Some(child) = event.params["sessionId"].as_str() {
+                        if let Some(watch) = child_watches.remove(child) {
+                            watch.abort();
+                        }
+                    }
                 }
                 "Runtime.bindingCalled" => match Signal::of(&event.params) {
                     // A new document's marker shows the agent steering; the user may have it.
@@ -171,6 +180,9 @@ pub(super) fn watch(
                 },
                 _ => {}
             }
+        }
+        for (_, child_watch) in child_watches {
+            child_watch.abort();
         }
     })
 }
