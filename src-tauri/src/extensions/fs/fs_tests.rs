@@ -599,6 +599,100 @@ fn saving_files_refuses_the_protected_places_of_haex_vault() {
     let s = setup();
     *lock(&s.dialogs.choice) = Some(s.protected.clone());
     let ctx = s.frame("good-notes-like.xt");
-    assert!(save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).is_err());
+    assert_eq!(
+        code(save_files(
+            &ctx,
+            json!([{ "fileName": "a.txt", "data": b64(b"x") }])
+        )),
+        1002
+    );
     assert!(!s.protected.join("a.txt").exists());
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_may_fill_a_folder_that_holds_a_protected_place() {
+    let s = setup();
+    *lock(&s.dialogs.choice) = Some(s.root.clone());
+    let ctx = s.frame("good-notes-like.xt");
+    save_files(&ctx, json!([{ "fileName": "a.txt", "data": b64(b"x") }])).unwrap();
+    assert_eq!(std::fs::read(s.root.join("a.txt")).unwrap(), b"x");
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_takes_one_to_two_hundred_entries() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+    let entries = |count: usize| {
+        Value::Array(
+            (0..count)
+                .map(|n| json!({ "fileName": format!("f{n}.txt"), "data": b64(b"x") }))
+                .collect(),
+        )
+    };
+
+    assert_eq!(
+        code(save_files(&ctx, entries(201))),
+        ExtensionErrorCode::Validation.as_u16()
+    );
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    let saved = save_files(&ctx, entries(200)).unwrap();
+    assert_eq!(saved["saved"].as_array().unwrap().len(), 200);
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_holds_each_file_to_the_limit_of_the_extension() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+    let id = ctx.session.extension_id.to_string();
+    ctx.db
+        .write_blocking(move |tx| {
+            tx.execute(
+                "UPDATE extension_limits SET max_response_bytes = 8 WHERE extension_id = ?1",
+                &[&id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let limit = ExtensionErrorCode::LimitExceeded.as_u16();
+    let entry = |data: &[u8]| json!([{ "fileName": "a.txt", "data": b64(data) }]);
+
+    // Too long to be decoded at all, and short enough to be decoded and counted.
+    assert_eq!(code(save_files(&ctx, entry(&[1; 12]))), limit);
+    assert_eq!(code(save_files(&ctx, entry(&[1; 9]))), limit);
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    save_files(&ctx, entry(&[1; 8])).unwrap();
+    assert_eq!(std::fs::read(folder.join("a.txt")).unwrap(), [1; 8]);
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[test]
+fn saving_files_cleans_the_names_it_writes() {
+    let s = setup();
+    let folder = s.outside.join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    *lock(&s.dialogs.choice) = Some(folder.clone());
+    let ctx = s.frame("good-notes-like.xt");
+
+    let saved = save_files(
+        &ctx,
+        json!([
+            { "fileName": ".bashrc", "data": b64(b"x") },
+            { "fileName": "CON.txt", "data": b64(b"y") },
+        ]),
+    )
+    .unwrap();
+
+    assert_eq!(std::fs::read(folder.join("_.bashrc")).unwrap(), b"x");
+    assert_eq!(std::fs::read(folder.join("_CON.txt")).unwrap(), b"y");
+    assert!(!folder.join(".bashrc").exists());
+    assert_eq!(saved["failed"], json!([]));
 }

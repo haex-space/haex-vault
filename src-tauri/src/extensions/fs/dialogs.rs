@@ -1,8 +1,9 @@
 //! The dialogs of the filesystem API (spec 017, US9, FR-048, research R19 steps 4 and 5): what the
 //! user chooses becomes a choice of the frame that asked, for exactly that file or folder, reading
 //! when opening and reading and writing when saving, until the frame closes. `save_file` writes in
-//! the same call; `open_file` and `show_image` hand a copy in haex-vault's scratch folder, named only
-//! by its file name, to the system's viewer.
+//! the same call, and `save_files` writes several files into one folder the user chose; `open_file`
+//! and `show_image` hand a copy in haex-vault's scratch folder, named only by its file name, to the
+//! system's viewer.
 //!
 //! The open and save dialogs hand over a chosen file ([`PickedFile`], spec 043 FR-022): a path on a
 //! desktop, a `content://` address of a document provider on Android. The frame gets what the
@@ -284,17 +285,94 @@ pub fn save_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
 /// The most files one `save_files` call writes.
 const MAX_SAVE_FILES: usize = 200;
 
-/// `name` reduced to a plain file name that every system accepts: no folders, no `:` (an alternate
-/// data stream on Windows), no control characters, no trailing dot or space. `None` when nothing
-/// is left.
+/// The most bytes all files of one `save_files` call hold together (the limit of the extension
+/// bounds each file alone).
+const MAX_SAVE_TOTAL_BYTES: usize = 512 * 1024 * 1024;
+
+/// The longest name `safe_name` returns, in bytes; room is left for the ` (n)` of `free_name`
+/// below the 255 bytes most file systems allow.
+const MAX_NAME_BYTES: usize = 200;
+
+/// The longest ending that stays when `safe_name` cuts a name; a longer one is no ending.
+const MAX_ENDING_BYTES: usize = 20;
+
+/// `total` plus `added` bytes, or `None` when that is more than one `save_files` call may write.
+fn within_budget(total: usize, added: usize) -> Option<usize> {
+    total
+        .checked_add(added)
+        .filter(|sum| *sum <= MAX_SAVE_TOTAL_BYTES)
+}
+
+/// A character that a name must not hold: a control character, one that Windows refuses in a name
+/// (`:` also opens an alternate data stream there), or one that reorders the text around it.
+fn forbidden_in_name(c: char) -> bool {
+    c.is_control()
+        || matches!(c, ':' | '<' | '>' | '"' | '|' | '?' | '*' | '\\')
+        || matches!(
+            c,
+            '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// Whether Windows takes `name` for a device (`CON`, `NUL.txt`, `COM1`, ...).
+fn is_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            stem.strip_prefix(prefix)
+                .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+        })
+}
+
+/// `name` cut to `MAX_NAME_BYTES`: the stem is shortened (at a character), the ending stays.
+fn shortened(name: String) -> String {
+    if name.len() <= MAX_NAME_BYTES {
+        return name;
+    }
+    let path = Path::new(&name);
+    let ending = path
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .filter(|e| e.len() <= MAX_ENDING_BYTES);
+    let stem = match &ending {
+        Some(ending) => &name[..name.len() - ending.len() - 1],
+        None => &name[..],
+    };
+    let room = MAX_NAME_BYTES - ending.as_ref().map_or(0, |e| e.len() + 1);
+    let cut = (0..=room)
+        .rev()
+        .find(|at| stem.is_char_boundary(*at))
+        .unwrap_or(0);
+    let stem = stem[..cut].trim_end_matches(['.', ' ']);
+    let stem = if stem.is_empty() { "_" } else { stem };
+    match ending {
+        Some(ending) => format!("{stem}.{ending}"),
+        None => stem.to_owned(),
+    }
+}
+
+/// `name` reduced to a plain file name that every system accepts: no folders, no character a
+/// system refuses or that reorders text, no trailing dot or space, no device name of Windows
+/// (prefixed with `_`), no leading dot (prefixed with `_`, so an extension cannot create a hidden
+/// configuration file such as `.bashrc`), at most `MAX_NAME_BYTES` bytes. `None` when nothing is
+/// left.
 fn safe_name(name: &str) -> Option<String> {
     let plain = Path::new(name).file_name()?.to_string_lossy().into_owned();
     let cleaned: String = plain
         .chars()
-        .map(|c| if c == ':' || c.is_control() { '_' } else { c })
+        .map(|c| if forbidden_in_name(c) { '_' } else { c })
         .collect();
     let cleaned = cleaned.trim_end_matches(['.', ' ']);
-    (!cleaned.is_empty()).then(|| cleaned.to_owned())
+    if cleaned.is_empty() {
+        return None;
+    }
+    let named = if cleaned.starts_with('.') || is_device_name(cleaned) {
+        format!("_{cleaned}")
+    } else {
+        cleaned.to_owned()
+    };
+    Some(shortened(named))
 }
 
 /// `name`, or `name (2)`, `name (3)`, ... before the last ending, the first one `taken` does not
@@ -308,30 +386,46 @@ fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
         .file_stem()
         .map_or(name.to_owned(), |s| s.to_string_lossy().into_owned());
     let ending = path.extension().map(|e| e.to_string_lossy().into_owned());
-    (2..)
-        .map(|n| match &ending {
+    let mut n: u32 = 2;
+    loop {
+        let candidate = match &ending {
             Some(ending) => format!("{stem} ({n}).{ending}"),
             None => format!("{stem} ({n})"),
-        })
-        .find(|candidate| !taken(candidate))
-        .unwrap_or_else(|| name.to_owned())
+        };
+        if !taken(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
 }
 
-/// Writes `data` into a new file; an existing one is never touched, even when it appeared a moment
-/// ago.
+/// Writes `data` into a new file; an existing one is never touched. A file that could not be
+/// written completely is removed again, as far as that works.
 fn write_new(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(path)?
-        .write_all(data)
+        .open(path)?;
+    let written = file.write_all(data);
+    drop(file);
+    if written.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    written
 }
 
 /// `{files: [{fileName, data (base64)}], title?}` -> `{folder, saved: [{fileName, path}], failed:
 /// [{fileName, error}]}`, or `null` when the user cancels. The user chooses one folder; each file
-/// goes straight into it under its own name (numbered when the name is taken, whatever the case,
-/// so it holds on case-insensitive systems too). The frame gets no access to the folder: the
-/// files are written here, in the same call.
+/// goes straight into it. The frame gets no access to the folder: the files are written here, in
+/// the same call.
+///
+/// Every entry is checked before the dialog opens, so an invalid one writes nothing. The limit
+/// of the extension (`max_bytes`) holds for each file, `MAX_SAVE_TOTAL_BYTES` for the whole call.
+/// A name is cleaned by `safe_name` (a leading dot or a device name of Windows gets a `_`) and,
+/// when the folder holds it already or an earlier entry took it, numbered; this ignores case, so
+/// it holds on case-insensitive systems too. An existing file is never overwritten. A file that
+/// cannot be written lands in `failed` with its cleaned requested name, not the numbered one; the
+/// others are still written and the answer is `Ok`.
 pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     BridgeError::unless(crate::platform::capabilities().folder_pick)?;
     let environment = ctx.host.fs.environment()?;
@@ -339,27 +433,37 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
         .get("files")
         .and_then(Value::as_array)
         .filter(|files| !files.is_empty() && files.len() <= MAX_SAVE_FILES)
-        .ok_or_else(|| invalid("files must hold between 1 and 200 entries"))?;
+        .ok_or_else(|| {
+            invalid(&format!(
+                "files must hold between 1 and {MAX_SAVE_FILES} entries"
+            ))
+        })?;
     let max = max_bytes(ctx)?;
+    let too_large = |what: &str| BridgeError::new(ExtensionErrorCode::LimitExceeded, what);
     // Everything is read before the dialog opens, so an invalid entry writes nothing.
     let mut decoded = Vec::with_capacity(files.len());
-    for file in files {
+    let mut total = 0;
+    for (index, file) in files.iter().enumerate() {
         let name = file
             .get("fileName")
             .and_then(Value::as_str)
             .and_then(safe_name)
-            .ok_or_else(|| invalid("fileName must name a file"))?;
-        let data = file
+            .ok_or_else(|| invalid(&format!("files[{index}].fileName must name a file")))?;
+        let encoded = file
             .get("data")
             .and_then(Value::as_str)
-            .and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).ok())
-            .ok_or_else(|| invalid("data must be base64"))?;
-        if data.len() > max {
-            return Err(BridgeError::new(
-                ExtensionErrorCode::LimitExceeded,
-                "data too large",
-            ));
+            .ok_or_else(|| invalid(&format!("files[{index}].data must be base64")))?;
+        // Checked before decoding, so an oversized string is never expanded.
+        if encoded.len() > max / 3 * 4 + 4 {
+            return Err(too_large("data too large"));
         }
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .map_err(|_| invalid(&format!("files[{index}].data must be base64")))?;
+        if data.len() > max {
+            return Err(too_large("data too large"));
+        }
+        total = within_budget(total, data.len()).ok_or_else(|| too_large("files too large"))?;
         decoded.push((name, data));
     }
     let request = DialogRequest {
@@ -370,27 +474,32 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
         return Ok(Value::Null);
     };
     let folder = resolve(&chosen.to_string_lossy())?;
-    if touches_denied(&environment, &folder, Reach::Tree) {
+    // Only direct children are written, so the folder itself may hold a protected place.
+    if touches_denied(&environment, &folder, Reach::Path) {
         return Err(super::protected());
     }
     // Lowercase, so a name differing only in case counts as taken (macOS and Windows).
-    let mut used: HashSet<String> = std::fs::read_dir(&folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().to_lowercase())
-        .collect();
-    let (mut saved, mut failed) = (Vec::new(), Vec::new());
+    let mut used = HashSet::new();
+    if let Ok(entries) = std::fs::read_dir(&folder) {
+        for entry in entries.filter_map(Result::ok) {
+            used.insert(entry.file_name().to_string_lossy().to_lowercase());
+        }
+    }
+    let (mut written, mut not_written) = (Vec::new(), Vec::new());
     for (name, data) in decoded {
         let final_name = free_name(&name, |candidate| used.contains(&candidate.to_lowercase()));
         used.insert(final_name.to_lowercase());
         let path = folder.join(&final_name);
         match write_new(&path, &data) {
-            Ok(()) => saved.push(json!({ "fileName": final_name, "path": path.to_string_lossy() })),
-            Err(error) => failed.push(json!({ "fileName": name, "error": error.to_string() })),
+            Ok(()) => {
+                written.push(json!({ "fileName": final_name, "path": path.to_string_lossy() }));
+            }
+            Err(error) => {
+                not_written.push(json!({ "fileName": name, "error": error.to_string() }));
+            }
         }
     }
-    Ok(json!({ "folder": folder.to_string_lossy(), "saved": saved, "failed": failed }))
+    Ok(json!({ "folder": folder.to_string_lossy(), "saved": written, "failed": not_written }))
 }
 
 /// A fresh folder in haex-vault's scratch place and `name` reduced to a plain file name in it.
