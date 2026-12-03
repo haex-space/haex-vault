@@ -201,9 +201,9 @@ extra field is the only difference in its context.
   `theme` field keeps its three values as today.
 - **FR-005**: Every value in the map MUST be a valid CSS colour of the kinds the layer's validator accepts; an invalid
   value MUST NOT be sent.
-- **FR-006**: The host MUST send the map on every change that changes the colours shown: an appearance control, a
-  reset, a change of the scheme, a change of the system's scheme while the setting is `system`. Each such change MUST
-  reach every open frame as the existing context-change event with the whole new context.
+- **FR-006**: A change that changes the colours shown—an appearance control, reset, scheme change, or system-scheme
+  change while the setting is `system`—MUST update the map. The resulting context MUST be sent to every open frame
+  with the whole new context, subject to the burst coalescing in FR-009.
 - **FR-007**: A frame that asks for its context MUST get the current colours in the same answer, so an extension that
   starts after a change shows them from its first paint.
 - **FR-008**: Colours the host learns while no frame is open (locked or no vault) MUST be kept and given to the next
@@ -222,10 +222,11 @@ extra field is the only difference in its context.
   extension built on an SDK from before the change MUST keep working.
 - **FR-015**: There MUST be a test in holzi that pins the names the host may send to the contract's list, and a way
   to compare it with the layer's own list once holzi consumes the layer (step 3), so the two lists cannot drift.
-- **FR-016**: While holzi's appearance code still uses the old neutral names, the host MUST translate them to the new
-  names at the one place the map is built (neutral `secondary` to `muted`, `accent` to `hover`, `sidebar-accent` to
-  `sidebar-hover`, with their `-foreground`), so that the extension receives only the new vocabulary. The translation
-  is removed when step 3 renames the tokens in holzi.
+- **FR-016**: While holzi's appearance code still uses the old neutral names, the host MUST translate `accent` to
+  `hover` and `sidebar-accent` to `sidebar-hover`, including their `-foreground` tokens, at the one place the map is
+  built. It MUST omit the neutral `secondary` and its foreground because `muted` already carries that value; it MUST
+  NOT send either under `secondary` or duplicate it under `muted`. The translations are removed when step 3 renames
+  the tokens in holzi.
 - **FR-017**: The map MUST contain colour values only. It MUST NOT carry any other setting, identity or content of
   the person.
 
