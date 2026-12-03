@@ -356,6 +356,7 @@ impl Shared {
     /// the whole percent changes or the total does, and also after every [`ANNOUNCE_BYTES`] inside one
     /// percent, so a large vault does not flood the interface with events and the speed on the
     /// screen (which averages over a few seconds) still gets a sample every megabyte.
+    #[cfg(test)]
     fn transferred(&self, id: u64, progress: LinkProgress) {
         self.transferred_with_id(id, [0; 32], progress);
     }
