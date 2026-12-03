@@ -52,6 +52,11 @@ the context (FR-011); no alias of an old name and no compatibility shim beyond F
 
 **Scale/Scope**: 23 names sent of the 27 (research R2), 20 frames at most in practice.
 
+**Evidence snapshots (2026-12-03)**: SDK behavior was read at
+`haex-space/vault-sdk@1624dc6d0c01d172fbd273865ca18734d4cbbd10` (6.1.0); the layer plugin was read at
+`haex-space/haextension@ccabe90f34a9a3abc18823f7da8774088fcb46cd` (PR 196). These are the immutable source
+revisions for the findings below, not the later merge revisions tracked by T021 and T026.
+
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
@@ -61,7 +66,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | I. No secrets in git                              | Pass. Colours only.                                                                                                                                                                                                            |
 | II. No local absolute paths                       | Pass. Repository-relative paths in all committed files.                                                                                                                                                                        |
 | III. Identity is device-independent               | Pass. The map carries no identity (FR-017).                                                                                                                                                                                    |
-| IV. Cross-repo references pin immutable revisions | Pass. The SDK and the layer are cited as `haex-space/vault-sdk@<sha>` and `haex-space/haextension@<sha>`; the SHAs are filled in when the pieces merge (tasks).                                                                |
+| IV. Cross-repo references pin immutable revisions | Pass. See the pinned evidence snapshots above; implementation merge revisions are tracked separately in the tasks. |
 | V. External sources opt-in                        | Not affected.                                                                                                                                                                                                                  |
 | VI. Self-modifying instructions review-gated      | Not affected.                                                                                                                                                                                                                  |
 | VII. Relay unavailability                         | Not affected.                                                                                                                                                                                                                  |

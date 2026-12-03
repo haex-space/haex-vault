@@ -5,7 +5,11 @@ extension that extends the layer and uses an SDK with the field.
 
 ## 1. The context carries the map (stage A)
 
-`CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 cargo test --lib -j 1 extensions::`
+```sh
+CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q \
+  -p MemoryMax=10G -p MemorySwapMax=0 cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1 extensions::
+```
+
 with the new tests: `set_context` with a map, `extension_context_get` returns it under `tokens`; an unchanged context
 reports unchanged; a bad entry is dropped; an oversized map is bounded. In `tauri dev`, log the SDK's `context` in an
 open extension: it shows `tokens`.
