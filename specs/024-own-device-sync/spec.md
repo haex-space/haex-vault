@@ -1163,6 +1163,16 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   zurückgehen und ist bei einem leeren Stand sofort vollständig. Er ist
   Anzeige und beeinflusst weder Beweise noch die Reihenfolge der
   Übertragung (FR-024, FR-025).
+- **FR-025b** (Ergänzung 2026-12-03, Spec 106): Bricht die Verbindung nach dem
+  `Plan` ab (Standby, Netzwechsel), MUSS die neue Installation ihre Vault
+  behalten, die Verknüpfung als pausiert zeigen und von selbst wieder aufnehmen,
+  ohne neuen Code und ohne bereits gespeicherte Seiten erneut zu bekommen. Das
+  gilt, bis 24 Stunden seit dem Beginn der Übertragung vergangen sind, die
+  Nutzerin abbricht oder das Hauptgerät die Verknüpfung dreimal in Folge
+  ablehnt; erst dann verwirft sie alles (FR-025 gilt für diese Fälle weiter).
+  Die Anzeige beider Seiten zählt bestätigt gespeicherte Bytes (`Applied`), die
+  Fortsetzung läuft auf einem eigenen Protokoll (`haex-link-resume/1`). Das
+  Nähere regelt `specs/106-link-transfer-resilience/`.
 
 **Gerät entfernen (P2)**
 

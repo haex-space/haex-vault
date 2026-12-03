@@ -130,9 +130,11 @@ N → H  Proof      { nonce_n, endpoint_n, device_n, vault_device_uuid, name, sc
 H → N  HostProof  { mac_h }
        -- H zeigt Name und Rollenfrage; wartet auf die Nutzerin --
 H → N  Decision   { accepted: bool }
-H → N  Plan       { total: u64 }  -- nur nach einem Ja: Summe der `wire_size` aller Änderungen
-                                   -- der folgenden Seiten
+H → N  Plan       { total: u64, link_id }  -- nur nach einem Ja: Summe der `wire_size` aller
+                                   -- Änderungen der folgenden Seiten; `link_id` ab Spec 106
 H → N  Page(page)  -- wiederholt für jede Snapshot-Seite
+N → H  Applied    { done, page_done }  -- Spec 106: nach jeder gespeicherten Seite, vom Hauptgerät
+H → N  AppliedAck { done }             -- mit `AppliedAck` bestätigt; H zeigt diesen Stand
 H → N  Transfer   { link_id, envelopes, list_payload, list_signature,
                     vault_secret: Option<SecretBytes> }
 N → H  Done       { link_id }
@@ -149,11 +151,15 @@ lp(endpoint_n) ‖ lp(device_h) ‖ lp(device_n) ‖ rolle_x)`, `rolle_x` ∈ {`
   `transferring` an. N speichert `link_id` und den Zustand `awaiting_publication`, bevor es
   `Done` sendet. Beide Seiten behalten dafür das aus dem einmal verwendeten Code abgeleitete
   Link-Sitzungsgeheimnis; der Code selbst muss nicht erneut vorgelegt werden.
-- Eine Netz-Wiederaufnahme mit `Resume { link_id, state, mac }` ist in dieser Implementierung nicht
-  umgesetzt. `Resume` und das zugehörige Sitzungsgeheimnis bleiben für eine spätere Protokollversion
-  reserviert. Ein Absturz zwischen `Done` und dem ersten Listen-Commit wird stattdessen beim Öffnen
-  durch `finish_pending` idempotent abgeschlossen; der verbrauchte Code muss dafür nicht erneut
-  vorgelegt werden.
+- Eine Wiederaufnahme nach einem Abbruch regelt Spec 106 (`specs/106-link-transfer-resilience/`),
+  nicht dieser Abschnitt: Die neue Installation wählt das Hauptgerät auf `haex-link-resume/1` an
+  und beweist mit dem Sitzungsgeheimnis (`ResumeHello`, `ResumeAccept`), dass sie die Installation
+  des ersten Austauschs ist; das Hauptgerät schickt, was ihrem Fortschrittsstand fehlt, und danach
+  `Transfer`. Die Aufbewahrung zählt 24 Stunden ab dem Beginn der Übertragung. Die Variante
+  `Resume` ist damit überholt und wird nicht gesendet; sie bleibt im Enum, damit die Indizes der
+  folgenden Varianten unverändert sind. Ein Absturz zwischen `Done` und dem ersten Listen-Commit
+  wird weiterhin beim Öffnen durch `finish_pending` idempotent abgeschlossen; der verbrauchte Code
+  muss dafür nicht erneut vorgelegt werden.
 - `snapshot` sind `Page`s wie in Abschnitt 2 mit dem Stand „nichts“ für jeden Ursprung: alle Zellen
   des Bereichs „Vault“ mit ihren ursprünglichen HLCs, samt Lösch-Log, ohne gerätelokale Tabellen.
   `progress` ist der Fortschrittsstand von H nach der letzten vollständig angewendeten
