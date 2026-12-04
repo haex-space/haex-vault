@@ -33,21 +33,22 @@ the same LAN, they can sync without internet access.
 Screenshots show HaexVault on desktop with sample data in a fresh demo vault.
 
 <p align="center">
-  <img src="docs/images/readme/01-files.png" alt="Browsing files from the HaexVault workspace" width="48%">
-  <img src="docs/images/readme/02-passwords.png" alt="Organizing password entries in HaexVault" width="48%">
+  <img src="docs/images/readme/01-start-dark.png" alt="The HaexVault start screen in dark mode with options to create a vault, link a device or open a file" width="48%">
+  <img src="docs/images/readme/02-app-launcher.png" alt="Opening apps from the HaexVault app launcher" width="48%">
+</p>
+<p align="center"><sub>Create, link or open a vault · Open the tools and apps in your vault</sub></p>
+
+<p align="center">
+  <img src="docs/images/readme/03-files.png" alt="Browsing files from the HaexVault workspace" width="48%">
+  <img src="docs/images/readme/04-passwords.png" alt="Organizing password entries in HaexVault" width="48%">
 </p>
 <p align="center"><sub>Browse files on a device · Keep credentials organized in your vault</sub></p>
 
 <p align="center">
-  <img src="docs/images/readme/03-contacts.png" alt="Managing contacts in HaexVault" width="48%">
-  <img src="docs/images/readme/04-app-launcher.png" alt="Opening apps from the HaexVault app launcher" width="48%">
+  <img src="docs/images/readme/05-contacts.png" alt="Managing contacts in HaexVault" width="48%">
+  <img src="docs/images/readme/06-settings.png" alt="HaexVault settings for language, device name and session restore" width="48%">
 </p>
-<p align="center"><sub>Keep contacts in the vault · Open the tools and apps in your vault</sub></p>
-
-<p align="center">
-  <img src="docs/images/readme/05-settings.png" alt="HaexVault settings for language, device name and session restore" width="72%">
-</p>
-<p align="center"><sub>Set up HaexVault and choose how each device behaves</sub></p>
+<p align="center"><sub>Keep contacts in the vault · Set up HaexVault and choose how each device behaves</sub></p>
 
 ## How sync works
 
