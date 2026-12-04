@@ -112,6 +112,38 @@ existing platform probe, `platform_probe.rs`, which is built with a feature and 
 server). If a system refuses, the fallback is R1's second alternative for reading on that system, and the spec's
 success criterion SC-002 is revisited for it.
 
+### Probe results (2026-12-04, branch `feat/109-stream-origin`)
+
+The probe step `extension-frame-stream` runs in a frame with `sandbox="allow-scripts allow-pointer-lock"`: a `fetch`
+with `Range: bytes=1000-1999`, then a muted `<video>` that plays and seeks to 6 s, all against the media server. Two
+frame variants were measured:
+
+- **srcdoc**: the frame's page is the window's own `srcdoc`, so it inherits the window's content policy
+  (`script-src 'self'`) and loads its script from `http://tauri.localhost`.
+- **served page**: the probe's own loopback server serves the frame's page (inline script, no policy), and the window
+  frames it with `src` (the probe build adds `http://127.0.0.1:*` to the window's `frame-src`). Like a `haex-ext` page,
+  it has a document of its own and no policy of the window's.
+
+| System (web view)                    | srcdoc frame                                            | served-page frame                                  |
+| ------------------------------------ | ------------------------------------------------------- | -------------------------------------------------- |
+| Android 15 emulator (Chrome 124)     | passes (range 1000-1999, play 1.24 s, seek 6.47 s)      | pending (APK build hit Maven Central HTTP 429)     |
+| macOS (WebKit)                       | passes (play 0.32 s, seek 6.25 s)                       | passes (play 0.32 s, seek 6.14 s)                  |
+| Linux (WebKitGTK, under Xvfb)  | passes (play 0.30 s, seek 6.04 s)                       | passes (play 0.30 s, seek 6.04 s)                  |
+| Windows (WebView2, Edge 158)         | **no answer**: the frame's script never started         | passes (play 0.87 s, seek 6.95 s)                  |
+
+What this shows, and what it does not:
+
+- On Windows the srcdoc frame did not refuse the server: its script never ran (the window saw the frame load, no message
+  from it, no request to the server), so that measurement says nothing about the server. Time-boxing each part and
+  recognising the frame by a nonce did not change it. The likely cause is the policy the srcdoc frame inherits; it is
+  not proven. The served page, which has no inherited policy, reaches the server on all systems measured.
+- **Not yet measured: the real mapped `haex-ext` document** on any system. Its origin is a mapped host
+  (`http://haex-ext.localhost` on Windows and Android), which the served page (`http://127.0.0.1:<port>`) only
+  approximates. The end-to-end scenario T024 covers Linux and Android; no CI job runs an extension frame on Windows or
+  macOS, so those two stay unverified for the real document until it is run by hand there or a probe serves an
+  extension document through the `haex-ext` handler.
+- Android's probe with the served-page frame is pending a rerun of the APK build.
+
 ## R6 - The limit per frame (FR-007)
 
 **Decision**: 16 open streams and write sessions per frame together (clarified 2026-12-04). The 17th is refused with
