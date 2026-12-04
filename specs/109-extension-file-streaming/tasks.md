@@ -256,18 +256,26 @@ check the old file (quickstart step 3, SC-005).
       target a folder grant covers gets a uniquely named, exclusively created temporary file next to it; two sessions
       targeting the same file have different temporary paths; a target only an exact dialog choice covers gets its file in
       the scratch folder and still finishes correctly, including a cross-filesystem finish through an exclusive staging
-      file; an interrupted staging copy leaves the old target unchanged and cleans up only that session's files; a name
-      the frame chose as a document is refused with `8000`;
+      file; an interrupted staging copy leaves the old target unchanged and cleans up only that session's files; a cleanup
+      failure before replacement returns `2001`, leaves the target unchanged and reports the leftover in
+      `cleanupWarnings`; a cleanup failure after replacement returns success with the new target and
+      `temporary_file_cleanup_failed`; replacing the target's parent symlink after `write_open` never redirects the write
+      outside the authorized directory in same- or cross-filesystem finish, including an exact-path grant using scratch;
+      the test verifies the redirected destination stays unchanged; a name the frame chose as a document is refused with
+      `8000`;
       the limit of 16 is shared with streams (a mix of both reaches it); unknown or foreign ids are `1001`.
 - [ ] T035 [US4] Implement `WriteSessions` and the four handlers in a new `src-tauri/src/extensions/fs/writes.rs` per
-      `contracts/bridge-methods.md`: `authorize_by(..., Access::Write, ...)` on the target; exclusively create a unique,
-      session-specific temporary file in the chosen place (next to the target when `authorize` allows that location,
+      `contracts/bridge-methods.md`: `authorize_by(..., Access::Write, ...)` on the target and retain its parent-directory
+      handle in the session; create all target-side temporary and staging files and perform both same- and cross-filesystem
+      replacement relative to that handle; exclusively create a unique, session-specific temporary file in the chosen place
+      (next to the target when `authorize` allows that location,
       otherwise `FsEnvironment::scratch`, research R7); `write_append` checks `offset` against `written` and the piece
       size, then writes; `write_finish` flushes and calls `sync_all`, then atomically replaces the target on the same file
       system or copies to an exclusively created staging file in the target directory, flushes and syncs it, and atomically
       replaces the target with that complete file across file systems. Use the platform's atomic replacement operation
-      where plain `rename` does not replace an existing target. On failure it leaves the target unchanged and cleans up only
-      the temporary and staging files that session created;
+      where plain `rename` does not replace an existing target. Replacement is the commit point: pre-commit failures
+      return `2001` with the target unchanged, and post-commit cleanup failures return success with
+      `cleanupWarnings`; in both cases report only this session's leftover files;
       `write_abort` and `Drop` remove the temporary file. Use the shared per-frame count of T018. Add a `ponytail:` comment
       that a crash or a vault lock leaves a temporary file next to the target and no sweep exists.
 - [ ] T036 [US4] Hook the sessions into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `writes`; `frame_closed` and
