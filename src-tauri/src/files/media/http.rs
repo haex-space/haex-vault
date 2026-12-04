@@ -35,11 +35,20 @@ pub fn parse_head(bytes: &[u8]) -> Option<Head> {
     })
 }
 
-/// The token of a request path (`/<token>`, query ignored); `None` for `/` or a deeper path.
-pub fn token_of(path: &str) -> Option<&str> {
+/// The scope and the token of a request path, query ignored: `/<token>` is a token without a scope
+/// (the host's own files), `/<scope>/<token>` one with it (an extension's streams, spec 109: the
+/// scope is the extension's id). `None` for `/`, an empty part or a deeper path.
+pub fn route_of(path: &str) -> Option<(Option<&str>, &str)> {
     let path = path.split('?').next().unwrap_or_default();
-    let token = path.strip_prefix('/')?;
-    (!token.is_empty() && !token.contains('/')).then_some(token)
+    let mut parts = path.strip_prefix('/')?.split('/');
+    let (first, second) = (parts.next()?, parts.next());
+    if parts.next().is_some() || first.is_empty() || second.is_some_and(str::is_empty) {
+        return None;
+    }
+    Some(match second {
+        Some(token) => (Some(first), token),
+        None => (None, first),
+    })
 }
 
 /// Headers on every answer: no caching, any origin may read (only haex-vault's window knows a token),

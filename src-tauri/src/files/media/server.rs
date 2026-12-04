@@ -27,6 +27,9 @@ pub const CHUNK: usize = 256 * 1024;
 
 struct Grant {
     tab: String,
+    /// The part of the address in front of the token, if the token is served only under it: the
+    /// id of the extension that owns an extension's stream (spec 109). `None` for the host's own.
+    scope: Option<String>,
     /// The file on this device, for a local source; `None` otherwise.
     root: Option<PathBuf>,
     source: Arc<dyn StreamingSource>,
@@ -86,9 +89,14 @@ impl MediaServer {
         format!("{}/{token}", self.origin())
     }
 
+    /// The URL of `token` under `scope`: the one such a token is served under.
+    pub fn scoped_url_of(&self, scope: &str, token: &str) -> String {
+        format!("{}/{scope}/{token}", self.origin())
+    }
+
     /// Serves `source` for `tab` under a new token; returns its URL.
     pub fn register(&self, tab: &str, source: Arc<dyn StreamingSource>) -> String {
-        self.grant(tab, None, source)
+        self.grant(tab, None, None, source)
     }
 
     /// Like [`Self::register`] for a source that reads the file `root` of this device, so
@@ -99,20 +107,51 @@ impl MediaServer {
         root: PathBuf,
         source: Arc<dyn StreamingSource>,
     ) -> String {
-        self.grant(tab, Some(root), source)
+        self.grant(tab, None, Some(root), source)
     }
 
-    fn grant(&self, tab: &str, root: Option<PathBuf>, source: Arc<dyn StreamingSource>) -> String {
+    /// Like [`Self::register_file`], served only under `scope`: `<origin>/<scope>/<token>`, and
+    /// nowhere else, so what knows the token but not the scope gets `404` (spec 109: the scope is
+    /// the id of the extension whose frame `tab` is).
+    pub fn register_scoped(
+        &self,
+        tab: &str,
+        scope: &str,
+        root: PathBuf,
+        source: Arc<dyn StreamingSource>,
+    ) -> String {
+        self.grant(tab, Some(scope), Some(root), source)
+    }
+
+    fn grant(
+        &self,
+        tab: &str,
+        scope: Option<&str>,
+        root: Option<PathBuf>,
+        source: Arc<dyn StreamingSource>,
+    ) -> String {
         let token = Uuid::new_v4().to_string();
         self.grants().insert(
             token.clone(),
             Grant {
                 tab: tab.to_owned(),
+                scope: scope.map(str::to_owned),
                 root,
                 source,
             },
         );
-        self.url_of(&token)
+        match scope {
+            Some(scope) => self.scoped_url_of(scope, &token),
+            None => self.url_of(&token),
+        }
+    }
+
+    /// How many tokens `tab` holds.
+    pub fn count_tab(&self, tab: &str) -> usize {
+        self.grants()
+            .values()
+            .filter(|grant| grant.tab == tab)
+            .count()
     }
 
     /// Ends the token of `url` (or a bare token); true when there was one.
@@ -157,11 +196,12 @@ async fn serve(mut stream: TcpStream, grants: Grants) -> std::io::Result<()> {
     if head.method != "GET" && head.method != "HEAD" {
         return write(&mut stream, &http::empty(405, "Method Not Allowed")).await;
     }
-    let source = http::token_of(&head.path).and_then(|token| {
+    let source = http::route_of(&head.path).and_then(|(scope, token)| {
         grants
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(token)
+            .filter(|grant| grant.scope.as_deref() == scope)
             .map(|grant| Arc::clone(&grant.source))
     });
     let Some(source) = source else {
