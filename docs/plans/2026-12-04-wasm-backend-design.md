@@ -69,7 +69,9 @@ The guest imports `host.call(method, params_json) -> result<string, error>`. It 
 deny-by-default `dispatch` as the frontend bridge, so permission checks and the two-layer SQL check
 (parser pre-check and SQLite authorizer, ADR-0008) are the same code. There is no second API surface.
 
-- Bridge methods that need a window (dialogs, prompts) are not allowlisted for backends.
+- Bridge methods that open a window of their own (dialogs, pickers) are not allowlisted for backends. The
+  permission prompt is the host's own and not such a method; see Permissions.
+- `backend.call` is not available to a backend, so a backend cannot start an invocation, its own included.
 - The vault-sdk wraps `host.call` in typed Rust functions. Typed WIT interfaces may replace single
   capabilities later if the typing is missed; that is not needed for the first version.
 
@@ -79,7 +81,9 @@ deny-by-default `dispatch` as the frontend bridge, so permission checks and the 
 manifest grants, whatever started the invocation. A manifest change that adds permissions or
 resources needs a new confirmation (ADR-0004).
 
-- `call` from the iframe: a user is present, so the existing prompt behaviour applies.
+- `call` from the iframe: a user is present, so the existing prompt behaviour applies. It is the same
+  dialog, in the name of the extension, whether the frame or its backend asks. Time spent waiting for the
+  answer does not count against the invocation's limits.
 - `tool`, `event`, `timer`: nobody is there to ask. Only what the install confirmed passes. Anything
   else is denied without a prompt, and the denial is logged.
 
