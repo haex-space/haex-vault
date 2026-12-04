@@ -5,6 +5,12 @@
  * not part of the Node checks of `platformProbe.ts`.
  */
 import type { ProbeStep } from '~/lib/platformProbe'
+import {
+  FRAME_SCRIPT_PATH,
+  FRAME_STEP,
+  frameProbeDocument,
+  judgeFrameReport,
+} from '~/lib/platformProbeFrame'
 
 /** The URLs of the probe's files on the media server (`platform_probe::serve_fixtures`). */
 export interface ProbeMedia {
@@ -134,4 +140,52 @@ export async function runMediaProbe(media: ProbeMedia): Promise<ProbeStep[]> {
     }),
   )
   return steps
+}
+
+/** The frame reports well inside the probe's own limit (`REPORT_TIMEOUT`, 90 s). */
+const FRAME_TIMEOUT_MS = 12_000
+
+/**
+ * Runs the frame in the page and waits for its report. A frame that never reports (its script was
+ * blocked, the page crashed) fails the step with the policy violations seen meanwhile. Needs the
+ * web view's DOM, so it is not part of the Node checks.
+ */
+export function runFrameProbe(
+  videoUrl: string,
+  violations: () => string[] = () => [],
+): Promise<ProbeStep> {
+  return new Promise((resolve) => {
+    const frame = document.createElement('iframe')
+    // As the frame of an extension (`components/extensions/ExtensionFrame.vue`).
+    frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock')
+    frame.style.cssText =
+      'position:fixed;width:1px;height:1px;opacity:0;border:0'
+    const finish = (step: ProbeStep) => {
+      clearTimeout(timer)
+      window.removeEventListener('message', onMessage)
+      frame.remove()
+      resolve(step)
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.source === frame.contentWindow) {
+        finish(judgeFrameReport(event.data))
+      }
+    }
+    const timer = setTimeout(() => {
+      const seen = violations()
+      finish({
+        name: FRAME_STEP,
+        ok: false,
+        detail:
+          `no report within ${FRAME_TIMEOUT_MS} ms` +
+          (seen.length ? `; policy violations: ${seen.join(', ')}` : ''),
+      })
+    }, FRAME_TIMEOUT_MS)
+    window.addEventListener('message', onMessage)
+    frame.srcdoc = frameProbeDocument(
+      `${window.location.origin}${FRAME_SCRIPT_PATH}`,
+      videoUrl,
+    )
+    document.body.append(frame)
+  })
 }

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 
 import { runPlatformProbe } from '../src/lib/platformProbe.ts'
+import {
+  FRAME_STEP,
+  frameProbeDocument,
+  judgeFrameReport,
+} from '../src/lib/platformProbeFrame.ts'
 import { judgeProbe } from './lib/platformProbeResult.ts'
 
 const answering = (status: number, body: string): typeof fetch =>
@@ -89,5 +96,78 @@ test('logcat lines without an exit code can pass', () => {
   assert.equal(
     judgeProbe('10-08 I HaexVault: HAEX_PROBE_RESULT {"ok":true}', null).ok,
     true,
+  )
+})
+
+// Spec 109 (T003): a sandboxed frame, as an extension's is, must reach the media server.
+
+const FRAME_SCRIPT = new URL(
+  '../public/platform-probe-frame.js',
+  import.meta.url,
+)
+
+test('the frame step has its own name', () => {
+  assert.equal(FRAME_STEP, 'extension-frame-stream')
+})
+
+test('the frame document loads its script from the app and names the video', () => {
+  const html = frameProbeDocument(
+    'http://tauri.localhost/platform-probe-frame.js',
+    'http://127.0.0.1:41873/abc',
+  )
+  assert.match(
+    html,
+    /<script src="http:\/\/tauri\.localhost\/platform-probe-frame\.js"><\/script>/,
+  )
+  assert.match(html, /data-video="http:\/\/127\.0\.0\.1:41873\/abc"/)
+})
+
+test('the frame document escapes what it is given', () => {
+  const html = frameProbeDocument('x"><b>', 'a"&b')
+  assert.doesNotMatch(html, /<b>/)
+  assert.match(html, /data-video="a&quot;&amp;b"/)
+})
+
+test('a frame report with every part passing passes the step', () => {
+  const step = judgeFrameReport({
+    haexProbeFrame: true,
+    steps: [
+      { name: 'range-fetch', ok: true, detail: 'bytes 1000-1999/9000' },
+      { name: 'video-play', ok: true },
+      { name: 'video-seek', ok: true },
+    ],
+  })
+  assert.equal(step.name, FRAME_STEP)
+  assert.equal(step.ok, true)
+})
+
+test('a part that failed fails the step and names itself', () => {
+  const step = judgeFrameReport({
+    haexProbeFrame: true,
+    steps: [
+      { name: 'range-fetch', ok: false, detail: 'TypeError: Failed to fetch' },
+      { name: 'video-play', ok: true },
+    ],
+  })
+  assert.equal(step.ok, false)
+  assert.match(step.detail ?? '', /range-fetch: TypeError: Failed to fetch/)
+})
+
+test('no report, or one that is not a list of parts, fails the step', () => {
+  assert.equal(judgeFrameReport(undefined).ok, false)
+  assert.equal(judgeFrameReport({ haexProbeFrame: true }).ok, false)
+  assert.equal(judgeFrameReport({ haexProbeFrame: true, steps: [] }).ok, false)
+  assert.equal(judgeFrameReport('ok').ok, false)
+})
+
+test('the CI fails when the frame step failed', () => {
+  const line =
+    'HAEX_PROBE_RESULT {"ok":false,"steps":[{"name":"extension-frame-stream","ok":false}]}'
+  assert.equal(judgeProbe(line, 1).ok, false)
+})
+
+test('the frame script is valid JavaScript', () => {
+  assert.doesNotThrow(
+    () => new Script(readFileSync(FRAME_SCRIPT, 'utf8'), { filename: 'frame' }),
   )
 })

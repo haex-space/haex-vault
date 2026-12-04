@@ -1,7 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import { runPlatformProbe } from '~/lib/platformProbe'
-import { runMediaProbe, type ProbeMedia } from '~/lib/platformProbeMedia'
+import {
+  runFrameProbe,
+  runMediaProbe,
+  type ProbeMedia,
+} from '~/lib/platformProbeMedia'
 
 declare global {
   interface Window {
@@ -31,8 +35,13 @@ export default defineNuxtPlugin(() => {
     },
   )
     .then(async (report) => {
-      if (probe.media && report.steps.every((step) => step.ok))
+      if (probe.media && report.steps.every((step) => step.ok)) {
         report.steps.push(...(await runMediaProbe(probe.media)))
+        // Spec 109 (T004): the same server, read from a frame sandboxed like an extension's.
+        report.steps.push(
+          await runFrameProbe(probe.media.video, () => [...violations]),
+        )
+      }
       return invoke('platform_probe_report', { report })
     })
     .catch((error) => {
