@@ -1,0 +1,29 @@
+// The interface between haex-vault and an extension's backend component.
+// Spec 109, research R3. The first world; the version is part of the package name.
+
+package haex:backend@0.1.0;
+
+interface host {
+  /// One host method of the frontend bridge, by name, with its parameters as JSON text.
+  ///
+  /// Only the methods of the backend list (contracts/bridge-backend.md) exist; any other name
+  /// answers the "not supported" error, as an unknown method does for a frame.
+  ///
+  /// The `ok` value is the method's result as JSON text. The `err` value is the bridge error as
+  /// JSON text: {"code": <number>, "message": "...", "details": {...}} with `details` optional.
+  /// A code of 1004 means the user is being asked; the invocation should end and the caller
+  /// repeats it after the answer (research R7).
+  call: func(method: string, params: string) -> result<string, string>;
+}
+
+world backend {
+  import host;
+
+  /// The one entry point. `invocation` is JSON text:
+  ///   {"kind": "call", "name": "<name the frame used>", "payload": <JSON>}
+  /// Later phases add other kinds; a component answers an unknown kind with an `err`.
+  ///
+  /// `ok` is the result as JSON text. `err` is a message for the caller (it becomes the
+  /// `backend_failure` class); it must not contain anything the extension would not show its user.
+  export handle: func(invocation: string) -> result<string, string>;
+}

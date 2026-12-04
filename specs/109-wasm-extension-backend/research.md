@@ -1,0 +1,289 @@
+# Research: An extension can ship a backend (WebAssembly, phase 1)
+
+Each entry: the decision, why, what else was weighed. Facts that come from reading the code are marked as such; numbers
+that are starting values and not measurements say so.
+
+## R1. Runtime: wasmtime 51, synchronous API, minimal features
+
+**Decision.** `wasmtime` 51 with `default-features = false` and features `runtime`, `cranelift`, `component-model`,
+`std`. The synchronous API, because every bridge handler is a blocking function run by `spawn_blocking`
+(`bridge/dispatch.rs`, `commands/frames.rs:238`); the guest's `host.call` is then a plain function that calls
+`dispatch::call`. Dev-only: the `wat` feature, so test components are text.
+
+**Why.** It is the runtime of the component model with fuel, epoch interruption and a resource limiter, which are the
+three bounds FR-014 needs. Measured on 2026-12-04 (x86_64 Linux, empty program, `opt-level = "z"`, LTO, stripped): 5.7 MB
+with the compiler. The runtime-only build (0.57 MB) is not an option, because it can only load precompiled native
+code and the design rules that out.
+
+**Alternatives.**
+
+- Wasmer: a second large dependency with a different limit model; no gain here.
+- wasm3 / wasmi (interpreters): no component model; the interface would be hand-made and the speed too low for the
+  compute use case.
+- The async API: it would let a call wait for a prompt without a thread, but R7 makes waiting unnecessary, and async
+  would turn the whole host-call path async for no other benefit.
+
+**Trust.** wasmtime is the one new piece of trusted code on the path. The ADR (ADR-0030) names it; the plan adds
+`cargo audit` (or the repository's equivalent) to T001 and keeps the dependency pinned in `Cargo.lock`.
+
+## R2. How each bound is enforced
+
+| Bound (FR-014)       | Mechanism                                                                                                                                                                                                               | Error class              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| CPU                  | fuel: `Config::consume_fuel`, `Store::set_fuel(limit)`; out of fuel traps                                                                                                                                               | `out_of_cpu`             |
+| Wall clock           | epoch interruption: one ticker thread increments the engine epoch every 10 ms; the store's deadline is `ceil(limit / 10 ms)` ticks. Queue time is part of the limit, so the deadline is fixed when the call is accepted | `timeout`                |
+| Memory               | `Store::limiter` with `StoreLimits` (memory bytes, tables, one instance); a refused growth traps                                                                                                                        | `out_of_memory`          |
+| Host calls in a loop | each `host.call` checks the deadline and the cancel flag on return, and counts against the fuel (the import itself costs a fixed amount)                                                                                | `timeout` / `out_of_cpu` |
+
+**Gap found by reading the design against the API.** Epoch interruption fires only while guest code runs, not while the
+guest waits inside a host call (a slow query). The deadline check after every `host.call` closes that for the case
+where the call returns; a host call that itself never returns is bounded by that method's own limits (FR-031 of spec
+017 already bounds run time of bridge methods) and is not made worse by a backend.
+
+**Cancellation** (R8) uses the same epoch callback: `Store::epoch_deadline_callback` returns a trap when the gate's
+cancel flag is set, so a cancel lands within one tick.
+
+**Why a ticker thread, not a timer per call.** One 10 ms thread for the process is cheap, has no allocation per call
+and is how wasmtime documents epoch use. 10 ms is also the resolution of SC-002 (end within 1 s of the limit has two
+orders of magnitude of slack).
+
+## R3. The interface (world) and its version
+
+**Decision.** One WIT package `haex:backend@0.1.0` with the world below (the file is `contracts/backend-world.wit`).
+Payloads cross as JSON text in a `string`, as in the bridge, so the interface needs no per-method typing and a new host
+method never changes it.
+
+```wit
+package haex:backend@0.1.0;
+
+interface host {
+  /// One host method of the bridge, by name, with its parameters as JSON. The error is the
+  /// bridge error as JSON: {"code": 1004, "message": "...", "details": {...}}.
+  call: func(method: string, params: string) -> result<string, string>;
+}
+
+world backend {
+  import host;
+  /// The invocation as JSON: {"kind":"call","name":"...","payload":...}. The result is JSON.
+  export handle: func(invocation: string) -> result<string, string>;
+}
+```
+
+**Versioning rule.** The manifest names the world (`"world": "haex:backend@0.1.0"`). The host keeps a list of worlds it
+supports and compares the whole string. While the major version is 0, a different minor version is a different world
+(0.x gives no compatibility promise). A world the host does not list is refused at install with the version named
+(US4 scenario 3). A component that names the right world but does not fit it (a missing export, a wrong type) is a
+separate refusal (R4).
+
+**Why a single `handle` with a `kind`.** The later phases add `tool`, `event` and `timer` as new kinds of the same
+export (design, "Invocation model"); the component keeps one entry point and branches on `kind`. Phase 1 sends only
+`call`.
+
+**Alternatives.** Typed WIT functions per capability (`db`, `kv`, `log`): better bindings, but a second copy of the
+bridge surface to keep in step; the design chose the generic import for the first version and lets the vault-sdk
+wrap it in typed functions.
+
+## R4. Compiling and keeping the component
+
+**Decision.**
+
+- At **install**, compile the component, link it against the world and call `instantiate_pre`. That one step checks
+  that it is a valid component, that its imports are all provided by the world, and that `handle` exists with the right
+  type. The result is thrown away; install does not keep compiled code.
+- At the **first call after a process start**, read the component with `read_verified_file_within(q, bundle_id,
+path, MAX_COMPONENT_BYTES)` (it re-hashes the stored bytes against the signed list: FR-004 "before every start"),
+  compile it, build an `InstancePre` and keep it in a map in memory keyed by the component's SHA-256. A later call finds
+  it there. An update gives a new hash, so the old entry is simply never asked for again and is dropped by the gate (R8).
+- **No on-disk cache** of compiled code in this phase. `Component::deserialize` is `unsafe` because a tampered file is
+  native code; avoiding it keeps the sandbox claim simple (the only native code the process runs is what the compiler
+  made from bytes that were just verified). If the compile time is a problem on the Android vault, a cache with an
+  integrity tag is its own decision then.
+
+**Measure in T012** and write the numbers here: compile time of a 1 MB and a 5 MB component on desktop and on the
+Android device, and the per-call instantiation time. The performance goal in the plan (under 5 ms per trivial call)
+assumes instantiation, not compilation.
+
+**Why not compile once and share across extensions.** Each extension has its own component; a shared `Engine` is enough.
+
+## R5. Limits as constants, and the scheduler
+
+**Decision.** One file, `backend/limits.rs`, with these starting values. They are chosen by reasoning, not measured,
+and T012 tunes them with the fixtures (the loop fixture sets the fuel against the wall clock).
+
+| Limit                                        | Value                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| Wall clock per invocation, queue time incl.  | 10 s                                                                       |
+| Memory per invocation                        | 64 MiB                                                                     |
+| Fuel per invocation                          | 10 000 000 000 (about the order of work of 10 s of compute; tuned in T012) |
+| Running at once, device-wide / per extension | 4 / 2                                                                      |
+| Waiting, device-wide / per extension         | 32 / 4                                                                     |
+| Payload / result                             | 4 MiB each                                                                 |
+| Component file                               | 25 MiB (the bundle's entry limit, `haex-bundle` `ENTRY_BYTES`)             |
+
+A manifest's resource request is validated and ignored for the limit (FR-015): the effective value is the constant.
+
+**Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
+counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its
+extension's queue if the device and per-extension waiting bounds allow (else `busy` at once) and waits on the condvar
+with the call's deadline. A freed slot goes to the next extension in round-robin order that has a waiter and a free
+per-extension slot. A waiter whose deadline passes leaves the queue and fails with `busy`. The waiting thread is a
+`spawn_blocking` thread; with at most 32 waiters that is well inside tokio's blocking pool.
+
+**Alternatives.** `tokio::sync::Semaphore`: it would need `block_on` from a blocking thread and gives no round-robin by
+extension. A queue per extension in a `Vec<VecDeque>` is what `State` is, without the extra layer.
+
+## R6. Dispatch: which methods a backend may call
+
+**Decision.** A new file `bridge/backend_methods.rs` with `BACKEND_METHODS: &[&str]`, an **opt-in** list. `dispatch.rs`
+gets `call_as_backend(ctx, method, params)`: a method not in the list answers `NotSupported` (8000), exactly as an
+unknown method does; otherwise it runs `call(ctx, method, params)`, the function the frame uses, with the **same**
+`CallContext`. A unit test asserts that every name in the list exists in `METHODS` and that `extension_backend_call` is
+not in it (FR-024).
+
+**Why the same `CallContext`.** `CallContext.session` is the frame session of the frame that made the call, and
+`session.extension_id` is the only source of identity in the whole bridge (read from the code). A host import that
+captures the context needs no new identity logic, so FR-013 holds by construction, and `is_enabled` and the permission
+checks run on every call without a second implementation.
+
+**The first list.** Chosen by these criteria: no window of its own, no effect on the frame (header, tab attention,
+events addressed to the session), no resource that outlives the call (watch, shell, mail watch, peers), and nothing
+that returns secrets of the vault's own services. In phase 1:
+
+- database: `extension_database_query`, `_execute`, `_transaction`, `extension_permissions_check_database`
+- storage: `extension_web_storage_get_item`, `_set_item`, `_remove_item`, `_clear`, `_keys`
+- logging: `extension_logging_write`, `extension_logging_read`
+- context: `extension_get_info`, `extension_context_get`
+
+Everything else stays out until an extension needs it: filesystem (grants come from pickers the backend cannot open),
+`extension_web_fetch`, contacts, passwords, mail, remote storage, model jobs. Adding one is one line and one test
+case, and passes the same review as any bridge change.
+
+**Alternatives.** A `backend: bool` field on every `Method`: a 500-line mechanical diff in a file that says it is long
+on purpose, and "allowed" becomes the easy edit. A deny list: a new method would be open to backends by default,
+which is the wrong default for code the vault owner did not write.
+
+**Development frames.** A frame that shows a development server (`FrameSource::DevServer`) has no stored bundle, so
+there is no component to read; a backend call from it answers `no_backend`. Developing a backend therefore needs an
+installed bundle in this phase. A dev-mode path (component from a local file, in `dev.rs`) is a later improvement and
+is noted in the spec's follow-ups, not built here.
+
+## R7. Permission prompts without waiting (reading of FR-012 and FR-023)
+
+**Finding (read from the code and the SDK).** A bridge call that needs a permission does not wait for the user. The
+handler returns `1004`, `dispatch::call` shows the prompt (`permissions::ask`, once per identical open question), and
+the frame's SDK waits for `extension:permission-resolved` and **repeats the call** (`vault-sdk/src/client/
+permissionRetry.ts`, at most 8 prompts per call).
+
+**Decision.** A backend follows the same protocol, one level out:
+
+1. The guest's `host.call` goes through `dispatch::call`, which raises the prompt and returns the `1004` error to the
+   guest as the JSON error string.
+2. The host remembers the **first** `1004` or `1002` that a `host.call` returned during the invocation.
+3. If the invocation ends with an error (whatever the guest returned), the frame receives that remembered error, not the
+   guest's. If it ends with a result, the frame receives the result.
+4. The SDK sees `1004`, waits for the answer and repeats `backend.call`. The repeat is a **new invocation** from a clean
+   state. If the user allowed, the request passes now; if the user denied, the next `host.call` returns `1002`, and the
+   invocation ends with that, which the frame receives as `permission_denied`.
+
+**What this means for the spec.** FR-012's behaviour is met: the same dialog, in the name of the extension, once per
+open question, and the answer decides. FR-023 is met by construction: nothing waits for a person, so no limit runs
+during the wait, and a closed frame leaves nothing to withdraw beyond what `PERMISSION_REQUEST_CANCELLED` already does
+for a frame. The first wording of FR-023 ("an invocation waits") described a design this plan does not use; the operator
+agreed on 2026-12-04 and FR-023 now says that an invocation never waits for the answer, that the caller repeats the
+call after it, and that no limit runs for the time the user takes.
+
+**Consequence for authors (goes into the contract and the SDK docs).** The repeat runs the whole backend again. A
+backend that writes and then asks for a permission would write twice. The rule for authors: make every request that may
+prompt **before** the first write, or make the writes idempotent. The corpus test includes a fixture that violates the
+rule, to show the repeat.
+
+**Alternative (rejected): block inside `host.call`.** It would need a way to wait for an answer (the permission state
+has `ask_with_context` and a resolve event, no wait), a thread held for as long as a person takes, and a rule that stops
+the clock. More code, a longer-held thread, and no better result for the frame.
+
+## R8. Update, disable and removal: the gate
+
+**Decision.** `backend/gate.rs`: per extension an `RwLock<()>` plus an `AtomicBool` cancel flag. An invocation (running
+or waiting in the scheduler) holds the **read** side from the moment it is accepted. Update, disable and removal call
+`gate.cancel_and_drain(extension_id)`: it sets the flag (running guests trap at the next epoch tick, waiting ones leave
+the queue; both end with `cancelled`), then takes the **write** side, which returns when no invocation holds the read
+side. It applies the change, drops the extension's compiled-component entries, clears the flag and releases. A call that
+arrives while the write side is held blocks on the read side and runs against the new state, or against none (then
+`no_backend`).
+
+**Where it is called (read from the code).** `registry/remove.rs::remove`, the update path in `registry/install.rs`, and
+the disable path in `registry/lifecycle.rs`. T-tasks name the exact lines when they open those files.
+
+**Why a lock and not a counter.** The write side gives "after all of them" without extra code, and the std lock is
+already how the rest of `ExtensionHost` guards state (`host.rs`).
+
+## R9. Error classes on the bridge
+
+The SDK reads `{code, message, details?}`. The existing codes keep their meaning; the class names of FR-017 travel in
+`details.class`, so a caller can tell `timeout` from `busy` without new codes the SDK does not know. Two new codes cover
+what no existing code fits.
+
+| Class (FR-017)            | Code                     | `details.class`                      |
+| ------------------------- | ------------------------ | ------------------------------------ |
+| no backend                | 8001 NotAvailable        | `no_backend`                         |
+| timeout                   | 7000 LimitExceeded       | `timeout`                            |
+| out of CPU                | 7000 LimitExceeded       | `out_of_cpu`                         |
+| out of memory             | 7000 LimitExceeded       | `out_of_memory`                      |
+| result too large          | 7000 LimitExceeded       | `result_too_large`                   |
+| busy                      | 7000 LimitExceeded       | `busy`                               |
+| permission denied         | 1002 (pass-through)      | `permission_denied`                  |
+| prompt required           | 1004 (pass-through)      | as the host call gave it             |
+| invalid payload or result | 3001 Validation          | `invalid_payload` / `invalid_result` |
+| backend failure           | 3100 BackendFailed (new) | `backend_failure`                    |
+| cancelled                 | 3101 Cancelled (new)     | `cancelled`                          |
+
+`1004` is not an error class of the spec's list; it is the signal that makes the SDK repeat the call (R7) and is listed
+here so the mapping is complete. The message of every error is generic: it never names a table, a file or another
+extension (FR-062 of spec 017 stays true).
+
+## R10. Where the manifest block is checked: two places
+
+**Finding (read from the code).** `haex-bundle` (in the vault-sdk repository, used by the `haex` tool in a WebAssembly
+build and by haex-vault) checks every manifest block in `verify.rs::assert_valid_manifest`; `tools` and `openers` have
+their own modules (`tools.rs`, `openers.rs`) as the pattern. The check does **not** reject unknown top-level fields; the
+blocks it knows are strict inside. haex-vault's `Manifest` only reads fields it uses and treats wrong-typed optional
+fields as absent.
+
+**Decision.**
+
+- The **shape** of `backend` is checked in a new `haex-bundle/src/backend.rs`, called from `assert_valid_manifest`:
+  `component` (a bundle path by the existing path rule, ending `.wasm`, and a file of the bundle), `world` (the pattern
+  `^haex:[a-z][a-z0-9-]*@\d+\.\d+\.\d+$`), `resources` (an object whose known keys `wallClockMs`, `memoryMiB`, `fuel`
+  are positive integers, other keys refused). Unknown keys in the block are refused (FR-002). Because the shape check is
+  in `haex-bundle`, the `haex` tool refuses a bad block at sign time and haex-vault at install, with one implementation.
+- Whether the **component is valid** and **fits the world** is checked only in haex-vault (R4), because `haex-bundle`
+  also builds to WebAssembly for the `haex` tool and must not depend on wasmtime. The tool may later run a lighter
+  check with a parser crate; not in this phase.
+- The **world list** (which versions are supported) is the host's business, as the opener kinds are
+  (`openers.rs` module comment), so `haex-bundle` checks only the pattern.
+
+**Recorded.** "Validated and recorded" (FR-015) is met by the stored manifest: it is part of the signed bundle, and
+`Manifest.backend` reads it from there. No table, no copy.
+
+**Order.** The SDK change lands and is released first; haex-vault bumps `haex-bundle` (and the other two vault-sdk
+crates, which share one pin) to that merge commit. Until then the haex-vault branch builds against a local override that
+is never committed (constitution IV and II).
+
+## R11. Android, and the fallback
+
+**Risk.** The whole phase assumes Cranelift can generate and run code in the Android vault's process (an anonymous
+executable mapping, the same kind a browser engine uses). [Likely] it works for `aarch64-linux-android`; it is not
+verified here, and the size on that target is not measured.
+
+**Decision.** T001 is a spike: build the minimal wasmtime program for `aarch64-linux-android` with the repository's
+toolchain, run a component with the loop and echo fixtures on a device, and record the binary size added and the time
+to compile and instantiate. If the compiler does not run, the fallback is wasmtime's Pulley interpreter (a portable
+bytecode target; slower, no executable memory). Whether Pulley is acceptable for the compute use case is then the
+operator's decision, and SC-008 is revised before more is built. The spike result goes into this file.
+
+## Open points carried to tasks
+
+- Exact fuel default (T012), compile-time numbers (R4, T012), and the Android numbers (R11, T001).
+- The lines in the registry where update and disable call the gate (R8).
+- The dev-mode path for a backend from a local file (R6): out of this phase.
+- The rig scene location and shape, found when its task opens the rig folder (spec 108's T018 is the closest example).

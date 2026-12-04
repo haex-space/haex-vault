@@ -1,0 +1,160 @@
+# Implementation Plan: An extension can ship a backend (WebAssembly, phase 1)
+
+**Branch**: `docs/wasm-backend-design` | **Date**: 2026-12-04 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `specs/109-wasm-extension-backend/spec.md`; agreed design in
+[`docs/plans/2026-12-04-wasm-backend-design.md`](../../docs/plans/2026-12-04-wasm-backend-design.md); builds on
+[ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
+[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md).
+
+## Summary
+
+A bundle may carry one WebAssembly component. The frame calls it through one new bridge method; the component calls
+the host through one generic import that re-enters the **same** dispatch with the **same** `CallContext` of the frame
+that started the call. Everything else in this plan follows from that:
+
+1. **`haex-space/vault-sdk` (own PR, first)**: the `backend` block of the manifest is checked in `haex-bundle` (shape,
+   path, world string, resource fields, unknown fields refused), the `haex` tool and the TypeScript manifest type
+   learn it, and the client gets `backend.call(name, payload)` over the new bridge method. haex-vault then bumps its
+   pin to the merge commit (constitution IV).
+2. **haex-vault, Rust, new module `extensions/backend/`**: one wasmtime `Engine` per process; per call a fresh `Store`
+   with fuel, an epoch deadline and a memory limiter; the component is read with `read_verified_file_within` (so it is
+   re-hashed against the signed list on every start of a call), compiled once per process and kept in memory.
+3. **Dispatch**: `extension_backend_call` joins the allowlist. The guest's `host.call` goes through
+   `dispatch::call` after a second, **opt-in** list (`backend_methods`) says the method exists for backends. Identity,
+   enabled check, permission checks, the two-layer SQL check and the permission prompt are the existing code.
+4. **Permission prompts need no waiting.** The host answers a missing permission with `1004` and shows the prompt; the
+   SDK waits for the answer and repeats the call (`permissionRetry.ts`, up to 8 times). A backend invocation that hit
+   a `1004` ends with that `1004`, so the SDK repeats `backend.call` as a new, stateless invocation. No thread waits
+   for a person, and the time the user takes counts nowhere (FR-023, see research R7).
+5. **Limits are constants** in one file; a bounded scheduler (running and waiting counts, device-wide and per extension)
+   gives `busy`; a per-extension gate cancels running and waiting calls on update, disable and removal (`cancelled`).
+6. **Install** compiles the component and checks it against the world (`instantiate_pre`), so a broken or unfit
+   component is refused with a named reason. No component is compiled for an extension that has no `backend` block.
+
+An Android spike comes **first** (T001): the whole phase assumes wasmtime's compiler runs on the Android vault.
+
+## Technical Context
+
+**Language/Version**: Rust 2021, `rust-version = 1.95` (Tauri 2); TypeScript in the SDK repository.
+
+**Primary Dependencies**: new: `wasmtime` 51 with `default-features = false`, features `runtime`, `cranelift`,
+`component-model`, `std` (measured at 5.7 MB stripped on x86_64 Linux, see the design). Dev-only: `wasmtime`'s `wat`
+feature, so tests write components as text. In the SDK: nothing new. Existing and reused: `haex-bundle` (pin bump),
+`serde_json`, `tokio` (`spawn_blocking`, already the call path of `extension_bridge_call`).
+
+**Storage**: none new. A manifest's resource request is recorded by being part of the stored, signed manifest (the
+registry already stores it with the bundle); there is no table in this phase. The compiled component lives in memory for
+the process; there is no on-disk cache (research R4).
+
+**Testing**: `cargo test` with `*_tests.rs` next to each module (repository convention). Components for the tests are
+WAT text in `backend/fixtures/`, compiled by the test, so no wasm toolchain is needed to run them. A bypass corpus test
+runs the same cases through the frame path and the backend path (SC-003). One rig scene on desktop; Android after the
+spike (SC-008). SDK: vitest and the crate's own tests.
+
+**Target Platform**: desktop (Linux, macOS, Windows) first; Android within the phase (SC-008); iOS not a target.
+
+**Project Type**: desktop and mobile app (Tauri 2) plus a change in a second repository (vault-sdk).
+
+**Performance Goals**: a trivial call (echo) adds under 5 ms over the bridge round trip once the component is compiled;
+the first call after a process start pays compilation (measured in T012, recorded in research R4). A backend that never
+returns ends within 1 s of the wall-clock limit (SC-002).
+
+**Constraints**: no limit may depend on the guest's cooperation; the bridge handlers are blocking (they run in
+`spawn_blocking`), so the runtime is wasmtime's synchronous API, not the async one. Payload and result at most 4 MiB.
+
+**Scale/Scope**: a handful of extensions with a backend per vault; at most 4 invocations running device-wide and 2 per
+extension, 32 waiting device-wide and 4 per extension (research R5).
+
+## Constitution Check
+
+_GATE: passed before research; re-checked after design._
+
+| Principle                                       | Verdict | Note                                                                                                                                                                                        |
+| ----------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I. No secrets in git                            | Pass    | The test fixtures are WAT text with no key material.                                                                                                                                        |
+| II. No local absolute paths                     | Pass    | No path in committed config; fixtures are repository-relative.                                                                                                                              |
+| III. Device-independent identity                | Pass    | Nothing identifies a project by path.                                                                                                                                                       |
+| IV. Cross-repo references pin immutable revs    | Pass    | The vault-sdk change lands first; haex-vault pins the merge commit by full SHA, as for the existing `haex-bundle` pin. A branch or `HEAD` is never used. Stage A below is the prerequisite. |
+| V. External sources opt-in                      | Pass    | No harness source added.                                                                                                                                                                    |
+| VI. Self-modifying instructions review-gated    | Pass    | No instruction, skill or permission file changes outside a reviewed PR.                                                                                                                     |
+| VII. Relay unavailability never blocks local    | Pass    | A backend call touches no relay.                                                                                                                                                            |
+| VIII. No concealment instructions               | Pass    | Refusals are logged and shown, never hidden.                                                                                                                                                |
+| Workflow: ADR for decisions touching principles | Note    | The decision "extension backends are WebAssembly and never native" shapes the extension security model. It gets ADR-0030 (T002), as ADR-0004 and ADR-0008 did for their parts.              |
+| Workflow: PR from a topic branch, no squash     | Pass    | One PR per repository; commits follow Conventional Commits.                                                                                                                                 |
+
+Post-design re-check: unchanged. The one new trust assumption is wasmtime itself (research R1); it is named in the ADR.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/109-wasm-extension-backend/
+├── plan.md              # This file
+├── research.md          # Phase 0: decisions R1–R11
+├── data-model.md        # Phase 1: manifest block, invocation, limits, error classes, in-memory state
+├── quickstart.md        # Phase 1: build a test backend, run the checks
+├── contracts/
+│   ├── backend-world.wit        # the interface between host and component
+│   ├── manifest-backend.md      # the `backend` block and its refusals (SDK PR + install)
+│   └── bridge-backend.md        # `extension_backend_call`, `host.call`, the backend method list, errors
+└── tasks.md             # Phase 2 ($speckit-tasks; not created here)
+```
+
+### Source Code (repository root)
+
+```text
+src-tauri/
+├── Cargo.toml                                  # + wasmtime 51 (minimal features); dev: `wat`
+└── src/extensions/
+    ├── backend/                                # NEW
+    │   ├── mod.rs                              # BackendRuntime (held by ExtensionHost); public surface
+    │   ├── limits.rs                           # the fixed defaults, one file
+    │   ├── error.rs                            # InvocationError classes and their BridgeError mapping
+    │   ├── runtime.rs                          # Engine, epoch ticker, compiled-component cache (in memory)
+    │   ├── install_check.rs                    # compile + instantiate_pre against the world, refusal reasons
+    │   ├── invoke.rs                           # one invocation: Store, fuel, deadline, memory, `handle`
+    │   ├── host_call.rs                        # the `host.call` import: backend method list, dispatch, 1004 rule
+    │   ├── scheduler.rs                        # running/waiting bounds, round robin, `busy`
+    │   ├── gate.rs                             # per-extension gate: cancel and drain on update, disable, remove
+    │   ├── world.wit                           # copy of contracts/backend-world.wit (compiled in)
+    │   ├── fixtures/*.wat                      # test components (echo, loop, grow, host-call, recursion, …)
+    │   └── *_tests.rs                          # one per module
+    ├── bridge/
+    │   ├── allowlist.rs                        # + `extension_backend_call`
+    │   ├── backend_methods.rs                  # NEW: opt-in list of methods a backend may call (+ test)
+    │   └── dispatch.rs                         # + `call_as_backend` (list check, then `call`)
+    ├── bundle/manifest.rs                      # + `backend: Option<BackendDecl>` read from the verified manifest
+    ├── error.rs                                # + codes for `no_backend`, `busy`, `cancelled`, … (R9)
+    ├── host.rs                                 # + `backends: BackendRuntime`
+    └── registry/{install.rs,remove.rs,lifecycle.rs}   # install check; gate cancel on update, disable, remove
+
+haex-space/vault-sdk (separate repository, own PR, lands first)
+├── crates/haex-bundle/src/backend.rs           # `check_backend`, called from `assert_valid_manifest`
+├── crates/haex-bundle/src/verify.rs            # + the call, and the component path must be a bundle file
+├── src/ (TypeScript)                           # manifest type, `backend.call(name, payload)`
+└── docs / CHANGELOG                            # contract text, release
+```
+
+**Structure Decision**: one new module `extensions/backend/` beside `bridge/` and `registry/`, because the backend is
+neither a bridge method nor part of the registry: it is a runtime both of them call. The only edits to existing files
+are one allowlist entry, one list file, one function in `dispatch.rs`, one field in `manifest.rs` and `host.rs`, error
+codes, and three call sites in the registry. The split of `allowlist.rs` (over 500 lines on purpose) stays as it is.
+
+### Delivery stages
+
+- **A. vault-sdk** (its own spec and PR, by its constitution): `check_backend`, tool, types, `backend.call`. Prerequisite
+  for B's pin bump; B can be developed against a local path override in a draft branch only, never committed.
+- **B. haex-vault**: everything under `src-tauri/` above, pin bump, ADR-0030, rig scene.
+- **Order inside B**: spike (T001) → limits and error classes → runtime and install check → invoke and host call →
+  scheduler and gate → bridge entry and manifest field → registry hooks → rig scene → Android.
+
+## Complexity Tracking
+
+No constitution violation. Two choices add weight on purpose and are recorded so a reviewer can challenge them:
+
+| Choice                                     | Why needed                                                                                                | Simpler alternative rejected because                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A second, opt-in method list for backends  | `allowlist.rs` has about 100 methods; many open UI or act on the frame (dialogs, header, pickers, shell). | A `backend: bool` on every `Method` entry is a 500-line mechanical diff and makes "allowed" the easy edit; a separate list keeps deny-by-default.    |
+| A per-extension gate with cancel and drain | FR-020: no run may mix versions, and removal must stop its code.                                          | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build. |

@@ -1,0 +1,55 @@
+# Contract: the `backend` block of the manifest
+
+Applies to `haextension/manifest.json` of a `haextension-bundle/2` bundle. Spec 109, research R10. The shape is checked
+by `haex-bundle` (vault-sdk), which both the `haex` tool and haex-vault use; whether the component is valid and fits the
+world is checked by haex-vault at install.
+
+## Block
+
+```json
+{
+  "backend": {
+    "component": "backend/backend.wasm",
+    "world": "haex:backend@0.1.0",
+    "resources": { "wallClockMs": 5000, "memoryMiB": 128, "fuel": 2000000000 }
+  }
+}
+```
+
+- `component`, `world`: required. `resources`: optional.
+- Unknown keys in `backend` or in `resources` refuse the manifest (FR-002).
+- Absent or `null`: no backend. Nothing else about the extension changes (FR-022).
+- The component file is an ordinary entry of the bundle: its size and SHA-256 are in `signature.json`, it counts toward
+  the bundle limits (`ENTRY_BYTES` 25 MiB, `TOTAL_BYTES` 64 MiB), and the signature covers it. A changed component is a
+  `file_mismatch` at install and at every start (FR-004, SC-007).
+
+## Refusals
+
+Kinds are the error kinds the format already uses where one fits, and two of haex-vault's own for the component.
+
+| Condition                                                                                               | Where checked | Kind                                 | Path / detail               |
+| ------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------ | --------------------------- |
+| `backend` is not an object, a key is unknown, a type is wrong                                           | `haex-bundle` | `manifest_invalid`                   | `haextension/manifest.json` |
+| `component` is not a valid bundle path or does not end `.wasm`                                          | `haex-bundle` | `manifest_invalid`                   | the path                    |
+| `component` is not a file of the bundle                                                                 | `haex-bundle` | `manifest_invalid`                   | the path                    |
+| `world` does not match the pattern                                                                      | `haex-bundle` | `manifest_invalid`                   |                             |
+| `resources` value is not a positive integer                                                             | `haex-bundle` | `manifest_invalid`                   | the key                     |
+| `world` is well formed but the host does not list it                                                    | haex-vault    | `backend_world_unsupported`          | the world string            |
+| the file is not a valid component, or does not compile                                                  | haex-vault    | `backend_component_invalid`          | the path                    |
+| the component does not fit the world (missing or mistyped export, an import the world does not provide) | haex-vault    | `backend_component_invalid`          | the path                    |
+| the stored bytes no longer match the signed hash (on start)                                             | existing      | `file_mismatch` / `signature_failed` | the path                    |
+
+`backend_world_unsupported` and `backend_component_invalid` join `BundleRejection` as haex-vault's own kinds, next to
+`forbidden_permission`; the install dialog names the kind and the path as it does today.
+
+## Resource request
+
+Recorded by being in the stored manifest. In phase 1 it changes no limit (FR-015); a later phase shows it in the
+permission dialog and applies the value the user confirmed. A request above what the host would ever allow is not an
+error now: it is stored and the constants apply.
+
+## Compatibility
+
+A bundle with a `backend` block opened by a haex-vault that predates this feature installs without a backend: the
+format ignores unknown top-level fields. The extension then behaves as one without a backend (its frame gets
+`no_backend`). The vault-sdk release that adds the check is the first that can produce such a bundle with a signature.
