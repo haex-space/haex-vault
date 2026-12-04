@@ -124,12 +124,12 @@ frame variants were measured:
   frames it with `src` (the probe build adds `http://127.0.0.1:*` to the window's `frame-src`). Like a `haex-ext` page,
   it has a document of its own and no policy of the window's.
 
-| System (web view)                    | srcdoc frame                                            | served-page frame                                  |
-| ------------------------------------ | ------------------------------------------------------- | -------------------------------------------------- |
-| Android 15 emulator (Chrome 124)     | passes (range 1000-1999, play 1.24 s, seek 6.47 s)      | pending (APK build hit Maven Central HTTP 429)     |
-| macOS (WebKit)                       | passes (play 0.32 s, seek 6.25 s)                       | passes (play 0.32 s, seek 6.14 s)                  |
-| Linux (WebKitGTK, under Xvfb)  | passes (play 0.30 s, seek 6.04 s)                       | passes (play 0.30 s, seek 6.04 s)                  |
-| Windows (WebView2, Edge 158)         | **no answer**: the frame's script never started         | passes (play 0.87 s, seek 6.95 s)                  |
+| System (web view)                | srcdoc frame                                       | served-page frame                              |
+| -------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| Android 15 emulator (Chrome 124) | passes (range 1000-1999, play 1.24 s, seek 6.47 s) | pending (APK build hit Maven Central HTTP 429) |
+| macOS (WebKit)                   | passes (play 0.32 s, seek 6.25 s)                  | passes (play 0.32 s, seek 6.14 s)              |
+| Linux (WebKitGTK, under Xvfb)    | passes (play 0.30 s, seek 6.04 s)                  | passes (play 0.30 s, seek 6.04 s)              |
+| Windows (WebView2, Edge 158)     | **no answer**: the frame's script never started    | passes (play 0.87 s, seek 6.95 s)              |
 
 What this shows, and what it does not:
 
