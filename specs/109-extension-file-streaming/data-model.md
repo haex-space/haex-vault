@@ -36,11 +36,14 @@ A write of one file in parts.
 | `id`                                  | Random UUIDv4.                                                                                                   |
 | `extension_id`, `frame`, `allowed_by` | As for `FileStream`.                                                                                             |
 | `target`                              | The real path to be written.                                                                                     |
+| `target_parent`                       | The retained handle to the authorized target's parent directory, used for target-side files and replacement.     |
 | `temp`                                | This session's exclusively created, uniquely named temporary file (next to the target or in the scratch folder). |
 | `written`                             | Bytes received so far; the next piece must start here.                                                           |
 
-The open temporary file is held by the session record. If finish crosses file systems, it also owns an exclusively
-created staging file in the target directory; cleanup removes only files created by that session.
+The open temporary file and retained parent-directory handle are held by the session record. If finish crosses file
+systems, it also owns an exclusively created staging file in the target directory; cleanup removes only files created
+by that session. Atomic replacement is the commit point: a pre-commit failure leaves the target unchanged, while a
+post-commit cleanup failure leaves the new target in place and is reported as a cleanup warning.
 
 **Rules**: only a path (FR-010, assumptions); the target is authorized as `write_file` at its real target; a piece's
 `offset` must equal `written` and its decoded size must fit the answer limit (FR-011).

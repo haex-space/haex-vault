@@ -122,11 +122,15 @@ success criterion SC-002 is revisited for it.
 **Decision**: Four bridge calls: open, append (a piece with its offset), finish, abort. Pieces travel as base64, each no
 larger than the extension's answer limit allows (`max_response_bytes / 4 * 3` bytes, as `remote_storage.rs` does), so
 the memory of host and frame stays bounded per call. Each session exclusively creates its own uniquely named
-temporary file. `finish` flushes and syncs it, then atomically replaces the target; across file systems it copies into
-an exclusively created staging file in the target directory, syncs that complete file, and atomically replaces the
-target with it (using the platform's replacement operation where plain `rename` does not replace an existing file).
-`abort`, the end of the frame and a revoked permission delete the session's temporary file. A vault lock ends the
-process (ADR 0003), so nothing deletes it then; the target is unchanged all the same.
+temporary file and retains the authorized target's parent-directory handle. `finish` creates target-side files and
+replaces the target relative to that handle, so a later parent-path change cannot redirect the write. It flushes and
+syncs the temp, then atomically replaces the target; across file systems it copies into an exclusively created staging
+file in the target directory, syncs that complete file, and atomically replaces the target with it (using the platform's
+replacement operation where plain `rename` does not replace an existing file). Replacement is the commit point: a
+failure before it leaves the old target unchanged, while a cleanup failure after it leaves the new target in place and
+is reported as `cleanupWarnings` rather than as a failed finish. `abort`, the end of the frame and a revoked permission
+delete the session's temporary file. A vault lock ends the process (ADR 0003), so nothing deletes it then; a crash before
+replacement leaves the old target intact, while a crash after replacement leaves the committed new target intact.
 
 **Rationale**:
 
