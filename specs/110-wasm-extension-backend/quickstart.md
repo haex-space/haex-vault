@@ -35,12 +35,19 @@ fit the world are each refused with their kind and path (US4).
 With the vault-sdk release that has the `backend` check:
 
 ```sh
-rustup target add wasm32-wasip2
-cargo build --release --target wasm32-wasip2      # a crate that implements `handle` of haex:backend@0.1.0
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown   # a crate that implements `handle` of haex:backend@0.1.0
+wasm-tools component new target/wasm32-unknown-unknown/release/<crate>.wasm -o backend/backend.wasm
 ```
 
+The second step turns the module into a component (the bindings of `wit-bindgen` carry its interface). Build for
+`wasm32-unknown-unknown`, **not** `wasm32-wasip2`: the standard library of a `wasip2` build imports `wasi:` interfaces
+(the example backend imported twelve, such as `wasi:cli/environment` and `wasi:io/streams`, though it never uses them),
+this interface provides none of them, and install refuses such a component. The `unknown-unknown` component imports only
+`haex:backend/host`.
+
 Then package it with the `haex` tool of the vault-sdk: the `.wasm` is a file of the bundle and the manifest's `backend`
-block names it. (The tool's exact command is part of the vault-sdk change, stage A.)
+block names it.
 
 The crate implements `handle(invocation: String) -> Result<String, String>` and calls the host through the SDK's typed
 wrapper over `host.call`. The wrapper and the template crate come with the vault-sdk change (stage A).
