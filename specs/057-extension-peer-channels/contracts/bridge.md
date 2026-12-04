@@ -32,7 +32,7 @@ result: { inviteId: string }
 ```
 
 Kommt sofort zurück; das Ergebnis folgt als `peers:invite-status`. Geht an alle Geräte der
-Visitenkarte zugleich (research R5, R10).
+Vault-Adresse zugleich (research R5, R10).
 
 ### `extension_peers_invite_cancel`
 
@@ -133,7 +133,7 @@ An alle offenen Rahmen der Erweiterung auf dem Gerät (`bridge::events::emit_to_
   gehen hinaus, sobald der Rahmen seine erste Anmeldung meldet (`extension_frame_reloaded`), denn vorher
   kennt haex-vaults Fenster die Kennung des Rahmens nicht und verwirft seine Meldungen.
 - `contactId` steht nur da, wenn die Berechtigung `contacts` der Erweiterung den Kontakt umfasst
-  (051 FR-031); `name` ist der Name von der Visitenkarte der Gegenseite. `displayName` beim Beitritt ist
+  (051 FR-031); `name` ist der Name von der Vault-Adresse der Gegenseite. `displayName` beim Beitritt ist
   selbst gewählt und ungeprüft.
 - `peers:message` mit `reliable: false` darf im Puffer eines noch nicht bereiten Rahmens verworfen
   werden; müsste eine mit `reliable: true` verworfen werden, schließt haex-vault den Kanal mit `lost`
@@ -147,7 +147,7 @@ Nur die festen Codes von `ExtensionErrorCode`; der Grund in `details.reason`:
 | ------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | 1002 `PermissionDenied`         | —                                       | `peers` verweigert                                                                                                    |
 | 1004 `PermissionPromptRequired` | —                                       | haex-vault fragt; erneut nach `extension:permission-resolved`                                                         |
-| 1001 `NotFound`                 | `contact_unknown`                       | Kontakt fehlt, außerhalb der Berechtigung `contacts` oder ohne Visitenkarte                                           |
+| 1001 `NotFound`                 | `contact_unknown`                       | Kontakt fehlt, außerhalb der Berechtigung `contacts` oder ohne Vault-Adresse                                           |
 | 1001 `NotFound`                 | `invite_not_open`, `channel_unknown`    | fremde, unbekannte oder beendete Kennung (gleich behandelt, FR-006)                                                   |
 | 1001 `NotFound`                 | `lobby_closed`                          | Beitritt nicht möglich (einheitliche Antwort, FR-025)                                                                 |
 | 1002 `PermissionDenied`         | `not_admitted`                          | nur Kontakte / entfernt                                                                                               |

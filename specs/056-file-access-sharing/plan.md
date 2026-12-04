@@ -27,7 +27,7 @@ Technischer Ansatz (Begründungen und verworfene Alternativen in [research.md](.
   Vorschaubilder und Agent-Berechtigungen je Speicher funktionieren damit ohne neue Verzweigungen.
 - **Schreiben** (R7, R8): Upload-Sitzungen mit Versionsstand und Prüfung bei `finish` → `Conflict`,
   auf die bestehende Konfliktfrage der Transfers abgebildet; Löschen auf dem Gerät in den Papierkorb.
-- **Kontakt-Geräte erreichen** (R9, geändert 2026-10-23): direkt von der gespeicherten Visitenkarte
+- **Kontakt-Geräte erreichen** (R9, geändert 2026-10-23): direkt von der gespeicherten Vault-Adresse
   mit Endpoint-ID und iroh-Relay wie Spec 057; kein Nostr.
 - **Live** (R16): Anfrage `Watch` auf eigenem Stream, das bedienende Gerät nutzt den vorhandenen
   Ordner-Watcher; `files_watch` nimmt `peer:`/`share:` an.

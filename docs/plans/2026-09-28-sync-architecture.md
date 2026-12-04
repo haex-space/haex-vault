@@ -83,7 +83,7 @@ re-delegation between people.
 | D33 | **Invites are links the admin creates and hands over**, never a message to a bare vault identity: one-time secret, expiry, withdrawable; the admin confirms the acceptance. Messages without a valid open secret are dropped silently.                                                                | 2026-10-01 |
 
 D33 is superseded in one point by [ADR-0014](../adr/0014-invitations-from-the-address-book.md)
-(spec 051): an invitation may also be delivered to a contact whose business card haex-vault has verified.
+(spec 051): an invitation may also be delivered to a contact whose vault address haex-vault has verified.
 
 ## 3. What exists today, and what the references teach
 

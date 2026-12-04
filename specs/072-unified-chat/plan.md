@@ -8,7 +8,7 @@
 
 The chat app shows agent, direct and group conversations in one list. Contact conversations travel only
 over Nostr: every message, receipt and group change is a rumor, sealed with the sender's device key and
-gift-wrapped (kind 1059, stored) to every device on the recipients' Visitenkarten and to the sender's own
+gift-wrapped (kind 1059, stored) to every device on the recipients' vault addresses and to the sender's own
 other devices. Files are encrypted on the device (AES-256-GCM in 1 MiB segments) and put on a
 Blossom-Server the user chooses; the message carries the address and key; every receiving device
 downloads them itself, and the uploading device deletes the blob once all devices confirmed or after 30

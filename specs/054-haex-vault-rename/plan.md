@@ -102,7 +102,7 @@ src-tauri/
 │   ├── identity/migrations*.rs            # Tabelle holzi_maintenance_no_sync, Trigger-Version
 │   ├── sync/{keys,signing,content_keys*,presence,wire,link/code}.rs   # feste Texte
 │   ├── extensions/protocol/               # Schema holzi-ext
-│   ├── contacts/{kinds,card/format}.rs    # Kontaktarten, Visitenkarten-Präfix
+│   ├── contacts/{kinds,card/format}.rs    # Kontaktarten, Vault-Adressen-Präfix
 │   └── passwords/import/haex_vault/       # wird legacy_haex_vault (S1)
 ├── tests/                                 # 72 Integrationstests importieren holzi_lib
 ├── tests/fixtures/pre_rename_vault/       # neu (S1): Testvault aus holzi-final

@@ -64,7 +64,7 @@ Fehler: `ContactsDenied` (Android-Berechtigung fehlt, FR-017), `PhoneContactsUna
 Desktop), `PhoneContactsFailed` (das Telefon-Adressbuch lehnte einen Aufruf ab; `reason` nennt nur die
 Art). Die Einstellungen bieten als Zielkonto nur beschreibbare Konten an.
 
-## Visitenkarten
+## Vault addresses
 
 > Spec 060: `contacts_own_card*`, `contacts_card_preview` und `contacts_card_accept` sind durch `contacts_share_*` ersetzt (siehe `specs/060-contact-sharing/contracts/tauri-commands.md`).
 

@@ -61,7 +61,7 @@ haex-doom. Fehler ohne bekannten `reason` (zum Beispiel ein Zeitablauf im SDK) b
 2. `peers:invitation` und `peers:invite-withdrawn` entfallen; neu ist `peers:channel-opened` nach der
    Annahme (mit `inviteId`, `from`, `payload`).
 3. `from` bzw. `joined` tragen `contactId` nur, wenn die Berechtigung `contacts` den Kontakt umfasst;
-   `from.name` ist der Name von der Visitenkarte, nicht `displayName` aus dem Adressbuch.
+   `from.name` ist der Name von der Vault-Adresse, nicht `displayName` aus dem Adressbuch.
 4. `peers:invite-status` hat optional `hint: "share_current_card"` bei `unreachable`.
 5. Neu: `cancelInviteAsync`.
 6. Schnelle Nachrichten höchstens **1.024** Byte (Entwurf: 1.100).

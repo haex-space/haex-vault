@@ -21,7 +21,7 @@ exist (spec 090 follow-ups #984 and #986)."
   the header was meant to give back:
   - **Passwords** (spec 034): the sidebar button, the search, the tag filter, "+" (new entry or folder) and a menu
     (generator, import, tags, settings).
-  - **Contacts** (spec 051): the sidebar button, the search and "+" (new contact, read a business card in).
+  - **Contacts** (spec 051): the sidebar button, the search and "+" (new contact, read a vault address in).
   - **Wallet** (spec 092): the sidebar button, the search, the list filters (sort, kind, hide expired), "Scan" (read a pass
     from the camera or a file), "Import" (pass files) and "+" (new pass).
   - **Marketplace** (spec 069): the search, a category choice, a marketplace choice (only with more than one switched
@@ -94,8 +94,8 @@ filter, "+" and the menu in each; open an entry and check which controls remain.
 
 ### User Story 2 - Contacts: the bar is in the header (Priority: P2)
 
-The address book shows the sidebar button, the search and "+" (a new contact, reading a business card in) in the
-header. While a contact is open or a business card is being read, the search and "+" leave the header.
+The address book shows the sidebar button, the search and "+" (a new contact, reading a vault address in) in the
+header. While a contact is open or a vault address is being read, the search and "+" leave the header.
 
 **Why this priority**: the same pattern as US1 with fewer controls; it confirms the pattern holds for a second app.
 

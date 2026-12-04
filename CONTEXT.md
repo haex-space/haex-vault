@@ -653,7 +653,7 @@ serving device. It shows in the file browser like a storage.
 _Avoid_: shared folder, mount.
 
 **Erreichen über die Karte** (dialing from the card):
-A device of a contact is reached at the endpoint id and iroh relay its stored business card names,
+A device of a contact is reached at the endpoint id and iroh relay its stored vault address names,
 as in spec 057; no other address is used. A device without a grant for the asking vault closes in
 the handshake.
 _Avoid_: Anklopfen, knock (dropped 2026-10-23), presence (presence is for own devices).

@@ -31,7 +31,7 @@ Technischer Ansatz (Begründungen und verworfene Alternativen in [research.md](.
   (`ContactShareConfirm`), neues Merkmal `Tool::confirms_itself` gegen die doppelte Abfrage.
 - **Deep Link** (R9): `tauri-plugin-deep-link`, Intent-Filter auf Android, Zwischenspeicher im Frontend bis zur
   offenen Vault, auf dem Desktop ein Posteingangsverzeichnis zwischen den Prozessen.
-- **Entfernen** (R10): Einstellungsblock, Seite „Eigene Visitenkarte“, Befehle und Einstellungen der alten Wahl.
+- **Entfernen** (R10): Einstellungsblock, Seite „Eigene Vault-Adresse“, Befehle und Einstellungen der alten Wahl.
 
 ## Technical Context
 
@@ -97,7 +97,7 @@ specs/060-contact-sharing/
 ├── quickstart.md
 ├── contracts/
 │   ├── share-format.md       # Format der Weitergabe (neu)
-│   └── tauri-commands.md     # ändert Spec 051 contracts/tauri-commands.md (Visitenkarten), fügt contacts.share hinzu
+│   └── tauri-commands.md     # ändert Spec 051 contracts/tauri-commands.md (Vault-Adressen), fügt contacts.share hinzu
 ├── checklists/requirements.md
 └── tasks.md                  # durch /speckit-tasks
 ```

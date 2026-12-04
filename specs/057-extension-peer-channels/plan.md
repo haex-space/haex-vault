@@ -21,7 +21,7 @@ Technischer Ansatz (Begründungen und verworfene Alternativen in [research.md](.
 - **Ausweisen** (R4): gegenseitige Herausforderung mit Geräteschlüssel und unterschriebener
   Geräteliste, Generation ≥ Karte und ≥ gesehen; gemeinsamer Baustein `sync/foreign_auth.rs` für 056
   und 057. Ergebnis `OwnVault`, `Contact` oder `Unverified`.
-- **Adressen** (R5): Geräte der gespeicherten Visitenkarte, alle zugleich; „nicht erreichbar“ mit
+- **Adressen** (R5): Geräte der gespeicherten Vault-Adresse, alle zugleich; „nicht erreichbar“ mit
   Hinweis auf eine aktuelle Karte; später Anklopfen aus 056.
 - **Lobbys** (R6, R7): Beitrittscode `haex-vault:join:` mit Endpoint, Relay, zufälliger Lobby-Kennung und
   128-Bit-Geheimnis; Beweis per HMAC über die Handshake-Nonces, zeitkonstant geprüft, eine Antwort für

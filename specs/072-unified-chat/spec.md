@@ -16,7 +16,7 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
 ### Session 2026-10-31
 
 - Q: How does a message reach a contact whose vault is not open? → A: Over Nostr. Every message goes as
-  an encrypted gift wrap to every device of the contact's Visitenkarte and is stored on the contact's
+  an encrypted gift wrap to every device of the contact's vault address and is stored on the contact's
   Nostr-Relays until the contact's vault opens and picks it up. The same path is used when the contact
   is online.
 - Q: How are files exchanged? → A: As a copy: afterwards the file is with the recipient. The sender puts
@@ -103,7 +103,7 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
   - **Notes**: the user's conversation with themselves, shown with the own contact's picture as "Notiz an mich selber". There is at
     most one per vault.
 - **Member**: a vault taking part in a direct or group conversation, identified by its vault identity
-  (spec 024) and reached through its Visitenkarte (spec 051). The user's own vault is always a member.
+  (spec 024) and reached through its vault address (spec 051). The user's own vault is always a member.
 - **Message**: what one member writes: text, attachments or both. It has a sender, a time and, for the
   sender, a delivery state.
 - **Attachment**: a file sent with a message (a copy, see FR-030), or a contact passed on with spec
@@ -113,7 +113,7 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
   the recipient confirmed it), _read_ (the recipient opened it, only with read receipts, FR-024), or
   _failed_.
 - **Nostr-Relay**: a Nostr server that stores the encrypted messages until they are picked up. Which
-  ones a contact uses is on the contact's Visitenkarte. Never just "Relay" in the interface.
+  ones a contact uses is on the contact's vault address. Never just "Relay" in the interface.
 - **Blossom-Server**: a server that stores encrypted files for Nostr messages until they are picked up.
 - **Request**: a direct or group conversation started by a vault the user has no confirmed contact
   for, or an invitation into a group. It waits in its own area until the user accepts, declines or
@@ -183,15 +183,15 @@ conversation unchanged, start a direct conversation from the address book and se
    she chooses "Neue Sitzung", **Then** an empty session opens and "Agent" moves to the top once she
    writes; **When** she opens "Verlauf", **Then** she sees every session with its title and time, newest
    first, can open, rename or delete it.
-4. **Given** a contact with a confirmed Visitenkarte in the address book, **When** Anna chooses
+4. **Given** a contact with a confirmed vault address in the address book, **When** Anna chooses
    "Nachricht senden", **Then** the chat opens the direct conversation with this contact, creating it if
    there is none yet.
 5. **Given** a direct or group conversation is open, **When** Anna looks at the composer, **Then** it
    offers text, attachments and dictation, and no model selection, effort, permission mode or agent
    controls.
-6. **Given** a contact without a confirmed Visitenkarte (no vault identity), **When** Anna looks at it,
+6. **Given** a contact without a confirmed vault address (no vault identity), **When** Anna looks at it,
    **Then** "Nachricht senden" is not offered, with a hint that the contact first needs to share its
-   Visitenkarte.
+   vault address.
 7. **Given** the list, **When** Anna looks at it, **Then** it holds exactly one entry "Notiz an mich selber"
    with the picture of her own contact, also before her first note; **When** she clicks it and writes
    "Reifen wechseln", **Then** the note shows at once with its time and no delivery state, the entry moves
@@ -226,7 +226,7 @@ see the message on B and the state change on A; answer from B and see it on A.
    app.
 4. **Given** a sent message, **When** a device of Ben has stored it, **Then** Anna's side shows
    _delivered_.
-5. **Given** Ben has several devices on his Visitenkarte, **When** Anna sends a message, **Then** each
+5. **Given** Ben has several devices on his Vault-Adresse, **When** Anna sends a message, **Then** each
    of Ben's devices receives it, and Ben sees it once per conversation, never twice.
 6. **Given** Anna has a laptop and a phone, **When** she writes from the laptop or receives on the
    laptop, **Then** the phone shows the same messages in the same order, also if the two devices are
@@ -234,10 +234,10 @@ see the message on B and the state change on A; answer from B and see it on A.
 7. **Given** no Nostr-Relay of Ben took the message after all attempts, **When** Anna looks at it,
    **Then** it shows _failed_ with "Erneut senden" and the reason (for example "Keiner der Nostr-Relays
    des Kontakts ist erreichbar").
-8. **Given** Ben's Visitenkarte lists no Nostr-Relay, **When** Anna writes to him, **Then** the message
+8. **Given** Ben's Vault-Adresse lists no Nostr-Relay, **When** Anna writes to him, **Then** the message
    goes to Anna's own Nostr-Relays and Anna sees a hint that Ben may only receive it if he uses one of
    them.
-9. **Given** Ben shared a newer Visitenkarte with a new device, **When** Anna sends the next message,
+9. **Given** Ben shared a newer Vault-Adresse with a new device, **When** Anna sends the next message,
    **Then** the new device receives it too.
 
 ---
@@ -296,7 +296,7 @@ and see it everywhere; let B leave and check B gets no further messages.
 
 **Acceptance Scenarios**:
 
-1. **Given** at least two contacts with confirmed Visitenkarten, **When** Anna creates a group with a
+1. **Given** at least two contacts with confirmed vault addresses, **When** Anna creates a group with a
    name and those contacts, **Then** the group shows in her list and each contact receives an
    invitation.
 2. **Given** an invitation into a group, **When** Ben accepts it, **Then** he sees the group with its
@@ -309,7 +309,7 @@ and see it everywhere; let B leave and check B gets no further messages.
 5. **Given** a group, **When** a member adds one of their own contacts, **Then** that contact receives
    an invitation and every member sees the change in the conversation ("Clara hat Dan hinzugefügt").
 6. **Given** a member who is not in Anna's address book, **When** Anna looks at a message of that
-   member, **Then** she sees the name from that member's Visitenkarte, marked as not in her contacts,
+   member, **Then** she sees the name from that member's vault address, marked as not in her contacts,
    and can add the member to her contacts from there.
 7. **Given** a group, **When** Ben leaves it, **Then** every member sees "Ben hat die Gruppe verlassen",
    new messages no longer go to Ben, and Ben's conversation stays readable for him but closed.
@@ -329,11 +329,11 @@ _Replaced 2026-11-25 (operator) by spec 099:_ a request keeps no text and no fil
 are "Annehmen" and "Ablehnen" (which blocks and tells the sender), a contact can be blocked, and requests
 from strangers can be switched off. The text below is the state before.
 
-Someone Anna once gave her Visitenkarte to writes to her, but Anna has never saved that person's card.
+Someone Anna once gave her vault address to writes to her, but Anna has never saved that person's card.
 The conversation shows in "Anfragen", not in the main list. Anna sees the sender's name from the card
 and the first message and chooses "Annehmen", "Ablehnen" or "Blockieren".
 
-**Why this priority**: having one's Visitenkarte is enough to send a message; without a gate anyone
+**Why this priority**: having one's vault address is enough to send a message; without a gate anyone
 holding it could push messages straight into the list.
 
 **Independent Test**: Vault B has A's card, A has not B's; send from B; A sees a request; accept adds B
@@ -342,10 +342,10 @@ as a contact and moves the conversation to the list; block on a second try drops
 **Acceptance Scenarios**:
 
 1. **Given** a message from a vault without a confirmed contact in Anna's address book, **When** it
-   arrives, **Then** it shows under "Anfragen" with the sender's name from the Visitenkarte the message
+   arrives, **Then** it shows under "Anfragen" with the sender's name from the vault address the message
    carries, and Anna gets no notification sound for it.
 2. **Given** a request, **When** Anna accepts it, **Then** the sender becomes a contact with the
-   Visitenkarte from the message (like accepting a contact share, spec 060) and the conversation moves
+   vault address from the message (like accepting a contact share, spec 060) and the conversation moves
    to the list.
 3. **Given** a request, **When** Anna declines it, **Then** the conversation is removed, the sender
    learns nothing about it, and a later message from the same sender shows as a new request.
@@ -531,12 +531,12 @@ are in the input field.
 - The device clock of a sender is wrong by hours: the order follows the sender's time, but no message is
   shown later than when it arrived plus a small tolerance, so a wrong clock cannot pin a message to the
   top.
-- A contact removes a device from the Visitenkarte: messages from that device signed after the newer card
+- A contact removes a device from the vault address: messages from that device signed after the newer card
   are dropped; messages already received stay.
-- A contact's Visitenkarte expires or is replaced by a newer generation: the newer one is used from the
+- A contact's vault address expires or is replaced by a newer generation: the newer one is used from the
   next message on (spec 051/060 rules for newer cards).
 - The recipient's devices all were removed according to a newer card: the message shows _failed_, "Der
-  Kontakt hat keine Geräte mehr auf seiner Visitenkarte".
+  Kontakt hat keine Geräte mehr auf seiner Vault-Adresse".
 - A text is larger than one wrap holds (FR-012): it goes as a text file with a preview and shows in full
   in the conversation; without a Blossom-Server it stays in the input field with the hint to the
   settings; above 1,000,000 characters it is refused before sending with the limit named.
@@ -644,7 +644,7 @@ are in the input field.
   first note creates them. The notes view offers the same composer as a direct conversation (FR-006),
   shows each note with its time and no delivery state, and can be deleted (FR-008). _Changed
   2026-11-25 (operator):_ a note MUST be sent like a message of a direct conversation: as a gift wrap
-  (FR-010) to every other device on the user's own Visitenkarte, over the Nostr-Relays on it (FR-011),
+  (FR-010) to every other device on the user's own vault address, over the Nostr-Relays on it (FR-011),
   and with attachments over the Blossom-Server (FR-030 to FR-038), so that an own device which is
   online later receives the note and its files although the sending device is offline by then. The
   note is also vault data (FR-009), so the sync of the own devices MAY deliver it as well; both ways
@@ -654,16 +654,16 @@ are in the input field.
   as a file, files only with a Blossom-Server); a note that stays in the vault has no wrap to fit,
   so its text only has the limit of 1,000,000 characters.
 - **FR-004**: "Neue Unterhaltung" MUST let the user choose one contact (direct) or several contacts plus
-  a name (group); the agent and the notes are reached through their list entries (FR-001, FR-002b). Only contacts with a confirmed Visitenkarte of another vault are
+  a name (group); the agent and the notes are reached through their list entries (FR-001, FR-002b). Only contacts with a confirmed vault address of another vault are
   offered; the user's own contact ("Ich") is never offered.
-- **FR-005**: The address book MUST offer "Nachricht senden" on a contact with a confirmed Visitenkarte;
+- **FR-005**: The address book MUST offer "Nachricht senden" on a contact with a confirmed vault address;
   it opens the existing direct conversation or creates it.
 - **FR-006**: In direct and group conversations the composer MUST offer text, attachments (files and
   contacts) and dictation (spec 008/066 speech-to-text into the text field), and MUST NOT show model
   selection, effort, permission mode, choice prompts or agent activity. In agent conversations the
   composer stays as specified by specs 011, 046 and 068.
 - **FR-007**: Every message in a direct or group conversation MUST show its sender (name and picture from
-  the address book, or from the sender's Visitenkarte if not a contact), its time, and for own messages
+  the address book, or from the sender's vault address if not a contact), its time, and for own messages
   the delivery state.
 - **FR-008**: The user MUST be able to rename a group, mute or unmute any conversation, and delete a
   conversation. Deleting removes it and its messages and received files from all own devices; deleting a
@@ -676,8 +676,8 @@ are in the input field.
 - **FR-010**: Every message to a direct or group conversation MUST be sent as an encrypted gift wrap
   (layers as in spec 051's Nostr invitation contract: gift wrap from a one-time key to a device key,
   seal signed by the sender's device key, unsigned inner message) to every device on the current
-  Visitenkarte of every other member.
-- **FR-011**: The wraps MUST go to every Nostr-Relay on the recipient's Visitenkarte; if the card lists
+  vault address of every other member.
+- **FR-011**: The wraps MUST go to every Nostr-Relay on the recipient's vault address; if the card lists
   none, to the sender's own Nostr-Relays, with the hint of US2 scenario 8.
 - **FR-012**: A message MUST fit into one wrap within the size Nostr-Relays commonly accept. _Changed
   2026-11-20 (operator: 4,000 characters are far too few, at least 100,000):_ a text that does not fit
@@ -700,7 +700,7 @@ are in the input field.
   deliberately blurred (NIP-59).
 - **FR-014**: Every device MUST, while its vault is open, receive wraps addressed to its device key from
   its own Nostr-Relays, including those stored while the vault was closed, and MUST check that the seal's
-  key is a device on the sender's Visitenkarte; others are dropped silently.
+  key is a device on the sender's vault address; others are dropped silently.
 - **FR-015**: Each message MUST carry a unique id; a message received more than once (several
   Nostr-Relays, several own devices) MUST be stored and shown once.
 - **FR-016**: The sender MUST also send each message to its own other devices, and every received
@@ -714,7 +714,7 @@ are in the input field.
 - **FR-019**: A device that stored a message MUST confirm it to the sender (a delivery receipt on the
   same path); the sender then shows _delivered_ for that recipient. No receipt of any kind is ever sent
   to a blocked vault, and no read receipt for a request not yet accepted (FR-043).
-- **FR-020**: The inner message MUST carry the sender's current Visitenkarte, or a reference the
+- **FR-020**: The inner message MUST carry the sender's current vault address, or a reference the
   recipient can check against a stored one, so a recipient always knows the sender's current devices
   and Nostr-Relays. A newer card received this way updates the stored card of an existing contact by the
   rules of spec 060 for newer cards.
@@ -761,9 +761,9 @@ are in the input field.
 
 - _FR-040 to FR-043 replaced 2026-11-25 (operator) by spec 099 FR-001 to FR-016._
 - **FR-040**: A direct conversation started by, or a group invitation from, a vault without a confirmed
-  contact MUST show in "Anfragen" with the name from the carried Visitenkarte, without a notification
+  contact MUST show in "Anfragen" with the name from the carried vault address, without a notification
   sound and without the message text in system notifications.
-- **FR-041**: Accepting a request MUST add the sender as a contact with that Visitenkarte (preview and
+- **FR-041**: Accepting a request MUST add the sender as a contact with that vault address (preview and
   merge as spec 060) and move the conversation to the list; declining MUST remove it without telling the
   sender.
 - **FR-042**: Messages and invitations from a blocked vault MUST be dropped without a trace and without
@@ -789,7 +789,7 @@ are in the input field.
 - **FR-056**: All members MUST agree on the member list: when two members change it at the same time,
   every member ends with the same list.
 - **FR-057**: A member who is not a contact of the user MUST be shown with the name from their
-  Visitenkarte, marked "nicht in deinen Kontakten", with "Zu Kontakten hinzufügen".
+  Vault-Adresse, marked "nicht in deinen Kontakten", with "Zu Kontakten hinzufügen".
 
 **Contacts in the chat (spec 060)**
 
@@ -822,7 +822,7 @@ are in the input field.
 - **FR-081**: A Blossom upload key (the credential of a Blossom-Server that only accepts registered keys)
   MUST come from or go into the password manager.
 - **FR-082**: The Nostr-Relays used for the chat MUST be the vault's Nostr-Relays as configured today and
-  listed on the own Visitenkarte; changing them in the settings MUST update the own Visitenkarte the next
+  listed on the own vault address; changing them in the settings MUST update the own vault address the next
   time it is shared (spec 060).
 
 **Writing while the agent answers**
@@ -924,7 +924,7 @@ are in the input field.
 - **Conversation**: kind (`agent`, `direct`, `group`, `note`), name (group, or the contact's name), picture, members,
   created and last activity, mute, unread count, archived state of a left group. Agent conversations
   keep their existing data (title, model used).
-- **Member**: vault identity, last known Visitenkarte, state in the conversation (invited, member,
+- **Member**: vault identity, last known vault address, state in the conversation (invited, member,
   declined, left, removed), joined at.
 - **Message**: id, conversation, sender vault and device, sender's time, arrival time, text, attachments,
   kind (text, membership note, contact card), and for own messages the delivery state per recipient.
@@ -992,7 +992,7 @@ are in the input field.
   messages are addressed to HaexVault device keys, not to a person's general Nostr key, and the inner
   message format is HaexVault's own.
 - The vault already has Nostr-Relays configured (own-device presence, spec 024) and they are on the
-  own Visitenkarte; contacts who received an older card without Nostr-Relays get the hint of US2
+  own vault address; contacts who received an older card without Nostr-Relays get the hint of US2
   scenario 8.
 - Sending needs the sender's device key; every own device has one (spec 024). The vault identity's
   private key is not needed to chat, so linked devices chat like main devices.

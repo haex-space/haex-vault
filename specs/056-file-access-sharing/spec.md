@@ -15,8 +15,8 @@ Kontakte. Grundlage ist das abgestimmte Design docs/plans/2026-10-21-file-access
 
 - **Vault-Identität**, **Geräteschlüssel**, **Geräteliste**, **Gerät der Vault**, **Präsenzmeldung**:
   wie in Spec 024. Ein Gerät gehört zu einer Vault, solange es auf deren aktueller Geräteliste steht.
-- **Kontakt**, **Visitenkarte**, **HaexVault-Adressen**: wie in Spec 051. **Bestätigt** sind die
-  HaexVault-Adressen eines Kontakts, wenn sie aus einer gültigen Visitenkarte stammen.
+- **Kontakt**, **Vault-Adresse**, **HaexVault-Adressen**: wie in Spec 051. **Bestätigt** sind die
+  HaexVault-Adressen eines Kontakts, wenn sie aus einer gültigen Vault-Adresse stammen.
 - **Dateibrowser**, **Quelle**, **Viewer**, **Transfer**, **Agent**, **Agent-Berechtigung**,
   **Freigabestufe**, **eigene Daten von HaexVault**: wie in Spec 044. **Speicher**: wie in den Specs 038
   und 050. **Verschlüsselter Ordner**: wie in Spec 048.
@@ -44,7 +44,7 @@ Kontakte. Grundlage ist das abgestimmte Design docs/plans/2026-10-21-file-access
 - **Empfangene Dateifreigabe**: was die Vault eines Empfängers über eine Dateifreigabe eines Kontakts
   weiß: Kontakt, Name, Stufe und bedienendes Gerät.
 - **Erreichen über die Karte**: Das anfragende Gerät wählt die Geräte eines Kontakts direkt an, mit
-  der Endpoint-ID und dem iroh-Relay, die die gespeicherte Visitenkarte nennt (wie Spec 057). Ein
+  der Endpoint-ID und dem iroh-Relay, die die gespeicherte Vault-Adresse nennt (wie Spec 057). Ein
   Gerät ohne Zugriffsrecht für die anfragende Vault lehnt erst im Handshake ab.
 - **Versionsstand**: die Kennung des Stands einer Datei (etwa aus Größe und Änderungszeit), so wie das
   anfragende Gerät sie zuletzt gesehen hat. Ein Schreibvorgang auf eine vorhandene Datei nennt ihn; stimmt er nicht mehr, ist das
@@ -106,7 +106,7 @@ ein **Zugriffsrecht** ist keine **Berechtigung** einer Erweiterung (Spec 017) un
   pro Gerät abschaltbar, standardmäßig an. Fremde Vaults nur ihre Wurzeln mit ihrer Stufe.
 - Q: Wie findet ein Kontakt das bedienende Gerät? → A: Durch Anklopfen über Nostr; nur wer etwas
   freigegeben bekommen hat, erfährt die Adresse. _Geändert 2026-10-23 (Betreiber):_ Wie in Spec 057
-  wählt das anfragende Gerät die Geräte direkt von der gespeicherten Visitenkarte an; kein Anklopfen.
+  wählt das anfragende Gerät die Geräte direkt von der gespeicherten Vault-Adresse an; kein Anklopfen.
 
 ### Session 2026-10-22
 
@@ -160,7 +160,7 @@ Gerät B prüfen, dass alles angekommen ist.
 
 ### User Story 2 - Einen Ordner an einen Kontakt freigeben und dort öffnen (Priority: P1)
 
-Anna möchte Ben die Urlaubsfotos zeigen. Ben steht in ihrem Adressbuch, seine Visitenkarte hat sie
+Anna möchte Ben die Urlaubsfotos zeigen. Ben steht in ihrem Adressbuch, seine Vault-Adresse hat sie
 übernommen. Im Dateibrowser auf ihrem Laptop wählt sie beim Ordner `Fotos/Urlaub 2026` „Freigeben …“,
 wählt Ben aus und lässt die Stufe auf „Lesen“. Ben öffnet bei sich den Dateibrowser, klappt unter „Von
 Kontakten“ Anna auf und sieht „Urlaub 2026“. Er blättert durch die Fotos und kopiert zwei davon in
@@ -334,14 +334,14 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 - **Kontakt wird im Adressbuch gelöscht oder verliert seine bestätigten HaexVault-Adressen**: Seine
   Zugriffsrechte fallen weg; der Dialog zum Löschen nennt die betroffenen Dateifreigaben vorher.
 - **Kontakt legt eine ältere Geräteliste vor als zuletzt gesehen**: Das bedienende Gerät lehnt ab,
-  wenn sie älter ist als die der gespeicherten Visitenkarte oder als eine in dieser Sitzung gesehene.
-  Nach einem Neustart ist die Visitenkarte die Untergrenze: Ein vom Kontakt entferntes Gerät kommt mit
+  wenn sie älter ist als die der gespeicherten Vault-Adresse oder als eine in dieser Sitzung gesehene.
+  Nach einem Neustart ist die Vault-Adresse die Untergrenze: Ein vom Kontakt entferntes Gerät kommt mit
   einer Liste, die noch so neu ist wie die Karte, wieder hinein, bis der Nutzer eine neuere Karte
   übernimmt (bewusst akzeptiert, Betreiber 2026-10-23).
 - **Kontakt hat ein neues Gerät**: Das neue Gerät legt beim Verbinden die aktuelle Geräteliste seiner
   Vault vor und bekommt Zugriff, ohne dass der Eigentümer eine neue Freigabe anlegt. Ein neues Gerät
-  des Eigentümers erreicht der Kontakt erst, wenn er eine aktualisierte Visitenkarte übernimmt.
-- **Gerät des Eigentümers hat sein iroh-Relay gewechselt**: Die gespeicherte Visitenkarte nennt das
+  des Eigentümers erreicht der Kontakt erst, wenn er eine aktualisierte Vault-Adresse übernimmt.
+- **Gerät des Eigentümers hat sein iroh-Relay gewechselt**: Die gespeicherte Vault-Adresse nennt das
   alte; das Gerät bleibt „nicht erreichbar“, bis der Kontakt eine aktuelle Karte teilt (derselbe
   Hinweis wie in Spec 057).
 - **Verbindung ohne Zugriffsrecht oder von Unbekannten**: Das Gerät schließt die Verbindung im
@@ -381,7 +381,7 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
   die mit der Vault-Identität unterschriebene Geräteliste seiner Vault vorlegen. Das bedienende Gerät
   MUSS die Unterschrift prüfen und dass das anfragende Gerät auf dieser Liste steht.
 - **FR-003**: Das bedienende Gerät MUSS die Geräteliste eines Kontakts ablehnen, deren Generation
-  kleiner ist als die der gespeicherten Visitenkarte dieser Vault oder als eine in dieser Sitzung schon
+  kleiner ist als die der gespeicherten Vault-Adresse dieser Vault oder als eine in dieser Sitzung schon
   gesehene (dieselbe Regel wie Spec 057).
 - **FR-004**: Das bedienende Gerät MUSS jede Verbindung einordnen: eigene Vault mit eingeschaltetem
   Schalter „Geräte-Dateizugriff“ → Geräte-Dateizugriff; Vault-Identität eines Kontakts mit mindestens
@@ -397,7 +397,7 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
   auch innerhalb einer Dateifreigabe. Ein eigenes Gerät MUSS sie sehen wie der Dateibrowser des
   bedienenden Geräts: nur lesend (Spec 044 FR-037), für Agents gesperrt (Spec 044 FR-033).
 - **FR-008**: Um ein Gerät eines Kontakts zu erreichen, MUSS das anfragende Gerät jedes Gerät der
-  gespeicherten Visitenkarte des Kontakts direkt anwählen, mit dessen Endpoint-ID und iroh-Relay aus der
+  gespeicherten Vault-Adresse des Kontakts direkt anwählen, mit dessen Endpoint-ID und iroh-Relay aus der
   Karte (wie Spec 057). Eine Adresse von anderswo DARF es nicht verwenden. Antwortet nach 10 s kein
   Gerät, ist der Kontakt „nicht erreichbar“ mit dem Hinweis, eine aktuelle Karte zu teilen.
 - **FR-009**: Ein Gerät, das der anfragenden Vault nach FR-004 nichts zugänglich macht, MUSS die
@@ -568,7 +568,7 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 
 - Beide Seiten haben HaexVault geöffnet und die Vault entsperrt; ein Hintergrunddienst kommt mit einer
   eigenen Spec.
-- Kontakte entstehen wie in Spec 051 aus einer Visitenkarte; eine andere Art, eine fremde Vault
+- Kontakte entstehen wie in Spec 051 aus einer Vault-Adresse; eine andere Art, eine fremde Vault
   auszuweisen, gibt es nicht.
 - Die Geschwindigkeitsziele gelten im selben Netz; über das Internet hängen sie von der Verbindung ab.
 - Live-Aktualisierung (FR-046) gilt für Ordner, die auf dem bedienenden Gerät liegen; Ordner in

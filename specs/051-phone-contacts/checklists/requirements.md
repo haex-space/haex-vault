@@ -32,7 +32,7 @@
 ## Notes
 
 - Der Marker zum Zweck der HaexVault-Adressen ist geklärt (Option C, 2026-10-13): bestätigt aus der
-  Visitenkarte, Einladen aus dem Adressbuch in 027/028 (US7, FR-033 bis FR-040).
+  Vault-Adresse, Einladen aus dem Adressbuch in 027/028 (US7, FR-033 bis FR-040).
 - Erweiterbare Angaben (FR-007) decken die später geplanten Messenger-Kennungen, PGP-Schlüssel und
   Serveradressen ab; deren konkrete Arten sind ausdrücklich nicht im Umfang.
 - Android-Begriffe (Telefonkonto, Berechtigung) und Nostr/iroh sind Fachbegriffe der Nutzersicht und

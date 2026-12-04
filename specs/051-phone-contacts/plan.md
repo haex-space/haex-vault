@@ -9,7 +9,7 @@
 haex-vault bekommt ein eigenes Adressbuch als Kerndaten der Vault, eine eingebaute App „Kontakte“ und eine
 Kategorie „Kontakte“ in den Einstellungen. Auf Android gleicht es sich in beide Richtungen mit dem
 Telefon-Adressbuch ab, aber nur für Kontakte, die das Telefon als Abgleichsziel haben; in haex-vault
-angelegte Kontakte bleiben standardmäßig in haex-vault. Visitenkarten bringen bestätigte haex-vault-Adressen,
+angelegte Kontakte bleiben standardmäßig in haex-vault. Vault-Adressen bringen bestätigte haex-vault-Adressen,
 Erweiterungen lesen mit Berechtigung, Agenten mit Freigabe. Einladungen aus dem Adressbuch (US7)
 werden hier nur festgelegt und mit 027/028 gebaut.
 
@@ -27,7 +27,7 @@ Technischer Ansatz (Begründungen und verworfene Alternativen in [research.md](.
   eingehenden Kontaktänderungen.
 - **Fotos** (R10): ≤ 512 × 512 JPEG, ≤ 200 KiB, mit `image`/`fast_image_resize` wie die Vorschaubilder
   im Dateibrowser.
-- **Visitenkarte** (R12, R13, contracts/contact-card.md): postcard, Schnorr-Unterschrift der
+- **Vault-Adresse** (R12, R13, contracts/contact-card.md): postcard, Schnorr-Unterschrift der
   Vault-Identität mit neuem Domain-Tag, Text `haex:card:…` als Link und QR-Code;
   Scannen mit `tauri-plugin-barcode-scanner` auf Mobilgeräten.
 - **Erweiterungen** (R14, contracts/bridge.md): `PermissionKind::Contacts` (nur `read`, Ziel `*` oder
@@ -108,7 +108,7 @@ specs/051-phone-contacts/
 │   ├── tauri-commands.md     # Commands und Ereignisse der App und Einstellungen
 │   ├── android-plugin.md     # Kotlin-Befehle für den Contacts Provider
 │   ├── bridge.md             # Erweiterungen: Berechtigung, Methoden, Fehler
-│   ├── contact-card.md       # Format und Prüfung der Visitenkarte
+│   ├── contact-card.md       # Format und Prüfung der Vault-Adresse
 │   └── nostr-invite.md       # US7: Zustellung über Nostr (mit 027/028 gebaut)
 ├── checklists/requirements.md
 └── tasks.md                  # /speckit-tasks
@@ -203,7 +203,7 @@ testbar.
 | B   | `caller.rs`, Migration, `ContactsService`, Commands, App „Kontakte“, Suche, Fotos, Herkunft, Gruppen, Einstellungs-Kategorie | US1     |
 | C   | Plugin-Befehle, Berechtigung, Fähigkeit, Index, Abbildung, Zusammenführen mit Übersicht, Übernahme ins Adressbuch, Sperre    | US2     |
 | D   | Abgleichsziele (UI und Dienst), Schreiben ins Telefon, Issues, Löschungen in beide Richtungen, Zielkonto                     | US3     |
-| E   | Visitenkarte: Format, eigene Karte, Einlesen, Scanner, blockierte Vaults in den Einstellungen                                | US4     |
+| E   | Vault-Adresse: Format, eigene Karte, Einlesen, Scanner, blockierte Vaults in den Einstellungen                                | US4     |
 | F   | Erweiterungen: Berechtigung, Brücke; PR im vault-sdk                                                                         | US5     |
 | G   | Agenten: Scopes, Aktionen, Rückfrage mit Art `contacts`                                                                      | US6     |
 | H   | Einladungen aus dem Adressbuch, mit oder nach dem ersten PR von 027/028                                                      | US7     |

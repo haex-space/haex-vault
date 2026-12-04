@@ -13,7 +13,7 @@ Android-Plugin, Geräteliste, Nostr und Erweiterungs-Berechtigungen; danach gezi
 - **Begründung**: FR-028 verlangt einen Zugang mit einer Prüfung für alle Aufrufer. Das Muster ist in
   haex-vault erprobt (Spec 034, ADR 0007), auch die Ablehnung als `NotFound` (FR-031).
 - **Alternativen**: Kontakte als Daten einer mitgelieferten Erweiterung (verworfen: Kontakte sind
-  Kerndaten, Annahme der Spec; Erweiterungen kämen nicht ohne Umweg an Telefon und Visitenkarte);
+  Kerndaten, Annahme der Spec; Erweiterungen kämen nicht ohne Umweg an Telefon und Vault-Adresse);
   direkte SQL-Befehle aus dem Frontend (verworfen: keine Prüfung möglich).
 
 ## R2 `Caller` wird gemeinsam genutzt
@@ -151,7 +151,7 @@ Android-Plugin, Geräteliste, Nostr und Erweiterungs-Berechtigungen; danach gezi
 - **Begründung**: SC-007 (5.000 Kontakte, < 200 ms) ist mit einem Durchlauf über vorbereitete Texte
   erreichbar; die Spec verlangt „enthält“, keine unscharfe Suche. Kein FTS5 (haex-vault nutzt es nirgends).
 
-## R12 Visitenkarte
+## R12 vault address
 
 - **Entscheidung**: Struktur `ContactCard` (postcard), unterschrieben mit der Vault-Identität über
   `signing::sign(Domain::ContactCard, …)` (neuer Tag `haex-contact-card/v1`). Inhalt: Version,

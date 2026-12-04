@@ -144,7 +144,7 @@ PARKED`, as `noDevices` does). While it is set, a new message to that vault is s
 - **Alternatives considered**: a `hidden` column on `haex_contacts` — a second truth next to the block list
   that sync conflicts could split; a SQL view — every reader builds its own SQL from `SELECT_CONTACT`.
 
-## R12. The Visitenkarte a block entry keeps (FR-009, FR-016)
+## R12. The vault address a block entry keeps (FR-009, FR-016)
 
 - **Decision**: `haex_contacts_blocked_vaults` gets a nullable `card` column (the signed card bytes, as
   `chat_members.card`). Declining a request stores the carried card there; blocking a stored contact

@@ -153,7 +153,7 @@ Regeln.
 ## R9 Geräte eines Kontakts erreichen
 
 **Decision** (geändert 2026-10-23, Betreiber): Das anfragende Gerät wählt jedes Gerät der
-gespeicherten Visitenkarte des Kontakts direkt an, mit `endpoint_addr_of(&d.endpoint_id, d.iroh_relay,
+gespeicherten Vault-Adresse des Kontakts direkt an, mit `endpoint_addr_of(&d.endpoint_id, d.iroh_relay,
 &[])` (`sync/presence.rs`) und `dial_alpn(addr, FILES_ALPN)`, alle parallel; danach `foreign_auth`
 wie bei eigenen Geräten (R4). Das ist der Weg von Spec 057 (`extensions/peers/invite.rs`: keine
 Adresse von anderswo als der Karte). Antwortet nach 10 s kein Gerät, ist der Kontakt „nicht
@@ -192,7 +192,7 @@ abgeleitete IDs (UUIDv5).
 
 ## R11 Kontakte
 
-**Decision**: Zugriffsrechte gelten nur, wenn zur Vault-Identität eine gespeicherte Visitenkarte
+**Decision**: Zugriffsrechte gelten nur, wenn zur Vault-Identität eine gespeicherte Vault-Adresse
 existiert und die Vault nicht blockiert ist (`contacts::card::received::stored`, `is_blocked`,
 `card/received.rs:102`, `:165`) — geprüft bei jeder Anfrage (FR-023 wirkt also sofort). Zusätzlich
 löscht ein Abonnent auf `haex_contacts_cards` verwaiste Zugriffsrechte, und der Löschdialog des

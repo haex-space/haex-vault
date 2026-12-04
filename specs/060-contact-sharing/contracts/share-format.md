@@ -1,6 +1,6 @@
 # Vertrag: Die Weitergabe (`haex-vault://contact/…`)
 
-Gilt für Spec 060 (FR-018 bis FR-020, FR-022). Ersetzt für das Teilen den Text der Visitenkarte aus
+Gilt für Spec 060 (FR-018 bis FR-020, FR-022). Ersetzt für das Teilen den Text der Vault-Adresse aus
 Spec 051 (`contracts/contact-card.md`); die Karte selbst bleibt unverändert und wird als Beleg
 eingebettet.
 
