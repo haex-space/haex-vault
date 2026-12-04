@@ -34,13 +34,16 @@ header, or hands the address to a `<video>` or `<audio>` element.
 
 **Decision**: A stream holds a `std::fs::File` opened once, after authorization, and reads ranges with positional reads
 (`read_at` on Unix and Android, `seek_read` on Windows) on a blocking thread, copied through the server's 256 KiB
-buffer. The size is read from the open file once and stays the size of the stream.
+buffer. The path returned by authorization is opened without following its final path component, and the opened file's
+identity (device and inode on Unix; file identity on Windows) is checked against the authorized target before it is
+served. The size is read from the open file once and stays the size of the stream.
 
 **Rationale**:
 
 - `LocalFileSource` (`files/streaming.rs`) opens the file by path on every range. Between the authorization and a
   later range, a link or a rename can point that path at another file, so the check at the real target (FR-001,
-  FR-046 of spec 017) would no longer describe what is read. An open file cannot be redirected.
+  FR-046 of spec 017) would no longer describe what is read. Binding the one open handle to the authorized target
+  prevents both this later redirection and a link swap between authorization and open.
 - It gives FR-015 for free: the size is the one read at opening, a read behind it answers with nothing, and a file
   deleted from its folder stays readable while the stream is open.
 - Positional reads share no file offset, so several ranges of one stream (a player and a prefetch, an emulator reading
@@ -48,12 +51,13 @@ buffer. The size is read from the open file once and stays the size of the strea
 - `Opener::open` (`files/picked.rs`) returns a `std::fs::File` for a path and for an Android `content://` document
   alike, so the same source serves both of the spec's origins.
 
-**Alternatives considered**: Reopen by path and compare the identity (device and inode) of the file with the one seen
-at opening. Rejected: more code, platform specific, and it cannot work for a document that has no path.
+**Alternatives considered**: Reopen by path for every range and compare identity each time. Rejected: it adds a
+platform-specific check to every read, and a document may have no path.
 
 **Open point**: Some document providers (a cloud app) hand out a pipe, not a seekable file. Opening checks that the
-handle seeks and is a regular file with a size; otherwise it refuses with the filesystem error (2001). Whether common
-providers pass that check is only known on a device; the plan has a task for it.
+handle seeks and is a regular file with a size; otherwise it refuses with the filesystem error (2001). The spec's
+document story is limited to providers that supply a regular, seekable file; whether common providers pass that check
+is only known on a device, and stage C records the result.
 
 ## R3 - Whose a stream is, and when it ends
 
@@ -117,9 +121,12 @@ success criterion SC-002 is revisited for it.
 
 **Decision**: Four bridge calls: open, append (a piece with its offset), finish, abort. Pieces travel as base64, each no
 larger than the extension's answer limit allows (`max_response_bytes / 4 * 3` bytes, as `remote_storage.rs` does), so
-the memory of host and frame stays bounded per call. The data goes to a temporary file; `finish` flushes it, syncs it
-and moves it over the target; `abort`, the end of the frame and a revoked permission delete it. A vault lock ends the process (ADR 0003), so
-nothing deletes it then; the target is unchanged all the same.
+the memory of host and frame stays bounded per call. Each session exclusively creates its own uniquely named
+temporary file. `finish` flushes and syncs it, then atomically replaces the target; across file systems it copies into
+an exclusively created staging file in the target directory, syncs that complete file, and atomically replaces the
+target with it (using the platform's replacement operation where plain `rename` does not replace an existing file).
+`abort`, the end of the frame and a revoked permission delete the session's temporary file. A vault lock ends the
+process (ADR 0003), so nothing deletes it then; the target is unchanged all the same.
 
 **Rationale**:
 
@@ -130,15 +137,20 @@ nothing deletes it then; the target is unchanged all the same.
   corrupt the file silently.
 - Moving a finished temporary file over the target is what keeps "the old file stays until finish" (FR-010).
 
-**Where the temporary file lies**: next to the target when the extension's grant also covers that name (a permission
-for a folder does); otherwise, for an exact grant such as the one a save dialog gives, in the host's scratch folder,
-moved with `rename` or, across file systems, copied and then removed. A file next to the target would be a write the
-grant did not cover.
+**Where the temporary file lies**: each session creates its own file exclusively, using a random session id in the
+recognizable `.<name>.haex-part-<session-id>` name. A collision, including a file left by an earlier crash, fails
+creation; it is never opened or removed as if it belonged to this session. The file is next to the target when the
+extension's grant covers that location (a folder permission does); otherwise, for an exact grant such as one from a
+save dialog, it is in the host's scratch folder. At finish across file systems, the host exclusively creates a
+session-specific staging file in the target's directory, copies and syncs the complete content there, renames it over
+the target, then removes the session's scratch file. These host-managed staging files are part of the authorized write
+to the chosen target; they do not let the extension address or write any other path. Cleanup removes only paths
+exclusively created by that session.
 
-**Limits that stay**: A crash leaves a temporary file behind. Next to the target there is no sweep (the name is
-`.<name>.haex-part` so it is recognizable); in the scratch folder the existing `prune_scratch` sweep applies. Documents
-(Android) are out: opening one for writing cuts it to zero (`Opener::open` with `write`), so the old content cannot
-stay (spec assumption).
+**Limits that stay**: A crash leaves a temporary file behind. Next to the target there is no sweep (the unique name
+keeps the `.<name>.haex-part-<session-id>` convention recognizable); in the scratch folder the existing
+`prune_scratch` sweep applies. Documents (Android) are out: opening one for writing cuts it to zero (`Opener::open`
+with `write`), so the old content cannot stay (spec assumption).
 
 ## R8 - Which file kinds stream
 

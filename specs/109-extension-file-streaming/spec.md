@@ -108,10 +108,11 @@ desktop system and on Android.
 
 ---
 
-### User Story 3 - A picked document streams like a path (Priority: P2)
+### User Story 3 - A seekable picked document streams like a path (Priority: P2)
 
 On a phone the person picks a video from the system's document picker; the extension receives a document without a
-path (spec 043). The extension plays or reads it as a stream, exactly as it would a file at a path.
+path (spec 043). If the provider supplies a regular, seekable file, the extension plays or reads it as a stream,
+exactly as it would a file at a path. A provider that supplies a pipe or another non-seekable source is refused.
 
 **Why this priority**: On Android most files are documents, not paths, so without this the feature would stay
 desktop-only.
@@ -121,10 +122,13 @@ a path.
 
 **Acceptance Scenarios**:
 
-1. **Given** a document the person picked for this frame, **When** the extension opens it as a stream, **Then** it
-   reads any part of it under the same rule as `read_file` for that document (only the frame it was picked for).
+1. **Given** a regular, seekable document the person picked for this frame, **When** the extension opens it as a
+   stream, **Then** it reads any part of it under the same rule as `read_file` for that document (only the frame it
+   was picked for).
 2. **Given** a document picked for another frame or extension, **When** this extension opens it, **Then** it is
    refused as with `read_file`.
+3. **Given** a picked document whose provider returns a pipe or another non-seekable source, **When** the extension
+   opens it, **Then** it receives the existing unsupported-file error and no stream is left open.
 
 ---
 
@@ -171,8 +175,10 @@ check that the old file is intact.
 ### Functional Requirements
 
 - **FR-001**: An extension MUST be able to open a file for reading as a stream and learn its size. Opening is
-  authorized exactly as `read_file` (a path under a permission with the person's confirmation, a document picked for
-  that frame), with the same outcomes (granted, refused, ask), checked at the real target of a link.
+  authorized exactly as `read_file` (a path under a permission with the person's confirmation, a regular, seekable
+  document picked for that frame), with the same outcomes (granted, refused, ask), checked at the real target of a
+  link. A picked document whose provider returns a non-seekable source is refused with the existing unsupported-file
+  error.
 - **FR-002**: A stream MUST allow reading any byte range, in any order, any number of times. The host MUST hold no
   more than a fixed small amount of the file in memory per request, whatever the size of the file.
 - **FR-003**: The size of the whole file MUST NOT be limited by the extension's answer-size limit. A bridge answer
