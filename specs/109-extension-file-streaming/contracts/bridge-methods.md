@@ -39,8 +39,9 @@ stream that already ended is `1001` too, so an extension can ignore it.
 
 - Authorization: as `write_file` at the real target (`Access::Write`). A document (a name the frame chose) is refused
   with `8000` (`NotSupported`): writing a big document in parts is not offered (spec assumptions).
-- A temporary file is created next to the target when the grant also covers that name, otherwise in the host's
-  scratch folder (research R7). The target is not touched.
+- A uniquely named temporary file is created exclusively next to the target when the grant also covers that location,
+  otherwise in the host's scratch folder (research R7). The target is not touched. The file belongs to this session;
+  cleanup never opens or removes another session's file.
 - `maxPieceBytes` is the most a piece may decode to (`max_response_bytes / 4 * 3`).
 - Failures: as `open_stream`, with `7000` for the shared limit.
 
@@ -56,9 +57,14 @@ medium) is `2001` and the session stays open until the extension aborts it or it
 
 `{writeId}` → `{size}`
 
-Flushes and syncs the temporary file, then moves it over the target (`rename`; in the scratch case copied across file
-systems and then removed). Only now does the target change. The session ends. A failure is `2001`, leaves the target as
-it was and deletes the temporary file.
+Flushes and syncs the temporary file, then atomically replaces the target with `rename` or the platform's equivalent.
+If the temporary file is on another file system, finish copies it to a uniquely named staging file in the target's
+directory, flushes and syncs that staging file, then atomically replaces the target with it. The target is never the
+destination of a copy: it stays unchanged until the complete new content is ready for the final replacement. Staging files are created exclusively and
+belong to that write session; the host creates and removes them as implementation details of the already-authorized
+write to the target, without treating them as additional extension write targets. On failure, finish removes only
+that session's temporary and staging files, leaves the target as it was, and returns `2001`. On success, the session
+ends and its temporary file is removed.
 
 ## `extension_filesystem_write_abort`
 

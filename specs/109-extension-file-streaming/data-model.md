@@ -31,15 +31,16 @@ drive of its `root` is released; the vault session ends (the process ends, ADR 0
 
 A write of one file in parts.
 
-| Field                                 | Meaning                                                                                |
-| ------------------------------------- | -------------------------------------------------------------------------------------- |
-| `id`                                  | Random UUIDv4.                                                                         |
-| `extension_id`, `frame`, `allowed_by` | As for `FileStream`.                                                                   |
-| `target`                              | The real path to be written.                                                           |
-| `temp`                                | The temporary file receiving the pieces (next to the target or in the scratch folder). |
-| `written`                             | Bytes received so far; the next piece must start here.                                 |
+| Field                                 | Meaning                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                                  | Random UUIDv4.                                                                                                   |
+| `extension_id`, `frame`, `allowed_by` | As for `FileStream`.                                                                                             |
+| `target`                              | The real path to be written.                                                                                     |
+| `temp`                                | This session's exclusively created, uniquely named temporary file (next to the target or in the scratch folder). |
+| `written`                             | Bytes received so far; the next piece must start here.                                                           |
 
-The open temporary file is held by the session record.
+The open temporary file is held by the session record. If finish crosses file systems, it also owns an exclusively
+created staging file in the target directory; cleanup removes only files created by that session.
 
 **Rules**: only a path (FR-010, assumptions); the target is authorized as `write_file` at its real target; a piece's
 `offset` must equal `written` and its decoded size must fit the answer limit (FR-011).
