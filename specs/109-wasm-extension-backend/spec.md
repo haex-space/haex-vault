@@ -256,9 +256,10 @@ is refused with a specific reason.
   the error.
 - **FR-022**: The vault owner MUST NOT need to do anything for an extension whose manifest has no `backend` block;
   such an extension MUST behave exactly as today.
-- **FR-023**: The time an invocation waits for the user's answer to a prompt MUST NOT count against its wall-clock,
-  CPU or memory bounds. If the extension's frame is closed while a prompt is open, the prompt MUST be withdrawn and
-  the invocation MUST end with a typed error.
+- **FR-023**: An invocation MUST NOT wait for the user's answer to a prompt. A request that needs a prompt raises it and
+  returns the prompt-required error to the backend; if the invocation ends in an error, the caller receives that error
+  and repeats the call after the answer, as a new invocation. No limit of an invocation runs for the time the user
+  takes. If the extension's frame is closed while the prompt is open, the prompt MUST be withdrawn.
 - **FR-024**: A backend MUST NOT be able to start an invocation of any backend, its own included. The call from the
   frame (`backend.call`) MUST NOT be available through the host function.
 
