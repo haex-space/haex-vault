@@ -194,7 +194,15 @@ pub(crate) fn dev_prefix_here(db: &VaultDb, prefix: &TablePrefix) -> Result<bool
 }
 
 /// Checks and prepares `extension_id` on `device`. Blocking: run it on a blocking thread.
-pub fn start(db: &VaultDb, extension_id: Uuid, device: Uuid, now_ms: i64) -> Result<Started> {
+/// `stream_origin` is the media server's origin (spec 109) for the frame's policy; `None` where
+/// there is no server.
+pub fn start(
+    db: &VaultDb,
+    extension_id: Uuid,
+    device: Uuid,
+    now_ms: i64,
+    stream_origin: Option<&str>,
+) -> Result<Started> {
     match db.read_blocking(move |q| Ok(registration(q, extension_id)))?? {
         Registration::Missing => return Err(HaexError::ExtensionNotFound),
         Registration::Disabled => return Err(HaexError::ExtensionDisabled),
@@ -221,7 +229,7 @@ pub fn start(db: &VaultDb, extension_id: Uuid, device: Uuid, now_ms: i64) -> Res
                 let started = Started {
                     bundle_id: prepared.bundle_id,
                     entry: prepared.manifest.entry.clone(),
-                    csp: csp::for_bundle(&prepared.bundle, &prefix(extension_id)),
+                    csp: csp::for_bundle(&prepared.bundle, &prefix(extension_id), stream_origin),
                 };
                 (
                     DeviceStatus::Ready,

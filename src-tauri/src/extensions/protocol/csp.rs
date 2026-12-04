@@ -88,14 +88,19 @@ fn has_src_attribute(attributes: &str) -> bool {
 }
 
 /// The policy for frames of one extension: `prefix` is its URL prefix (with a trailing `/`),
-/// `hashes` the allowed inline scripts.
-pub fn policy(prefix: &str, hashes: &BTreeSet<String>) -> String {
+/// `hashes` the allowed inline scripts. `stream_origin` is the exact origin of the media server
+/// (`http://127.0.0.1:<port>`, spec 109 FR-009), where a frame reads its big files: it joins
+/// `media-src` and `connect-src` and nothing else, never as a wildcard.
+pub fn policy(prefix: &str, hashes: &BTreeSet<String>, stream_origin: Option<&str>) -> String {
     let hashes = hashes.iter().cloned().collect::<Vec<_>>().join(" ");
     let p = prefix;
+    let streams = stream_origin
+        .map(|origin| format!(" {origin}"))
+        .unwrap_or_default();
     format!(
         "default-src 'none'; script-src {p} 'wasm-unsafe-eval' {hashes}; style-src {p} 'unsafe-inline'; \
-         img-src {p} data: blob:; font-src {p} data:; media-src {p} data: blob:; \
-         connect-src {p}; worker-src {p} blob:; frame-src 'none'; object-src 'none'; \
+         img-src {p} data: blob:; font-src {p} data:; media-src {p} data: blob:{streams}; \
+         connect-src {p}{streams}; worker-src {p} blob:; frame-src 'none'; object-src 'none'; \
          base-uri 'none'; form-action 'none'; frame-ancestors {}",
         haex_origins()
     )
@@ -103,7 +108,7 @@ pub fn policy(prefix: &str, hashes: &BTreeSet<String>) -> String {
 
 /// The policy of a verified bundle: the hashes of all inline scripts of its HTML files and of the
 /// shim.
-pub fn for_bundle(bundle: &VerifiedBundle, prefix: &str) -> String {
+pub fn for_bundle(bundle: &VerifiedBundle, prefix: &str, stream_origin: Option<&str>) -> String {
     let mut hashes: BTreeSet<String> = bundle
         .entries
         .iter()
@@ -112,7 +117,7 @@ pub fn for_bundle(bundle: &VerifiedBundle, prefix: &str) -> String {
         .flat_map(inline_script_hashes)
         .collect();
     hashes.insert(source_hash(SHIM));
-    policy(prefix, &hashes)
+    policy(prefix, &hashes, stream_origin)
 }
 
 #[cfg(test)]

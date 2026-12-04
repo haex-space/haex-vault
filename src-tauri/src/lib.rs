@@ -499,6 +499,10 @@ pub fn run() {
             } else {
                 None
             };
+            // Spec 109: frames read their big files from this server, so their policy names its
+            // origin and the file calls reach it; both before any frame starts.
+            host.set_stream_origin(media.origin());
+            host.fs.set_media(media.clone());
             app.manage(media);
             #[cfg(feature = "platform-probe")]
             let probing = probe.is_some();

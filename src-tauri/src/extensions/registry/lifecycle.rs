@@ -197,7 +197,14 @@ fn follow(
     }
     let before = shown(db, extension.id, device)?;
     let started = if extension.enabled {
-        start(db, extension.id, device, now_ms).ok()
+        start(
+            db,
+            extension.id,
+            device,
+            now_ms,
+            host.stream_origin().as_deref(),
+        )
+        .ok()
     } else {
         keep_tables(db, extension, now_ms);
         stopped_here(db, host, extension.id);

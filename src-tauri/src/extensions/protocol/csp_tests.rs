@@ -34,7 +34,7 @@ fn a_known_script_has_the_hash_a_browser_computes() {
 #[test]
 fn the_policy_allows_only_the_prefix_and_the_hashes() {
     let prefix = "haex-ext://localhost/0123/";
-    let policy = policy(prefix, &BTreeSet::from(["'sha256-AAA='".to_string()]));
+    let policy = policy(prefix, &BTreeSet::from(["'sha256-AAA='".to_string()]), None);
     assert!(policy.starts_with(
         "default-src 'none'; script-src haex-ext://localhost/0123/ 'wasm-unsafe-eval' 'sha256-AAA=';"
     ));
@@ -49,4 +49,61 @@ fn the_policy_allows_only_the_prefix_and_the_hashes() {
     assert!(policy.contains("frame-src 'none'"));
     assert!(policy.contains("form-action 'none'"));
     assert!(policy.contains("frame-ancestors "));
+}
+
+const PREFIX: &str = "haex-ext://localhost/0123/";
+const STREAMS: &str = "http://127.0.0.1:41873";
+
+fn directive(policy: &str, name: &str) -> String {
+    policy
+        .split(';')
+        .map(str::trim)
+        .find(|d| d.starts_with(name))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[test]
+fn a_stream_origin_joins_media_src_and_connect_src_after_the_prefix() {
+    let policy = policy(PREFIX, &BTreeSet::new(), Some(STREAMS));
+    assert_eq!(
+        directive(&policy, "media-src"),
+        format!("media-src {PREFIX} data: blob: {STREAMS}")
+    );
+    assert_eq!(
+        directive(&policy, "connect-src"),
+        format!("connect-src {PREFIX} {STREAMS}")
+    );
+}
+
+#[test]
+fn without_a_stream_origin_the_policy_is_what_it_was() {
+    let policy = policy(PREFIX, &BTreeSet::from(["'sha256-AAA='".to_string()]), None);
+    assert_eq!(
+        policy,
+        format!(
+            "default-src 'none'; script-src {PREFIX} 'wasm-unsafe-eval' 'sha256-AAA='; \
+             style-src {PREFIX} 'unsafe-inline'; img-src {PREFIX} data: blob:; \
+             font-src {PREFIX} data:; media-src {PREFIX} data: blob:; connect-src {PREFIX}; \
+             worker-src {PREFIX} blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; \
+             form-action 'none'; frame-ancestors {}",
+            haex_origins()
+        )
+    );
+}
+
+#[test]
+fn a_stream_origin_changes_no_other_directive() {
+    let hashes = BTreeSet::from(["'sha256-AAA='".to_string()]);
+    let with = policy(PREFIX, &hashes, Some(STREAMS));
+    let without = policy(PREFIX, &hashes, None);
+    assert_eq!(with.replace(&format!(" {STREAMS}"), ""), without);
+    assert_eq!(with.matches(STREAMS).count(), 2);
+}
+
+#[test]
+fn the_stream_origin_never_has_a_wildcard_port() {
+    let policy = policy(PREFIX, &BTreeSet::new(), Some(STREAMS));
+    assert!(!policy.contains(":*"), "{policy}");
+    assert!(!policy.contains("127.0.0.1 "), "{policy}");
 }

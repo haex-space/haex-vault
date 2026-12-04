@@ -138,6 +138,9 @@ pub struct ExtensionHost {
     /// The document haex-vault's window shows was served with the development origins.
     served_dev_frames: AtomicBool,
     desktop: OnceLock<Arc<dyn Desktop>>,
+    /// The origin of the media server, where frames read their big files (spec 109); set once at
+    /// setup, before any frame starts, and part of every frame's policy.
+    stream_origin: OnceLock<String>,
     /// Where model jobs get their adapters; haex-vault's providers unless a test sets a scripted one.
     model_source: OnceLock<Arc<dyn ModelSource>>,
     /// The vault's registry of child processes, for the agents of subscriptions that run model jobs.
@@ -211,6 +214,16 @@ impl ExtensionHost {
     /// Sets what haex-vault does on the desktop; only the first call counts.
     pub fn set_desktop(&self, desktop: Arc<dyn Desktop>) {
         let _ = self.desktop.set(desktop);
+    }
+
+    /// Sets the origin of the media server; only the first call counts.
+    pub fn set_stream_origin(&self, origin: String) {
+        let _ = self.stream_origin.set(origin);
+    }
+
+    /// The origin of the media server, if it runs; a frame's policy names exactly this.
+    pub fn stream_origin(&self) -> Option<String> {
+        self.stream_origin.get().cloned()
     }
 
     pub fn desktop(&self) -> Option<Arc<dyn Desktop>> {
