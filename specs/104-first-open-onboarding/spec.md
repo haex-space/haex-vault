@@ -1,4 +1,4 @@
-# Feature Specification: First-open questions (device name, contact card)
+# Feature Specification: First-open questions (device name, vault address)
 
 **Feature Branch**: `feat/104-first-open-onboarding`
 
@@ -20,7 +20,7 @@ beim teilen des Kontaktes die anderen nutzer wissen, wie er heißt." and "bitte 
   empty, but the bootstrap wrote the placeholder "HaexVault" into it on the first open, so the route guard never
   saw an empty alias. The operator said to remove it ("ausbauen"), not to repair it.
 - Q: Form? → A: A drawer over the workspace (the form of the create and link sheets), not a page of its own.
-- Q: May the contact card be skipped? → A: Yes, with "Später"; it is asked once per vault, never again after an
+- Q: May the vault address name be skipped? → A: Yes, with "Später"; it is asked once per vault, never again after an
   answer or a skip. The device name cannot be skipped.
 - Q: What about the model, speech-recognition and voice steps of the removed wizard? → A: They go with it. The
   settings offer the same choices (models, speech recognition, voice). This amends spec 002 US1 (model choice in
@@ -47,10 +47,10 @@ and does not close until a name is saved.
 4. **Given** the drawer is left without saving (the app is closed), **When** the vault is opened again, **Then** it
    comes up again.
 
-### User Story 2 - The own contact card gets a name on the very first open (Priority: P2)
+### User Story 2 - The own vault address gets a name on the very first open (Priority: P2)
 
 On the very first open of a vault, before the device name, the drawer asks who the person is. The name goes on the
-own contact "Ich", so that others see it when the contact card is shared.
+own contact "Ich", so that others see it when the vault address is shared.
 
 **Acceptance Scenarios**:
 
@@ -60,7 +60,7 @@ own contact "Ich", so that others see it when the contact card is shared.
    they are the name parts of the own contact and are asked nowhere else. The display name of "Ich" stays unset
    (spec 060 FR-003), so the form writes name parts only.
 3. **Given** the user chooses "Später", **When** the vault is opened again or on another device, **Then** the
-   contact card is not asked again; its name stays editable in the address book.
+   the question is not asked again; the name stays editable in the address book.
 4. **Given** a device joins a vault that has other devices, or the own contact has a name already, **When** it
    opens the vault, **Then** only the device name is asked.
 
