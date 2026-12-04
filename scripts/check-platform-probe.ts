@@ -7,6 +7,7 @@ import { runPlatformProbe } from '../src/lib/platformProbe.ts'
 import {
   FRAME_STEP,
   frameProbeDocument,
+  frameSilenceDetail,
   judgeFrameReport,
 } from '../src/lib/platformProbeFrame.ts'
 import { judgeProbe } from './lib/platformProbeResult.ts'
@@ -126,6 +127,23 @@ test('the frame document escapes what it is given', () => {
   const html = frameProbeDocument('x"><b>', 'a"&b')
   assert.doesNotMatch(html, /<b>/)
   assert.match(html, /data-video="a&quot;&amp;b"/)
+})
+
+test('the frame document carries the nonce the frame echoes', () => {
+  const html = frameProbeDocument('x.js', 'v', 'n"1')
+  assert.match(html, /data-nonce="n&quot;1"/)
+})
+
+test('a silent frame says how far it got', () => {
+  const detail = frameSilenceDetail(
+    16000,
+    { loaded: true, started: false, fromFrame: 0, fromWindow: 0 },
+    ['script-src http://tauri.localhost/x.js'],
+  )
+  assert.match(detail, /no report within 16000 ms/)
+  assert.match(detail, /frame loaded: yes/)
+  assert.match(detail, /script started: no/)
+  assert.match(detail, /policy violations: script-src/)
 })
 
 test('a frame report with every part passing passes the step', () => {

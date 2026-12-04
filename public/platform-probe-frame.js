@@ -4,7 +4,10 @@
 // posts one report to the page, which no policy of the frame can block.
 ;(async () => {
   const url = document.documentElement.dataset.video
+  const nonce = document.documentElement.dataset.nonce
   const steps = []
+  // The first sign of life: tells the page the script ran, whatever happens to its parts.
+  parent.postMessage({ haexProbeFrame: 'started', nonce }, '*')
   // Every part has its own limit: a `play()` or `fetch` that never settles must not swallow the
   // report, or the page learns only "no report" and not which part stalled.
   const PART_LIMIT_MS = 4000
@@ -77,5 +80,5 @@
     return `currentTime ${video.currentTime.toFixed(2)}`
   })
 
-  parent.postMessage({ haexProbeFrame: true, steps }, '*')
+  parent.postMessage({ haexProbeFrame: true, nonce, steps }, '*')
 })()

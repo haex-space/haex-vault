@@ -9,7 +9,9 @@ import {
   FRAME_SCRIPT_PATH,
   FRAME_STEP,
   frameProbeDocument,
+  frameSilenceDetail,
   judgeFrameReport,
+  type FrameStages,
 } from '~/lib/platformProbeFrame'
 
 /** The URLs of the probe's files on the media server (`platform_probe::serve_fixtures`). */
@@ -155,36 +157,55 @@ export function runFrameProbe(
   violations: () => string[] = () => [],
 ): Promise<ProbeStep> {
   return new Promise((resolve) => {
+    const nonce = crypto.randomUUID()
+    const stages: FrameStages = {
+      loaded: false,
+      started: false,
+      fromFrame: 0,
+      fromWindow: 0,
+    }
     const frame = document.createElement('iframe')
     // As the frame of an extension (`components/extensions/ExtensionFrame.vue`).
     frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock')
     frame.style.cssText =
       'position:fixed;width:1px;height:1px;opacity:0;border:0'
+    frame.addEventListener('load', () => {
+      stages.loaded = true
+    })
     const finish = (step: ProbeStep) => {
       clearTimeout(timer)
       window.removeEventListener('message', onMessage)
       frame.remove()
       resolve(step)
     }
+    // Recognised by the nonce the frame echoes, not only by `event.source`: a web view that hands
+    // over another window object must not look like a silent frame.
     const onMessage = (event: MessageEvent) => {
-      if (event.source === frame.contentWindow) {
+      const data = event.data as { haexProbeFrame?: unknown; nonce?: unknown }
+      const fromWindow = event.source === frame.contentWindow
+      const ours =
+        typeof data === 'object' && data !== null && data.nonce === nonce
+      if (fromWindow) stages.fromWindow += 1
+      if (ours) stages.fromFrame += 1
+      if (!fromWindow && !ours) return
+      if (data?.haexProbeFrame === 'started') {
+        stages.started = true
+      } else {
         finish(judgeFrameReport(event.data))
       }
     }
     const timer = setTimeout(() => {
-      const seen = violations()
       finish({
         name: FRAME_STEP,
         ok: false,
-        detail:
-          `no report within ${FRAME_TIMEOUT_MS} ms` +
-          (seen.length ? `; policy violations: ${seen.join(', ')}` : ''),
+        detail: frameSilenceDetail(FRAME_TIMEOUT_MS, stages, violations()),
       })
     }, FRAME_TIMEOUT_MS)
     window.addEventListener('message', onMessage)
     frame.srcdoc = frameProbeDocument(
       `${window.location.origin}${FRAME_SCRIPT_PATH}`,
       videoUrl,
+      nonce,
     )
     document.body.append(frame)
   })
