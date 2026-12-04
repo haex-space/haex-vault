@@ -16,6 +16,11 @@
 //! an audio file and a PDF, built in with [`FIXTURES`]), and the window plays, seeks and draws them
 //! the way the viewer does.
 //!
+//! Spec 109 (T004, research R5): the window adds one step, `extension-frame-stream`, which reads the
+//! same server from an iframe sandboxed like an extension's (opaque origin): a `fetch` with `Range`,
+//! then a video that plays and seeks. It runs only in the window, so Rust needs no name for it;
+//! [`exit_code`] fails the probe for any step that failed.
+//!
 //! Spec 048 (T013, SC-010): the probe adds one step of its own, [`ENCRYPTED_VECTORS_STEP`], which
 //! runs the test vectors of encrypted folders on the platform, so Windows, macOS and Android check
 //! them too.
