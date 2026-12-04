@@ -25,6 +25,7 @@ pub mod state;
 pub mod storage_source;
 pub mod storage_time;
 pub mod streaming;
+pub mod streaming_open;
 pub mod thumbnails;
 pub mod transfer;
 
