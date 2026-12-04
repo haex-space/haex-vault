@@ -9,12 +9,10 @@ A method of the bridge allowlist, like any other. The frame session says who cal
 **Parameters**
 
 ```json
-{ "command": "parse", "payload": { "text": "..." } }
+{ "operation": "parse", "payload": { "text": "..." } }
 ```
 
-- `command`: a string, 1 to 128 characters. The component dispatches on it; the host does not interpret it. It is not called
-  `name` on purpose: the SDK adds the extension's own `name` to the params of every command in native-window mode, which
-  would replace it. The host passes it on to the component as the `name` field of the invocation JSON
+- `operation`: a string, 1 to 128 characters. The component dispatches on it; the host does not interpret it. It is not called `command`, because the SDK uses that word for the bridge method itself, and not `name`, because in native-window mode the SDK adds the extension's own `name` to the params of every command, which would replace it. The host passes it on to the component as the `name` field of the invocation JSON
   (`backend-world.wit`), which is unchanged.
 - `payload`: any JSON value. At most 4 MiB serialized.
 
