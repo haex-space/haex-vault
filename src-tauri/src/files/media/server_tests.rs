@@ -55,6 +55,19 @@ async fn the_url_names_the_loopback_and_a_uuid_token() {
 }
 
 #[tokio::test]
+async fn the_origin_is_the_loopback_and_the_port_without_a_slash() {
+    let (server, token, _dir) = server_with_file(b"x").await;
+    assert_eq!(
+        server.origin(),
+        format!("http://127.0.0.1:{}", server.port())
+    );
+    assert_eq!(
+        server.url_of(&token),
+        format!("{}/{token}", server.origin())
+    );
+}
+
+#[tokio::test]
 async fn the_whole_file_comes_with_200() {
     let (server, token, _dir) = server_with_file(b"0123456789").await;
     let (head, body) = request(server.port(), &get(&token, None)).await;
