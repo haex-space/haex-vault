@@ -69,8 +69,8 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
       ADR-0008): decision (a backend is a WebAssembly component, run by haex-vault, no rights beyond its extension's
       manifest; native code is out, in-process or as a helper), rationale (the vault process holds the database key, the
       identity seed and credentials; a signature names an author and limits nothing; iOS and Android do not allow
-      executing downloaded code), consequences (a second repository change, a new trusted dependency, authors compile
-      to `wasm32-wasip2`), status `accepted`, date 2026-12-04. Link it from the design and the spec.
+      executing downloaded code), consequences (a second repository change, a new trusted dependency, authors compile to
+      `wasm32-unknown-unknown` and turn the module into a component), status `accepted`, date 2026-12-04. Link it from the design and the spec.
 
 ---
 
@@ -325,7 +325,8 @@ refused; a resource request is recorded and changes no limit.
 
 - [ ] T038 [P] [US4] Write `src-tauri/src/extensions/backend/install_check_tests.rs` first: a valid decl with the echo
       component passes; bytes that are not a component give `backend_component_invalid` with the path; a component without
-      `handle` and one that imports an unknown function give the same; a `world` string the host does not list
+      `handle`, one that imports an unknown function and one that imports a `wasi:` interface (what a `wasm32-wasip2` build has)
+      give the same; a `world` string the host does not list
       (`haex:backend@9.9.9`) gives `backend_world_unsupported` with the string and the component is not compiled (3.3 of
       US4); a decl with `resources` passes and returns the request unchanged. See it fail.
 - [ ] T039 [US4] Create `src-tauri/src/extensions/backend/install_check.rs` with `pub const SUPPORTED_WORLDS: &[&str] =
@@ -379,8 +380,8 @@ block is refused with `manifest_invalid` and the path.
       `crates/haex-bundle/src/backend.rs` (the pattern of `openers.rs`, the error names the first broken rule) and call it
       from `assert_valid_manifest` in `crates/haex-bundle/src/verify.rs` next to `check_openers`. Add the module to
       `lib.rs`. Make T045 pass. Add one test vector of a valid bundle with a backend block to `test-vectors/`.
-- [ ] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(name: string, payload?: unknown):
-  Promise<unknown>` over the bridge method `extension_backend_call` with params `{name, payload}`; a bridge error with
+- [ ] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(operation: string, payload?: unknown):
+  Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
       `details.class` rejects with an error that carries `class`, `code` and `message`. Write the vitest first
       (`src/api/__tests__/backend.test.ts`): the right method and params; a `1004` answer repeats the call after
       `extension:permission-resolved` (reuse `permissionRetry.ts`, up to `MAX_PERMISSION_PROMPTS`); each class of the
@@ -389,9 +390,9 @@ block is refused with `manifest_invalid` and the path.
 - [ ] T048 [P] [US4] Add the `backend` block to the TypeScript manifest type and to the manifest builder or validator the
       `haex` tool uses (find with `grep -rn "openers" src/ scripts/`), with tests: the block round-trips, unknown keys are
       refused.
-- [ ] T049 [P] [US4] Add `examples/backend-echo/`: a Rust crate for `wasm32-wasip2` that implements `handle` of
-      `haex:backend@0.1.0` (the `wit` file copied from the contract, `wit-bindgen` for the bindings), a typed wrapper over
-      `host.call` for the 13 methods, an `echo` and a `parse` command, a manifest with the block, and a README with the
+- [ ] T049 [P] [US4] Add `examples/backend-echo/`: a Rust crate for `wasm32-unknown-unknown`, turned into a component, that implements `handle` of
+      `haex:backend@0.1.0` (the `wit` file copied from the contract, `wit-bindgen` for the bindings), the method names of
+      the 13 methods, typed wrappers for the storage ones and `host.call` for the rest, an `echo`, a `parse` and a `count` operation, a manifest with the block, and a README with the
       author rule of the contract (requests that may prompt before the first write). Build it in CI if the repository builds
       examples; otherwise document the command.
 - [ ] T050 [P] [US4] Document in the vault-sdk docs (where manifests are described) the `backend` block, the world version

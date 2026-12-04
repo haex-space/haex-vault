@@ -75,6 +75,15 @@ supports and compares the whole string. While the major version is 0, a differen
 (US4 scenario 3). A component that names the right world but does not fit it (a missing export, a wrong type) is a
 separate refusal (R4).
 
+**What authors build (measured 2026-12-04 with the example backend of vault-sdk spec 002).** A backend built for
+`wasm32-wasip2` imports twelve `wasi:` interfaces (`wasi:cli/stdout`, `.../environment`, `.../exit`, `wasi:io/streams`, ...)
+from the standard library's runtime support, whether or not it uses them, and none of them is in this world, so install
+refuses it. A module built for `wasm32-unknown-unknown` and turned into a component (`wasm-tools component new`, which the
+`wit-bindgen` bindings prepare) imports only `haex:backend/host@0.1.0` and exports `handle`; it ran against a linker that
+provides that one import. So the supported build is `wasm32-unknown-unknown` plus that step. Providing a sandboxed WASI
+(no preopens, no network) would let `wasip2` builds in, at the cost of a dependency and a larger surface; it is not part of
+this phase.
+
 **Why a single `handle` with a `kind`.** The later phases add `tool`, `event` and `timer` as new kinds of the same
 export (design, "Invocation model"); the component keeps one entry point and branches on `kind`. Phase 1 sends only
 `call`.
