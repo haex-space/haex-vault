@@ -20,12 +20,12 @@ der Entwicklermodus auf diesem Gerät an ist (wie `dispatch::is_enabled`).
 
 ## Gegenseite (`Remote`)
 
-| Feld            | Regeln                                                  |
-| --------------- | ------------------------------------------------------- |
-| `endpoint_id`   | `connection.remote_id()`                                |
-| `device_pubkey` | aus dem Handshake (research R4)                         |
-| `vault`         | Vault-Identität der Gegenseite                          |
-| `trust`         | `OwnVault` \| `Contact { contact_id }` \| `Unverified`  |
+| Feld            | Regeln                                                   |
+| --------------- | -------------------------------------------------------- |
+| `endpoint_id`   | `connection.remote_id()`                                 |
+| `device_pubkey` | aus dem Handshake (research R4)                          |
+| `vault`         | Vault-Identität der Gegenseite                           |
+| `trust`         | `OwnVault` \| `Contact { contact_id }` \| `Unverified`   |
 | `card_name`     | Name von der Vault-Adresse der Gegenseite, falls Kontakt |
 
 `trust` wird einmal im Handshake bestimmt. Wird die Vault später blockiert oder ihre Karte gelöscht,

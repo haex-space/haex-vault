@@ -70,10 +70,10 @@ of the peer vault so a delayed answer from another device cannot replace a later
 
 ## `haex_contacts_blocked_vaults` (synchronized, changed; spec 051)
 
-| Column         | Type      | New | Meaning                                                                                   |
-| -------------- | --------- | --- | ----------------------------------------------------------------------------------------- |
-| `vault_pubkey` | TEXT PK   |     | The blocked vault (hex)                                                                   |
-| `blocked_at`   | TEXT      |     | When (as today)                                                                           |
+| Column         | Type      | New | Meaning                                                                                    |
+| -------------- | --------- | --- | ------------------------------------------------------------------------------------------ |
+| `vault_pubkey` | TEXT PK   |     | The blocked vault (hex)                                                                    |
+| `blocked_at`   | TEXT      |     | When (as today)                                                                            |
 | `card`         | BLOB NULL | yes | The signed vault address of a declined stranger (research R12); NULL for a blocked contact |
 
 ## `ContactHeader` (no column; computed)
