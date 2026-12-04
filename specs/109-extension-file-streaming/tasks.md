@@ -15,8 +15,9 @@ live in `*_tests.rs` files next to the module, never inline; frontend and script
 task. Run every tool through `nix develop --command ...` from the checkout you work in; cargo through
 `scripts/with-nix-host-bridge.sh`. Format every touched Markdown, JSON and TypeScript file with prettier from the
 worktree's own directory before committing. Commits are Conventional Commits, English, short, with no tool attribution
-lines. A pull request merges with rebase-merge or a merge commit, never squash. Each stage is its own topic branch in its
-own worktree.
+lines. A pull request merges with rebase-merge or a merge commit, never squash. Each stage is its own topic branch in its own worktree. Keep new logic in `streams.rs` and `writes.rs`; `fs/mod.rs`
+(391 lines today) only gets fields, module lines and one-line calls, and every stage checks that no touched file is
+over 500 lines.
 
 **Stories** (spec.md): US1 an extension reads any part of a big file (P1) · US2 video and audio play and seek (P2) · US3 a
 picked document streams like a path (P2) · US4 an extension writes a big file in parts (P3).
@@ -32,7 +33,8 @@ picked document streams like a path (P2) · US4 an extension writes a big file i
 | F   | T039-T040 | The SDK functions, in `haex-space/vault-sdk`                                            |
 | H   | T041-T043 | Contract row, close-out, results recorded in the spec                                   |
 
-A is first and gates everything: if the probe fails on a system (T006), stop and revise the plan for it before B. B needs
+A is first and gates everything: if the probe fails on a system (T006), stop and revise the plan for it before B. T007
+to T012 go into PR A only after T006 has passed. B needs
 A. C and D each need B (they share `open_stream` and the limit) and are independent of each other. F needs only the
 contract and can start after B is reviewed.
 
@@ -65,8 +67,10 @@ the origin and the policy change alone change no behavior, because no stream exi
       has it, so its origin is opaque), whose document does `fetch` with a `Range` header against a probe fixture served by
       the media server and plays and seeks the probe's video fixture in a `<video>`, and reports each result through the
       probe's IPC report. The frame's own document comes from `srcdoc`; the real `haex-ext` document is checked by T028.
-- [ ] T005 Register the step in `src-tauri/src/platform_probe.rs` (a `pub const` for its name next to
-      `ENCRYPTED_VECTORS_STEP`, and a line in the module's header comment saying what it asks).
+- [ ] T005 First read how `scripts/lib/platformProbeResult.ts` and `src-tauri/src/platform_probe.rs` name the existing
+      steps that run only in the window (the fetch and media steps). If such a step needs a name in the Rust file, add a
+      `pub const` next to `ENCRYPTED_VECTORS_STEP`; in every case add a line to the module's header comment saying what the
+      new step asks. If nothing is needed in Rust, say so in the commit message.
 - [ ] T006 Run the probe on Linux, macOS, Windows and Android (the `platform-probe` job and `scripts/ci/android-platform-probe.sh`).
       Record per system in `research.md` R5 whether `fetch` with `Range` and a seeking `<video>` reached the server from
       the sandboxed frame. **Gate**: if one system refuses, stop, write down the fallback for it (research R1, second
@@ -114,7 +118,9 @@ while watching the app's memory (quickstart step 3, SC-001).
       read at opening and stays when the file grows or shrinks (FR-015); a range behind it is empty, a range past it is
       cut; ranges at the end then at the start return the right bytes; two ranges read side by side do not disturb each
       other; a file deleted from its folder stays readable (Unix); a link swapped for another file after opening does not
-      change what is read (Unix); a folder, a pipe or a file that cannot seek is refused at construction.
+      change what is read (Unix); a zero-byte file reads as empty; a sparse file over 4 GiB (made with `set_len`; skipped where the file system cannot
+      hold one) is read correctly at a position past 2^32; a folder, a pipe or a file that cannot seek is refused at
+      construction.
 - [ ] T016 [P] [US1] Write `src-tauri/src/extensions/fs/streams_tests.rs` using `fs/test_support.rs`: every decision
       `fs_tests.rs` checks for `read_file` gives the same one for `open_stream` (granted folder, `1004` ask, `1002`
       refused, a dialog choice of this frame only, a link checked at its real target, haex-vault's own places closed, a
@@ -122,7 +128,9 @@ while watching the app's memory (quickstart step 3, SC-001).
       then the first 4 KiB through the address gives both correctly [US1.3]; the 17th open stream is refused with `7000`
       and closing one makes room (FR-007); `close_stream` of another frame's id is `1001`; closing the frame, revoking the
       permission and releasing the drive of the file (`release_under`) each make the address answer `404`, while a stream
-      a dialog choice allowed is not ended by revoking an unrelated permission [SC-004].
+      a dialog choice allowed is not ended by revoking an unrelated permission [SC-004]; closing the frame while a range is
+      being served ends that request, and later requests answer `404`; a failed open (the limit reached, a file that cannot
+      be opened) leaves no open file and no working address behind (FR-013).
 
 ### Implementation for User Story 1
 
@@ -136,9 +144,10 @@ while watching the app's memory (quickstart step 3, SC-001).
       later also counts write sessions (one helper both stages call), and `end_frame`, `end_all` and `end_unless` in the
       shape of `Watches` in `extensions/fs/watch.rs`.
 - [ ] T019 [US1] Implement `open_stream` and `close_stream` in `src-tauri/src/extensions/fs/streams.rs` per
-      `contracts/bridge-methods.md`: `authorize_by(ctx, path, Access::Read, Reach::Path)`, open the file once, build the
-      `OpenFileSource`, take the media type from `extensions::mime::for_path`, register it with
-      `MediaServer::register_file(frame, root, source)`, record it, refuse the 17th with `LimitExceeded`. The stream id is
+      `contracts/bridge-methods.md`: `authorize_by(ctx, path, Access::Read, Reach::Path)`, refuse the 17th with
+      `LimitExceeded` before anything is opened, open the file once, build the `OpenFileSource`, take the media type from
+      `extensions::mime::for_path`, register it with `MediaServer::register_file(frame, root, source)` and record it last, so
+      that a failure on the way leaves neither an open file nor a registered address. The stream id is
       the address's token. Declare the module and its test module (`#[path = "streams_tests.rs"]`) in
       `src-tauri/src/extensions/fs/mod.rs`.
 - [ ] T020 [US1] Hook the lifecycle into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `streams`; `frame_closed`
@@ -150,7 +159,10 @@ while watching the app's memory (quickstart step 3, SC-001).
       (`extensions::bridge`) and fix any test that lists every method.
 - [ ] T022 [US1] Change the "file too large" error of `read_file` in `src-tauri/src/extensions/fs/ops.rs` so its message
       says that `open_stream` is the way for bigger files (FR-012); extend the existing test in
-      `src-tauri/src/extensions/fs/fs_tests.rs` that checks the refusal.
+      `src-tauri/src/extensions/fs/fs_tests.rs` that checks the refusal. Then read what `write_file` does with data over
+      the limit (in `ops.rs` and in the dispatcher's message limit in `src-tauri/src/extensions/bridge/dispatch.rs`): if it
+      refuses with a message of its own, make that message name the write session (a test next to the read one); if the
+      refusal comes from the dispatcher before the handler runs, note that in the commit message and in `spec.md` FR-012.
 - [ ] T023 [US1] Run `cargo test --lib extensions::fs`, `files::streaming_open`, `extensions::bridge` and clippy (also for the
       Android target); fix findings.
 
@@ -159,9 +171,11 @@ while watching the app's memory (quickstart step 3, SC-001).
 - [ ] T024 [US1] Write the scenario `scripts/e2e/scenarios/extension-file-streams.test.ts` with a fixture extension, in
       the way `extension-dialog.test.ts` builds its fixture: the extension opens a stream on a file of known content, reads
       a range with `fetch` and checks the bytes, closes the stream, and a second open stream answers `404` after its tab
-      closes. This is also the check of a real `haex-ext` frame that the probe's `srcdoc` frame (T004) cannot give.
+      closes. The fixture also reloads its frame and checks that the old address answers `404`, and loads a 100 MB file in
+      parts into one buffer and checks its hash, as an emulator extension would [SC-006]. This is also the check of a real
+      `haex-ext` frame that the probe's `srcdoc` frame (T004) cannot give.
 - [ ] T025 [US1] By hand (quickstart step 3): a 2 GiB file with a known checksum read completely in parts; the memory of
-      the app grows by less than 64 MiB over idle [SC-001]. Note the result under "Results" in `spec.md` (create the section on first use).
+      the app grows by less than 64 MiB over idle, measured as the quickstart describes [SC-001]. Note the result under "Results" in `spec.md` (create the section on first use).
 
 **Checkpoint**: US1 works for files at a path on the three desktop systems; the PR can open here as the MVP.
 
@@ -182,10 +196,11 @@ while watching the app's memory (quickstart step 3, SC-001).
       file's address to a `<video>`, waits for it to play, seeks, and checks `currentTime`; and a `fetch` from the frame to
       a second local listener the scenario starts (another port on `127.0.0.1`) is refused by the policy [US2.2, FR-009].
 - [ ] T028 [US2] By hand (quickstart step 3): a 1 GB video through an extension starts in under 2 s and a jump to the
-      middle starts in under 1 s on Linux, macOS, Windows [SC-002]; the Android check follows with stage C. Note the result in
+      middle starts in under 1 s on Linux, macOS, Windows, measured as the quickstart describes [SC-002]; the Android check follows with stage C. Note the result in
       `spec.md`; if a system misses the target, say so there and in `plan.md` before merging.
 
-**Checkpoint**: US1 and US2 both work; PR B is complete.
+**Checkpoint**: US1 and US2 both work on the three desktop systems; PR B is complete. Android playback is checked with
+stage C (T032).
 
 ---
 
@@ -227,7 +242,8 @@ check the old file (quickstart step 3, SC-005).
 - [ ] T034 [P] [US4] Write the failing tests in a new `src-tauri/src/extensions/fs/writes_tests.rs`: pieces in order
       produce exactly the written bytes after `write_finish`; a wrong `offset` is `3001` and writes nothing; a piece over
       `maxPieceBytes` is `7000`; before `write_finish` the target is byte for byte as it was; `write_abort`, a closed frame,
-      a revoked permission and a lock of the vault each leave the old file unchanged and remove the temporary file; a
+      a revoked permission each leave the old file unchanged and remove the temporary file (a vault lock ends the process and
+      cannot be tested in-process; the target is unchanged there by construction); a
       target a folder grant covers gets its temporary file next to it, a target only an exact dialog choice covers gets it in
       the scratch folder and still finishes correctly; a name the frame chose as a document is refused with `8000`;
       the limit of 16 is shared with streams (a mix of both reaches it); unknown or foreign ids are `1001`.
@@ -237,7 +253,7 @@ check the old file (quickstart step 3, SC-005).
       `write_append` checks `offset` against `written` and the piece size, then writes; `write_finish` flushes, calls
       `sync_all` and moves the file over the target (`rename`, with a copy-then-remove fallback across file systems);
       `write_abort` and `Drop` remove the temporary file. Use the shared per-frame count of T018. Add a `ponytail:` comment
-      that a crash leaves a temporary file next to the target and no sweep exists.
+      that a crash or a vault lock leaves a temporary file next to the target and no sweep exists.
 - [ ] T036 [US4] Hook the sessions into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `writes`; `frame_closed` and
       `end_all` abort the frame's sessions; `end_revoked_watches` aborts the sessions a permission allowed once
       `decision(..., Access::Write)` no longer says allow.

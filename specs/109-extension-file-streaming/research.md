@@ -118,7 +118,8 @@ success criterion SC-002 is revisited for it.
 **Decision**: Four bridge calls: open, append (a piece with its offset), finish, abort. Pieces travel as base64, each no
 larger than the extension's answer limit allows (`max_response_bytes / 4 * 3` bytes, as `remote_storage.rs` does), so
 the memory of host and frame stays bounded per call. The data goes to a temporary file; `finish` flushes it, syncs it
-and moves it over the target; `abort`, the end of the frame, a revoked permission and the vault lock delete it.
+and moves it over the target; `abort`, the end of the frame and a revoked permission delete it. A vault lock ends the process (ADR 0003), so
+nothing deletes it then; the target is unchanged all the same.
 
 **Rationale**:
 

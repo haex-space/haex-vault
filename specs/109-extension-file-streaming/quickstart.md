@@ -18,7 +18,9 @@ What they must show (spec scenario in brackets):
   refused, a document of another frame, a link to a file elsewhere, a folder or a device [SC-003];
 - a range at the end read first, then one at the start, both correct [US1.3];
 - a link swapped for another file after opening does not change what is read [R2];
-- the size at opening stays: grown file, shrunk file, deleted file [FR-015];
+- the size at opening stays: grown file, shrunk file, deleted file, and a zero-byte file [FR-015];
+- a file over 4 GiB (a sparse file made with `set_len`) is read correctly at a position past 2^32;
+- a stream whose frame closes while a range is being served ends that request and answers `404` afterwards;
 - the 17th stream or write session of a frame is refused, ending one makes room [FR-007];
 - closing the frame, revoking the permission and releasing the drive end the stream; a token of an ended stream is
   `404` [SC-004];
@@ -33,6 +35,14 @@ Windows and Android: `fetch` with `Range`, then a `<video>` that seeks, against 
 If one system refuses, record it in `research.md` R5 and stop there before the host work.
 
 ## 3. By hand, with a big file
+
+**How to measure** (so the numbers of SC-001, SC-002 and SC-005 mean the same on every system):
+
+- Memory is the resident set size of the HaexVault process and of its web view process together, sampled once a second
+  from the start of the read to its end, minus the value sampled at idle just before. The fixture extension reads parts
+  of at most 8 MiB, hashes each and drops it; one that keeps the parts measures itself, not the host.
+- A video _starts_ when the `playing` event fires, counted from the moment `src` is set. A jump is counted from the
+  assignment to `currentTime` to the next `playing` event after `seeked`.
 
 1. Create a 2 GiB file with known content in a folder, for example from a seeded generator, and note its checksum.
 2. Open an extension that reads the file as a stream in parts and prints the checksum of what it read.

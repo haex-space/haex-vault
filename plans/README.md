@@ -41,6 +41,7 @@ Ablage und Vorrang: Nummerierte `specs/`-Artefakte einschließlich ihrer Verträ
 | 068: Orchestrator und Modell-Routing (`specs/068-task-orchestration/`) | P2 | L | Spezifiziert, geklärt und geplant 2026-10-28 (Lieferungen PR A–G); ADR-0021 | 032, 012, 007/009, 055 im Einsatz |
 | 067: Meeting-Mitschrift mit Sprecherzuordnung (`specs/067-meeting-transcription/`) | P2 | L | Spezifiziert, geklärt und geplant 2026-10-28 (Lieferungen PR A–G) | 066 PR B–D umgesetzt; PR E nach 066 PR G |
 | 069: Marketplace für Erweiterungen (`specs/069-marketplace/`) | P2 | L | Spezifiziert, geplant und in Aufgaben zerlegt 2026-10-29; PR A–F geliefert (2026-10-30), PR G (Zwei-Geräte-Szenario, Glossar) in Arbeit; offen: Android-Emulator, manuelle Prüfungen M10, M12, M13, M16 | 017 und 034 im Einsatz; öffentlicher Marketplace unter `https://marketplace.haex.space` |
+| 109: Große Dateien für Erweiterungen streamen (`specs/109-extension-file-streaming/`) | P2 | L | Spezifiziert, geklärt, geplant und in Aufgaben zerlegt 2026-12-04; Lieferungen PR A–F, Probe zuerst | 017 und 044 im Einsatz |
 
 Legende: Priorität `P1` (höchste) – `P3` (nachrangig); Aufwand `S` (klein), `M` (mittel), `L` (groß).
 

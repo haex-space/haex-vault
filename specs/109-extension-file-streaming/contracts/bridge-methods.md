@@ -69,8 +69,10 @@ Deletes the temporary file and ends the session; the target is as it was. Unknow
 
 ## What ends a session or a stream without a call
 
-The close of the frame, the end of the vault session, and (for what a permission allowed) the revocation of that
-permission. A write session is aborted by each of them; a stream is closed.
+The close of the frame and (for what a permission allowed) the revocation of that permission. A write session is
+aborted by each of them and its temporary file is deleted; a stream is closed. The end of the vault session ends the
+process (ADR 0003): every address is gone with it, a write session leaves its temporary file behind, and the target is
+unchanged.
 
 ## Documentation to align when this lands
 

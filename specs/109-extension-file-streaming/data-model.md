@@ -10,7 +10,7 @@ A read-only handle on one open file, owned by one frame.
 | Field          | Meaning                                                                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`           | The token of its address; random UUIDv4. It is also the key of the stream in the frame's list.                                              |
-| `url`          | `http://127.0.0.1:<port>/<id>`; what the frame is given.                                                                                    |
+| `url`          | The stream address (spec: Key Entities): `http://127.0.0.1:<port>/<id>`; what the frame is given.                                           |
 | `extension_id` | The extension of the frame.                                                                                                                 |
 | `frame`        | The frame that opened it; also the owner string the media server groups its tokens by.                                                      |
 | `allowed_by`   | `Choice` (a dialog choice of this frame) or `Permission` (a stored or temporary grant).                                                     |
@@ -25,7 +25,7 @@ the file.
 (FR-006); created only after the authorization of `read_file` (FR-001).
 
 **Ends when**: the extension closes it; its frame closes; its permission is revoked (`allowed_by = Permission`); the
-drive of its `root` is released; the vault locks (the server stops).
+drive of its `root` is released; the vault session ends (the process ends, ADR 0003).
 
 ## WriteSession
 
@@ -45,8 +45,8 @@ The open temporary file is held by the session record.
 `offset` must equal `written` and its decoded size must fit the answer limit (FR-011).
 
 **State**: `open` → (`append`)\* → `finished` (the temporary file moved over the target) or `aborted` (deleted).
-A session that is `open` when its frame closes, its permission is revoked or the vault locks becomes `aborted`; the
-target is unchanged in every `aborted` case.
+A session that is `open` when its frame closes or its permission is revoked becomes `aborted` (the temporary file is
+deleted). When the process ends (the vault locks, a crash) the temporary file may stay. In every case the target is unchanged.
 
 ## Where they are kept
 

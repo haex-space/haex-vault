@@ -6,9 +6,12 @@ end with the vault session holds here. This file lists only what is specific to 
 
 ## Whose
 
-The token belongs to the frame that opened the stream (the media server's owner string is the frame id). Another frame,
-another extension and a program that does not know the token get `404`, as for any unknown token. A token is never
-reused and is not derived from anything the frame or the extension can guess.
+The token belongs to the frame that opened the stream (the media server's owner string is the frame id, which is what
+ends the token with the frame). The token is the only key: the server cannot tell which frame or program sends a request,
+so whoever holds the address can read the stream while it is open, and a frame that passes the address on passes the
+access on. Whoever does not know the token gets `404`, as for any unknown token. A token is never reused and is not
+derived from anything the frame or the extension can guess. The binding to the frame holds for the bridge calls: `close_stream`
+with another frame's id finds nothing.
 
 ## What it serves
 
