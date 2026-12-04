@@ -1221,6 +1221,73 @@ jobs:
         if: matrix.part == 'drives' && runner.os == 'Windows'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
 
+  # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
+  # the frame step covers all four systems. Only the `probe` part: the agent browser and the drives
+  # have their own Linux jobs. No `voice`: the probe does not need it, and it spares the sherpa-onnx
+  # libraries. The cache is only read; the Linux jobs' own caches stay the ones that are saved.
+  platform-probe-linux:
+    name: Platform probe (linux)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.19.0
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install frontend dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Install Linux dependencies
+        run: |
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get update \
+            -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            libclang-dev \
+            xvfb \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: platform-probe-linux
+          save-if: false
+
+      - name: Build HaexVault with the probe
+        run: corepack pnpm tauri build --no-bundle --features platform-probe -- --no-default-features
+
+      - name: Run the probe
+        run: xvfb-run -a node scripts/run-platform-probe.ts src-tauri/target/release/haex
+
   # Spec 044 (T007, research R4): the same probe in Android's web view, on the emulator of
   # `android-e2e`. The web view's version is in the job log and in the probe's user agent.
   platform-probe-android:
