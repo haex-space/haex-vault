@@ -72,12 +72,14 @@ pub async fn extension_frame_open(
             dev: true,
         });
     }
+    let stream_origin = state.extensions().stream_origin();
     let started = tauri::async_runtime::spawn_blocking(move || {
         start(
             &db,
             extension_id,
             device,
             unix_millis(std::time::SystemTime::now()),
+            stream_origin.as_deref(),
         )
     })
     .await

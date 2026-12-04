@@ -14,7 +14,7 @@ pub mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 
 use serde_json::json;
 use uuid::Uuid;
@@ -28,6 +28,7 @@ use crate::extensions::permissions::{
 };
 use crate::files::encrypted::device::has_raw_part;
 use crate::files::local::{known_places, OwnPlaces};
+use crate::files::media::MediaServer;
 use crate::files::picked::{Opener, PickedFile};
 use crate::vault_gate::VaultDb;
 
@@ -125,6 +126,8 @@ impl Choice {
 #[derive(Default)]
 pub struct FsState {
     environment: RwLock<Option<Arc<FsEnvironment>>>,
+    /// The media server that serves the streams of files (spec 109); set once at setup.
+    media: OnceLock<MediaServer>,
     /// Dialog choices per frame; they end with the frame (FR-048).
     choices: Mutex<HashMap<String, Vec<Choice>>>,
     /// Chosen documents without a path per frame (spec 043 FR-022: on Android the system hands a
@@ -144,6 +147,19 @@ impl FsState {
             .environment
             .write()
             .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(environment));
+    }
+
+    /// Gives the file calls the media server; only the first call counts.
+    pub fn set_media(&self, media: MediaServer) {
+        let _ = self.media.set(media);
+    }
+
+    /// The media server (a cheap clone); a host without one (never in the app) streams no files.
+    pub fn media(&self) -> Result<MediaServer, BridgeError> {
+        self.media
+            .get()
+            .cloned()
+            .ok_or_else(BridgeError::not_available)
     }
 
     /// The environment; a host without one (never in the app) offers no files.

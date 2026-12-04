@@ -49,7 +49,7 @@ fn installed(vector: &str) -> Setup {
 
 impl Setup {
     fn start(&self) -> Result<Started> {
-        start(&self.vault, self.extension, self.device, 2)
+        start(&self.vault, self.extension, self.device, 2, None)
     }
 
     fn status(&self) -> (String, Option<String>) {
@@ -85,6 +85,16 @@ fn a_complete_bundle_starts_and_is_ready_here() {
     // A second start writes nothing new.
     setup.start().unwrap();
     assert_eq!(setup.status(), ("ready".to_owned(), None));
+}
+
+#[test]
+fn the_frames_policy_names_the_stream_origin_exactly_when_the_host_has_one() {
+    let setup = installed("good-notes-like.xt");
+    let origin = "http://127.0.0.1:41873";
+    let without = setup.start().unwrap();
+    assert!(!without.csp.contains(origin));
+    let with = start(&setup.vault, setup.extension, setup.device, 2, Some(origin)).unwrap();
+    assert_eq!(with.csp.matches(origin).count(), 2);
 }
 
 #[test]
