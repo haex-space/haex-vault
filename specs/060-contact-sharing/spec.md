@@ -15,12 +15,12 @@ seinem Adressbuch teilt.“
 
 ## Begriffe
 
-- **Kontakt**, **Angabe**, **Art einer Angabe**, **Visitenkarte**, **HaexVault-Adressen**, **bestätigt**,
+- **Kontakt**, **Angabe**, **Art einer Angabe**, **Vault-Adresse**, **HaexVault-Adressen**, **bestätigt**,
   **unbestätigt**, **blockierte Vault**: wie in Spec 051. Eine **Angabe** ist eine Zeile eines Kontakts
   (Telefonnummer, E-Mail-Adresse, Anschrift, Webseite, Messenger-Kennung, Ereignis wie ein Geburtstag,
   Beziehung, eigene Angabe oder eine Angabe unbekannter Art).
 - **Vault-Identität**, **Geräteliste**, **Gerät der Vault**: wie in Spec 024. **iroh-Adresse**: die
-  Netzwerkkennung eines Geräts auf einer Visitenkarte.
+  Netzwerkkennung eines Geräts auf einer Vault-Adresse.
 - **Ich-Kontakt**: der eine Kontakt jeder Vault, der den Nutzer selbst beschreibt. In der Oberfläche
   heißt er immer „Ich“.
 - **Teilen-Dialog**: der Dialog, in dem der Nutzer für einen Kontakt festlegt, was weitergegeben wird.
@@ -33,7 +33,7 @@ seinem Adressbuch teilt.“
   QR-Codes mit der Kamera des Systems öffnet HaexVault mit der Vorschau.
 - **Echtheitsnachweis der HaexVault-Adressen**: der mit der Vault-Identität des Kontakts unterschriebene
   Teil einer Weitergabe, der belegt, dass Vault-Identität, Geräte und Nostr-Relays zusammengehören.
-  Intern ist das die Visitenkarte aus Spec 051. In der Oberfläche heißt die Zeile dazu „HaexVault-Adressen
+  Intern ist das die Vault-Adresse aus Spec 051. In der Oberfläche heißt die Zeile dazu „HaexVault-Adressen
   (bestätigt)“; das Wort „Karte“ erscheint dort nicht.
 - **Eingelesene Weitergabe**: eine Weitergabe, die der Empfänger über Link, Zwischenablage oder Kamera
   in HaexVault öffnet.
@@ -41,19 +41,19 @@ seinem Adressbuch teilt.“
 ## Beziehung zu bestehenden Specs
 
 - **Spec 051** (Adressbuch): Diese Spec baut auf ihm auf und ändert drei Dinge. **FR-009** (die eigene
-  Visitenkarte mit den Angaben, die der Nutzer dafür in den Einstellungen wählt, Standard nur der Name)
+  Vault-Adresse mit den Angaben, die der Nutzer dafür in den Einstellungen wählt, Standard nur der Name)
   entfällt: Was weitergegeben wird, bestimmt der Nutzer bei jedem Teilen im Teilen-Dialog. **FR-011**
   (Karte einlesen, Vorschau, neuer oder vorhandener Kontakt) gilt auch für die Weitergabe dieser Spec.
-  **FR-015a** verliert den Punkt „Inhalt der eigenen Visitenkarte“. **FR-013** und **FR-014** gelten
+  **FR-015a** verliert den Punkt „Inhalt der eigenen Vault-Adresse“. **FR-013** und **FR-014** gelten
   unverändert; FR-014 gilt auch für den Ich-Kontakt. **FR-012** („eine neuere Karte ersetzt die
-  bestätigten Adressen“) gilt weiter für eine Visitenkarte im Format `haex:card:` und für die anderen
+  bestätigten Adressen“) gilt weiter für eine Vault-Adresse im Format `haex:card:` und für die anderen
   Wege dort, **nicht** für eine Weitergabe dieser Spec: Eine Weitergabe entfernt und ersetzt an einem
   vorhandenen Kontakt nie etwas von selbst (FR-024a bis FR-025).
 - **Spec 020 und 051 FR-030** (Aktionen und Agent-Freigaben): Ein Agent kann einen Kontakt nur über eine
   Aktion mit der Wirkung `destructive` teilen, die jedes Mal der Nutzer bestätigen muss (FR-029 bis
   FR-032).
 - **Spec 054** (Umbenennung in haex-vault): Das Schema des Deep Links trägt von Anfang an den neuen
-  Namen (`haex-vault://`), damit 054 es nicht mehr umbenennen muss. Die bisherige Visitenkarte
+  Namen (`haex-vault://`), damit 054 es nicht mehr umbenennen muss. Die bisherige Vault-Adresse
   (`haex:card:`) benennt 054 weiterhin um. `haex-vault://` ist nicht das Schema `haexvault://` der
   Legacy-App (haex-vault 2.x), beide unterscheiden sich im Bindestrich.
 - **Spec 056** (Dateifreigaben): Eine Dateifreigabe geht nur an Kontakte mit bestätigter fremder
@@ -317,7 +317,7 @@ Handynummer um eine Weitergabe nur mit E-Mail-Adresse ergänzen und prüfen, das
     nichts.
 16. **Given** die Weitergabe der eigenen Vault, **When** der Nutzer sie einliest, **Then** weist HaexVault sie
     mit einem Hinweis ab (wie bei der eigenen Karte in Spec 051 FR-011).
-17. **Given** eine Visitenkarte im Format `haex:card:` (zum Beispiel aus einer Einladung), **When** der
+17. **Given** eine Vault-Adresse im Format `haex:card:` (zum Beispiel aus einer Einladung), **When** der
     Nutzer sie einliest, **Then** liest HaexVault sie weiter wie bisher (Spec 051).
 18. **Given** ein Kontakt mit Foto, **When** der Nutzer ihn teilt und die Weitergabe einliest, **Then**
     trägt die Weitergabe kein Foto, und der Empfänger bekommt den Kontakt ohne Foto.
@@ -428,7 +428,7 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
 - Die Weitergabe trägt eine Angabe einer Art, die der Empfänger nicht kennt: Sie bleibt unverändert und
   wird schreibgeschützt angezeigt (Spec 051 FR-007).
 - Eine blockierte Vault (Spec 051 FR-039): Die Weitergabe eines Kontakts, dessen Nachweis eine blockierte
-  Vault-Identität nennt, behandelt HaexVault wie eine Visitenkarte dieser Vault.
+  Vault-Identität nennt, behandelt HaexVault wie eine Vault-Adresse dieser Vault.
 - Gruppen, Abgleichsziele und Herkunft eines geteilten Kontakts gehen nicht mit, denn sie gehören dem
   Absender.
 
@@ -516,7 +516,7 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
   `haex-vault://` (dem Namen der App nach Spec 054). Als Link, über die
   Zwischenablage und, wenn er passt, als QR-Code MUSS HaexVault immer genau denselben Text ausgeben. Er MUSS
   eine Versionsnummer, den Namen, die gewählten Angaben und optional eine unterschriebene Karte tragen
-  und sich am Anfang von der bisherigen Visitenkarte (`haex:card:`) unterscheiden.
+  und sich am Anfang von der bisherigen Vault-Adresse (`haex:card:`) unterscheiden.
 - **FR-018a**: Öffnet der Nutzer einen Link der Weitergabe außerhalb von HaexVault (Tippen in einer anderen
   App, Scannen des QR-Codes mit der Kamera des Systems), MUSS das Betriebssystem HaexVault starten oder in den
   Vordergrund holen und HaexVault MUSS die Vorschau nach FR-021 zeigen. Das Öffnen eines Links DARF nichts
@@ -531,7 +531,7 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
   passt; sonst MUSS er den Hinweis „zu groß für QR“ zeigen. Link und Zwischenablage MÜSSEN darüber hinaus
   funktionieren, bis zu einer Höchstgröße, die der Plan festlegt. Wird sie überschritten, MUSS der
   Dialog den Grund nennen und darauf hinweisen, was sich abwählen lässt.
-- **FR-020**: HaexVault MUSS Visitenkarten im Format `haex:card:` weiter einlesen können (Einladungen und
+- **FR-020**: HaexVault MUSS Vault-Adressen im Format `haex:card:` weiter einlesen können (Einladungen und
   andere Stellen, die sie verwenden). Der Teilen-Dialog MUSS nur noch das neue Format erzeugen.
 
 **Einlesen**
@@ -554,7 +554,7 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
 - **FR-023**: Aus einer Karte in einer Weitergabe MUSS HaexVault nur Vault-Identität, Geräte und Nostr-Relays
   übernehmen, nie ihre Angaben. Die Angaben des Kontakts MÜSSEN aus der Weitergabe selbst stammen und
   als gewöhnliche, unbestätigte Angaben ankommen; die Herkunft MUSS wie bei einem Kontakt aus einer
-  Visitenkarte gesetzt sein.
+  Vault-Adresse gesetzt sein.
 - **FR-024**: Nach der Vorschau MUSS der Nutzer wählen: neuer Kontakt oder Hinzufügen zu einem
   vorhandenen Kontakt (Spec 051 FR-011). Hat die Weitergabe dieselbe Vault-Identität wie ein
   vorhandener Kontakt, MUSS die Vorschau diesen Kontakt vorwählen (Spec 051 FR-013). Hat ein vorhandener
@@ -603,8 +603,8 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
 
 **Was entfällt**
 
-- **FR-027**: Der Einstellungsblock für die eigene Visitenkarte (Wahl des eigenen Kontakts und der
-  Angaben auf der Karte), die Seite „Eigene Visitenkarte“ und die zugehörigen Vault-Einstellungen MÜSSEN
+- **FR-027**: Der Einstellungsblock für die eigene Vault-Adresse (Wahl des eigenen Kontakts und der
+  Angaben auf der Karte), die Seite „Eigene Vault-Adresse“ und die zugehörigen Vault-Einstellungen MÜSSEN
   entfallen. Die Kategorie „Kontakte“ in den Einstellungen behält den Abgleich und die Liste der
   blockierten Vaults. Eine Migration vorhandener Wahlen entfällt, HaexVault hat noch keine Nutzer.
 - **FR-028**: Ändern sich Geräteliste oder Nostr-Relays der Vault, MUSS die gespeicherte eigene Karte

@@ -30,7 +30,7 @@ Geräte des Betreibers.
   „historische“ Namen: Crate und Bibliothek, Typen, das Android-Plugin samt Kotlin-Paket, die
   Umgebungsvariablen, Produktname, Fenstertitel, Oberflächentexte, die festen Texte in der
   Kryptografie (Schlüsselableitung, Signatur-Domänen, Netzwerk-Protokollnamen), die Kennungen
-  (UUID-Namensräume, Visitenkarten-Präfix, Datenbank-Tabellen, Manifest-Schlüssel, MCP-Name) und das
+  (UUID-Namensräume, Vault-Adressen-Präfix, Datenbank-Tabellen, Manifest-Schlüssel, MCP-Name) und das
   Schema der Erweiterungen (`holzi-ext://` wird `haex-ext://`) sowie Specs und Doku. Der Identifier
   der App wird `space.haex.vault`, auf allen Plattformen einschließlich Android (Betreiber,
   2026-10-16).
@@ -295,7 +295,7 @@ den alten Namen oder auf Typen, die es nicht mehr gibt.
   Kennungen eingehen, tragen den neuen Namen: das HKDF-Salz und die Info-Texte der Vault-Identität,
   alle Signatur-Domänen, die Schlüssel-ID, die Gerätenamen- und Presence-Ableitung, die
   Pairing-Texte, die Netzwerk-Protokollnamen (`…-sync/1`, `…-link/1`), die UUID-Namensräume der
-  lokalen Provider, das Visitenkarten-Präfix und das Hugging-Face-Präfix. Ein Gerät mit den
+  lokalen Provider, das Vault-Adressen-Präfix und das Hugging-Face-Präfix. Ein Gerät mit den
   neuen Texten verbindet sich bewusst nicht mit einem Gerät mit den alten.
 - **FR-011**: Die Tabelle `holzi_maintenance_no_sync`, der Manifest-Schlüssel `x-holzi`, der
   MCP-Name `holzi-approve`, die Android-Systemeigenschaft für die Plattformprobe, der

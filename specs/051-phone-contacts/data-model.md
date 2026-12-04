@@ -73,7 +73,7 @@ Prüfung beim Speichern (FR-008): `haex_vault` muss ein gültiger npub sein, `ha
 
 > Spec 060: der Schlüssel ist der Hash der unterschriebenen Nutzlast, eine Vault kann mehrere Karten haben (siehe `specs/060-contact-sharing/data-model.md` §1).
 
-Bestätigte haex-vault-Adressen aus einer Visitenkarte (FR-008 bis FR-013).
+Bestätigte haex-vault-Adressen aus einer Vault-Adresse (FR-008 bis FR-013).
 
 | Spalte         | Typ     | Regeln                                                    |
 | -------------- | ------- | --------------------------------------------------------- |
@@ -204,7 +204,7 @@ active --Berechtigung fehlt--> paused(permission) --Berechtigung wieder da--> ac
 
 ## haex_contacts_own_card
 
-Die zuletzt erstellte eigene Visitenkarte (R12).
+Die zuletzt erstellte eigene Vault-Adresse (R12).
 
 | Spalte      | Typ        | Regeln                      |
 | ----------- | ---------- | --------------------------- |

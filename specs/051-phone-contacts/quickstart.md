@@ -7,7 +7,7 @@ Schritte M1–M7 sind von Hand auf echter Hardware.
 
 - devShell (`nix develop`), `corepack pnpm install` in der Worktree.
 - Android: `haex-emulator -no-window -no-snapshot-save` im Hintergrund, `ANDROID_SERIAL=emulator-5554`.
-- Zwei Vaults für Visitenkarten (zwei Desktop-Instanzen oder Desktop + Emulator).
+- Zwei Vaults für Vault-Adressen (zwei Desktop-Instanzen oder Desktop + Emulator).
 
 ## Automatisch
 
@@ -65,4 +65,4 @@ räumt seine Roh-Kontakte am Ende wieder ab (`pm clear` löscht sie nicht).
   Hinweis am Kontakt (FR-025).
 - **M5** Google-Konto vom Telefon entfernen: keine Löschung im Adressbuch, Abgleich hält an (FR-026).
 - **M6** Zweites Telefon mit demselben Google-Konto: keine Doppel (SC-005).
-- **M7** Visitenkarte als QR-Code von Telefon zu Telefon scannen (SC-009, Kamera-Berechtigung).
+- **M7** Vault-Adresse als QR-Code von Telefon zu Telefon scannen (SC-009, Kamera-Berechtigung).

@@ -117,7 +117,7 @@ together, US2 scenario 6); a UNIQUE index on message ids (halts sync on conflict
 
 ## R5 Sender verification and the carried card
 
-**Decision**: Every rumor carries the sender's **current signed Visitenkarte** (`haex:card:` text,
+**Decision**: Every rumor carries the sender's **current signed vault address** (`haex:card:` text,
 ~0.5–2 KiB). The receiver:
 
 1. unwraps; drops if the wrap id was seen;

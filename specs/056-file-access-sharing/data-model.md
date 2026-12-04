@@ -85,7 +85,7 @@ nötig (Spalte `kind` ist Text).
 - **Laufende Streams** je (Freigabe, Vault): ein `CancellationToken`; ein Entzug oder Herabstufen
   bricht sie ab (FR-024).
 - **Adressen von Kontakt-Geräten**: keine eigenen; jede Verbindung wählt Endpoint-ID und iroh-Relay der
-  gespeicherten Visitenkarte (research R9).
+  gespeicherten Vault-Adresse (research R9).
 - **Beobachtungen** (`Watch`) je Stream: ein Watcher auf dem bedienenden Gerät, endet mit dem Stream.
 - **Upload-Sitzungen** des bedienenden Geräts: je Upload-ID Ziel, erwarteter Versionsstand und
   Zwischendatei; beim Abbruch, Entzug oder Sperren aufgeräumt.

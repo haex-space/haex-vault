@@ -4,7 +4,7 @@ Voraussetzung: zwei Rechner (oder zwei Instanzen nach Spec 030) im selben Netz.
 
 - **Anna**: Vault A auf Gerät A1 (Laptop) und A2 (zweites Gerät, verknüpft nach Spec 024).
 - **Ben**: Vault B auf Gerät B1.
-- Anna und Ben haben die Visitenkarte des anderen ins Adressbuch übernommen (Spec 051).
+- Anna und Ben haben die Vault-Adresse des anderen ins Adressbuch übernommen (Spec 051).
 
 Automatische Prüfungen vor der Handprüfung:
 

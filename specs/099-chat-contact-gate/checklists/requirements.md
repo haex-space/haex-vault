@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Nostr-Relay, Visitenkarte, outbox and block list are the domain terms of specs 051, 072 and 095, not
+- Nostr-Relay, vault address, outbox and block list are the domain terms of specs 051, 072 and 095, not
   implementation choices; they are kept so the amendment reads against those specs.
 - One default is an assumption, not an operator decision: there is no cap on requests from many new vaults
   while requests are allowed (the setting of US3 is the answer to an attack).

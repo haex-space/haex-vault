@@ -26,7 +26,7 @@ included and with the same rules: read-only for the user, blocked for agents.
 
 **Devices of other vaults connect over a separate ALPN, `haex-files/1`, never over
 `haex-sync/1`.** They prove a device key on a device list signed by their vault identity, the vault
-identity must belong to a contact with a verified business card, and they reach only the roots shared
+identity must belong to a contact with a verified vault address, and they reach only the roots shared
 with that identity, checked on every request; haex-vault's own data stays blocked for them. A serving device answers a Nostr knock only for an
 entitled vault, so its address is not revealed to anyone else (replaced 2026-10-23, see the amendment
 below). Public iroh address discovery stays off.
@@ -47,7 +47,7 @@ below). Public iroh address discovery stays off.
 ## Amendment 2026-10-23: contacts are dialed from the card
 
 The operator replaced the Nostr knock. Like spec 057 (`extensions/peers/invite.rs`), the requesting
-device dials every device on the contact's stored business card by the endpoint id and iroh relay the
+device dials every device on the contact's stored vault address by the endpoint id and iroh relay the
 card names, on `haex-files/1`, and both sides prove themselves with `foreign_auth`. A device
 without a grant for the asking vault closes in the handshake without a reason. Reasons: one way to
 reach a contact's devices for 056 and 057, and no second Nostr client with freshness, replay and

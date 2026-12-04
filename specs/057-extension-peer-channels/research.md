@@ -34,7 +34,7 @@ umbenennen. Die ALPN steht als Konstante neben den anderen in `sync/wire.rs`.
 **Alternatives considered**:
 
 - Zweiter Endpoint nur für Kanäle. Verworfen: zweiter Schlüssel oder zweite Bindung desselben
-  Schlüssels, doppelte Relay-Verbindungen, eigener Netzwechsel; die Visitenkarte nennt nur die
+  Schlüssels, doppelte Relay-Verbindungen, eigener Netzwechsel; die Vault-Adresse nennt nur die
   Endpoint-ID des einen Endpoints.
 - Kanäle als Streams in einer gemeinsamen Verbindung je Gegengerät. Verworfen: Datagramme bräuchten
   eine Kanalkennung, das Ende eines Kanals wäre ein eigenes Protokoll, und eine Erweiterung könnte
@@ -134,7 +134,7 @@ statt `Option`, damit eine blockierte Vault abgewiesen und nicht als „nicht be
 wird. Die Untergrenze „gesehene Generation“ gilt für jede fremde Vault, nicht nur für Kontakte;
 höchstens 1.024 Vaults werden gemerkt. Einzelheiten in tasks.md, Notes from implementing PR 1.
 
-## R5 Adressen: Visitenkarte jetzt, Anklopfen später
+## R5 Adressen: Vault-Adresse jetzt, Anklopfen später
 
 **Decision**: Für eine Einladung baut haex-vault je Gerät der gespeicherten Karte des Kontakts eine
 `EndpointAddr` aus `endpoint_id` und `iroh_relay` (`contacts/card/format.rs:43`) und wählt alle
@@ -343,7 +343,7 @@ Gründe beim Ende (FR-040): `Close`-Nachricht oder `ApplicationClosed`/`LocallyC
   `Caller::Extension`). Fehlt sie, gibt es den Kontakt nicht oder hat er keine Karte →
   `1001 contact_unknown`, für alle drei gleich (051 FR-031).
 - Meldungen an die Erweiterung nennen einen Kontakt (`contactId`) nur, wenn ihre Berechtigung
-  `contacts` ihn umfasst; sonst nur den Namen von der Visitenkarte der Gegenseite (`card.name`), den
+  `contacts` ihn umfasst; sonst nur den Namen von der Vault-Adresse der Gegenseite (`card.name`), den
   diese selbst veröffentlicht hat.
 
 ## R13 Fehlercodes

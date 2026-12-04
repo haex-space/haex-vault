@@ -28,7 +28,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
   Lesen durch Erweiterungen mit Berechtigung, Abfrage durch Agenten mit Freigabe.
 - Q: Ist das Telefon die Quelle oder HaexVault? → A: HaexVault hat ein eigenes Adressbuch; Android wird damit
   abgeglichen. Kontakte in HaexVault haben zusätzlich HaexVault-Adressen (Nostr-Relays, iroh-Adressen).
-- Q: Wofür sind die HaexVault-Adressen gedacht? → A: Sie kommen bestätigt aus der Visitenkarte der anderen
+- Q: Wofür sind die HaexVault-Adressen gedacht? → A: Sie kommen bestätigt aus der Vault-Adresse der anderen
   Vault (QR-Code oder Link), und Einladungen in Spaces (027) und Datenfreigaben (028) können Empfänger
   direkt aus dem Adressbuch wählen (Option C).
 - Q: Welche weiteren Angaben? → A: Später Messenger-Kennungen, PGP-Schlüssel, Serveradressen und was
@@ -45,7 +45,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
   und „Absender blockieren“; eine Einstellung zum Verwerfen gibt es nicht.
 - Q: Wo schaltet man den Abgleich ein und wählt das Zielkonto? → A: In einer neuen Kategorie
   „Kontakte“ der Einstellungen-App (Abgleich, Zielkonto, Stand, blockierte Vaults, Inhalt der eigenen
-  Visitenkarte); die App „Kontakte“ verlinkt dorthin.
+  Vault-Adresse); die App „Kontakte“ verlinkt dorthin.
 - Q: Gehen alle HaexVault-Kontakte ins Telefon? → A: Nein. Jeder Kontakt hat eine Herkunft (woher der
   Eintrag kommt, auch bei vom Telefon übernommenen) und eigene Abgleichsziele (auf welche Telefone und
   in welches Telefonkonto er geht). In HaexVault angelegte Kontakte gehen standardmäßig auf kein Telefon;
@@ -65,9 +65,9 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
   noch keine eigene Art gibt.
 - **HaexVault-Adressen**: die Angaben, unter denen die Vault eines Kontakts erreichbar ist: ihre
   Vault-Identität (Spec 024), die Geräte ihrer Geräteliste mit deren Netzwerkkennungen (iroh-Adressen)
-  und ihre Nostr-Relays. **Bestätigt** sind sie, wenn sie aus einer gültigen Visitenkarte stammen;
+  und ihre Nostr-Relays. **Bestätigt** sind sie, wenn sie aus einer gültigen Vault-Adresse stammen;
   von Hand eingetragene sind unbestätigt.
-- **Visitenkarte**: ein Datensatz, den eine Vault über sich selbst herausgibt: Vault-Identität,
+- **Vault-Adresse**: ein Datensatz, den eine Vault über sich selbst herausgibt: Vault-Identität,
   aktuelle Geräteliste, Nostr-Relays, ein Name und auf Wunsch weitere Angaben des eigenen Kontakts,
   mit Erstellungszeit und unterschrieben mit der Vault-Identität. HaexVault bietet sie als Link und als
   QR-Code an.
@@ -79,7 +79,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
 - **Zuordnung**: das Wissen eines Telefons, welcher Kontakt im Adressbuch zu welchem Kontakt im
   Telefon-Adressbuch gehört. Jedes Telefon hat seine eigene.
 - **Herkunft**: woher ein Kontakt stammt: in HaexVault angelegt (auf welchem Gerät, von wem: Nutzer oder
-  Agent), vom Telefon übernommen (welches Telefon, welches Telefonkonto) oder aus einer Visitenkarte.
+  Agent), vom Telefon übernommen (welches Telefon, welches Telefonkonto) oder aus einer Vault-Adresse.
   Sie wird beim Anlegen festgelegt und ändert sich nicht.
 - **Abgleichsziel**: ein Telefon und ein Telefonkonto darauf, in das ein Kontakt geschrieben und mit
   dem er abgeglichen wird. Ein Kontakt hat keines, eines oder mehrere. Nur Kontakte mit einem
@@ -87,7 +87,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
 - **Zielkonto**: das Telefonkonto, das HaexVault auf einem Telefon vorschlägt, wenn ein Kontakt dieses
   Telefon als Abgleichsziel bekommt.
 - Die „Kontakte“ aus haex-vault 2.x (Legacy) waren Identitäten zum Teilen (Schlüsselpaare anderer Vaults). Ihren
-  Zweck übernimmt hier die Visitenkarte; die Daten aus haex-vault 2.x werden nicht übernommen.
+  Zweck übernimmt hier die Vault-Adresse; die Daten aus haex-vault 2.x werden nicht übernommen.
 
 ## Beziehung zu bestehenden Specs
 
@@ -95,7 +95,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
   und Löschen kommen auf allen Geräten an, gleichzeitige Änderungen desselben Felds enden überall
   gleich (FR-016, FR-017 dort). Was ein Telefon aus seinem Adressbuch übernimmt, ist für den Sync eine
   Änderung dieses Geräts. Vault-Identität, Geräteliste und Geräteschlüssel sind die aus 024; die
-  Visitenkarte gibt sie nur weiter.
+  Vault-Adresse gibt sie nur weiter.
 - **Spec 043** (Android): Das Telefon synchronisiert nur im Vordergrund und holt beim Zurückkehren nach
   (FR-018 dort). Der Abgleich folgt derselben Regel. Android-Berechtigungen werden beim ersten Gebrauch
   angefragt und eine Ablehnung wird erklärt, wie beim Mikrofon (FR-029 dort). Auf Geräten ohne
@@ -130,7 +130,7 @@ PGP-Schlüssel, Serveradressen und was sonst noch so kommen wird."
 ## Reihenfolge
 
 US1 bis US3 bilden die erste Stufe und sind allein nutzbar: das Adressbuch und der Abgleich mit dem
-Telefon. US4 (Visitenkarten) braucht nur Spec 024. US5 und US6 hängen von Spec 017 beziehungsweise 021
+Telefon. US4 (Vault-Adressen) braucht nur Spec 024. US5 und US6 hängen von Spec 017 beziehungsweise 021
 ab, US7 von der Umsetzung von 027 oder 028; sie werden erst umgesetzt, wenn diese im Einsatz sind
 (Grundsatz der Phasen in der Verfassung).
 
@@ -245,9 +245,9 @@ Telefon-Adressbuch prüfen.
 
 ---
 
-### User Story 4 - Visitenkarten austauschen (Priority: P2)
+### User Story 4 - Vault-Adressen austauschen (Priority: P2)
 
-Ben nutzt ebenfalls HaexVault. Er öffnet in der App „Kontakte“ seine Visitenkarte und zeigt Mara den
+Ben nutzt ebenfalls HaexVault. Er öffnet in der App „Kontakte“ seine Vault-Adresse und zeigt Mara den
 QR-Code. Mara scannt ihn mit ihrem Telefon, sieht eine Vorschau (Name, Vault-Identität, Zahl der
 Geräte) und fügt die Karte ihrem vorhandenen Kontakt „Ben“ hinzu, den sie aus dem Telefon kennt. Bens
 Kontakt hat danach bestätigte HaexVault-Adressen; Mara sieht sie auf allen ihren Geräten, ins
@@ -258,13 +258,13 @@ Adressen, sobald es eine neuere Karte von Ben erhält.
 Adressbuch (US7) und für alles, was spätere Specs mit ihnen vorhaben. Für US1 bis US3 sind sie nicht
 nötig.
 
-**Independent Test**: Zwei Vaults; die eine zeigt ihre Visitenkarte als Link, die andere liest ihn ein,
+**Independent Test**: Zwei Vaults; die eine zeigt ihre Vault-Adresse als Link, die andere liest ihn ein,
 legt einen Kontakt an beziehungsweise ergänzt einen vorhandenen; danach eine veränderte (falsch
 unterschriebene) und eine ältere Karte einlesen und prüfen, dass beide abgewiesen werden.
 
 **Acceptance Scenarios**:
 
-1. **Given** Bens Vault, **When** Ben „Meine Visitenkarte“ öffnet, **Then** zeigt HaexVault Link und
+1. **Given** Bens Vault, **When** Ben „Meine Vault-Adresse“ öffnet, **Then** zeigt HaexVault Link und
    QR-Code mit seinem Namen und den Angaben, die er für die Karte ausgewählt hat (Standard: nur der
    Name).
 2. **Given** Bens Karte, **When** Mara sie einliest, **Then** prüft HaexVault die Unterschrift und zeigt eine
@@ -339,7 +339,7 @@ Zugang. Für Spaces (Spec 027) gilt dasselbe.
 **Why this priority**: Der Betreiber wünscht es (Option C), es hängt aber von der Umsetzung von 027
 oder 028 ab.
 
-**Independent Test**: Zwei Vaults, die ihre Visitenkarten getauscht haben; eine lädt die andere aus
+**Independent Test**: Zwei Vaults, die ihre Vault-Adressen getauscht haben; eine lädt die andere aus
 dem Adressbuch zu einer Datenfreigabe ein; Zustellung, Annahme und Bestätigung prüfen, auch wenn der
 Empfänger beim Senden offline war.
 
@@ -349,10 +349,10 @@ Empfänger beim Senden offline war.
    wählt und Name, Fähigkeiten und Gültigkeit festlegt, **Then** schickt HaexVault die Einladung an Bens
    Geräte und zeigt bei Mara „zugestellt“, sobald eines sie erhalten hat.
 2. **Given** ein Kontakt ohne oder mit nur unbestätigten HaexVault-Adressen, **When** Mara den Dialog
-   öffnet, **Then** ist er dort nicht wählbar, und HaexVault erklärt, dass seine Visitenkarte fehlt.
+   öffnet, **Then** ist er dort nicht wählbar, und HaexVault erklärt, dass seine Vault-Adresse fehlt.
 3. **Given** Ben ist beim Senden offline, **When** eines seiner Geräte vor Ablauf der Einladung online
    kommt, **Then** erhält es die Einladung, und sie erscheint auf allen seinen Geräten.
-4. **Given** eine Einladung von einer Vault, die nicht mit bestätigter Visitenkarte in Bens Adressbuch
+4. **Given** eine Einladung von einer Vault, die nicht mit bestätigter Vault-Adresse in Bens Adressbuch
    steht, **When** sie ankommt, **Then** zeigt HaexVault sie getrennt unter „Von Unbekannten“, ohne
    Benachrichtigung, mit „Annehmen“, „Verwerfen“ und „Absender blockieren“.
 5. **Given** Ben hat eine Vault blockiert, **When** sie ihn erneut einlädt, **Then** verwirft HaexVault die
@@ -412,11 +412,11 @@ Empfänger beim Senden offline war.
 - **Berechtigung später entzogen**: HaexVault meldet beim nächsten Abgleich, dass die Berechtigung fehlt,
   und hält den Abgleich an; das Adressbuch bleibt unverändert (keine Massenlöschung).
 - **Desktop**: Den Abgleich gibt es dort nicht; die Einstellung zeigt „Auf diesem Gerät nicht
-  verfügbar“. Adressbuch, Visitenkarten und Einladen funktionieren voll.
-- **Visitenkarte auf einem verknüpften Gerät**: Nur Hauptgeräte können mit der Vault-Identität
+  verfügbar“. Adressbuch, Vault-Adressen und Einladen funktionieren voll.
+- **Vault-Adresse auf einem verknüpften Gerät**: Nur Hauptgeräte können mit der Vault-Identität
   unterschreiben (Spec 024). Ein verknüpftes Gerät zeigt die neueste Karte, die ein Hauptgerät erstellt
   hat; gibt es noch keine, erklärt es, dass ein Hauptgerät sie erstellen muss.
-- **Eigene Karte eingelesen**: Liest Mara ihre eigene Visitenkarte ein, weist HaexVault sie mit einem Hinweis
+- **Eigene Karte eingelesen**: Liest Mara ihre eigene Vault-Adresse ein, weist HaexVault sie mit einem Hinweis
   ab.
 - **Dieselbe Vault-Identität bei zwei Kontakten**: HaexVault lässt eine bestätigte Vault-Identität nur bei
   einem Kontakt zu und bietet beim Einlesen an, die Karte dem Kontakt hinzuzufügen, der sie schon hat.
@@ -461,21 +461,21 @@ Empfänger beim Senden offline war.
   mit Bezeichnung und Wert angezeigt werden. Eigene Angaben (frei gewählte Bezeichnung und Text) MÜSSEN
   sich an jedem Kontakt anlegen lassen.
 
-**HaexVault-Adressen und Visitenkarten**
+**HaexVault-Adressen und Vault-Adressen**
 
 - **FR-008**: Ein Kontakt MUSS HaexVault-Adressen haben können: höchstens eine Vault-Identität, die Geräte
   ihrer Geräteliste mit Netzwerkkennungen (iroh-Adressen) und beliebig viele Nostr-Relays. HaexVault MUSS
-  sie als bestätigt (aus einer gültigen Visitenkarte) oder unbestätigt (von Hand eingetragen)
+  sie als bestätigt (aus einer gültigen Vault-Adresse) oder unbestätigt (von Hand eingetragen)
   kennzeichnen und das Format von Hand eingetragener Angaben beim Speichern prüfen.
-- **FR-009**: HaexVault MUSS für die eigene Vault eine Visitenkarte als Link und als QR-Code anbieten. Sie
+- **FR-009**: HaexVault MUSS für die eigene Vault eine Vault-Adresse als Link und als QR-Code anbieten. Sie
   MUSS Vault-Identität, aktuelle Geräteliste, Nostr-Relays, Namen, Erstellungszeit und die Angaben des
   eigenen Kontakts enthalten, die der Nutzer für die Karte gewählt hat (Standard: nur der Name), und
   MUSS mit der Vault-Identität unterschrieben sein. Eine Karte DARF keinen Schlüssel und kein Geheimnis
   enthalten.
-  (Ergänzt durch Spec 060: die eigene Visitenkarte wird über den Teilen-Dialog des Kontakts „Ich“ weitergegeben, als Link `haex-vault://contact/…` mit Auswahl je Angabe; nichts davon wird gespeichert.)
+  (Ergänzt durch Spec 060: die eigene Vault-Adresse wird über den Teilen-Dialog des Kontakts „Ich“ weitergegeben, als Link `haex-vault://contact/…` mit Auswahl je Angabe; nichts davon wird gespeichert.)
 - **FR-010**: Ändern sich Geräteliste, Nostr-Relays oder das Heim-Relay eines Geräts der eigenen Vault,
-  MUSS ein Hauptgerät eine neue Visitenkarte erstellen; ältere bleiben gültig, werden aber von der neueren ersetzt.
-- **FR-011**: HaexVault MUSS eine Visitenkarte als Link, über die Zwischenablage und per Kamera als QR-Code
+  MUSS ein Hauptgerät eine neue Vault-Adresse erstellen; ältere bleiben gültig, werden aber von der neueren ersetzt.
+- **FR-011**: HaexVault MUSS eine Vault-Adresse als Link, über die Zwischenablage und per Kamera als QR-Code
   einlesen können. Vor jeder Anzeige MUSS es die Unterschrift prüfen; eine ungültige, veränderte oder
   eigene Karte MUSS es mit einem Hinweis abweisen. Nach einer Vorschau MUSS der Nutzer wählen: neuer
   Kontakt oder Hinzufügen zu einem vorhandenen Kontakt; erst dann wird gespeichert.
@@ -497,7 +497,7 @@ Empfänger beim Senden offline war.
   Telefon-Adressbuch MUSS er als „Auf diesem Gerät nicht verfügbar“ erscheinen.
 - **FR-015a**: Die Einstellungen-App MUSS eine Kategorie „Kontakte“ bekommen mit: Abgleich (an/aus,
   Zielkonto, Stand des letzten Abgleichs, nicht angekommene Änderungen), Inhalt der eigenen
-  Visitenkarte (FR-009) und Liste der blockierten Vaults (FR-039). Die App „Kontakte“ MUSS dorthin
+  Vault-Adresse (FR-009) und Liste der blockierten Vaults (FR-039). Die App „Kontakte“ MUSS dorthin
   verlinken.
   (Ergänzt durch Spec 060: die Karte der eigenen Vault wird nicht mehr in den Einstellungen gewählt, sondern beim Teilen.)
 - **FR-016**: Würde ein Abgleich mehr als 10 Kontakte und zugleich mehr als 10 % der mit diesem Telefon
@@ -511,11 +511,11 @@ Empfänger beim Senden offline war.
   bereits geschriebene Kontakte bleiben dabei in ihrem Konto.
 - **FR-018a**: Jeder Kontakt MUSS eine Herkunft haben, die HaexVault beim Anlegen festlegt und in der
   Ansicht des Kontakts zeigt: in HaexVault angelegt (Gerät; Nutzer oder Agent), vom Telefon übernommen
-  (Telefon und Telefonkonto) oder aus einer Visitenkarte. Sie DARF sich danach nicht ändern, auch nicht
+  (Telefon und Telefonkonto) oder aus einer Vault-Adresse. Sie DARF sich danach nicht ändern, auch nicht
   durch Zusammenführen (der Kontakt behält die Herkunft des älteren Eintrags).
 - **FR-018b**: Jeder Kontakt MUSS eigene Abgleichsziele haben. Vom Telefon übernommene Kontakte haben
   ihr Herkunftstelefon mit ihrem Telefonkonto als Ziel; beim Zusammenführen bekommt ein Kontakt das
-  Telefon, auf dem er schon liegt, als weiteres Ziel. In HaexVault angelegte, aus einer Visitenkarte oder
+  Telefon, auf dem er schon liegt, als weiteres Ziel. In HaexVault angelegte, aus einer Vault-Adresse oder
   von einem Agenten angelegte Kontakte haben standardmäßig KEIN Ziel.
 - **FR-018c**: Beim Anlegen eines Kontakts in HaexVault MUSS der Nutzer gefragt werden, ob er auf Telefone
   der Vault soll (Auswahl der Telefone, je Telefon dessen Zielkonto vorgeschlagen); vorausgewählt ist
@@ -610,7 +610,7 @@ Empfänger beim Senden offline war.
   (FR-007).
 - **HaexVault-Adressen**: Vault-Identität, Geräte mit Netzwerkkennungen und Nostr-Relays eines Kontakts,
   bestätigt oder unbestätigt, mit Erstellungszeit der Karte, aus der sie stammen.
-- **Visitenkarte**: die unterschriebene Selbstauskunft einer Vault (FR-009); die eigene wird erstellt,
+- **Vault-Adresse**: die unterschriebene Selbstauskunft einer Vault (FR-009); die eigene wird erstellt,
   fremde werden eingelesen.
 - **Gruppe**: ein Name, dem Kontakte zugeordnet sind; Ziel von Berechtigungen und Freigaben.
 - **Abgleich eines Telefons**: je Gerät und Vault: an oder aus, Zielkonto, Stand des letzten Abgleichs
@@ -640,7 +640,7 @@ Empfänger beim Senden offline war.
   200 ms je Eingabe).
 - **SC-008**: Ohne Berechtigung bekommt keine Erweiterung und kein Agent in den Tests einen Kontakt oder
   einen Hinweis auf seine Existenz.
-- **SC-009**: Eine Visitenkarte ist in unter 10 Sekunden ausgetauscht (QR-Code zeigen, scannen,
+- **SC-009**: Eine Vault-Adresse ist in unter 10 Sekunden ausgetauscht (QR-Code zeigen, scannen,
   Vorschau, speichern), und jede veränderte Karte wird in den Tests abgewiesen.
 - **SC-010**: Eine Einladung aus dem Adressbuch an einen Empfänger, der online ist, steht spätestens 10
   Sekunden nach dem Senden bei ihm; ist er offline, spätestens 10 Sekunden nachdem eines seiner Geräte
@@ -661,10 +661,10 @@ Empfänger beim Senden offline war.
 - Kontakte sind Kerndaten von HaexVault, keine Daten einer Erweiterung; Erweiterungen kommen nur über die
   Berechtigung aus FR-029 an sie heran.
 - Die Grenze von 10 Kontakten und 10 % in FR-016 ist ein Startwert; der Plan darf ihn begründet ändern.
-- Eine Visitenkarte, die als QR-Code nicht mehr gut lesbar ist (viele Geräte, viele Nostr-Relays), darf
+- Eine Vault-Adresse, die als QR-Code nicht mehr gut lesbar ist (viele Geräte, viele Nostr-Relays), darf
   der Plan im QR-Code kürzen, solange Link und Unterschrift vollständig bleiben; wie, legt der Plan
   fest.
-- Wer Bens Visitenkarte hat, kann Ben einladen. Weil Einladungen von Unbekannten getrennt, ohne
+- Wer Bens Vault-Adresse hat, kann Ben einladen. Weil Einladungen von Unbekannten getrennt, ohne
   Benachrichtigung und blockierbar ankommen (FR-038, FR-039), reicht das als Schutz vor unerwünschten
   Einladungen; weitergehender Spamschutz ist nicht vorgesehen.
 - Die Zustellung über Nostr-Relays nutzt deren Speicherung bis zum Ablauf der Einladung; die

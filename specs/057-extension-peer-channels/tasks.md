@@ -542,7 +542,7 @@ release.
   `peers/build.sh`), no workaround. It exposes `window.peersProbe` instead of buttons; the scene
   calls it inside the frame.
 - **E2E (T080, T081)**: `scripts/e2e/scenarios/extension-peers.test.ts` with four devices: Anna
-  (laptop), Ben (desktop and tablet) and Dave (pc). Ben has two devices because a Visitenkarte
+  (laptop), Ben (desktop and tablet) and Dave (pc). Ben has two devices because a Vault-Adresse
   names the relay only of devices its issuer has seen, never its own: with one device per vault
   the invitation is `unreachable` (`share_current_card`), which the scene's first run showed. This
   is a property of cards (051), not of this PR. Covered: install and grant, card exchange, the

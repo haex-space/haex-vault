@@ -74,7 +74,7 @@ of the peer vault so a delayed answer from another device cannot replace a later
 | -------------- | --------- | --- | ----------------------------------------------------------------------------------------- |
 | `vault_pubkey` | TEXT PK   |     | The blocked vault (hex)                                                                   |
 | `blocked_at`   | TEXT      |     | When (as today)                                                                           |
-| `card`         | BLOB NULL | yes | The signed Visitenkarte of a declined stranger (research R12); NULL for a blocked contact |
+| `card`         | BLOB NULL | yes | The signed vault address of a declined stranger (research R12); NULL for a blocked contact |
 
 ## `ContactHeader` (no column; computed)
 

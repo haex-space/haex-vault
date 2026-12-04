@@ -30,7 +30,7 @@ anderer, Übertragung von Dateien."
 - **Erweiterung**, **Erweiterungsrahmen**, **Berechtigung**, **Prüfstelle**, **Meldung** (HaexVault →
   Erweiterung): wie in Spec 017. Eine Erweiterung ist eindeutig durch Herausgeberschlüssel und Name.
 - **Vault-Identität**, **Geräteschlüssel**, **Geräteliste**: wie in Spec 024.
-- **Kontakt**, **Visitenkarte**, **bestätigte HaexVault-Adressen**, **blockierte Vault**: wie in Spec 051.
+- **Kontakt**, **Vault-Adresse**, **bestätigte HaexVault-Adressen**, **blockierte Vault**: wie in Spec 051.
 - **Anklopfen**: wie in Spec 056.
 - **Kanal**: eine Ende-zu-Ende-verschlüsselte Verbindung zwischen genau zwei Geräten, auf beiden
   Seiten an dieselbe Erweiterung gebunden. Ein Kanal trägt Nachrichten in beide Richtungen und
@@ -90,7 +90,7 @@ Vault-Daten oder Dateien.
   unterschriebener Geräteliste aus, und ein Gerät eines Kontakts wird über Anklopfen gefunden, ohne
   öffentliche Adressauflösung (056 FR-002, FR-003, FR-008, FR-010). Diese Spec weist Geräte auf
   dieselbe Weise aus. Einladungen erreichen die Geräte eines Kontakts zunächst über die Adressen aus
-  seiner Visitenkarte und nutzen Anklopfen, sobald es mit Spec 056 da ist (Clarifications 2026-10-22).
+  seiner Vault-Adresse und nutzen Anklopfen, sobald es mit Spec 056 da ist (Clarifications 2026-10-22).
   Sie geht über ADR-0015 hinaus: Für öffentliche Lobbys nimmt ein Gerät auch Geräte fremder Vaults an,
   die kein Kontakt sind. Das hält ein eigener ADR bei der Planung fest.
 - **Spec 043** (Mobil): Wo das System keine Benachrichtigungen zeigt, zeigt HaexVault sie im eigenen
@@ -125,9 +125,9 @@ hat der Betreiber für diese Spec getroffen.
   Seite als „abgelehnt“. Erweiterungen brauchen keinen eigenen Einladungsdialog, und es gibt für sie
   keine Funktion zum Annehmen oder Ablehnen (Option B).
 - Q: Wie erreicht eine Einladung die Geräte eines Kontakts? → A: Die erste Fassung wählt die
-  Adressen aus der gespeicherten Visitenkarte (Netzwerkkennung und Relay je Gerät). Scheitert das,
+  Adressen aus der gespeicherten Vault-Adresse (Netzwerkkennung und Relay je Gerät). Scheitert das,
   erhält die einladende Seite „nicht erreichbar“ mit dem Hinweis, dass der Kontakt vielleicht eine
-  aktuelle Visitenkarte teilen muss. Sobald es das Anklopfen aus Spec 056 gibt, nutzen Einladungen es.
+  aktuelle Vault-Adresse teilen muss. Sobald es das Anklopfen aus Spec 056 gibt, nutzen Einladungen es.
   Beitrittscodes sind nicht betroffen; sie tragen die aktuelle Adresse des Gastgebers.
 
 ## User Scenarios & Testing _(mandatory)_
@@ -145,7 +145,7 @@ Frage, DOOM dort hat von der Einladung nie erfahren. Anna sieht „angenommen“
 Spiel. Sie legt das Ausweisen, das Erreichen der Geräte eines Kontakts, die Zustellung an die richtige
 Erweiterung und die Zustimmung des Nutzers fest, auf denen alles Weitere aufbaut.
 
-**Independent Test**: Zwei Vaults, die sich gegenseitig als Kontakt mit Visitenkarte führen, die
+**Independent Test**: Zwei Vaults, die sich gegenseitig als Kontakt mit Vault-Adresse führen, die
 eingeladene mit zwei Geräten, eines mit offenem Rahmen der Testerweiterung, eines ohne. Eine
 Testerweiterung mit der Berechtigung lädt ein; auf beiden Geräten erscheint HaexVaults Einladungsabfrage,
 die Rahmen der eingeladenen Seite erhalten nichts. Nach der Annahme auf einem Gerät erhält die
@@ -173,9 +173,9 @@ genau einen Status.
 6. **Given** Bens Vault führt Anna nicht als Kontakt oder hat Annas Vault blockiert, **When** Annas
    Erweiterung Ben einlädt, **Then** erscheint bei Ben nichts, und Anna erhält „nicht erreichbar“, ohne
    zu erfahren, warum.
-7. **Given** Bens Geräte haben seit dem Austausch der Visitenkarte ihr Relay gewechselt, **When** Anna
+7. **Given** Bens Geräte haben seit dem Austausch der Vault-Adresse ihr Relay gewechselt, **When** Anna
    einlädt, **Then** erhält Anna „nicht erreichbar“ mit dem Hinweis, dass Ben vielleicht eine aktuelle
-   Visitenkarte teilen muss.
+   Vault-Adresse teilen muss.
 8. **Given** auf Bens Geräten ist die Erweiterung nicht installiert oder deaktiviert, **When** Anna
    einlädt, **Then** erscheint bei Ben nichts, und Anna erhält „nicht installiert“.
 9. **Given** niemand nimmt an, **When** fünf Minuten vergangen sind, **Then** läuft die Einladung ab,
@@ -322,11 +322,11 @@ wird nach 5 Sekunden getrennt.
 
 - Der eingeladene Kontakt hat kein Gerät mit geöffneter Vault. Die einladende Seite erhält nach
   höchstens 15 Sekunden „nicht erreichbar“; die Einladung wird nicht für später aufgehoben.
-- Ein Gerät des Kontakts hat seit dem Austausch der Visitenkarte sein Relay gewechselt. In der ersten
-  Fassung ist es über die Visitenkarte nicht erreichbar, bis der Kontakt eine aktuelle Visitenkarte
+- Ein Gerät des Kontakts hat seit dem Austausch der Vault-Adresse sein Relay gewechselt. In der ersten
+  Fassung ist es über die Vault-Adresse nicht erreichbar, bis der Kontakt eine aktuelle Vault-Adresse
   teilt; die einladende Seite erhält „nicht erreichbar“ mit dem entsprechenden Hinweis. Sobald es
   Anklopfen gibt, findet HaexVault die aktuelle Adresse darüber. Beitrittscodes betrifft das nicht.
-- Ein Gerät steht noch auf einer alten Visitenkarte, ist aber aus seiner Vault entfernt worden. Kennt
+- Ein Gerät steht noch auf einer alten Vault-Adresse, ist aber aus seiner Vault entfernt worden. Kennt
   die andere Seite eine neuere Geräteliste dieser Vault, wird es abgewiesen (wie 056 FR-003).
 - Ein Kontakt lehnt auf einem Gerät ab und nimmt auf einem anderen an. Die Annahme gewinnt; der Status
   an die einladende Seite ist „angenommen“.
@@ -406,9 +406,9 @@ wird nach 5 Sekunden getrennt.
   der einladenden Seite und einen Inhalt der Erweiterung von höchstens 4 KiB tragen. Ein größerer Inhalt
   MUSS mit „zu groß“ abgelehnt werden.
 - **FR-011**: HaexVault MUSS die Einladung an alle Geräte des Kontakts zugleich senden, die über die
-  Adressen aus seiner gespeicherten Visitenkarte (Netzwerkkennung und Relay je Gerät) erreichbar sind.
+  Adressen aus seiner gespeicherten Vault-Adresse (Netzwerkkennung und Relay je Gerät) erreichbar sind.
   Geräteadressen DÜRFEN nicht öffentlich verzeichnet oder erfragt werden (056 FR-010). Sobald es
-  Anklopfen gibt (056 FR-008), MUSS HaexVault Geräte, die über die Visitenkarte nicht erreichbar sind,
+  Anklopfen gibt (056 FR-008), MUSS HaexVault Geräte, die über die Vault-Adresse nicht erreichbar sind,
   darüber suchen.
 - **FR-012**: Sobald es Anklopfen gibt, DARF ein Gerät darauf für diese Funktion nur Geräten der
   eigenen Vault und von Vaults antworten, deren Vault-Identität es als Kontakt mit bestätigten
@@ -442,7 +442,7 @@ wird nach 5 Sekunden getrennt.
   haben; eine Ablehnung in der Einladungsabfrage zählt als „abgelehnt“. „Nicht erreichbar“ MUSS
   gelten, wenn kein Gerät über die Adressen erreichbar war, und auch, wenn die eingeladene Seite die
   einladende nicht als Kontakt führt oder blockiert hat, ohne das zu unterscheiden. Zu „nicht
-  erreichbar“ MUSS der Hinweis gehören, dass der Kontakt vielleicht eine aktuelle Visitenkarte teilen
+  erreichbar“ MUSS der Hinweis gehören, dass der Kontakt vielleicht eine aktuelle Vault-Adresse teilen
   muss.
 - **FR-019**: Eine Einladung MUSS nach 5 Minuten ohne Annahme ablaufen. Die einladende Erweiterung MUSS
   sie vorher zurückziehen können. Ablauf und Rückzug MÜSSEN alle Geräte des Kontakts erreichen, die sie
@@ -560,9 +560,9 @@ wird nach 5 Sekunden getrennt.
 ### Measurable Outcomes
 
 - **SC-001**: HaexVaults Einladungsabfrage erscheint auf jedem Gerät eines Kontakts mit geöffneter Vault,
-  dessen Adresse aus der Visitenkarte stimmt, in 95 % der Versuche innerhalb von 5 Sekunden. Ist kein
+  dessen Adresse aus der Vault-Adresse stimmt, in 95 % der Versuche innerhalb von 5 Sekunden. Ist kein
   Gerät erreichbar, erhält die einladende Seite in 100 % der Versuche innerhalb von 15 Sekunden „nicht
-  erreichbar“ mit dem Hinweis auf eine aktuelle Visitenkarte.
+  erreichbar“ mit dem Hinweis auf eine aktuelle Vault-Adresse.
 - **SC-002**: Nach der Annahme in HaexVaults Einladungsabfrage oder dem Absenden eines Beitritts ist der
   Kanal auf beiden Seiten in 95 % der Versuche innerhalb von 3 Sekunden bereit.
 - **SC-003**: Ein Gastgeber mit 3 Mitspielern auf getrennten Kanälen tauscht zehn Minuten lang je Kanal
@@ -609,8 +609,8 @@ wird nach 5 Sekunden getrennt.
   ohnehin betreibt (Spec 024). Ist die Vault geschlossen, gibt es keine Kanäle; ein Hintergrunddienst
   kommt mit einer eigenen Spec.
 - Die erste Fassung erreicht die Geräte eines Kontakts nur über die Adressen aus seiner gespeicherten
-  Visitenkarte (Clarifications 2026-10-22). Bekannte Grenze: Ein Gerät, das sein Relay gewechselt hat,
-  ist so nicht erreichbar, bis der Kontakt eine aktuelle Visitenkarte teilt. Einladungen wechseln auf
+  Vault-Adresse (Clarifications 2026-10-22). Bekannte Grenze: Ein Gerät, das sein Relay gewechselt hat,
+  ist so nicht erreichbar, bis der Kontakt eine aktuelle Vault-Adresse teilt. Einladungen wechseln auf
   Anklopfen, sobald Spec 056 es gebaut hat; davon hängt diese Spec ab, nicht umgekehrt. Beitrittscodes
   sind nicht betroffen, weil sie die aktuelle Adresse des Gastgebers tragen.
 - Geräte der eigenen Vault gelten als bestätigt. Einladen lässt sich nur ein Kontakt; mit einem Code

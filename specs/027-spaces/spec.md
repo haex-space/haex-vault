@@ -725,7 +725,7 @@ in der Mitgliederliste, und eine neue Schlüsselgeneration ist entstanden.
   gesendet werden kann. Die Vault-Identität allein DARF NICHT genügen, um eine
   Einladung auszulösen; HaexVault DARF keinen Weg anbieten, eine Einladung an eine
   eingegebene Vault-Identität zu schicken. Die Einladung an einen Kontakt mit
-  bestätigter Visitenkarte regelt Spec 051 (FR-033 bis FR-040 dort). HaexVault MUSS beim Öffnen einen
+  bestätigter Vault-Adresse regelt Spec 051 (FR-033 bis FR-040 dort). HaexVault MUSS beim Öffnen einen
   unlesbaren, ungültigen, abgelaufenen oder bereits eingelösten Link und einen
   Link des eigenen Space oder eines Space, in dem die eigene Vault schon
   Mitglied ist, mit einem Hinweis abweisen.

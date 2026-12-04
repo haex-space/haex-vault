@@ -13,7 +13,7 @@
 ### Session 2026-11-24/25 (operator)
 
 - Q: How does a vault that may not write reach the user at all? → A: It knocks. Only a request with its
-  Visitenkarte reaches the user; no text, no file.
+  vault address reaches the user; no text, no file.
 - Q: Does the gate apply to everything that comes from other vaults? → A: Only to the chat. The block list
   keeps applying where it already does (contact sharing, extension peer channels).
 - Q: What are the answers to a request? → A: Only "Annehmen" and "Ablehnen". "Annehmen" always adds the
@@ -32,7 +32,7 @@
 - Q: What does blocking do to a stored contact? → A: It leaves the address book and every list of
   contacts, but keeps all its data; unblocking brings it back as it was.
 - Q: Where does an unblocked vault go? → A: Into the address book, also a declined stranger (from the
-  Visitenkarte its block entry kept); it is told it may write again. A vault is always exactly one of
+  vault address its block entry kept); it is told it may write again. A vault is always exactly one of
   contact, blocked or unknown.
 
 ### Session 2026-11-25 (clarify)
@@ -61,18 +61,18 @@
   072 US4 (groups, not built yet) takes FR-013 of this spec.
 - **Spec 051** (contacts): its block list of vaults (FR-039) is the block list here, with the same
   settings page. This spec adds blocking a stored contact, hides blocked contacts from the address book,
-  keeps the Visitenkarte of a blocked stranger, and makes unblocking restore a contact.
-- **Spec 060** (contact sharing): "Annehmen" reads the carried Visitenkarte in through 060's preview, as
+  keeps the vault address of a blocked stranger, and makes unblocking restore a contact.
+- **Spec 060** (contact sharing): "Annehmen" reads the carried vault address in through 060's preview, as
   072 does today.
 - **Spec 095** (chat security): the outbox already sends a message again until the recipient confirms it;
   this spec only makes it send at once when it learns it may write, and stop when it learns it may not.
 
 ## Terms
 
-- **Contact**: a vault whose Visitenkarte is stored in the address book and that is not blocked.
+- **Contact**: a vault whose vault address is stored in the address book and that is not blocked.
 - **Stranger**: a vault that is neither a contact nor blocked.
 - **Request**: what a message of a stranger leaves on the receiving vault: the sender's name and
-  Visitenkarte and when it knocked, nothing of the message.
+  vault address and when it knocked, nothing of the message.
 - **Accepted notice / blocked notice**: what the receiving vault tells the sender's devices: that it may
   write now, or that it may not (declined or blocked).
 
@@ -80,11 +80,11 @@
 
 ### User Story 1 - A stranger cannot put messages into my chat (Priority: P1)
 
-Ben has Anna's Visitenkarte; Anna has never saved Ben's. Ben writes to Anna twice and attaches a photo.
-Anna sees one request from Ben under "Anfragen", with Ben's name and Visitenkarte, but neither of his
+Ben has Anna's Vault-Adresse; Anna has never saved Ben's. Ben writes to Anna twice and attaches a photo.
+Anna sees one request from Ben under "Anfragen", with Ben's name and Vault-Adresse, but neither of his
 texts nor the photo. Her vault stored nothing of them.
 
-**Why this priority**: having someone's Visitenkarte is enough to send to them. Today a request still holds
+**Why this priority**: having someone's vault address is enough to send to them. Today a request still holds
 everything the sender sent, so anyone holding the card can fill the requests with text and files.
 
 **Independent Test**: Two vaults; B has A's card, A not B's. B sends several messages with and without
@@ -94,7 +94,7 @@ attachment of B; B sees no _delivered_.
 **Acceptance Scenarios**:
 
 1. **Given** a stranger, **When** a message of it arrives, **Then** Anna's vault keeps a request with the
-   sender's name and Visitenkarte and keeps neither the text nor any file of the message.
+   sender's name and vault address and keeps neither the text nor any file of the message.
 2. **Given** a request is open, **When** further messages of the same vault arrive, **Then** there is
    still one request for that vault, and Anna gets no further notification for it.
 3. **Given** a first request of a vault, **When** it arrives, **Then** Anna gets one notification "Neue
@@ -110,7 +110,7 @@ attachment of B; B sees no _delivered_.
 
 ### User Story 2 - Accept or decline a request (Priority: P1)
 
-Anna opens Ben's request. She sees his Visitenkarte and two choices. "Annehmen" adds Ben to her address
+Anna opens Ben's request. She sees his Vault-Adresse and two choices. "Annehmen" adds Ben to her address
 book; Ben's devices learn it and send his messages again at once, and they arrive in the normal
 conversation. Had she chosen "Ablehnen", Ben would be blocked, and Ben's conversation would say that Anna
 does not take messages from him.
@@ -125,13 +125,13 @@ A's block list, B's conversation shows it, B's outbox stops sending, later attem
 **Acceptance Scenarios**:
 
 1. **Given** a request, **When** Anna chooses "Annehmen", **Then** the vault becomes a contact with the
-   carried Visitenkarte (preview as spec 060) and the request becomes a normal conversation.
+   carried vault address (preview as spec 060) and the request becomes a normal conversation.
 2. **Given** Anna accepted, **When** Ben's devices learn it, **Then** they send every message to Anna not
    yet confirmed at once, and those arrive in Anna's conversation in the order Ben wrote them.
 3. **Given** Ben's devices miss the accepted notice, **When** their outbox sends again on its usual
    schedule, **Then** the messages arrive, because Ben is a contact now.
 4. **Given** a request, **When** Anna chooses "Ablehnen" and confirms, **Then** the vault is on her block
-   list with the carried Visitenkarte, the request is gone, and Ben's devices get a blocked notice.
+   list with the carried Vault-Adresse, the request is gone, and Ben's devices get a blocked notice.
 5. **Given** Ben's devices learn of the block, **When** Ben looks at the conversation, **Then** it says
    that Anna does not take messages from him, his messages to her show _not delivered_ with that reason,
    and they are no longer sent again. What he writes afterwards is kept with the same state and not
@@ -204,7 +204,7 @@ a contact with the card of its request.
    shows in the address book again with all its data, its devices get an accepted notice, and its next
    message arrives normally.
 5. **Given** the blocked list, **When** Anna unblocks a declined stranger, **Then** it becomes a contact
-   with the Visitenkarte its block entry kept, and its devices get an accepted notice.
+   with the vault address its block entry kept, and its devices get an accepted notice.
 
 ---
 
@@ -222,15 +222,15 @@ a contact with the card of its request.
 - A notice arrives that does not come from the vault the conversation is with: it is dropped.
 - A contact holds more than one vault: blocking it, or blocking any one of its vaults, blocks every one of
   them; unblocking one of them unblocks them all and restores the contact.
-- A request carries a Visitenkarte that does not parse or whose signature fails: no request is kept,
+- A request carries a vault address that does not parse or whose signature fails: no request is kept,
   nothing is shown.
-- A stranger's later knock carries a newer Visitenkarte than its open request: the request keeps the
+- A stranger's later knock carries a newer vault address than its open request: the request keeps the
   newer one.
 - Requests are switched on again after a wave: a vault of the wave whose outbox sends again later becomes
   a request again then; nothing of the time the setting was off comes back.
 - Many new vaults knock at once while requests are allowed: each is one request without sound; the
   setting of US3 stops them.
-- A vault blocked before this spec has no kept Visitenkarte: unblocking it only removes it from the list,
+- A vault blocked before this spec has no kept vault address: unblocking it only removes it from the list,
   and its next message is a request.
 
 ## Requirements _(mandatory)_
@@ -240,10 +240,10 @@ a contact with the card of its request.
 - **FR-001**: The chat MUST store a message only when its sender's vault is a contact. Own messages from own
   devices are not affected.
 - **FR-002**: A message of a stranger MUST leave only a request, and only while "Anfragen von Fremden
-  zulassen" is on: the sender's name and Visitenkarte from the message and the time of its first and
+  zulassen" is on: the sender's name and vault address from the message and the time of its first and
   latest attempt. No text, no file and no file reference of the message may be stored or downloaded.
 - **FR-003**: There MUST be at most one open request per vault; a further attempt only updates its latest
-  time and, if newer, its Visitenkarte.
+  time and, if newer, its vault address.
 - **FR-004**: A new request MUST cause one notification "Neue Anfrage" without sound and without message
   content; further attempts of the same vault MUST NOT notify.
 - **FR-005**: No delivery or read receipt MUST go back for a message that became or updated a request, or
@@ -253,12 +253,12 @@ a contact with the card of its request.
   recipient is offline or has not accepted yet; it MUST NOT claim either. A blocked notice is an explicit
   answer and MUST suppress this hint. The recipient MUST NOT answer a request.
 - **FR-006**: A request MUST offer exactly "Annehmen" and "Ablehnen"; "Ablehnen" MUST be confirmed first.
-- **FR-007**: "Annehmen" MUST add the vault as a contact with the carried Visitenkarte through spec 060's
+- **FR-007**: "Annehmen" MUST add the vault as a contact with the carried vault address through spec 060's
   preview. Whenever an open request ends because its vault became a contact (by this or any other way),
   the vault MUST send an accepted notice to the sender's devices.
 - **FR-008**: On an accepted notice the sender's devices MUST send every message to that vault not yet
   confirmed at once, instead of waiting for the next scheduled attempt.
-- **FR-009**: "Ablehnen" MUST put the vault on the block list together with the carried Visitenkarte,
+- **FR-009**: "Ablehnen" MUST put the vault on the block list together with the carried vault address,
   remove the request, and send a blocked notice to the sender's devices.
 - **FR-010**: On a blocked notice the sender's devices MUST mark their unconfirmed messages to that vault
   _not delivered_ with the reason "blocked", stop sending them again, and show in the conversation that
@@ -283,17 +283,17 @@ a contact with the card of its request.
   chat search, and MUST open from its entry of the blocked list ("Verlauf ansehen") with "Entsperren" in
   place of the input field; blocking MUST NOT delete history. Unblocking MUST bring it back to the list.
 - **FR-016**: The settings MUST list the blocked vaults (spec 051's list), each with the contact's name or
-  the name on the kept Visitenkarte and its address, and allow unblocking. Unblocking MUST make the vault a
-  contact again: a hidden contact shows again with all its data, a vault with a kept Visitenkarte becomes a
+  the name on the kept vault address and its address, and allow unblocking. Unblocking MUST make the vault a
+  contact again: a hidden contact shows again with all its data, a vault with a kept vault address becomes a
   contact with it. Every vault whose block entry is removed MUST get an accepted notice. A vault with
   neither only leaves the list.
 
 ### Key Entities
 
 - **Request**: one per stranger that knocked and was not answered; holds the sender's vault, name,
-  Visitenkarte, first and latest attempt. Shared between the user's own devices.
+  vault address, first and latest attempt. Shared between the user's own devices.
 - **Block list entry** (spec 051): one per vault; holds the vault, when it was blocked, and for a vault
-  that is no stored contact the Visitenkarte it carried. Shared between the user's own devices.
+  that is no stored contact the vault address it carried. Shared between the user's own devices.
 - **Contact** (spec 051): unchanged, except that a contact with a blocked vault is hidden, not deleted.
 - **Accepted / blocked notice**: a signed message from the recipient vault to the sender's devices, naming
   only the answer.

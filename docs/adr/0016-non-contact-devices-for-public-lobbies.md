@@ -6,7 +6,7 @@ Date: 2026-10-22
 ## Context
 
 ADR-0015 opened the iroh endpoint of a vault session to devices of other vaults for the first time,
-under one condition: the other vault identity must belong to a contact with a verified business card.
+under one condition: the other vault identity must belong to a contact with a verified vault address.
 Everyone else is refused.
 
 Spec 057 gives extensions channels to the same extension on other vaults (first user: the multiplayer

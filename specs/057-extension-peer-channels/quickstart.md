@@ -6,7 +6,7 @@ erzwungenem Relay (siehe 5.).
 - **Anna**: Vault A auf Gerät A1.
 - **Ben**: Vault B auf B1 (Laptop) und B2 (zweites Gerät, verknüpft nach Spec 024).
 - **Dave**: Vault D auf D1, **kein** Kontakt von Anna.
-- Anna und Ben haben die Visitenkarte des anderen im Adressbuch (Spec 051).
+- Anna und Ben haben die Vault-Adresse des anderen im Adressbuch (Spec 051).
 - Auf allen Geräten ist eine Testerweiterung installiert, die `peers` und `contacts` erklärt, Kanäle
   öffnet, Nachrichten zählt und Meldungen anzeigt: die E2E-Probe
   `src-tauri/tests/fixtures/extension_e2e/peers.xt`. Für haex-doom gilt dasselbe
