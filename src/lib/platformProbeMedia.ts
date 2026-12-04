@@ -142,8 +142,8 @@ export async function runMediaProbe(media: ProbeMedia): Promise<ProbeStep[]> {
   return steps
 }
 
-/** The frame reports well inside the probe's own limit (`REPORT_TIMEOUT`, 90 s). */
-const FRAME_TIMEOUT_MS = 12_000
+/** The frame's three parts take 4 s each at most; the whole probe stays inside `REPORT_TIMEOUT` (90 s). */
+const FRAME_TIMEOUT_MS = 16_000
 
 /**
  * Runs the frame in the page and waits for its report. A frame that never reports (its script was

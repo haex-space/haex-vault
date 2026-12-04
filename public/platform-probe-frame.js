@@ -5,11 +5,27 @@
 ;(async () => {
   const url = document.documentElement.dataset.video
   const steps = []
+  // Every part has its own limit: a `play()` or `fetch` that never settles must not swallow the
+  // report, or the page learns only "no report" and not which part stalled.
+  const PART_LIMIT_MS = 4000
   const run = async (name, check) => {
+    let timer
+    const limit = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`no answer within ${PART_LIMIT_MS} ms`)),
+        PART_LIMIT_MS,
+      )
+    })
     try {
-      steps.push({ name, ok: true, detail: await check() })
+      steps.push({
+        name,
+        ok: true,
+        detail: await Promise.race([check(), limit]),
+      })
     } catch (error) {
       steps.push({ name, ok: false, detail: String(error) })
+    } finally {
+      clearTimeout(timer)
     }
   }
   const until = (element, test) =>
