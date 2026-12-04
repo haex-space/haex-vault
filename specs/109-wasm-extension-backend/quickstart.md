@@ -1,0 +1,61 @@
+# Quickstart: running and checking the backend
+
+How to see the feature work and which checks to run. The sources are not written yet; this is the path the tasks
+produce, and each step names the check that proves it.
+
+## 1. Run the unit tests (no wasm toolchain needed)
+
+The test components are WebAssembly text in `src-tauri/src/extensions/backend/fixtures/*.wat`; the tests compile them
+with wasmtime's `wat` feature.
+
+```sh
+cargo test -p haex --lib extensions::backend
+cargo test -p haex --lib extensions::bridge::backend_methods
+```
+
+Expected: the fixtures `echo`, `loop`, `grow`, `host_call`, `recursion`, `prompt_then_write` and `bad_json` each pass
+their case (a result, `timeout`/`out_of_cpu`, `out_of_memory`, a host call result, `8000`, a repeat that writes twice,
+`invalid_result`).
+
+## 2. Check the refusals at install
+
+```sh
+cargo test -p haex --lib extensions::backend::install_check
+cargo test -p haex --lib extensions::registry::install
+```
+
+Expected: a valid block installs; a missing file, an unlisted world, an invalid component and a component that does not
+fit the world are each refused with their kind and path (US4).
+
+## 3. Build a real component (author side)
+
+With the vault-sdk release that has the `backend` check:
+
+```sh
+rustup target add wasm32-wasip2
+cargo build --release --target wasm32-wasip2      # a crate that implements `handle` of haex:backend@0.1.0
+```
+
+Then package it with the `haex` tool of the vault-sdk: the `.wasm` is a file of the bundle and the manifest's `backend`
+block names it. (The tool's exact command is part of the vault-sdk change, stage A.)
+
+The crate implements `handle(invocation: String) -> Result<String, String>` and calls the host through the SDK's typed
+wrapper over `host.call`. The wrapper and the template crate come with the vault-sdk change (stage A).
+
+## 4. See it in the app (desktop)
+
+1. Install the test bundle that carries the echo-and-transform component.
+2. Open the extension; its page calls `backend.call("transform", {...})` and shows the result.
+3. Call it twice; the second answer shows no memory of the first (SC-005).
+4. Start the `loop` variant: the call ends with `timeout` within a second of the limit while the vault stays responsive
+   (SC-002).
+5. Start the variant that reads a table of another extension: the permission dialog opens in the extension's name; deny
+   it and the call ends with `permission_denied`; allow it and the repeat succeeds.
+6. Update or remove the extension while a long call runs: the call ends with `cancelled`.
+
+The same steps are the rig scene; its place and shape follow spec 108's end-to-end scenario.
+
+## 5. Android
+
+Run steps 1 and 4 on the Android vault after the spike (research R11). SC-008 closes when the same bundle runs there
+without a second build.
