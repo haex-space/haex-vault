@@ -1,15 +1,19 @@
 # Contract: the stream address (spec 109)
 
-The address is the one of the local media server (spec 044, `contracts/media-server.md`): `http://127.0.0.1:<port>/<token>`
-with a random port and a UUIDv4 token. Everything that contract says about methods, ranges, headers, chunks and the
+The address is the one of the local media server (spec 044, `contracts/media-server.md`) with the id of the owning
+extension in front of the token: `http://127.0.0.1:<port>/<extension-id>/<token>`, a random port, the extension's id as
+the bridge knows it, and a UUIDv4 token. The server serves such a token only under its owner's id; under any other id,
+or without one, it is `404`. Everything that contract says about methods, ranges, headers, chunks and the
 end with the vault session holds here. This file lists only what is specific to extension frames.
 
 ## Whose
 
 The token belongs to the frame that opened the stream (the media server's owner string is the frame id, which is what
-ends the token with the frame). The token is the only key: the server cannot tell which frame or program sends a request,
-so whoever holds the address can read the stream while it is open, and a frame that passes the address on passes the
-access on. Whoever does not know the token gets `404`, as for any unknown token. A token is never reused and is not
+ends the token with the frame). The token is the only key within the extension: the server cannot tell which frame of the
+extension, or which program, sends a request, so whoever holds the address and sends it under the owner's id can read the
+stream while it is open, and a frame that passes the address on to a frame of the same extension passes the access on. A
+frame of another extension that learned it can neither load it (its policy names its own extension's part of the server)
+nor use it (the server checks the id). Whoever does not know the token gets `404`, as for any unknown token. A token is never reused and is not
 derived from anything the frame or the extension can guess. The binding to the frame holds for the bridge calls: `close_stream`
 with another frame's id finds nothing.
 
@@ -35,8 +39,9 @@ closed.
 
 ## Policy of the frame
 
-The Content-Security-Policy of an extension frame adds the exact origin `http://127.0.0.1:<port>` to `media-src` and
-`connect-src` and nothing else (FR-009, research R4). `img-src`, `script-src`, `frame-src` and every other directive
+The Content-Security-Policy of an extension frame adds the source `http://127.0.0.1:<port>/<extension-id>/` (the
+origin of the server with the extension's id as a path prefix, ending in `/`) to `media-src` and `connect-src` and
+nothing else (FR-009, research R4). `img-src`, `script-src`, `frame-src` and every other directive
 stay as they are, so a frame still cannot load or connect to any other address.
 
 A development frame (spec 017 US12) keeps the policy of its own development server; the host does not change it.

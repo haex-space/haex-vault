@@ -10,8 +10,8 @@ An extension asks the host to open a file it may read and gets back a size and a
 spec 044. It reads any range with `fetch`, or gives the address to a video or audio element. The host authorizes the
 open exactly as `read_file` does, then holds the open file (not its path), so the check stays true for the life of the
 stream and the size is fixed at opening. Streams belong to the frame, end with it, with a revoked permission, a released
-drive and the vault session, and are limited to 16 per frame. The frame's policy gets the server's exact origin, and
-nothing else. Writing big files is four bridge calls (open, append, finish, abort) onto a temporary file that replaces
+drive and the vault session, and are limited to 16 per frame. The frame's policy gets the server's origin with its own
+extension's id as a path prefix, and nothing else. Writing big files is four bridge calls (open, append, finish, abort) onto a temporary file that replaces
 the target only on finish. The reasoning is in [research.md](research.md).
 
 ## Technical Context
@@ -151,8 +151,9 @@ Each step is its own pull request from a topic branch; steps 3 to 5 can be revie
   clear error. Known only on a device.
 - **Temporary files after a crash or a vault lock**: both end the process, so nothing deletes the unfinished file; no
   sweep next to the target (research R7); the name makes them recognizable. The target is never changed.
-- **The address is a secret, not an identity** (spec FR-004): the server cannot tell which frame asks. A frame that
-  hands its address on hands the access on.
+- **The address is a secret, bound to the extension** (spec FR-004): it carries the extension's id, and the policy and
+  the server both hold to it. The server cannot tell which frame of the extension asks; a frame that hands its address
+  on to a frame of the same extension hands the access on.
 - **Development frames** keep their own policy; streams may be blocked there (quickstart).
 - **Analysis findings applied** (spec clarifications): the address is a secret and not an identity (FR-004), a vault lock
   ends the process, and SC-001, SC-002 and SC-005 name how they are measured.
