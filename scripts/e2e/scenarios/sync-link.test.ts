@@ -135,10 +135,8 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
   ctx.step('both list the new device as a linked device, online')
 
   // Spec 106, user story 2: the info of the device row says how the two are connected. Two Linux
-  // devices of the rig are on one host, so the path is the local network (or, for a moment, a relay
-  // while the direct one is found: the info follows it). An Android device is an emulator behind its
-  // own network, so there the two reach each other over a relay or the internet and the info must
-  // say how, not that the path is local.
+  // devices of the rig are on one host, so the path is the local network. In an Android run one
+  // device sits behind the emulator's network and the pair uses the rig's iroh-Relay.
   const platforms = await Promise.all(
     [laptop, phone].map(
       async (device) =>
@@ -149,7 +147,7 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     ),
   )
   const sameHost = platforms.every((platform) => platform !== 'android')
-  const expected = sameHost ? [':local'] : [':local', ':relay', ':internet']
+  const expected = sameHost ? [':local'] : [':relay']
   for (const [name, device] of [
     ['main device', laptop],
     ['new device', phone],
