@@ -1,0 +1,302 @@
+# Tasks: Big files stream to extensions
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md),
+[contracts/bridge-methods.md](contracts/bridge-methods.md), [contracts/stream-address.md](contracts/stream-address.md),
+[quickstart.md](quickstart.md)
+
+**Where**: stages A to E and H are in this repository (haex-vault), stage F is in the SDK's own repository
+(`haex-space/vault-sdk`). Paths are relative to the repository named by the stage.
+
+**Tests**: required (the constitution asks for tests with a behavior change). Written first and seen to fail. Rust tests
+live in `*_tests.rs` files next to the module, never inline; frontend and script checks are `node --test` files in
+`scripts/`.
+
+**Format**: `- [ ] T### [P?] [US?] description with file path`. `[P]` = a different file and no dependency on an open
+task. Run every tool through `nix develop --command ...` from the checkout you work in; cargo through
+`scripts/with-nix-host-bridge.sh`. Format every touched Markdown, JSON and TypeScript file with prettier from the
+worktree's own directory before committing. Commits are Conventional Commits, English, short, with no tool attribution
+lines. A pull request merges with rebase-merge or a merge commit, never squash. Each stage is its own topic branch in its
+own worktree.
+
+**Stories** (spec.md): US1 an extension reads any part of a big file (P1) · US2 video and audio play and seek (P2) · US3 a
+picked document streams like a path (P2) · US4 an extension writes a big file in parts (P3).
+
+## Pull requests (plan.md, "Delivery order")
+
+| PR  | Tasks     | Delivers                                                                                |
+| --- | --------- | --------------------------------------------------------------------------------------- |
+| A   | T001-T013 | The frame-to-server probe, the server's origin, the frame's policy, the media handle    |
+| B   | T014-T028 | Read streams for paths and their lifecycle (US1), playback and the frame's limits (US2) |
+| C   | T029-T032 | Documents (US3)                                                                         |
+| D   | T033-T038 | Write sessions (US4)                                                                    |
+| F   | T039-T040 | The SDK functions, in `haex-space/vault-sdk`                                            |
+| H   | T041-T043 | Contract row, close-out, results recorded in the spec                                   |
+
+A is first and gates everything: if the probe fails on a system (T006), stop and revise the plan for it before B. B needs
+A. C and D each need B (they share `open_stream` and the limit) and are independent of each other. F needs only the
+contract and can start after B is reviewed.
+
+---
+
+## Phase 1: Setup (stage A)
+
+- [ ] T001 Create a worktree for stage A from a fresh `origin/main`:
+      `git worktree add .worktrees/109-stream-origin -b feat/109-stream-origin --no-track origin/main` (first check that
+      `git log origin/main..HEAD` is empty in the checkout you start from). Work in it from now on.
+- [ ] T002 Record the gates in the pull request description: the Rust test and clippy commands of the quickstart (also
+      clippy for the Android target, because the code has platform branches), `pnpm check:platform-probe`, all other
+      `pnpm check:*`, `pnpm typecheck`, `pnpm typecheck:scripts`, and `pnpm exec prettier --check .` from the worktree's
+      directory.
+
+---
+
+## Phase 2: Foundational - the frame can reach a server, and the host can name it (stage A)
+
+**Purpose**: nothing is built on the stream address until a frame is shown to reach it on every system (research R5);
+the origin and the policy change alone change no behavior, because no stream exists yet.
+
+**⚠️ CRITICAL**: no user story starts before T006 has passed on all four systems.
+
+- [ ] T003 [P] Write the failing check for a new probe step `extension-frame-stream` in `scripts/check-platform-probe.ts`
+      and `scripts/lib/platformProbeResult.ts`: the result lists the step, and a report in which it failed makes the
+      probe's verdict fail.
+- [ ] T004 Add the step to the probe's window side in `src/lib/platformProbe.ts` and `src/lib/platformProbeMedia.ts`: it
+      builds an iframe with `sandbox="allow-scripts allow-pointer-lock"` (as `src/components/extensions/ExtensionFrame.vue`
+      has it, so its origin is opaque), whose document does `fetch` with a `Range` header against a probe fixture served by
+      the media server and plays and seeks the probe's video fixture in a `<video>`, and reports each result through the
+      probe's IPC report. The frame's own document comes from `srcdoc`; the real `haex-ext` document is checked by T028.
+- [ ] T005 Register the step in `src-tauri/src/platform_probe.rs` (a `pub const` for its name next to
+      `ENCRYPTED_VECTORS_STEP`, and a line in the module's header comment saying what it asks).
+- [ ] T006 Run the probe on Linux, macOS, Windows and Android (the `platform-probe` job and `scripts/ci/android-platform-probe.sh`).
+      Record per system in `research.md` R5 whether `fetch` with `Range` and a seeking `<video>` reached the server from
+      the sandboxed frame. **Gate**: if one system refuses, stop, write down the fallback for it (research R1, second
+      alternative) and revise `plan.md` and the spec's SC-002 before T014.
+- [ ] T007 [P] Write the failing test for `MediaServer::origin()` in `src-tauri/src/files/media/server_tests.rs`: it
+      returns `http://127.0.0.1:<port>` with the server's port and no trailing slash.
+- [ ] T008 Add `MediaServer::origin()` in `src-tauri/src/files/media/server.rs` (next to `url_of`, which should call it).
+- [ ] T009 [P] Write the failing policy tests in `src-tauri/src/extensions/protocol/csp_tests.rs`: with a stream origin,
+      `media-src` and `connect-src` list exactly that origin after the bundle prefix; without one the policy is
+      byte-identical to today's; no other directive changes in either case; a wildcard port never appears (FR-009).
+- [ ] T010 Give `policy` and `for_bundle` in `src-tauri/src/extensions/protocol/csp.rs` a `stream_origin: Option<&str>`
+      and add it to `media-src` and `connect-src` only; update the callers in `src-tauri/src/extensions/registry/start.rs`
+      (the `Started` construction near the policy) and the existing tests that call `policy`.
+- [ ] T011 Let the host learn the origin once: a field set once on `ExtensionHost` in
+      `src-tauri/src/extensions/host.rs`, read by `registry/start.rs` when it builds a bundle's policy, and set from
+      `src-tauri/src/lib.rs` right after `MediaServer::start` (which runs in setup before any frame starts).
+- [ ] T012 Give `FsState` the media server handle: `set_media(MediaServer)` and an accessor in
+      `src-tauri/src/extensions/fs/mod.rs` (a cheap clone, as the server is), called from `src-tauri/src/lib.rs` next to
+      the `set_environment` call, so the stream code of stage B reaches it from a `CallContext`.
+- [ ] T013 Run the tests of stage A (`cargo test --lib extensions::protocol::csp`, `files::media`), format, commit in
+      small Conventional Commits, open PR A.
+
+**Checkpoint**: a frame provably reaches the server on all four systems; the policy carries the origin; nothing else
+changed.
+
+---
+
+## Phase 3: User Story 1 - An extension reads any part of a big file (Priority: P1) 🎯 MVP (stage B)
+
+**Goal**: an extension opens a file it may read, learns its size, and reads any range in any order through an address,
+with memory that does not grow with the file's size; the stream ends with its frame, a revoked permission and a released
+drive.
+
+**Independent Test**: grant an extension a folder with a 2 GiB file; read it completely in parts and compare a checksum
+while watching the app's memory (quickstart step 3, SC-001).
+
+### Setup for stage B
+
+- [ ] T014 Create a worktree for stage B from a fresh `origin/main` once PR A is merged:
+      `git worktree add .worktrees/109-read-streams -b feat/109-read-streams --no-track origin/main`.
+
+### Tests for User Story 1 (write first, see them fail)
+
+- [ ] T015 [P] [US1] Write `src-tauri/src/files/streaming_open_tests.rs` for the open-file source: the size is the one
+      read at opening and stays when the file grows or shrinks (FR-015); a range behind it is empty, a range past it is
+      cut; ranges at the end then at the start return the right bytes; two ranges read side by side do not disturb each
+      other; a file deleted from its folder stays readable (Unix); a link swapped for another file after opening does not
+      change what is read (Unix); a folder, a pipe or a file that cannot seek is refused at construction.
+- [ ] T016 [P] [US1] Write `src-tauri/src/extensions/fs/streams_tests.rs` using `fs/test_support.rs`: every decision
+      `fs_tests.rs` checks for `read_file` gives the same one for `open_stream` (granted folder, `1004` ask, `1002`
+      refused, a dialog choice of this frame only, a link checked at its real target, haex-vault's own places closed, a
+      folder or device refused) [SC-003]; the answer holds `streamId`, `url`, `size`, `mimeType`; reading the last 4 KiB
+      then the first 4 KiB through the address gives both correctly [US1.3]; the 17th open stream is refused with `7000`
+      and closing one makes room (FR-007); `close_stream` of another frame's id is `1001`; closing the frame, revoking the
+      permission and releasing the drive of the file (`release_under`) each make the address answer `404`, while a stream
+      a dialog choice allowed is not ended by revoking an unrelated permission [SC-004].
+
+### Implementation for User Story 1
+
+- [ ] T017 [US1] Implement `OpenFileSource` in a new `src-tauri/src/files/streaming_open.rs` (declare it in
+      `src-tauri/src/files/mod.rs`): it takes an open `std::fs::File`, checks regular and seekable, reads the size once,
+      implements `StreamingSource`, and reads ranges with positional reads (`read_at` on Unix and Android, `seek_read` on
+      Windows) on a blocking thread, wrapped as an `AsyncRead` with `tokio_util::io::StreamReader`, through the server's
+      256 KiB buffer. No new dependency. Add a `ponytail:` comment where a positional read is copied per chunk.
+- [ ] T018 [US1] Add the record store in a new `src-tauri/src/extensions/fs/streams.rs`: `FileStreams` keyed by the
+      stream's token, with `id`, `frame`, `extension_id`, `allowed_by`, `root` (data-model.md), a per-frame count that
+      later also counts write sessions (one helper both stages call), and `end_frame`, `end_all` and `end_unless` in the
+      shape of `Watches` in `extensions/fs/watch.rs`.
+- [ ] T019 [US1] Implement `open_stream` and `close_stream` in `src-tauri/src/extensions/fs/streams.rs` per
+      `contracts/bridge-methods.md`: `authorize_by(ctx, path, Access::Read, Reach::Path)`, open the file once, build the
+      `OpenFileSource`, take the media type from `extensions::mime::for_path`, register it with
+      `MediaServer::register_file(frame, root, source)`, record it, refuse the 17th with `LimitExceeded`. The stream id is
+      the address's token. Declare the module and its test module (`#[path = "streams_tests.rs"]`) in
+      `src-tauri/src/extensions/fs/mod.rs`.
+- [ ] T020 [US1] Hook the lifecycle into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `streams`; `frame_closed`
+      calls `release_tab(frame)` on the media server and drops the frame's records (and `end_all` when it was the
+      extension's last frame); `end_revoked_watches` also ends the streams a permission allowed once
+      `decision(..., Access::Read)` no longer says allow. Extend the function, do not copy it.
+- [ ] T021 [US1] Add the two rows `extension_filesystem_open_stream` and `extension_filesystem_close_stream` to
+      `src-tauri/src/extensions/bridge/allowlist.rs` with `fs::streams::MODULE`; run the allowlist and dispatch tests
+      (`extensions::bridge`) and fix any test that lists every method.
+- [ ] T022 [US1] Change the "file too large" error of `read_file` in `src-tauri/src/extensions/fs/ops.rs` so its message
+      says that `open_stream` is the way for bigger files (FR-012); extend the existing test in
+      `src-tauri/src/extensions/fs/fs_tests.rs` that checks the refusal.
+- [ ] T023 [US1] Run `cargo test --lib extensions::fs`, `files::streaming_open`, `extensions::bridge` and clippy (also for the
+      Android target); fix findings.
+
+### End to end and by hand for User Story 1
+
+- [ ] T024 [US1] Write the scenario `scripts/e2e/scenarios/extension-file-streams.test.ts` with a fixture extension, in
+      the way `extension-dialog.test.ts` builds its fixture: the extension opens a stream on a file of known content, reads
+      a range with `fetch` and checks the bytes, closes the stream, and a second open stream answers `404` after its tab
+      closes. This is also the check of a real `haex-ext` frame that the probe's `srcdoc` frame (T004) cannot give.
+- [ ] T025 [US1] By hand (quickstart step 3): a 2 GiB file with a known checksum read completely in parts; the memory of
+      the app grows by less than 64 MiB over idle [SC-001]. Note the result under "Results" in `spec.md` (create the section on first use).
+
+**Checkpoint**: US1 works for files at a path on the three desktop systems; the PR can open here as the MVP.
+
+---
+
+## Phase 4: User Story 2 - Video and audio play and seek (Priority: P2) (stage B)
+
+**Goal**: a frame gives the address to a video or audio element and seeks; the frame still reaches no other address.
+
+**Independent Test**: open a large video through an extension, start it, jump to the middle and to the end on each system
+(quickstart step 3, SC-002).
+
+- [ ] T026 [P] [US2] Write the failing tests: in `src-tauri/src/extensions/fs/streams_tests.rs` the `mimeType` is
+      `video/mp4` for `.mp4` and `application/octet-stream` for a name without an ending; in
+      `src-tauri/src/files/media/server_tests.rs` a stream built from an `OpenFileSource` answers `HEAD` with the size,
+      `GET` with `Range` with `206` and the right `Content-Range`, and a range behind the size with `416` and the size.
+- [ ] T027 [US2] Extend `scripts/e2e/scenarios/extension-file-streams.test.ts`: the fixture extension gives a small video
+      file's address to a `<video>`, waits for it to play, seeks, and checks `currentTime`; and a `fetch` from the frame to
+      a second local listener the scenario starts (another port on `127.0.0.1`) is refused by the policy [US2.2, FR-009].
+- [ ] T028 [US2] By hand (quickstart step 3): a 1 GB video through an extension starts in under 2 s and a jump to the
+      middle starts in under 1 s on Linux, macOS, Windows [SC-002]; the Android check follows with stage C. Note the result in
+      `spec.md`; if a system misses the target, say so there and in `plan.md` before merging.
+
+**Checkpoint**: US1 and US2 both work; PR B is complete.
+
+---
+
+## Phase 5: User Story 3 - A picked document streams like a path (Priority: P2) (stage C)
+
+**Goal**: a document the person picked without a path (Android) streams under the same rule as `read_file` for it.
+
+**Independent Test**: on Android pick a large file in an extension and read parts of it; on desktop the same with a path
+(quickstart step 3, SC-002 on Android).
+
+- [ ] T029 Create a worktree for stage C from a fresh `origin/main` once PR B is merged:
+      `git worktree add .worktrees/109-stream-documents -b feat/109-stream-documents --no-track origin/main`.
+- [ ] T030 [P] [US3] Write the failing tests in `src-tauri/src/extensions/fs/streams_tests.rs` with the `PathOpener` and
+      `picked` helpers of `src-tauri/src/files/test_support.rs`: a document the frame chose streams and a range of it
+      reads correctly; a document chosen for another frame or extension is refused as `read_file` refuses it; a document
+      whose file does not seek (a pipe, Unix only) is refused with `2001`; the stream of a document has no `root` and ends
+      with its frame.
+- [ ] T031 [US3] Add the document branch to `open_stream` in `src-tauri/src/extensions/fs/streams.rs`: when
+      `ctx.host.fs.document(frame, raw, Access::Read)` names one, open it through the environment's `opener` the way
+      `files::picked::read` does, and build the same `OpenFileSource`; register without a `root`.
+- [ ] T032 [US3] On an Android device (the emulator procedure of the end-to-end suite or a phone): pick a large video from
+      local storage and from at least one cloud document provider, open it as a stream, seek in it, and note in `research.md`
+      R2 which providers hand out a seekable file and which are refused; note the Android result of SC-002 in `spec.md`.
+
+**Checkpoint**: US3 works; PR C is complete.
+
+---
+
+## Phase 6: User Story 4 - An extension writes a big file in parts (Priority: P3) (stage D)
+
+**Goal**: an extension writes a big file piece by piece; the target changes only when it finishes; an interruption leaves
+the old file untouched.
+
+**Independent Test**: write 1 GiB in parts and compare a checksum; then abort a write over an existing file halfway and
+check the old file (quickstart step 3, SC-005).
+
+- [ ] T033 Create a worktree for stage D from a fresh `origin/main` once PR B is merged:
+      `git worktree add .worktrees/109-write-sessions -b feat/109-write-sessions --no-track origin/main`.
+- [ ] T034 [P] [US4] Write the failing tests in a new `src-tauri/src/extensions/fs/writes_tests.rs`: pieces in order
+      produce exactly the written bytes after `write_finish`; a wrong `offset` is `3001` and writes nothing; a piece over
+      `maxPieceBytes` is `7000`; before `write_finish` the target is byte for byte as it was; `write_abort`, a closed frame,
+      a revoked permission and a lock of the vault each leave the old file unchanged and remove the temporary file; a
+      target a folder grant covers gets its temporary file next to it, a target only an exact dialog choice covers gets it in
+      the scratch folder and still finishes correctly; a name the frame chose as a document is refused with `8000`;
+      the limit of 16 is shared with streams (a mix of both reaches it); unknown or foreign ids are `1001`.
+- [ ] T035 [US4] Implement `WriteSessions` and the four handlers in a new `src-tauri/src/extensions/fs/writes.rs` per
+      `contracts/bridge-methods.md`: `authorize_by(..., Access::Write, ...)` on the target; choose the temporary file's
+      place (next to the target when `authorize` also allows that name, otherwise `FsEnvironment::scratch`, research R7);
+      `write_append` checks `offset` against `written` and the piece size, then writes; `write_finish` flushes, calls
+      `sync_all` and moves the file over the target (`rename`, with a copy-then-remove fallback across file systems);
+      `write_abort` and `Drop` remove the temporary file. Use the shared per-frame count of T018. Add a `ponytail:` comment
+      that a crash leaves a temporary file next to the target and no sweep exists.
+- [ ] T036 [US4] Hook the sessions into `src-tauri/src/extensions/fs/mod.rs`: `FsState` gets `writes`; `frame_closed` and
+      `end_all` abort the frame's sessions; `end_revoked_watches` aborts the sessions a permission allowed once
+      `decision(..., Access::Write)` no longer says allow.
+- [ ] T037 [US4] Add the four rows (`extension_filesystem_write_open`, `_write_append`, `_write_finish`, `_write_abort`) to
+      `src-tauri/src/extensions/bridge/allowlist.rs`; run the allowlist and dispatch tests.
+- [ ] T038 [US4] By hand (quickstart step 3): write 1 GiB in parts and compare the checksum, the app's memory growing by less
+      than 64 MiB; then abort a second write over the same file halfway and compare again [SC-005]. Extend the scenario
+      `scripts/e2e/scenarios/extension-file-streams.test.ts` with a small write that finishes and one that aborts. Note the
+      result in `spec.md`.
+
+**Checkpoint**: US4 works; PR D is complete.
+
+---
+
+## Phase 7: The SDK (stage F, `haex-space/vault-sdk`)
+
+- [ ] T039 In the SDK repository, in its own worktree and branch, add `openStream`, `closeStream`, `openWrite`,
+      `writeChunk`, `finishWrite` and `abortWrite` to its filesystem functions in the shape of the existing ones, with their
+      types and tests, following `contracts/bridge-methods.md` pinned as
+      `haex-space/haex-vault@<full commit SHA>:specs/109-extension-file-streaming/contracts/bridge-methods.md` (the SHA of the
+      merged stage B or D commit, never a branch).
+- [ ] T040 In the SDK, document the functions in its README next to the other filesystem functions, including that a
+      stream address is for the frame's own `fetch` and media elements only, and that big writes go through `writeChunk`.
+
+---
+
+## Phase 8: Polish and close-out (stage H)
+
+- [ ] T041 [P] Add the six method names to the `filesystem` row of `specs/017-extension-host/contracts/bridge.md`, with one
+      clause each (what the call does, that a stream is authorized as `read_file` and a write session as `write_file`).
+- [ ] T042 Record the results of SC-001 to SC-006 in a "Results" section of `specs/109-extension-file-streaming/spec.md`
+      (measured values and the system each was measured on), tick the tasks here, and set the spec's status to match the
+      state of the stages.
+- [ ] T043 Run the quickstart once through (steps 1 to 4) on a clean checkout of `main` with all stages merged, run
+      `pnpm exec prettier --check .` from the checkout's directory, and fix what is left.
+
+---
+
+## Dependencies and order
+
+- **Phase 2** blocks every story; T006 is a hard gate.
+- **US1** (T014-T025) needs Phase 2 and blocks US2, US3 and US4 because they share `open_stream` and the per-frame count
+  of T018.
+- **US2** (T026-T028) needs US1; it adds tests and checks, almost no code.
+- **US3** (T029-T032) and **US4** (T033-T038) need US1 and are independent of each other.
+- **SDK** (T039-T040) needs the contract and a merged host stage; it can run in parallel with C and D.
+- Inside a story, tests come first and must fail before the implementation.
+
+## Parallel opportunities
+
+- Phase 2: T003 with T007 and T009 (three different files); T004 and T005 after T003.
+- US1: T015 and T016 together (two test files); T017 in parallel with T018 once the tests exist.
+- US3 and US4 in two worktrees at once after PR B.
+- T041 in parallel with anything in stage H.
+
+## Implementation strategy
+
+1. Do stage A and read the probe result before anything else; it is cheap and decides whether the design stands.
+2. Stage B is the MVP (US1 and US2): reading big files and playing them. Ship it, then use it with a real emulator extension
+   (spec SC-006) before spending time on C and D.
+3. C follows from Android demand; D is last by the operator's decision (clarification 2026-12-04).
+4. The SDK follows the host: a function exists in the SDK only once the host method it calls is merged.
