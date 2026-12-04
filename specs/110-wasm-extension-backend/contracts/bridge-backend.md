@@ -1,6 +1,6 @@
 # Contract: calling a backend, and what a backend may call
 
-Extends `specs/017-extension-host/contracts/bridge.md`. Spec 109, research R6 to R9.
+Extends `specs/017-extension-host/contracts/bridge.md`. Spec 110, research R6 to R9.
 
 ## 1. From the frame: `extension_backend_call`
 

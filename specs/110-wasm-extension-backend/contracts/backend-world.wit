@@ -1,5 +1,5 @@
 // The interface between haex-vault and an extension's backend component.
-// Spec 109, research R3. The first world; the version is part of the package name.
+// Spec 110, research R3. The first world; the version is part of the package name.
 
 package haex:backend@0.1.0;
 
