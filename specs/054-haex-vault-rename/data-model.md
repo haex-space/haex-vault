@@ -37,7 +37,7 @@ durch den Testvault bestätigt.
 | Ableitung       | Salz `holzi`, `holzi/vault-identity/v1` (`sync/keys.rs`)                                            | nur eine neue Ableitung weicht ab                 |
 | Ableitung       | `holzi/device-name/v1`, `holzi/presence/v1`, `holzi/link/*`                                         | verschlüsselte Gerätenamen, Presence, Pairing     |
 | Netz            | ALPN `holzi-sync/1`, `holzi-link/1` (`sync/wire.rs`)                                                | alte und neue Geräte verbinden sich nicht         |
-| Präfix          | Vault-Adresse `holzi:card:` (`contacts/card/format.rs`)                                              | alte Karten werden nicht mehr gelesen             |
+| Präfix          | Vault-Adresse `holzi:card:` (`contacts/card/format.rs`)                                             | alte Karten werden nicht mehr gelesen             |
 | Präfix          | `holzi-hf-model-id-v1` (`models/huggingface.rs`)                                                    | codierte Modell-IDs in alten Zeilen               |
 
 Jede Zeile ist Gegenstand genau eines Tests in S3 (feste Werte) oder S2 (Namen in Daten) und eines

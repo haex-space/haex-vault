@@ -203,7 +203,7 @@ testbar.
 | B   | `caller.rs`, Migration, `ContactsService`, Commands, App „Kontakte“, Suche, Fotos, Herkunft, Gruppen, Einstellungs-Kategorie | US1     |
 | C   | Plugin-Befehle, Berechtigung, Fähigkeit, Index, Abbildung, Zusammenführen mit Übersicht, Übernahme ins Adressbuch, Sperre    | US2     |
 | D   | Abgleichsziele (UI und Dienst), Schreiben ins Telefon, Issues, Löschungen in beide Richtungen, Zielkonto                     | US3     |
-| E   | Vault-Adresse: Format, eigene Karte, Einlesen, Scanner, blockierte Vaults in den Einstellungen                                | US4     |
+| E   | Vault-Adresse: Format, eigene Karte, Einlesen, Scanner, blockierte Vaults in den Einstellungen                               | US4     |
 | F   | Erweiterungen: Berechtigung, Brücke; PR im vault-sdk                                                                         | US5     |
 | G   | Agenten: Scopes, Aktionen, Rückfrage mit Art `contacts`                                                                      | US6     |
 | H   | Einladungen aus dem Adressbuch, mit oder nach dem ersten PR von 027/028                                                      | US7     |
