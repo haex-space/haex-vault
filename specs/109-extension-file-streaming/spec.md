@@ -1,0 +1,239 @@
+# Feature Specification: Big files stream to extensions
+
+**Feature Branch**: `docs/109-extension-file-streaming`
+
+**Created**: 2026-12-04
+
+**Status**: Draft
+
+**Input**: User description (operator, 2026-12-04): extensions that read big files (videos, ROM images) cannot do it
+today, because the filesystem API hands a file over as one base64 string and so needs several times its size in
+memory. Add a streaming read path for files an extension may already read (a path it has the permission for, or a
+document the person picked), with the same authorization as `read_file`, handles that belong to one frame and end
+with its tab or the vault lock, and consider writing big files the same way. The motivation is retro-game and
+emulator extensions (a ROM library in a central folder of the person's disk), but the API is generic.
+
+## Background
+
+An extension reads a file with the filesystem API of the bridge (spec 017 US9, FR-046, FR-047): `read_file` returns the
+whole content as one base64 string, `write_file` takes one. Three findings from reading the code shape this spec:
+
+- **A big file cannot get through at all.** `read_file` refuses a file larger than the extension's
+  `max_response_bytes`. Below that limit the file still exists in memory several times at once: as read, as base64
+  (a third larger), inside the message to the frame, and decoded again in the frame. The limit protects the app; it
+  also means a 700 MB video or a 100 MB ROM can never be read, however much the person allows.
+- **The streaming part exists, but only for the host.** The local media server (spec 044 FR-012, FR-013) serves a
+  file on `127.0.0.1` with byte ranges in chunks of 256 KiB, with one unguessable token per file and tab, and
+  `files/streaming.rs` defines the `StreamingSource` it reads through. The file browser uses it. An extension cannot:
+  the policy of an extension frame lets `connect-src` and `media-src` reach only the frame's own bundle prefix
+  (`extensions/protocol/csp.rs`), so an address on the media server is blocked, and no bridge call hands one out.
+- **A picked document is read the same way.** A document the person chose without a path (spec 043 FR-022) goes
+  through the same `read_file` and the same limit.
+
+Encrypted folders, remote storage and the web function of the bridge use the same pattern (a whole answer as base64
+under the same limit). They are not part of this spec; see Assumptions.
+
+## Clarifications
+
+### Session 2026-12-04
+
+- Q: Does writing big files belong in this spec? → A: Yes, as story 4 (P3), kept here; the plan may deliver it after
+  the reading stories.
+- Q: Which targets hold? → A: Those of SC-001, SC-002 and SC-005 as written (64 MiB memory growth, video start under
+  2 s, jump under 1 s); they are revisited when the plan has a measurement.
+- Q: Is a stream a snapshot of the file? → A: No. A read returns what the file holds at that moment; the size
+  reported at opening does not change (FR-015).
+- Q: How many streams may one frame have open? → A: 16 at once, write sessions included (FR-007).
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - An extension reads any part of a big file (Priority: P1)
+
+A retro-game extension has been allowed to read the person's ROM folder. The person starts a game whose image is
+200 MB. The extension asks for the file once, learns its size, and reads the parts it needs, in any order. The
+app's memory use does not grow with the size of the file, and the same permission rules apply as for any other read.
+
+**Why this priority**: This is the gap. Without it, big files stay out of reach of every extension, and everything
+else here builds on the same handle.
+
+**Independent Test**: Grant an extension read access to a folder with a 2 GiB file; read it completely in parts and
+compare a checksum; watch the memory of the app while it runs.
+
+**Acceptance Scenarios**:
+
+1. **Given** an extension with the read permission for a folder, **When** it opens a 2 GiB file in it and reads it
+   in parts, **Then** it receives exactly the bytes of the file, and the memory of the app stays within a fixed
+   amount that does not depend on the file's size.
+2. **Given** an extension without the permission, **When** it opens the file, **Then** the person is asked as for
+   `read_file`, and a refusal opens nothing.
+3. **Given** an open stream, **When** the extension reads the last 4 KiB first and then the first 4 KiB, **Then** both
+   answers are correct (any order, no sequential-only reading).
+4. **Given** a path that is a link to a file elsewhere, **When** the extension opens it, **Then** the permission is
+   checked at the real target, as `read_file` does.
+
+---
+
+### User Story 2 - Video and audio play and seek from a file the extension may read (Priority: P2)
+
+A media extension opens a 1 GB video the person allowed it to read and plays it in an ordinary video element,
+jumping around in the film without waiting for the rest to load.
+
+**Why this priority**: Videos are the other motivating case, and the browser's own player does the range requests,
+so it needs an address, not a bridge call per part. It depends on the handle of story 1.
+
+**Independent Test**: Open a large video through an extension, start it, jump to the middle and to the end, on each
+desktop system and on Android.
+
+**Acceptance Scenarios**:
+
+1. **Given** an open stream of a video file, **When** the extension points a video element at it, **Then** the
+   video plays and a jump to any position starts playing without reading the file up to there.
+2. **Given** the same stream, **When** the extension tries to fetch any other address of the machine (another port,
+   another host), **Then** that is still refused: the frame can reach its stream and nothing more.
+
+---
+
+### User Story 3 - A picked document streams like a path (Priority: P2)
+
+On a phone the person picks a video from the system's document picker; the extension receives a document without a
+path (spec 043). The extension plays or reads it as a stream, exactly as it would a file at a path.
+
+**Why this priority**: On Android most files are documents, not paths, so without this the feature would stay
+desktop-only.
+
+**Independent Test**: On Android, pick a large file in an extension and read parts of it; on desktop, the same with
+a path.
+
+**Acceptance Scenarios**:
+
+1. **Given** a document the person picked for this frame, **When** the extension opens it as a stream, **Then** it
+   reads any part of it under the same rule as `read_file` for that document (only the frame it was picked for).
+2. **Given** a document picked for another frame or extension, **When** this extension opens it, **Then** it is
+   refused as with `read_file`.
+
+---
+
+### User Story 4 - An extension writes a big file in parts (Priority: P3)
+
+An extension saves a recording or an exported disk image of several hundred MB to a place it may write. It sends the
+data piece by piece and finishes. An interruption (tab closed, vault locked, disk full) never leaves a half-written
+file where a complete one was.
+
+**Why this priority**: Writing big files is rarer than reading them. It stays in this spec (clarification 2026-12-04)
+because it shares the handle's lifecycle and authorization, but it is its own slice: the plan may deliver it after
+stories 1 to 3.
+
+**Independent Test**: Write 1 GiB in parts, compare a checksum; then abort in the middle over an existing file and
+check that the old file is intact.
+
+**Acceptance Scenarios**:
+
+1. **Given** the write permission for a folder, **When** an extension writes a 1 GiB file in parts and finishes,
+   **Then** the file has exactly that content and the memory of the app did not grow with its size.
+2. **Given** an existing file, **When** a write over it is interrupted before it finishes, **Then** the old file is
+   unchanged.
+3. **Given** no write permission, **When** the extension starts a write, **Then** the person is asked as for
+   `write_file`.
+
+---
+
+### Edge Cases
+
+- A file that grows, shrinks or disappears while a stream is open (a download in the folder, an unplugged drive,
+  spec 064): see FR-015. A gone file ends in an error, not in a hang.
+- A zero-byte file, a read starting at or past the end, a read longer than the rest of the file.
+- A file larger than 4 GiB (positions exceed 32 bits).
+- Many parts requested at the same time by one frame (an emulator reading a disk image in several places).
+- The tab closes, the frame is reloaded, or the vault locks while a part is being read.
+- The person withdraws the permission while a stream is open.
+- An extension that opens streams and never ends them.
+- A path that is not a regular file (device, pipe, folder): refused, as `read_file` does.
+- A frame of another extension, or a program on the machine, that has learned a stream's address or handle.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+- **FR-001**: An extension MUST be able to open a file for reading as a stream and learn its size. Opening is
+  authorized exactly as `read_file` (a path under a permission with the person's confirmation, a document picked for
+  that frame), with the same outcomes (granted, refused, ask), checked at the real target of a link.
+- **FR-002**: A stream MUST allow reading any byte range, in any order, any number of times. The host MUST hold no
+  more than a fixed small amount of the file in memory per request, whatever the size of the file.
+- **FR-003**: The size of the whole file MUST NOT be limited by the extension's answer-size limit. One answer to the
+  extension is still limited by it, so a single request cannot make the host or the frame hold more than that.
+- **FR-004**: A stream MUST belong to the frame that opened it. It MUST end when that frame ends (tab closed, frame
+  reloaded), when the extension ends it, and when the vault locks. No other frame, extension or program can use it:
+  whatever identifies a stream is unguessable and bound to its frame.
+- **FR-005**: When the person withdraws the permission a stream was opened under, the streams opened under it MUST
+  end, as an open watch of the filesystem API does.
+- **FR-006**: Only regular files MUST be streamable; anything else is refused with the error `read_file` gives.
+- **FR-007**: A frame MUST NOT have more than 16 streams open at once (clarification 2026-12-04); write sessions
+  count toward the same limit. The host refuses the next with a clear error, and ending one makes room again.
+- **FR-008**: A frame MUST be able to give an open stream to a video or audio element and seek in it, on every
+  system HaexVault runs on (Linux, macOS, Windows, Android).
+- **FR-009**: Making a stream reachable for such an element MUST NOT let the frame reach any other network
+  destination. The frame's rules for what it may load stay as they are, except for its own streams.
+- **FR-010**: An extension MUST be able to write a file in parts: start (authorized as `write_file`), send pieces in
+  order, finish. Until it finishes, the file that was in that place stays as it was; aborting leaves it so.
+- **FR-011**: Writing in parts MUST NOT hold more than a fixed small amount of the data in memory, and a piece MUST
+  NOT be larger than the answer-size limit.
+- **FR-012**: `read_file` and `write_file` stay for small files. A refusal for size MUST say that the stream is the
+  way for bigger files, so an extension author finds it.
+- **FR-013**: Every refusal, failure and end of a stream MUST reach the extension as an error with a code from the
+  bridge's existing list, and MUST NOT leave an open file or an address that works behind.
+- **FR-014**: The software development kit of extensions MUST offer these operations in the shape of its other
+  filesystem functions. It is its own repository and follows the host, as for spec 108.
+- **FR-015**: A stream is not a snapshot (clarification 2026-12-04). A read returns what the file holds at that
+  moment. The size reported when the stream was opened stays the size of the stream: a read behind that end answers
+  with nothing, however much the file has grown, and a file that has shrunk answers with the bytes that remain. A file
+  that is gone or whose medium is gone ends the read with an error and never hangs. The host neither copies the file
+  nor locks it to prevent this.
+
+### Key Entities
+
+- **File stream**: A read-only handle on one file, opened by one frame under one permission. Has a size, belongs to
+  that frame, ends with it. Not a copy of the file.
+- **Stream address**: What a video or audio element of the frame is given to read the stream. Works for that frame
+  only, as long as the stream is open.
+- **Write session**: A write to one file in parts, with its own handle; changes the target only when it finishes.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app during the read
+  grows by less than 64 MiB over its idle level.
+- **SC-002**: A 1 GB video opened through an extension starts playing in under 2 seconds, and a jump to any point
+  starts playing in under 1 second, on Linux, macOS, Windows and Android.
+- **SC-003**: Every authorization case that `read_file` is tested for today (granted, refused, ask, picked document of
+  another frame, link to a file elsewhere, folder or device as path) gives the same decision for a stream.
+- **SC-004**: After the tab closes or the vault locks, every stream and address issued before is dead: 100 % of
+  later reads and requests fail.
+- **SC-005**: An extension can write a 1 GiB file in parts, memory grows by less than 64 MiB, and an interrupted
+  write over an existing file leaves that file byte for byte as it was.
+- **SC-006**: A retro-game extension can load a ROM image of at least 100 MB from a folder the person granted, using
+  only this API.
+
+## Assumptions
+
+- **Scope of sources**: Local files at a path, and documents the person picked (spec 043). Encrypted folders (spec
+  048), remote storage (specs 029, 038, 050), peers and the web function have the same whole-answer limit and are
+  left for later specs; a stream for them would reuse the same handle.
+- **Reuse**: The local media server and `StreamingSource` of spec 044 are the natural base (chunked reads, ranges,
+  tokens per tab, end with the vault lock). Whether a stream address is that server's or one of the extension
+  protocol's is a design question for the plan; the requirements above hold either way. The frame's current policy
+  forbids both until the plan changes it (FR-009).
+- **No new permission kind**: A stream needs the permission `read_file` needs, a write session the one `write_file`
+  needs. How a person grants a central folder for good (prompt wording, folder scope) is the existing flow of spec
+  017 and is not changed here. Whether that flow already serves a ROM folder well is not verified and is a separate
+  check.
+- **Emulators still hold their image**: An emulator that loads a ROM into its own memory keeps it there; this spec
+  removes the host side of the cost, not the extension's. Streaming a CD image through a lazily loaded virtual
+  file system is the extension's design, not this spec's.
+- **Android paths**: On Android only picked documents are assumed to work reliably; whether arbitrary absolute paths
+  can be granted there is not verified and is not promised here.
+- **Writing is ordered last, not optional**: Story 4 is in scope (clarification 2026-12-04). It depends on stories 1
+  to 3 only for shared vocabulary, so the plan may deliver it later without changing them.
+- **No backward compatibility**: HaexVault has no users yet; nothing is kept or aliased, only added.
+- **Out of scope**: Changing the appearance of permission prompts, the file browser's use of the media server,
+  and the SDK release itself (FR-014 names its shape only).
