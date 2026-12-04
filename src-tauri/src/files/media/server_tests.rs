@@ -67,6 +67,68 @@ async fn the_origin_is_the_loopback_and_the_port_without_a_slash() {
     );
 }
 
+/// A server with one file under `scope` and its token.
+async fn server_with_scoped_file(
+    scope: &str,
+    content: &[u8],
+) -> (MediaServer, String, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("film.mp4");
+    std::fs::write(&path, content).unwrap();
+    let server = MediaServer::start(CancellationToken::new()).await.unwrap();
+    let url = server.register_scoped(
+        "frame-1",
+        scope,
+        path.clone(),
+        Arc::new(LocalFileSource::new(path, "video/mp4")),
+    );
+    let token = url.rsplit('/').next().unwrap().to_owned();
+    (server, token, dir)
+}
+
+#[tokio::test]
+async fn a_scoped_address_carries_the_scope_in_front_of_the_token() {
+    let (server, token, _dir) = server_with_scoped_file("ext-1", b"x").await;
+    assert_eq!(
+        server.scoped_url_of("ext-1", &token),
+        format!("{}/ext-1/{token}", server.origin())
+    );
+}
+
+#[tokio::test]
+async fn a_scoped_token_is_served_only_under_its_own_scope() {
+    let (server, token, _dir) = server_with_scoped_file("ext-1", b"0123456789").await;
+    let under = |path: String| format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    let (head, body) = request(server.port(), &under(format!("/ext-1/{token}"))).await;
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert_eq!(body, b"0123456789");
+    for wrong in [format!("/{token}"), format!("/ext-2/{token}")] {
+        let (head, body) = request(server.port(), &under(wrong.clone())).await;
+        assert!(head.starts_with("HTTP/1.1 404"), "{wrong}: {head}");
+        assert!(body.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn an_unscoped_token_is_not_served_under_a_scope() {
+    let (server, token, _dir) = server_with_file(b"0123456789").await;
+    let (head, _) = request(server.port(), &get(&format!("ext-1/{token}"), None)).await;
+    assert!(head.starts_with("HTTP/1.1 404"), "{head}");
+    let (head, _) = request(server.port(), &get(&token, None)).await;
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+}
+
+#[tokio::test]
+async fn the_tokens_of_a_tab_are_counted_and_end_with_it() {
+    let (server, token, _dir) = server_with_scoped_file("ext-1", b"x").await;
+    assert_eq!(server.count_tab("frame-1"), 1);
+    assert_eq!(server.count_tab("frame-2"), 0);
+    server.release_tab("frame-1");
+    assert_eq!(server.count_tab("frame-1"), 0);
+    let (head, _) = request(server.port(), &get(&format!("ext-1/{token}"), None)).await;
+    assert!(head.starts_with("HTTP/1.1 404"), "{head}");
+}
+
 #[tokio::test]
 async fn the_whole_file_comes_with_200() {
     let (server, token, _dir) = server_with_file(b"0123456789").await;

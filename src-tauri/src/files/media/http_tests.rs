@@ -27,12 +27,17 @@ fn a_head_without_range() {
 }
 
 #[test]
-fn only_a_single_path_segment_is_a_token() {
-    assert_eq!(token_of("/abc"), Some("abc"));
-    assert_eq!(token_of("/abc?x=1"), Some("abc"));
-    assert_eq!(token_of("/"), None);
-    assert_eq!(token_of("/a/b"), None);
-    assert_eq!(token_of("abc"), None);
+fn a_path_is_a_token_with_an_optional_scope() {
+    assert_eq!(route_of("/abc"), Some((None, "abc")));
+    assert_eq!(route_of("/abc?x=1"), Some((None, "abc")));
+    assert_eq!(route_of("/"), None);
+    assert_eq!(route_of("abc"), None);
+    // An extension's id in front of the token (spec 109): a scope and a token, nothing deeper.
+    assert_eq!(route_of("/ext/abc"), Some((Some("ext"), "abc")));
+    assert_eq!(route_of("/ext/abc?x=1"), Some((Some("ext"), "abc")));
+    assert_eq!(route_of("/a/b/c"), None);
+    assert_eq!(route_of("//abc"), None);
+    assert_eq!(route_of("/ext/"), None);
 }
 
 #[test]
