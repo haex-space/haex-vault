@@ -45,7 +45,7 @@ under the same limit). They are not part of this spec; see Assumptions.
   reported at opening does not change (FR-015).
 - Q: How many streams may one frame have open? → A: 16 at once, write sessions included (FR-007).
 
-### Session 2026-12-04 (planning findings, to be confirmed by the operator)
+### Session 2026-12-04 (planning findings, confirmed by the operator)
 
 - FR-003 now limits bridge answers only: an address served over a local connection has no answer-size limit to
   enforce, and the host stays bounded by a fixed amount per request.
