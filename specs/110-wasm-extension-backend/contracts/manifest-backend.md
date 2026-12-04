@@ -27,17 +27,17 @@ world is checked by haex-vault at install.
 
 Kinds are the error kinds the format already uses where one fits, and two of haex-vault's own for the component.
 
-| Condition                                                                                               | Where checked | Kind                                 | Path / detail               |
-| ------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------ | --------------------------- |
-| `backend` is not an object, a key is unknown, a type is wrong                                           | `haex-bundle` | `manifest_invalid`                   | `haextension/manifest.json` |
-| `component` is not a valid bundle path or does not end `.wasm`                                          | `haex-bundle` | `manifest_invalid`                   | the path                    |
-| `component` is not a file of the bundle                                                                 | `haex-bundle` | `manifest_invalid`                   | the path                    |
-| `world` does not match the pattern                                                                      | `haex-bundle` | `manifest_invalid`                   |                             |
-| `resources` value is not a positive integer                                                             | `haex-bundle` | `manifest_invalid`                   | the key                     |
-| `world` is well formed but the host does not list it                                                    | haex-vault    | `backend_world_unsupported`          | the world string            |
-| the file is not a valid component, or does not compile                                                  | haex-vault    | `backend_component_invalid`          | the path                    |
+| Condition                                                                                                                                                       | Where checked | Kind                                 | Path / detail               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------ | --------------------------- |
+| `backend` is not an object, a key is unknown, a type is wrong                                                                                                   | `haex-bundle` | `manifest_invalid`                   | `haextension/manifest.json` |
+| `component` is not a valid bundle path or does not end `.wasm`                                                                                                  | `haex-bundle` | `manifest_invalid`                   | the path                    |
+| `component` is not a file of the bundle                                                                                                                         | `haex-bundle` | `manifest_invalid`                   | the path                    |
+| `world` does not match the pattern                                                                                                                              | `haex-bundle` | `manifest_invalid`                   |                             |
+| `resources` value is not a positive integer                                                                                                                     | `haex-bundle` | `manifest_invalid`                   | the key                     |
+| `world` is well formed but the host does not list it                                                                                                            | haex-vault    | `backend_world_unsupported`          | the world string            |
+| the file is not a valid component, or does not compile                                                                                                          | haex-vault    | `backend_component_invalid`          | the path                    |
 | the component does not fit the world (missing or mistyped export, an import the world does not provide, such as the `wasi:` imports of a `wasm32-wasip2` build) | haex-vault    | `backend_component_invalid`          | the path                    |
-| the stored bytes no longer match the signed hash (on start)                                             | existing      | `file_mismatch` / `signature_failed` | the path                    |
+| the stored bytes no longer match the signed hash (on start)                                                                                                     | existing      | `file_mismatch` / `signature_failed` | the path                    |
 
 The error's `path` is the manifest's, as for every manifest rule of the format; the component's own path is in the message.
 
