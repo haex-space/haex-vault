@@ -24,6 +24,16 @@ interface ProbeImage {
 
 const IMAGE_PROBE_TIMEOUT_MS = 2_000
 
+/** A loopback request must not hold the window past the Rust side's 90 s report deadline. */
+const FETCH_PROBE_TIMEOUT_MS = 5_000
+
+function probeFetch(fetchFn: typeof fetch, url: string, init?: RequestInit) {
+  return fetchFn(url, {
+    ...init,
+    signal: AbortSignal.timeout(FETCH_PROBE_TIMEOUT_MS),
+  })
+}
+
 /** The answer of haex-vault's health route (`platform_probe::HEALTH_BODY`). */
 export const HEALTH_BODY = 'ok'
 
@@ -59,9 +69,11 @@ export async function runPlatformProbe(
     return seen.length ? `; policy violations: ${seen.join(', ')}` : ''
   }
   try {
-    const response = await fetchFn(`http://127.0.0.1:${port}/__probe`, {
-      cache: 'no-store',
-    })
+    const response = await probeFetch(
+      fetchFn,
+      `http://127.0.0.1:${port}/__probe`,
+      { cache: 'no-store' },
+    )
     const body = await response.text()
     const ok = response.ok && body === HEALTH_BODY
     steps.push({
@@ -106,12 +118,12 @@ async function probeVariants(
     }
   }
   await attempt('localhost', () =>
-    fetchFn(`http://localhost:${port}/__probe?v=localhost`, {
+    probeFetch(fetchFn, `http://localhost:${port}/__probe?v=localhost`, {
       cache: 'no-store',
     }),
   )
   await attempt('no-cors', () =>
-    fetchFn(`http://127.0.0.1:${port}/__probe?v=no-cors`, {
+    probeFetch(fetchFn, `http://127.0.0.1:${port}/__probe?v=no-cors`, {
       cache: 'no-store',
       mode: 'no-cors',
     }),

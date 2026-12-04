@@ -20,8 +20,8 @@ export interface ProbeMedia {
   pdf: string
 }
 
-/** The five steps together stay well inside the probe's own limit (`REPORT_TIMEOUT`, 90 s). */
-const STEP_TIMEOUT_MS = 12_000
+/** Leaves time for loopback checks, the 16 s frame wait, and IPC before the 90 s deadline. */
+const STEP_TIMEOUT_MS = 9_000
 
 /** Runs `check` as one step; a rejection or a timeout fails it with the reason. */
 async function step(
@@ -143,7 +143,7 @@ export async function runMediaProbe(media: ProbeMedia): Promise<ProbeStep[]> {
   return steps
 }
 
-/** The frame's three parts take 4 s each at most; the whole probe stays inside `REPORT_TIMEOUT` (90 s). */
+/** The frame's three parts take 4 s each at most; this wait leaves time to report before 90 s. */
 const FRAME_TIMEOUT_MS = 16_000
 
 /**
