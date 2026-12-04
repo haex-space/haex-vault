@@ -302,6 +302,10 @@ fields as absent.
 crates, which share one pin) to that merge commit. Until then the haex-vault branch builds against a local override that
 is never committed (constitution IV and II).
 
+**Landed (2026-12-04).** Stage B is merged in `haex-space/vault-sdk` (pull request #128, rebase-merge). The merge
+commit, and the commit the pin of T053 names, is `7e2ea0cb3b4677b165e446d1d052da8c397f4065`. The release pull request
+(6.4.0) is still open; the pin is by commit, so it does not wait for it.
+
 ## R11. Android, and the fallback
 
 **Risk.** The whole phase assumes Cranelift can generate and run code in the Android vault's process (an anonymous
@@ -313,6 +317,16 @@ toolchain, run a component with the loop and echo fixtures on a device, and reco
 to compile and instantiate. If the compiler does not run, the fallback is wasmtime's Pulley interpreter (a portable
 bytecode target; slower, no executable memory). Whether Pulley is acceptable for the compute use case is then the
 operator's decision, and SC-008 is revised before more is built. The spike result goes into this file.
+
+**Spike result so far (2026-12-04, T003, partly done).** The build half is done; the run half is not.
+
+- Built: the minimal wasmtime 51 program (`runtime`, `cranelift`, `component-model`, `std`, `opt-level = "z"`, LTO,
+  stripped) cross-compiles for `aarch64-linux-android` with the NDK of the repository's SDK (29.0.14033849, clang for
+  API 26, the app's `minSdk`). The binary is 4.22 MB; an empty Rust program built the same way is 0.27 MB, so the
+  compiler adds about 3.95 MB (the x86_64 Linux figure of the design, 5.7 MB, is larger).
+- Not done: running a component on Android. No device or emulator was reachable (`adb devices` empty, no AVD, no system
+  image). Whether the process may map executable memory for Cranelift's code stays unverified, so the stop or go
+  decision of this section is still open.
 
 ## Open points carried to tasks
 
