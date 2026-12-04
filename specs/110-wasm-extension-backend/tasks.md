@@ -61,7 +61,7 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
       `pulley` interpreter and record that; then **stop and ask the operator** whether Pulley is acceptable before T004
       onward, because SC-008 changes.
 - [ ] T004 Add the dependency in `src-tauri/Cargo.toml`: `wasmtime = { version = "51", default-features = false,
-  features = ["runtime", "cranelift", "component-model", "std"] }` in the target block for desktop and Android (not
+features = ["runtime", "cranelift", "component-model", "std"] }` in the target block for desktop and Android (not
       iOS), with a comment that says why each feature is on and that the compiler is on purpose (R1, R4); and in
       `[dev-dependencies]` the same crate with `features = ["wat"]`. Run `cargo audit` if installed and record the result
       in the pull request. Build once to see that it links.
@@ -125,7 +125,7 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       `BackendRuntime::new(queue: QueueBounds)` builds an `Engine` with `consume_fuel(true)`, `epoch_interruption(true)`,
       `wasm_component_model(true)`, no threads, no memory64, and starts one ticker thread that sleeps `EPOCH_TICK` and
       increments the epoch until a stop flag is set (`Drop` sets it and joins). `prepare(&self, bytes: &[u8]) ->
-  Result<Arc<Prepared>, PrepareError>`: key the cache on SHA-256 of the bytes; compile with `Component::new`, link
+Result<Arc<Prepared>, PrepareError>`: key the cache on SHA-256 of the bytes; compile with `Component::new`, link
       the `host` interface with a placeholder import (the real one is T034), `instantiate_pre`, and map errors to
       `PrepareError::{Invalid, DoesNotFit}`; `forget(hash)`, and `compiled_count()` (how many components were compiled, for tests). The bindings come from
       `wasmtime::component::bindgen!({ path: "src/extensions/backend/world.wit", world: "backend" })` in this file.
@@ -160,7 +160,7 @@ the echo component answers, the counter shows no memory between calls.
       8002 before any component is read; `operation` missing, not a string, empty or over 128 characters, or `params` not an
       object, answers 3001 `invalid_payload`. See them fail.
 - [ ] T016 [US1] In `src-tauri/src/extensions/bundle/manifest.rs` add `pub struct BackendDecl { component, world,
-  resources }` and `BackendResources { wall_clock_ms, memory_mib, fuel }` (all `Option<u64>`), the field
+resources }` and `BackendResources { wall_clock_ms, memory_mib, fuel }` (all `Option<u64>`), the field
       `Manifest.backend: Option<BackendDecl>`, and a reader `backend(manifest)` next to `tools` and `openers` that treats
       an absent, `null` or wrong-typed block as none (the format already checked it). Extend
       `bundle/manifest_tests.rs`: a manifest with the block gives the decl, without it `None`, a wrong-typed block gives
@@ -176,7 +176,7 @@ the echo component answers, the counter shows no memory between calls.
       echo component loads; one without a block gives `NoBackend`; tampering the stored blob gives `Unverified` (FR-004,
       SC-007); the second load of the same component does not compile again (count through `prepare`'s cache hit).
 - [ ] T018 [US1] Create `src-tauri/src/extensions/backend/invoke.rs`: `pub fn run(prepared: &Prepared, ctx: &CallContext,
-  bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
+bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
       serialized payload against `bounds.max_payload` first; build the invocation JSON
       `{"kind":"call","name":..,"payload":..}`; create a `Store` whose data holds the context handles, the deadline and
       `StoreLimits` (`memory_size(bounds.memory_bytes)`, one instance, bounded tables); `set_fuel(bounds.fuel)`; set the
@@ -330,8 +330,8 @@ refused; a resource request is recorded and changes no limit.
       (`haex:backend@9.9.9`) gives `backend_world_unsupported` with the string and the component is not compiled (3.3 of
       US4); a decl with `resources` passes and returns the request unchanged. See it fail.
 - [ ] T039 [US4] Create `src-tauri/src/extensions/backend/install_check.rs` with `pub const SUPPORTED_WORLDS: &[&str] =
-  &["haex:backend@0.1.0"]` and `pub fn check(decl: &BackendDecl, component: &[u8], runtime: &BackendRuntime) ->
-  Result<(), BundleRejection>`; add the two kinds as constants of `BundleRejection`
+&["haex:backend@0.1.0"]` and `pub fn check(decl: &BackendDecl, component: &[u8], runtime: &BackendRuntime) ->
+Result<(), BundleRejection>`; add the two kinds as constants of `BundleRejection`
       (`BACKEND_WORLD_UNSUPPORTED`, `BACKEND_COMPONENT_INVALID`) with constructors next to `forbidden_permission` in
       `src-tauri/src/extensions/bundle/mod.rs` (path in `path`). Compile through `prepare`, then `forget` the entry
       (install keeps nothing, research R4). Make T038 pass.
@@ -381,7 +381,7 @@ block is refused with `manifest_invalid` and the path.
       from `assert_valid_manifest` in `crates/haex-bundle/src/verify.rs` next to `check_openers`. Add the module to
       `lib.rs`. Make T045 pass. Add one test vector of a valid bundle with a backend block to `test-vectors/`.
 - [ ] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(operation: string, payload?: unknown):
-  Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
+Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
       `details.class` rejects with an error that carries `class`, `code` and `message`. Write the vitest first
       (`src/api/__tests__/backend.test.ts`): the right method and params; a `1004` answer repeats the call after
       `extension:permission-resolved` (reuse `permissionRetry.ts`, up to `MAX_PERMISSION_PROMPTS`); each class of the
