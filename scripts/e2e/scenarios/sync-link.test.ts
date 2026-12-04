@@ -134,9 +134,22 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
   )
   ctx.step('both list the new device as a linked device, online')
 
-  // Spec 106, user story 2: the info of the device row says how the two are connected. Both devices
-  // of the rig are on one host, so the path is the local network (or, for a moment, a relay while
-  // the direct one is found: the info follows it).
+  // Spec 106, user story 2: the info of the device row says how the two are connected. Two Linux
+  // devices of the rig are on one host, so the path is the local network (or, for a moment, a relay
+  // while the direct one is found: the info follows it). An Android device is an emulator behind its
+  // own network, so there the two reach each other over a relay or the internet and the info must
+  // say how, not that the path is local.
+  const platforms = await Promise.all(
+    [laptop, phone].map(
+      async (device) =>
+        unwrap<{ platform: string }>(
+          'platform_capabilities',
+          await device.page.invoke('platform_capabilities'),
+        ).platform,
+    ),
+  )
+  const sameHost = platforms.every((platform) => platform !== 'android')
+  const expected = sameHost ? [':local'] : [':local', ':relay', ':internet']
   for (const [name, device] of [
     ['main device', laptop],
     ['new device', phone],
@@ -144,12 +157,14 @@ scenario('sync-link', { timeoutMs: 360_000 }, async (ctx) => {
     let seen: string[] = []
     try {
       await ctx.waitFor(
-        `the connection info of the ${name} to say the other device is reached in the local network`,
+        `the connection info of the ${name} to say how the other device is reached (${expected.join(' ')})`,
         async () => {
           seen = (await readConnectionInfo(device.page)).map(
             (block) => `${block.purpose ?? 'none'}:${block.kind}`,
           )
-          return seen.some((block) => block.endsWith(':local'))
+          return seen.some((block) =>
+            expected.some((suffix) => block.endsWith(suffix)),
+          )
         },
         { timeoutMs: 40_000, fixed: true },
       )
