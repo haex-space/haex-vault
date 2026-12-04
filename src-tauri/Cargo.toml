@@ -222,15 +222,15 @@ haex-crdt = { git = "https://github.com/haexmas/haex-crdt", rev = "91a2b47f2a3b2
 
 # The bundle format of extensions (spec 017, research R3): its one implementation, shared with
 # the `haex` tool of the vault-sdk (which uses its WebAssembly build). Pinned to the merge commit
-# of haex-space/vault-sdk#116 (release 6.0.0, the rename); the three vault-sdk crates share one
-# revision. #94 checks the `openers` block (spec 063).
-haex-bundle = { git = "https://github.com/haex-space/vault-sdk", rev = "7568e5e78d7e4aced2a43496c4efa86a8b83e64d" }
+# of haex-space/vault-sdk#128 (the backend block, spec 110); the three vault-sdk crates share one
+# revision. It also checks the `openers` block (spec 063) and the `backend` block (spec 110).
+haex-bundle = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
 # The autofill rule shared with haex-pass-browser (spec 065 research R7a, vault-sdk PR #96).
-haex-autofill = { git = "https://github.com/haex-space/vault-sdk", rev = "7568e5e78d7e4aced2a43496c4efa86a8b83e64d" }
+haex-autofill = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
 # The password generator (spec 034 FR-013/FR-014, spec 065 FR-036): its one implementation, shared
 # with haex-pass-browser (which moves to its WebAssembly build). Pinned to the merge commit of
-# haex-space/vault-sdk#98.
-haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7568e5e78d7e4aced2a43496c4efa86a8b83e64d" }
+# haex-space/vault-sdk#98; moved with the other two (spec 110).
+haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 
