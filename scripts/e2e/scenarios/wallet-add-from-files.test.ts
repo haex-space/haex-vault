@@ -43,12 +43,20 @@ const selectEntries = (instance: FlowInstance, names: string[]) =>
     [names],
   )
 
-const closeMenu = async (instance: FlowInstance) => {
+/**
+ * Closes the context menu and clears the selection with a click on the empty list of the window
+ * that holds the entry. Several Files windows can be open and each has a `files-entries` hook, so
+ * a driver click on the hook may land on a window that another one covers.
+ */
+const closeMenu = async (instance: FlowInstance, entry: string) => {
   await instance.exec(
     `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+     document.querySelector('[data-testid="files-entry-' + arguments[0] + '"]')
+       .closest('[data-testid="files-entries"]')
+       .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
      return true`,
+    [entry],
   )
-  await instance.click('files-entries')
 }
 
 const returnToFiles = async (instance: FlowInstance) => {
@@ -104,7 +112,7 @@ scenario(
       await contextMenu(instance, 'files-entry-notes.txt')
       await instance.waitForDisplayed('files-context-menu')
       assert.equal(await present(instance, 'files-menu-addToWallet'), false)
-      await closeMenu(instance)
+      await closeMenu(instance, 'notes.txt')
       await contextMenu(instance, 'files-entry-train.pkpass')
       await instance.waitForDisplayed('files-context-menu')
       await instance.click('files-menu-addToWallet')
@@ -185,7 +193,7 @@ scenario(
       await contextMenu(instance, 'files-entry-train.pkpass')
       await instance.waitForDisplayed('files-context-menu')
       assert.equal(await present(instance, 'files-menu-addToWallet'), false)
-      await closeMenu(instance)
+      await closeMenu(instance, 'train.pkpass')
       await selectEntries(instance, ['train.pkpass', 'scan.png'])
       await contextMenu(instance, 'files-entry-train.pkpass')
       await instance.waitForDisplayed('files-context-menu')
