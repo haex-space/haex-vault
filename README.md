@@ -64,6 +64,43 @@ its data.
 - **While disconnected:** each device remains usable with its local data and
   syncs changes after connectivity returns.
 
+### How two devices connect
+
+Two linked devices find each other through a Nostr relay, which only carries
+short, encrypted announcements and never vault data. Then they connect
+directly or through an iroh relay, which only forwards encrypted traffic.
+The three pictures follow one connection step by step.
+
+**Same network.** The devices find each other and connect directly.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/connect/flow-same-dark.svg">
+    <img src="docs/images/readme/connect/flow-same-light.svg" alt="Two devices on the same network find each other through a Nostr relay and connect directly. Four numbered steps." width="100%">
+  </picture>
+</p>
+
+**Different networks.** The connection starts through the iroh relay and moves onto a direct path once one opens.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/connect/flow-networks-dark.svg">
+    <img src="docs/images/readme/connect/flow-networks-light.svg" alt="Two devices on different networks find each other through a Nostr relay, start through an iroh relay and move onto a direct path. Five numbered steps." width="100%">
+  </picture>
+</p>
+
+**Direct path blocked.** When no direct path opens, for example behind a strict firewall, the connection stays on the relay.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/connect/flow-blocked-dark.svg">
+    <img src="docs/images/readme/connect/flow-blocked-light.svg" alt="Two devices find each other through a Nostr relay, but the direct path is blocked, so the connection stays on the iroh relay. Five numbered steps." width="100%">
+  </picture>
+</p>
+
+The same walkthrough, with controls to play and step through it, is on the
+[haex.space sync page](https://haex.space/docs/architecture/sync).
+
 On Android, sync runs while HaexVault is in the foreground. When you open the
 app again, it catches up on changes made elsewhere.
 
