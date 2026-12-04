@@ -170,6 +170,16 @@ pub static METHODS: &[Method] = &[
         module: fs::ops::MODULE,
     },
     Method {
+        name: "extension_filesystem_open_stream",
+        handler: fs::streams::open_stream,
+        module: fs::streams::MODULE,
+    },
+    Method {
+        name: "extension_filesystem_close_stream",
+        handler: fs::streams::close_stream,
+        module: fs::streams::MODULE,
+    },
+    Method {
         name: "extension_filesystem_write_file",
         handler: fs::ops::write_file,
         module: fs::ops::MODULE,
