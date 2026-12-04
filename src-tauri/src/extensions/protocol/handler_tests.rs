@@ -34,7 +34,7 @@ fn setup(vector: &str) -> Setup {
         .ids
         .extension_id;
     let host = ExtensionHost::default();
-    let started = start(&vault, extension, device, 2).unwrap();
+    let started = start(&vault, extension, device, 2, None).unwrap();
     host.remember_started(started);
     Setup {
         _dir: dir,
