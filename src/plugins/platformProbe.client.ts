@@ -39,7 +39,9 @@ export default defineNuxtPlugin(() => {
         report.steps.push(...(await runMediaProbe(probe.media)))
         // Spec 109 (T004): the same server, read from a frame sandboxed like an extension's.
         report.steps.push(
-          await runFrameProbe(probe.media.video, () => [...violations]),
+          await runFrameProbe(probe.port, probe.media.video, () => [
+            ...violations,
+          ]),
         )
       }
       return invoke('platform_probe_report', { report })

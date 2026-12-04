@@ -6,7 +6,8 @@ import { Script } from 'node:vm'
 import { runPlatformProbe } from '../src/lib/platformProbe.ts'
 import {
   FRAME_STEP,
-  frameProbeDocument,
+  FRAME_PATH,
+  frameProbeUrl,
   frameSilenceDetail,
   judgeFrameReport,
 } from '../src/lib/platformProbeFrame.ts'
@@ -103,7 +104,7 @@ test('logcat lines without an exit code can pass', () => {
 // Spec 109 (T003): a sandboxed frame, as an extension's is, must reach the media server.
 
 const FRAME_SCRIPT = new URL(
-  '../public/platform-probe-frame.js',
+  '../src-tauri/src/platform_probe_frame.js',
   import.meta.url,
 )
 
@@ -111,27 +112,17 @@ test('the frame step has its own name', () => {
   assert.equal(FRAME_STEP, 'extension-frame-stream')
 })
 
-test('the frame document loads its script from the app and names the video', () => {
-  const html = frameProbeDocument(
-    'http://tauri.localhost/platform-probe-frame.js',
-    'http://127.0.0.1:41873/abc',
+test('the frame page is on the probe server and carries the video and the nonce', () => {
+  const url = new URL(
+    frameProbeUrl(41873, 'http://127.0.0.1:5000/abc?x=1&y=2', 'n-1'),
   )
-  assert.match(
-    html,
-    /<script src="http:\/\/tauri\.localhost\/platform-probe-frame\.js"><\/script>/,
+  assert.equal(url.origin, 'http://127.0.0.1:41873')
+  assert.equal(url.pathname, FRAME_PATH)
+  assert.equal(
+    url.searchParams.get('video'),
+    'http://127.0.0.1:5000/abc?x=1&y=2',
   )
-  assert.match(html, /data-video="http:\/\/127\.0\.0\.1:41873\/abc"/)
-})
-
-test('the frame document escapes what it is given', () => {
-  const html = frameProbeDocument('x"><b>', 'a"&b')
-  assert.doesNotMatch(html, /<b>/)
-  assert.match(html, /data-video="a&quot;&amp;b"/)
-})
-
-test('the frame document carries the nonce the frame echoes', () => {
-  const html = frameProbeDocument('x.js', 'v', 'n"1')
-  assert.match(html, /data-nonce="n&quot;1"/)
+  assert.equal(url.searchParams.get('nonce'), 'n-1')
 })
 
 test('a silent frame says how far it got', () => {

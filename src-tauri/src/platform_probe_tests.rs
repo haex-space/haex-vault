@@ -30,6 +30,27 @@ fn directive_names_match_regardless_of_case() {
 }
 
 #[test]
+fn frame_src_gets_the_loopback() {
+    let csp = "default-src 'self'; frame-src haex-ext://localhost; img-src 'self'";
+    assert_eq!(
+        with_loopback_frame(csp),
+        "default-src 'self'; frame-src haex-ext://localhost http://127.0.0.1:*; img-src 'self'"
+    );
+}
+
+#[test]
+fn the_frame_route_serves_a_page_with_the_script_inline_and_no_policy() {
+    let answer = response_for("GET /__frame?video=x&nonce=y HTTP/1.1");
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(answer.contains("Content-Type: text/html"));
+    assert!(!answer.to_lowercase().contains("content-security-policy"));
+    let (head, body) = answer.split_once("\r\n\r\n").expect("a head and a body");
+    assert!(body.contains("<script>"));
+    assert!(body.contains("parent.postMessage"));
+    assert!(head.contains(&format!("Content-Length: {}", body.len())));
+}
+
+#[test]
 fn the_health_route_answers_ok_with_cors() {
     let answer = response_for("GET /__probe HTTP/1.1\r\n");
     assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"));

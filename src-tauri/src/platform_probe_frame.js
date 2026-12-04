@@ -1,10 +1,12 @@
-// The script of the platform probe's frame (spec 109, T004; `src/lib/platformProbeFrame.ts`). It runs
-// in an iframe sandboxed like an extension's, so its origin is opaque. It is inert unless the probe
-// builds that frame: it reads the video to test from the attribute `data-video` of its document and
-// posts one report to the page, which no policy of the frame can block.
+// The script of the platform probe's frame (spec 109, T004; `src/lib/platformProbeFrame.ts`). The
+// probe's server serves it inline in the page `/__frame` (`platform_probe.rs`), and the window loads
+// that page into an iframe sandboxed like an extension's: its own document, no policy of the window,
+// and an opaque origin. It reads the video to test and a nonce from the query of its address and
+// posts its reports to the page, which no policy of the frame can block.
 ;(async () => {
-  const url = document.documentElement.dataset.video
-  const nonce = document.documentElement.dataset.nonce
+  const query = new URLSearchParams(location.search)
+  const url = query.get('video')
+  const nonce = query.get('nonce')
   const steps = []
   // The first sign of life: tells the page the script ran, whatever happens to its parts.
   parent.postMessage({ haexProbeFrame: 'started', nonce }, '*')

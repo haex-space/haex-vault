@@ -18,8 +18,10 @@
 //!
 //! Spec 109 (T004, research R5): the window adds one step, `extension-frame-stream`, which reads the
 //! same server from an iframe sandboxed like an extension's (opaque origin): a `fetch` with `Range`,
-//! then a video that plays and seeks. It runs only in the window, so Rust needs no name for it;
-//! [`exit_code`] fails the probe for any step that failed.
+//! then a video that plays and seeks. The frame's page comes from the probe's server
+//! ([`FRAME_PATH`], script in `platform_probe_frame.js`), so it has no policy of the window's, as
+//! an extension's page has none; [`allow_loopback`] lets the window frame it. The step runs only in
+//! the window, so Rust needs no name for it; [`exit_code`] fails the probe for any step that failed.
 //!
 //! Spec 048 (T013, SC-010): the probe adds one step of its own, [`ENCRYPTED_VECTORS_STEP`], which
 //! runs the test vectors of encrypted folders on the platform, so Windows, macOS and Android check
@@ -53,6 +55,12 @@ pub const RESULT_MARKER: &str = "HAEX_PROBE_RESULT";
 
 /// The route the window fetches.
 pub const HEALTH_PATH: &str = "/__probe";
+
+/// The route of the page the extension frame of spec 109 loads: [`FRAME_SCRIPT`] inline, no policy.
+pub const FRAME_PATH: &str = "/__frame";
+
+/// The script of that page.
+const FRAME_SCRIPT: &str = include_str!("platform_probe_frame.js");
 
 /// The body of a healthy answer.
 pub const HEALTH_BODY: &str = "ok";
@@ -198,9 +206,9 @@ pub fn init_script(port: u16, media: &serde_json::Value) -> String {
     format!("window.__HAEX_PROBE__ = Object.freeze({{ port: {port}, media: {media} }});")
 }
 
-/// `csp` with [`LOOPBACK_SOURCE`] in its `connect-src` directive. A policy without one gets it with
+/// `csp` with [`LOOPBACK_SOURCE`] in its `directive`. A policy without that directive gets it with
 /// the sources of `default-src`, so nothing else loses what it had.
-pub fn with_loopback_connect(csp: &str) -> String {
+fn with_loopback_in(csp: &str, directive_name: &str) -> String {
     let mut directives: Vec<String> = csp
         .split(';')
         .map(str::trim)
@@ -215,7 +223,7 @@ pub fn with_loopback_connect(csp: &str) -> String {
                 .is_some_and(|name| name.eq_ignore_ascii_case(wanted))
         })
     };
-    if let Some(index) = named(&directives, "connect-src") {
+    if let Some(index) = named(&directives, directive_name) {
         directives[index] = format!("{} {LOOPBACK_SOURCE}", directives[index]);
     } else {
         let fallback = named(&directives, "default-src")
@@ -227,12 +235,24 @@ pub fn with_loopback_connect(csp: &str) -> String {
                     .collect::<String>()
             })
             .unwrap_or_default();
-        directives.push(format!("connect-src {fallback}{LOOPBACK_SOURCE}"));
+        directives.push(format!("{directive_name} {fallback}{LOOPBACK_SOURCE}"));
     }
     directives.join("; ")
 }
 
-/// The hook on haex-vault's web resources while probing: the document may fetch from the loopback.
+/// `csp` with [`LOOPBACK_SOURCE`] in its `connect-src` directive.
+pub fn with_loopback_connect(csp: &str) -> String {
+    with_loopback_in(csp, "connect-src")
+}
+
+/// `csp` with [`LOOPBACK_SOURCE`] in its `frame-src` directive, so the window may frame
+/// [`FRAME_PATH`].
+pub fn with_loopback_frame(csp: &str) -> String {
+    with_loopback_in(csp, "frame-src")
+}
+
+/// The hook on haex-vault's web resources while probing: the document may fetch from the loopback
+/// and frame the probe's page.
 pub fn allow_loopback(response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
     // The diagnosis variants also load an image from the loopback (`img-src`).
     let headers = response.headers_mut();
@@ -242,8 +262,11 @@ pub fn allow_loopback(response: &mut tauri::http::Response<std::borrow::Cow<'sta
     let Ok(text) = policy.to_str() else {
         return;
     };
-    let patched =
-        with_loopback_connect(text).replacen("img-src ", &format!("img-src {LOOPBACK_SOURCE} "), 1);
+    let patched = with_loopback_frame(&with_loopback_connect(text)).replacen(
+        "img-src ",
+        &format!("img-src {LOOPBACK_SOURCE} "),
+        1,
+    );
     if let Ok(value) = tauri::http::HeaderValue::from_str(&patched) {
         *policy = value;
     }
@@ -405,7 +428,7 @@ fn note<R: Runtime>(app: &AppHandle<R>, name: &str, content: &str) {
     }
 }
 
-/// Answers one request: the health route, its preflight, or 404.
+/// Answers one request: the health route, its preflight, the frame's page, or 404.
 fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -437,6 +460,15 @@ pub fn response_for(request_line: &str) -> String {
     match (method, path) {
         ("OPTIONS", HEALTH_PATH) => {
             format!("HTTP/1.1 204 No Content\r\n{cors}Content-Length: 0\r\nConnection: close\r\n\r\n")
+        }
+        ("GET", FRAME_PATH) => {
+            let page = format!(
+                "<!doctype html><html><head><meta charset=\"utf-8\"><title>probe frame</title></head><body><script>{FRAME_SCRIPT}</script></body></html>"
+            );
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}",
+                page.len()
+            )
         }
         ("GET", HEALTH_PATH) => format!(
             "HTTP/1.1 200 OK\r\n{cors}Content-Type: text/plain\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{HEALTH_BODY}",

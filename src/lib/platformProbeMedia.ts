@@ -6,9 +6,8 @@
  */
 import type { ProbeStep } from '~/lib/platformProbe'
 import {
-  FRAME_SCRIPT_PATH,
   FRAME_STEP,
-  frameProbeDocument,
+  frameProbeUrl,
   frameSilenceDetail,
   judgeFrameReport,
   type FrameStages,
@@ -153,6 +152,7 @@ const FRAME_TIMEOUT_MS = 16_000
  * web view's DOM, so it is not part of the Node checks.
  */
 export function runFrameProbe(
+  port: number,
   videoUrl: string,
   violations: () => string[] = () => [],
 ): Promise<ProbeStep> {
@@ -202,11 +202,7 @@ export function runFrameProbe(
       })
     }, FRAME_TIMEOUT_MS)
     window.addEventListener('message', onMessage)
-    frame.srcdoc = frameProbeDocument(
-      `${window.location.origin}${FRAME_SCRIPT_PATH}`,
-      videoUrl,
-      nonce,
-    )
+    frame.src = frameProbeUrl(port, videoUrl, nonce)
     document.body.append(frame)
   })
 }
