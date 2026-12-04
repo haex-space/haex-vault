@@ -1,0 +1,326 @@
+# Feature Specification: An extension can ship a backend (WebAssembly, phase 1)
+
+**Feature Branch**: `docs/wasm-backend-design`
+
+**Created**: 2026-12-04
+
+**Status**: Draft
+
+**Input**: User description (operator, 2026-12-04): phase 1 of the extension backend. A haextension may ship a
+backend as a WebAssembly component that haex-vault runs. In scope: the runtime (one engine per process, a fresh
+instance per invocation, no state kept between invocations, bounds on wall-clock time, CPU and memory); a `backend`
+block in the bundle manifest (path to the component, the version of the interface it was built for, the resources it
+would like); one entry point the host calls (`handle`); one generic host function the component calls
+(`host.call(method, params)`), which goes through the same deny-by-default dispatch, permission checks and two-layer
+SQL check as the frontend bridge; and calling the backend from the extension's frame (`backend.call`). The backend has
+no rights beyond its extension's confirmed manifest grants. Out of scope (later phases): per-device resource
+configuration and the device pool, the resource part of the permission dialog, background triggers (timer, event),
+agent tools without a window, device interfaces (USB, serial, smart card), native helpers. Phase 1 uses fixed
+host-side default limits. The design is
+[`docs/plans/2026-12-04-wasm-backend-design.md`](../../docs/plans/2026-12-04-wasm-backend-design.md); it builds on
+[ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
+[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md).
+
+## Background
+
+A haextension is a signed web bundle that runs in a sandboxed frame. All of its logic is frontend code, so it is
+limited to what a browser frame can do, and it runs only while its window is open. Three things an extension author
+cannot do today follow from that: heavy computation without freezing the interface, logic that runs outside the
+extension's own window, and anything a browser sandbox does not offer. Protocols are not among them; haex-vault
+already offers those as host functions.
+
+This spec adds the first part: an extension can ship a second artifact, a backend, that haex-vault runs on the
+device when the extension's own frame asks. The backend is sandboxed by construction: it can do only what the host
+offers it, and the host offers it nothing the extension could not already ask for. It is not a way to run native
+code. This phase gives extension authors computation outside the interface thread and a place for logic that does
+not depend on the frame's code. It does not yet run without a window, does not yet let the user tune its limits, and
+does not yet offer devices; those are later phases of the same design.
+
+Three decisions from the design shape the scope:
+
+- **The backend has no rights of its own.** Every request it makes is checked against the confirmed manifest grants
+  of its extension, exactly as a request from the frame is. There is no second permission model and no second list of
+  methods.
+- **Nothing is kept between invocations.** Every call starts from a clean state. Anything an extension needs to keep
+  goes into its own database tables or key-value store, which the host already provides. This keeps the behaviour
+  the same on a phone, where the system can end the app at any moment.
+- **Limits are fixed in this phase.** The manifest may state what the extension would like, and haex-vault checks and
+  records it, but the limits that apply are the host's own defaults. Raising them needs the user's confirmation,
+  which is a later phase.
+
+## Clarifications
+
+### Session 2026-12-04
+
+- Q: When a backend request needs a permission the manifest did not declare, does it prompt or is it refused? → A:
+  It prompts the user with the same dialog as always, in the name of the extension. The backend is the extension's
+  extended arm, so the user does not need to know whether the frame or the backend asks; the dialog must show which
+  extension asks for which permission.
+- Q: May a backend call its own backend through the host function? → A: No. A backend must not call itself
+  recursively; `backend.call` is not available to a backend.
+- Q: What happens to calls over the limit of concurrent invocations? → A: They wait in a short bounded queue (device-wide
+  and per extension). The time in the queue counts against the caller's wall-clock bound. A call that is not served in
+  time, or finds the queue full, fails with the error class `busy`.
+- Q: What happens to running and waiting calls when the extension is updated or removed? → A: They are cancelled and
+  fail with a typed error (class `cancelled`). Only then does the new version apply, or the extension is gone.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - The frame calls its backend and gets an answer (Priority: P1)
+
+An extension author builds an extension whose frame sends a request to the extension's backend (for example, a large
+text to parse) and shows the result. The backend is a WebAssembly component in the bundle, declared in the
+manifest. The frame calls it by name with a JSON payload and receives a JSON result or a typed error.
+
+**Why this priority**: This is the feature. Without a working call from the frame to a shipped backend there is
+nothing else to build on, and it is the smallest slice that gives an author something real: computation off the
+interface thread, in a language other than JavaScript.
+
+**Independent Test**: Install a test extension whose backend echoes and transforms its payload. Call it from the
+frame. The result arrives, and the frame stays responsive while a long computation runs.
+
+**Acceptance Scenarios**:
+
+1. **Given** an installed extension whose manifest declares a valid backend, **When** its frame calls the backend with
+   a JSON payload, **Then** the backend runs once and the frame receives the JSON result.
+2. **Given** the same extension, **When** its frame calls the backend twice in a row, **Then** the second call sees
+   nothing the first call kept in memory.
+3. **Given** the same extension, **When** the backend fails (an error it returns, or a crash inside it), **Then** the
+   frame receives a typed error naming the class of failure, and haex-vault and the extension's frame keep running.
+4. **Given** an extension without a `backend` block, **When** its frame calls the backend, **Then** the call fails
+   with a typed error saying the extension has no backend.
+
+---
+
+### User Story 2 - The backend can do only what its extension may do (Priority: P1)
+
+A vault owner installs an extension and confirms its permissions once. The extension's backend then reads and writes
+the extension's own data and, where the owner granted it, other data, using the same host functions the frame uses.
+Whatever the extension was not granted, the backend cannot do either, however the backend is written.
+
+**Why this priority**: The backend runs code the vault owner did not write and that cannot be inspected by looking at
+the page. The feature is only acceptable if it adds no rights. This is a security property and belongs in the first
+slice, not a later one.
+
+**Independent Test**: Run a test backend that tries every host method it can name, a table it holds no grant for, and
+a core table. Each is refused exactly as the same request from the frame would be.
+
+**Acceptance Scenarios**:
+
+1. **Given** a backend that calls a host method the frontend bridge does not offer, **When** it runs, **Then** the
+   call is refused and nothing is executed.
+2. **Given** a backend that reads a table of another extension it holds no grant for, **When** it runs, **Then** the
+   user is asked as for the same read from the frame and the answer decides. A read of any table of haex-vault itself
+   is refused whatever the answer, because no grant can reach core tables.
+3. **Given** a backend that calls a host method needing a permission the manifest never declared, **When** the
+   invocation was started by a call from the extension's frame, **Then** the user is asked with the same dialog as
+   for the same request from the frame, in the name of the extension, and the request passes or is refused by the
+   answer.
+4. **Given** a backend whose extension holds a confirmed grant, **When** the backend uses that grant, **Then** the
+   call passes and has the same effect as the same call from the frame.
+5. **Given** a host method that opens a window of its own (a dialog, a picker), **When** a backend calls it, **Then** it is
+   refused, because a backend has no window.
+6. **Given** a backend that passes another extension's identity in its payload, **When** it runs, **Then** the host
+   still treats every request as coming from the extension the backend belongs to.
+7. **Given** a backend that calls `backend.call` through the host function, **When** it runs, **Then** the call is
+   refused as a method that does not exist for backends, and no second invocation starts.
+
+---
+
+### User Story 3 - A broken or hostile backend cannot hurt the vault (Priority: P1)
+
+An extension's backend loops forever, grows its memory without end, or calls the host in a tight loop. The vault
+stays responsive, the call ends with an error, and other extensions and the vault itself are unaffected.
+
+**Why this priority**: A backend is third-party code running inside the vault's process. Containing it is part of
+what makes it acceptable to run at all.
+
+**Independent Test**: Run test backends that loop forever, allocate until refused, and spend CPU without waiting.
+Each call ends within the limits, and the vault's interface stays responsive throughout.
+
+**Acceptance Scenarios**:
+
+1. **Given** a backend that never returns, **When** it runs, **Then** the call ends with a timeout error shortly after
+   the wall-clock limit.
+2. **Given** a backend that computes without calling the host, **When** it exceeds the CPU bound, **Then** the call
+   ends with a distinct error.
+3. **Given** a backend that grows its memory, **When** it passes the memory limit, **Then** the call ends with a
+   distinct error, and the memory is released.
+4. **Given** several backends running at once, **When** one of them misbehaves, **Then** the others finish normally.
+
+---
+
+### User Story 4 - An extension author declares and ships the backend (Priority: P2)
+
+An extension author adds a `backend` block to the manifest and the component to the bundle. At install, haex-vault
+checks the declaration, the interface version and the component itself, and refuses what does not fit, with a
+message that says why. The bundle's signature covers the component, so it cannot be swapped.
+
+**Why this priority**: Stories 1 to 3 need a test extension, which needs this. It is P2 because the shape of the
+manifest block can be fixed while the runtime is being built, but it must be finished before the first real
+extension ships a backend.
+
+**Independent Test**: Install bundles with a valid block, a missing file, a component built for an unknown interface
+version, a malformed resource request and a component that is not valid. Only the first installs; each of the others
+is refused with a specific reason.
+
+**Acceptance Scenarios**:
+
+1. **Given** a bundle whose manifest names a component and an interface version haex-vault supports, **When** it is
+   installed, **Then** the extension installs and has a backend.
+2. **Given** a manifest whose `backend` block names a file that is not in the bundle, **When** it is installed,
+   **Then** installation is refused and the reason names the missing file.
+3. **Given** a component built for an interface version haex-vault does not support, **When** it is installed,
+   **Then** installation is refused and the reason names the version.
+4. **Given** a bundle whose component was changed after signing, **When** it is installed or started, **Then** the
+   signature check fails as it does for any other file of the bundle.
+5. **Given** a manifest that requests resources, **When** it is installed, **Then** the request is validated and
+   recorded, and the limits that apply are still the host's defaults.
+
+---
+
+### Edge Cases
+
+- A backend returns a result larger than the host allows. The call fails with a typed error and the result is not
+  delivered.
+- A backend returns something that is not valid JSON, or the payload from the frame is not. Both are typed errors
+  and never reach the other side.
+- A call arrives while the extension is being updated or removed. Running and waiting calls are cancelled with
+  `cancelled`; the new call waits for the change or fails with a typed error. None runs half of each version.
+- Many calls arrive at once from one extension. Phase 1 bounds how many run at the same time; the rest wait in the
+  bounded queue, and a call the queue cannot take or serve in time fails with `busy`. None is lost silently.
+- A frame calls the backend of another extension. It can only call its own: the target is the caller's extension, not
+  something the payload names.
+- The component is valid on one platform and not on another. Because the same file is used everywhere, this should
+  not happen; if the host cannot load it, install or first call fails with the reason.
+- A database statement a backend sends is refused. The backend sees an error result for that one call and may go on;
+  what the database rules guarantee for a refused statement is unchanged.
+- The host's default limits are lower than what an extension's request asks for. The request is recorded and the
+  defaults apply.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+- **FR-001**: An extension bundle MUST be able to include one backend, a WebAssembly component, declared by a
+  `backend` block in the manifest.
+- **FR-002**: The `backend` block MUST name the component's path in the bundle, the version of the host interface it
+  was built for, and MAY state the resources it would like. Unknown fields in the block MUST be refused, as
+  elsewhere in the manifest.
+- **FR-003**: At install, haex-vault MUST refuse an extension whose backend declaration is malformed, whose component
+  file is missing or not a valid component, or whose interface version it does not support, and the refusal MUST say
+  which of these it is.
+- **FR-004**: The bundle signature MUST cover the component the same way it covers every other file. The component
+  MUST be verified before install and before every start, and a changed component MUST be refused.
+- **FR-005**: The frame of an extension MUST be able to call its own backend by name with a JSON payload, and receive
+  a JSON result or a typed error. The target MUST be the calling extension, never something the payload selects.
+- **FR-006**: Every invocation MUST start from a fresh instance of the component. Nothing in the component's memory
+  MUST survive from one invocation to the next.
+- **FR-007**: The backend MUST expose one entry point the host calls with an invocation (in this phase always a call
+  from the frame) and which returns a result or an error.
+- **FR-008**: The backend MUST be able to call the host through one generic function that takes a method name and a
+  JSON parameter string and returns a JSON result or an error.
+- **FR-009**: That function MUST go through the same deny-by-default dispatch as the frontend bridge. A method not in
+  the dispatch table MUST be refused, and no method MUST exist for backends that does not exist for frames.
+- **FR-010**: Methods that open a window or interface of their own (dialogs, pickers, anything a method shows) MUST
+  NOT be available to a backend. The permission prompt of FR-012 is the host's own and is not such a method.
+- **FR-011**: Every request from a backend MUST be checked against the confirmed manifest grants of its extension,
+  with the same checks as a request from its frame, including the two-layer check on database statements. A backend
+  MUST NOT have any right its extension does not have.
+- **FR-012**: A request from a backend that needs a permission the manifest did not declare MUST ask the user, as the
+  same request from the frame does, including the choice to remember the answer. The prompt MUST be the same dialog, MUST
+  name the extension that asks and the permission it asks for, and MUST NOT differ by whether the frame or the
+  backend asked. An explicit denial MUST refuse the request and be recorded
+  in the extension's log.
+- **FR-013**: The identity of the caller in every host request MUST be taken from the invocation the host started,
+  never from anything the backend sends.
+- **FR-014**: Every invocation MUST be bounded in wall-clock time, CPU use and memory. When a bound is exceeded the
+  invocation MUST end, and the caller MUST receive an error that names which bound it was.
+- **FR-015**: In this phase the bounds MUST be fixed host-side defaults. A resource request in the manifest MUST be
+  validated and recorded, and MUST NOT raise any bound.
+- **FR-016**: A failure inside a backend (a returned error, a crash, an exceeded bound) MUST NOT stop haex-vault, the
+  extension's frame, or any other extension, and MUST release what the invocation held.
+- **FR-017**: A call from a frame MUST end in exactly one of: a result, or a typed error with one of these classes:
+  no backend, timeout, out of CPU, out of memory, permission denied, backend failure, invalid payload or result,
+  result too large, busy, cancelled.
+- **FR-018**: The number of invocations that run at the same time MUST be bounded, device-wide and per extension.
+  An invocation over the bound MUST wait in a short bounded queue, and the time it waits MUST count against the same
+  wall-clock bound as its run. An invocation that is not served in time, or that finds the queue full, MUST fail with
+  the error class `busy`. No invocation MUST be dropped silently.
+- **FR-019**: A result or payload larger than a fixed limit MUST be refused with a typed error.
+- **FR-020**: When an extension is updated or removed, every running and waiting invocation of its backend MUST be
+  cancelled and fail with the error class `cancelled`. The new version MUST apply, or the backend MUST become
+  unavailable, only after that. A call that arrives meanwhile MUST wait for the change or fail with a typed error,
+  and MUST NOT run a mixture of old and new.
+- **FR-021**: The host MUST record each refusal and each failed invocation in the extension's log, with the class of
+  the error.
+- **FR-022**: The vault owner MUST NOT need to do anything for an extension whose manifest has no `backend` block;
+  such an extension MUST behave exactly as today.
+- **FR-023**: The time an invocation waits for the user's answer to a prompt MUST NOT count against its wall-clock,
+  CPU or memory bounds. If the extension's frame is closed while a prompt is open, the prompt MUST be withdrawn and
+  the invocation MUST end with a typed error.
+- **FR-024**: A backend MUST NOT be able to start an invocation of any backend, its own included. The call from the
+  frame (`backend.call`) MUST NOT be available through the host function.
+
+### Key Entities
+
+- **Backend**: the WebAssembly component an extension ships, with the interface version it was built for. One per
+  extension.
+- **Invocation**: one run of the backend for one request. It has a caller extension, a payload and a result, lives
+  for the time of the call, and keeps nothing afterwards.
+- **Limits**: the wall-clock, CPU and memory bounds, and the bounds on concurrent invocations, on the waiting queue
+  and on payload and result size, that apply to an invocation. Fixed in this phase.
+- **Resource request**: what the manifest says the extension would like. Validated and recorded; it changes no limit
+  in this phase.
+- **Invocation error**: the typed error a caller receives, with one class from FR-017.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: An extension author can ship a backend and call it from the extension's frame, and the first working
+  call needs no change to haex-vault itself.
+- **SC-002**: A backend that never returns ends with a timeout error within one second of the wall-clock limit, and
+  the vault's interface stays responsive for the whole time.
+- **SC-003**: A test backend gets nothing its extension could not get from its frame. In a corpus of bypass attempts
+  (methods not offered, core tables, window-only methods, forged identity), none succeeds. For requests the user can
+  grant (a foreign table, an undeclared permission) none succeeds without the user's answer. The same corpus gives
+  the same outcome when the frame sends the requests.
+- **SC-004**: After an invocation that failed, timed out or ran out of memory, the next invocation of the same
+  extension and of every other extension runs normally.
+- **SC-005**: Two consecutive calls to the same backend show no data kept in memory between them, in every test.
+- **SC-006**: An extension without a `backend` block installs, starts and runs with no observable difference from
+  before this feature.
+- **SC-007**: A bundle with a changed component is refused 100 % of the time, at install and at start.
+- **SC-008**: The same bundle runs on every platform the vault supports for extensions, without a per-platform
+  build of the backend. Phase 1 is accepted on desktop; running it on Android is a task of this phase and is checked
+  before the phase is closed.
+- **SC-009**: Under a burst of calls above the limits, every call ends with a result or a typed error, none is lost,
+  and calls of one extension never delay the calls of another beyond the device-wide bound.
+
+## Assumptions
+
+- Phase 1 is accepted on the desktop vault first; the Android vault follows within this phase once the size cost on
+  that platform has been measured. iOS is not a target.
+- The backend language is the author's choice as long as the result is a component for the supported interface;
+  the first-class source language and the author tooling belong to the vault-sdk.
+- The fixed defaults are starting values and are tuned during the phase: about 10 seconds of wall-clock time per
+  invocation, about 64 MiB of memory, a CPU bound that corresponds to the same order of work, and a small number of
+  concurrent invocations (a few per extension, a few more device-wide), with a waiting queue of about 32 calls
+  device-wide and 4 per extension. The exact numbers are decided in planning
+  and recorded in the plan.
+- Payloads and results are limited to a size on the order of a few MiB, so that a call stays a message and not a
+  transfer; large data goes through the host's file or storage functions.
+- The user is asked about a backend in two ways in this phase: at install, with the permissions the manifest
+  declares, and during a call from the frame, when the backend needs one it did not declare. The resource part of the
+  permission dialog and the per-device settings arrive with a later phase. Invocations without a frame call
+  (background triggers, agent tools without a window) are a later phase and will ask nothing, because nobody is there
+  to answer; only what the manifest declares or the user remembered will pass for them.
+- The existing dispatch table is reused as it is. Which of its methods make sense for a backend is decided in
+  planning, by removing the ones that need a window; no new method is added for backends other than `backend.call`
+  from the frame.
+- The interface version starts at the first one; its name, its versioning rule and how the vault-sdk exposes it are
+  decided in planning.
+- Background triggers, agent tools without a window, the device pool, per-device configuration, device interfaces
+  and native helpers are not part of this feature. A design that this phase makes harder to add them is a defect of
+  this phase.
