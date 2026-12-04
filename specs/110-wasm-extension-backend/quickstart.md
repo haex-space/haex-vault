@@ -8,9 +8,12 @@ produce, and each step names the check that proves it.
 The test components are WebAssembly text in `src-tauri/src/extensions/backend/fixtures/*.wat`; the tests compile them
 with wasmtime's `wat` feature.
 
+Run every command through the devShell and the host bridge (`nix develop --command scripts/with-nix-host-bridge.sh ...`); a
+bare `cargo` is not found or is another version than CI uses.
+
 ```sh
-cargo test -p haex --lib extensions::backend
-cargo test -p haex --lib extensions::bridge::backend_methods
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::backend
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::bridge::backend_methods
 ```
 
 Expected: the fixtures `echo`, `loop`, `grow`, `host_call`, `recursion`, `prompt_then_write` and `bad_json` each pass
@@ -20,8 +23,8 @@ their case (a result, `timeout`/`out_of_cpu`, `out_of_memory`, a host call resul
 ## 2. Check the refusals at install
 
 ```sh
-cargo test -p haex --lib extensions::backend::install_check
-cargo test -p haex --lib extensions::registry::install
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::backend::install_check
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::registry::install
 ```
 
 Expected: a valid block installs; a missing file, an unlisted world, an invalid component and a component that does not

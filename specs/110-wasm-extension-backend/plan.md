@@ -27,7 +27,8 @@ that started the call. Everything else in this plan follows from that:
    SDK waits for the answer and repeats the call (`permissionRetry.ts`, up to 8 times). A backend invocation that hit
    a `1004` ends with that `1004`, so the SDK repeats `backend.call` as a new, stateless invocation. No thread waits
    for a person, and the time the user takes counts nowhere (FR-023, see research R7).
-5. **Limits are constants** in one file; a bounded scheduler (running and waiting counts, device-wide and per extension)
+5. **Bounds are two small structs** (`RunBounds`, `QueueBounds`) with `DEFAULT` constants in one file; the value a user sets per
+   extension is phase 2 and extends `ExtensionLimits` (`registry/limits.rs`) rather than adding tables (research R5); a bounded scheduler (running and waiting counts, device-wide and per extension)
    gives `busy`; a per-extension gate cancels running and waiting calls on update, disable and removal (`cancelled`).
 6. **Install** compiles the component and checks it against the world (`instantiate_pre`), so a broken or unfit
    component is refused with a named reason. No component is compiled for an extension that has no `backend` block.
@@ -50,7 +51,8 @@ the process; there is no on-disk cache (research R4).
 **Testing**: `cargo test` with `*_tests.rs` next to each module (repository convention). Components for the tests are
 WAT text in `backend/fixtures/`, compiled by the test, so no wasm toolchain is needed to run them. A bypass corpus test
 runs the same cases through the frame path and the backend path (SC-003). One rig scene on desktop; Android after the
-spike (SC-008). SDK: vitest and the crate's own tests.
+spike (SC-008). SDK: vitest and the crate's own tests. Every cargo and pnpm command runs through the Nix devShell
+(`nix develop --command`, cargo via `scripts/with-nix-host-bridge.sh`), as the repository's spaex fragment asks.
 
 **Target Platform**: desktop (Linux, macOS, Windows) first; Android within the phase (SC-008); iOS not a target.
 
@@ -81,6 +83,7 @@ _GATE: passed before research; re-checked after design._
 | VII. Relay unavailability never blocks local    | Pass    | A backend call touches no relay.                                                                                                                                                            |
 | VIII. No concealment instructions               | Pass    | Refusals are logged and shown, never hidden.                                                                                                                                                |
 | Workflow: ADR for decisions touching principles | Note    | The decision "extension backends are WebAssembly and never native" shapes the extension security model. It gets ADR-0030 (T002), as ADR-0004 and ADR-0008 did for their parts.              |
+| Phasing discipline (spaex `phasing-discipline`) | Pass | The project's planning docs define no phase sequence that places this work later. The extension host, bridge, bundle format and permission model it builds on are in daily use. The one prerequisite that is not is wasmtime on Android, which T003 gates. |
 | Workflow: PR from a topic branch, no squash     | Pass    | One PR per repository; commits follow Conventional Commits.                                                                                                                                 |
 
 Post-design re-check: unchanged. The one new trust assumption is wasmtime itself (research R1); it is named in the ADR.
@@ -158,4 +161,4 @@ No constitution violation. Two choices add weight on purpose and are recorded so
 | Choice                                     | Why needed                                                                                                | Simpler alternative rejected because                                                                                                                 |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A second, opt-in method list for backends  | `allowlist.rs` has about 100 methods; many open UI or act on the frame (dialogs, header, pickers, shell). | A `backend: bool` on every `Method` entry is a 500-line mechanical diff and makes "allowed" the easy edit; a separate list keeps deny-by-default.    |
-| A per-extension gate with cancel and drain | FR-020: no run may mix versions, and removal must stop its code.                                          | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build. |
+| A per-extension gate with cancel and drain (`JobRegistry::cancel_owned_by` evaluated, research R8) | FR-020: no run may mix versions, and removal must stop its code.                                          | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build. |

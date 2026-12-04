@@ -107,8 +107,27 @@ assumes instantiation, not compilation.
 
 ## R5. Limits as constants, and the scheduler
 
-**Decision.** One file, `backend/limits.rs`, with these starting values. They are chosen by reasoning, not measured,
-and T055 tunes them with the fixtures (the loop fixture sets the fuel against the wall clock).
+**Existing code evaluated** (graph query on 2026-12-04, graph rebuilt at `630ada726`; spaex fragment
+`graphify-first-authoring`). The operator chose option A on 2026-12-04: constants now, shaped like the existing pattern.
+
+- `registry/limits.rs`, `ExtensionLimits` (`max_rows`, `max_concurrent`, `max_sql_bytes`, `timeout_ms`,
+  `max_response_bytes`): the table `extension_limits`, which the user changes per extension in the settings and the bridge
+  reads (`sql::exec::limits_of`). **Phase 2 extends this** with the backend's values (wall clock first) and adds the
+  device scoping of ADR-0001 there, instead of new tables. Phase 1 does not touch it.
+- `model_jobs/limits.rs`: constants as upper bounds ("an extension may stay below them, never above"), with the user's
+  per-extension duration in `ExtensionLimits.model_job_timeout_ms`. **`backend/limits.rs` follows this pattern.**
+- `browser_bridge/runtime.rs` `Limits` and `sql::exec::Limits`: other structs of that name for other bounds. The backend's
+  structs are `RunBounds` and `QueueBounds`, so there is no third `Limits`; the pair of existing types is the stored `ExtensionLimits` (settings form, `u32`, `MIN`/`MAX`) and the read form `sql::exec::Limits` (`u64`, `limits_of`), and the model jobs added their field to both. Phase 2 does the same for the backend.
+- `extensions/host.rs` (running SQL calls per extension, `max_concurrent`): counts SQL calls; the backend scheduler
+  counts invocations and queues them, a different contract. Not reused.
+- `model_jobs/local_slot.rs`: lends the chat's one local model and waits for a running turn. A one-at-a-time slot, not a
+  bounded queue per extension. Not reused.
+
+**Decision.** One file, `backend/limits.rs`, with two small structs that bundle the values that belong together, each
+with a `DEFAULT` associated constant: `RunBounds` (wall clock, memory, fuel, fuel per host call, payload, result,
+component size: what one call may use) and `QueueBounds` (running and waiting counts, device-wide and per extension).
+These are the starting values. They are chosen by reasoning, not measured, and T055 tunes them with the fixtures (the
+loop fixture sets the fuel against the wall clock).
 
 | Limit                                        | Value                                                                      |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
@@ -202,6 +221,11 @@ has `ask_with_context` and a resolve event, no wait), a thread held for as long 
 the clock. More code, a longer-held thread, and no better result for the frame.
 
 ## R8. Update, disable and removal: the gate
+
+**Existing code evaluated.** `model_jobs/state.rs`, `JobRegistry`: in-memory records of running model jobs with
+`cancel_all` and `cancel_owned_by(owner)`. It is keyed by job and owner and holds what a model job needs to cancel and to
+enforce its limits. It cancels but does not drain, and it has no read/write gate that holds a change back until the last
+call ended, which FR-020 needs. Evaluated, not reused; the gate follows its rule of in-memory state with no persistence.
 
 **Decision.** `backend/gate.rs`: per extension an `RwLock<()>` plus an `AtomicBool` cancel flag. An invocation (running
 or waiting in the scheduler) holds the **read** side from the moment it is accepted. Update, disable and removal call

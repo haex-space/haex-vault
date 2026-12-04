@@ -130,10 +130,12 @@ Short and bounded. The numbers are starting values, configurable like the other 
 
 ### Storage
 
-Two tables follow ADR-0001: CRDT-tracked, composite primary key with `vault_device_uuid`, FK to
-`known_devices`. One holds device ceilings and the pool, the other the per-extension limits. Both are
-synced, so the user can set the phone's values from the desktop. They are core tables: extension SQL
-never reaches them (ADR-0008), so a guest cannot raise its own limits.
+Rows follow ADR-0001: CRDT-tracked, composite primary key with `vault_device_uuid`, FK to
+`known_devices`. The per-extension limits extend the existing `extension_limits` (`registry/limits.rs`), which
+already holds the limits a user sets per extension in the settings; the device scoping is added there. A new
+table holds the device ceilings and the pool. All of it is synced, so the user can set the phone's values from the
+desktop. They are core tables: extension SQL never reaches them (ADR-0008), so a guest cannot raise its own limits.
+(Found by consulting the code graph and decided with the operator on 2026-12-04; spec 110 research R5.)
 
 ## Errors
 

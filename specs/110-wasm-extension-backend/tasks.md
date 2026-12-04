@@ -14,12 +14,18 @@ Written first and seen to fail. Rust tests live in `*_tests.rs` files next to th
 by the helper of T009, so no wasm toolchain is needed.
 
 **Format**: `- [ ] T### [P?] [US?] description with file path`. `[P]` = a different file and no dependency on an open
-task. Format every touched Markdown, JSON and TypeScript file with prettier from the worktree's own directory before
-committing; commits are Conventional Commits, English, short, no tool attribution lines. A pull request merges with
-rebase-merge or a merge commit, never squash. Cargo builds run in the memory-limited scope used by the sibling specs
-(`quickstart.md` of spec 108): `CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q
--p MemoryMax=10G -p MemorySwapMax=0 cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1 <filter>`. wasmtime's
-compiler is heavy to build: ask before raising the limit. The package is named `haex`.
+task. Tooling runs in the repository's Nix devShell (spaex fragment `haex-vault-devshell-commands`): `node`, `pnpm`,
+`prettier` and `cargo` exist only there, and cargo needs the host bridge. Format every touched Markdown, JSON and
+TypeScript file with `nix develop --command pnpm exec prettier --write <paths>` before committing (`pnpm format:check`
+is a CI check; a fresh worktree first needs `nix develop --command pnpm install --frozen-lockfile`). Commits are
+Conventional Commits, English, short, with no tool or model attribution lines, and the same holds for pull request
+descriptions. A pull request merges with rebase-merge or a merge commit, never squash. Cargo builds run in the
+memory-limited scope used by the sibling specs (`quickstart.md` of spec 108), through the devShell and the host
+bridge: `CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q -p MemoryMax=10G -p
+MemorySwapMax=0 nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml
+--lib -j 1 <filter>`. wasmtime's compiler is heavy to build: ask before raising the limit. The package is named `haex`.
+Before a task authors a new named function, struct or module, consult the graph (`graphify query "<intent>"`, spaex
+fragment `graphify-first-authoring`); the candidates already evaluated for this spec are in `research.md` R5 and R8.
 
 **Stories** (spec.md): US1 the frame calls its backend and gets an answer · US2 the backend can do only what its extension
 may do · US3 a broken or hostile backend cannot hurt the vault · US4 an author declares and ships the backend.
@@ -45,7 +51,7 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
 - [ ] T002 Create the worktree for stage A:
       `git worktree add .worktrees/110-wasm-backend -b feat/110-wasm-backend --no-track origin/main` (check that
       `git log origin/main..HEAD` is empty in the checkout you start from; if PR H is not merged yet, base the worktree on
-      `docs/wasm-backend-design` instead). Work in it from now on.
+      `docs/wasm-backend-design` instead). Work in it from now on; run `nix develop --command pnpm install --frozen-lockfile` there once if you use `pnpm exec`.
 - [ ] T003 **Android spike (research R11), before anything else is built.** In a scratch crate outside the repository
       (not committed), depend on `wasmtime` 51 with `default-features = false`, features `runtime`, `cranelift`,
       `component-model`, `std`; build it for `aarch64-linux-android` with the repository's NDK setup (`.cargo/config.toml`,
@@ -81,12 +87,16 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       `backend_failure` 3100, `cancelled` 3101); `permission_denied` and a prompt-required error keep the code and
       details of the host call they came from; no message contains a table, file or extension name. See it fail.
 - [ ] T007 Create `src-tauri/src/extensions/backend/mod.rs` (declare the modules as they appear, `pub mod backend;` in
-      `src-tauri/src/extensions/mod.rs`), `backend/limits.rs` and `backend/error.rs`. `limits.rs`: `pub struct Limits`
-      with fields `wall_clock: Duration`, `memory_bytes: usize`, `fuel: u64`, `host_call_fuel: u64`,
-      `running_device: usize`, `running_per_extension: usize`, `waiting_device: usize`, `waiting_per_extension: usize`,
-      `max_payload: usize`, `max_result: usize`, `max_component: usize`, `epoch_tick: Duration`, and
-      `Limits::DEFAULT` with the values of research R5 (10 s, 64 MiB, 10 000 000 000, 10 000, 4, 2, 32, 4, 4 MiB, 4 MiB,
-      25 MiB, 10 ms). Every function that enforces a bound takes `&Limits`, so tests pass short ones. `error.rs`: the
+      `src-tauri/src/extensions/mod.rs`), `backend/limits.rs` and `backend/error.rs`. `limits.rs`: two small structs, each with a `DEFAULT`
+      associated constant, no loose constants. `pub struct RunBounds` (what one call may use) with `wall_clock: Duration`,
+      `memory_bytes: usize`, `fuel: u64`, `host_call_fuel: u64`, `max_payload: usize`, `max_result: usize`,
+      `max_component: usize`; `RunBounds::DEFAULT` = 10 s, 64 MiB, 10 000 000 000, 10 000, 4 MiB, 4 MiB, 25 MiB (research R5).
+      `pub struct QueueBounds` (how many calls may run and wait) with `running_device`, `running_per_extension`,
+      `waiting_device`, `waiting_per_extension`; `QueueBounds::DEFAULT` = 4, 2, 32, 4. The epoch tick (10 ms) is an engine
+      detail, a `const EPOCH_TICK` in `runtime.rs`, not a bound. The names avoid a third `Limits` next to `ExtensionLimits`
+      and `sql::exec::Limits`: in phase 2 the user's value per extension arrives as fields of those two (research R5), and
+      `RunBounds` is then built from them, capped by the device ceiling and the pool. Every function that enforces a run bound takes
+      `&RunBounds`, so tests pass short ones. `error.rs`: the
       enum of FR-017 plus `Unverified` (the component failed its hash check; maps to `backend_failure`), and
       `fn into_bridge(self) -> BridgeError`. In `src-tauri/src/extensions/error.rs` add `BackendFailed = 3100` and
       `Cancelled = 3101` to `ExtensionErrorCode` with doc comments. Make T006 pass.
@@ -110,10 +120,10 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       (use a hand-written text component with another export) and one that imports a function the world does not
       provide, both with `DoesNotFit`; two `prepare` calls of the same bytes return the same `Arc` and `compiled_count()` stays 1 (cache by SHA-256);
       `forget(hash)` drops the entry; the ticker thread advances the engine epoch (`engine.increment_epoch` is
-      called every `epoch_tick`; read it through a test hook) and stops when the runtime is dropped. See it fail.
+      called every `EPOCH_TICK`; read it through a test hook) and stops when the runtime is dropped. See it fail.
 - [ ] T011 Create `src-tauri/src/extensions/backend/runtime.rs`: `BackendRuntime { engine, cache, ticker }`.
-      `BackendRuntime::new(&Limits)` builds an `Engine` with `consume_fuel(true)`, `epoch_interruption(true)`,
-      `wasm_component_model(true)`, no threads, no memory64, and starts one ticker thread that sleeps `epoch_tick` and
+      `BackendRuntime::new(queue: QueueBounds)` builds an `Engine` with `consume_fuel(true)`, `epoch_interruption(true)`,
+      `wasm_component_model(true)`, no threads, no memory64, and starts one ticker thread that sleeps `EPOCH_TICK` and
       increments the epoch until a stop flag is set (`Drop` sets it and joins). `prepare(&self, bytes: &[u8]) ->
   Result<Arc<Prepared>, PrepareError>`: key the cache on SHA-256 of the bytes; compile with `Component::new`, link
       the `host` interface with a placeholder import (the real one is T034), `instantiate_pre`, and map errors to
@@ -124,7 +134,7 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       fresh `ExtensionHost` has not created a backend runtime (no ticker thread: assert through a `runtime_started()`
       accessor), and the first `host.backends()` creates exactly one (FR-022, SC-006). See it fail.
 - [ ] T013 In `src-tauri/src/extensions/host.rs` add `backends: OnceLock<BackendRuntime>` with
-      `pub fn backends(&self) -> &BackendRuntime` (creates it with `Limits::DEFAULT` on first use) and
+      `pub fn backends(&self) -> &BackendRuntime` (creates it with `QueueBounds::DEFAULT` on first use) and
       `pub fn backends_started(&self) -> bool`. Make T012 pass.
 
 ---
@@ -143,7 +153,7 @@ the echo component answers, the counter shows no memory between calls.
       (1.2, SC-005); `returns_err("x")` gives `backend_failure` with the message, `traps()` gives `backend_failure`, and
       the next call of `echo` still works (1.3); a component that returns text that is not JSON gives `invalid_result`;
       a result over `max_result` gives `result_too_large`; a payload over `max_payload` gives `invalid_payload` and the
-      component is not run (use a `Limits` with 1 KiB bounds). See them fail.
+      component is not run (use a `RunBounds` with 1 KiB payload and result bounds). See them fail.
 - [ ] T015 [P] [US1] Write `src-tauri/src/extensions/bridge/backend_call_tests.rs` first: `extension_backend_call` is
       in `METHODS` with its module; for an extension without a `backend` block it answers 8001 with
       `details.class = "no_backend"` (1.4); the same for a `FrameSource::DevServer` session; a disabled extension answers
@@ -156,7 +166,7 @@ the echo component answers, the counter shows no memory between calls.
       `bundle/manifest_tests.rs`: a manifest with the block gives the decl, without it `None`, a wrong-typed block gives
       `None`. Make them pass.
 - [ ] T017 [US1] Create `src-tauri/src/extensions/backend/source.rs`:
-      `pub fn load(ctx: &CallContext, limits: &Limits) -> Result<Arc<Prepared>, InvocationError>`. Steps: the bundle id is
+      `pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, InvocationError>`. Steps: the bundle id is
       `ctx.session.source.bundle()` (none, a dev frame, gives `NoBackend`); read the stored manifest's `backend` decl for
       that bundle (find how `registry/start.rs` and `registry/declared_view.rs` read the stored manifest and reuse it; add a
       small function there only if none returns the `Manifest`); none gives `NoBackend`; read the component with
@@ -166,7 +176,7 @@ the echo component answers, the counter shows no memory between calls.
       echo component loads; one without a block gives `NoBackend`; tampering the stored blob gives `Unverified` (FR-004,
       SC-007); the second load of the same component does not compile again (count through `prepare`'s cache hit).
 - [ ] T018 [US1] Create `src-tauri/src/extensions/backend/invoke.rs`: `pub fn run(prepared: &Prepared, ctx: &CallContext,
-  limits: &Limits, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
+  bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
       serialized payload against `limits.max_payload` first; build the invocation JSON
       `{"kind":"call","name":..,"payload":..}`; create a `Store` whose data holds the context handles, the deadline and
       `StoreLimits` (`memory_size(limits.memory_bytes)`, one instance, bounded tables); `set_fuel(limits.fuel)`; set the
@@ -257,16 +267,16 @@ backend's failure touches nobody else.
 **Independent Test**: `cargo test --lib extensions::backend::{bounds,scheduler,gate}` and the isolation test; the vault's
 runtime keeps serving while a `forever` component runs.
 
-- [ ] T030 [P] [US3] Write `src-tauri/src/extensions/backend/bounds_tests.rs` first with short `Limits` (wall clock 200 ms,
+- [ ] T030 [P] [US3] Write `src-tauri/src/extensions/backend/bounds_tests.rs` first with short `RunBounds` (wall clock 200 ms,
       memory 2 MiB, fuel 5 000 000): `forever()` ends with `Timeout` within wall clock plus 1 s and a second call on another
       thread meanwhile returns normally (3.1); a compute loop with the clock far away ends `OutOfCpu` (3.2); `grow()` ends
       `OutOfMemory`, and a following `echo` call works and the process memory of the test did not keep the 2 MiB
       (3.3, check `Store` drop by running 50 growth calls in a row without failing); `calls_host_in_loop` of a cheap
       method ends in `Timeout` or `OutOfCpu`, never hangs (the deadline check and the per-call fuel). See them fail.
 - [ ] T031 [US3] Make T030 pass: in `invoke.rs` and `host_call.rs` fix whatever the tests show (typical: the epoch deadline
-      must be set to `ceil(remaining / epoch_tick)` ticks from now, `set_epoch_deadline` is relative to the current epoch;
+      must be set to `ceil(remaining / EPOCH_TICK)` ticks from now, `set_epoch_deadline` is relative to the current epoch;
       a growth failure surfaces as a trap, not a result). No new file.
-- [ ] T032 [P] [US3] Write `src-tauri/src/extensions/backend/scheduler_tests.rs` first with `Limits` of 2 running device-wide
+- [ ] T032 [P] [US3] Write `src-tauri/src/extensions/backend/scheduler_tests.rs` first with `QueueBounds` of 2 running device-wide
       and 1 per extension, 3 waiting device-wide and 1 per extension: a call runs at once when a slot is free; a second call
       of the same extension waits and runs when the first ends; a third of the same extension while one waits fails at
       once with `Busy`; a queue of waiters of two extensions is served round-robin; a waiter whose deadline passes leaves the
@@ -274,7 +284,7 @@ runtime keeps serving while a `forever` component runs.
       typed error and none lost (SC-009), and the calls of extension A do not delay B beyond the device-wide bound. See it
       fail.
 - [ ] T033 [US3] Create `src-tauri/src/extensions/backend/scheduler.rs` as in research R5: `Mutex<State>` plus `Condvar`,
-      `fn acquire(&self, extension: Uuid, deadline: Instant, limits: &Limits) -> Result<Slot, InvocationError>` (the
+      `Scheduler::new(bounds: QueueBounds)` and `fn acquire(&self, extension: Uuid, deadline: Instant) -> Result<Slot, InvocationError>` (the
       returned `Slot` releases and wakes the next waiter on drop), a counter `accepted()` for tests, round-robin cursor over
       extensions with waiters. Put the scheduler in `BackendRuntime`. In `backend::call` (T019) acquire a slot after
       `source::load` and before `invoke::run`; the deadline passed on is the one computed at acceptance, so queue time is
@@ -336,9 +346,9 @@ refused; a resource request is recorded and changes no limit.
       whose stored component blob was changed is refused by `verify_stored_bundle` (`SignatureFailed`) and by `load`
       (`Unverified`), for both a changed byte and a swapped file.
 - [ ] T042 [P] [US4] Add to `invoke_tests.rs` the resource-request case (acceptance 4.5, FR-015): an extension whose decl
-      requests `wallClockMs` of 600 000 and `memoryMiB` of 4096 runs with `Limits::DEFAULT`: a `forever` component still
-      ends at the default wall clock (use `Limits` with a short default) and `grow` still ends at the default memory.
-      Implement nothing new if it passes; if `BackendResources` reaches `Limits` anywhere, remove that path.
+      requests `wallClockMs` of 600 000 and `memoryMiB` of 4096 runs with `RunBounds::DEFAULT`: a `forever` component still
+      ends at the default wall clock (use a `RunBounds` with a short wall clock) and `grow` still ends at the default memory.
+      Implement nothing new if it passes; if `BackendResources` reaches `RunBounds` anywhere, remove that path.
 - [ ] T043 [P] [US4] Show the two new refusal kinds in the install dialog: find where the frontend maps
       `forbidden_permission` (`grep -rn "forbidden_permission" src/ i18n/ 2>/dev/null`), add `backend_world_unsupported` and
       `backend_component_invalid` with German and English texts in the same place and format, and add a case to the
@@ -413,7 +423,7 @@ block is refused with `manifest_invalid` and the path.
 
 - [ ] T055 Measure and tune (research R4 and R5): with a 1 MB and a 5 MB real component compiled from the example of T049,
       record compile time and per-call instantiate time on desktop and on the Android device; with the `forever` and a
-      compute fixture set `Limits::DEFAULT.fuel` so it is of the order of the wall clock. Write the numbers into `research.md`
+      compute fixture set `RunBounds::DEFAULT.fuel` so it is of the order of the wall clock. Write the numbers into `research.md`
       R4 and R5, change `limits.rs`, and update the table of R5. If a trivial call exceeds 5 ms over the bridge round trip
       once compiled, find out why before moving on.
 - [ ] T056 Android (SC-008, research R11): build the vault for Android with the feature, install the bundle of T049, run quickstart
@@ -427,9 +437,9 @@ block is refused with `manifest_invalid` and the path.
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
 - [ ] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
-- [ ] T060 Run the gates once from the worktree: `prettier --check .` for touched files, the Rust tests of
-      `extensions::` in the memory-limited scope, `cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
-      module (do not fix unrelated warnings), `pnpm typecheck`, and every `pnpm check:*` that the install-dialog change
+- [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
+      `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
+      module (do not fix unrelated warnings), `nix develop --command pnpm typecheck`, and every `pnpm check:*` (also through `nix develop --command`) that the install-dialog change
       touches. Put the exact commands and results in the pull request description.
 - [ ] T061 Open pull request A (feature branch to `main`, rebase-merge), then, after merge, delete the worktree
       (`git worktree remove .worktrees/110-wasm-backend`) and tick this file.

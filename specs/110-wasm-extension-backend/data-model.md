@@ -35,10 +35,13 @@ reads only what the format already checked.
 Lifecycle: accepted → waiting (optional) → running → ended. Nothing outlives "ended": the `Store` and instance are
 dropped, so memory is released (FR-016).
 
-## Limits (constants, `backend/limits.rs`)
+## Bounds (`backend/limits.rs`)
 
-See research R5 for the values. One struct `BackendLimits` with associated constants; no per-extension, per-device or
-stored value in this phase.
+See research R5 for the values. Two structs, each with a `DEFAULT` associated constant: `RunBounds` (wall clock, memory,
+fuel, fuel per host call, payload, result, component size) and `QueueBounds` (running and waiting counts, device-wide and
+per extension). No per-extension, per-device or stored value in this phase. The value a user sets per extension arrives in
+phase 2 as fields of `ExtensionLimits` and `sql::exec::Limits` (`registry/limits.rs`, `sql/exec.rs`); `RunBounds` is then
+built from them.
 
 ## Invocation error (FR-017)
 
@@ -55,7 +58,7 @@ removal (R8). Never persisted.
 ## Scheduler state (in memory)
 
 `running` (device count), `running_by_ext`, `waiting_by_ext: queue of waiters` with the extension id and the deadline of
-each waiter. Bounds from `BackendLimits`. Round-robin cursor over extensions with waiters (R5).
+each waiter. Bounds from `QueueBounds`. Round-robin cursor over extensions with waiters (R5).
 
 ## Gate (in memory, per extension)
 
