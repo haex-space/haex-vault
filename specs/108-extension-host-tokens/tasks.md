@@ -132,8 +132,13 @@ starts later gets them in its first context.
       `src-tauri/src/extensions/host_tests.rs` if not covered.
 - [x] T017 Run every gate of T002: all `pnpm check:*`, `pnpm typecheck`, `pnpm typecheck:scripts`,
       `prettier --check .` from the worktree's directory, then the Rust tests and clippy again.
-- [ ] T018 Hand check in `tauri dev` (quickstart 1 and 3): log an open extension's `context`; change the accent, drag a
+- [x] T018 Hand check in `tauri dev` (quickstart 1 and 3): log an open extension's `context`; change the accent, drag a
       control for 5 seconds, switch the scheme, reset. Write down what you saw; do not claim more than you ran.
+      Done as the end-to-end scenario `extension-context-tokens` (2026-12-04, debug build of `main` at
+      `faaca5b65`, passed): the probe's context carries the map from the start with the values the host shows,
+      an accent change, a scheme change and a reset reach it, a burst of eight changes ends on the last value.
+      Not covered: the 10-per-second bound (the fake-clock check covers it) and a run against a build without the
+      field.
 - [x] T019 Open pull request A in haex-vault citing this spec, with the gates of T002 and the hand check; state that the
       end to end check (SC-001) waits for stage C.
 
