@@ -45,6 +45,14 @@ under the same limit). They are not part of this spec; see Assumptions.
   reported at opening does not change (FR-015).
 - Q: How many streams may one frame have open? → A: 16 at once, write sessions included (FR-007).
 
+### Session 2026-12-04 (planning findings, to be confirmed by the operator)
+
+- FR-003 now limits bridge answers only: an address served over a local connection has no answer-size limit to
+  enforce, and the host stays bounded by a fixed amount per request.
+- FR-015: a stream holds the file, not its name, so a deleted file stays readable while the stream is open.
+- FR-010 and the assumptions: writing in parts is for files at a path; a picked document cannot keep its old content
+  until the end.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - An extension reads any part of a big file (Priority: P1)
@@ -140,7 +148,7 @@ check that the old file is intact.
 ### Edge Cases
 
 - A file that grows, shrinks or disappears while a stream is open (a download in the folder, an unplugged drive,
-  spec 064): see FR-015. A gone file ends in an error, not in a hang.
+  spec 064): see FR-015. An unplugged drive ends in an error, not in a hang.
 - A zero-byte file, a read starting at or past the end, a read longer than the rest of the file.
 - A file larger than 4 GiB (positions exceed 32 bits).
 - Many parts requested at the same time by one frame (an emulator reading a disk image in several places).
@@ -159,8 +167,9 @@ check that the old file is intact.
   that frame), with the same outcomes (granted, refused, ask), checked at the real target of a link.
 - **FR-002**: A stream MUST allow reading any byte range, in any order, any number of times. The host MUST hold no
   more than a fixed small amount of the file in memory per request, whatever the size of the file.
-- **FR-003**: The size of the whole file MUST NOT be limited by the extension's answer-size limit. One answer to the
-  extension is still limited by it, so a single request cannot make the host or the frame hold more than that.
+- **FR-003**: The size of the whole file MUST NOT be limited by the extension's answer-size limit. A bridge answer
+  (`read_file`, a piece of a write) stays limited by it. A stream is bounded in the host by a fixed amount per
+  request; how much of it the frame reads at once is the frame's own choice.
 - **FR-004**: A stream MUST belong to the frame that opened it. It MUST end when that frame ends (tab closed, frame
   reloaded), when the extension ends it, and when the vault locks. No other frame, extension or program can use it:
   whatever identifies a stream is unguessable and bound to its frame.
@@ -173,8 +182,8 @@ check that the old file is intact.
   system HaexVault runs on (Linux, macOS, Windows, Android).
 - **FR-009**: Making a stream reachable for such an element MUST NOT let the frame reach any other network
   destination. The frame's rules for what it may load stay as they are, except for its own streams.
-- **FR-010**: An extension MUST be able to write a file in parts: start (authorized as `write_file`), send pieces in
-  order, finish. Until it finishes, the file that was in that place stays as it was; aborting leaves it so.
+- **FR-010**: An extension MUST be able to write a file at a path in parts: start (authorized as `write_file`), send
+  pieces in order, finish. Until it finishes, the file that was in that place stays as it was; aborting leaves it so.
 - **FR-011**: Writing in parts MUST NOT hold more than a fixed small amount of the data in memory, and a piece MUST
   NOT be larger than the answer-size limit.
 - **FR-012**: `read_file` and `write_file` stay for small files. A refusal for size MUST say that the stream is the
@@ -186,8 +195,9 @@ check that the old file is intact.
 - **FR-015**: A stream is not a snapshot (clarification 2026-12-04). A read returns what the file holds at that
   moment. The size reported when the stream was opened stays the size of the stream: a read behind that end answers
   with nothing, however much the file has grown, and a file that has shrunk answers with the bytes that remain. A file
-  that is gone or whose medium is gone ends the read with an error and never hangs. The host neither copies the file
-  nor locks it to prevent this.
+  whose medium is gone ends the read with an error and never hangs. A file deleted from its folder stays readable
+  through the open stream where the system allows it, because the stream holds the file and not its name. The host
+  neither copies the file nor locks it.
 
 ### Key Entities
 
@@ -230,6 +240,9 @@ check that the old file is intact.
 - **Emulators still hold their image**: An emulator that loads a ROM into its own memory keeps it there; this spec
   removes the host side of the cost, not the extension's. Streaming a CD image through a lazily loaded virtual
   file system is the extension's design, not this spec's.
+- **Writing in parts needs a path**: A picked document is opened for writing by cutting it to zero length, so "the
+  file stays as it was until it finishes" cannot hold for it. Documents keep `write_file` for small files; writing a
+  big document in parts is not part of this spec.
 - **Android paths**: On Android only picked documents are assumed to work reliably; whether arbitrary absolute paths
   can be granted there is not verified and is not promised here.
 - **Writing is ordered last, not optional**: Story 4 is in scope (clarification 2026-12-04). It depends on stories 1
