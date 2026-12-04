@@ -53,6 +53,13 @@ under the same limit). They are not part of this spec; see Assumptions.
 - FR-010 and the assumptions: writing in parts is for files at a path; a picked document cannot keep its old content
   until the end.
 
+### Session 2026-12-04 (analysis findings, applied at the operator's request)
+
+- FR-004: the address is a secret, not an identity; the binding to the frame holds for the bridge calls only.
+- SC-004 and the assumptions: a vault lock ends the process (ADR 0003); a temporary file of an interrupted write may
+  stay, the target never changes.
+- FR-003, FR-010, FR-012 and the Key Entities were made exact; SC-001, SC-002 and SC-005 name how they are measured.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - An extension reads any part of a big file (Priority: P1)
@@ -156,7 +163,8 @@ check that the old file is intact.
 - The person withdraws the permission while a stream is open.
 - An extension that opens streams and never ends them.
 - A path that is not a regular file (device, pipe, folder): refused, as `read_file` does.
-- A frame of another extension, or a program on the machine, that has learned a stream's address or handle.
+- A frame of another extension, or a program on the machine, that has learned a stream's address: the address works
+  for whoever holds it while the stream is open (FR-004); a bridge call that names another frame's stream finds nothing.
 
 ## Requirements _(mandatory)_
 
@@ -168,11 +176,13 @@ check that the old file is intact.
 - **FR-002**: A stream MUST allow reading any byte range, in any order, any number of times. The host MUST hold no
   more than a fixed small amount of the file in memory per request, whatever the size of the file.
 - **FR-003**: The size of the whole file MUST NOT be limited by the extension's answer-size limit. A bridge answer
-  (`read_file`, a piece of a write) stays limited by it. A stream is bounded in the host by a fixed amount per
+  (`read_file`) and a piece of a write sent over the bridge stay limited by it. A stream is bounded in the host by a fixed amount per
   request; how much of it the frame reads at once is the frame's own choice.
-- **FR-004**: A stream MUST belong to the frame that opened it. It MUST end when that frame ends (tab closed, frame
-  reloaded), when the extension ends it, and when the vault locks. No other frame, extension or program can use it:
-  whatever identifies a stream is unguessable and bound to its frame.
+- **FR-004**: A stream MUST belong to the frame that opened it: it is opened, closed and counted for that frame, and a
+  call that names another frame's stream finds nothing. It MUST end when that frame ends (tab closed, frame reloaded),
+  when the extension ends it, and when the vault session ends. Its address is unguessable and known only to the frame it
+  was given to. The address is a secret, not an identity: the host cannot tell which frame sends a request to it, so a
+  frame that passes the address on passes the access on, for as long as the stream is open.
 - **FR-005**: When the person withdraws the permission a stream was opened under, the streams opened under it MUST
   end, as an open watch of the filesystem API does.
 - **FR-006**: Only regular files MUST be streamable; anything else is refused with the error `read_file` gives.
@@ -183,11 +193,13 @@ check that the old file is intact.
 - **FR-009**: Making a stream reachable for such an element MUST NOT let the frame reach any other network
   destination. The frame's rules for what it may load stay as they are, except for its own streams.
 - **FR-010**: An extension MUST be able to write a file at a path in parts: start (authorized as `write_file`), send
-  pieces in order, finish. Until it finishes, the file that was in that place stays as it was; aborting leaves it so.
+  pieces in order, finish. Until it finishes, the file that was in that place stays as it was; aborting, or an
+  interruption of any kind, leaves it so.
 - **FR-011**: Writing in parts MUST NOT hold more than a fixed small amount of the data in memory, and a piece MUST
   NOT be larger than the answer-size limit.
-- **FR-012**: `read_file` and `write_file` stay for small files. A refusal for size MUST say that the stream is the
-  way for bigger files, so an extension author finds it.
+- **FR-012**: `read_file` and `write_file` stay for small files. When `read_file` refuses a file for its size, the
+  error MUST say that the stream is the way for bigger files, and a refusal of `write_file` for size that the write
+  session is, so an extension author finds it.
 - **FR-013**: Every refusal, failure and end of a stream MUST reach the extension as an error with a code from the
   bridge's existing list, and MUST NOT leave an open file or an address that works behind.
 - **FR-014**: The software development kit of extensions MUST offer these operations in the shape of its other
@@ -203,8 +215,9 @@ check that the old file is intact.
 
 - **File stream**: A read-only handle on one file, opened by one frame under one permission. Has a size, belongs to
   that frame, ends with it. Not a copy of the file.
-- **Stream address**: What a video or audio element of the frame is given to read the stream. Works for that frame
-  only, as long as the stream is open.
+- **Stream address**: What a video or audio element of the frame is given to read the stream, and the secret that
+  finds the stream (`streamId` in the contract is its token). It works for whoever holds it, as long as the stream is
+  open (FR-004).
 - **Write session**: A write to one file in parts, with its own handle; changes the target only when it finishes.
 
 ## Success Criteria _(mandatory)_
@@ -212,15 +225,15 @@ check that the old file is intact.
 ### Measurable Outcomes
 
 - **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app during the read
-  grows by less than 64 MiB over its idle level.
+  grows by less than 64 MiB over its idle level (measured as the quickstart says).
 - **SC-002**: A 1 GB video opened through an extension starts playing in under 2 seconds, and a jump to any point
-  starts playing in under 1 second, on Linux, macOS, Windows and Android.
+  starts playing in under 1 second, on Linux, macOS, Windows and Android (measured as the quickstart says).
 - **SC-003**: Every authorization case that `read_file` is tested for today (granted, refused, ask, picked document of
   another frame, link to a file elsewhere, folder or device as path) gives the same decision for a stream.
-- **SC-004**: After the tab closes or the vault locks, every stream and address issued before is dead: 100 % of
-  later reads and requests fail.
-- **SC-005**: An extension can write a 1 GiB file in parts, memory grows by less than 64 MiB, and an interrupted
-  write over an existing file leaves that file byte for byte as it was.
+- **SC-004**: After the tab closes, every stream and address issued before is dead: 100 % of later reads and requests
+  fail. Locking the vault ends the process (ADR 0003), so nothing survives it and there is nothing to check there.
+- **SC-005**: An extension can write a 1 GiB file in parts, memory grows by less than 64 MiB (measured as the
+  quickstart says), and an interrupted write over an existing file leaves that file byte for byte as it was.
 - **SC-006**: A retro-game extension can load a ROM image of at least 100 MB from a folder the person granted, using
   only this API.
 
@@ -245,6 +258,9 @@ check that the old file is intact.
   big document in parts is not part of this spec.
 - **Android paths**: On Android only picked documents are assumed to work reliably; whether arbitrary absolute paths
   can be granted there is not verified and is not promised here.
+- **Interruptions that end the process**: A write interrupted by something that ends the process (the vault locks,
+  a crash) can leave its unfinished temporary file behind; the target is unchanged. Next to the target nothing sweeps
+  such files; the name shows what they are.
 - **Writing is ordered last, not optional**: Story 4 is in scope (clarification 2026-12-04). It depends on stories 1
   to 3 only for shared vocabulary, so the plan may deliver it later without changing them.
 - **No backward compatibility**: HaexVault has no users yet; nothing is kept or aliased, only added.

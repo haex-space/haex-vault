@@ -62,20 +62,21 @@ _GATE: passed before Phase 0; re-checked after Phase 1 design (below)._
 
 Two sources apply: `.specify/memory/constitution.md` (version 1.4.0) and the composed constitution in `.spaex/`.
 
-| Principle / rule                                      | Status | Note                                                                                                                |
-| ----------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
-| No secrets in git                                     | Pass   | No keys, tokens or credentials are written; stream tokens are runtime values.                                       |
-| No local absolute paths in versioned files            | Pass   | The artifacts of this spec contain none.                                                                            |
-| Project identity, cross-repo pins, external sources   | Pass   | The SDK is named by repository, not referenced by content; nothing is imported.                                     |
-| Self-modifying instructions review-gated              | Pass   | No skill, constitution or permission file is changed.                                                               |
-| Relay unavailability never blocks local work          | Pass   | Everything is local.                                                                                                |
-| No concealment in agent output                        | Pass   |                                                                                                                     |
-| Work in a repository-local worktree on a topic branch | Pass   | `.worktrees/109-extension-file-streaming`.                                                                          |
-| Files up to about 500 lines, tests in separate files  | Pass   | New code in new files; tests in `*_tests.rs`; the allowlist table's own header allows it to grow.                   |
-| Conventional Commits, PR to `main`, no squash         | Pass   | Applies to the implementation PRs.                                                                                  |
-| No agent self-reference in artifacts                  | Pass   |                                                                                                                     |
-| Graphify before new named artifacts                   | Pass   | See the table above.                                                                                                |
-| Lazy-senior ladder (reuse before new)                 | Pass   | Server, tokens, lifecycle hooks, authorization and limits are reused; the two new sources of state are the minimum. |
+| Principle / rule                                                  | Status | Note                                                                                                                                                 |
+| ----------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No secrets in git                                                 | Pass   | No keys, tokens or credentials are written; stream tokens are runtime values.                                                                        |
+| No local absolute paths in versioned files                        | Pass   | The artifacts of this spec contain none.                                                                                                             |
+| Project identity, cross-repo pins, external sources               | Pass   | The SDK is named by repository, not referenced by content; nothing is imported.                                                                      |
+| Self-modifying instructions review-gated                          | Pass   | No skill, constitution or permission file is changed.                                                                                                |
+| Phasing discipline (later-phase work waits for its prerequisites) | Pass   | The prerequisites, the extension host (spec 017) and the media server (spec 044), are built and in use; `plans/README.md` has the row for this spec. |
+| Relay unavailability never blocks local work                      | Pass   | Everything is local.                                                                                                                                 |
+| No concealment in agent output                                    | Pass   |                                                                                                                                                      |
+| Work in a repository-local worktree on a topic branch             | Pass   | `.worktrees/109-extension-file-streaming`.                                                                                                           |
+| Files up to about 500 lines, tests in separate files              | Pass   | New code in new files; tests in `*_tests.rs`; the allowlist table's own header allows it to grow.                                                    |
+| Conventional Commits, PR to `main`, no squash                     | Pass   | Applies to the implementation PRs.                                                                                                                   |
+| No agent self-reference in artifacts                              | Pass   |                                                                                                                                                      |
+| Graphify before new named artifacts                               | Pass   | See the table above.                                                                                                                                 |
+| Lazy-senior ladder (reuse before new)                             | Pass   | Server, tokens, lifecycle hooks, authorization and limits are reused; the two new sources of state are the minimum.                                  |
 
 Post-design re-check: no change. Complexity Tracking stays empty.
 
@@ -148,8 +149,13 @@ Each step is its own pull request from a topic branch; steps 3 to 5 can be revie
 - **R5 (frame to server)** is unverified on WebView2 and Android; step 1 exists for it.
 - **Seekability of documents** depends on the provider (research R2); a provider that gives a pipe is refused with a
   clear error. Known only on a device.
-- **Temporary files after a crash**: no sweep next to the target (research R7); the name makes them recognizable.
+- **Temporary files after a crash or a vault lock**: both end the process, so nothing deletes the unfinished file; no
+  sweep next to the target (research R7); the name makes them recognizable. The target is never changed.
+- **The address is a secret, not an identity** (spec FR-004): the server cannot tell which frame asks. A frame that
+  hands its address on hands the access on.
 - **Development frames** keep their own policy; streams may be blocked there (quickstart).
+- **Analysis findings applied** (spec clarifications): the address is a secret and not an identity (FR-004), a vault lock
+  ends the process, and SC-001, SC-002 and SC-005 name how they are measured.
 - **Spec amendments made while planning** (confirmed by the operator, listed in the spec's clarifications): FR-003 now
   limits bridge answers only; FR-015 says a stream holds the file, not its name; writing in parts is for paths, not
   documents.
