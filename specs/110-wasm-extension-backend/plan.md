@@ -32,7 +32,7 @@ that started the call. Everything else in this plan follows from that:
 6. **Install** compiles the component and checks it against the world (`instantiate_pre`), so a broken or unfit
    component is refused with a named reason. No component is compiled for an extension that has no `backend` block.
 
-An Android spike comes **first** (T001): the whole phase assumes wasmtime's compiler runs on the Android vault.
+An Android spike comes **first** (T003): the whole phase assumes wasmtime's compiler runs on the Android vault.
 
 ## Technical Context
 
@@ -57,7 +57,7 @@ spike (SC-008). SDK: vitest and the crate's own tests.
 **Project Type**: desktop and mobile app (Tauri 2) plus a change in a second repository (vault-sdk).
 
 **Performance Goals**: a trivial call (echo) adds under 5 ms over the bridge round trip once the component is compiled;
-the first call after a process start pays compilation (measured in T012, recorded in research R4). A backend that never
+the first call after a process start pays compilation (measured in T055, recorded in research R4). A backend that never
 returns ends within 1 s of the wall-clock limit (SC-002).
 
 **Constraints**: no limit may depend on the guest's cooperation; the bridge handlers are blocking (they run in
@@ -144,10 +144,11 @@ codes, and three call sites in the registry. The split of `allowlist.rs` (over 5
 
 ### Delivery stages
 
-- **A. vault-sdk** (its own spec and PR, by its constitution): `check_backend`, tool, types, `backend.call`. Prerequisite
-  for B's pin bump; B can be developed against a local path override in a draft branch only, never committed.
-- **B. haex-vault**: everything under `src-tauri/` above, pin bump, ADR-0030, rig scene.
-- **Order inside B**: spike (T001) → limits and error classes → runtime and install check → invoke and host call →
+- **A. haex-vault**: everything under `src-tauri/` above, pin bump, ADR-0030, rig scene.
+- **B. vault-sdk** (its own spec and PR, by that repository's constitution): `check_backend`, tool, types, `backend.call`.
+  It lands and is released before A's pin bump; A can be developed against a local path override in a draft branch only,
+  never committed.
+- **Order inside A**: spike (T003) → limits and error classes → runtime and install check → invoke and host call →
   scheduler and gate → bridge entry and manifest field → registry hooks → rig scene → Android.
 
 ## Complexity Tracking
