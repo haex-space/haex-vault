@@ -1,6 +1,6 @@
 # Contract: the `backend` block of the manifest
 
-Applies to `haextension/manifest.json` of a `haextension-bundle/2` bundle. Spec 109, research R10. The shape is checked
+Applies to `haextension/manifest.json` of a `haextension-bundle/2` bundle. Spec 110, research R10. The shape is checked
 by `haex-bundle` (vault-sdk), which both the `haex` tool and haex-vault use; whether the component is valid and fits the
 world is checked by haex-vault at install.
 

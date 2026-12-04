@@ -2,7 +2,7 @@
 
 **Branch**: `docs/wasm-backend-design` | **Date**: 2026-12-04 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/109-wasm-extension-backend/spec.md`; agreed design in
+**Input**: Feature specification from `specs/110-wasm-extension-backend/spec.md`; agreed design in
 [`docs/plans/2026-12-04-wasm-backend-design.md`](../../docs/plans/2026-12-04-wasm-backend-design.md); builds on
 [ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
 [ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md).
@@ -90,7 +90,7 @@ Post-design re-check: unchanged. The one new trust assumption is wasmtime itself
 ### Documentation (this feature)
 
 ```text
-specs/109-wasm-extension-backend/
+specs/110-wasm-extension-backend/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R1–R11
 ├── data-model.md        # Phase 1: manifest block, invocation, limits, error classes, in-memory state
