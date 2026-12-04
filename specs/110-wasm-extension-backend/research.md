@@ -23,8 +23,8 @@ code and the design rules that out.
 - The async API: it would let a call wait for a prompt without a thread, but R7 makes waiting unnecessary, and async
   would turn the whole host-call path async for no other benefit.
 
-**Trust.** wasmtime is the one new piece of trusted code on the path. The ADR (ADR-0030) names it; the plan adds
-`cargo audit` (or the repository's equivalent) to T001 and keeps the dependency pinned in `Cargo.lock`.
+**Trust.** wasmtime is the one new piece of trusted code on the path. The ADR (ADR-0030) names it; task T004 runs
+`cargo audit` (or the repository's equivalent) and keeps the dependency pinned in `Cargo.lock`.
 
 ## R2. How each bound is enforced
 
@@ -99,7 +99,7 @@ path, MAX_COMPONENT_BYTES)` (it re-hashes the stored bytes against the signed li
   made from bytes that were just verified). If the compile time is a problem on the Android vault, a cache with an
   integrity tag is its own decision then.
 
-**Measure in T012** and write the numbers here: compile time of a 1 MB and a 5 MB component on desktop and on the
+**Measure in T055** and write the numbers here: compile time of a 1 MB and a 5 MB component on desktop and on the
 Android device, and the per-call instantiation time. The performance goal in the plan (under 5 ms per trivial call)
 assumes instantiation, not compilation.
 
@@ -108,13 +108,13 @@ assumes instantiation, not compilation.
 ## R5. Limits as constants, and the scheduler
 
 **Decision.** One file, `backend/limits.rs`, with these starting values. They are chosen by reasoning, not measured,
-and T012 tunes them with the fixtures (the loop fixture sets the fuel against the wall clock).
+and T055 tunes them with the fixtures (the loop fixture sets the fuel against the wall clock).
 
 | Limit                                        | Value                                                                      |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
 | Wall clock per invocation, queue time incl.  | 10 s                                                                       |
 | Memory per invocation                        | 64 MiB                                                                     |
-| Fuel per invocation                          | 10 000 000 000 (about the order of work of 10 s of compute; tuned in T012) |
+| Fuel per invocation                          | 10 000 000 000 (about the order of work of 10 s of compute; tuned in T055) |
 | Running at once, device-wide / per extension | 4 / 2                                                                      |
 | Waiting, device-wide / per extension         | 32 / 4                                                                     |
 | Payload / result                             | 4 MiB each                                                                 |
@@ -275,7 +275,7 @@ is never committed (constitution IV and II).
 executable mapping, the same kind a browser engine uses). [Likely] it works for `aarch64-linux-android`; it is not
 verified here, and the size on that target is not measured.
 
-**Decision.** T001 is a spike: build the minimal wasmtime program for `aarch64-linux-android` with the repository's
+**Decision.** T003 is a spike: build the minimal wasmtime program for `aarch64-linux-android` with the repository's
 toolchain, run a component with the loop and echo fixtures on a device, and record the binary size added and the time
 to compile and instantiate. If the compiler does not run, the fallback is wasmtime's Pulley interpreter (a portable
 bytecode target; slower, no executable memory). Whether Pulley is acceptable for the compute use case is then the
@@ -283,7 +283,7 @@ operator's decision, and SC-008 is revised before more is built. The spike resul
 
 ## Open points carried to tasks
 
-- Exact fuel default (T012), compile-time numbers (R4, T012), and the Android numbers (R11, T001).
+- Exact fuel default (T055), compile-time numbers (R4, T055), and the Android numbers (R11, T003).
 - The lines in the registry where update and disable call the gate (R8).
 - The dev-mode path for a backend from a local file (R6): out of this phase.
 - The rig scene location and shape, found when its task opens the rig folder (spec 108's T018 is the closest example).
