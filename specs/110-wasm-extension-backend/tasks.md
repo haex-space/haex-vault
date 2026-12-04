@@ -170,16 +170,16 @@ the echo component answers, the counter shows no memory between calls.
       `ctx.session.source.bundle()` (none, a dev frame, gives `NoBackend`); read the stored manifest's `backend` decl for
       that bundle (find how `registry/start.rs` and `registry/declared_view.rs` read the stored manifest and reuse it; add a
       small function there only if none returns the `Manifest`); none gives `NoBackend`; read the component with
-      `bundle::store::read_verified_file_within(q, bundle_id, &decl.component, limits.max_component)` inside
+      `bundle::store::read_verified_file_within(q, bundle_id, &decl.component, bounds.max_component)` inside
       `ctx.db.read_blocking`; a hash mismatch or a missing blob gives `Unverified`; then `ctx.host.backends().prepare`.
       Tests in `source_tests.rs` (use `registry/lifecycle_test_support.rs` to store a bundle): a stored bundle with the
       echo component loads; one without a block gives `NoBackend`; tampering the stored blob gives `Unverified` (FR-004,
       SC-007); the second load of the same component does not compile again (count through `prepare`'s cache hit).
 - [ ] T018 [US1] Create `src-tauri/src/extensions/backend/invoke.rs`: `pub fn run(prepared: &Prepared, ctx: &CallContext,
   bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
-      serialized payload against `limits.max_payload` first; build the invocation JSON
+      serialized payload against `bounds.max_payload` first; build the invocation JSON
       `{"kind":"call","name":..,"payload":..}`; create a `Store` whose data holds the context handles, the deadline and
-      `StoreLimits` (`memory_size(limits.memory_bytes)`, one instance, bounded tables); `set_fuel(limits.fuel)`; set the
+      `StoreLimits` (`memory_size(bounds.memory_bytes)`, one instance, bounded tables); `set_fuel(bounds.fuel)`; set the
       epoch deadline from `deadline` in ticks and an `epoch_deadline_callback` (the cancel flag arrives with T042; until
       then it only returns `Trap`); instantiate from the `InstancePre`, call `handle`, map `Ok(text)`: check length against
       `max_result`, parse JSON; `Err(text)` gives `BackendFailure(text)`; a trap is classified by its `Trap` code (fuel gives
@@ -189,7 +189,7 @@ the echo component answers, the counter shows no memory between calls.
       `CallContext` are cheap handles) in a `BackendCaller` struct. Make T014 pass.
 - [ ] T019 [US1] In `src-tauri/src/extensions/backend/mod.rs` add `pub const MODULE` and
       `pub fn call(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError>`: validate `params` (T015), compute
-      `deadline = now + limits.wall_clock` (queue time joins in US3), call `source::load`, then `invoke::run`, and map
+      `deadline = now + bounds.wall_clock` (queue time joins in US3), call `source::load`, then `invoke::run`, and map
       `InvocationError` with `into_bridge`. In `src-tauri/src/extensions/bridge/allowlist.rs` add the entry
       `Method { name: "extension_backend_call", handler: backend::call, module: backend::MODULE }`. Make T015 pass.
 - [ ] T020 [P] [US1] In `specs/017-extension-host/contracts/bridge.md` (the table of methods, §Methoden) add the row for
@@ -232,7 +232,7 @@ corpus gives the same outcome through the frame and through a component (SC-003)
 - [ ] T024 [US2] In `src-tauri/src/extensions/backend/host_call.rs` implement the import: parse `params` as JSON (an
       invalid string answers the 3001 error JSON), call `call_as_backend(&ctx, method, &params)`, serialize `Ok` as the JSON
       result and `Err(BridgeError)` as the JSON error string `{code, message, details?}`; after the call return check the
-      deadline and the cancel flag (trap `Timeout` / `Cancelled`) and charge `limits.host_call_fuel`; remember the first
+      deadline and the cancel flag (trap `Timeout` / `Cancelled`) and charge `bounds.host_call_fuel`; remember the first
       error whose code is 1004 or 1002 in the store data. Replace the stub of T018 with it. Make T023 pass.
 - [ ] T025 [P] [US2] Add to `invoke_tests.rs` first the prompt rule of research R7: (a) a component that calls a method that
       needs an ungranted permission and then returns `err`: `run` returns the 1004 error with the host call's details, not
