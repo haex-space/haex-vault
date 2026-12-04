@@ -10,6 +10,7 @@
 pub mod dialogs;
 pub mod ops;
 pub mod resolve;
+pub mod streams;
 pub mod watch;
 
 use std::collections::HashMap;
@@ -135,6 +136,8 @@ pub struct FsState {
     /// never learns a path. They end with the frame too.
     documents: Mutex<HashMap<String, Vec<(PickedFile, Access)>>>,
     pub(crate) watches: watch::Watches,
+    /// The streams of files open for frames (spec 109); their addresses live in the media server.
+    pub(crate) streams: streams::FileStreams,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -215,6 +218,11 @@ impl FsState {
         lock(&self.choices).remove(frame);
         lock(&self.documents).remove(frame);
         self.watches.end_frame(frame);
+        // The streams of a frame end with it: their addresses stop answering (spec 109 FR-004).
+        self.streams.end_frame(frame);
+        if let Ok(media) = self.media() {
+            media.release_tab(frame);
+        }
         if last_frame {
             self.watches.end_all(extension_id);
         }
@@ -349,17 +357,24 @@ pub fn authorize_by(
     }
 }
 
-/// Ends the watches a permission allowed once no permission lets their extension read their
-/// folder any more: a changed or revoked permission holds at once, also for a watch that is
-/// already running (FR-020). A watch a dialog choice allowed ends with its frame (FR-048).
-/// Blocking: reads the permissions; one that cannot be read ends the watch.
+/// Ends the watches and the streams a permission allowed once no permission lets their extension
+/// read their folder or file any more: a changed or revoked permission holds at once, also for one
+/// that is already running (FR-020, spec 109 FR-005). One a dialog choice allowed ends with its
+/// frame (FR-048). Blocking: reads the permissions; one that cannot be read ends the watch or stream.
 pub fn end_revoked_watches(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
-    host.fs.watches.end_unless(|extension_id, root| {
+    let allowed = |extension_id, root: &Path| {
         matches!(
             decision(db, host, extension_id, device, root, Access::Read),
             Ok(Decision::Allow)
         )
-    });
+    };
+    host.fs.watches.end_unless(allowed);
+    let ended = host.fs.streams.end_unless(allowed);
+    if let Ok(media) = host.fs.media() {
+        for token in ended {
+            media.release(&token);
+        }
+    }
 }
 
 /// `{path, operation: read | write}` → `{status: granted | denied | ask}`; asks nothing.

@@ -18,18 +18,18 @@ use crate::files::picked;
 
 pub const MODULE: &str = module_path!();
 
-fn invalid(message: &str) -> BridgeError {
+pub(super) fn invalid(message: &str) -> BridgeError {
     BridgeError::new(ExtensionErrorCode::Validation, message)
 }
 
-fn failed(what: &str, error: std::io::Error) -> BridgeError {
+pub(super) fn failed(what: &str, error: std::io::Error) -> BridgeError {
     BridgeError::new(
         ExtensionErrorCode::Filesystem,
         format!("{what} failed: {error}"),
     )
 }
 
-fn path_param<'a>(params: &'a Value, name: &str) -> Result<&'a str, BridgeError> {
+pub(super) fn path_param<'a>(params: &'a Value, name: &str) -> Result<&'a str, BridgeError> {
     params
         .get(name)
         .and_then(Value::as_str)
@@ -51,7 +51,10 @@ fn max_bytes(ctx: &CallContext) -> Result<u64, BridgeError> {
 }
 
 fn too_large() -> BridgeError {
-    BridgeError::new(ExtensionErrorCode::LimitExceeded, "file too large")
+    BridgeError::new(
+        ExtensionErrorCode::LimitExceeded,
+        "file too large for read_file; open_stream reads bigger files",
+    )
 }
 
 /// `{path}` → the contents as base64, up to the caller's answer size. Only a regular file: a

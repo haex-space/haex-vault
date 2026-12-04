@@ -41,6 +41,13 @@ impl OpenFileSource {
     }
 }
 
+impl OpenFileSource {
+    /// The size read when the file was opened, which never changes.
+    pub fn size_at_opening(&self) -> u64 {
+        self.size
+    }
+}
+
 /// Reads at `position` without moving a shared offset.
 fn read_at(file: &std::fs::File, buffer: &mut [u8], position: u64) -> std::io::Result<usize> {
     #[cfg(unix)]
