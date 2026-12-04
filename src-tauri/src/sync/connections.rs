@@ -215,6 +215,10 @@ pub(crate) async fn follow(
     first: ConnectionPath,
     feed: impl Stream<Item = ConnectionPath>,
 ) {
+    log::info!(
+        "sync: the {purpose:?} connection to {} starts on {first:?}",
+        keys::hex(&remote[..4])
+    );
     registry.insert(
         key,
         Entry {
@@ -225,6 +229,10 @@ pub(crate) async fn follow(
     );
     futures::pin_mut!(feed);
     while let Some(path) = feed.next().await {
+        log::info!(
+            "sync: the {purpose:?} connection to {} now runs on {path:?}",
+            keys::hex(&remote[..4])
+        );
         registry.set_path(key, path);
     }
     registry.remove(key);
@@ -271,7 +279,9 @@ fn selected_addr(conn: &Connection) -> Option<TransportAddr> {
 }
 
 /// Applies one path event to the selected address; `Some(class)` when the class may have changed.
-/// After a `Lagged`, `reread` asks the connection itself (`None` when it is gone).
+/// Only a `Selected` carries the new address itself. Any other event, a path opening or closing or
+/// events lost to a lagging reader, can change what the connection sends on without a `Selected`
+/// following, so `reread` asks the connection itself (`None` when it is gone).
 fn apply(
     selected: &mut Option<TransportAddr>,
     event: PathEvent,
@@ -279,11 +289,7 @@ fn apply(
 ) -> Option<ConnectionPath> {
     match event {
         PathEvent::Selected { remote_addr, .. } => *selected = Some(remote_addr),
-        PathEvent::Closed { remote_addr, .. } if selected.as_ref() == Some(&remote_addr) => {
-            *selected = None;
-        }
-        PathEvent::Lagged { .. } => *selected = reread()?,
-        _ => return None,
+        _ => *selected = reread()?,
     }
     Some(classify(selected.as_ref()))
 }
