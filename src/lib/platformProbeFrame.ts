@@ -35,14 +35,20 @@ function escapeAttribute(value: string): string {
     .replaceAll('>', '&gt;')
 }
 
-/** The document of the probe frame: its script, and the video to read as an attribute. */
+/**
+ * The document of the probe frame: its script, and the video to read and the nonce to echo as
+ * attributes. The nonce lets the page recognise the frame's messages without trusting `event.source`.
+ */
 export function frameProbeDocument(
   scriptUrl: string,
   videoUrl: string,
+  nonce = '',
 ): string {
   return (
     '<!doctype html><html data-video="' +
     escapeAttribute(videoUrl) +
+    '" data-nonce="' +
+    escapeAttribute(nonce) +
     '"><body><script src="' +
     escapeAttribute(scriptUrl) +
     '"></script></body></html>'
@@ -81,4 +87,31 @@ export function judgeFrameReport(message: unknown): ProbeStep {
     )
     .join('; ')
   return { name: FRAME_STEP, ok: failed.length === 0, detail }
+}
+
+/** What the page saw of the frame while it waited: how far the frame got before it fell silent. */
+export interface FrameStages {
+  /** The iframe's `load` event fired. */
+  loaded: boolean
+  /** The frame's script ran far enough to send its first message. */
+  started: boolean
+  /** Messages the page received that carried the frame's nonce. */
+  fromFrame: number
+  /** Messages the page received that came from the frame's window. */
+  fromWindow: number
+}
+
+/** The detail of the step when the frame never reported: where it stopped, and what the policy said. */
+export function frameSilenceDetail(
+  limitMs: number,
+  stages: FrameStages,
+  violations: string[],
+): string {
+  const seen = (flag: boolean) => (flag ? 'yes' : 'no')
+  return (
+    `no report within ${limitMs} ms (frame loaded: ${seen(stages.loaded)}, ` +
+    `script started: ${seen(stages.started)}, messages with its nonce: ${stages.fromFrame}, ` +
+    `from its window: ${stages.fromWindow})` +
+    (violations.length ? `; policy violations: ${violations.join(', ')}` : '')
+  )
 }
