@@ -150,7 +150,7 @@ Each step is its own pull request from a topic branch; steps 3 to 5 can be revie
   clear error. Known only on a device.
 - **Temporary files after a crash**: no sweep next to the target (research R7); the name makes them recognizable.
 - **Development frames** keep their own policy; streams may be blocked there (quickstart).
-- **Spec amendments made while planning** (marked in the spec's clarifications for the operator to confirm): FR-003 now
+- **Spec amendments made while planning** (confirmed by the operator, listed in the spec's clarifications): FR-003 now
   limits bridge answers only; FR-015 says a stream holds the file, not its name; writing in parts is for paths, not
   documents.
 
