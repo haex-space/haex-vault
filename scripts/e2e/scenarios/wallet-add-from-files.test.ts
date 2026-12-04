@@ -199,7 +199,12 @@ scenario(
       await instance.waitForDisplayed('files-context-menu')
       await instance.click('files-menu-addToWallet')
       await instance.waitForDisplayed('wallet-import-form')
-      await instance.click('wallet-import-skip')
+      // Both dialogs open at once for a pass file and a picture, and the capture dialog is in front
+      // of the import form, so a driver click on "skip" would be intercepted: click it in the page.
+      await instance.exec(
+        `document.querySelector('[data-testid="wallet-import-skip"]').click()
+         return true`,
+      )
       await instance.waitForDisplayed('wallet-capture-dialog')
       ctx.step('selection: import dialog, then capture dialog')
 
