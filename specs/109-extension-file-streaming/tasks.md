@@ -83,6 +83,8 @@ the origin and the policy change alone change no behavior, because no stream exi
 - [ ] T009 [P] Write the failing policy tests in `src-tauri/src/extensions/protocol/csp_tests.rs`: with a stream origin,
       `media-src` and `connect-src` list exactly that origin after the bundle prefix; without one the policy is
       byte-identical to today's; no other directive changes in either case; a wildcard port never appears (FR-009).
+      Amended 2026-12-04: the source is `<origin>/<extension-id>/`, built by `registry/start.rs`; the policy takes it as
+      a prefix ending in `/`.
 - [ ] T010 Give `policy` and `for_bundle` in `src-tauri/src/extensions/protocol/csp.rs` a `stream_origin: Option<&str>`
       and add it to `media-src` and `connect-src` only; update the callers in `src-tauri/src/extensions/registry/start.rs`
       (the `Started` construction near the policy) and the existing tests that call `policy`.
@@ -134,7 +136,8 @@ while watching the app's memory (quickstart step 3, SC-001).
       frame's stream slot, while a stream a dialog choice allowed is not ended by revoking an unrelated permission
       [SC-004]; closing the frame while a range is being served ends that request, and later requests answer `404`; a
       failed open (the limit reached, a file that cannot be opened) leaves no open file and no working address behind
-      (FR-013).
+      (FR-013); the address is `<origin>/<extension-id>/<token>`, and under another extension's id or without one it
+      answers `404` (also in `src-tauri/src/files/media/server_tests.rs` for a scoped grant) [FR-004].
 
 ### Implementation for User Story 1
 
@@ -152,7 +155,9 @@ while watching the app's memory (quickstart step 3, SC-001).
       final path component, and verify the opened file's identity (device and inode on Unix; file identity on Windows)
       against the authorized target before serving it. Refuse a link swap between authorization and open. Refuse the
       17th with `LimitExceeded` before anything is opened, build the `OpenFileSource`, take the media type from
-      `extensions::mime::for_path`, register it with `MediaServer::register_file(frame, root, source)` and record it
+      `extensions::mime::for_path`, register it with `MediaServer::register_file(frame, root, source)` under the extension's id as scope (the server serves such a token only
+      at `/<extension-id>/<token>`: `Grant` gets an optional scope, `http::token_of` reads it, grants of the host's own
+      window have none and keep `/<token>`; address and tests change accordingly, amended 2026-12-04) and record it
       last, so that a failure on the way leaves neither an open file nor a registered address. The stream id is
       the address's token. Declare the module and its test module (`#[path = "streams_tests.rs"]`) in
       `src-tauri/src/extensions/fs/mod.rs`.
@@ -202,7 +207,8 @@ while watching the app's memory (quickstart step 3, SC-001).
       `GET` with `Range` with `206` and the right `Content-Range`, and a range behind the size with `416` and the size.
 - [ ] T027 [US2] Extend `scripts/e2e/scenarios/extension-file-streams.test.ts`: the fixture extension gives a small video
       file's address to a `<video>`, waits for it to play, seeks, and checks `currentTime`; and a `fetch` from the frame to
-      a second local listener the scenario starts (another port on `127.0.0.1`) is refused by the policy [US2.2, FR-009].
+      a second local listener the scenario starts (another port on `127.0.0.1`) is refused by the policy [US2.2, FR-009]; and a fetch from the frame to the same token under a second extension's
+      id is refused by the policy too [FR-004].
 - [ ] T028 [US2] By hand (quickstart step 3): a 1 GB video through an extension starts in under 2 s and a jump to the
       middle starts in under 1 s on Linux, macOS, Windows, measured as the quickstart describes [SC-002]; the Android check follows with stage C. Note the result in
       `spec.md`; if a system misses the target, say so there and in `plan.md` before merging.

@@ -70,9 +70,9 @@ streams use the id of the frame (`FrameSession.frame`) as that owner. Ending a f
   (`extensions/commands/frames.rs`) already calls `FsState::frame_closed`, the place that forgets everything a frame
   chose; the streams join it.
 - The token is a random UUIDv4 and a request without a known token is `404`, so another frame, another extension or a
-  program that does not know it cannot read the stream (FR-004). Whoever learns the address is the frame that was
-  given it; the spec's edge case about a leaked address is covered by the token being the only key, as for the file
-  browser's own addresses.
+  program that does not know it cannot read the stream (FR-004). The address also carries the extension's id (R4), so
+  a frame of another extension that learned it could neither load it (its policy) nor use it (the server). Within the
+  extension the token is the only key, as for the file browser's own addresses.
 - The server and every token end with the vault session (ADR 0003): `MediaServer::start` takes the gate's token.
 - A drive released by spec 064 calls `release_under(prefix)`; streams registered with `register_file(root)` end with
   it, so an unplugged or ejected drive ends the stream instead of leaving the drive busy.
@@ -84,18 +84,25 @@ its frame, like the choice. The function is extended, not copied.
 
 ## R4 - The frame's policy must let it reach its own streams and nothing else
 
-**Decision**: The policy of an extension frame (`extensions/protocol/csp.rs`) gets one more source, the exact origin
-`http://127.0.0.1:<port>` of the media server, in `media-src` and `connect-src`. It is added when the bundle's policy is
-built (`registry/start.rs`), from an origin the host learns once at start-up, next to its file environment.
+**Decision**: The policy of an extension frame (`extensions/protocol/csp.rs`) gets one more source, the part
+`http://127.0.0.1:<port>/<extension-id>/` of the media server, in `media-src` and `connect-src`. It is added when the
+bundle's policy is built (`registry/start.rs`), from an origin the host learns once at start-up, next to its file
+environment, and the id of the extension being started. A stream's address is `http://127.0.0.1:<port>/<extension-id>/<token>`;
+the server serves a token only under the id of the extension that owns it (amended 2026-12-04 at the operator's
+request, as the files of an extension are bound by their URL prefix).
 
 **Rationale**:
 
 - Today `connect-src` and `media-src` allow only the bundle's own prefix, so an address on the server is blocked; this
   is the finding that keeps the feature from working with no host change at all.
 - The port is random but fixed for the life of the process (`MediaServer::start` runs once in `lib.rs`), and the policy
-  of a bundle is built at start in the same process, so one exact origin is enough.
+  of a bundle is built at start in the same process, so the origin plus the extension's id is known when it is built.
+- The path part keeps a frame of another extension out even if it learned a token: the web view refuses the request
+  by policy, and the server refuses it because the id does not match. CSP host sources with a path are supported by
+  all four web views. The binding is per extension, not per frame: the policy belongs to the bundle, so frames of one
+  extension share it.
 - A wildcard (`http://127.0.0.1:*`) would let a frame call any service the person runs on the same machine. FR-009
-  forbids it, and the exact origin does not need it.
+  forbids it, and a path under the exact origin does not need it.
 
 **Not covered**: A development frame (spec 017 US12) is a page of a development server with its own policy, set by that
 server. Streams work there only if that policy allows the origin; the host does not change it. This is noted in the

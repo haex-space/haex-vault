@@ -52,7 +52,7 @@ fn the_policy_allows_only_the_prefix_and_the_hashes() {
 }
 
 const PREFIX: &str = "haex-ext://localhost/0123/";
-const STREAMS: &str = "http://127.0.0.1:41873";
+const STREAMS: &str = "http://127.0.0.1:41873/0123/";
 
 fn directive(policy: &str, name: &str) -> String {
     policy
@@ -64,7 +64,7 @@ fn directive(policy: &str, name: &str) -> String {
 }
 
 #[test]
-fn a_stream_origin_joins_media_src_and_connect_src_after_the_prefix() {
+fn a_stream_prefix_joins_media_src_and_connect_src_after_the_bundle_prefix() {
     let policy = policy(PREFIX, &BTreeSet::new(), Some(STREAMS));
     assert_eq!(
         directive(&policy, "media-src"),
@@ -77,7 +77,7 @@ fn a_stream_origin_joins_media_src_and_connect_src_after_the_prefix() {
 }
 
 #[test]
-fn without_a_stream_origin_the_policy_is_what_it_was() {
+fn without_a_stream_prefix_the_policy_is_what_it_was() {
     let policy = policy(PREFIX, &BTreeSet::from(["'sha256-AAA='".to_string()]), None);
     assert_eq!(
         policy,
@@ -93,7 +93,7 @@ fn without_a_stream_origin_the_policy_is_what_it_was() {
 }
 
 #[test]
-fn a_stream_origin_changes_no_other_directive() {
+fn a_stream_prefix_changes_no_other_directive() {
     let hashes = BTreeSet::from(["'sha256-AAA='".to_string()]);
     let with = policy(PREFIX, &hashes, Some(STREAMS));
     let without = policy(PREFIX, &hashes, None);
@@ -102,8 +102,10 @@ fn a_stream_origin_changes_no_other_directive() {
 }
 
 #[test]
-fn the_stream_origin_never_has_a_wildcard_port() {
+fn the_stream_prefix_is_never_a_wildcard_nor_the_whole_origin() {
     let policy = policy(PREFIX, &BTreeSet::new(), Some(STREAMS));
     assert!(!policy.contains(":*"), "{policy}");
-    assert!(!policy.contains("127.0.0.1 "), "{policy}");
+    // The path part stays: the origin alone would let a frame reach every extension's streams.
+    assert!(!policy.contains("127.0.0.1:41873;"), "{policy}");
+    assert!(!policy.contains("127.0.0.1:41873 "), "{policy}");
 }

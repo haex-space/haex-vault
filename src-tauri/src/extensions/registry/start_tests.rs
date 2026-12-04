@@ -88,12 +88,15 @@ fn a_complete_bundle_starts_and_is_ready_here() {
 }
 
 #[test]
-fn the_frames_policy_names_the_stream_origin_exactly_when_the_host_has_one() {
+fn the_frames_policy_names_the_extensions_part_of_the_server_when_the_host_has_one() {
     let setup = installed("good-notes-like.xt");
     let origin = "http://127.0.0.1:41873";
     let without = setup.start().unwrap();
     assert!(!without.csp.contains(origin));
     let with = start(&setup.vault, setup.extension, setup.device, 2, Some(origin)).unwrap();
+    let own_part = format!("{origin}/{}/", setup.extension);
+    assert_eq!(with.csp.matches(&own_part).count(), 2);
+    // Nothing but the extension's own part of the server: every mention carries its id.
     assert_eq!(with.csp.matches(origin).count(), 2);
 }
 

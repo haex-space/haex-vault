@@ -26,7 +26,8 @@ What they must show (spec scenario in brackets):
   `404` [SC-004];
 - a write session: pieces in order produce the file; a wrong offset is refused; an abort or a frame closed midway
   leaves the old file byte for byte [US4, SC-005];
-- the frame's policy has the exact origin in `media-src` and `connect-src`, and no other directive changed [FR-009].
+- the frame's policy has the server's origin with its extension's id as path prefix in `media-src` and `connect-src`,
+  and no other directive changed; the server serves a token only under its owner's id [FR-004, FR-009].
 
 ## 2. Platform probe (first, before anything else is built on it)
 

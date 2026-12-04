@@ -60,6 +60,15 @@ under the same limit). They are not part of this spec; see Assumptions.
   stay, the target never changes.
 - FR-003, FR-010, FR-012 and the Key Entities were made exact; SC-001, SC-002 and SC-005 name how they are measured.
 
+### Session 2026-12-04 (address bound to the extension, confirmed by the operator)
+
+- Q: Should the address be bound to the frame or to the extension? → A: To the extension, as the files of an extension
+  are (its URL prefix in its policy). The address becomes `http://127.0.0.1:<port>/<extension-id>/<token>`, the frame's
+  policy names `http://127.0.0.1:<port>/<extension-id>/` instead of the whole origin, and the server serves a token only
+  under its owner's id. A frame of another extension can neither load it nor use it. Binding it to one frame would need
+  a policy per frame, which the policy per bundle does not give; frames of one extension stay one trust domain (FR-004,
+  FR-009).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - An extension reads any part of a big file (Priority: P1)
@@ -167,8 +176,10 @@ check that the old file is intact.
 - The person withdraws the permission while a stream is open.
 - An extension that opens streams and never ends them.
 - A path that is not a regular file (device, pipe, folder): refused, as `read_file` does.
-- A frame of another extension, or a program on the machine, that has learned a stream's address: the address works
-  for whoever holds it while the stream is open (FR-004); a bridge call that names another frame's stream finds nothing.
+- A frame of another extension that has learned a stream's address: it cannot load it, because its policy names only its
+  own extension's part of the server and the server serves the address only under the owner's id (FR-004, FR-009). A
+  program on the machine, or another frame of the same extension, that has learned it: the address works for whoever
+  holds it while the stream is open (FR-004); a bridge call that names another frame's stream finds nothing.
 
 ## Requirements _(mandatory)_
 
@@ -186,9 +197,12 @@ check that the old file is intact.
   request; how much of it the frame reads at once is the frame's own choice.
 - **FR-004**: A stream MUST belong to the frame that opened it: it is opened, closed and counted for that frame, and a
   call that names another frame's stream finds nothing. It MUST end when that frame ends (tab closed, frame reloaded),
-  when the extension ends it, and when the vault session ends. Its address is unguessable and known only to the frame it
-  was given to. The address is a secret, not an identity: the host cannot tell which frame sends a request to it, so a
-  frame that passes the address on passes the access on, for as long as the stream is open.
+  when the extension ends it, and when the vault session ends. Its address is unguessable, known only to the frame it
+  was given to, and bound to the extension: it carries the extension's id, the policy of a frame of another extension
+  does not let that frame load it, and the server serves it under no other id. The address is a secret, not a frame's
+  identity: the host cannot tell which frame of the extension sends a request, so a frame that passes the address on to
+  another frame of the same extension, or to a program on the machine, passes the access on, for as long as the stream
+  is open.
 - **FR-005**: When the person withdraws the permission a stream was opened under, the streams opened under it MUST
   end, as an open watch of the filesystem API does.
 - **FR-006**: Only regular files MUST be streamable; anything else is refused with the error `read_file` gives.
@@ -197,7 +211,8 @@ check that the old file is intact.
 - **FR-008**: A frame MUST be able to give an open stream to a video or audio element and seek in it, on every
   system HaexVault runs on (Linux, macOS, Windows, Android).
 - **FR-009**: Making a stream reachable for such an element MUST NOT let the frame reach any other network
-  destination. The frame's rules for what it may load stay as they are, except for its own streams.
+  destination. The frame's rules for what it may load stay as they are, except for the part of the media server that carries its own
+  extension's id, where its own streams are.
 - **FR-010**: An extension MUST be able to write a file at a path in parts: start (authorized as `write_file`), send
   pieces in order, finish. Until it finishes, the file that was in that place stays as it was; aborting, or an
   interruption of any kind, leaves it so.
@@ -222,8 +237,8 @@ check that the old file is intact.
 - **File stream**: A read-only handle on one file, opened by one frame under one permission. Has a size, belongs to
   that frame, ends with it. Not a copy of the file.
 - **Stream address**: What a video or audio element of the frame is given to read the stream, and the secret that
-  finds the stream (`streamId` in the contract is its token). It works for whoever holds it, as long as the stream is
-  open (FR-004).
+  finds the stream (`streamId` in the contract is its token). It works for whoever holds it and reaches it under the
+  owning extension's id, as long as the stream is open (FR-004).
 - **Write session**: A write to one file in parts, with its own handle; changes the target only when it finishes.
 
 ## Success Criteria _(mandatory)_

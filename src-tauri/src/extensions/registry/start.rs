@@ -194,8 +194,8 @@ pub(crate) fn dev_prefix_here(db: &VaultDb, prefix: &TablePrefix) -> Result<bool
 }
 
 /// Checks and prepares `extension_id` on `device`. Blocking: run it on a blocking thread.
-/// `stream_origin` is the media server's origin (spec 109) for the frame's policy; `None` where
-/// there is no server.
+/// `stream_origin` is the media server's origin (spec 109); the frame's policy gets the part of it
+/// that holds this extension's streams, `<origin>/<extension-id>/`. `None` where there is no server.
 pub fn start(
     db: &VaultDb,
     extension_id: Uuid,
@@ -229,7 +229,13 @@ pub fn start(
                 let started = Started {
                     bundle_id: prepared.bundle_id,
                     entry: prepared.manifest.entry.clone(),
-                    csp: csp::for_bundle(&prepared.bundle, &prefix(extension_id), stream_origin),
+                    csp: csp::for_bundle(
+                        &prepared.bundle,
+                        &prefix(extension_id),
+                        stream_origin
+                            .map(|origin| format!("{origin}/{extension_id}/"))
+                            .as_deref(),
+                    ),
                 };
                 (
                     DeviceStatus::Ready,
