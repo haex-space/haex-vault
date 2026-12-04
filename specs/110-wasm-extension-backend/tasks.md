@@ -157,7 +157,7 @@ the echo component answers, the counter shows no memory between calls.
 - [ ] T015 [P] [US1] Write `src-tauri/src/extensions/bridge/backend_call_tests.rs` first: `extension_backend_call` is
       in `METHODS` with its module; for an extension without a `backend` block it answers 8001 with
       `details.class = "no_backend"` (1.4); the same for a `FrameSource::DevServer` session; a disabled extension answers
-      8002 before any component is read; `name` missing, not a string, empty or over 128 characters, or `params` not an
+      8002 before any component is read; `command` missing, not a string, empty or over 128 characters, or `params` not an
       object, answers 3001 `invalid_payload`. See them fail.
 - [ ] T016 [US1] In `src-tauri/src/extensions/bundle/manifest.rs` add `pub struct BackendDecl { component, world,
   resources }` and `BackendResources { wall_clock_ms, memory_mib, fuel }` (all `Option<u64>`), the field
