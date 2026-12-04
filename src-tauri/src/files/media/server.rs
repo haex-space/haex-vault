@@ -75,9 +75,15 @@ impl MediaServer {
         self.grants.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The origin of the server: scheme, host and port, without a trailing `/`. The policy of an
+    /// extension frame names exactly this to let the frame read its streams (spec 109 FR-009).
+    pub fn origin(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+
     /// The URL of `token`.
     pub fn url_of(&self, token: &str) -> String {
-        format!("http://127.0.0.1:{}/{token}", self.port)
+        format!("{}/{token}", self.origin())
     }
 
     /// Serves `source` for `tab` under a new token; returns its URL.
