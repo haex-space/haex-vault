@@ -4,10 +4,10 @@
  * media server is a cross-origin one. This step asks the question spec 109 stands on: may such a
  * frame read the media server with `fetch` and a `Range` header, and play and seek a video from it?
  *
- * The frame's document is `srcdoc` and its script is the app's own file
- * (`public/platform-probe-frame.js`), because the window's policy allows scripts only from the
- * app. It does not stand in for the `haex-ext` document of a real extension; that is checked by
- * the end-to-end scenario of spec 109 (T024).
+ * The frame's page comes from the probe's own server (`platform_probe.rs`, route `/__frame`, script
+ * `platform_probe_frame.js`) and not from the window: a page of the window would inherit the
+ * window's policy, which an extension's page does not. It still does not stand in for the
+ * `haex-ext` page of a real extension; the end-to-end scenario of spec 109 (T024) checks that.
  *
  * This file is the part without a DOM, so the Node checks run it; the frame itself is built by
  * `runFrameProbe` in `platformProbeMedia.ts`.
@@ -17,8 +17,8 @@ import type { ProbeStep } from './platformProbe.ts'
 /** The name of the step in the probe's report. */
 export const FRAME_STEP = 'extension-frame-stream'
 
-/** Where the app serves the frame's script. */
-export const FRAME_SCRIPT_PATH = '/platform-probe-frame.js'
+/** The route of the frame's page on the probe's server. */
+export const FRAME_PATH = '/__frame'
 
 /** One part of the frame's report, as `platform-probe-frame.js` sends it. */
 interface FramePart {
@@ -27,32 +27,17 @@ interface FramePart {
   detail?: string
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
-
 /**
- * The document of the probe frame: its script, and the video to read and the nonce to echo as
- * attributes. The nonce lets the page recognise the frame's messages without trusting `event.source`.
+ * The address of the frame's page: the video to read and the nonce to echo travel in its query. The
+ * nonce lets the window recognise the frame's messages without trusting `event.source`.
  */
-export function frameProbeDocument(
-  scriptUrl: string,
+export function frameProbeUrl(
+  port: number,
   videoUrl: string,
-  nonce = '',
+  nonce: string,
 ): string {
-  return (
-    '<!doctype html><html data-video="' +
-    escapeAttribute(videoUrl) +
-    '" data-nonce="' +
-    escapeAttribute(nonce) +
-    '"><body><script src="' +
-    escapeAttribute(scriptUrl) +
-    '"></script></body></html>'
-  )
+  const query = new URLSearchParams({ video: videoUrl, nonce })
+  return `http://127.0.0.1:${port}${FRAME_PATH}?${query}`
 }
 
 function isPart(value: unknown): value is FramePart {
