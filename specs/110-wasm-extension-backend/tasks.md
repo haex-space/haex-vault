@@ -366,42 +366,42 @@ spec there, so T044 writes a short one.
 **Independent Test**: the crate's tests and `vitest` in that repository; a bundle with a valid block verifies, each bad
 block is refused with `manifest_invalid` and the path.
 
-- [ ] T044 [US4] In the vault-sdk checkout create a worktree
+- [x] T044 [US4] In the vault-sdk checkout create a worktree
       (`git worktree add .worktrees/backend-block -b feat/backend-block --no-track origin/main`) and write the short spec
       there with `/speckit-specify` from `specs/110-wasm-extension-backend/contracts/manifest-backend.md` and the
       client part of `contracts/bridge-backend.md`; the stage A documents are the source, not to be copied wholesale.
-- [ ] T045 [P] [US4] In `crates/haex-bundle/src/backend.rs` write the tests first (`backend_tests.rs` or the crate's test
+- [x] T045 [P] [US4] In `crates/haex-bundle/src/backend.rs` write the tests first (`backend_tests.rs` or the crate's test
       layout) from the table of `contracts/manifest-backend.md`: a valid block passes; not an object, an unknown key in
       `backend` or in `resources`, a missing or non-string `component` or `world`, a component path that breaks the path rule
       or does not end `.wasm`, a component that is not a file of the bundle, a `world` that does not match
       `^haex:[a-z][a-z0-9-]*@\d+\.\d+\.\d+$`, a resource that is not a positive integer: each refused with
       `manifest_invalid` and the right path. See them fail.
-- [ ] T046 [US4] Implement `check_backend(backend: &JsonValue, files: &[SignedFile]) -> Result<(), String>` in
+- [x] T046 [US4] Implement `check_backend(backend: &JsonValue, files: &[SignedFile]) -> Result<(), String>` in
       `crates/haex-bundle/src/backend.rs` (the pattern of `openers.rs`, the error names the first broken rule) and call it
       from `assert_valid_manifest` in `crates/haex-bundle/src/verify.rs` next to `check_openers`. Add the module to
       `lib.rs`. Make T045 pass. Add one test vector of a valid bundle with a backend block to `test-vectors/`.
-- [ ] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(operation: string, payload?: unknown):
-Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
+- [x] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(operation: string, payload?: unknown):
+  Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
       `details.class` rejects with an error that carries `class`, `code` and `message`. Write the vitest first
       (`src/api/__tests__/backend.test.ts`): the right method and params; a `1004` answer repeats the call after
       `extension:permission-resolved` (reuse `permissionRetry.ts`, up to `MAX_PERMISSION_PROMPTS`); each class of the
       contract reaches the caller with its `class`; `payload` of 4 MiB or more is rejected before sending. Export it from the
       package entry like the other APIs.
-- [ ] T048 [P] [US4] Add the `backend` block to the TypeScript manifest type and to the manifest builder or validator the
+- [x] T048 [P] [US4] Add the `backend` block to the TypeScript manifest type and to the manifest builder or validator the
       `haex` tool uses (find with `grep -rn "openers" src/ scripts/`), with tests: the block round-trips, unknown keys are
       refused.
-- [ ] T049 [P] [US4] Add `examples/backend-echo/`: a Rust crate for `wasm32-unknown-unknown`, turned into a component, that implements `handle` of
+- [x] T049 [P] [US4] Add `examples/backend-echo/`: a Rust crate for `wasm32-unknown-unknown`, turned into a component, that implements `handle` of
       `haex:backend@0.1.0` (the `wit` file copied from the contract, `wit-bindgen` for the bindings), the method names of
       the 13 methods, typed wrappers for the storage ones and `host.call` for the rest, an `echo`, a `parse` and a `count` operation, a manifest with the block, and a README with the
       author rule of the contract (requests that may prompt before the first write). Build it in CI if the repository builds
       examples; otherwise document the command.
-- [ ] T050 [P] [US4] Document in the vault-sdk docs (where manifests are described) the `backend` block, the world version
+- [x] T050 [P] [US4] Document in the vault-sdk docs (where manifests are described) the `backend` block, the world version
       rule of research R3, and the author rule; add the CHANGELOG entry through a conventional commit
       (`feat(bundle): backend block in the manifest`, `feat(client): backend.call`).
-- [ ] T051 [US4] Run the repository's gates (crate tests, `vitest`, typecheck, prettier, the example build), open the pull
+- [x] T051 [US4] Run the repository's gates (crate tests, `vitest`, typecheck, prettier, the example build), open the pull
       request, merge it with rebase-merge, and let the release workflow publish. Record the **full merge commit SHA** in
       the pull request of stage A and in `specs/110-wasm-extension-backend/research.md` R10.
-- [ ] T052 [US4] Verify that the three vault-sdk crates share one pin in haex-vault (`haex-bundle`, `haex-autofill`,
+- [x] T052 [US4] Verify that the three vault-sdk crates share one pin in haex-vault (`haex-bundle`, `haex-autofill`,
       `haex-passgen`, `src-tauri/Cargo.toml` lines near 227-233): they must be bumped together.
 
 ---
