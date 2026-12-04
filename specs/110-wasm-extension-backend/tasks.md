@@ -381,7 +381,7 @@ block is refused with `manifest_invalid` and the path.
       from `assert_valid_manifest` in `crates/haex-bundle/src/verify.rs` next to `check_openers`. Add the module to
       `lib.rs`. Make T045 pass. Add one test vector of a valid bundle with a backend block to `test-vectors/`.
 - [x] T047 [P] [US1] In `src/` (TypeScript) add `src/api/backend.ts`: `backend.call(operation: string, payload?: unknown):
-  Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
+Promise<unknown>` over the bridge method `extension_backend_call` with params `{operation, payload}`; a bridge error with
       `details.class` rejects with an error that carries `class`, `code` and `message`. Write the vitest first
       (`src/api/__tests__/backend.test.ts`): the right method and params; a `1004` answer repeats the call after
       `extension:permission-resolved` (reuse `permissionRetry.ts`, up to `MAX_PERMISSION_PROMPTS`); each class of the
