@@ -260,8 +260,10 @@ check that the old file is intact.
 
 ## Measurements
 
-Taken by the scenario `extension-file-streams-measure` on the Linux runner of CI (debug build of the app, WebKitGTK under
-a virtual display), 2026-12-05. Other systems are not measured yet.
+Initial measurements from the first run of `extension-file-streams-measure` on the Linux runner of CI (debug build of the
+app, WebKitGTK under a virtual display), 2026-12-05. Other systems are not measured yet. That run stopped the jump timing
+when the seek reached ready state; the scenario now measures through the first `playing` event after `seeked`, so its next
+run supplies the comparable SC-002 measurement.
 
 - **SC-001** (2 GiB read, 8 MiB parts, checksum correct): the memory of app and web view together grew by 124.5 MiB and by
   136.9 MiB in the retry, limit 64 MiB: **not met as measured**. Read in 1 MiB parts the total grew by 41.6 MiB (app 0.1,
