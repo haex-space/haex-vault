@@ -114,8 +114,9 @@ data is unchanged; add a device-local table without a classification and check t
 
 ### User Story 4 - A person deletes everything that may be deleted (Priority: P3)
 
-One action deletes every clearable kind at once, after a single confirmation that lists what will be lost, and leaves the
-protected kinds alone.
+One action deletes every clearable kind of this vault at once, after a single confirmation that lists what will be lost, and
+leaves the protected kinds alone. The kinds shared by all vaults of the device are deleted only when the person switches
+them on separately, because the confirmation then has to say that other vaults lose them too.
 
 **Why this priority**: A convenience for a person who wants the device clean, for example before handing it on. It adds
 nothing the single deletions cannot do.
@@ -169,8 +170,10 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
   governed by their own specs where those say more.
 - **FR-009**: The page MUST show the total size of the device-local data and the size of each kind, current at the time
   the page is opened or refreshed, and the new sizes after a deletion.
-- **FR-010**: One action MUST delete every clearable kind after a single confirmation that lists each loss, leaving the
-  protected kinds alone, and MUST say which kind it could not delete and why.
+- **FR-010**: One action MUST delete every clearable kind of this vault after a single confirmation that lists each loss,
+  leaving the protected kinds alone, and MUST say which kind it could not delete and why. Kinds shared by all vaults of the
+  device MUST be included only when the person switches them on, and the confirmation then MUST say that other vaults lose
+  them too (FR-013).
 - **FR-011**: The page MUST be available only while a vault is unlocked and MUST act only on the device-local data of this
   vault and on the device-wide files of this device; it MUST NOT touch data that syncs or the content of the vault, and MUST
   NOT affect other devices.
