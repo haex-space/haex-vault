@@ -134,7 +134,7 @@ fn waiters_of_two_extensions_are_served_round_robin() {
         for (name, extension) in [("a1", a), ("a2", a), ("b1", b)] {
             let served = served.clone();
             let scheduler = &scheduler;
-            let before = waiting(&scheduler);
+            let before = waiting(scheduler);
             scope.spawn(move || {
                 let slot = scheduler
                     .acquire(extension, soon(), &no_cancel())
@@ -143,7 +143,7 @@ fn waiters_of_two_extensions_are_served_round_robin() {
                 std::thread::sleep(Duration::from_millis(20));
                 drop(slot);
             });
-            wait_until(|| waiting(&scheduler) > before);
+            wait_until(|| waiting(scheduler) > before);
         }
         drop(hold);
         let got: Vec<&str> = (0..3).map(|_| order.recv().expect("served")).collect();

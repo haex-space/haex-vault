@@ -35,11 +35,13 @@ impl HostBridge for Recording {
 }
 
 /// What a fixture's `handle` does.
+type FixtureBody<'a> = dyn Fn(&[(i32, i32)]) -> String + 'a;
+
 struct Fixture<'a> {
     /// Strings the body refers to by index: the data segments, in this order.
     strings: &'a [&'a str],
     /// Core WebAssembly text of the body of `handle`, given the `(offset, len)` of every string.
-    body: Box<dyn Fn(&[(i32, i32)]) -> String + 'a>,
+    body: Box<FixtureBody<'a>>,
 }
 
 const HANDLE_AREA: i32 = 512;
