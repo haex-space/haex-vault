@@ -1,0 +1,175 @@
+# Research: Protocol-hygiene probes for local models
+
+Facts below were read from the code on 2026-12-05 (branch `main` at the fork point) unless a line says it is an estimate.
+
+## R1 – Where the run sits in the load flow
+
+**Decision**: Run the checks inside `load_model_inner` ([chat/model_loading.rs](../../src-tauri/src/chat/model_loading.rs)),
+after the engine is in memory and before the session is published and `set_model_ready` / the `Ready` event go out. The load
+gets a new phase `LoadPhase::Checking` (wire value `checking`, like `loading`). The run takes the load's own cancel token
+and one more token for "Skip".
+
+**Rationale**: The spec asks for the model to be offered in the chat only after the checks (clarification 2026-12-05). The
+chat already treats "not ready" as "cannot write": `model-load-status` carries `loading` plus a phase, the store turns the
+phase into a label (`loadingLabel` in `stores/models.ts`), and `StatusBanners.vue` shows it. A new phase therefore needs one
+enum variant, one label and one button, and no second mechanism for "the model is not usable yet". A load that is
+cancelled or superseded already returns `LoadOutcome::Cancelled` (`cancelled(cancel) || superseded(...)`), which is what
+"picking another model ends the run" needs (FR-001).
+
+Both modes pass here. `LoadMode::Chat` (the person picks the model) and `LoadMode::Activate` (the settings load it) call
+`load_model_inner`; a model that is already in memory is `held` and does not load again, so it does not run the checks
+again (it ran them when it was activated). `loads_local` is the existing flag for "this call put a local model into memory"
+and is the condition for the checks; api-key and delegate models never reach them (FR-016).
+
+**Alternatives considered**: (a) Run after `Ready`, like the self-test, and block the composer in the frontend: two places
+would have to agree on "not usable", and a message typed in the gap would race the run. (b) Run at the end of a download:
+rejected, the checks need the loaded model and a download must not load one (spec Edge Cases, FR-001).
+
+## R2 – The requests go through `stream_chat`, not through the evaluation runner
+
+**Decision**: Each check is one request through `ProviderAdapter::stream_chat` with `Sampling::Deterministic`, no system
+prompt, a fixed user text and a small `max_new_tokens`. The stream is drained by the existing one-step helper `ask` of the
+evaluation runner, widened to also return the thinking text and the `Done` figures (see the proposal in the plan). The
+verdicts are pure functions over that answer.
+
+**Rationale**: The evaluation runner scores "which action did the model choose" against the real tool registry and the
+example sentences; it needs action definitions, the search tool and the tool snapshot, and its self-test takes about 1.3
+minutes for five sentences. The checks need none of that: a fixed tool, a fixed question, and a read of what came out of the
+engine's own output parser. `ask` already does the draining, the cancellation and the error mapping, and a second copy
+exists in `chat/compact/summarize.rs`; a third would be the "similar but different" copy the graphify-first rule warns about.
+`valid_against` (`chat/eval/scoring.rs:135`) already checks a call's input against a schema; the tool check uses it as is.
+
+**What is read**: the stream is what the engine delivers after its parser has run: `Delta.content`, `Delta.reasoning`,
+`ToolCalls`, `Done`. Leftover markup in `content` therefore means the parser did not take it out, which is the failure the
+spec is about. For tests, a recorded raw output is pushed through the engine's own output parser (the streamer in
+`llm/llamacpp/streaming.rs` and `ChatFormat::parse`) to give the same chunks; the verdict is then pure. This is how FR-008 is
+met: the verdict needs no model; the parsing step is the engine's own code under test.
+
+**Alternatives considered**: Feeding the engine's parser a recorded text only (skipping `stream_chat`) tests the parser but
+not the path the chat uses; the real-model manual test (R4) covers that path once.
+
+## R3 – Results are kept per check, so a slow device converges
+
+**Decision**: Each finished check is written as its own row; a check that did not finish is not written. At the next load
+only the checks without a row that still holds run again. A run that ends early (skip, switch, budget) keeps what finished.
+
+**Rationale**: The spec's first reading was "an unfinished run is no result, run again at the next load". On a device where
+the whole run does not fit the budget, that makes every load of that model wait the full budget and finish nothing, for as
+long as the person uses the model. With one row per check the run converges: each load finishes at least the checks it can,
+and the missing ones get shorter each time. The user-visible rules stay the same: a cut-off check is shown as "not finished",
+never as a verdict (US4 scenario 2), and nothing half-finished is stored. FR-013 and the Edge Cases of the spec were
+reworded to say this (2026-12-05).
+
+**Alternatives considered**: One row per run (simpler, loops on a slow CPU); a retry counter that gives up after three runs
+(adds state and a silent "never checked" model, which the operator chose against by requiring the checks before first use).
+
+## R4 – Budget and token caps: measure first
+
+**Decision**: One deadline of 120 s for the whole run (FR-003, FR-015); a check does not start with less than 4 s left; the
+budget ending leaves the unstarted checks "not finished". Provisional caps per request: tool call 192 tokens, round trip 128,
+thinking off 32, thinking on 384. The first task is an `#[ignore]` manual test that loads Qwen3-4B on a CPU-only build,
+runs the four checks and prints the time and tokens of each; the caps and SC-002 are set from that run.
+
+**Rationale**: The only measured figure is the self-test (about 1.3 minutes for five sentences, spec 032 `eval-results.md`,
+about 16 s per generation). Four short generations should fit in 60 to 90 s; that is an estimate and is the one number in
+this plan that has to be measured before it is trusted. The thinking-on request is the long one (a thinking model writes
+before it answers), hence the largest cap; an answer cut by the cap has no leak in it and the check passes (R8).
+
+## R5 – Two versions decide whether a result still holds
+
+**Decision**: `CHECK_SUITE_VERSION` (a constant in `chat/model_checks/mod.rs`: the fixed texts, the example tool, the caps
+and the verdict rules) and `OUTPUT_SUPPORT_VERSION` (a constant in `llm/llamacpp/formats/mod.rs`: the output formats and
+their parsers). A row holds when its file hash and both versions equal the current ones. A unit test pins a digest of the
+declared markers of `FORMATS`, so adding or changing a marker without bumping `OUTPUT_SUPPORT_VERSION` fails the test.
+
+`// ponytail:` the test sees a change to the declared markers, not a change inside a parser. The ceiling is that a parser fix
+that touches no marker needs a manual bump; the review of a change to `formats/` is where that is caught. Upgrade path: a
+digest of the parser's own recorded-output fixtures instead of the markers.
+
+**Rationale**: The app version would invalidate every result at every update and make each model wait again after each
+update; a hash of the markers alone misses parser logic. A hand-bumped constant with a test on the declared markers is the
+smallest thing that catches the common change and costs no wait on an unrelated update.
+
+## R6 – One table of its own, migration `0074`
+
+**Decision**: A new table `model_checks_no_sync` (migration `0074_model_checks_no_sync`, file
+`identity/migrations_model_checks.rs`), primary key `(model_id, check_name)`.
+
+**Rationale**: The latest migration in `identity/` is `0073_link_resume`; `0074` is the next. Another open change may take
+the number first, so the number is confirmed when the migration is written (a task). Its own table, not a column on
+`device_downloaded_models_no_sync`: spec 112 classifies every device-local table as clearable or protected and the file
+registry is protected (deleting it forgets installed models), while the checks are clearable (they run again). Two kinds in
+one table could not be classified. The row holds the file hash, so a result for a replaced file is recognisably stale.
+
+The `models` row already holds `file_sha256`, which `verify_local_model_integrity` checks on every load before the engine
+loads; a model with no valid hash fails that check and never reaches the checks, so the key is always present when it is read.
+
+## R7 – Device-local, copy-safe, and a line for spec 112
+
+**Decision**: The table is device-local (`_no_sync`). Spec 112's classification gets one line: kind `model-checks`,
+clearable, reason "the checks run again at the next load of each model".
+
+**Rationale**: Whether a model's output parses depends on the file and the engine build on this device. ADR 0001 warns that a
+`_no_sync` row travels with a copied vault file; here that is harmless: the key holds the file hash and the versions, so a
+copy is either true on the other device (same file, same versions) or ignored. The rows are a cache, not an identity or a
+secret; that is why `_no_sync` is acceptable here although the ADR reserves the suffix for transient state, and why no
+`vault_device_uuid` column is needed. The test of spec 112 that fails on an unclassified table will catch it if the line is
+missing.
+
+## R8 – Verdicts, the markup list and the speed figure
+
+**Decision**:
+
+- **Leftover markup** comes from `FORMATS` (Gemma4, QwenXml, Hermes): each format's `marker()` and `stray_markers()` are
+  _tool_ markup, each format's `thinking().open/close` is _thinking_ markup. One function, `leftover_markup(text)`, returns
+  which kind and which marker matched, looking for the marks of every format, not only the detected one (a model may write
+  another family's syntax). A new format that implements `ChatFormat` is covered without a second list (FR-007).
+- **Every request's content** is read for both kinds of markup. The thinking checks therefore only add the on/off toggle;
+  a model that thinks aloud in a tool check is caught there too.
+- **Tool check**: error, then markup in the content (`leaked_tool_call` or `leaked_thinking`), then no call (`no_call`),
+  then a wrong tool name or an input that fails `valid_against` (`call_not_valid`), then passed.
+- **Round trip**: the history is user message, `ChatRole::ToolCall`, `ChatRole::ToolResult`; it fails with
+  `no_answer_after_result` when the content is empty or another call arrives, and with a leak kind on markup.
+- **Thinking off / on**: a request with `reasoning_requested` false / true and no tools; markup in the content fails it.
+  Whether thinking can be toggled is read from the template the way `llm/probe.rs` reads tool support: render with
+  `enable_thinking` false and true and compare (`ThinkingTemplateProbe::{Toggles, Fixed, Inconclusive}`). Only `Toggles`
+  runs the two thinking checks; otherwise both are `skipped` (spec US2 scenario 3).
+- **Tool checks are skipped** when the existing template probe says `IgnoresTools` (spec Edge Cases).
+- **Speed** is not a request of its own: it is the sum of `completion_tokens` over the sum of `total_ms` of the finished
+  checks, read from `StreamChunk::Done`.
+
+`// ponytail:` the speed figure includes prompt processing and the first cold run, so it undershoots the steady rate. The
+ceiling is "one rough number on this device" (the spec says so on the page). Upgrade path: take the rate of the last check
+only. The thinking-on check passes when the cap ends the request before an answer, because the check looks for leaks and an
+unfinished answer has none; a leak after a very long thought goes unseen.
+
+## R9 – What the person sees, and "Run again"
+
+**Decision**: While the phase is `checking`: the existing status line reads "Checking {modelName} for first use…" and carries a
+"Skip" button (`skip_model_checks`). A failed check puts a passive hint at the model in the picker
+(`ModelSelection.vue`) that leads to `InstalledModels.vue`, where a section lists each check with its status, kind and
+sentence, the speed, and a "Run again" button. "Run again" deletes the model's rows and, if that model is the loaded local
+model, reloads it through the path the settings' activation uses, so the next load runs the checks; otherwise the next load
+does.
+
+**Rationale**: Running in place while the chat uses the same engine would need a second guard against a running turn; a reload
+reuses the whole load flow, including the "checking" status and the skip, and "Run again" is rare. `// ponytail:` the ceiling
+is the load time of the model on a re-run.
+
+## R10 – What is logged
+
+**Decision**: One line per finished check through the diagnostic log (spec 098), as `selftest.rs` logs through `log`:
+model id, format name, check, status, kind, duration, the matched marker (a fixed string from the formats, never the answer),
+and the two versions. The format name needs one more default method on the adapter trait (`output_format`), because the
+chat state does not expose it today.
+
+**Rationale**: SC-005 asks that a maintainer can name the format and the kind from the log alone, and SC-006 that no
+conversation text and no model text is in it. The matched marker is enough to open a parser issue; the answer text is not
+needed and is not kept.
+
+## R11 – Unknown family versus deviating output (a correction of the first spec draft)
+
+The engine chooses the format from the model file's chat template (`formats::detect`) and refuses a template it does not know
+(spec 070 US3). A family unknown to the engine never loads, so it never reaches the checks. The case the checks exist for is a
+file whose template matches a known format but whose output deviates: a fine-tune, a newer version of a known family, an odd
+quantisation. The spec's Background and its first story were reworded accordingly (2026-12-05).

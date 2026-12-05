@@ -21,8 +21,10 @@ itself, 1-bit models, cloud models.
   sentences that counts how often the model chooses the right action. Qwen3-4B reaches 4 of 5 and takes about 1.3 minutes
   on a CPU (spec 032 `eval-results.md`). Both checks answer one question: _can this model choose a tool?_
 - **What nobody checks.** HaexVault reads the raw text of a local model with a parser for each output format (spec 070;
-  the Hermes, Qwen XML and Gemma 4 formats). A model of a new family, or one with a deviating template, can fail in a way
-  the self-test does not see: the call stays in the answer as text (`<tool_call>…`), the thinking is shown to the person as
+  the Hermes, Qwen XML and Gemma 4 formats). The engine picks the format from the model file's own chat template and refuses a
+  template it does not know (spec 070 US3), so an unknown family never loads. A fine-tune or a newer version of a known
+  family, whose template matches a known format but whose output deviates from it, can fail in a way the self-test does
+  not see: the call stays in the answer as text (`<tool_call>…`), the thinking is shown to the person as
   if it were the answer, or the answer after a tool result never comes. The self-test scores which action was chosen and
   with which inputs; it does not read the answer text for leftover markup. The person sees a broken chat and cannot tell
   whether the model is weak or the parser does not know it.
@@ -61,7 +63,7 @@ itself, 1-bit models, cloud models.
 
 ### User Story 1 - A leaking tool call is found before the person meets it (Priority: P1)
 
-A person installs a local model of a family HaexVault has not seen. When the model loads for the first time, HaexVault
+A person installs a local model, for example a fine-tune or a newer version of a family HaexVault knows. When the model loads for the first time, HaexVault
 asks it, before the model is offered in the chat, to call a harmless example tool and reads what comes back. If the call arrives as a call, the check passes. If
 the call arrives as text in the answer (`<tool_call>`, `[TOOL_CALLS]`, `<function=` or the like), or the arguments are not
 valid, the check fails and says which of the two it was.
@@ -178,8 +180,12 @@ rate.
   message field for that model; the person can pick another model at once.
 - The person picks another model, the model is unloaded, or the vault closes during a run: the run ends at once, nothing is
   stored as a result, and the checks run again at the next load of that model.
-- A run that did not finish (skipped, switched away, closed vault, budget used up, engine error): the model is offered in the chat
-  anyway once the run has ended; a budget that ran out or an error never keeps a model from the person.
+- A run that did not finish (skipped, switched away, closed vault, budget used up): the model is offered in the chat
+  anyway once the run has ended; a budget that ran out never keeps a model from the person. The checks that did finish
+  before the end keep their results; only the others run again at the next load, so a slow device gets through them over
+  a few loads instead of waiting the whole budget at every load.
+- A check whose request ends in an engine error is finished with the status "error": the result is kept and shown, it
+  does not run again at the next load, and the person can run the checks again from the settings page (FR-014).
 - A request takes longer than its share of the time budget, or the whole budget is used up: that check is "not finished", not
   "failed"; the model is not blamed for a slow device.
 - The model fails to answer at all (the engine reports an error): the result is "error", not "failed"; an error is not
@@ -227,8 +233,8 @@ rate.
   diagnostic log with its kind. It MUST NOT hold any text of a conversation of the person.
 - **FR-013**: A finished result applies to a model file under a version of the checks and of the engine's output support.
   HaexVault MUST run the checks again when the file or either version has changed, and MUST NOT run them again otherwise
-  (apart from FR-014). A run that did not finish is no result: HaexVault MUST run the checks again at the next load until
-  a run finishes.
+  (apart from FR-014). A check that did not finish is no result and a run that ended early keeps the results of the checks
+  that finished: HaexVault MUST run only the missing checks again at the next load, until every check has a result.
 - **FR-014**: The person MUST be able to run the checks again from the model's settings page.
 - **FR-015**: The checks MUST finish within two minutes of their start on a device without a graphics card with the
   standard model (Qwen3-4B), counted without the tool-use self-test, which keeps its own limit (spec 032 SC-002a).
