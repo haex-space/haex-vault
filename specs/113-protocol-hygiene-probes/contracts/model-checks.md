@@ -34,20 +34,22 @@ ModelCheckReport {
 ```
 
 Without `modelId` it returns one report per installed local model that has any row for the current `vault_device_uuid` (the
-picker reads `hasFinding` from it). A result written by another device is never returned or treated as complete. Never
-returns text of a conversation or of a model answer.
+picker reads `hasFinding` from it). With `modelId`, it returns one report even when no rows exist; all four checks are
+listed in `missing` and `checks` is empty. A result written by another device is never returned or treated as complete.
+Never returns text of a conversation or of a model answer.
 
 ### `rerun_model_checks(modelId: string) -> ()`
 
-Deletes this device's rows for the model, emits `model-checks-updated`, and loads it through the normal settings activation
-path if it is inactive (or reloads it if already active), so the load runs the checks. Refused (`InvalidInput`) while a
-turn of the chat is running, as a model pick is.
+Loads the model through the normal settings activation path if it is inactive (or reloads it if already active), then runs
+every check even if its current result still holds. Each earlier row is replaced only when that check finishes; if the run
+is skipped, unfinished checks keep their previous rows. Refused (`InvalidInput`) while a turn of the chat is running, as a
+model pick is.
 
 ## Events
 
-| Event                  | Payload              | When                                                                        |
-| ---------------------- | -------------------- | --------------------------------------------------------------------------- |
-| `model-checks-updated` | `{ "modelId": "…" }` | rows were written or deleted for the model; the picker and settings re-read |
+| Event                  | Payload              | When                                                                                |
+| ---------------------- | -------------------- | ----------------------------------------------------------------------------------- |
+| `model-checks-updated` | `{ "modelId": "…" }` | a result row was written or replaced for the model; the picker and settings re-read |
 
 ## Backend interfaces (not wire)
 

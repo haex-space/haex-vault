@@ -15,7 +15,9 @@ Run every tool through `nix develop --command ...` from the checkout you work in
 Commits are Conventional Commits, English, short, with no tool attribution lines. A pull request merges with rebase-merge or
 a merge commit, never squash. Each pull request is its own topic branch in its own worktree. No touched file may end over 500
 lines, except `src-tauri/src/chat/model_loading.rs` (925 lines, carries a documented exception): it gets the call and the
-phase variant and nothing else (T019). Before authoring any new named function, struct or component, run
+phase variant and nothing else (T019). Split `src-tauri/src/identity/migrations.rs` and `src/composables/useChat.ts`
+before editing them so the resulting touched files remain under 500 lines. Before authoring any new named function, struct
+or component, run
 `graphify query "<intent>"` and use or extend what it finds (plan, Constitution Check); note the candidates in the PR.
 
 **Stories** (spec.md): US1 a leaking tool call is found before the person meets it (P1) · US2 thinking stays out of the
@@ -51,8 +53,9 @@ need A; C does not need B (a model with only the tool check still has results to
 ## Phase 2: Foundational (blocks every story)
 
 - [ ] T005 [P] Test first: `src-tauri/src/llm/llamacpp/formats/formats_tests.rs` gets tests for `leftover_markup`: each of the
-      three formats' `marker()` and `stray_markers()` is found as kind `Tool`, each `thinking()` tag as kind `Thinking`, a
-      clean answer returns `None`, text with another family's marker is found; and a test that pins a digest of every declared
+      three formats' `marker()` and `stray_markers()` is found as kind `Tool` unless it overlaps a thinking tag, each
+      `thinking()` tag is found as kind `Thinking` (which wins on overlap), a clean answer returns `None`, text with another
+      family's marker is found; and a test that pins a digest of every declared
       marker (research R5) next to `OUTPUT_SUPPORT_VERSION`. Seen to fail.
 - [ ] T006 Add `leftover_markup`, `Leftover { kind, marker }`, `LeftoverKind` and `OUTPUT_SUPPORT_VERSION` (= 1, with the
       `ponytail:` comment of research R5) to `src-tauri/src/llm/llamacpp/formats/mod.rs`, derived from `FORMATS`; declare
@@ -60,16 +63,17 @@ need A; C does not need B (a model with only the tool check still has results to
 - [ ] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks` exists
       after all migrations with the columns, foreign key to `known_devices`, and primary key
       `(vault_device_uuid, model_id, check_name)` of data-model.md. Seen to fail.
-- [ ] T008 Add `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks …`) and register it in
-      `src-tauri/src/identity/migrations.rs` under the number of T003, including the schema-version doc comment there.
+- [ ] T008 Split `src-tauri/src/identity/migrations.rs` by migration group into modules under 500 lines, then add
+      `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks …`) and register it under the number
+      of T003, including the schema-version doc comment in the new module.
 - [ ] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds only for the current device UUID, the
       hash of the file actually loaded and both versions and is stale when any of those changes; verify an override load with
       a `NULL` registry hash uses the loaded file's hash without changing the registry; the missing checks are the expected ones
       without a holding row; `write_row` writes one check's row in its own transaction and replaces by
       `(vault_device_uuid, model_id, check_name)`; a failed row leaves the
-      `capabilities` (`tool_use`) of the model's row untouched (FR-011);
-      `delete_rows`; the report carries `stale`, `missing`, `hasFinding` and the derived speed (`1000 * tokens / milliseconds`
-      over the same holding rows, absent without data or when summed duration is zero). Seen to fail.
+      `capabilities` (`tool_use`) of the model's row untouched (FR-011); the report carries `stale`, `missing`, `hasFinding`
+      and the aggregate speed (`1000 * tokens / milliseconds` over the latest holding row for each check, absent without data
+      or when summed duration is zero). Seen to fail.
 - [ ] T010 Add `src-tauri/src/chat/model_checks/store.rs` with `Check`, `Status`, `FailureKind` (serde snake_case, `ts-rs`
       derive), the row type, and the functions of T009, using the database access the other stores use
       (`src-tauri/src/storage/models.rs` is the pattern). Register `mod model_checks;` in `src-tauri/src/chat/mod.rs`.
@@ -115,9 +119,11 @@ leaked or lost tool call is found with its kind.
       120 s deadline with the `Sampling::Deterministic` request through `ask` (T013), gives each request a 90 s deadline,
       does not start a check with less than 4 s left, writes each row the moment it completes (including timeout as `error`),
       emits `model-checks-updated`.
-- [ ] T019 [US1] In `src-tauri/src/chat/model_loading.rs` add `LoadPhase::Checking` (wire `checking`) and one call of the gate
-      before the existing `cancelled(cancel) || superseded(...)` check that precedes the `match mode` block (so that check still
-      runs after the checks), under `loads_local`, publishing the phase through the existing `publish_load_phase`. The load
+- [ ] T019 [US1] Split `src/composables/useChat.ts` into focused composables so touched files remain under 500 lines. In
+      `src-tauri/src/chat/model_loading.rs` add `LoadPhase::Checking` (wire `checking`) and one call of the gate before the
+      existing `cancelled(cancel) || superseded(...)` check that precedes the `match mode` block (so that check still runs
+      after the checks), when the local model has missing check results, publishing the phase through the existing
+      `publish_load_phase`. The load
       has no cancel token and holds the engine exclusively (research R1), so the gate needs no cancel path besides T020.
       Nothing else changes in this file; update its header line count.
 - [ ] T020 [US1] Add `src-tauri/src/chat/model_checks/commands.rs` with `skip_model_checks`, `.manage(ModelCheckState::default())`
@@ -126,14 +132,14 @@ leaked or lost tool call is found with its kind.
       `src-tauri/src/chat/events.rs`, with its test in `src-tauri/src/chat/events_tests.rs`.
 - [ ] T022 [P] [US1] Test first: `scripts/check-model-checks.ts` (node --test): the phase `checking` gives the label key
       `chat.loading.checking` and shows the Skip control; every other phase does not show it. Seen to fail.
-- [ ] T023 [US1] Frontend: add `'checking'` to `ModelLoadPhase` and a `skipModelChecks` invoke in
-      `src/composables/useChat.ts`; the label in `src/stores/models.ts` (`loadingLabel`); the Skip button in
+- [ ] T023 [US1] Frontend: add `'checking'` to `ModelLoadPhase` and a `skipModelChecks` invoke in the composable extracted
+      from `src/composables/useChat.ts`; the label in `src/stores/models.ts` (`loadingLabel`); the Skip button in
       `src/components/chat/StatusBanners.vue`; `chat.loading.checking` and `chat.loading.skipChecks` in
       `src/i18n/locales/en.json` and `de.json`.
 - [ ] T024 [US1] Log one line per finished check and one per early end through the diagnostic log (contracts, "Log line"), in
       `src-tauri/src/chat/model_checks/mod.rs`, with a test in `mod_tests.rs` that the line holds the marker and no answer text
       (SC-006).
-- [ ] T025 [US1] Manual check with a real model (quickstart steps 1 to 3 and 5): the status line shows `checking`, the field is
+- [ ] T025 [US1] Manual check with a real model (quickstart steps 1 to 3 and the initial-run part of step 5): the status line shows `checking`, the field is
       held, picking another model or unloading is refused with the existing in-progress message while the checks run, Skip
       offers the model at once, a later load runs missing checks, a fully completed model load waits for nothing, and an
       api-key model shows no `checking`
@@ -195,13 +201,14 @@ leaked or lost tool call is found with its kind.
 checks again.
 
 **Independent Test**: Load a model with a known leak (a scripted result written to the table in a test vault); the settings
-section shows the failed check and kind, the picker shows the hint, "Run again" deletes the rows.
+      section shows the failed check and kind, the picker shows the hint, "Run again" repeats every check and preserves old
+      rows for checks that do not finish.
 
 - [ ] T037 [P] [US4] Tests first: `src-tauri/src/chat/model_checks/commands_tests.rs`: `list_model_check_results` returns one report
       per model with rows for the current device UUID, never another device's result; `hasFinding` only for a holding failed
       row, `stale` for a changed loaded-file hash; override load with `models.file_sha256 = NULL` uses the actual loaded hash;
-      `rerun_model_checks` loads an inactive model through normal activation, deletes only the current device's rows, emits the event and is
-      refused while a turn runs. Seen to fail.
+      `rerun_model_checks` loads an inactive model through normal activation, runs all four checks, preserves old rows until
+      replacement results finish, emits the event for written rows, and is refused while a turn runs. Seen to fail.
 - [ ] T038 [US4] Add `list_model_check_results` and `rerun_model_checks` to `src-tauri/src/chat/model_checks/commands.rs`
       (load through normal settings activation if inactive, reload if already active, research R9), register them in `src-tauri/src/lib.rs`, and
       generate the `ts-rs` bindings (`ModelCheckReport`, `CheckResult`) the way the repo does for the other bindings.

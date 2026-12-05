@@ -138,15 +138,15 @@ fn the_checks_run_in_the_order_skew_expired_too_long() {
 }
 
 #[test]
-fn the_check_keeps_no_state_so_a_clock_that_moves_back_is_only_another_now() {
+fn the_pure_check_uses_its_supplied_time_and_intake_applies_the_high_water_mark() {
     let kind = MessageType::Answer;
     let (issued, expires) = (NOW, NOW + HOUR);
     assert_eq!(
         verdict(kind, issued, expires, expires + 3 * MIN),
         Err(Reason::Expired)
     );
-    // The same message with the clock set back to before its expiry reads as valid again: the
-    // nonce store, not this function, is what stops an accepted message from being taken twice.
+    // This pure helper has no persisted state. Intake combines this clock with its persisted
+    // high-water mark before calling it, as specified by T017.
     assert_eq!(verdict(kind, issued, expires, expires - 3 * MIN), Ok(()));
 }
 

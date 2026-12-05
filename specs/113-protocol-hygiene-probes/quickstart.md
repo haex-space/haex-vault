@@ -5,26 +5,27 @@
 1. Start the app in a dev vault with a local model installed that has never been loaded on this device (or install one).
 2. Pick the model in the chat. The status line reads "Checking <model> for first use…" with a **Skip** button, and the
    message field is held. After the checks the model is offered and you can write.
-3. Pick another model and then the first again: no checks, no wait (the results hold).
+3. Pick another model and then the first again after every check has a result: no checks, no wait (the results hold).
 4. Open **Settings → Models → <model>**: each check shows passed, failed, skipped or error, the speed in tokens per
    second, and **Run again**.
-5. Choose **Run again**, then **Skip** during the check: the model is offered at once and finished checks are kept. Load it
-   again: missing checks run; after they finish, another load does not wait.
+5. During the initial check, press **Skip**: the model is offered at once and finished checks are kept. Load it again:
+   missing checks run; after they finish, another load does not wait. Once the settings page has **Run again** (PR C), use
+   it to repeat the checks; skipping that run keeps the previous result for each unfinished check.
 6. Replace the model file (update or import): the next load runs all checks again.
 
 ## Run the tests
 
 ```sh
 # in the dev shell, from the repo root
-cargo test -p haex model_checks            # verdicts over recorded outputs, store, migration
-cargo test -p haex formats                 # leftover_markup and the pinned marker digest
+cargo --manifest-path src-tauri/Cargo.toml test -p haex model_checks # verdicts over recorded outputs, store, migration
+cargo --manifest-path src-tauri/Cargo.toml test -p haex formats      # leftover_markup and the pinned marker digest
 node --test scripts/check-model-checks.ts        # label and hint logic
 ```
 
 ## Measure a real model (manual)
 
 ```sh
-cargo test -p haex model_checks_measure -- --ignored --nocapture
+cargo --manifest-path src-tauri/Cargo.toml test -p haex model_checks_measure -- --ignored --nocapture
 ```
 
 The ignored test loads the model named by `HAEX_MODEL_CHECK_GGUF`, runs the four checks, and prints per check: status,

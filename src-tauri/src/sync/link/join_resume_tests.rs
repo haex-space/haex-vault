@@ -14,7 +14,7 @@ use crate::sync::link::host::resume_support::{
     several_groups, thread_sizes,
 };
 use crate::sync::link::paused;
-use crate::sync::link::status::LinkJoinState;
+use crate::sync::link::status::{LinkFailure, LinkJoinState};
 
 fn join_config() -> JoinConfig {
     JoinConfig {
@@ -303,16 +303,33 @@ async fn giving_up_a_paused_link_removes_the_vault_and_its_markers() {
     let (emit, seen) = collector();
     let (join, config) = (LinkJoin::default(), join_config());
     let cancel = CancellationToken::new();
-    let stop = cancel.clone();
-    let cancelling = async move {
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        stop.cancel();
+    let cancel_when_paused = async {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if seen.lock().expect("lock").iter().any(|state| {
+                    matches!(
+                        state,
+                        LinkJoinState::Paused {
+                            reconnecting: false,
+                            ..
+                        }
+                    )
+                }) {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("resume reached the paused state before cancellation");
+        cancel.cancel();
     };
 
     let (outcome, ()) = tokio::join!(
         drive_resume(&join, &emit, &cancel, &vault, &config, record),
-        cancelling
+        cancel_when_paused
     );
+    assert_eq!(outcome.0, Err(LinkFailure::ConnectionLost));
     join.conclude_with(
         &emit,
         cancel,
@@ -327,6 +344,11 @@ async fn giving_up_a_paused_link_removes_the_vault_and_its_markers() {
     assert!(
         !joiner_dir(&joiner).exists(),
         "the folder of the vault is gone"
+    );
+    #[cfg(windows)]
+    assert!(
+        !joiner_dir(&joiner).join("vault.db").exists(),
+        "the database file is gone even if Windows keeps the directory"
     );
     let states = seen.lock().expect("lock").clone();
     assert!(
