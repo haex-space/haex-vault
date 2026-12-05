@@ -3428,7 +3428,9 @@
         "dev_tables_exist": "Es gibt schon Tabellen mit dem Präfix dieser Erweiterung.",
         "dev_project_changed": "Das Projekt nennt jetzt einen anderen Schlüssel oder Namen; lade es erneut.",
         "dev_prefix_conflict": "Auf diesem Gerät ist eine Entwicklungsfassung dieser Erweiterung geladen; entlade sie zuerst.",
-        "forbidden_permission": "Das Manifest verlangt Zugriff auf verschlüsselte Ordner. Diesen Zugriff gibst nur du, wenn HaexVault dich fragt, nie ein Manifest."
+        "forbidden_permission": "Das Manifest verlangt Zugriff auf verschlüsselte Ordner. Diesen Zugriff gibst nur du, wenn HaexVault dich fragt, nie ein Manifest.",
+        "backend_world_unsupported": "Das Backend dieser Erweiterung braucht eine Schnittstellenversion, die diese Version von HaexVault nicht kennt. Aktualisiere HaexVault.",
+        "backend_component_invalid": "Das Backend dieser Erweiterung ist keine gültige Komponente für die Schnittstelle von HaexVault."
       },
       "title": "Erweiterung installieren",
       "fileType": "Erweiterung",
