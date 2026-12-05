@@ -30,6 +30,8 @@ mod lifecycle_tests;
 #[cfg(test)]
 mod log_tests;
 #[cfg(test)]
+mod measure_tests;
+#[cfg(test)]
 mod world_tests;
 
 use std::time::Instant;

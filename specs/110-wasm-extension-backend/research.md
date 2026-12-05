@@ -150,6 +150,23 @@ loop fixture sets the fuel against the wall clock).
 
 A manifest's resource request is validated and ignored for the limit (FR-015): the effective value is the constant.
 
+**Measured (T055, 2026-12-05; the numbers behind the table).** `extensions/backend/measure_tests.rs`, run with
+`--ignored --nocapture`:
+
+- **Fuel against the clock.** A tight loop of the `forever` fixture burned 2 000 000 000 fuel in 1.42 s, about
+  1.4 billion fuel per second. 10 000 000 000 fuel therefore ends an empty loop after about 7 s, the order of the 10 s wall
+  clock; code that works on memory burns fuel more slowly per second, so the wall clock ends such a call first and the fuel
+  is the backstop for tight compute. The default stays as chosen.
+- **Per call.** Instantiating and calling a component once took 122 µs for the 661-byte fixture and 193 µs for the 75 KB
+  `backend-echo` of the vault-sdk, both over 1000 calls on one compiled component. The bridge round trip stays far
+  under the 5 ms of the task.
+- **Compile.** The 75 KB component compiled in 1.25 s and the 661-byte fixture in 14.5 ms, **on a debug build of the host**
+  (the dev profile builds wasmtime without optimization), so these are an upper bound. The same component and the five
+  calls of the spike on a release build for Android (research R11) took 0.20 s in all.
+- **Not measured.** Components of 1 MB and 5 MB: no real component that size exists yet, and an inflated one would not
+  show what compile time costs. The compile happens once per process and component (R4); if a real component compiles too
+  slowly on a device, the cache with an integrity tag of the follow-ups is the answer.
+
 **Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
 counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its
 extension's queue if the device and per-extension waiting bounds allow (else `busy` at once) and waits on the condvar
