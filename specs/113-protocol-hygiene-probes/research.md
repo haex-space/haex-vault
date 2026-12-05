@@ -71,8 +71,9 @@ reworded to say this (2026-12-05).
 
 **Decision**: One deadline of 120 s for the whole run (FR-003, FR-015); a check does not start with less than 4 s left; the
 budget ending leaves the unstarted checks "not finished". Provisional caps per request: tool call 192 tokens, round trip 128,
-thinking off 32, thinking on 384. The first task is an `#[ignore]` manual test that loads Qwen3-4B on a CPU-only build,
-runs the four checks and prints the time and tokens of each; the caps and SC-002 are set from that run.
+thinking off 32, thinking on 384. Before the caps of the four checks ship (T033 to T035), an `#[ignore]` manual test loads Qwen3-4B on a CPU-only build,
+runs the four checks and prints the time and tokens of each; the caps and SC-002 are set from that run. The first pull request
+ships the tool check alone, one short request, with the provisional cap; T025 notes its time on a CPU.
 
 **Rationale**: The only measured figure is the self-test (about 1.3 minutes for five sentences, spec 032 `eval-results.md`,
 about 16 s per generation). Four short generations should fit in 60 to 90 s; that is an estimate and is the one number in

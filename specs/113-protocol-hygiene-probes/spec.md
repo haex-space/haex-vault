@@ -71,7 +71,7 @@ itself, 1-bit models, cloud models.
 A person installs a local model, for example a fine-tune or a newer version of a family HaexVault knows. When the model loads for the first time, HaexVault
 asks it, before the model is offered in the chat, to call a harmless example tool and reads what comes back. If the call arrives as a call, the check passes. If
 the call arrives as text in the answer (`<tool_call>`, `[TOOL_CALLS]`, `<function=` or the like), or the arguments are not
-valid, the check fails and says which of the two it was.
+valid, the check fails and says which kind of failure it was (a model that makes no call at all is a third kind).
 
 **Why this priority**: This is the failure the self-test cannot see and the one that turns a chat with tools into a chat
 full of raw markup. It is the reason for the feature.
@@ -94,7 +94,7 @@ model that writes it correctly. No model has to load; the first is `leaked tool 
 
 ### User Story 2 - Thinking stays out of the answer (Priority: P1)
 
-For a model that can think, HaexVault asks a short question twice, once with thinking off and once with it on. With thinking
+For a model whose template can switch thinking on and off, HaexVault asks a short question twice, once with thinking off and once with it on. With thinking
 off the answer holds no thinking text. With thinking on the thinking goes to the thinking part and the answer holds none of
 the markers (`<think>`, channel markers and the like).
 
@@ -109,7 +109,8 @@ once with thinking requested and once without.
 1. **Given** thinking off, **When** the model answers, **Then** no thinking text and no marker is in the answer.
 2. **Given** thinking on, **When** the model answers, **Then** the thinking is in the thinking part and the answer is free of
    markers.
-3. **Given** a model that cannot think, **When** the check would run, **Then** it is skipped, not failed.
+3. **Given** a model whose thinking cannot be switched, **When** the check would run, **Then** it is skipped, not failed;
+   thinking markup is still looked for in the answer of every other check.
 
 ---
 
@@ -219,8 +220,9 @@ rate.
   MUST end as "not finished", never as "failed".
 - **FR-004**: The tool check MUST tell apart at least these kinds of failure: the call arrived as text in the answer; no call
   was made; the call was made but its arguments are not valid; the engine reported an error.
-- **FR-005**: The thinking check MUST run with thinking off and, for a model that can think, with thinking on, and MUST fail
-  when thinking text or a thinking marker is found in the answer in either case. A model that cannot think skips it.
+- **FR-005**: The thinking checks MUST run with thinking off and with thinking on for a model whose template can switch
+  thinking on and off, and MUST fail when thinking text or a thinking marker is found in the answer in either case. For
+  another model they are skipped; thinking markup is still looked for in the answer of every other check.
 - **FR-006**: The round-trip check MUST give the model a call with its result and MUST fail when the answer is empty, is only
   another call, or holds markup.
 - **FR-007**: What counts as leftover markup MUST be one list that covers every output format the engine reads (spec 070), and

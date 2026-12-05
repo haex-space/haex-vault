@@ -130,7 +130,9 @@ leaked or lost tool call is found with its kind.
 - [ ] T025 [US1] Manual check with a real model (quickstart steps 1 to 3 and 5): the status line shows `checking`, the field is
       held, picking another model or unloading is refused with the existing in-progress message while the checks run, Skip
       offers the model at once, the second load of the model waits for nothing, and an api-key model shows no `checking`
-      phase (FR-016). Note the result in the PR description of A.
+      phase (FR-016). Measure how long Skip takes while a request is in flight (SC-003 asks for under one second; if the engine
+      does not stop at once when the stream is dropped, stop and tell the operator before T020 ships) and note the time of
+      the tool check on a CPU. Note the results in the PR description of A.
 
 **Checkpoint**: US1 is shippable alone: a first load is checked, the person knows why it waits and can skip.
 

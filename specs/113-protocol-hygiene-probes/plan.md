@@ -42,7 +42,7 @@ model and measures the run (as `multimodal_spike_tests.rs`). `node --test` for t
 
 **Performance Goals**: The four checks finish within 2 minutes on a device without a graphics card with Qwen3-4B (FR-015,
 SC-002). Estimate from the self-test (about 16 s per generation there): about four short generations, so 60 to 90 seconds.
-This is an estimate; the first task measures it (research R4) and the token caps are set from the measurement.
+This is an estimate; T033 to T035 measure it before the caps of all four checks ship (research R4), and the token caps are set from the measurement.
 
 **Constraints**: The run ends at once when the person skips or the vault closes (FR-001, FR-019); the load has no cancel
 token and holds the engine exclusively, so no other model can be picked meanwhile (research R1). A check is written the
