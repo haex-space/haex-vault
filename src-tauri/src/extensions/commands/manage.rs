@@ -63,15 +63,18 @@ pub async fn extension_remove(
 ) -> Result<()> {
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
-        remove(db, id, delete_data, now)?;
-        // An install of the same key and name gets the same id again: no decision carries over.
-        host.permissions.forget_extension(id);
-        host.fs.watches.end_all(id);
-        host.notifications.close_all(id);
-        host.mail_watches.end_all(id);
-        host.shells.end_all(id);
-        host.peers.end_all(id);
-        Ok(())
+        // The backend calls of the extension end first and none starts until it is gone (spec 110).
+        host.backend_change(id, || {
+            remove(db, id, delete_data, now)?;
+            // An install of the same key and name gets the same id again: no decision carries over.
+            host.permissions.forget_extension(id);
+            host.fs.watches.end_all(id);
+            host.notifications.close_all(id);
+            host.mail_watches.end_all(id);
+            host.shells.end_all(id);
+            host.peers.end_all(id);
+            Ok(())
+        })
     })
     .await
 }
@@ -106,15 +109,18 @@ pub async fn extension_set_enabled(
 ) -> Result<()> {
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
-        set_enabled(db, id, enabled, now)?;
-        if !enabled {
-            host.fs.watches.end_all(id);
-            host.notifications.close_all(id);
-            host.mail_watches.end_all(id);
-            host.shells.end_all(id);
-            host.peers.end_all(id);
-        }
-        Ok(())
+        // A disable ends the backend calls and keeps new ones out until it is applied (spec 110).
+        host.backend_change(id, || {
+            set_enabled(db, id, enabled, now)?;
+            if !enabled {
+                host.fs.watches.end_all(id);
+                host.notifications.close_all(id);
+                host.mail_watches.end_all(id);
+                host.shells.end_all(id);
+                host.peers.end_all(id);
+            }
+            Ok(())
+        })
     })
     .await
 }

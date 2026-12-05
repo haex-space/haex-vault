@@ -16,6 +16,8 @@ fn codes_are_those_the_vault_sdk_knows_plus_haexs_own() {
         (ExtensionErrorCode::Web, 2005),
         (ExtensionErrorCode::Manifest, 3000),
         (ExtensionErrorCode::Validation, 3001),
+        (ExtensionErrorCode::BackendFailed, 3100),
+        (ExtensionErrorCode::Cancelled, 3101),
         (ExtensionErrorCode::LimitExceeded, 7000),
         (ExtensionErrorCode::NotSupported, 8000),
         (ExtensionErrorCode::NotAvailable, 8001),

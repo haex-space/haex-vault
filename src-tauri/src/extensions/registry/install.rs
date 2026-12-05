@@ -18,6 +18,7 @@ pub use super::declared_view::DeclaredPermissionView;
 use super::effective::{effective_bundle, live_bundles, retire, same_version_others};
 use super::install_source::InstallOrigin;
 use crate::error::{HaexError, Result};
+use crate::extensions::backend;
 use crate::extensions::bundle::store::{store_blobs, write_registry_rows, BundleIds};
 use crate::extensions::bundle::{limits, verify_bundle, BundleRejection, Manifest, VerifiedBundle};
 use crate::extensions::ids::{extension_id, TablePrefix};
@@ -273,6 +274,9 @@ pub fn install_preview(q: &mut impl Query, bytes: &[u8]) -> Result<InstallPrevie
         Ok(manifest) => manifest,
         Err(rejection) => return Ok(InstallPreview::refused(rejection)),
     };
+    if let Err(rejection) = backend::install_check::check_bundle(&bundle, &manifest) {
+        return Ok(InstallPreview::refused(rejection));
+    }
     preview_of(q, &bundle, &manifest)
 }
 
@@ -394,6 +398,7 @@ pub fn install(
 ) -> Result<Installed> {
     let bundle = verify_bundle(bytes)?;
     let manifest = Manifest::from_verified(&bundle)?;
+    backend::install_check::check_bundle(&bundle, &manifest)?;
     let id = extension_id(&manifest.public_key, &manifest.name);
     // The tables of that prefix here belong to a development version until it is unloaded (US12).
     let prefix = TablePrefix {
