@@ -8,7 +8,7 @@
 
 use serde_json::{json, Value};
 
-use crate::extensions::error::{Asks, BridgeError, ExtensionErrorCode};
+use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 
 /// One variant per class of FR-017.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,12 +110,9 @@ impl InvocationError {
                 ExtensionErrorCode::Cancelled,
                 "the backend was stopped before it answered",
             ),
-            Self::Permission(mut error) => {
-                if error.code == ExtensionErrorCode::PermissionPromptRequired {
-                    // The prompt was emitted during the backend's host call. Do not have the
-                    // outer frame dispatch ask for the same permission a second time.
-                    error.asks = Some(Box::new(Asks::Nothing));
-                }
+            Self::Permission(error) => {
+                // A prompt from a backend's host call is emitted by the outer frame dispatch
+                // only after the backend finishes, so the SDK can register its retry waiter first.
                 return with_class(error, class);
             }
         };
