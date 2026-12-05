@@ -127,6 +127,7 @@ fn a_dialog_choice_holds_for_its_frame_only_and_ends_with_it() {
         db: s.vault.clone(),
         host: Arc::clone(&s.host),
         device: s.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     };
     let secret = s.outside.join("secret.txt");

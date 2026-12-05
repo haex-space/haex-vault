@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::install::{
-    install, install_preview, read_bundle_file, InstallPreview, Installed, PermissionChoice,
+    install, preview_of, read_bundle_file, InstallPreview, Installed, PermissionChoice,
 };
 use crate::error::Result;
+use crate::extensions::backend;
+use crate::extensions::bundle::{verify_bundle, Manifest};
 use crate::files::picked::{Opener, PickedFile};
 use crate::marketplace::pending::PendingSlot;
 use crate::vault_gate::VaultDb;
@@ -88,7 +90,20 @@ pub fn preview_source(
 ) -> Result<InstallPreview> {
     let bundle = read_bundle(opener, pending, source)?;
     let bytes = bundle.bytes;
-    let mut preview = db.read_blocking(move |q| install_preview(q, &bytes).map_err(Into::into))?;
+    // Component compilation can be expensive; verify and compile before taking the vault's
+    // serialized read lock, then hold it only while building the database-dependent preview.
+    let prepared = verify_bundle(&bytes).and_then(|verified| {
+        Manifest::from_verified(&verified).and_then(|manifest| {
+            backend::install_check::check_bundle(&verified, &manifest)?;
+            Ok((verified, manifest))
+        })
+    });
+    let mut preview = match prepared {
+        Ok((verified, manifest)) => {
+            db.read_blocking(move |q| preview_of(q, &verified, &manifest).map_err(Into::into))?
+        }
+        Err(rejection) => InstallPreview::refused(rejection),
+    };
     preview.origin = bundle.origin;
     Ok(preview)
 }

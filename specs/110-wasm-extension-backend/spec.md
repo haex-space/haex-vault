@@ -19,7 +19,8 @@ agent tools without a window, device interfaces (USB, serial, smart card), nativ
 host-side default limits. The design is
 [`docs/plans/2026-12-04-wasm-backend-design.md`](../../docs/plans/2026-12-04-wasm-backend-design.md); it builds on
 [ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
-[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md).
+[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md); the decision is recorded in
+[ADR-0030](../../docs/adr/0030-extension-backends-are-webassembly.md).
 
 ## Background
 
@@ -235,7 +236,9 @@ is refused with a specific reason.
 - **FR-013**: The identity of the caller in every host request MUST be taken from the invocation the host started,
   never from anything the backend sends.
 - **FR-014**: Every invocation MUST be bounded in wall-clock time, CPU use and memory. When a bound is exceeded the
-  invocation MUST end, and the caller MUST receive an error that names which bound it was.
+  invocation MUST end, and the caller MUST receive an error that names which bound it was. The one exception: when a host
+  call of the invocation was refused or raised a permission prompt before the bound was met, the caller receives that
+  error (research R7), and the bound shows itself when the caller repeats after the answer.
 - **FR-015**: In this phase the bounds MUST be fixed host-side defaults. A resource request in the manifest MUST be
   validated and recorded, and MUST NOT raise any bound.
 - **FR-016**: A failure inside a backend (a returned error, a crash, an exceeded bound) MUST NOT stop haex-vault, the

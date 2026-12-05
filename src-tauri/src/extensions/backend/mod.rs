@@ -1,0 +1,150 @@
+//! Extension backends (spec 110, ADR-0030): a WebAssembly component in an extension's bundle
+//! that haex-vault runs when the extension's frame asks. The backend has no right beyond its
+//! extension's manifest: every host request goes through the same dispatch as the frame's.
+
+pub mod caller;
+pub mod error;
+#[cfg(test)]
+pub(crate) mod fixtures;
+pub mod gate;
+pub mod host_call;
+pub mod install_check;
+pub mod invoke;
+pub mod limits;
+pub mod runtime;
+pub mod scheduler;
+pub mod source;
+#[cfg(test)]
+pub(crate) mod test_support;
+
+#[cfg(test)]
+mod bounds_tests;
+#[cfg(test)]
+mod bundle_roundtrip_tests;
+#[cfg(test)]
+mod host_call_tests;
+#[cfg(test)]
+mod isolation_tests;
+#[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
+mod log_tests;
+#[cfg(test)]
+mod measure_tests;
+#[cfg(test)]
+mod world_tests;
+
+use std::time::Instant;
+
+use serde_json::{json, Value};
+
+use self::error::InvocationError;
+use self::host_call::SessionBridge;
+use self::limits::RunBounds;
+use crate::extensions::bridge::dispatch::CallContext;
+use crate::extensions::error::BridgeError;
+
+/// Where the handler of `extension_backend_call` lives, for the contract test of the allowlist.
+pub const MODULE: &str = module_path!();
+
+/// The longest `operation` the call takes.
+const MAX_OPERATION: usize = 128;
+
+/// `extension_backend_call` (contract `bridge-backend.md` §1): run the extension's backend for
+/// the operation the frame names and answer its result. The frame session says whose backend; the
+/// parameters never do.
+pub fn call(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
+    call_with(ctx, params, &RunBounds::DEFAULT)
+}
+
+/// [`call`] with the bounds a test chooses: run, write what went wrong to the extension's log
+/// (FR-021) and answer as the contract says.
+pub(crate) fn call_with(
+    ctx: &CallContext,
+    params: &Value,
+    bounds: &RunBounds,
+) -> Result<Value, BridgeError> {
+    run_call(ctx, params, bounds).map_err(|error| {
+        if loggable(&error) {
+            let bridge = error.clone().into_bridge();
+            log_failure(ctx, error.class(), &bridge.message);
+        }
+        error.into_bridge()
+    })
+}
+
+/// Whether a failed invocation is written to the log. Not a call with nothing to run or with a
+/// parameter that is wrong (the caller's own mistake, visible to it), and not a permission error:
+/// the refused host call was logged where it was refused, and a prompt is a normal step.
+fn loggable(error: &InvocationError) -> bool {
+    !matches!(
+        error,
+        InvocationError::NoBackend
+            | InvocationError::InvalidPayload(_)
+            | InvocationError::Permission(_)
+    )
+}
+
+/// One entry in the extension's own log, through the same function the extension's own
+/// `extension_logging_write` uses: the class of what went wrong and a message that names nothing
+/// internal. A failed write is not an error of the invocation.
+pub(crate) fn log_failure(ctx: &CallContext, class: &str, message: &str) {
+    let _ = crate::extensions::logs::write(
+        ctx,
+        &json!({
+            "level": "warn",
+            "message": format!("backend: {message}"),
+            "metadata": { "class": class },
+        }),
+    );
+}
+
+/// [`call`] with the bounds a test chooses.
+pub(crate) fn run_call(
+    ctx: &CallContext,
+    params: &Value,
+    bounds: &RunBounds,
+) -> Result<Value, InvocationError> {
+    let (operation, payload) = parameters(params)?;
+    let deadline = Instant::now() + bounds.wall_clock;
+    let extension = ctx.session.extension_id;
+    source::check(ctx)?;
+    if Instant::now() >= deadline {
+        return Err(InvocationError::Timeout);
+    }
+    // Inside the gate until the call is over: an update waits for it; a call that waits through
+    // an update is cancelled because its frame may still refer to the previous bundle.
+    let runtime = ctx.host.backends();
+    let entered = ctx.host.backend_gate.enter(
+        extension,
+        deadline,
+        runtime.queue_bounds().waiting_per_extension,
+    )?;
+    let _slot = runtime
+        .scheduler()
+        .acquire(extension, deadline, entered.cancel())?;
+    let prepared = source::load(ctx, bounds)?;
+    invoke::run(
+        &prepared,
+        Box::new(SessionBridge::new(ctx, deadline)),
+        bounds,
+        deadline,
+        entered.cancel(),
+        operation,
+        payload,
+    )
+}
+
+/// `{operation: string of 1 to 128 characters, payload?: any}`.
+fn parameters(params: &Value) -> Result<(&str, &Value), InvocationError> {
+    let invalid = |message: &str| InvocationError::InvalidPayload(message.to_owned());
+    let Value::Object(object) = params else {
+        return Err(invalid("the parameters must be an object"));
+    };
+    let operation = object
+        .get("operation")
+        .and_then(Value::as_str)
+        .filter(|operation| !operation.is_empty() && operation.chars().count() <= MAX_OPERATION)
+        .ok_or_else(|| invalid("operation must be a string of 1 to 128 characters"))?;
+    Ok((operation, object.get("payload").unwrap_or(&Value::Null)))
+}

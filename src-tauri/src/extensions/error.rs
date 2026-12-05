@@ -27,6 +27,10 @@ pub enum ExtensionErrorCode {
     Web = 2005,
     Manifest = 3000,
     Validation = 3001,
+    /// The backend of an extension returned an error or stopped (spec 110, research R9).
+    BackendFailed = 3100,
+    /// The backend call ended because its extension was updated, disabled or removed (spec 110).
+    Cancelled = 3101,
     /// An entry of an encrypted folder failed its checks (spec 048, contracts/bridge.md).
     Damaged = 3010,
     /// Rows, run time, size or concurrent requests over the limit (FR-031).

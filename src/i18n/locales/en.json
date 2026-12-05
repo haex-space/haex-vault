@@ -3428,7 +3428,9 @@
         "dev_tables_exist": "Tables with this extension's prefix exist already.",
         "dev_project_changed": "The project now names another key or name; load it again.",
         "dev_prefix_conflict": "A development version of this extension is loaded on this device; unload it first.",
-        "forbidden_permission": "The manifest asks for access to encrypted folders. Only you give that access, when HaexVault asks you, never a manifest."
+        "forbidden_permission": "The manifest asks for access to encrypted folders. Only you give that access, when HaexVault asks you, never a manifest.",
+        "backend_world_unsupported": "This extension's backend needs an interface version this version of HaexVault does not know. Update HaexVault.",
+        "backend_component_invalid": "This extension's backend is not a valid component of HaexVault's interface."
       },
       "title": "Install extension",
       "fileType": "Extension",

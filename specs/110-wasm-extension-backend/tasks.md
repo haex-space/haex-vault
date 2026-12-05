@@ -45,14 +45,14 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
 
 ## Phase 1: Setup (stage A)
 
-- [ ] T001 Push `docs/wasm-backend-design` and open pull request H (docs only: the design, spec 110, its checklist,
+- [x] T001 Push `docs/wasm-backend-design` and open pull request H (docs only: the design, spec 110, its checklist,
       plan, research, data model, contracts, quickstart, tasks). Merge it with rebase-merge before the code PR is
       opened. The number 110 is deliberate: 109 is spec 109-extension-file-streaming.
-- [ ] T002 Create the worktree for stage A:
+- [x] T002 Create the worktree for stage A:
       `git worktree add .worktrees/110-wasm-backend -b feat/110-wasm-backend --no-track origin/main` (check that
       `git log origin/main..HEAD` is empty in the checkout you start from; if PR H is not merged yet, base the worktree on
       `docs/wasm-backend-design` instead). Work in it from now on; run `nix develop --command pnpm install --frozen-lockfile` there once if you use `pnpm exec`.
-- [ ] T003 **Android spike (research R11), before anything else is built.** In a scratch crate outside the repository
+- [x] T003 **Android spike (research R11), before anything else is built.** In a scratch crate outside the repository
       (not committed), depend on `wasmtime` 51 with `default-features = false`, features `runtime`, `cranelift`,
       `component-model`, `std`; build it for `aarch64-linux-android` with the repository's NDK setup (`.cargo/config.toml`,
       the toolchain the Android build already uses); run a component with an echo and a loop on a device or emulator
@@ -60,12 +60,12 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
       the size added to the binary, the time to compile and to instantiate. If the compiler does not run, try the
       `pulley` interpreter and record that; then **stop and ask the operator** whether Pulley is acceptable before T004
       onward, because SC-008 changes.
-- [ ] T004 Add the dependency in `src-tauri/Cargo.toml`: `wasmtime = { version = "51", default-features = false,
+- [x] T004 Add the dependency in `src-tauri/Cargo.toml`: `wasmtime = { version = "51", default-features = false,
 features = ["runtime", "cranelift", "component-model", "std"] }` in the target block for desktop and Android (not
       iOS), with a comment that says why each feature is on and that the compiler is on purpose (R1, R4); and in
-      `[dev-dependencies]` the same crate with `features = ["wat"]`. Run `cargo audit` if installed and record the result
+      `[dev-dependencies]` the crate `wat` (the test components are written as text). Run `cargo audit` if installed and record the result
       in the pull request. Build once to see that it links.
-- [ ] T005 [P] Write ADR-0030 `docs/adr/0030-extension-backends-are-webassembly.md` (same shape as ADR-0004 and
+- [x] T005 [P] Write ADR-0030 `docs/adr/0030-extension-backends-are-webassembly.md` (same shape as ADR-0004 and
       ADR-0008): decision (a backend is a WebAssembly component, run by haex-vault, no rights beyond its extension's
       manifest; native code is out, in-process or as a helper), rationale (the vault process holds the database key, the
       identity seed and credentials; a signature names an author and limits nothing; iOS and Android do not allow
@@ -81,12 +81,12 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
 
 **Independent Test**: `cargo test --lib extensions::backend` with the tests of T006, T008, T010, T012.
 
-- [ ] T006 [P] Write `src-tauri/src/extensions/backend/error_tests.rs` first and register it: every class of
+- [x] T006 [P] Write `src-tauri/src/extensions/backend/error_tests.rs` first and register it: every class of
       `InvocationError` maps to the code and `details.class` of research R9 (`no_backend` 8001, `timeout`, `out_of_cpu`,
       `out_of_memory`, `result_too_large`, `busy` all 7000, `invalid_payload` and `invalid_result` 3001,
       `backend_failure` 3100, `cancelled` 3101); `permission_denied` and a prompt-required error keep the code and
       details of the host call they came from; no message contains a table, file or extension name. See it fail.
-- [ ] T007 Create `src-tauri/src/extensions/backend/mod.rs` (declare the modules as they appear, `pub mod backend;` in
+- [x] T007 Create `src-tauri/src/extensions/backend/mod.rs` (declare the modules as they appear, `pub mod backend;` in
       `src-tauri/src/extensions/mod.rs`), `backend/limits.rs` and `backend/error.rs`. `limits.rs`: two small structs, each with a `DEFAULT`
       associated constant, no loose constants. `pub struct RunBounds` (what one call may use) with `wall_clock: Duration`,
       `memory_bytes: usize`, `fuel: u64`, `host_call_fuel: u64`, `max_payload: usize`, `max_result: usize`,
@@ -100,11 +100,10 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       enum of FR-017 plus `Unverified` (the component failed its hash check; maps to `backend_failure`), and
       `fn into_bridge(self) -> BridgeError`. In `src-tauri/src/extensions/error.rs` add `BackendFailed = 3100` and
       `Cancelled = 3101` to `ExtensionErrorCode` with doc comments. Make T006 pass.
-- [ ] T008 [P] Write `src-tauri/src/extensions/backend/world_tests.rs` first: the file `backend/world.wit` is
+- [x] T008 [P] Write `src-tauri/src/extensions/backend/world_tests.rs` first: the file `backend/world.wit` is
       byte-identical to `specs/110-wasm-extension-backend/contracts/backend-world.wit` (read the contract through
-      `CARGO_MANIFEST_DIR/../specs/...` at test time) and parses (`wasmtime::component::bindgen!` compiles it, which is
-      the test). See it fail.
-- [ ] T009 Copy the contract to `src-tauri/src/extensions/backend/world.wit`. Create
+      `CARGO_MANIFEST_DIR/../specs/...` at test time) and names what the runtime links (the package, `call` and `handle` with their types). See it fail.
+- [x] T009 Copy the contract to `src-tauri/src/extensions/backend/world.wit`. Create
       `src-tauri/src/extensions/backend/fixtures.rs` (`#[cfg(test)]`): a helper that builds a component from WebAssembly
       text for the world, wrapping a core module with `memory`, a bump `realloc`, and `handle` lowered with the canonical
       ABI (`handle` takes `(ptr, len)` and returns a pointer to a return area `{u8 tag at 0, i32 ptr at 4, i32 len at 8}`;
@@ -115,25 +114,26 @@ the test components, the engine with its ticker, and the lazy runtime in the hos
       or `err` with the error text), `calls_host_twice(a, b)`, `calls_host_in_loop(method, params)`. Each returns the
       bytes of the component (`wat::parse_str`). A test in `fixtures_tests.rs` per function proves it is a valid component
       and `echo` echoes. Doc comment: the layout above.
-- [ ] T010 [P] Write `src-tauri/src/extensions/backend/runtime_tests.rs` first: `BackendRuntime::prepare` accepts the
+- [x] T010 [P] Write `src-tauri/src/extensions/backend/runtime_tests.rs` first: `BackendRuntime::prepare` accepts the
       echo component; rejects bytes that are not a component with `Invalid`; rejects a component that lacks `handle`
       (use a hand-written text component with another export) and one that imports a function the world does not
       provide, both with `DoesNotFit`; two `prepare` calls of the same bytes return the same `Arc` and `compiled_count()` stays 1 (cache by SHA-256);
       `forget(hash)` drops the entry; the ticker thread advances the engine epoch (`engine.increment_epoch` is
       called every `EPOCH_TICK`; read it through a test hook) and stops when the runtime is dropped. See it fail.
-- [ ] T011 Create `src-tauri/src/extensions/backend/runtime.rs`: `BackendRuntime { engine, cache, ticker }`.
+- [x] T011 Create `src-tauri/src/extensions/backend/runtime.rs`: `BackendRuntime { engine, cache, ticker }`.
       `BackendRuntime::new(queue: QueueBounds)` builds an `Engine` with `consume_fuel(true)`, `epoch_interruption(true)`,
       `wasm_component_model(true)`, no threads, no memory64, and starts one ticker thread that sleeps `EPOCH_TICK` and
       increments the epoch until a stop flag is set (`Drop` sets it and joins). `prepare(&self, bytes: &[u8]) ->
 Result<Arc<Prepared>, PrepareError>`: key the cache on SHA-256 of the bytes; compile with `Component::new`, link
       the `host` interface with a placeholder import (the real one is T034), `instantiate_pre`, and map errors to
-      `PrepareError::{Invalid, DoesNotFit}`; `forget(hash)`, and `compiled_count()` (how many components were compiled, for tests). The bindings come from
-      `wasmtime::component::bindgen!({ path: "src/extensions/backend/world.wit", world: "backend" })` in this file.
+      `PrepareError::{Invalid, DoesNotFit}`; `forget(hash)`, and `compiled_count()` (how many components were compiled, for tests). The host side is linked by name
+      (`haex:backend/host@0.1.0`, `call`) and the type of the export `handle` is checked with the component types of
+      wasmtime, so no `bindgen!` is needed; `backend/caller.rs` holds the store data and the memory limiter.
       Make T008 and T010 pass.
-- [ ] T012 [P] Write `src-tauri/src/extensions/host_tests.rs` additions first (the file exists; add to it): a
+- [x] T012 [P] Write `src-tauri/src/extensions/host_tests.rs` additions first (the file exists; add to it): a
       fresh `ExtensionHost` has not created a backend runtime (no ticker thread: assert through a `runtime_started()`
       accessor), and the first `host.backends()` creates exactly one (FR-022, SC-006). See it fail.
-- [ ] T013 In `src-tauri/src/extensions/host.rs` add `backends: OnceLock<BackendRuntime>` with
+- [x] T013 In `src-tauri/src/extensions/host.rs` add `backends: OnceLock<BackendRuntime>` with
       `pub fn backends(&self) -> &BackendRuntime` (creates it with `QueueBounds::DEFAULT` on first use) and
       `pub fn backends_started(&self) -> bool`. Make T012 pass.
 
@@ -147,25 +147,25 @@ or a typed error. The host function is still a stub that answers "not supported"
 **Independent Test**: `cargo test --lib extensions::backend::invoke` and `extensions::bridge::backend_call` (quickstart 1);
 the echo component answers, the counter shows no memory between calls.
 
-- [ ] T014 [P] [US1] Write `src-tauri/src/extensions/backend/invoke_tests.rs` first (use the `CallContext` test helper of
+- [x] T014 [P] [US1] Write `src-tauri/src/extensions/backend/invoke_tests.rs` first (use the `CallContext` test helper of
       `bridge/dispatch_tests.rs`; if it is private, move it to a `pub(in crate::extensions) mod test_support` and use it
       from both): `echo` returns the payload as the result (acceptance 1.1); `counter` called twice returns 1 both times
       (1.2, SC-005); `returns_err("x")` gives `backend_failure` with the message, `traps()` gives `backend_failure`, and
       the next call of `echo` still works (1.3); a component that returns text that is not JSON gives `invalid_result`;
       a result over `max_result` gives `result_too_large`; a payload over `max_payload` gives `invalid_payload` and the
       component is not run (use a `RunBounds` with 1 KiB payload and result bounds). See them fail.
-- [ ] T015 [P] [US1] Write `src-tauri/src/extensions/bridge/backend_call_tests.rs` first: `extension_backend_call` is
+- [x] T015 [P] [US1] Write `src-tauri/src/extensions/bridge/backend_call_tests.rs` first: `extension_backend_call` is
       in `METHODS` with its module; for an extension without a `backend` block it answers 8001 with
       `details.class = "no_backend"` (1.4); the same for a `FrameSource::DevServer` session; a disabled extension answers
       8002 before any component is read; `operation` missing, not a string, empty or over 128 characters, or `params` not an
       object, answers 3001 `invalid_payload`. See them fail.
-- [ ] T016 [US1] In `src-tauri/src/extensions/bundle/manifest.rs` add `pub struct BackendDecl { component, world,
+- [x] T016 [US1] In `src-tauri/src/extensions/bundle/manifest.rs` add `pub struct BackendDecl { component, world,
 resources }` and `BackendResources { wall_clock_ms, memory_mib, fuel }` (all `Option<u64>`), the field
       `Manifest.backend: Option<BackendDecl>`, and a reader `backend(manifest)` next to `tools` and `openers` that treats
       an absent, `null` or wrong-typed block as none (the format already checked it). Extend
       `bundle/manifest_tests.rs`: a manifest with the block gives the decl, without it `None`, a wrong-typed block gives
       `None`. Make them pass.
-- [ ] T017 [US1] Create `src-tauri/src/extensions/backend/source.rs`:
+- [x] T017 [US1] Create `src-tauri/src/extensions/backend/source.rs`:
       `pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, InvocationError>`. Steps: the bundle id is
       `ctx.session.source.bundle()` (none, a dev frame, gives `NoBackend`); read the stored manifest's `backend` decl for
       that bundle (find how `registry/start.rs` and `registry/declared_view.rs` read the stored manifest and reuse it; add a
@@ -175,7 +175,7 @@ resources }` and `BackendResources { wall_clock_ms, memory_mib, fuel }` (all `Op
       Tests in `source_tests.rs` (use `registry/lifecycle_test_support.rs` to store a bundle): a stored bundle with the
       echo component loads; one without a block gives `NoBackend`; tampering the stored blob gives `Unverified` (FR-004,
       SC-007); the second load of the same component does not compile again (count through `prepare`'s cache hit).
-- [ ] T018 [US1] Create `src-tauri/src/extensions/backend/invoke.rs`: `pub fn run(prepared: &Prepared, ctx: &CallContext,
+- [x] T018 [US1] Create `src-tauri/src/extensions/backend/invoke.rs`: `pub fn run(prepared: &Prepared, ctx: &CallContext,
 bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Value, InvocationError>`. Check the
       serialized payload against `bounds.max_payload` first; build the invocation JSON
       `{"kind":"call","name":..,"payload":..}`; create a `Store` whose data holds the context handles, the deadline and
@@ -187,12 +187,12 @@ bounds: &RunBounds, deadline: Instant, name: &str, payload: &Value) -> Result<Va
       `BackendFailure("the backend stopped")` without internals). The `host.call` import is a stub that returns the JSON
       error string of "not supported" (8000). If `Store<T>` refuses a lifetime-bound `T`, hold cloned handles (all fields of
       `CallContext` are cheap handles) in a `BackendCaller` struct. Make T014 pass.
-- [ ] T019 [US1] In `src-tauri/src/extensions/backend/mod.rs` add `pub const MODULE` and
+- [x] T019 [US1] In `src-tauri/src/extensions/backend/mod.rs` add `pub const MODULE` and
       `pub fn call(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError>`: validate `params` (T015), compute
       `deadline = now + bounds.wall_clock` (queue time joins in US3), call `source::load`, then `invoke::run`, and map
       `InvocationError` with `into_bridge`. In `src-tauri/src/extensions/bridge/allowlist.rs` add the entry
       `Method { name: "extension_backend_call", handler: backend::call, module: backend::MODULE }`. Make T015 pass.
-- [ ] T020 [P] [US1] In `specs/017-extension-host/contracts/bridge.md` (the table of methods, §Methoden) add the row for
+- [x] T020 [P] [US1] In `specs/017-extension-host/contracts/bridge.md` (the table of methods, §Methoden) add the row for
       `extension_backend_call` with the parameters and the pointer to
       `specs/110-wasm-extension-backend/contracts/bridge-backend.md` for errors and rules.
 
@@ -208,19 +208,19 @@ that is the same dialog, no recursion, and a log of refusals.
 **Independent Test**: `cargo test --lib extensions::bridge::backend_methods` and `extensions::backend::host_call`; the
 corpus gives the same outcome through the frame and through a component (SC-003).
 
-- [ ] T021 [P] [US2] Write `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: every name of
+- [x] T021 [P] [US2] Write `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: every name of
       `BACKEND_METHODS` exists in `METHODS`; `extension_backend_call` is not in the list (FR-024); the list equals exactly
       the set of the table in `contracts/bridge-backend.md` (hard-code the 13 names in the test); no method of the list
       belongs to the modules `header`, `openers`, `shell`, `mail`, `peers`, `model_jobs`, `passwords`, `contacts`,
       `remote_storage`, `encrypted_folder`, or the `filesystem`, `web` and `notifications` groups. See it fail.
-- [ ] T022 [US2] Create `src-tauri/src/extensions/bridge/backend_methods.rs` with `pub static BACKEND_METHODS: &[&str]` (the
+- [x] T022 [US2] Create `src-tauri/src/extensions/bridge/backend_methods.rs` with `pub static BACKEND_METHODS: &[&str]` (the
       13 methods of the contract table: `extension_database_query`, `_execute`, `_transaction`,
       `extension_permissions_check_database`, `extension_web_storage_get_item`, `_set_item`, `_remove_item`, `_clear`,
       `_keys`, `extension_logging_write`, `extension_logging_read`, `extension_get_info`, `extension_context_get`; the
       count must equal the table of the contract) and the criteria of the contract as the module comment.
       In `bridge/dispatch.rs` add `pub fn call_as_backend(ctx, method, params)`: a method not in the list answers
       `BridgeError::not_supported()`, otherwise `call(ctx, method, params)`. Register both files. Make T021 pass.
-- [ ] T023 [P] [US2] Write `src-tauri/src/extensions/backend/host_call_tests.rs` first, the bypass corpus of SC-003 (use
+- [x] T023 [P] [US2] Write `src-tauri/src/extensions/backend/host_call_tests.rs` first, the bypass corpus of SC-003 (use
       `calls_host`): for each case run it through the frame path (`dispatch::call`) and through a backend component and
       assert the same error code: a method not on the list (`extension_filesystem_read_file`, a shell method) gives 8000; a
       window method (`extension_dialog_confirm`) gives 8000; a read of a core table gives the same refusal as the frame
@@ -229,28 +229,28 @@ corpus gives the same outcome through the frame and through a component (SC-003)
       that names another extension's id in its params (for `extension_web_storage_get_item`) still reads only the
       caller's own data. A case that passes through the frame and is refused through the backend (or the reverse) fails
       the test. See it fail.
-- [ ] T024 [US2] In `src-tauri/src/extensions/backend/host_call.rs` implement the import: parse `params` as JSON (an
+- [x] T024 [US2] In `src-tauri/src/extensions/backend/host_call.rs` implement the import: parse `params` as JSON (an
       invalid string answers the 3001 error JSON), call `call_as_backend(&ctx, method, &params)`, serialize `Ok` as the JSON
       result and `Err(BridgeError)` as the JSON error string `{code, message, details?}`; after the call return check the
       deadline and the cancel flag (trap `Timeout` / `Cancelled`) and charge `bounds.host_call_fuel`; remember the first
       error whose code is 1004 or 1002 in the store data. Replace the stub of T018 with it. Make T023 pass.
-- [ ] T025 [P] [US2] Add to `invoke_tests.rs` first the prompt rule of research R7: (a) a component that calls a method that
+- [x] T025 [P] [US2] Add to `invoke_tests.rs` first the prompt rule of research R7: (a) a component that calls a method that
       needs an ungranted permission and then returns `err`: `run` returns the 1004 error with the host call's details, not
       `backend_failure`, and the permission state holds one open question for that extension (`host.permissions`); (b) the
       same component after the grant: returns the result; (c) after a stored denial: ends with 1002; (d) a component
       that returns `ok` although a host call raised 1004: the result is returned; (e) `calls_host_twice(write, ask)`: a
       repeat after the grant writes the row twice (the author rule; assert the count is 2). See them fail.
-- [ ] T026 [US2] In `invoke.rs` apply the rule: if the store data holds a remembered 1004 or 1002 and the outcome is an
+- [x] T026 [US2] In `invoke.rs` apply the rule: if the store data holds a remembered 1004 or 1002 and the outcome is an
       error of any kind, return that error as the outcome, mapped to a `BridgeError` with the host call's code and
       details. Make T025 pass.
-- [ ] T027 [P] [US2] Add to `host_call_tests.rs` first the recursion case (FR-024, acceptance 2.7): a component that calls
+- [x] T027 [P] [US2] Add to `host_call_tests.rs` first the recursion case (FR-024, acceptance 2.7): a component that calls
       `host.call("extension_backend_call", ...)` receives 8000, and no second invocation starts (assert that `compiled_count()` stays at one; T033 adds
       the same check for the scheduler's `accepted()`). See it fail, then it passes with T022 already in place;
       if it does not, fix `call_as_backend`.
-- [ ] T028 [P] [US2] Write `src-tauri/src/extensions/backend/log_tests.rs` first (FR-021): after a refused host call (8000
+- [x] T028 [P] [US2] Write `src-tauri/src/extensions/backend/log_tests.rs` first (FR-021): after a refused host call (8000
       from the list, 1002 from a denial), a timeout, a failed backend and a `busy`, the extension's log (read with
       `extension_logging_read`) holds one entry each with the class of the error and no internals. See it fail.
-- [ ] T029 [US2] Implement the log writes: in `backend/mod.rs` one function `log_failure(ctx, class, detail)` that writes
+- [x] T029 [US2] Implement the log writes: in `backend/mod.rs` one function `log_failure(ctx, class, detail)` that writes
       through the extension log API (find the function behind `extension_logging_write` in `src-tauri/src/extensions/logs.rs`;
       if it needs a `CallContext` and params, build them; do not add a second logging path), called from `host_call.rs`
       for every refusal and from `backend::call` for every `InvocationError`. Make T028 pass.
@@ -267,46 +267,46 @@ backend's failure touches nobody else.
 **Independent Test**: `cargo test --lib extensions::backend::{bounds,scheduler,gate}` and the isolation test; the vault's
 runtime keeps serving while a `forever` component runs.
 
-- [ ] T030 [P] [US3] Write `src-tauri/src/extensions/backend/bounds_tests.rs` first with short `RunBounds` (wall clock 200 ms,
+- [x] T030 [P] [US3] Write `src-tauri/src/extensions/backend/bounds_tests.rs` first with short `RunBounds` (wall clock 200 ms,
       memory 2 MiB, fuel 5 000 000): `forever()` ends with `Timeout` within wall clock plus 1 s and a second call on another
       thread meanwhile returns normally (3.1); a compute loop with the clock far away ends `OutOfCpu` (3.2); `grow()` ends
       `OutOfMemory`, and a following `echo` call works and the process memory of the test did not keep the 2 MiB
       (3.3, check `Store` drop by running 50 growth calls in a row without failing); `calls_host_in_loop` of a cheap
       method ends in `Timeout` or `OutOfCpu`, never hangs (the deadline check and the per-call fuel). See them fail.
-- [ ] T031 [US3] Make T030 pass: in `invoke.rs` and `host_call.rs` fix whatever the tests show (typical: the epoch deadline
+- [x] T031 [US3] Make T030 pass: in `invoke.rs` and `host_call.rs` fix whatever the tests show (typical: the epoch deadline
       must be set to `ceil(remaining / EPOCH_TICK)` ticks from now, `set_epoch_deadline` is relative to the current epoch;
       a growth failure surfaces as a trap, not a result). No new file.
-- [ ] T032 [P] [US3] Write `src-tauri/src/extensions/backend/scheduler_tests.rs` first with `QueueBounds` of 2 running device-wide
+- [x] T032 [P] [US3] Write `src-tauri/src/extensions/backend/scheduler_tests.rs` first with `QueueBounds` of 2 running device-wide
       and 1 per extension, 3 waiting device-wide and 1 per extension: a call runs at once when a slot is free; a second call
       of the same extension waits and runs when the first ends; a third of the same extension while one waits fails at
       once with `Busy`; a queue of waiters of two extensions is served round-robin; a waiter whose deadline passes leaves the
       queue and gets `Busy` and frees its place; a burst of 40 calls from 3 extensions ends with every call a result or a
       typed error and none lost (SC-009), and the calls of extension A do not delay B beyond the device-wide bound. See it
       fail.
-- [ ] T033 [US3] Create `src-tauri/src/extensions/backend/scheduler.rs` as in research R5: `Mutex<State>` plus `Condvar`,
+- [x] T033 [US3] Create `src-tauri/src/extensions/backend/scheduler.rs` as in research R5: `Mutex<State>` plus `Condvar`,
       `Scheduler::new(bounds: QueueBounds)` and `fn acquire(&self, extension: Uuid, deadline: Instant) -> Result<Slot, InvocationError>` (the
       returned `Slot` releases and wakes the next waiter on drop), a counter `accepted()` for tests, round-robin cursor over
       extensions with waiters. Put the scheduler in `BackendRuntime`. In `backend::call` (T019) acquire a slot after
       `source::load` and before `invoke::run`; the deadline passed on is the one computed at acceptance, so queue time is
       part of the wall clock (FR-018). Make T032 pass.
-- [ ] T034 [P] [US3] Write `src-tauri/src/extensions/backend/gate_tests.rs` first (research R8): `cancel_and_drain` while a
+- [x] T034 [P] [US3] Write `src-tauri/src/extensions/backend/gate_tests.rs` first (research R8): `cancel_and_drain` while a
       `forever` call runs ends it with `Cancelled` within two ticks and returns after it ended; a waiting call (scheduler
       full) leaves the queue with `Cancelled`; a call that arrives while the write side is held waits and then runs against
       the state the closure set (a closure that swaps the stored component: the call sees the new one); `cancel_and_drain`
       with no call running returns at once; the cache entry of the extension is forgotten. See it fail.
-- [ ] T035 [US3] Create `src-tauri/src/extensions/backend/gate.rs`: per extension an `RwLock<()>` and `Arc<AtomicBool>` in a
+- [x] T035 [US3] Create `src-tauri/src/extensions/backend/gate.rs`: per extension an `RwLock<()>` and `Arc<AtomicBool>` in a
       map in `BackendRuntime`; `fn enter(&self, ext) -> Entered` (read guard plus the flag, taken in `backend::call` before
       the scheduler); `fn cancel_and_drain<R>(&self, ext, apply: impl FnOnce() -> R) -> R` (set the flag, take the write
       side, run `apply`, forget the extension's cache entries, clear the flag). The epoch callback of `invoke.rs` traps
       `Cancelled` when the flag is set; the scheduler wait also leaves on the flag. Make T034 pass.
-- [ ] T036 [US3] Hook the gate into the lifecycle. The registry functions have no host, so call it from the command layer:
+- [x] T036 [US3] Hook the gate into the lifecycle. The registry functions have no host, so call it from the command layer:
       in `src-tauri/src/extensions/commands/manage.rs` (remove, disable) and `commands/install.rs` (the update path that
       replaces an installed version) wrap the registry call in `host.backends().cancel_and_drain(extension_id, || ...)` (find
       the exact call sites with `grep -n "remove(\|set_enabled\|install(" src-tauri/src/extensions/commands/*.rs`). Tests
       in `src-tauri/src/extensions/backend/lifecycle_tests.rs`: removing an extension while a `forever` call runs ends the
       call with `Cancelled` and the extension is gone; an update replaces the component and the next call runs the new one
       (FR-020); disabling cancels too. Write the tests first.
-- [ ] T037 [P] [US3] Write the isolation test in `src-tauri/src/extensions/backend/isolation_tests.rs` first (SC-004, 3.4): two
+- [x] T037 [P] [US3] Write the isolation test in `src-tauri/src/extensions/backend/isolation_tests.rs` first (SC-004, 3.4): two
       extensions; the first's component traps, loops until timeout, grows until refused and floods the scheduler in turn;
       after each the second extension's `echo` returns normally, and so does the first's next `echo`. See it fail, then pass
       (it should pass with the earlier tasks; if not, fix the leak it shows).
@@ -323,19 +323,19 @@ refused; a resource request is recorded and changes no limit.
 **Independent Test**: `cargo test --lib extensions::backend::install_check` and `extensions::registry::install` (quickstart
 2).
 
-- [ ] T038 [P] [US4] Write `src-tauri/src/extensions/backend/install_check_tests.rs` first: a valid decl with the echo
+- [x] T038 [P] [US4] Write `src-tauri/src/extensions/backend/install_check_tests.rs` first: a valid decl with the echo
       component passes; bytes that are not a component give `backend_component_invalid` with the path; a component without
       `handle`, one that imports an unknown function and one that imports a `wasi:` interface (what a `wasm32-wasip2` build has)
       give the same; a `world` string the host does not list
       (`haex:backend@9.9.9`) gives `backend_world_unsupported` with the string and the component is not compiled (3.3 of
       US4); a decl with `resources` passes and returns the request unchanged. See it fail.
-- [ ] T039 [US4] Create `src-tauri/src/extensions/backend/install_check.rs` with `pub const SUPPORTED_WORLDS: &[&str] =
+- [x] T039 [US4] Create `src-tauri/src/extensions/backend/install_check.rs` with `pub const SUPPORTED_WORLDS: &[&str] =
 &["haex:backend@0.1.0"]` and `pub fn check(decl: &BackendDecl, component: &[u8], runtime: &BackendRuntime) ->
 Result<(), BundleRejection>`; add the two kinds as constants of `BundleRejection`
       (`BACKEND_WORLD_UNSUPPORTED`, `BACKEND_COMPONENT_INVALID`) with constructors next to `forbidden_permission` in
       `src-tauri/src/extensions/bundle/mod.rs` (path in `path`). Compile through `prepare`, then `forget` the entry
       (install keeps nothing, research R4). Make T038 pass.
-- [ ] T040 [US4] Wire the check into install: in `src-tauri/src/extensions/registry/install.rs` (`install_preview` and
+- [x] T040 [US4] Wire the check into install: in `src-tauri/src/extensions/registry/install.rs` (`install_preview` and
       `install`, where the manifest's permissions are already refused with `forbidden_permission`) read
       `manifest.backend`, take the component's bytes from the `VerifiedBundle` files, call `install_check::check`, and return
       the rejection. A bundle without a block must take exactly the old path (SC-006). Tests added to
@@ -343,14 +343,14 @@ Result<(), BundleRejection>`; add the two kinds as constants of `BundleRejection
       names a missing file is refused by the format (kind `manifest_invalid` with the path; this case needs T046 (stage B) and the pin
       bump (T053), so mark the test `#[ignore = "needs haex-bundle with backend check, T053"]` and un-ignore it in T053); a bad
       component is refused with its kind; a bundle without a block installs and starts as before.
-- [ ] T041 [P] [US4] Add to `source_tests.rs` the signature case (acceptance 4.4, SC-007) at start and install: a bundle
+- [x] T041 [P] [US4] Add to `source_tests.rs` the signature case (acceptance 4.4, SC-007) at start and install: a bundle
       whose stored component blob was changed is refused by `verify_stored_bundle` (`SignatureFailed`) and by `load`
       (`Unverified`), for both a changed byte and a swapped file.
-- [ ] T042 [P] [US4] Add to `invoke_tests.rs` the resource-request case (acceptance 4.5, FR-015): an extension whose decl
+- [x] T042 [P] [US4] Add to `invoke_tests.rs` the resource-request case (acceptance 4.5, FR-015): an extension whose decl
       requests `wallClockMs` of 600 000 and `memoryMiB` of 4096 runs with `RunBounds::DEFAULT`: a `forever` component still
       ends at the default wall clock (use a `RunBounds` with a short wall clock) and `grow` still ends at the default memory.
       Implement nothing new if it passes; if `BackendResources` reaches `RunBounds` anywhere, remove that path.
-- [ ] T043 [P] [US4] Show the two new refusal kinds in the install dialog: find where the frontend maps
+- [x] T043 [P] [US4] Show the two new refusal kinds in the install dialog: find where the frontend maps
       `forbidden_permission` (`grep -rn "forbidden_permission" src/ i18n/ 2>/dev/null`), add `backend_world_unsupported` and
       `backend_component_invalid` with German and English texts in the same place and format, and add a case to the
       existing check script if the mapping has one.
@@ -408,11 +408,11 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 
 ## Phase 8: Integration of stages A and B
 
-- [ ] T053 Bump the pin of `haex-bundle`, `haex-autofill` and `haex-passgen` in `src-tauri/Cargo.toml` to the SHA of T051
+- [x] T053 Bump the pin of `haex-bundle`, `haex-autofill` and `haex-passgen` in `src-tauri/Cargo.toml` to the SHA of T051
       (update the comment above them), run `cargo update -p haex-bundle` and the two others, build, run
       `cargo test --lib extensions::`, and un-ignore the test of T040. Fix any break the three crates' updates cause, and
       only those.
-- [ ] T054 Add `src-tauri/src/extensions/backend/bundle_roundtrip_tests.rs`: build a real bundle with the crate's builder (find
+- [x] T054 Add `src-tauri/src/extensions/backend/bundle_roundtrip_tests.rs`: build a real bundle with the crate's builder (find
       the helper the install tests use to sign a bundle), put the echo component and a manifest with a `backend` block in
       it, install it, call it through the bridge, and check every refusal of the table in
       `contracts/manifest-backend.md` end to end (each bad block refused by the format, bad world and bad component by
@@ -434,9 +434,9 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
-- [ ] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
+- [x] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
-- [ ] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
+- [x] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
 - [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
       `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new

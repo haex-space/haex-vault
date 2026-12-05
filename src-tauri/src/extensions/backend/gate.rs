@@ -1,0 +1,171 @@
+//! The gate of an extension's backend calls (spec 110, FR-019, FR-020, research R8): an update,
+//! a disable or a removal ends the calls that run, lets none start meanwhile, applies its change,
+//! and cancels calls that waited with a frame context from before the transition.
+//!
+//! A call `enter`s before it reads the component and holds the [`Entered`] until it is over.
+//! `cancel_and_drain` sets the extension's cancel flag (a running call sees it within one epoch
+//! tick and a waiting call leaves the queue), keeps new calls out, waits until every entered call
+//! has left, runs the change and clears the flag. Calls that waited through the change are cancelled.
+//!
+//! The gate lives in the host and not in the runtime, so an extension without a backend never
+//! starts an engine, even when it is updated or removed.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::Instant;
+
+use super::error::InvocationError;
+use uuid::Uuid;
+
+#[derive(Default)]
+struct State {
+    /// Calls that entered and have not left.
+    entered: usize,
+    /// A change is being applied: nobody enters.
+    applying: bool,
+    /// Calls waiting for a change to finish.
+    waiting: usize,
+    /// Changes whenever a backend transition starts or finishes.
+    generation: u64,
+}
+
+#[derive(Default)]
+struct ExtensionGate {
+    state: Mutex<State>,
+    changed: Condvar,
+    cancel: Arc<AtomicBool>,
+}
+
+impl ExtensionGate {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Default)]
+pub struct Gate {
+    gates: Mutex<HashMap<Uuid, Arc<ExtensionGate>>>,
+}
+
+/// A call inside the gate. Dropping it lets a waiting change go on.
+pub struct Entered {
+    gate: Arc<ExtensionGate>,
+}
+
+impl Entered {
+    /// Set while the extension is being updated, disabled or removed.
+    pub fn cancel(&self) -> &Arc<AtomicBool> {
+        &self.gate.cancel
+    }
+}
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        self.gate.state().entered -= 1;
+        self.gate.changed.notify_all();
+    }
+}
+
+impl Gate {
+    fn of(&self, extension: Uuid) -> Arc<ExtensionGate> {
+        self.gates
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(extension)
+            .or_default()
+            .clone()
+    }
+
+    /// Wait while a change is applied, then count this call in. Calls that waited through a
+    /// transition are cancelled because their frame may still name the previous bundle.
+    pub fn enter(
+        &self,
+        extension: Uuid,
+        deadline: Instant,
+        max_waiters: usize,
+    ) -> Result<Entered, InvocationError> {
+        let gate = self.of(extension);
+        {
+            let mut state = gate.state();
+            if Instant::now() >= deadline {
+                return Err(InvocationError::Busy);
+            }
+            if state.applying {
+                if state.waiting >= max_waiters {
+                    return Err(InvocationError::Busy);
+                }
+                let generation = state.generation;
+                state.waiting += 1;
+                loop {
+                    if state.generation != generation {
+                        state.waiting -= 1;
+                        gate.changed.notify_all();
+                        return Err(InvocationError::Cancelled);
+                    }
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        state.waiting -= 1;
+                        gate.changed.notify_all();
+                        return Err(InvocationError::Busy);
+                    }
+                    state = gate
+                        .changed
+                        .wait_timeout(state, remaining)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0;
+                }
+            }
+            state.entered += 1;
+        }
+        Ok(Entered { gate })
+    }
+
+    /// End the running calls of `extension` and apply `change` with none running and none starting.
+    /// Calls waiting to enter during the change are cancelled. Returns what `change` returns.
+    pub fn cancel_and_drain<R>(&self, extension: Uuid, change: impl FnOnce() -> R) -> R {
+        let gate = self.of(extension);
+        let mut state = gate.state();
+        // Another change on the same extension goes first.
+        while state.applying {
+            state = gate
+                .changed
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        state.applying = true;
+        state.generation = state.generation.wrapping_add(1);
+        gate.cancel.store(true, Ordering::Release);
+        gate.changed.notify_all();
+        while state.entered > 0 {
+            state = gate
+                .changed
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        drop(state);
+        // A panic in `change` must not leave the extension closed for good.
+        let restore = Restore(&gate);
+        let result = change();
+        drop(restore);
+        result
+    }
+}
+
+/// Opens the gate again when a change ends, also by a panic.
+struct Restore<'a>(&'a Arc<ExtensionGate>);
+
+impl Drop for Restore<'_> {
+    fn drop(&mut self) {
+        self.0.cancel.store(false, Ordering::Release);
+        let mut state = self.0.state();
+        state.generation = state.generation.wrapping_add(1);
+        state.applying = false;
+        drop(state);
+        self.0.changed.notify_all();
+    }
+}
+
+#[cfg(test)]
+#[path = "gate_tests.rs"]
+mod tests;

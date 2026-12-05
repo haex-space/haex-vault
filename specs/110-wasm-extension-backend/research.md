@@ -150,6 +150,23 @@ loop fixture sets the fuel against the wall clock).
 
 A manifest's resource request is validated and ignored for the limit (FR-015): the effective value is the constant.
 
+**Measured (T055, 2026-12-05; the numbers behind the table).** `extensions/backend/measure_tests.rs`, run with
+`--ignored --nocapture`:
+
+- **Fuel against the clock.** A tight loop of the `forever` fixture burned 2 000 000 000 fuel in 1.42 s, about
+  1.4 billion fuel per second. 10 000 000 000 fuel therefore ends an empty loop after about 7 s, the order of the 10 s wall
+  clock; code that works on memory burns fuel more slowly per second, so the wall clock ends such a call first and the fuel
+  is the backstop for tight compute. The default stays as chosen.
+- **Per call.** Instantiating and calling a component once took 122 µs for the 661-byte fixture and 193 µs for the 75 KB
+  `backend-echo` of the vault-sdk, both over 1000 calls on one compiled component. The bridge round trip stays far
+  under the 5 ms of the task.
+- **Compile.** The 75 KB component compiled in 1.25 s and the 661-byte fixture in 14.5 ms, **on a debug build of the host**
+  (the dev profile builds wasmtime without optimization), so these are an upper bound. The same component and the five
+  calls of the spike on a release build for Android (research R11) took 0.20 s in all.
+- **Not measured.** Components of 1 MB and 5 MB: no real component that size exists yet, and an inflated one would not
+  show what compile time costs. The compile happens once per process and component (R4); if a real component compiles too
+  slowly on a device, the cache with an integrity tag of the follow-ups is the answer.
+
 **Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
 counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its
 extension's queue if the device and per-extension waiting bounds allow (else `busy` at once) and waits on the condvar
@@ -207,8 +224,12 @@ permissionRetry.ts`, at most 8 prompts per call).
 1. The guest's `host.call` goes through `dispatch::call`, which raises the prompt and returns the `1004` error to the
    guest as the JSON error string.
 2. The host remembers the **first** `1004` or `1002` that a `host.call` returned during the invocation.
-3. If the invocation ends with an error (whatever the guest returned), the frame receives that remembered error, not the
-   guest's. If it ends with a result, the frame receives the result.
+3. If the invocation ends with an error (whatever the guest returned, and whichever bound it ran into after the
+   refusal), the frame receives that remembered error, not the guest's. If it ends with a result, the frame receives the
+   result. The one error that goes ahead of the remembered one is `cancelled`: the extension changed, and the frame's
+   repeat would meet the new state anyway. A bound that ended the call after a refusal does not: a guest that retries a
+   refused call until its fuel is gone would otherwise show the caller `out_of_cpu` and hide the permission it lacks. The
+   caller repeats after the answer, and a bound that is real shows itself in that run.
 4. The SDK sees `1004`, waits for the answer and repeats `backend.call`. The repeat is a **new invocation** from a clean
    state. If the user allowed, the request passes now; if the user denied, the next `host.call` returns `1002`, and the
    invocation ends with that, which the frame receives as `permission_denied`.
@@ -318,15 +339,22 @@ to compile and instantiate. If the compiler does not run, the fallback is wasmti
 bytecode target; slower, no executable memory). Whether Pulley is acceptable for the compute use case is then the
 operator's decision, and SC-008 is revised before more is built. The spike result goes into this file.
 
-**Spike result so far (2026-12-04, T003, partly done).** The build half is done; the run half is not.
+**Spike result (2026-12-05, T003, done: go).**
 
-- Built: the minimal wasmtime 51 program (`runtime`, `cranelift`, `component-model`, `std`, `opt-level = "z"`, LTO,
-  stripped) cross-compiles for `aarch64-linux-android` with the NDK of the repository's SDK (29.0.14033849, clang for
-  API 26, the app's `minSdk`). The binary is 4.22 MB; an empty Rust program built the same way is 0.27 MB, so the
-  compiler adds about 3.95 MB (the x86_64 Linux figure of the design, 5.7 MB, is larger).
-- Not done: running a component on Android. No device or emulator was reachable (`adb devices` empty, no AVD, no system
-  image). Whether the process may map executable memory for Cranelift's code stays unverified, so the stop or go
-  decision of this section is still open.
+- Built: the wasmtime 51 program (`runtime`, `cranelift`, `component-model`, `std`, `opt-level = "z"`, LTO, stripped)
+  cross-compiles for `aarch64-linux-android` with the NDK of the repository's SDK (29.0.14033849, clang for API 26, the
+  app's `minSdk`). The minimal binary is 4.22 MB; an empty Rust program built the same way is 0.27 MB, so the compiler
+  adds about 3.95 MB (the x86_64 Linux figure of the design, 5.7 MB, is larger).
+- Run: on a Pixel 11 (Android 17, SDK 37, aarch64) the Cranelift compiler runs. The spike loaded the `backend-echo`
+  component of vault-sdk (`wasm32-unknown-unknown`, 75 KB), compiled it, instantiated it once per invocation through
+  an `InstancePre`, answered `echo` and `parse`, passed `host.call` through to a host function, and returned the host's
+  error to the guest; five invocations including compile took 0.20 s wall clock for the whole process. Pulley is not
+  needed.
+- Limit of the test: it ran as the `adb shell` user from `/data/local/tmp`, not inside an app's SELinux domain. The
+  memory the compiler needs is anonymous memory made executable with `mprotect`, the same thing ART's JIT and WebView do
+  in an app, so a refusal is not expected, but it stays to be seen in the app (T055 covers the Android run with the
+  real runtime). Epoch interruption and fuel were not part of this spike: they are runtime behaviour, not platform.
+- Decision: go. SC-008 stands as written; T004 onward may proceed.
 
 ## Open points carried to tasks
 

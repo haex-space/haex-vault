@@ -18,6 +18,7 @@ pub use super::declared_view::DeclaredPermissionView;
 use super::effective::{effective_bundle, live_bundles, retire, same_version_others};
 use super::install_source::InstallOrigin;
 use crate::error::{HaexError, Result};
+use crate::extensions::backend;
 use crate::extensions::bundle::store::{store_blobs, write_registry_rows, BundleIds};
 use crate::extensions::bundle::{limits, verify_bundle, BundleRejection, Manifest, VerifiedBundle};
 use crate::extensions::ids::{extension_id, TablePrefix};
@@ -27,6 +28,31 @@ use crate::extensions::permissions::PermissionStatus;
 use crate::files::picked::{self, Opener, PickedFile};
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
+
+/// Refuses a known unconfirmed downgrade before a caller drains backend work. The install path
+/// repeats this check because the effective bundle can change after this preflight.
+pub(crate) fn reject_unconfirmed_downgrade(
+    db: &VaultDb,
+    extension_id: Uuid,
+    version: semver::Version,
+    confirmed: bool,
+) -> Result<()> {
+    if confirmed {
+        return Ok(());
+    }
+    let current = db.read_blocking(move |q| {
+        if !is_installed(q, extension_id)? {
+            return Ok(None);
+        }
+        Ok(effective_bundle(q, extension_id)?)
+    })?;
+    if current.is_some_and(|current| version < current.version) {
+        return Err(HaexError::ExtensionInstall {
+            reason: "downgrade_not_confirmed".into(),
+        });
+    }
+    Ok(())
+}
 
 /// The installed extension a bundle would update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -94,7 +120,7 @@ pub struct InstallPreview {
 }
 
 impl InstallPreview {
-    fn refused(error: BundleRejection) -> Self {
+    pub(crate) fn refused(error: BundleRejection) -> Self {
         Self {
             signature_valid: false,
             error: Some(error),
@@ -273,6 +299,9 @@ pub fn install_preview(q: &mut impl Query, bytes: &[u8]) -> Result<InstallPrevie
         Ok(manifest) => manifest,
         Err(rejection) => return Ok(InstallPreview::refused(rejection)),
     };
+    if let Err(rejection) = backend::install_check::check_bundle(&bundle, &manifest) {
+        return Ok(InstallPreview::refused(rejection));
+    }
     preview_of(q, &bundle, &manifest)
 }
 
@@ -394,6 +423,7 @@ pub fn install(
 ) -> Result<Installed> {
     let bundle = verify_bundle(bytes)?;
     let manifest = Manifest::from_verified(&bundle)?;
+    backend::install_check::check_bundle(&bundle, &manifest)?;
     let id = extension_id(&manifest.public_key, &manifest.name);
     // The tables of that prefix here belong to a development version until it is unloaded (US12).
     let prefix = TablePrefix {

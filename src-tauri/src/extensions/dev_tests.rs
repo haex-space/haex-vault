@@ -261,6 +261,7 @@ fn dev_frame(s: &Setup, id: Uuid) -> CallContext {
         session: host.frames.open_dev(id, "tab"),
         host,
         device: s.device,
+        backend_deadline: None,
         emitter: Arc::new(Silent),
     }
 }

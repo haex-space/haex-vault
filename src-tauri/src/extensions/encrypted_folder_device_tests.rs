@@ -69,6 +69,7 @@ fn scene() -> Scene {
         offered: Mutex::new(Vec::new()),
     });
     let ctx = CallContext {
+        backend_deadline: None,
         emitter: window.clone(),
         ..plain
     };

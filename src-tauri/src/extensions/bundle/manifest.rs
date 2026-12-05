@@ -40,6 +40,29 @@ pub struct Manifest {
     /// Kinds of link the extension opens (spec 063), as the manifest writes them. A kind haex-vault
     /// does not know stays here; [`Manifest::opens`] only answers for the known ones.
     pub openers: Vec<String>,
+    /// The WebAssembly backend the extension ships (spec 110); `None` when it has none.
+    pub backend: Option<BackendDecl>,
+}
+
+/// The `backend` block of the manifest (spec 110, `contracts/manifest-backend.md`). `haex-bundle`
+/// checked its shape; whether the component is valid and fits the world is checked when it is
+/// installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendDecl {
+    /// Path of the component inside the bundle.
+    pub component: String,
+    /// The interface version, `haex:<name>@<major>.<minor>.<patch>`.
+    pub world: String,
+    pub resources: BackendResources,
+}
+
+/// What the extension would like (spec 110, phase 2 shows and confirms it); in phase 1 it is
+/// only read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BackendResources {
+    pub wall_clock_ms: Option<u64>,
+    pub memory_mib: Option<u64>,
+    pub fuel: Option<u64>,
 }
 
 /// A kind of link haex-vault can hand to an extension (spec 063 `contracts/manifest-openers.md`).
@@ -140,6 +163,32 @@ fn openers(manifest: &BTreeMap<String, JsonValue>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The `backend` block: an object with a string `component` and `world` counts, anything else is
+/// read as none (the format refused a bad block when the bundle was verified).
+fn backend(manifest: &BTreeMap<String, JsonValue>) -> Option<BackendDecl> {
+    let serde_json::Value::Object(block) = manifest.get("backend").map(serde_json::Value::from)?
+    else {
+        return None;
+    };
+    let component = block.get("component")?.as_str()?.to_owned();
+    let world = block.get("world")?.as_str()?.to_owned();
+    let resource = |key: &str| {
+        block
+            .get("resources")
+            .and_then(|resources| resources.get(key))
+            .and_then(serde_json::Value::as_u64)
+    };
+    Some(BackendDecl {
+        component,
+        world,
+        resources: BackendResources {
+            wall_clock_ms: resource("wallClockMs"),
+            memory_mib: resource("memoryMiB"),
+            fuel: resource("fuel"),
+        },
+    })
+}
+
 fn text(manifest: &BTreeMap<String, JsonValue>, key: &str) -> Option<String> {
     manifest
         .get(key)
@@ -199,6 +248,22 @@ impl Manifest {
         }
         if let Some(openers) = manifest.get("openers").filter(|v| !v.is_null()) {
             haex_bundle::openers::check_openers(openers)
+                .map_err(|_| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
+        }
+        if let Some(backend) = manifest.get("backend") {
+            let component = backend
+                .as_object()
+                .and_then(|block| block.get("component"))
+                .and_then(JsonValue::as_str)
+                .ok_or_else(|| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
+            // A dev manifest has no signed-file list; provide the declared path so the format
+            // crate applies the same strict shape, path, world, and resource rules as a bundle.
+            let files = [haex_bundle::SignedFile {
+                path: component.to_owned(),
+                sha256: String::new(),
+                size: 0,
+            }];
+            haex_bundle::backend::check_backend(backend, &files)
                 .map_err(|_| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
         }
         if let Some(name) = from_package("name") {
@@ -263,6 +328,7 @@ impl Manifest {
             permissions,
             tools,
             openers: openers(manifest),
+            backend: backend(manifest),
         })
     }
 

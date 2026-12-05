@@ -4,9 +4,12 @@ use tauri::{AppHandle, State};
 
 use super::emit_changed;
 use crate::error::{HaexError, Result};
-use crate::extensions::registry::install::InstallPreview;
+use crate::extensions::backend;
+use crate::extensions::bundle::{verify_bundle, Manifest};
+use crate::extensions::ids::extension_id;
+use crate::extensions::registry::install::{install, InstallPreview};
 use crate::extensions::registry::install_source::{
-    install_source, preview_source, BundleSource, ExtensionInstallArgs,
+    preview_source, read_bundle, BundleSource, ExtensionInstallArgs,
 };
 use crate::extensions::registry::list::{list, ExtensionSummary};
 use crate::marketplace::MarketplaceState;
@@ -50,9 +53,39 @@ pub async fn extension_install(
     let device = current_device_uuid(&app, &db)?;
     let opener = app.clone();
     let pending = std::sync::Arc::clone(&market.pending);
+    let host = state.extensions();
     let id = tauri::async_runtime::spawn_blocking(move || {
         let now = unix_millis(std::time::SystemTime::now());
-        let installed = install_source(&db, &opener, &pending, args, device, now)?;
+        // Resolve and verify before the gate: failures must not change the registry or permissions.
+        let source = args.source.clone();
+        let bundle = read_bundle(&opener, &pending, &source)?;
+        let verified = verify_bundle(&bundle.bytes)?;
+        let manifest = Manifest::from_verified(&verified)?;
+        // Reject unsupported components before draining a running backend. `install` repeats this
+        // admission check against the same bytes before it writes the registry.
+        backend::install_check::check_bundle(&verified, &manifest)?;
+        let extension_id = extension_id(&manifest.public_key, &manifest.name);
+        crate::extensions::registry::install::reject_unconfirmed_downgrade(
+            &db,
+            extension_id,
+            manifest.version.clone(),
+            args.confirmed,
+        )?;
+        // Hold calls across the registry write so no backend observes the old bundle mid-update.
+        let installed = host.backend_change(extension_id, || {
+            let installed = install(
+                &db,
+                &bundle.bytes,
+                args.accepted,
+                args.confirmed,
+                device,
+                now,
+            )?;
+            if let BundleSource::Marketplace { id } = &source {
+                pending.take(id);
+            }
+            Ok::<_, HaexError>(installed)
+        })?;
         let id = installed.ids.extension_id.to_string();
         let summary = db
             .read_blocking(move |q| list(q, device).map_err(Into::into))?

@@ -128,6 +128,7 @@ impl Consent {
             host,
             session,
             device: self.s.ctx.device,
+            backend_deadline: None,
             emitter: Arc::clone(&self.s.ctx.emitter),
         }
     }

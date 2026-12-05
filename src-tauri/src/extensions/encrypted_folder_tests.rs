@@ -79,6 +79,7 @@ fn scene() -> Scene {
         host: Arc::clone(&s.ctx.host),
         session: Arc::clone(&s.ctx.session),
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: window.clone(),
     };
     let files = files(&ctx, &s.photos).unwrap();
@@ -115,6 +116,7 @@ fn scene() -> Scene {
         host,
         session,
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: window.clone(),
     };
     Scene { s, ctx, window }
