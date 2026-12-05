@@ -79,6 +79,13 @@ fn what_is_not_json_is_rejected() {
 }
 
 #[test]
+fn an_envelope_over_the_protocol_limit_is_rejected_before_parsing() {
+    let mut bytes = sample().to_bytes();
+    bytes.resize(MAX_EVENT_BYTES + 1, b' ');
+    assert_eq!(Envelope::parse(&bytes), Err(ParseError::TooLarge));
+}
+
+#[test]
 fn another_version_is_rejected_before_anything_else_is_read() {
     let mut map = as_object(&sample());
     map.insert("v".into(), json!(2));
@@ -162,13 +169,14 @@ fn an_unknown_type_parses_and_is_left_to_the_intake() {
 }
 
 #[test]
-fn the_message_types_are_the_fifteen_of_the_contract_with_their_classes() {
+fn the_message_types_are_the_sixteen_of_the_contract_with_their_classes() {
     let names: Vec<_> = MessageType::ALL.iter().map(|t| t.as_str()).collect();
     assert_eq!(
         names,
         [
             "start",
             "list",
+            "resultHistory",
             "answer",
             "instruction",
             "interrupt",
@@ -196,7 +204,7 @@ fn the_message_types_are_the_fifteen_of_the_contract_with_their_classes() {
         .iter()
         .filter(|t| t.class() == Class::Event)
         .count();
-    assert_eq!((commands, events), (8, 6));
+    assert_eq!((commands, events), (9, 6));
     assert_eq!(MessageType::Result.class(), Class::Result);
 }
 
@@ -250,7 +258,29 @@ fn each_command_reads_its_body() {
             worktree: true
         }))
     );
-    assert_eq!(command(MessageType::List, json!({})), Ok(Command::List));
+    assert_eq!(
+        command(MessageType::List, json!({"limit": 10})),
+        Ok(Command::List(ListBody { after: None, limit: 10 }))
+    );
+    assert_eq!(
+        command(MessageType::List, json!({"after": "2026-01-01T00:00:00Z|id", "limit": 3})),
+        Ok(Command::List(ListBody {
+            after: Some("2026-01-01T00:00:00Z|id".into()),
+            limit: 3
+        }))
+    );
+    assert_eq!(
+        command(MessageType::ResultHistory, json!({"after": 8, "limit": 5})),
+        Ok(Command::ResultHistory(ResultHistoryBody { after: 8, limit: 5 }))
+    );
+    for (kind, body) in [
+        (MessageType::List, json!({"limit": 0})),
+        (MessageType::List, json!({"limit": 33})),
+        (MessageType::ResultHistory, json!({"after": 8, "limit": 1})),
+        (MessageType::ResultHistory, json!({"after": 8, "limit": 33})),
+    ] {
+        assert_eq!(command(kind, body), Err(Reason::Malformed));
+    }
     assert_eq!(
         command(
             MessageType::Answer,
@@ -338,11 +368,11 @@ fn a_type_that_is_no_command_is_malformed_as_a_command() {
 }
 
 #[test]
-fn a_field_the_contract_does_not_name_is_ignored_and_never_reaches_the_command() {
+fn an_unnamed_non_path_field_is_ignored_and_never_reaches_the_command() {
     let parsed = command(
         MessageType::Start,
         json!({"project": "p", "agent": "claude", "prompt": "x", "worktree": true,
-               "cwd": "/etc", "path": "/", "command": "rm -rf /"}),
+               "futureOption": "ignored"}),
     )
     .expect("a start with extra fields still reads");
     assert_eq!(
@@ -353,6 +383,25 @@ fn a_field_the_contract_does_not_name_is_ignored_and_never_reaches_the_command()
             prompt: "x".into(),
             worktree: true
         })
+    );
+}
+
+#[test]
+fn a_start_path_or_command_line_field_has_its_specific_refusal_reason() {
+    let valid = json!({"project": "p", "agent": "claude", "prompt": "x", "worktree": true});
+    for field in ["path", "cwd", "workingDirectory", "command", "commandLine", "command_line"] {
+        let mut body = valid.clone();
+        body.as_object_mut().expect("object").insert(field.into(), json!("unsafe"));
+        assert_eq!(
+            command(MessageType::Start, body),
+            Err(Reason::StartFieldNotAllowed),
+            "{field}"
+        );
+    }
+    // Reject the forbidden field even if another required field is absent.
+    assert_eq!(
+        command(MessageType::Start, json!({"path": "/tmp"})),
+        Err(Reason::StartFieldNotAllowed)
     );
 }
 

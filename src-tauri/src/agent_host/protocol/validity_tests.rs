@@ -52,6 +52,7 @@ fn the_maximum_depends_on_the_type() {
         MessageType::History,
         MessageType::Output,
         MessageType::List,
+        MessageType::ResultHistory,
     ] {
         assert_eq!(max_validity_ms(kind, &policy()), DAY, "{kind:?}");
     }
