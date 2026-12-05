@@ -202,6 +202,37 @@ fn a_denial_met_by_a_backend_that_then_fails_ends_the_call_with_the_denial() {
 }
 
 #[test]
+fn a_prompt_goes_ahead_of_a_bound_the_backend_then_ran_into() {
+    // A backend that retries a refused call until its fuel is gone: the caller learns of the
+    // missing permission, which is what it can act on, and repeats after the answer.
+    let bounds = RunBounds {
+        fuel: 5_000_000,
+        ..RunBounds::DEFAULT
+    };
+    let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
+    let prepared = runtime
+        .prepare(&fixtures::calls_host_in_loop(
+            "extension_database_query",
+            "{}",
+        ))
+        .expect("a component of the world");
+    let bridge = Recording {
+        calls: Arc::new(Mutex::new(Vec::new())),
+        answer: Err(refusal_json(1004)),
+    };
+    let outcome = run(
+        &prepared,
+        Box::new(bridge),
+        &bounds,
+        Instant::now() + Duration::from_secs(30),
+        &Arc::new(AtomicBool::new(false)),
+        "op",
+        &Value::Null,
+    );
+    assert_eq!(permission(outcome).0, 1004);
+}
+
+#[test]
 fn the_first_refusal_wins() {
     let component = fixtures::calls_host_twice(("a", "{}"), ("b", "{}"));
     let outcome = run_with_answer(&component, Err(refusal_json(1004)));
