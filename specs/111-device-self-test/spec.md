@@ -56,6 +56,12 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
 - Two ways to submit a report: (1) an ordinary report without a security aspect and without personal data opens a public
   ticket in the project's GitHub repository with the logs attached; (2) a security finding, or a report that has to be
   handled in confidence, goes over a non-public channel to a mailbox on the project's server at haex.space.
+- Results stay on the device until the person deletes them: no automatic expiry. The page shows the space they take
+  and deletes one run or all of them, after a confirmation, permanently.
+- A way to delete data from tables that do not sync, in the whole app and not only here, is wanted. It is a separate
+  feature, not this spec: not every such table may be cleared (device keys, the journals of migrations and the ratchet
+  state of the chat must stay), so it needs a list of what the person may clear. Here only the self-test's own results
+  can be deleted.
 - The developer page is a new settings category, "Entwickler", that appears only while developer mode is on, as the
   developer options appear on Android. The developer-mode switch stays where it is, in the settings of the extensions
   (spec 017 US12); only the self-test and its reports are on the new page, and the project-folder tools of the extensions
@@ -87,6 +93,9 @@ that the saved file holds the same results as the page.
    and the log lines of the run, and no content of the vault.
 4. **Given** a check does not apply on this system (a function the system does not offer), **When** it would run,
    **Then** it is reported as not applicable with the reason, not as failed.
+
+5. **Given** saved results of earlier runs, **When** the person deletes one run or all of them and confirms, **Then** they
+   are gone from the page and from the vault file, and the diagnostic log is not touched (it has its own rules, spec 098).
 
 ---
 
@@ -273,6 +282,7 @@ private channel and check that what reaches the mailbox cannot be read without t
   save it.
 - The ticket form of the public repository cannot take a file from a link: the person attaches the saved file themselves,
   and the page says where it is.
+- The results take a lot of space (nothing expires): the page shows how much, and deleting is one action.
 - A stall in the web view: a check that gets no answer within its time fails with where it stopped.
 - Two runs start at once: the second is refused while the first runs.
 
@@ -349,6 +359,10 @@ private channel and check that what reaches the mailbox cannot be read without t
 - **FR-023**: The page MUST say which way fits which report (a security finding is never to be put in a public ticket), and
   MUST NOT use the private channel for anything but the person's report.
 
+- **FR-024**: Results and saved reports MUST stay on the device until the person deletes them. The page MUST show the space
+  they take and MUST delete one run or all of them after a confirmation. Deleting MUST remove them from the vault file,
+  not only hide them. Deleting results MUST NOT touch the diagnostic log, which has its own rules (spec 098).
+
 ### Key Entities
 
 - **Test vault**: A vault the self-test may run in. Either the **published** one (a vault file built for tests: known
@@ -393,6 +407,8 @@ private channel and check that what reaches the mailbox cannot be read without t
   home folder, host name, network address), checked on every system.
 - **SC-013**: A report sent over the non-public channel cannot be read by anyone without the project's private key,
   including whoever runs the server; and a person who chose it sees a receipt, or a clear reason that nothing was sent.
+- **SC-014**: After the person deletes all results, none of them can be read from the vault file or shown on the page, and
+  the vault is otherwise unchanged.
 
 ## Assumptions
 
@@ -407,6 +423,8 @@ private channel and check that what reaches the mailbox cannot be read without t
 - Reports stay on the device until the person chooses to share them (FR-020). A report is not authenticated: anyone can
   write or change one, so the maintainers treat it as a claim; the private channel is for confidentiality, not for proof
   of origin.
+- Deleting data from tables that do not sync in general is a separate feature and not part of this spec; here only the
+  self-test's own results and saved reports can be deleted (FR-024).
 - The public ticket needs no account of the project: the person uses their own GitHub account in the browser. A ticket form
   cannot take a file from a link, so the person attaches the saved file; the prefilled text stays short enough for a link.
 - The mailbox on the project's server (haex.space) is a component of the server's repository that accepts encrypted
