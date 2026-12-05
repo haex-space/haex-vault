@@ -288,11 +288,25 @@ scenario(
          await wait('metadata', video, ['timeupdate'], () => Number.isFinite(video.duration) && video.currentTime > 0)
          const target = video.duration / 2
          const t1 = performance.now()
-         const resumed = wait('playing after the jump', video, ['seeked', 'timeupdate', 'playing'], () => !video.seeking && Math.abs(video.currentTime - target) < 1 && video.readyState >= 3)
-         video.currentTime = target
-         video.play()
-         await resumed
-         const jump = performance.now() - t1
+         const jump = await new Promise((resolve, reject) => {
+           const timer = setTimeout(() => {
+             video.removeEventListener('seeked', onSeeked)
+             video.removeEventListener('playing', onPlaying)
+             reject(new Error('no playing event after seek'))
+           }, 15000)
+           const onPlaying = () => {
+             clearTimeout(timer)
+             resolve(performance.now() - t1)
+           }
+           const onSeeked = () => {
+             if (video.seeking || Math.abs(video.currentTime - target) >= 1) return
+             video.removeEventListener('seeked', onSeeked)
+             video.addEventListener('playing', onPlaying, { once: true })
+           }
+           video.addEventListener('seeked', onSeeked)
+           video.currentTime = target
+           video.play()
+         })
          video.remove()
          return { start, jump }
        })()`,
