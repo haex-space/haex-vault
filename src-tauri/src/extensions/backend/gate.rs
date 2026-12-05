@@ -79,6 +79,11 @@ impl Gate {
             .clone()
     }
 
+    #[cfg(test)]
+    pub(crate) fn waiting(&self, extension: Uuid) -> usize {
+        self.of(extension).state().waiting
+    }
+
     /// Wait while a change is applied, then count this call in. Calls that waited through a
     /// transition are cancelled because their frame may still name the previous bundle.
     pub fn enter(
