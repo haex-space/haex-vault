@@ -1,0 +1,344 @@
+# Feature Specification: Remote agent host core
+
+**Feature Branch**: `docs/114-remote-agent-host-core`
+
+**Created**: 2026-12-05
+
+**Status**: Draft
+
+**Input**: User description (operator, 2026-12-05): steps 0 and 1 of
+[the remote agent host design](../../docs/plans/2026-12-05-remote-agent-host-design.md). Step 0 is the spikes that settle the
+open questions of the design. Step 1 is the core of the agent host: the message protocol (a sealed envelope with session id,
+per-session sequence number, nonce, issued-at and expiry), the session model and the host-side transcript store, driven by a
+fake agent that prints structured output, over an in-memory relay. No pairing, no adapters for the real CLIs, no phone
+interface yet.
+
+## Clarifications
+
+### Session 2026-12-05 (operator)
+
+- This spec covers steps 0 and 1 of the design only. Out of scope, each a later step or spec: pairing and the verification
+  code (step 3), adapters for Claude Code and Codex (step 2), project allowlist management and hardening (step 3), the agent
+  view on the phone and its notification (step 4), hooks for sessions started by hand (step 5), the host without a vault and
+  the agent watch (step 6), and background work and waking on Android and iOS (a separate spec shared with file sync).
+- The core is driven by a **fake agent** and an **in-memory relay**, so that every rule can be tested without a CLI, a
+  network or a phone. The two are test infrastructure that all later steps reuse.
+- Version 1 sends one event per step. Partial live text is a later option and not part of this spec.
+- Validity of messages as in the design: events and questions 30 days, an answer to a question and an instruction,
+  interrupt or stop on an existing session 24 h, **starting a session** 10 min by default.
+- Transcripts stay on the host. They are not vault data and are never synced.
+- The expiry lives inside the sealed envelope and is checked by the host. Neither the relay nor the outer time of a
+  message is trusted for it.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
+
+A controller (later the phone) follows a session of the host. It may be offline for hours and the relay may duplicate,
+reorder, delay or drop messages. The controller's view of the session is always the ordered, complete list of the session's
+events, each once.
+
+**Why this priority**: This is the reason for choosing a store-and-forward transport. Without a correct catch-up every
+later step shows the wrong progress.
+
+**Independent Test**: Run a scripted fake session of many steps. Take the controller offline in the middle, let the relay
+misbehave, bring the controller back. Compare its view with the host's transcript.
+
+**Acceptance Scenarios**:
+
+1. **Given** a running fake session and a connected controller, **When** the agent takes 20 steps, **Then** the controller
+   holds events 1 to 20 of that session in order, each once.
+2. **Given** the controller is offline while steps 9 to 15 happen after answering the question at step 8, **When** it returns
+   and compares its last applied sequence with the latest sequence in `list`, **Then** it asks for the missing range and
+   receives exactly the missing events and then the live ones, with no gap and no duplicate.
+3. **Given** the relay duplicates and reorders messages, **When** they arrive, **Then** the controller's list is the same
+   as without the interference.
+4. **Given** the relay drops event 12, **When** the controller sees event 13 first, **Then** it recognises the gap, asks
+   the host for the range, and receives event 12.
+5. **Given** the relay drops the final event while the controller remains connected, **When** its periodic `list`
+   reconciliation finds a higher latest sequence, **Then** it requests `history` and applies the missing final event.
+6. **Given** the controller was away longer than the relay keeps events, **When** it returns, **Then** it still receives
+   everything from the host's transcript.
+
+---
+
+### User Story 2 - The host acts only on valid commands (Priority: P1)
+
+A command that is stale, replayed, from an unknown sender, or aimed at a question that is closed has no effect. A command
+that is valid is carried out once. Every command, accepted or refused, gets an answer with a reason and is logged.
+
+**Why this priority**: The host is, in effect, code execution on the machine. The rules of validity are the security of
+the whole feature and must hold before any real agent is attached.
+
+**Independent Test**: A matrix of commands against a controllable clock: one case per row of the validity table and per
+refusal reason, each checked for "no effect" or "effect exactly once".
+
+**Acceptance Scenarios**:
+
+1. **Given** an open question of a session, **When** a valid answer arrives, **Then** the agent continues, the host
+   answers "accepted" and emits an "answered" event.
+2. **Given** the question is already closed, **When** an answer arrives, **Then** it is refused as "not open" and nothing
+   else happens.
+3. **Given** two controllers answer the same question, **When** both arrive, **Then** the first valid one wins and the
+   second is refused as "already answered".
+4. **Given** a start command older than the start validity (10 min by default), **When** it arrives, **Then** it is
+   refused as "expired" and no agent starts; **When** the same wish is sent again with fresh time and nonce, **Then** it is
+   accepted.
+5. **Given** an accepted message, **When** the same message (same nonce) arrives again within its validity, **Then** it is
+   refused as a replay for that same sender; this also holds after the host restarted in between.
+6. **Given** a message whose expiry has passed but the relay delivered it, **When** it arrives, **Then** it is refused;
+   **Given** a message past its expiry by less than the clock skew tolerance, **Then** it is accepted.
+7. **Given** a sender that is not on the host's list of accepted controllers, **When** it sends any command, **Then** it
+   is refused and logged.
+8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
+   **Then** it is refused; a path or command line from the controller is never interpreted.
+9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
+   **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
+
+---
+
+### User Story 3 - Several sessions on one host stay apart (Priority: P1)
+
+One host runs several sessions at once. Each has its own id, its own sequence of events and its own questions, and nothing
+of one can be mistaken for another.
+
+**Why this priority**: The operator runs several agents at the same time, often on one machine. A mix-up would send an
+answer to the wrong agent.
+
+**Independent Test**: Run three fake sessions in parallel with interleaved events and questions; check each session's view
+separately and try cross-session answers.
+
+**Acceptance Scenarios**:
+
+1. **Given** three running sessions, **When** their events interleave on the relay, **Then** the controller reconstructs
+   each session's ordered list separately.
+2. **Given** an open question in session A, **When** an answer arrives that carries session A with the request id of
+   session B, **Then** it is refused.
+3. **Given** a controller is catching up on a long session A, **When** session B changes state, **Then** that change is
+   visible without waiting for A's catch-up to end.
+4. **Given** a session that is a copy of another (the fake agent can simulate one), **When** the controller lists
+   sessions, **Then** the copy has its own id and a link to the original.
+
+---
+
+### User Story 4 - The transcript survives a restart, and large output comes in pieces (Priority: P2)
+
+The host keeps every event of every session on its machine. After a restart nothing is lost and no number is used twice.
+A large output does not travel inside one event.
+
+**Why this priority**: History on demand is the substitute for syncing transcripts to the phone; it must be dependable
+before a real agent writes into it.
+
+**Independent Test**: Restart the host at random points of a scripted session; fetch a large output in chunks and compare
+bytes.
+
+**Acceptance Scenarios**:
+
+1. **Given** a session in progress, **When** the host restarts, **Then** every earlier event is still there and new events
+   continue the sequence without reusing a number.
+2. **Given** the agent of a session cannot be reattached after the restart (as for a fake agent), **When** the host starts,
+   **Then** the session ends with state "error" and a reason, its open questions are closed, and a controller learns this
+   when it returns.
+3. **Given** a step with a very large output, **When** the event is sent, **Then** it carries a shortened result with a
+   mark that more exists, and fetching the output in chunks gives back exactly the original bytes.
+4. **Given** an ended session, **When** the controller asks for its history from event N, **Then** it receives all events
+   from N.
+
+---
+
+### User Story 5 - The open questions of the design get evidence (Priority: P2)
+
+Before the later steps are built, the questions the design left open are answered by trying them, each with a written
+result that says whether the design stands, must change, or is blocked.
+
+**Why this priority**: Steps 2 to 6 rest on these answers (the real adapters, hooks, background work). A wrong assumption
+found late costs a rebuild. The spikes do not block the protocol work and should run early and in parallel.
+
+**Independent Test**: A reviewer reads one note and can decide to accept the design assumption or reopen the design,
+without repeating the spike.
+
+**Acceptance Scenarios**:
+
+1. **Given** the operator's relays, **When** the relay spike is done, **Then** the note gives round-trip time under
+   normal use, the largest event accepted, the rate before throttling, whether an expiry mark is honoured, and whether
+   non-stored events pass.
+2. **Given** the installed Claude Code, **When** the hook spike is done, **Then** the note gives the time limit of a
+   permission hook and what the agent does after it, whether a stop hook can deliver a new instruction, and whether the
+   hook payload carries the session id.
+3. **Given** a session started by hand in VS Code, **When** the resume spike is done, **Then** the note says whether the
+   background resume continues that session or starts a copy, and what the session listing shows for it.
+4. **Given** the installed Codex, **When** the attach spike is done, **Then** the note says whether a second client, and
+   the VS Code extension, can attach to the same app server.
+5. **Given** the operator's Android phone, **When** the background spike is done, **Then** the note records what happens
+   to a relay connection in Doze with and without a foreground service. It is a measurement for the separate background
+   spec, not a solution.
+6. **Given** the chat transport (gift wrap, ratchet, outbox, keep-alive, verification), **When** the reuse assessment is
+   done, **Then** the note lists what a participant without a vault identity can use as it is, what needs change, and
+   what is missing.
+
+### Edge Cases
+
+- Clock skew beyond the tolerance between host and controller: messages are refused with a reason that names the skew, not
+  silently dropped.
+- The host's clock jumps backwards: no sequence number or nonce check relies on the wall clock alone.
+- A request for a range beyond the latest event, or for an unknown session: refused with a reason, no crash.
+- A message of an unknown type: logged and ignored, never fatal.
+- The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
+  session ends with state `error`, and the host does not replay the command.
+- The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
+- The store cannot be written (disk full): the host refuses new starts as `storeUnavailable`, stops affected agents and
+  records the failure locally. It does not publish an event whose sequence and body were not committed to the transcript.
+  When storage recovers, it commits and publishes the error state; if the host restarts first, normal recovery records
+  `hostRestarted`. The controller is told once a durable event can be written.
+- An event would exceed the size the relays accept: it is shortened and marked, never split into an unordered pile.
+- Nonces of accepted commands are remembered for as long as the commands could still be valid, then removed, so the store
+  of nonces stays bounded.
+- A start command arrives while the host is at the limit of parallel sessions it was configured with: refused with a
+  reason.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+**Protocol**
+
+- **FR-001**: Every message between controller and host MUST carry, inside its sealed part: a session id (or none for
+  host-wide messages), a sequence number in the stream defined in FR-005, a type, a nonce, an issued-at time and an expiry.
+- **FR-002**: The receiver MUST refuse a message whose expiry has passed, allowing a clock skew tolerance, and MUST NOT
+  rely on the relay or on the outer time of the message for this.
+- **FR-003**: The default validity MUST be: events and questions 30 days; an answer to a question and an instruction,
+  interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
+  configurable by the person at the host. The receiver MUST also refuse a message whose own validity (expiry minus
+  issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
+- **FR-004**: The host MUST refuse a command from a sender whose nonce it has accepted before, for as long as that
+  command could still be valid, also after a restart of the host. A different sender using the same nonce is a different
+  command.
+- **FR-005**: Sequence numbers MUST be assigned without reuse per sender, session and direction (with a separate
+  host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
+  results use a separate host-to-controller control sequence for each recipient; commands use a separate
+  controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
+  events, detect event gaps, periodically compare each session's last applied sequence with its latest sequence in `list`, and
+  be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even when no
+  later event arrives. A controller MUST repair a result gap with
+  `resultHistory`; the host retains result bodies per recipient after relay acceptance and returns bounded pages inside a fresh
+  result envelope. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
+  and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
+  session without their sequence numbers colliding.
+- **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
+  order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions in
+  bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
+  from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
+  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
+  recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
+  host MUST NOT retry that uncertain control call. When local storage cannot commit a
+  result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
+- **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
+  looks up in its own configuration; an unknown id is refused.
+- **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
+  others. Where the list comes from in production (the signed device list) is step 3; here it is configured.
+- **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome.
+
+**Sessions and questions**
+
+- **FR-011**: The host MUST mint an opaque session id for every session. A session MUST describe: title, agent, project id,
+  branch, origin, control level, state (running, waiting for you, done, error) and, for a copy, a link to the original.
+- **FR-012**: A question or approval MUST carry the session id and a request id that is unique within the session. An
+  answer is valid only for an open request of that same session; the first valid answer wins, later ones are refused, and
+  the host emits an "answered" event.
+- **FR-013**: One session MUST NOT hold up the delivery or catch-up of another.
+- **FR-014**: A session whose agent cannot be reattached after a host restart MUST end with state "error" and a reason,
+  its open questions MUST be closed, and an accepted command whose effect is uncertain MUST NOT be replayed.
+
+**Transcript store**
+
+- **FR-015**: The host MUST keep every event of every session in a transcript store on its own machine, in order, across
+  restarts. The store is not vault data and is never synced.
+- **FR-016**: Large outputs MUST be stored whole. The event carries a shortened result with a mark that more exists, and the
+  output can be fetched in chunks that reassemble to the original bytes.
+- **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
+  and marked. The complete content of an oversized question or approval (including options/details) MUST be stored and fetchable
+  in chunks through its marked `outputId` reference.
+- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
+  NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
+  locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
+  `hostRestarted` without reusing a sequence number.
+
+**Test infrastructure**
+
+- **FR-019**: The project MUST provide a fake agent that follows a script and produces the same kind of line-oriented
+  structured output a real agent does: assistant text, tool call and result, a question needing an answer, a finish, a
+  crash, a very large output, a malformed line, and a copy of a session.
+- **FR-020**: The project MUST provide an in-memory relay that stores and forwards messages and can be told to delay, drop,
+  duplicate, reorder, go offline, and forget messages after a retention time. It MUST NOT enforce message expiry, so that
+  the host's own enforcement is what is tested.
+- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control;
+  the host MUST persist a nondecreasing clock high-water mark and use it for validity and nonce pruning, so a clock rollback
+  cannot revive a pruned nonce; tests control this clock, so no test waits in real time.
+
+**Spikes**
+
+- **FR-022**: Each of the six spike questions (US5) MUST end in a written note in the spec's research file with: the
+  question, the method, the versions of the tools and the setup, the observed result, a verdict (the design stands, the
+  design changes, or blocked) and the effect on later steps.
+
+### Key Entities
+
+- **Host**: the process on a machine that runs sessions and answers controllers. Holds the transcript store, the list of
+  accepted controllers and the project configuration.
+- **Controller**: whoever sends commands and reads events, later the phone; in tests a test controller with an identity
+  the transport vouches for.
+- **Session**: one run of an agent, with the description of FR-011. Host events share the host's sequence in the
+  host-to-controller direction; commands have separate sequences for each controller in the controller-to-host direction.
+- **Envelope**: the sealed part of a message with the fields of FR-001.
+- **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
+  tool call or result, shortened), a question or approval, "answered".
+- **Command**: a message from controller to host, from the set of FR-007.
+- **Request**: an open question or approval of a session, with a request id; open until answered or closed.
+- **Transcript store**: the host's local, ordered record of all events and the whole outputs.
+- **Fake agent**, **In-memory relay**: test infrastructure of FR-019 and FR-020.
+- **Spike note**: the written result of one spike question.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: In 1,000 randomised scripted runs, with the relay duplicating, reordering, dropping and going offline at
+  random, the controller's list of events per session equals the host's transcript in 100% of the runs.
+- **SC-002**: A controller that was away during 10,000 events of a session catches up completely and receives each event
+  exactly once.
+- **SC-003**: Of the commands in the test matrix (at least one per row of the validity table and per refusal reason, 30 or
+  more), none that should be refused has any effect, each is refused with its reason, and each is in the host log.
+- **SC-004**: A start command is accepted at 9 min 59 s and refused at 10 min 01 s (with the default validity and a skew
+  tolerance of zero in that test), and the same holds for the other validity rows at their limits.
+- **SC-005**: Over 100 restarts of the host at random points of scripted sessions, no sequence number is reused, no stored
+  event is lost, and no nonce accepted before the restart is accepted again.
+- **SC-006**: A large output of 10 MB fetched in chunks is byte-identical to the original, and no event exceeds the size
+  limit.
+- **SC-007**: The whole suite runs without a network, without a real CLI and without waiting in real time, and finishes in
+  under one minute on a developer machine.
+- **SC-008**: Each of the six spike questions has a note with a verdict, and a reviewer can say for each whether the design
+  stands, changes or is blocked without repeating the spike.
+
+## Assumptions
+
+- The sender of a message is vouched for by the transport. In this spec the in-memory relay supplies a test identity; the
+  production check against the signed device list is step 3.
+- The envelope rules (FR-001 to FR-005) do not depend on how the message is sealed. Whether the seal and ratchet of the
+  chat are used or a test seal with the same observable properties (unreadable to the relay, sender authenticated) is
+  decided in the plan, after the reuse assessment of US5 scenario 6.
+- The clock skew tolerance defaults to 2 minutes and is configurable only when a host store is created; the value is persisted
+  and cannot be changed for that store's lifetime, even after nonce pruning.
+- The host keeps a transcript until the person deletes it. It is stored with the same user-only protection as the
+  transcripts the vendors' own tools keep on that machine; encryption at rest is a later decision. A transcript may hold
+  source code and secrets, which is why it is never synced.
+- Until the relay spike gives the real limit, events stay below a conservative size set in the plan; chunk size is set
+  there too.
+- Only control level 1 (led, see the design) is simulated; the fake agent behaves like an agent the host started itself.
+  Levels 2 and 3 come with step 5.
+- The spikes need the operator's own setup (relays, Claude Code, Codex, VS Code, an Android phone) and produce notes, not
+  production code. A throwaway program is allowed for measuring and is not kept in the product.
+- The existing chat transport is not changed by this spec.
+- Where the host's code lives (inside the vault process or as a separate crate) and how it is wired to the vault is decided
+  in the plan.
