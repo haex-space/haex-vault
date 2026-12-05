@@ -35,7 +35,8 @@ The harness is a test; a short scenario shows the behaviour end to end.
 2. Take the controller offline for steps 8 to 15, let the relay drop and duplicate. Bring it back. `list` shows the session;
    `history` after the last event it holds returns exactly the missing ones.
 3. Answer the question. The agent continues; a second answer is refused `alreadyAnswered`.
-4. Move the manual clock 11 minutes and send the same `start`. It is refused `expired`; with a new nonce and time it starts.
+4. Move the manual clock 13 minutes and send the same `start`. It is refused `expired` (beyond the 10-minute validity plus
+   2-minute skew tolerance); with a new nonce and time it starts.
 5. Restart the host in the middle of a session. The transcript is whole, the session ends `error` with `hostRestarted`, and the
    next event has the next number.
 6. Run a session with the relay offline from the start. It finishes, the transcript is complete, and the controller catches

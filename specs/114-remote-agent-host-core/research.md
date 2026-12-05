@@ -109,9 +109,11 @@ over the code.
 sequence number per session, shared across controllers; a controller drops duplicates and asks for missing ranges.
 **Commands** (controller to host) have a sequence per sender and session, but are deduplicated by the sender-scoped
 **nonce**: the host records `(sender, nonce)` with the command's effect in one transaction and keeps it until `expiresAt` plus
-the skew tolerance has passed. A controller's command sequence may have gaps, because a command can expire before it is
-sent. **Results** use a host-to-controller control sequence per recipient. A `history` result is a fresh control-stream
-envelope containing the original event sequence numbers; the host never republishes an expired event envelope as current.
+the skew tolerance has passed, using a persistent monotonic clock high-water mark so a wall-clock rollback cannot revive a
+pruned nonce. A controller's command sequence may have gaps, because a command can expire before it is sent. **Results** use a
+host-to-controller control sequence per recipient; result bodies remain persisted after relay acceptance and `resultHistory`
+returns bounded pages to repair control gaps. A `history` result is a fresh control-stream envelope containing the original
+event sequence numbers; the host never republishes an expired event envelope as current.
 Each controller is sent the same session events with the same numbers (the outbox holds one sealed copy per accepted
 controller). A controller that resends a command and is answered `replay` knows the original was accepted: the host keeps
 only nonces of accepted commands.

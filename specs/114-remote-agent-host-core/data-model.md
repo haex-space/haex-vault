@@ -10,21 +10,25 @@ version in `meta`. Times are milliseconds since the Unix epoch.
 
 | Table             | Columns                                                                                                                                                      | Notes                                                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `meta`            | `key` PK, `value`                                                                                                                                            | `schema_version`                                                                                                                                 |
+| `meta`            | `key` PK, `value`                                                                                                                                            | `schema_version`; monotonic `time_high_water_ms` used for command validity and nonce pruning                                                     |
 | `sessions`        | `id` PK (UUID), `title`, `agent`, `project`, `branch` null, `origin`, `level`, `state`, `state_reason` null, `parent_id` null, `created_at`, `ended_at` null | `origin`: `host`, `vscode`, `cli`; `level` 1 to 3; the description of FR-011                                                                     |
 | `events`          | `session_id`, `seq`, `type`, `body` (JSON), `created_at`, PK (`session_id`, `seq`)                                                                           | One row per transcript event, in order; never updated or deleted by the host                                                                     |
 | `event_streams`   | `session_id`, `next_seq`                                                                                                                                     | The next number to give to an event of the session; one numbering for every controller, because each controller is sent the same events          |
 | `result_streams`  | `recipient`, `next_seq`                                                                                                                                      | The next number for a `result` to that controller (the control stream is per controller, because a result goes to the one who asked)             |
+| `results`         | `recipient`, `seq`, `command_type`, `body` (JSON), `created_at`, PK (`recipient`, `seq`)                                                                     | Durable result body for control-gap recovery; retained after relay acceptance                                                                    |
 | `command_streams` | `session_id` (`''` for the control stream), `sender`, `last_seq`                                                                                             | The highest command number seen from that controller in that stream (informational; gaps are normal)                                             |
-| `outputs`         | `session_id`, `output_id`, `data` BLOB, PK (`session_id`, `output_id`)                                                                                       | A result stored whole (FR-016); chunks are read with `substr` on the blob                                                                        |
+| `outputs`         | `session_id`, `output_id`, `kind`, `data` BLOB, PK (`session_id`, `output_id`)                                                                               | A step result or full oversized request JSON stored whole; chunks are read with `substr` on the blob                                              |
 | `requests`        | `session_id`, `request_id`, `kind`, `state`, `answered_by` null, `opened_at`, `closed_at` null, `closed_reason` null, PK (`session_id`, `request_id`)        | `kind`: `question`, `approval`; `state`: `open`, `answered`, `closed`                                                                            |
-| `nonces`          | `sender`, `nonce`, `expires_at`, PK (`sender`, `nonce`)                                                                                                      | A nonce of an accepted command from that sender; removed once `expires_at` plus the skew tolerance has passed                                    |
+| `nonces`          | `sender`, `nonce`, `expires_at`, PK (`sender`, `nonce`)                                                                                                      | A nonce of an accepted command from that sender; removed only after `expires_at` plus tolerance is below durable `time_high_water_ms`             |
 | `outbox`          | `session_id`, `seq`, `recipient`, `sealed` BLOB, `attempts`, `next_try_at`, PK (`session_id`, `seq`, `recipient`)                                            | The sealed message still to publish to one controller (research R10); `session_id` is empty for control results, removed after the relay took it |
 | `command_log`     | `id` PK, `at`, `sender`, `session_id` null, `type`, `outcome`, `reason` null                                                                                 | FR-010; one row per command, accepted or refused                                                                                                 |
 
 **Atomic together** (one transaction): giving the next event or result sequence number and appending the event or result
-(and its outbox row); recording a sender-scoped nonce and applying the effect of its command; answering a request and
-appending the `answered` event.
+(and its outbox row); persisting each result body in `results` before publication; recording a sender-scoped nonce and
+applying the effect of its command; advancing `time_high_water_ms` and pruning expired nonces; answering a request and
+appending the `answered` event. `resultHistory` reads retained rows from `results` after the requested sequence, returning only the outcome and cursor for
+prior `resultHistory` rows so page data is not recursively embedded. The high-water mark only increases, so a clock rollback
+after nonce pruning cannot make a pruned command valid or executable again.
 
 If an event write fails, the host MUST NOT publish an in-memory event with a sequence number it could not commit. It stops
 the affected agent and holds the error transition until a store probe succeeds, then appends the error state and outbox row
@@ -46,7 +50,7 @@ running | waiting ──agent crashed, stopped by error, host restarted without 
 ```
 
 `done` and `error` are final. A `stop` command ends the agent and the session goes to `done` with reason `stopped`.
-`state_reason` names why for `error` (`crashed`, `hostRestarted`, `startFailed`). A copy has `parent_id` set (FR-011).
+`state_reason` names why for `error` (`crashed`, `hostRestarted`, `startFailed`, `storeUnavailable`). A copy has `parent_id` set (FR-011).
 
 ## Request
 
@@ -67,12 +71,14 @@ Appended in order, numbered from 1 without a gap, one number per event:
 | `created`  | the session description                                                                            | seq 1, always                        |
 | `state`    | `state`, `reason`                                                                                  | each change of state                 |
 | `step`     | `kind` (`text`, `toolCall`, `toolResult`, `raw`), `text` (shortened), `outputId` null, `truncated` | each step of the agent               |
-| `request`  | `requestId`, `kind`, `prompt`, `options`                                                           | a question or approval opens         |
+| `request`  | `requestId`, `kind`, bounded `prompt`/`options` preview, `truncated`, nullable `outputId` | a question or approval opens         |
 | `answered` | `requestId`, `by` (controller key)                                                                 | the request was answered             |
 | `closed`   | `requestId`, `reason`                                                                              | the request closed without an answer |
 
-A shortened `step` always says so (`truncated: true`) and names the output it was cut from; a result is never altered without
-that mark.
+A shortened `step` or `request` always says so (`truncated: true`) and names the output it was cut from. When a question or
+approval body would exceed `MAX_EVENT_BYTES`, the full UTF-8 JSON request (including prompt, options, and approval details) is
+stored as an `output` of kind `request`; the event carries bounded previews and its `outputId`. The controller retrieves the
+whole body with the existing chunked `output` command. No event or result is altered without a truncation mark.
 
 ## Controller view (memory only)
 

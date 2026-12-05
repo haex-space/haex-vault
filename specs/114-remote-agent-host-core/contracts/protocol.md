@@ -20,17 +20,19 @@ Envelope {
 }
 ```
 
-A receiver logs and drops an envelope it cannot parse or whose `v` is unknown. For a parseable envelope, it refuses the
-message when (in this order): `issuedAt` is ahead of its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is
-earlier than its clock minus the tolerance (`expired`); `expiresAt - issuedAt` is longer than the maximum for the type
-(`validityTooLong`). A supported command with an invalid body is refused as `malformed`.
+A receiver logs and drops an envelope it cannot parse or whose `v` is unknown. The host persists a time high-water mark and
+validates against `max(clock.now, highWater)`; a clock rollback never makes an expired message current again. For a parseable
+envelope, it refuses the message when (in this order): `issuedAt` is ahead of effective time by more than the skew tolerance
+(`clockSkew`); `expiresAt` is earlier than effective time minus the tolerance (`expired`); `expiresAt - issuedAt` is longer than
+the maximum for the type (`validityTooLong`). Thus `expired` takes precedence when a message is both expired and overlong. A
+supported command with an invalid body is refused as `malformed`.
 
 ## Streams and numbering
 
 | Stream                      | Session | Carries                                                           | Numbered by                              | Gaps                                          |
 | --------------------------- | ------- | ----------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
-| Control, host to controller | `null`  | `result`                                                          | the host, separately for each controller | the controller asks again for a range         |
-| Control, controller to host | `null`  | `start`, `list`                                                   | each controller, in its own stream       | allowed (a command may expire unsent)         |
+| Control, host to controller | `null`  | `result`                                                          | the host, separately for each controller | `resultHistory` fetches a missing range         |
+| Control, controller to host | `null`  | `start`, `list`, `resultHistory`                                  | each controller, in its own stream       | allowed (a command may expire unsent)         |
 | Session events              | the id  | transcript events (below)                                         | the host                                 | none: the controller asks for a missing range |
 | Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | each controller, in its own stream       | allowed                                       |
 
@@ -38,8 +40,15 @@ Duplicates of events are dropped by `(session, seq)`; duplicates of commands by 
 session have two command streams, so their numbers cannot collide; every controller is sent the same events with the same
 numbers. Results use a host-to-controller control stream scoped to the recipient.
 
-A controller that resends a command it has no `result` for (the same envelope) and is answered `replay` knows the original was
-accepted, because the host remembers only the nonces of accepted commands; it finds the effect with `list` or `history`.
+Every result body is retained by recipient and sequence after its outbox row is accepted by the relay. If a controller detects
+a control-stream gap, it sends `resultHistory` with the last contiguous result sequence and a page limit of at least two; smaller limits are `malformed`.
+The fresh result contains retained original results above that sequence, including their original sequence numbers; it fills
+gaps without replaying expired envelopes. Pages are ordered and bounded to `MAX_EVENT_BYTES`; the controller repeats with the
+last sequence it applied until there is no next page. A retained result for `resultHistory` includes its outcome and cursor
+but omits its embedded page, which can be fetched again with a fresh nonce; this keeps nested recovery data bounded. If it
+resends a command
+and receives `replay`, it recovers that command's original outcome with `resultHistory` (or finds its effect with `list` or
+`history`).
 
 ## Validity
 
@@ -55,8 +64,9 @@ The skew tolerance defaults to 2 minutes and is configurable at the host.
 
 | Type          | Body                                                                    | Effect                                                                                                                                                                                           |
 | ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `start`       | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. No path or command line is accepted: an unknown field is ignored and a known field that looks like one is not interpreted |
-| `list`        | `{}`                                                                    | The descriptions and last sequence numbers of all sessions                                                                                                                                       |
+| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
+| `list`          | `after` (cursor, optional), `limit`                                       | One bounded page of session descriptions and last sequence numbers, with `nextCursor` or null |
+| `resultHistory` | `after` (last contiguous result seq), `limit`                              | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null |
 | `answer`      | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                           |
 | `instruction` | `text`                                                                  | Passes text to the agent                                                                                                                                                                         |
 | `interrupt`   | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`                                                                                                                              |
@@ -72,16 +82,18 @@ Every command gets one `result` (sent on the control stream even for a session c
 result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", reason?: Reason, data?: object }
 ```
 
-`data` carries the new session id for `start`, the session list for `list`, the events for `history`, the bytes (base64) for
-`output`. A `history` result is a fresh control-stream envelope; its event bodies retain their original session sequence
-numbers, and no expired event envelope is replayed. A message of an unknown `type` gets no result; it is logged and ignored.
-If the store cannot commit a result, the host logs the refusal locally and delays its response until it can safely allocate
-and persist the recipient's next result sequence; it never sends an uncommitted sequence number.
+`data` carries the new session id for `start`; one page plus `nextCursor` for `list`; one page plus `nextAfter` for
+`resultHistory`; the events for `history`; the bytes (base64) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
+fewer entries to keep each page within `MAX_EVENT_BYTES`. `list` cursors follow stable `(createdAt, id)` order. A `history` result is a fresh control-stream
+envelope; its event bodies retain their original session sequence numbers, and no expired event envelope is replayed. A
+message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit a result, the host logs the
+refusal locally and delays its response until it can safely allocate and persist the recipient's next result sequence; it
+never sends an uncommitted sequence number.
 
 ### Reasons
 
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
-`notAllowed` (sender not accepted), `unknownProject`, `storeUnavailable`, `limitReached`.
+`notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`.
 
 ## Events (host to controller, session stream)
 

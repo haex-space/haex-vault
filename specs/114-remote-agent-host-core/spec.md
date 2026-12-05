@@ -89,8 +89,8 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    is refused and logged.
 8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
    **Then** it is refused; a path or command line from the controller is never interpreted.
-9. **Given** a start command whose own validity is longer than the host's start validity, **When** it arrives, **Then** it
-   is refused as `validityTooLong`, whatever its expiry says.
+9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
+   **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
 
 ---
 
@@ -214,12 +214,19 @@ without repeating the spike.
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
   controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
-  events, detect event gaps, and be able to ask the host for a range of a session. A gap in events is a fault to repair; a
-  gap in commands is normal (a command can expire unsent), and commands are told apart from replays by the sender and
-  nonce. This lets two controllers send commands to the same session without their sequence numbers colliding.
+  events, detect event gaps, and be able to ask the host for a range of a session. A controller MUST repair a result gap with
+  `resultHistory`; the host retains result bodies per recipient after relay acceptance and returns bounded pages inside a fresh
+  result envelope. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
+  and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
+  session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`). When local storage cannot commit a result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions in
+  bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
+  from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
+  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). When local storage cannot commit a
+  result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
@@ -244,7 +251,8 @@ without repeating the spike.
 - **FR-016**: Large outputs MUST be stored whole. The event carries a shortened result with a mark that more exists, and the
   output can be fetched in chunks that reassemble to the original bytes.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
-  and marked.
+  and marked. The complete content of an oversized question or approval (including options/details) MUST be stored and fetchable
+  in chunks through its marked `outputId` reference.
 - **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
   NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
   locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
@@ -258,8 +266,9 @@ without repeating the spike.
 - **FR-020**: The project MUST provide an in-memory relay that stores and forwards messages and can be told to delay, drop,
   duplicate, reorder, go offline, and forget messages after a retention time. It MUST NOT enforce message expiry, so that
   the host's own enforcement is what is tested.
-- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control,
-  so that no test waits in real time.
+- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control;
+  the host MUST persist a nondecreasing clock high-water mark and use it for validity and nonce pruning, so a clock rollback
+  cannot revive a pruned nonce; tests control this clock, so no test waits in real time.
 
 **Spikes**
 
