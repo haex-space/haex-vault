@@ -108,6 +108,10 @@ pub(crate) fn run_call(
     let (operation, payload) = parameters(params)?;
     let deadline = Instant::now() + bounds.wall_clock;
     let extension = ctx.session.extension_id;
+    source::check(ctx)?;
+    if Instant::now() >= deadline {
+        return Err(InvocationError::Timeout);
+    }
     // Inside the gate until the call is over: an update waits for it; a call that waits through
     // an update is cancelled because its frame may still refer to the previous bundle.
     let runtime = ctx.host.backends();
