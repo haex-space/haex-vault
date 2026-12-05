@@ -4,6 +4,7 @@ use tauri::{AppHandle, State};
 
 use super::emit_changed;
 use crate::error::{HaexError, Result};
+use crate::extensions::backend;
 use crate::extensions::bundle::{verify_bundle, Manifest};
 use crate::extensions::ids::extension_id;
 use crate::extensions::registry::install::{install, InstallPreview};
@@ -60,6 +61,9 @@ pub async fn extension_install(
         let bundle = read_bundle(&opener, &pending, &source)?;
         let verified = verify_bundle(&bundle.bytes)?;
         let manifest = Manifest::from_verified(&verified)?;
+        // Reject unsupported components before draining a running backend. `install` repeats this
+        // admission check against the same bytes before it writes the registry.
+        backend::install_check::check_bundle(&verified, &manifest)?;
         let extension_id = extension_id(&manifest.public_key, &manifest.name);
         // Hold calls across the registry write so no backend observes the old bundle mid-update.
         let installed = host.backend_change(extension_id, || {
