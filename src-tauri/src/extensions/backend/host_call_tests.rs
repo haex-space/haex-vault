@@ -167,13 +167,17 @@ fn a_prompt_raised_by_a_component_reaches_the_user_once_and_the_frame_gets_the_p
     );
     let component = fixtures::calls_host("extension_database_query", &params);
     let s = setup_pair(&component);
-    let outcome = super::run_call(&s.ctx, &json!({"operation": "go"}), &RunBounds::DEFAULT);
+    let outcome = crate::extensions::bridge::dispatch::call(
+        &s.ctx,
+        "extension_backend_call",
+        &json!({"operation": "go"}),
+    );
     match outcome {
-        Err(super::error::InvocationError::Permission(error)) => {
+        Err(error) => {
             assert_eq!(
                 error.code.as_u16(),
                 1004,
-                "the SDK repeats after the answer"
+                "the frame receives the prompt after the backend ends"
             );
         }
         other => panic!("the prompt: {other:?}"),
