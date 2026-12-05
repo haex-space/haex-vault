@@ -12,7 +12,7 @@ check failed and why, so a failure can be followed up. Decisions of the operator
 log (spec 098); dangerous or far-reaching actions are hidden behind the existing developer mode (spec 017 US12) and a
 developer page, as Android has developer options; the suite runs only in a test vault: a published one (a vault file with known entries and
 a well-known passphrase, for tests only) or a vault the person declares a test vault on the developer page (also one that syncs), to test their own
-configuration and data state; the suite writes nothing that syncs, so nothing reaches another device; a test extension in that vault runs checks from inside a real extension frame. Out of
+configuration and data state; the suite writes nothing that syncs, so nothing reaches another device; a test extension, installed like any extension, runs checks from inside a real extension frame. Out of
 scope: running in a vault that is not a test vault, and replacing the CI end-to-end harness.
 
 ## Clarifications
@@ -23,7 +23,7 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
 - Developer mode stays the gate for what is dangerous or far-reaching, and the self-test gets a developer page, as Android
   has developer options.
 - The self-test runs in a test vault only: the published one (known entries, a well-known passphrase, never personal data) or one the person declared.
-- A test extension installed in the test vault runs the checks that need a real extension frame.
+- A test extension, installed like any extension, runs the checks that need a real extension frame.
 - The platform probe (spec 044, spec 109) is the seed: its steps move into the suite.
 - Q: How is a test vault recognised? → A: First answer (same day): only the vault the project publishes, by its identity
   and content fingerprint. Changed by the operator the same day, see the next session.
@@ -38,6 +38,18 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
   devices) is withdrawn. Instead, a run writes its results and state only to storage that does not sync (tables whose name
   ends in `_no_sync`, and files of the device), so nothing it produces reaches another device or a server. The declared
   vault keeps syncing as before.
+
+### Session 2026-12-05 (operator, runs and the test extension)
+
+- A run starts only from inside the running vault, on the developer page: the person starts it there. Nothing outside
+  the app (no command line, no debugging bridge) starts a run, so no passphrase is ever passed from outside and no consent
+  logic is needed. Several devices mean one tap per device; the CI harness keeps the automated runs. A start from outside
+  may be a later spec if the taps prove too slow.
+- The suites that ship with the app (platform, files at the operating system's own file calls, the media server, the
+  encryption test vectors, memory) run on the developer page. Everything that needs a real extension frame comes from a
+  test extension that the person installs like any extension.
+- The test extension keeps its results in its own tables that do not sync (extensions may own `_no_sync` tables), so
+  nothing it produces leaves the device.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -99,9 +111,10 @@ linking and sharing are refused, and that a banner names it a test vault.
 
 ### User Story 3 - Checks run inside a real extension frame (Priority: P2)
 
-The test vault has a test extension installed. The self-test opens it, and it runs the checks that only make sense from
-inside a real extension frame (the bridge, the frame's policy, the file streams of spec 109) and reports each result to
-the app, which puts them in the report next to the checks the app runs itself.
+The person has the test extension installed (the published test vault ships with it). The self-test opens it, and it runs
+the checks that only make sense from inside a real extension frame (the bridge, the frame's policy, the file streams of
+spec 109), keeps each result in its own tables that do not sync, and the app puts them in the report next to the checks it
+runs itself. Without the extension the page says so and offers to install it, and the checks built into the app still run.
 
 **Why this priority**: The riskiest behavior of the extension host sits in the web view, differs per system, and cannot
 be reached from outside the frame. The first suite for it is the file streams of spec 109, which today are checked in a
@@ -113,7 +126,7 @@ real frame.
 
 **Acceptance Scenarios**:
 
-1. **Given** the test vault with its test extension, **When** the suite runs, **Then** the extension's checks run in its
+1. **Given** a test vault with the test extension installed, **When** the suite runs, **Then** the extension's checks run in its
    frame and each result reaches the report with its outcome and detail.
 2. **Given** the frame cannot start (a policy blocks it, the web view refuses), **When** the suite runs, **Then** the
    report says the frame did not start and why, and the checks of the app itself still run.
@@ -122,27 +135,27 @@ real frame.
 
 ---
 
-### User Story 4 - A fleet of devices runs in a row (Priority: P2)
+### User Story 4 - The reports of several devices are read side by side (Priority: P3)
 
-A maintainer with several devices on the desk (a phone over USB, a Windows and a macOS machine, a Linux machine) starts
-the suite on each without touching the screen, from a command line or over a debugging bridge, and gets one table with the
-outcome per device and check, and each device's full report.
+A maintainer who has run the suite on several devices (a phone, a Windows and a macOS machine, a Linux machine) saves each
+report as a file and merges them with a script into one table that lists each check per device, so a difference between
+systems stands out.
 
-**Why this priority**: Doing this by hand on real hardware is slow and error-prone, and does not scale. It is what the
-product owner wants the suite for.
+**Why this priority**: The runs themselves are one tap per device, and reading five reports one by one hides the
+differences between systems, which are what the suite is for. It comes after the run itself.
 
-**Independent Test**: Start a run on a connected phone and on the desktop from one command; check that no step needs the
-screen, that each device writes a report, that one table lists both devices, and that the exit status says whether every
-check passed.
+**Independent Test**: Save the reports of two devices of different systems and merge them: one table lists every check in
+a row and each device in a column with its outcome and detail, and a check that only one device ran shows as absent for
+the other.
 
 **Acceptance Scenarios**:
 
-1. **Given** a device with the test vault and developer mode, **When** a run is started from the command line or the
-   debugging bridge, **Then** it runs without the screen and ends with a report in a known place and a status.
-2. **Given** a list of devices, **When** the maintainer runs them in a row, **Then** every device is run even if one
-   fails or cannot be reached, and the table says which.
-3. **Given** a device that is not in developer mode or has no test vault open, **When** a run is started from outside,
-   **Then** it is refused with the same reason as on the page.
+1. **Given** the report files of several devices, **When** the maintainer merges them, **Then** one table lists each check
+   per device with its outcome, and marks where a device has no result for a check.
+2. **Given** reports from a published and from a custom test vault, **When** they are merged, **Then** the table keeps them
+   apart (they are not compared as equals).
+3. **Given** a file that is not a report or is damaged, **When** it is merged, **Then** it is named and left out, and the
+   others are merged.
 
 ---
 
@@ -246,12 +259,14 @@ and after, and that the report is labelled custom and holds no entries.
   MUST hold in every vault and MUST be checked by comparing what the sync would send before and after a run.
 - **FR-009**: A person MUST be able to end the declaration of a vault they declared, after a confirmation. The published
   test vault cannot be undeclared.
-- **FR-010**: A developer page MUST list the suites and their checks, start a run, show the results as they arrive, show
+- **FR-010**: A developer page MUST list the suites and their checks, start a run (the only way a run starts: nothing outside the app starts one), show the results as they arrive, show
   the environment, and save the report as a file.
-- **FR-011**: A test vault MUST have a test extension that runs, inside a real extension frame, the checks that need one,
-  and reports each result to the app. It MUST NOT be stored through a path that syncs: the published test vault ships with
-  it installed (that vault never syncs), and in any other test vault it runs without being stored in the vault's synced
-  data. If the frame does not start, the report MUST say so and why, and the app's own checks MUST still run.
+- **FR-011**: The checks that need a real extension frame MUST come from a test extension that the person installs like
+  any extension (the published test vault ships with it installed). It runs those checks in its frame and keeps its results
+  in its own tables that do not sync; the app reads results only from the extension with the test extension's fixed
+  identity, so no other extension can put results into a report. If the test extension is not installed, the page MUST say
+  so and offer to install it, and the suites built into the app MUST still run. If its frame does not start, the report
+  MUST say so and why.
 - **FR-012**: The app's own checks MUST cover what the extension cannot reach: the platform's capabilities, files at the
   operating system's own file calls, the media server, the encryption test vectors and the memory of the app. The steps of
   the platform probe MUST move into the suite.
@@ -268,13 +283,11 @@ and after, and that the report is labelled custom and holds no entries.
   stopped.
 - **FR-016**: A measurement MUST be reported as a value with the target of its specification beside it. It MUST count as
   passed or failed only on a device marked as a reference device; otherwise it is information.
-- **FR-017**: A run MUST be startable without the screen, from a command line and over a debugging bridge, MUST end with a
-  status that says whether every check passed, and MUST write its report to a known place. A script MUST run a list of
-  devices in a row, run every device even if one fails, and collect the reports into one table.
+- **FR-017**: A script MUST merge the saved reports of several devices into one table (each check in a row, each device in
+  a column), keep published and custom runs apart, name a file it cannot read and still merge the rest.
 - **FR-018**: A run MUST leave no files of its own behind (files made for the checks are removed, also after an
   interruption at the next start) and MUST restore the published test vault to its known state; it changes no entry of any other vault.
-- **FR-019**: A run started from outside MUST be refused for the same reasons as one started on the page (not in developer
-  mode, not in a test vault, another run in progress).
+- **FR-019**: Only one run MUST run at a time: a second start while one runs is refused with the reason.
 - **FR-020**: The self-test MUST NOT send a report or anything else off the device by itself. A report leaves the device
   only when a person saves and sends it.
 
@@ -288,7 +301,7 @@ and after, and that the report is labelled custom and holds no entries.
 - **Check**: One thing the self-test verifies; ends passed, failed, skipped or not applicable, or is a measurement.
 - **Measurement**: A check whose result is a value; judged against a target only on a reference device.
 - **Reference device**: A device the maintainers mark as the yardstick for measurements.
-- **Test extension**: The extension in the test vault that runs the checks needing a real extension frame.
+- **Test extension**: A signed extension, installed like any other, with a fixed identity, that runs the checks needing a real extension frame and keeps its results in its own tables that do not sync.
 - **Run and report**: One execution of the suites, and its structured result with the environment and the log lines.
 
 ## Success Criteria _(mandatory)_
@@ -304,8 +317,8 @@ and after, and that the report is labelled custom and holds no entries.
   the vault file is byte for byte the same before and after the attempt.
 - **SC-004**: The published test vault opens on Linux, macOS, Windows and Android with the published passphrase, holds
   exactly the documented entries, and opens no connection for sync, linking or sharing.
-- **SC-005**: A maintainer runs a list of at least four devices (one per system) from one command; every device is run,
-  one table lists each check per device, and no step needs the screen after the start.
+- **SC-005**: A maintainer merges the reports of at least four devices (one per system) with one command and gets one table
+  with each check in a row and each device in a column.
 - **SC-006**: A person who has not seen the project opens the test vault, switches on developer mode, runs the suite and
   saves the report within 10 minutes, following the steps the app shows.
 - **SC-007**: Every report holds the environment fields of FR-013 and the log lines of the run, in every run.
@@ -320,12 +333,12 @@ and after, and that the report is labelled custom and holds no entries.
 ## Assumptions
 
 - The first suites are the checks of the platform probe and the file streams of spec 109; later specs add suites. This
-  spec fixes the framework, the test vault, the test extension, the page and the fleet run.
+  spec fixes the framework, the test vault, the test extension, the page and the merging of reports.
 - The published test vault is imported or opened like any vault file; no new way to open a vault is needed. Its
   passphrase is published on purpose and protects nothing. A declared vault keeps its own passphrase.
 - Developer mode stays a setting of the device (spec 017 US12); the test vault is an additional requirement and not a
   second developer switch.
-- The test extension is signed and installed in a test vault through the normal extension install, so the extension trust
+- The test extension is signed and installed through the normal extension install, so the extension trust
   model does not change.
 - Reports stay on the device until a person saves and shares them; there is no upload (FR-020).
 - The marking of a reference device is a choice of the maintainers on their devices, made on the developer page.
