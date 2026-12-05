@@ -4,12 +4,12 @@
 
 Four checks, each a fixed request against the loaded model. The name is a stored string.
 
-| Name              | What it asks                                                                 | Runs when                                           |
-| ----------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| Name              | What it asks                                                                  | Runs when                                           |
+| ----------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- |
 | `tool_call`       | "Use the get_weather tool to check the weather in Paris." with one fixed tool | the template does not ignore tools (else `skipped`) |
-| `tool_round_trip` | the call above with a fixed result; asks for the final answer                | as `tool_call`                                      |
-| `thinking_off`    | a fixed arithmetic question, thinking not requested                          | the template toggles thinking (else `skipped`)      |
-| `thinking_on`     | the same question, thinking requested                                        | as `thinking_off`                                   |
+| `tool_round_trip` | the call above with a fixed result; asks for the final answer                 | as `tool_call`                                      |
+| `thinking_off`    | a fixed arithmetic question, thinking not requested                           | the template toggles thinking (else `skipped`)      |
+| `thinking_on`     | the same question, thinking requested                                         | as `thinking_off`                                   |
 
 The speed figure is not a check: it is derived from the finished rows (below).
 
@@ -22,31 +22,31 @@ written (spec FR-009, FR-013).
 
 Stored with a `failed` row; `NULL` otherwise.
 
-| Kind                    | Meaning                                                                    | Set by                       |
-| ----------------------- | -------------------------------------------------------------------------- | ---------------------------- |
-| `leaked_tool_call`      | tool-call markup is in the answer text                                     | any check (markup of a tool) |
-| `leaked_thinking`       | thinking markup is in the answer text                                      | any check (markup of thinking) |
-| `no_call`               | the model answered in words and made no call                               | `tool_call`                  |
-| `call_not_valid`        | a call was made, but of another tool or with an input the schema rejects   | `tool_call`                  |
-| `no_answer_after_result`| the answer after the tool result is empty or is another call               | `tool_round_trip`            |
+| Kind                     | Meaning                                                                  | Set by                         |
+| ------------------------ | ------------------------------------------------------------------------ | ------------------------------ |
+| `leaked_tool_call`       | tool-call markup is in the answer text                                   | any check (markup of a tool)   |
+| `leaked_thinking`        | thinking markup is in the answer text                                    | any check (markup of thinking) |
+| `no_call`                | the model answered in words and made no call                             | `tool_call`                    |
+| `call_not_valid`         | a call was made, but of another tool or with an input the schema rejects | `tool_call`                    |
+| `no_answer_after_result` | the answer after the tool result is empty or is another call             | `tool_round_trip`              |
 
 An engine error is the status `error`, never a failure kind (spec FR-004, Edge Cases).
 
 ## Table `model_checks_no_sync` (migration `0074`)
 
-| Column            | Type                  | Notes                                                                                  |
-| ----------------- | --------------------- | -------------------------------------------------------------------------------------- |
-| `model_id`        | TEXT NOT NULL         | catalog id or `models.id` of the local model                                           |
-| `check_name`      | TEXT NOT NULL         | one of the four names above                                                            |
-| `status`          | TEXT NOT NULL         | `passed` \| `failed` \| `skipped` \| `error`                                           |
-| `failure_kind`    | TEXT NULL             | set only with `failed`                                                                 |
-| `matched_marker`  | TEXT NULL             | the fixed marker string a leak matched; never the answer text                          |
-| `duration_ms`     | INTEGER NOT NULL      | time of the request; 0 for `skipped`                                                   |
-| `completion_tokens` | INTEGER NULL        | from the stream's `Done`; for the speed figure                                         |
-| `file_sha256`     | TEXT NOT NULL         | the `models.file_sha256` the check ran against                                         |
-| `suite_version`   | INTEGER NOT NULL      | `CHECK_SUITE_VERSION` at the time                                                      |
-| `support_version` | INTEGER NOT NULL      | `OUTPUT_SUPPORT_VERSION` at the time                                                   |
-| `finished_at`     | INTEGER NOT NULL      | epoch milliseconds                                                                     |
+| Column              | Type             | Notes                                                         |
+| ------------------- | ---------------- | ------------------------------------------------------------- |
+| `model_id`          | TEXT NOT NULL    | catalog id or `models.id` of the local model                  |
+| `check_name`        | TEXT NOT NULL    | one of the four names above                                   |
+| `status`            | TEXT NOT NULL    | `passed` \| `failed` \| `skipped` \| `error`                  |
+| `failure_kind`      | TEXT NULL        | set only with `failed`                                        |
+| `matched_marker`    | TEXT NULL        | the fixed marker string a leak matched; never the answer text |
+| `duration_ms`       | INTEGER NOT NULL | time of the request; 0 for `skipped`                          |
+| `completion_tokens` | INTEGER NULL     | from the stream's `Done`; for the speed figure                |
+| `file_sha256`       | TEXT NOT NULL    | the `models.file_sha256` the check ran against                |
+| `suite_version`     | INTEGER NOT NULL | `CHECK_SUITE_VERSION` at the time                             |
+| `support_version`   | INTEGER NOT NULL | `OUTPUT_SUPPORT_VERSION` at the time                          |
+| `finished_at`       | INTEGER NOT NULL | epoch milliseconds                                            |
 
 Primary key `(model_id, check_name)`. No conversation text, no model text, no path.
 
@@ -56,8 +56,8 @@ Primary key `(model_id, check_name)`. No conversation text, no model text, no pa
   constants. A row that does not hold is replaced when its check runs again; it is shown as stale until then.
 - The checks **missing** for a model are those of the four names without a row that holds. No missing check: the model is
   offered without a wait (FR-018). The gate runs only the missing ones.
-- A run writes its rows in one transaction **at its end**, for the checks that finished, and writes nothing for the others.
-  An early end (skip, switch, closed vault, budget) writes what finished before it.
+- Each check writes its own row, in its own transaction, **the moment it finishes**; nothing is written for a check that did
+  not finish. A run cut off at any point (skip, closed vault, budget) therefore keeps what finished before it.
 - **Speed** for a model = sum of `completion_tokens` over sum of `duration_ms` of its holding rows with tokens; absent when
   there are none.
 - **Has a finding** (for the picker hint, FR-017) = at least one holding row with status `failed`.
@@ -70,5 +70,5 @@ Primary key `(model_id, check_name)`. No conversation text, no model text, no pa
 loading ──▶ checking ──▶ ready            (some check missing, finished or skipped)
 loading ──────────────▶ ready             (every check holds: no wait)
 checking ──▶ ready                         (Skip, or the budget ends: finished checks kept)
-checking ──▶ (load cancelled)              (another model picked, vault closed: finished checks kept)
+checking ──▶ (run dropped)                 (vault closed: finished checks kept)
 ```

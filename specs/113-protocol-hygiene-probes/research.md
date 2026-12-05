@@ -6,15 +6,18 @@ Facts below were read from the code on 2026-12-05 (branch `main` at the fork poi
 
 **Decision**: Run the checks inside `load_model_inner` ([chat/model_loading.rs](../../src-tauri/src/chat/model_loading.rs)),
 after the engine is in memory and before the session is published and `set_model_ready` / the `Ready` event go out. The load
-gets a new phase `LoadPhase::Checking` (wire value `checking`, like `loading`). The run takes the load's own cancel token
-and one more token for "Skip".
+gets a new phase `LoadPhase::Checking` (wire value `checking`, like `loading`). The run takes one token, the one "Skip"
+cancels; the end of the vault ends it through the vault's gate (`state.gate().run`), as it ends every load.
 
 **Rationale**: The spec asks for the model to be offered in the chat only after the checks (clarification 2026-12-05). The
 chat already treats "not ready" as "cannot write": `model-load-status` carries `loading` plus a phase, the store turns the
 phase into a label (`loadingLabel` in `stores/models.ts`), and `StatusBanners.vue` shows it. A new phase therefore needs one
-enum variant, one label and one button, and no second mechanism for "the model is not usable yet". A load that is
-cancelled or superseded already returns `LoadOutcome::Cancelled` (`cancelled(cancel) || superseded(...)`), which is what
-"picking another model ends the run" needs (FR-001).
+enum variant, one label and one button, and no second mechanism for "the model is not usable yet". The chat's
+load runs with no cancel token (`load_model_command` passes `None`) and holds the engine lock exclusively
+(`acquire_for_load`, `chat/model_lock.rs`): while the checks run, a second pick or an unload is refused with the existing
+in-progress error. That is today's rule for any engine load. The operator accepted it for the checks (analysis A2, option
+1, 2026-12-05): the way out of the wait is "Skip", not a second pick. The gate needs no cancel path of its own beyond Skip
+and the vault's gate.
 
 Both modes pass here. `LoadMode::Chat` (the person picks the model) and `LoadMode::Activate` (the settings load it) call
 `load_model_inner`; a model that is already in memory is `held` and does not load again, so it does not run the checks
@@ -50,8 +53,9 @@ not the path the chat uses; the real-model manual test (R4) covers that path onc
 
 ## R3 – Results are kept per check, so a slow device converges
 
-**Decision**: Each finished check is written as its own row; a check that did not finish is not written. At the next load
-only the checks without a row that still holds run again. A run that ends early (skip, switch, budget) keeps what finished.
+**Decision**: Each finished check is written as its own row, in its own transaction, the moment it finishes (a run dropped by a closing
+vault therefore keeps what finished); a check that did not finish is not written. At the next load
+only the checks without a row that still holds run again. A run that ends early (skip, vault close, budget) keeps what finished.
 
 **Rationale**: The spec's first reading was "an unfinished run is no result, run again at the next load". On a device where
 the whole run does not fit the budget, that makes every load of that model wait the full budget and finish nothing, for as

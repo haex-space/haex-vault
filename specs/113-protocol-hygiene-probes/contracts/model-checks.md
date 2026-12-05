@@ -7,8 +7,8 @@ All commands are guardrails: no agent calls them (ADR 0006, as `diagnostic_log`)
 
 The existing `model-load-status` / `model-load-progress` events and `model_load_status` command gain one phase.
 
-| Phase      | When                                                            | Frontend label (`chat.loading.checking`)           |
-| ---------- | --------------------------------------------------------------- | -------------------------------------------------- |
+| Phase      | When                                                               | Frontend label (`chat.loading.checking`)              |
+| ---------- | ------------------------------------------------------------------ | ----------------------------------------------------- |
 | `checking` | after the engine is in memory, while at least one check is missing | "Checking {modelName} for first use…" + a Skip button |
 
 `ModelLoadPhase` in `useChat.ts` becomes `'connecting' | 'loading' | 'cuda-jit-warmup' | 'checking' | 'ready'`. The phase
@@ -44,8 +44,8 @@ running, as a model pick is.
 
 ## Events
 
-| Event                  | Payload              | When                                                                |
-| ---------------------- | -------------------- | ------------------------------------------------------------------- |
+| Event                  | Payload              | When                                                                        |
+| ---------------------- | -------------------- | --------------------------------------------------------------------------- |
 | `model-checks-updated` | `{ "modelId": "…" }` | rows were written or deleted for the model; the picker and settings re-read |
 
 ## Backend interfaces (not wire)
@@ -68,4 +68,4 @@ model-check model=<id> format=<name|-> check=<name> status=<status> kind=<kind|-
 ```
 
 `marker` is a fixed string from the formats; the answer text is never logged (SC-006). A run that ends early logs one line
-`model-check model=<id> ended=<skipped|switched|closed|budget> finished=<n> missing=<m>`.
+`model-check model=<id> ended=<skipped|closed|budget> finished=<n> missing=<m>`.

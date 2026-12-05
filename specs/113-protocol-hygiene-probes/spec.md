@@ -40,7 +40,7 @@ itself, 1-bit models, cloud models.
 - Origin: a comparison of the ODS repository with the local model support of HaexVault. The only thing worth taking over
   is the behaviour probes; HaexVault already has hardware fit, verified downloads, context planning and a tool-use
   self-test.
-- The probes extend the capability record and the self-test of spec 032; they are no second, parallel mechanism.
+- The checks extend the capability record and the self-test of spec 032; they are no second, parallel mechanism.
 - Q: Does a failed check change what the chat does with the model? → A: No. It is a finding only (FR-011); consequences
   are for a later spec (operator, 2026-12-05).
 - Q: For which local models do the checks run? → A: For every local model, including catalog models whose tool-use value
@@ -49,13 +49,18 @@ itself, 1-bit models, cloud models.
 - Q: When do the checks run, how long does a result hold, and what happens after a run that did not finish? → A: At the
   first load of a model file that is new or changed (install, import, update), not at the end of a download, because the
   checks need the loaded model. A finished result holds until the file, the version of the checks or the version of the
-  engine's output support changes. A run that did not finish is no result: the checks run again at the next load until a
-  run finishes (operator, 2026-12-05).
+  engine's output support changes. A check that did not finish has no result: the checks that finished keep theirs, and
+  only the missing ones run again at the next load, until every check has a result (operator, 2026-12-05; refined in the
+  plan so that a slow device converges).
 - Q: Is the model available in the chat while the checks run? → A: No. The model is offered in the chat only after the
   checks have run; while they run, the chat shows that the model is being checked, so the person knows why it cannot be
   used yet (operator, 2026-12-05). This differs from the self-test of spec 032, which never blocks.
-- Q: Can the person end the wait? → A: Yes, with "Skip" in the note of the chat. The run ends as "not finished", the model
-  is offered at once, and the checks run again at the next load (operator, 2026-12-05).
+- Q: Can the person end the wait? → A: Yes, with "Skip" in the note of the chat. The run ends early, the checks that
+  finished keep their results, the model is offered at once, and the missing checks run again at the next load (operator,
+  2026-12-05).
+- Q: Can the person pick another model or unload this one while the checks run? → A: No. The load holds the engine
+  exclusively, as every load of a local model does today, so a pick or an unload is refused until the run ends; "Skip" is
+  the way out (operator, 2026-12-05, analysis A2 option 1).
 - Q: How does a failed check become visible beyond the settings page? → A: A passive hint at the model in the model
   picker for as long as a check has failed; no dialog, no block, no notification (operator, 2026-12-05).
 
@@ -135,7 +140,7 @@ act on (for example: "this model shows its tool calls as text; HaexVault cannot 
 same result with the kind in the diagnostic log, enough to open a parser issue for the model family without asking the
 person for more. The person can run the checks again.
 
-**Why this priority**: The result has no use if nobody sees it; but the probes themselves (US1–3) deliver value to the
+**Why this priority**: The result has no use if nobody sees it; but the checks themselves (US1–3) deliver value to the
 maintainer even before the page exists, through the log.
 
 **Independent Test**: Load a model with a known leak; open its settings page; it shows the failed check and kind; the log
@@ -145,7 +150,7 @@ has the same entry.
 
 1. **Given** a finished run, **When** the person opens the model's settings, **Then** each check shows its result and, if
    failed, its kind and meaning.
-2. **Given** a run that did not finish (the person switched model, closed the vault, or the time budget ran out), **When**
+2. **Given** a run that did not finish (the person skipped, closed the vault, or the time budget ran out), **When**
    the page is opened, **Then** it says "not finished" and offers to run again; no half result is shown as a verdict.
 3. **Given** a finished run, **When** the person chooses to run again, **Then** the checks run again and replace the earlier
    result.
@@ -157,12 +162,12 @@ has the same entry.
 
 ### User Story 5 - Speed is recorded (Priority: P3)
 
-During the probes HaexVault records how many tokens per second the model produced, and shows it next to the results, so a
+During the checks HaexVault records how many tokens per second the model produced, and shows it next to the results, so a
 person can see whether a model is usable on this device.
 
-**Why this priority**: Useful, but no failure of the output; it costs nothing extra because the probes generate text anyway.
+**Why this priority**: Useful, but no failure of the output; it costs nothing extra because the checks generate text anyway.
 
-**Independent Test**: Run the probes with a model that generates a known number of tokens in a known time; the page shows the
+**Independent Test**: Run the checks with a model that generates a known number of tokens in a known time; the page shows the
 rate.
 
 **Acceptance Scenarios**:
@@ -174,22 +179,22 @@ rate.
 
 ### Edge Cases
 
-- A model that cannot call tools according to the template check (spec 032 FR-018a): the tool probes are skipped; the
-  thinking probe still runs.
+- A model that cannot call tools according to the template check (spec 032 FR-018a): the tool checks are skipped; the
+  thinking checks still run.
 - The person wants to write to the model while the checks run: the chat says the model is being checked and holds the
-  message field for that model; the person can pick another model at once.
-- The person picks another model, the model is unloaded, or the vault closes during a run: the run ends at once, nothing is
-  stored as a result, and the checks run again at the next load of that model.
-- A run that did not finish (skipped, switched away, closed vault, budget used up): the model is offered in the chat
+  message field; the person can skip the checks and write at once. Picking another model or unloading this one is refused
+  while the checks run, as any second load is today, until the run ends or the person skips.
+- The vault closes during a run: the run ends at once; the checks that finished keep their results, the others run again at
+  the next load of that model.
+- A run that did not finish (skipped, closed vault, budget used up): the model is offered in the chat
   anyway once the run has ended; a budget that ran out never keeps a model from the person. The checks that did finish
   before the end keep their results; only the others run again at the next load, so a slow device gets through them over
   a few loads instead of waiting the whole budget at every load.
-- A check whose request ends in an engine error is finished with the status "error": the result is kept and shown, it
-  does not run again at the next load, and the person can run the checks again from the settings page (FR-014).
+- A check whose request ends in an engine error is finished with the status "error", not "failed": an error is no
+  evidence about the model's output format. The result is kept and shown, it does not run again at the next load, and the
+  person can run the checks again from the settings page (FR-014).
 - A request takes longer than its share of the time budget, or the whole budget is used up: that check is "not finished", not
   "failed"; the model is not blamed for a slow device.
-- The model fails to answer at all (the engine reports an error): the result is "error", not "failed"; an error is not
-  evidence about the model's output format.
 - The same model file is loaded again: the earlier result stands; the checks do not run at every load.
 - The model file is replaced by another file with the same name, or the parser support of HaexVault changes in a new
   version: the earlier result no longer applies and the checks run again at the next load.
@@ -205,8 +210,9 @@ rate.
 - **FR-001**: When a local model loads for the first time after its file is new or changed (installed, imported or
   updated), HaexVault MUST run the checks before the model is offered in the chat, also for a model whose tool-use value
   the provider or the catalog already states (the self-test of spec 032 is skipped for those; these checks are not). The
-  checks MUST NOT load a model that the chat did not ask for, in particular not at the end of a download. Picking another
-  model, unloading, or the end of the vault ends the checks.
+  checks MUST NOT load a model that the chat did not ask for, in particular not at the end of a download. The end of the
+  vault ends the checks. While they run, the load holds the engine as every load of a local model does, so another model
+  cannot be picked and this one cannot be unloaded until the run ends; "Skip" (FR-019) is the way out.
 - **FR-002**: The checks MUST use fixed texts, one fixed example tool, fixed settings with no randomness as far as the model
   allows, and a bounded length of answer, so that a run is repeatable and two runs of the same model give the same results.
 - **FR-003**: The checks MUST share one time budget for the whole run. A check that cannot start or finish inside the budget
@@ -219,10 +225,10 @@ rate.
   another call, or holds markup.
 - **FR-007**: What counts as leftover markup MUST be one list that covers every output format the engine reads (spec 070), and
   a new format MUST add its markers to that list in the same change that adds its parser.
-- **FR-008**: The verdict of each check MUST be decidable from the raw output of the model alone, so that it can be tested with
-  recorded outputs, without loading a model.
-- **FR-009**: Each result MUST name its check, its status (passed, failed, skipped, not finished, error), for a failure its
-  kind, and the version of the checks that produced it.
+- **FR-008**: The verdict of each check MUST be decidable from the raw text a model wrote, read by the engine's own output
+  parser, so that it can be tested with recorded outputs, without loading a model.
+- **FR-009**: Each result MUST name its check, its status (passed, failed, skipped, error), for a failure its kind, and the
+  version of the checks that produced it. A check that did not finish has no result; it is shown as "not finished".
 - **FR-010**: The checks MUST NOT replace or change the tool-use self-test, the template check, or the rule of spec 032
   FR-015 that ranks where a tool-use value comes from.
 - **FR-011**: A failed or not finished check MUST be a finding only: it is shown to the person and the maintainer (FR-012)
@@ -236,29 +242,33 @@ rate.
   (apart from FR-014). A check that did not finish is no result and a run that ended early keeps the results of the checks
   that finished: HaexVault MUST run only the missing checks again at the next load, until every check has a result.
 - **FR-014**: The person MUST be able to run the checks again from the model's settings page.
-- **FR-015**: The checks MUST finish within two minutes of their start on a device without a graphics card with the
-  standard model (Qwen3-4B), counted without the tool-use self-test, which keeps its own limit (spec 032 SC-002a).
+- **FR-015**: All checks MUST be finished within two minutes of their start on a device without a graphics card with the
+  standard model (Qwen3-4B), counted without the tool-use self-test, which keeps its own limit (spec 032 SC-002a). This is
+  met by measurement; the budget of FR-003 is the safety net for slower devices, not the way to meet it.
 - **FR-016**: The checks apply to local models only. Models reached through a provider with an API key are out of scope.
 - **FR-017**: While a model has a failed check, the model picker MUST show a passive hint at that model that leads to the
   model's settings page. The hint MUST NOT be a dialog, MUST NOT block or hide the model, and MUST NOT appear for a check
   that is skipped, not finished, or ended in an error.
-- **FR-018**: While the checks run, the chat MUST say that the model is being checked for first use, in the model picker and
-  where the person would write, so the person knows why the model cannot be used yet. When the run ends, whatever its
+- **FR-018**: While the checks run, the chat MUST say that the model is being checked for first use, in the status line of
+  the model's load, and MUST keep the message field held, so the person knows why the model cannot be used yet. When the run ends, whatever its
   result, the model MUST be offered at once. Which models take part is FR-001; a model whose finished result still holds is
   offered without a wait.
-- **FR-019**: The note of FR-018 MUST offer "Skip". Skipping ends the run at once as "not finished", offers the model in
-  the chat, and the checks run again at the next load (FR-013).
+- **FR-019**: The note of FR-018 MUST offer "Skip". Skipping ends the run at once, including the request in flight, keeps
+  the results of the checks that had finished, offers the model in the chat, and the missing checks run again at the next
+  load (FR-013).
 
 ### Key Entities
 
-- **Check**: One fixed request against a loaded model with a fixed way to read the answer (tool call, thinking, round trip,
-  speed). Has a name and belongs to a version of the check suite.
+- **Check**: One fixed request against a loaded model with a fixed way to read the answer (tool call, tool round trip,
+  thinking off, thinking on). Has a name and belongs to a version of the check suite. The speed is not a check: it is
+  derived from the finished ones.
 - **Check result**: The outcome of one check for one model file: status, failure kind if failed, the time it took, and the
   version of the suite and of the engine's output support it ran under. Holds no conversation text.
 - **Failure kind**: A named reason a check failed, from a fixed list (call leaked into the answer, no call made, call not
   valid, thinking leaked into the answer, no answer after the result). A maintainer reads it to know where to look.
-- **Check suite version**: The identity of the fixed texts, the example tool and the markup list. A change to any of them
-  makes earlier results stale.
+- **Check suite version**: The identity of the fixed texts, the example tool and the rules that read the answer. A change
+  to any of them makes earlier results stale. The output formats the engine reads and their markers have a version of
+  their own, with the same effect.
 
 ## Success Criteria _(mandatory)_
 
@@ -269,8 +279,8 @@ rate.
 - **SC-002**: A person who loads a model with a known leak sees a failed check with its kind on the model's settings page
   within two minutes of the start of the checks on a device without a graphics card, and the chat said during the whole
   time why the model could not be used yet.
-- **SC-003**: While the checks run, the person can pick another model and write to it without waiting for the checks, or
-  skip the checks and write to the model being checked at once.
+- **SC-003**: While the checks run, the person can skip them and write to the model being checked within one second of
+  pressing "Skip"; the chat said why the model could not be used until then.
 - **SC-004**: Two runs of the same model file on the same device give the same status and kind for every check that
   finished.
 - **SC-005**: A maintainer can name the output format and the failure kind of a failing model from the diagnostic log alone,

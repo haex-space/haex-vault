@@ -44,8 +44,9 @@ model and measures the run (as `multimodal_spike_tests.rs`). `node --test` for t
 SC-002). Estimate from the self-test (about 16 s per generation there): about four short generations, so 60 to 90 seconds.
 This is an estimate; the first task measures it (research R4) and the token caps are set from the measurement.
 
-**Constraints**: The run ends at once when the load is cancelled, superseded or skipped (FR-001, FR-019). No result is
-written for a check that did not finish (FR-013). No log line and no stored value holds conversation text or the text a model
+**Constraints**: The run ends at once when the person skips or the vault closes (FR-001, FR-019); the load has no cancel
+token and holds the engine exclusively, so no other model can be picked meanwhile (research R1). A check is written the
+moment it finishes, so a run cut off keeps what it had, and nothing is written for a check that did not finish (FR-013). No log line and no stored value holds conversation text or the text a model
 wrote; a matched marker is logged, never the answer (SC-006). The commands are guardrails: no agent calls them (ADR 0006,
 as `diagnostic_log`).
 
@@ -74,13 +75,13 @@ harness (`.spaex/constitution.md`: Rust guidelines, ponytail, graphify-first aut
   reused (below); the two deliberate simplifications carry a `ponytail:` comment with their ceiling (research R5, R8).
 - **Graphify-first authoring** (graphify snapshot at the fork point, queried 2026-12-05):
 
-  | New artifact                        | Candidate found                                                                                       | Decision |
-  | ----------------------------------- | ----------------------------------------------------------------------------------------------------- | -------- |
-  | one step that drains a stream       | `ask` + `Answer` in [chat/eval/runner.rs:154](../../src-tauri/src/chat/eval/runner.rs) (private); a second copy in `chat/compact/summarize.rs:165` | **Extend**, see proposal below |
-  | schema check of a call's input      | `valid_against` in [chat/eval/scoring.rs:135](../../src-tauri/src/chat/eval/scoring.rs)                | Use as is |
-  | deterministic decoding              | `Sampling::Deterministic` in `adapters/types.rs`                                                        | Use as is |
-  | static template look                | `decide` in [llm/probe.rs](../../src-tauri/src/llm/probe.rs) (tools only)                               | New `decide` for thinking beside it, same shape |
-  | a markup list                       | none; the formats declare their markers                                                                | Derive from `FORMATS`, no list |
+  | New artifact                   | Candidate found                                                                                                                                    | Decision                                        |
+  | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+  | one step that drains a stream  | `ask` + `Answer` in [chat/eval/runner.rs:154](../../src-tauri/src/chat/eval/runner.rs) (private); a second copy in `chat/compact/summarize.rs:165` | **Extend**, see proposal below                  |
+  | schema check of a call's input | `valid_against` in [chat/eval/scoring.rs:135](../../src-tauri/src/chat/eval/scoring.rs)                                                            | Use as is                                       |
+  | deterministic decoding         | `Sampling::Deterministic` in `adapters/types.rs`                                                                                                   | Use as is                                       |
+  | static template look           | `decide` in [llm/probe.rs](../../src-tauri/src/llm/probe.rs) (tools only)                                                                          | New `decide` for thinking beside it, same shape |
+  | a markup list                  | none; the formats declare their markers                                                                                                            | Derive from `FORMATS`, no list                  |
 
   **Proposal (extend, needs the operator's approval before the first line is written):**
   1. Candidate: `ask` at `chat/eval/runner.rs:154` and its `Answer { calls, text }`.
@@ -116,6 +117,7 @@ src-tauri/src/
 │   ├── model_checks/
 │   │   ├── mod.rs                 # the gate and the run: order, budget, cancel and skip (its own managed
 │   │   │                          #   `ModelCheckState` holds the skip token, so `session.rs`, 511 lines, stays untouched)
+│   │   ├── requests.rs            # the fixed texts, the example tool and the token caps of each check
 │   │   ├── verdict.rs             # pure: stream outcome -> status and failure kind
 │   │   ├── store.rs               # rows: results that hold, missing checks, replace, list
 │   │   ├── commands.rs            # skip, list results, run again
@@ -151,7 +153,7 @@ show a model's load status, its picker entry and its settings.
 
 ## Complexity Tracking
 
-| Departure                                          | Why it is needed                                                                          | Simpler thing rejected                                                       |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Results kept per check, not per run (diverges from the wording "no result for an unfinished run" of the first spec draft, now FR-013) | Without it a slow device that never finishes in the budget would wait the whole budget at every load, forever (research R3) | One row per run: simpler, but loops on a slow CPU |
-| A new table instead of a column on `device_downloaded_models_no_sync` | Spec 112 must classify each table: the file registry is protected, the results are clearable (research R6) | A JSON column on the registry table: one migration line less, but protected and clearable data would share a kind |
+| Departure                                                                                                                             | Why it is needed                                                                                                            | Simpler thing rejected                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Results kept per check, not per run (diverges from the wording "no result for an unfinished run" of the first spec draft, now FR-013) | Without it a slow device that never finishes in the budget would wait the whole budget at every load, forever (research R3) | One row per run: simpler, but loops on a slow CPU                                                                 |
+| A new table instead of a column on `device_downloaded_models_no_sync`                                                                 | Spec 112 must classify each table: the file registry is protected, the results are clearable (research R6)                  | A JSON column on the registry table: one migration line less, but protected and clearable data would share a kind |
