@@ -89,6 +89,8 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    is refused and logged.
 8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
    **Then** it is refused; a path or command line from the controller is never interpreted.
+9. **Given** a start command whose own validity is longer than the host's start validity, **When** it arrives, **Then** it
+   is refused as "validity too long", whatever its expiry says.
 
 ---
 
@@ -199,17 +201,21 @@ without repeating the spike.
   rely on the relay or on the outer time of the message for this.
 - **FR-003**: The default validity MUST be: events and questions 30 days; an answer to a question and an instruction,
   interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
-  configurable by the person at the host.
+  configurable by the person at the host. The receiver MUST also refuse a message whose own validity (expiry minus
+  issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
 - **FR-004**: The host MUST refuse a command whose nonce it has accepted before, for as long as that command could still
   be valid, also after a restart of the host.
 - **FR-005**: Sequence numbers MUST be assigned by the sender per session and direction without reuse; the receiver MUST
-  drop duplicates, detect gaps, and be able to ask for a range of a session from the host.
+  drop duplicates, detect gaps, and be able to ask for a range of a session from the host. A gap in the events of a
+  session is a fault to repair; a gap in the commands of a controller is normal (a command can expire unsent), and
+  commands are told apart from replays by their nonce.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), answer a question,
-  send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every command MUST be
-  answered with "accepted" or a refusal with a reason (expired, replay, unknown session, not open, already answered, not
-  allowed, unknown project, store unavailable, limit reached).
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions
+  (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from
+  N, fetch a large output in chunks. Every command MUST be answered with "accepted" or a refusal with a reason (malformed,
+  clock skew, expired, validity too long, replay, unknown session, not open, already answered, not allowed, unknown project,
+  store unavailable, limit reached).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log

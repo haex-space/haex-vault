@@ -1,0 +1,79 @@
+# Data model: Remote agent host core
+
+What the host keeps on its machine, and what the controller holds in memory. The wire form of the messages is in
+[contracts/protocol.md](contracts/protocol.md).
+
+## Transcript store
+
+One SQLite file per device, `<AppLocalData>/agent-host/host.db` (research R5). WAL. Not vault data, never synced. Schema
+version in `meta`. Times are milliseconds since the Unix epoch.
+
+| Table         | Columns                                                                                                                                                      | Notes                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `meta`        | `key` PK, `value`                                                                                                                                            | `schema_version`                                                                             |
+| `sessions`    | `id` PK (UUID), `title`, `agent`, `project`, `branch` null, `origin`, `level`, `state`, `state_reason` null, `parent_id` null, `created_at`, `ended_at` null | `origin`: `host`, `vscode`, `cli`; `level` 1 to 3; the description of FR-011                 |
+| `events`      | `session_id`, `seq`, `type`, `body` (JSON), `created_at`, PK (`session_id`, `seq`)                                                                           | One row per transcript event, in order; never updated or deleted by the host                 |
+| `streams`     | `session_id` (`''` for the control stream), `next_seq`, `last_c2h_seq`                                                                                       | The next number to give to a host event; the highest command number seen (informational)     |
+| `outputs`     | `session_id`, `output_id`, `data` BLOB, PK (`session_id`, `output_id`)                                                                                       | A result stored whole (FR-016); chunks are read with `substr` on the blob                    |
+| `requests`    | `session_id`, `request_id`, `kind`, `state`, `answered_by` null, `opened_at`, `closed_at` null, `closed_reason` null, PK (`session_id`, `request_id`)        | `kind`: `question`, `approval`; `state`: `open`, `answered`, `closed`                        |
+| `nonces`      | `nonce` PK, `expires_at`                                                                                                                                     | A nonce of an accepted command; removed once `expires_at` plus the skew tolerance has passed |
+| `outbox`      | `session_id`, `seq`, `sealed` BLOB, `attempts`, `next_try_at`, PK (`session_id`, `seq`)                                                                      | The sealed message still to publish (research R10); removed after the relay took it          |
+| `command_log` | `id` PK, `at`, `sender`, `session_id` null, `type`, `outcome`, `reason` null                                                                                 | FR-010; one row per command, accepted or refused                                             |
+
+**Atomic together** (one transaction): giving the next sequence number and appending the event (and its outbox row); recording
+a nonce and applying the effect of the command it came with; answering a request and appending the `answered` event.
+
+**Not in the store** (configuration given to the host in this spec, persisted in step 3): the list of accepted controllers
+(public keys), the project map (identity to folder), the start validity, the skew tolerance and the limit of parallel
+sessions.
+
+## Session
+
+States and transitions:
+
+```text
+running ──question or approval opened──▶ waiting ──answered or closed──▶ running
+running | waiting ──agent finished──▶ done
+running | waiting ──agent crashed, stopped by error, host restarted without the agent──▶ error
+```
+
+`done` and `error` are final. A `stop` command ends the agent and the session goes to `done` with reason `stopped`.
+`state_reason` names why for `error` (`crashed`, `hostRestarted`, `startFailed`). A copy has `parent_id` set (FR-011).
+
+## Request
+
+```text
+open ──valid answer──▶ answered            (the first valid answer wins)
+open ──session ends, interrupt, host restarts──▶ closed (reason: sessionEnded | interrupted | hostRestarted)
+```
+
+A request id is unique within its session. An answer is valid only for an `open` request of the session it names; any other
+answer is refused (`notOpen` or `alreadyAnswered`).
+
+## Events of a session
+
+Appended in order, numbered from 1 without a gap, one number per event:
+
+| `type`     | Body                                                                                               | When                                 |
+| ---------- | -------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `created`  | the session description                                                                            | seq 1, always                        |
+| `state`    | `state`, `reason`                                                                                  | each change of state                 |
+| `step`     | `kind` (`text`, `toolCall`, `toolResult`, `raw`), `text` (shortened), `outputId` null, `truncated` | each step of the agent               |
+| `request`  | `requestId`, `kind`, `prompt`, `options`                                                           | a question or approval opens         |
+| `answered` | `requestId`, `by` (controller key)                                                                 | the request was answered             |
+| `closed`   | `requestId`, `reason`                                                                              | the request closed without an answer |
+
+A shortened `step` always says so (`truncated: true`) and names the output it was cut from; a result is never altered without
+that mark.
+
+## Controller view (memory only)
+
+Per session: `next_expected` (the sequence number that follows the last event applied), a bounded buffer of events that
+arrived ahead of a gap, and the list of applied events. `apply(event)` returns `Applied`, `Duplicate` or `Gap { from, to }`; a
+gap becomes a `history` command for the range. The view is not persisted in this spec (design: the phone holds transcripts in
+memory only).
+
+## Test-only entities
+
+`FakeAgent` (a script and the lines it produces), `InMemoryRelay` (messages with their delivery time, the fault settings, the
+retention), `ManualClock`. See [contracts/seams.md](contracts/seams.md).

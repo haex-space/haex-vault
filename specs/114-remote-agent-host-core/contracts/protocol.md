@@ -1,0 +1,93 @@
+# Contract: the message protocol, version 1
+
+The wire form between a controller and a host. It is carried by a transport (a relay) after sealing, and does not depend on
+either. Rust types are in `agent_host::protocol`; nothing here is exposed to the frontend in this spec.
+
+## Envelope
+
+JSON, UTF-8, the plaintext inside the seal. The sender's key comes from the seal (`Seal::open`), never from a field.
+
+```text
+Envelope {
+  v: 1,
+  session: string | null,    // session id (UUID), or null for the control stream
+  seq: number,               // per (sender, session); from 1; no reuse
+  type: string,              // see the tables below
+  nonce: string,             // 128 random bits, base64url, no padding
+  issuedAt: number,          // ms since the Unix epoch, sender's clock
+  expiresAt: number,         // ms since the Unix epoch
+  body: object               // depends on type
+}
+```
+
+A receiver refuses an envelope when (in this order): it does not parse or `v` is unknown (`malformed`); `issuedAt` is ahead of
+its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is earlier than its clock minus the tolerance
+(`expired`); `expiresAt - issuedAt` is longer than the maximum for the type (`validityTooLong`).
+
+## Streams and numbering
+
+| Stream                      | Session | Carries                                                           | Numbered by    | Gaps                                          |
+| --------------------------- | ------- | ----------------------------------------------------------------- | -------------- | --------------------------------------------- |
+| Control, host to controller | `null`  | `result`                                                          | the host       | the controller asks again for a range         |
+| Control, controller to host | `null`  | `start`, `list`                                                   | the controller | allowed (a command may expire unsent)         |
+| Session events              | the id  | transcript events (below)                                         | the host       | none: the controller asks for a missing range |
+| Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | the controller | allowed                                       |
+
+Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `nonce`.
+
+## Validity
+
+| Type                                                                           | Maximum `expiresAt - issuedAt` | Default | Configurable     |
+| ------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
+| Events (`created`, `state`, `step`, `request`, `answered`, `closed`), `result` | 30 days                        | 30 days | no               |
+| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`      | 24 h                           | 24 h    | no               |
+| `start`                                                                        | the host's start validity      | 10 min  | yes, at the host |
+
+The skew tolerance defaults to 2 minutes and is configurable at the host.
+
+## Commands (controller to host)
+
+| Type          | Body                                                                    | Effect                                                                                                                                                                                           |
+| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start`       | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. No path or command line is accepted: an unknown field is ignored and a known field that looks like one is not interpreted |
+| `list`        | `{}`                                                                    | The descriptions and last sequence numbers of all sessions                                                                                                                                       |
+| `answer`      | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                           |
+| `instruction` | `text`                                                                  | Passes text to the agent                                                                                                                                                                         |
+| `interrupt`   | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`                                                                                                                              |
+| `stop`        | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`                                                                                                                                    |
+| `history`     | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                   |
+| `output`      | `outputId`, `offset`, `length`                                          | One chunk (at most `OUTPUT_CHUNK_BYTES`) of a stored output                                                                                                                                      |
+
+## Results (host to controller, control stream)
+
+Every command gets one `result` (sent on the control stream even for a session command):
+
+```text
+result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", reason?: Reason, data?: object }
+```
+
+`data` carries the new session id for `start`, the session list for `list`, the events for `history`, the bytes (base64) for
+`output`. A message of an unknown `type` gets no result; it is logged and ignored.
+
+### Reasons
+
+`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+`notAllowed` (sender not accepted), `unknownProject`, `storeUnavailable`, `limitReached`.
+
+## Events (host to controller, session stream)
+
+The tables of [data-model.md](../data-model.md) ("Events of a session") are the bodies: `created` (seq 1), `state`, `step`,
+`request`, `answered`, `closed`.
+
+## Rules the tests pin down
+
+1. A command with a used nonce is refused `replay`, also after the host restarted.
+2. A valid answer to an open request is accepted once; a second is `alreadyAnswered`; one for a closed request is `notOpen`;
+   one that names another session's request id is `notOpen`.
+3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.
+4. A `start` whose own validity is longer than the start validity is `validityTooLong`.
+5. A command from a sender not on the host's list is `notAllowed` and is in the log.
+6. A `history` after N returns exactly the events above N, in order, however long the controller was away.
+7. A step whose result is longer than the cap carries a shortened text with `truncated: true` and an `outputId`; `output`
+   chunks reassemble to the stored bytes.
+8. No event or sealed message exceeds the limits of `protocol/limits.rs`.
