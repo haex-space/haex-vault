@@ -94,8 +94,9 @@ is still valid be replayed.
 
 ## R6. Sizes
 
-**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 16 KiB` (the serialised envelope before
-sealing), `OUTPUT_CHUNK_BYTES = 8 KiB`, `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
+**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 16 KiB` (the serialized envelope before
+sealing), `MAX_RECOVERY_ITEM_BYTES = 12 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping),
+`OUTPUT_CHUNK_BYTES = 8 KiB`, `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
 the host's own seal must also respect). A step event carries at most 2 KiB of text of a result; the rest is fetched as
 output. S1 may lower the numbers; nothing else in the code names them.
 
@@ -106,7 +107,9 @@ over the code.
 ## R7. Replay and ordering
 
 **Decision**: Sequence and replay rules are scoped to their streams. **Events** (host to controller) carry a gap-free
-sequence number per session, shared across controllers; a controller drops duplicates and asks for missing ranges.
+sequence number per session, shared across controllers; a controller drops duplicates, asks for missing ranges, and periodically
+compares its latest applied sequence with `list` so a dropped final event is discovered. Recovery item sizes and serialized
+recovery envelopes are capped to leave room for their wrappers.
 **Commands** (controller to host) have a sequence per sender and session, but are deduplicated by the sender-scoped
 **nonce**: the host records `(sender, nonce)` with the command's effect in one transaction and keeps it until `expiresAt` plus
 the skew tolerance has passed, using a persistent monotonic clock high-water mark so a wall-clock rollback cannot revive a

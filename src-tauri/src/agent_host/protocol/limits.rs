@@ -1,0 +1,37 @@
+//! The sizes and times of the protocol in one place, so that nothing else names them (research
+//! R6, contracts/protocol.md). The spike on the relays (S1) may lower the sizes.
+
+/// The largest serialised envelope before sealing.
+pub const MAX_EVENT_BYTES: usize = 16 * 1024;
+/// The largest recoverable event/result body or list entry, leaving room for its envelope.
+pub const MAX_RECOVERY_ITEM_BYTES: usize = 12 * 1024;
+/// Maximum page size for list, history and result-history commands.
+pub const MAX_PAGE_ITEMS: u32 = 32;
+/// The largest chunk of a stored output a `result` carries.
+pub const OUTPUT_CHUNK_BYTES: usize = 8 * 1024;
+/// The largest sealed message: the chat's own limit for a wrap (`chat/peer/wrap.rs`).
+pub const MAX_SEALED_BYTES: usize = 60 * 1024;
+/// The most of a result's text a `step` event carries; the rest is fetched as an output.
+pub const STEP_TEXT_BYTES: usize = 2 * 1024;
+
+const MINUTE_MS: i64 = 60 * 1000;
+const HOUR_MS: i64 = 60 * MINUTE_MS;
+const DAY_MS: i64 = 24 * HOUR_MS;
+
+/// How long events and results are valid at most (ADR 0024: the relay keeps a wrap 30 days).
+pub const EVENT_VALIDITY_MS: i64 = 30 * DAY_MS;
+/// How long a command on an existing session is valid at most.
+pub const COMMAND_VALIDITY_MS: i64 = DAY_MS;
+/// The default validity of a `start` command; the person can change it at the host.
+pub const DEFAULT_START_VALIDITY_MS: i64 = 10 * MINUTE_MS;
+/// The default tolerance for a difference between two devices' clocks.
+pub const DEFAULT_SKEW_TOLERANCE_MS: i64 = 2 * MINUTE_MS;
+
+// A step's text fits in a chunk, a chunk in an event, an event in a sealed message: checked when
+// the constants are compiled, so that changing one cannot break the order.
+const _: () = {
+    assert!(STEP_TEXT_BYTES < OUTPUT_CHUNK_BYTES);
+    assert!(MAX_RECOVERY_ITEM_BYTES < MAX_EVENT_BYTES);
+    assert!(OUTPUT_CHUNK_BYTES < MAX_EVENT_BYTES);
+    assert!(MAX_EVENT_BYTES < MAX_SEALED_BYTES);
+};

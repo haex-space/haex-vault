@@ -48,13 +48,16 @@ misbehave, bring the controller back. Compare its view with the host's transcrip
 
 1. **Given** a running fake session and a connected controller, **When** the agent takes 20 steps, **Then** the controller
    holds events 1 to 20 of that session in order, each once.
-2. **Given** the controller is offline while steps 8 to 15 happen, **When** it returns and asks for the session after
-   event 7, **Then** it receives exactly events 8 to 15 and then the live ones, with no gap and no duplicate.
+2. **Given** the controller is offline while steps 9 to 15 happen after answering the question at step 8, **When** it returns
+   and compares its last applied sequence with the latest sequence in `list`, **Then** it asks for the missing range and
+   receives exactly the missing events and then the live ones, with no gap and no duplicate.
 3. **Given** the relay duplicates and reorders messages, **When** they arrive, **Then** the controller's list is the same
    as without the interference.
 4. **Given** the relay drops event 12, **When** the controller sees event 13 first, **Then** it recognises the gap, asks
    the host for the range, and receives event 12.
-5. **Given** the controller was away longer than the relay keeps events, **When** it returns, **Then** it still receives
+5. **Given** the relay drops the final event while the controller remains connected, **When** its periodic `list`
+   reconciliation finds a higher latest sequence, **Then** it requests `history` and applies the missing final event.
+6. **Given** the controller was away longer than the relay keeps events, **When** it returns, **Then** it still receives
    everything from the host's transcript.
 
 ---
@@ -214,7 +217,9 @@ without repeating the spike.
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
   controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
-  events, detect event gaps, and be able to ask the host for a range of a session. A controller MUST repair a result gap with
+  events, detect event gaps, periodically compare each session's last applied sequence with its latest sequence in `list`, and
+  be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even when no
+  later event arrives. A controller MUST repair a result gap with
   `resultHistory`; the host retains result bodies per recipient after relay acceptance and returns bounded pages inside a fresh
   result envelope. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
   and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
@@ -225,7 +230,9 @@ without repeating the spike.
   bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
   from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
   reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
-  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). When local storage cannot commit a
+  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
+  recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
+  host MUST NOT retry that uncertain control call. When local storage cannot commit a
   result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
@@ -321,7 +328,8 @@ without repeating the spike.
 - The envelope rules (FR-001 to FR-005) do not depend on how the message is sealed. Whether the seal and ratchet of the
   chat are used or a test seal with the same observable properties (unreadable to the relay, sender authenticated) is
   decided in the plan, after the reuse assessment of US5 scenario 6.
-- The clock skew tolerance defaults to 2 minutes and is configurable.
+- The clock skew tolerance defaults to 2 minutes and is configurable only when a host store is created; the value is persisted
+  and cannot be changed for that store's lifetime, even after nonce pruning.
 - The host keeps a transcript until the person deletes it. It is stored with the same user-only protection as the
   transcripts the vendors' own tools keep on that machine; encryption at rest is a later decision. A transcript may hold
   source code and secrets, which is why it is never synced.
