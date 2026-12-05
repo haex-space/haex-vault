@@ -50,6 +50,22 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
   test extension that the person installs like any extension.
 - The test extension keeps its results in its own tables that do not sync (extensions may own `_no_sync` tables), so
   nothing it produces leaves the device.
+- Any extension may deliver suites, not only an official one: reports are claims that anyone can forge or change
+  afterwards, so a fixed identity would protect nothing and only look like protection. Results are labelled with the
+  extension that delivered them, and that is information, not trust.
+- Two ways to submit a report: (1) an ordinary report without a security aspect and without personal data opens a public
+  ticket in the project's GitHub repository with the logs attached; (2) a security finding, or a report that has to be
+  handled in confidence, goes over a non-public channel to a mailbox on the project's server at haex.space.
+- Results stay on the device until the person deletes them: no automatic expiry. The page shows the space they take
+  and deletes one run or all of them, after a confirmation, permanently.
+- A way to delete data from tables that do not sync, in the whole app and not only here, is wanted. It is a separate
+  feature, not this spec: not every such table may be cleared (device keys, the journals of migrations and the ratchet
+  state of the chat must stay), so it needs a list of what the person may clear. Here only the self-test's own results
+  can be deleted.
+- The developer page is a new settings category, "Entwickler", that appears only while developer mode is on, as the
+  developer options appear on Android. The developer-mode switch stays where it is, in the settings of the extensions
+  (spec 017 US12); only the self-test and its reports are on the new page, and the project-folder tools of the extensions
+  stay where they are.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -77,6 +93,9 @@ that the saved file holds the same results as the page.
    and the log lines of the run, and no content of the vault.
 4. **Given** a check does not apply on this system (a function the system does not offer), **When** it would run,
    **Then** it is reported as not applicable with the reason, not as failed.
+
+5. **Given** saved results of earlier runs, **When** the person deletes one run or all of them and confirms, **Then** they
+   are gone from the page and from the vault file, and the diagnostic log is not touched (it has its own rules, spec 098).
 
 ---
 
@@ -208,6 +227,36 @@ and after, and that the report is labelled custom and holds no entries.
 
 ---
 
+### User Story 7 - A person sends a report (Priority: P2)
+
+After a run, the person chooses how to send the report. An ordinary report, without a security aspect and without
+personal data, opens a public ticket in the project's repository, with a summary prefilled and the report to attach. A
+security finding, or a report that must stay confidential, is sent over a non-public channel to a mailbox on the
+project's server. In both cases the person sees what leaves the device before it does, and nothing is sent unless they
+choose it.
+
+**Why this priority**: A report that stays on the device helps nobody. The two ways fit the two kinds of report: the
+public ticket is the quickest for most problems, and a security finding must never be public.
+
+**Independent Test**: Run the suite with a failed check, choose the public ticket and check that the prefilled summary
+holds the environment and the failed checks and none of a set of personal strings seeded on the device; choose the
+private channel and check that what reaches the mailbox cannot be read without the project's key.
+
+**Acceptance Scenarios**:
+
+1. **Given** a finished run, **When** the person chooses the public ticket, **Then** the page shows what will be shared
+   (summary and file), with personal details removed, and opens the ticket form of the project's repository with the
+   summary prefilled; the person attaches the saved file and submits it themselves.
+2. **Given** a finished run, **When** the person chooses the private channel, **Then** the page shows what will be sent
+   and asks for confirmation; after it, the report is encrypted on the device before it leaves, sent to the mailbox, and
+   the person gets a receipt they can quote.
+3. **Given** the device is offline or the mailbox refuses the report, **When** the person sends it, **Then** the page says
+   so, the report stays saved on the device, and nothing was sent.
+4. **Given** the person has edited the report file, **When** they send it, **Then** it is sent as it is: the report is a
+   claim of the sender and the maintainers treat it as one.
+
+---
+
 ### Edge Cases
 
 - The run is interrupted (the app closes, the vault locks and ends the process): the next start cleans up what the run
@@ -227,6 +276,13 @@ and after, and that the report is labelled custom and holds no entries.
   the checks that test the refusal still run.
 - A report is shared: it holds what the checks measured about the app and the device and the lines of the diagnostic
   log, never an entry or other content of the vault (spec 098 FR-009).
+- A report holds a home folder, a user name, a host name or a network address of the device: the public summary and file
+  have them removed or replaced; the private report may keep the detail the maintainers need, never a vault entry.
+- The private report is larger than the mailbox accepts: the page says so and offers to send it without the log lines or to
+  save it.
+- The ticket form of the public repository cannot take a file from a link: the person attaches the saved file themselves,
+  and the page says where it is.
+- The results take a lot of space (nothing expires): the page shows how much, and deleting is one action.
 - A stall in the web view: a check that gets no answer within its time fails with where it stopped.
 - Two runs start at once: the second is refused while the first runs.
 
@@ -259,14 +315,15 @@ and after, and that the report is labelled custom and holds no entries.
   MUST hold in every vault and MUST be checked by comparing what the sync would send before and after a run.
 - **FR-009**: A person MUST be able to end the declaration of a vault they declared, after a confirmation. The published
   test vault cannot be undeclared.
-- **FR-010**: A developer page MUST list the suites and their checks, start a run (the only way a run starts: nothing outside the app starts one), show the results as they arrive, show
+- **FR-010**: A developer page MUST list the suites and their checks, start a run (the only way a run starts: nothing outside the app starts one), as a settings category that appears only while developer mode is on, show the results as they arrive, show
   the environment, and save the report as a file.
-- **FR-011**: The checks that need a real extension frame MUST come from a test extension that the person installs like
-  any extension (the published test vault ships with it installed). It runs those checks in its frame and keeps its results
-  in its own tables that do not sync; the app reads results only from the extension with the test extension's fixed
-  identity, so no other extension can put results into a report. If the test extension is not installed, the page MUST say
-  so and offer to install it, and the suites built into the app MUST still run. If its frame does not start, the report
-  MUST say so and why.
+- **FR-011**: The checks that need a real extension frame MUST come from test extensions that the person installs like any
+  extension; any extension that follows the published contract for delivering results MAY deliver suites (the published
+  test vault ships with the project's own installed). A test extension keeps its results in its own tables that do not
+  sync, and the app reads them by that contract. The report MUST label each result with the extension that delivered it;
+  that is information and not a claim of trust, and the results of an extension are untrusted data (limited in size, text
+  never shown as markup). If no test extension is installed, the page MUST say so and offer to install the project's, and
+  the suites built into the app MUST still run. If a frame does not start, the report MUST say so and why.
 - **FR-012**: The app's own checks MUST cover what the extension cannot reach: the platform's capabilities, files at the
   operating system's own file calls, the media server, the encryption test vectors and the memory of the app. The steps of
   the platform probe MUST move into the suite.
@@ -289,7 +346,22 @@ and after, and that the report is labelled custom and holds no entries.
   interruption at the next start) and MUST restore the published test vault to its known state; it changes no entry of any other vault.
 - **FR-019**: Only one run MUST run at a time: a second start while one runs is refused with the reason.
 - **FR-020**: The self-test MUST NOT send a report or anything else off the device by itself. A report leaves the device
-  only when a person saves and sends it.
+  only by the person's choice of one of the two ways of FR-021 and FR-022, after they have seen what leaves, or when they
+  save and send it themselves.
+- **FR-021**: The page MUST offer to share an ordinary report as a public ticket in the project's repository: it opens the
+  ticket form with a summary prefilled (environment and failed checks) and tells the person where the saved report file is
+  to attach it. What is shared MUST have the personal details of the device removed (home folder and user name in paths,
+  host name, network addresses) and MUST be shown to the person first. The app does not submit the ticket.
+- **FR-022**: The page MUST offer to send a report over a non-public channel to a mailbox on the project's server, for
+  security findings and for reports that must stay confidential. The report MUST be encrypted on the device to the
+  project's published public key before it leaves, the person MUST confirm what is sent, and the page MUST show a receipt.
+  If the device is offline or the mailbox refuses the report, nothing is sent, the report stays saved, and the page says so.
+- **FR-023**: The page MUST say which way fits which report (a security finding is never to be put in a public ticket), and
+  MUST NOT use the private channel for anything but the person's report.
+
+- **FR-024**: Results and saved reports MUST stay on the device until the person deletes them. The page MUST show the space
+  they take and MUST delete one run or all of them after a confirmation. Deleting MUST remove them from the vault file,
+  not only hide them. Deleting results MUST NOT touch the diagnostic log, which has its own rules (spec 098).
 
 ### Key Entities
 
@@ -301,7 +373,9 @@ and after, and that the report is labelled custom and holds no entries.
 - **Check**: One thing the self-test verifies; ends passed, failed, skipped or not applicable, or is a measurement.
 - **Measurement**: A check whose result is a value; judged against a target only on a reference device.
 - **Reference device**: A device the maintainers mark as the yardstick for measurements.
-- **Test extension**: A signed extension, installed like any other, with a fixed identity, that runs the checks needing a real extension frame and keeps its results in its own tables that do not sync.
+- **Test extension**: An extension, installed like any other, that follows the published contract for delivering results: it runs the checks needing a real extension frame and keeps its results in its own tables that do not sync. The project's own is signed and ships in the published test vault.
+- **Submission**: The person's sending of a report, either as a public ticket or over the non-public channel to the
+  project's mailbox.
 - **Run and report**: One execution of the suites, and its structured result with the environment and the log lines.
 
 ## Success Criteria _(mandatory)_
@@ -329,6 +403,12 @@ and after, and that the report is labelled custom and holds no entries.
   declaration of the run.
 - **SC-011**: No report of a run in a declared vault holds any entry content of that vault, checked on a vault seeded with
   known secrets: none of them appears in the report or its log lines.
+- **SC-012**: A report shared as a public ticket holds none of a set of personal strings seeded on the device (user name,
+  home folder, host name, network address), checked on every system.
+- **SC-013**: A report sent over the non-public channel cannot be read by anyone without the project's private key,
+  including whoever runs the server; and a person who chose it sees a receipt, or a clear reason that nothing was sent.
+- **SC-014**: After the person deletes all results, none of them can be read from the vault file or shown on the page, and
+  the vault is otherwise unchanged.
 
 ## Assumptions
 
@@ -340,7 +420,16 @@ and after, and that the report is labelled custom and holds no entries.
   second developer switch.
 - The test extension is signed and installed through the normal extension install, so the extension trust
   model does not change.
-- Reports stay on the device until a person saves and shares them; there is no upload (FR-020).
+- Reports stay on the device until the person chooses to share them (FR-020). A report is not authenticated: anyone can
+  write or change one, so the maintainers treat it as a claim; the private channel is for confidentiality, not for proof
+  of origin.
+- Deleting data from tables that do not sync in general is a separate feature and not part of this spec; here only the
+  self-test's own results and saved reports can be deleted (FR-024).
+- The public ticket needs no account of the project: the person uses their own GitHub account in the browser. A ticket form
+  cannot take a file from a link, so the person attaches the saved file; the prefilled text stays short enough for a link.
+- The mailbox on the project's server (haex.space) is a component of the server's repository that accepts encrypted
+  reports, with a size limit and a rate limit, and stores only what it cannot read. It and the project's key pair are a
+  dependency of FR-022 and are specified and built there; this spec fixes what the app sends and shows.
 - The marking of a reference device is a choice of the maintainers on their devices, made on the developer page.
 - The CI end-to-end harness (Linux and Android emulator) stays as it is; this suite adds real-hardware runs on systems the
   harness does not drive (Windows, macOS) and on physical phones.
