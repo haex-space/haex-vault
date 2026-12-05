@@ -138,11 +138,12 @@ session ends; the result lives there.
 A remote host is, in effect, code execution on the machine. The model:
 
 1. **Who may command.** The host pins the vault's **public** key at pairing. The phone sends the current
-   signed device list with its commands; the host accepts devices on the list of the highest generation it
-   has seen and refuses older ones. [Likely]: the list verifies with the public key alone
-   (`sync/device_list.rs` is signed with the vault identity; the verify function itself was not read). The
-   vault secret is never on the host. The host is **not** a linked device (a linked device reads and writes
-   all vault data); it is its own participant with its own key pair.
+   signed device list and any missing base lists with its commands. The host verifies the signatures, base
+   hashes and carried-forward removals, then applies the vault's effective-list rule from
+   `sync/device_list.rs`: highest valid generation, with the smallest hash breaking ties. It accepts only
+   devices in that effective list and refuses older generations. The list verifies with the public key
+   alone; the vault secret is never on the host. The host is **not** a linked device (a linked device reads
+   and writes all vault data); it is its own participant with its own key pair.
 2. **Default off**, switched on per machine at the machine.
 3. **Project allowlist**, kept at the machine: id, allowed agents, ceiling of the permission mode, and
    optionally a limit of parallel sessions. The phone picks an id; it can never name a path or a command.
