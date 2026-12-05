@@ -231,8 +231,9 @@ pub fn validate(bytes: &[u8]) -> Result<(), PrepareError> {
     compile(&new_engine(), bytes, &AtomicUsize::new(0)).map(|_| ())
 }
 
-/// `host.call`: hand the call to the store's bridge, remember a denial or a prompt, charge fuel
-/// for the call and end the invocation when its wall clock ran out during it.
+/// `host.call`: charge fuel for the call, hand it to the store's bridge, remember a denial or a
+/// prompt and end the invocation when its wall clock ran out during it. The fuel is charged first:
+/// a call the guest cannot pay for is not dispatched, so it cannot commit a write and then trap.
 fn host_call(
     mut store: StoreContextMut<'_, Caller>,
     (method, params): (String, String),
@@ -240,16 +241,16 @@ fn host_call(
     if Instant::now() >= store.data().deadline {
         return Err(Trap::Interrupt.into());
     }
-    let result = store.data_mut().bridge.call(&method, &params);
-    if let Err(error) = &result {
-        store.data_mut().note_error(error);
-    }
     let cost = store.data().host_call_fuel;
     let left = store.get_fuel()?;
     if left < cost {
         return Err(Trap::OutOfFuel.into());
     }
     store.set_fuel(left - cost)?;
+    let result = store.data_mut().bridge.call(&method, &params);
+    if let Err(error) = &result {
+        store.data_mut().note_error(error);
+    }
     if Instant::now() >= store.data().deadline {
         return Err(Trap::Interrupt.into());
     }
