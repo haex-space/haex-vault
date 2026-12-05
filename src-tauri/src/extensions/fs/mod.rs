@@ -227,6 +227,14 @@ impl FsState {
             self.watches.end_all(extension_id);
         }
     }
+
+    /// A reload starts with a new extension page that cannot use the old page's stream URLs.
+    pub fn frame_reloaded(&self, frame: &str) {
+        self.streams.end_frame(frame);
+        if let Ok(media) = self.media() {
+            media.release_tab(frame);
+        }
+    }
 }
 
 fn protected() -> BridgeError {

@@ -61,6 +61,10 @@ impl FileStreams {
 
     /// Forgets the streams of a closed frame; the server ends their addresses (`release_tab`).
     pub fn end_frame(&self, frame: &str) {
+        let _opening = self
+            .opening
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         self.records().retain(|_, stream| stream.frame != frame);
     }
 
@@ -68,6 +72,10 @@ impl FileStreams {
     /// extension; returns their tokens, so the caller ends their addresses. A stream a dialog
     /// choice allowed ends with its frame instead.
     pub fn end_unless(&self, allowed: impl Fn(Uuid, &Path) -> bool) -> Vec<String> {
+        let _opening = self
+            .opening
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let mut ended = Vec::new();
         self.records().retain(|token, stream| {
             let keep =
@@ -86,7 +94,9 @@ fn open_without_following(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW)
+        // A path can become a FIFO after authorization. O_NONBLOCK makes the descriptor check
+        // below safe even for that race; it has no effect on regular-file reads.
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
 }
 
@@ -130,8 +140,23 @@ fn identity(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
 /// and the path still has the same real target. A link or a folder swapped in between
 /// authorization and open is refused (R2).
 fn open_verified(path: &Path) -> Result<std::fs::File, BridgeError> {
+    // Windows refuses to open directories as files. Check the target first so the bridge reports
+    // the same Validation error as read_file; descriptor checks below still close the race.
+    if !std::fs::metadata(path)
+        .map_err(|error| failed("open", error))?
+        .is_file()
+    {
+        return Err(invalid("path is not a file"));
+    }
     let file = open_without_following(path).map_err(|error| failed("open", error))?;
-    let again = std::fs::File::open(path).map_err(|error| failed("open", error))?;
+    if !file
+        .metadata()
+        .map_err(|error| failed("open", error))?
+        .is_file()
+    {
+        return Err(invalid("path is not a file"));
+    }
+    let again = open_without_following(path).map_err(|error| failed("open", error))?;
     let same = identity(&file)
         .and_then(|first| identity(&again).map(|second| first == second))
         .map_err(|error| failed("open", error))?;
@@ -160,14 +185,22 @@ pub fn open_stream(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErr
             "a chosen document cannot be streamed yet",
         ));
     }
-    let (path, allowed_by) = authorize_by(ctx, raw, Access::Read, Reach::Path)?;
-    let media = ctx.host.fs.media()?;
     let frame = &ctx.session.frame;
     let streams = &ctx.host.fs.streams;
     let _opening = streams
         .opening
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
+    // An accepted bridge task can outlive frame close. Serialize this check and publication with
+    // frame cleanup so a task cannot leave an address behind for a frame that has ended.
+    if ctx.host.frames.get(frame).is_none() {
+        return Err(BridgeError::new(
+            ExtensionErrorCode::NotFound,
+            "frame has ended",
+        ));
+    }
+    let (path, allowed_by) = authorize_by(ctx, raw, Access::Read, Reach::Path)?;
+    let media = ctx.host.fs.media()?;
     // Before anything is opened: a refused open leaves no file and no address behind (FR-013).
     if media.count_tab(frame) >= MAX_OPEN {
         return Err(BridgeError::new(

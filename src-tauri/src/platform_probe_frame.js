@@ -54,7 +54,13 @@
     const response = await fetch(url, { headers: { Range: 'bytes=1000-1999' } })
     const length = (await response.arrayBuffer()).byteLength
     const range = response.headers.get('Content-Range')
-    if (response.status !== 206 || length !== 1000 || !range) {
+    const interval = range?.match(/^bytes (\d+)-(\d+)\/(?:\d+|\*)$/)
+    if (
+      response.status !== 206 ||
+      length !== 1000 ||
+      interval?.[1] !== '1000' ||
+      interval?.[2] !== '1999'
+    ) {
       throw new Error(`status ${response.status}, ${length} bytes, ${range}`)
     }
     return range
