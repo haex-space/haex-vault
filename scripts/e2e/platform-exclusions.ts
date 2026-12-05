@@ -194,6 +194,22 @@ export const EXCLUSIONS: PlatformExclusion[] = [
       'closing the vault ends the app on Android; there is no relaunch (FR-006)',
     counterCase: 'lock-twice',
   },
+  {
+    scenario: 'sync-link-pause',
+    platform: 'android',
+    kind: 'harness-limited',
+    reason:
+      "the scenario holds the pages of the main device back with a variable of the debug build (HAEX_E2E_LINK_PAGE_DELAY_MS), and the main device is the group's first device, which runs on the phone, where the rig passes no variable; a phone in standby stays a manual check (spec 106 T072)",
+    counterCase: 'sync-link',
+  },
+  {
+    scenario: 'sync-link-restart',
+    platform: 'android',
+    kind: 'harness-limited',
+    reason:
+      'the same variable as sync-link-pause, which the app on the phone does not get (spec 106)',
+    counterCase: 'sync-link',
+  },
 ]
 
 /** The entries of `platform`, by scenario. */
