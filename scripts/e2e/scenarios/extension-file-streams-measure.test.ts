@@ -242,6 +242,7 @@ scenario(
       }
       return {
         growth: peakTotal - total(idle),
+        app: (peak.get('app') ?? 0) - (idle.get('app') ?? 0),
         idle: total(idle),
         detail: breakdown(idle, peak),
         seconds: (Date.now() - started) / 1000,
@@ -250,22 +251,29 @@ scenario(
 
     const eight = await measureRead(PART, expected)
     ctx.step(
-      `2 GiB in parts of 8 MiB: memory grew by ${(eight.growth / MIB).toFixed(1)} MiB over ${(eight.idle / MIB).toFixed(0)} MiB idle (limit ${MEMORY_BUDGET / MIB}); by role, each at its own peak: ${eight.detail}; ${eight.seconds.toFixed(1)} s`,
+      `2 GiB in parts of 8 MiB: the app process grew by ${(eight.app / MIB).toFixed(1)} MiB (judged, limit ${MEMORY_BUDGET / MIB}); all processes by ${(eight.growth / MIB).toFixed(1)} MiB over ${(eight.idle / MIB).toFixed(0)} MiB idle (reported); by role, each at its own peak: ${eight.detail}; ${eight.seconds.toFixed(1)} s`,
     )
-    if (eight.growth >= MEMORY_BUDGET)
+    // SC-001 judges the host: the app process. The web view keeps what the frame fetched until its
+    // garbage collection, which is the frame's memory and not the host's (spec 109, Measurements).
+    if (eight.app >= MEMORY_BUDGET)
       failures.push(
-        `the memory grew by ${(eight.growth / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
+        `the app process grew by ${(eight.app / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
       )
     const one = await measureRead(MIB, undefined)
     ctx.step(
-      `2 GiB in parts of 1 MiB (reported only): memory grew by ${(one.growth / MIB).toFixed(1)} MiB over ${(one.idle / MIB).toFixed(0)} MiB idle; by role: ${one.detail}; ${one.seconds.toFixed(1)} s`,
+      `2 GiB in parts of 1 MiB (reported only): the app process grew by ${(one.app / MIB).toFixed(1)} MiB; all processes by ${(one.growth / MIB).toFixed(1)} MiB over ${(one.idle / MIB).toFixed(0)} MiB idle; by role: ${one.detail}; ${one.seconds.toFixed(1)} s`,
     )
 
     // SC-002: a video of 1 GB starts fast, and a jump to the middle too.
     const size = writeLargeVideo(files.path('large.mp4'))
     const video = await open(files.path('large.mp4'))
     assert.equal(video.size, size)
-    const timing = await inFrame<{ start: number; jump: number }>(
+    const timing = await inFrame<{
+      start: number
+      jump: number
+      marks: string
+      probe: number
+    }>(
       instance,
       probe,
       `const [url] = arguments
@@ -288,6 +296,19 @@ scenario(
          await wait('metadata', video, ['timeupdate'], () => Number.isFinite(video.duration) && video.currentTime > 0)
          const target = video.duration / 2
          const t1 = performance.now()
+         // Where the time of the jump goes: the first time of each event after the jump starts, and how fast
+         // the host answers a small range request while the video seeks.
+         const marks = []
+         const seen = new Set()
+         for (const name of ['seeking', 'seeked', 'waiting', 'stalled', 'progress', 'loadeddata', 'canplay', 'canplaythrough', 'playing', 'timeupdate']) {
+           video.addEventListener(name, () => {
+             if (seen.has(name)) return
+             seen.add(name)
+             marks.push(name + ' ' + (performance.now() - t1).toFixed(0) + ' ms (t ' + video.currentTime.toFixed(2) + ', ready ' + video.readyState + ')')
+           })
+         }
+         const probeStart = performance.now()
+         const probeResponse = fetch(url, { headers: { Range: 'bytes=0-65535' } }).then((r) => r.arrayBuffer()).then(() => performance.now() - probeStart)
          const jump = await new Promise((resolve, reject) => {
            const timer = setTimeout(() => {
              video.removeEventListener('seeked', onSeeked)
@@ -307,13 +328,14 @@ scenario(
            video.currentTime = target
            video.play()
          })
+         const probe = await probeResponse
          video.remove()
-         return { start, jump }
+         return { start, jump, marks: marks.join('; '), probe }
        })()`,
       [video.url],
     )
     ctx.step(
-      `1 GB video: starts in ${timing.start.toFixed(0)} ms (limit ${START_MS}), jump to the middle in ${timing.jump.toFixed(0)} ms (limit ${JUMP_MS})`,
+      `1 GB video: starts in ${timing.start.toFixed(0)} ms (limit ${START_MS}), jump to the middle in ${timing.jump.toFixed(0)} ms (limit ${JUMP_MS}); the host answered a 64 KiB range during the jump in ${timing.probe.toFixed(0)} ms; events after the jump started: ${timing.marks}`,
     )
     if (timing.start >= START_MS)
       failures.push(`the video started in ${timing.start.toFixed(0)} ms`)

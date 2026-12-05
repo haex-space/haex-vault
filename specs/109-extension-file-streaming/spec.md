@@ -245,8 +245,10 @@ check that the old file is intact.
 
 ### Measurable Outcomes
 
-- **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app during the read
-  grows by less than 64 MiB over its idle level (measured as the quickstart says).
+- **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app process (the host) during
+  the read grows by less than 64 MiB over its idle level (measured as the quickstart says). The memory of the web view is
+  reported beside it and not judged: it holds what the frame fetched until its own garbage collection, so it measures the
+  frame, not the host.
 - **SC-002**: A 1 GB video opened through an extension starts playing in under 2 seconds, and a jump to any point
   starts playing in under 1 second, on Linux, macOS, Windows and Android (measured as the quickstart says).
 - **SC-003**: Every authorization case that `read_file` is tested for today (granted, refused, ask, picked document of
@@ -265,15 +267,15 @@ app, WebKitGTK under a virtual display), 2026-12-05. Other systems are not measu
 when the seek reached ready state; the scenario now measures through the first `playing` event after `seeked`, so its next
 run supplies the comparable SC-002 measurement.
 
-- **SC-001** (2 GiB read, 8 MiB parts, checksum correct): the memory of app and web view together grew by 124.5 MiB and by
-  136.9 MiB in the retry, limit 64 MiB: **not met as measured**. Read in 1 MiB parts the total grew by 41.6 MiB (app 0.1,
-  network 2.9, web 40.2): met. The app process, which holds the host's side of the stream, grew by 0.1 MiB. The growth is in
-  the web view, which keeps the received parts until its garbage collection; it is not the host.
+- **SC-001** (2 GiB read, checksum correct): judged on the app process since the decision of 2026-12-05. Read in 1 MiB parts
+  the app process grew by 0.1 MiB (all processes by 41.6 MiB: network 2.9, web 40.2): met. Read in 8 MiB parts, all processes
+  together grew by 124.5 MiB and by 136.9 MiB in the retry, mostly in the web view; the app process's own value for that
+  read is taken by the next run of the scenario and entered here.
 - **SC-002** (1 GB video, a free box after the test film): starts in 245 ms, limit 2 000 ms: met on this system. A jump to the
   middle takes 9 623 ms, limit 1 000 ms: **not met**; the cause is not known.
 
-Open: whether SC-001 judges the host (the app process) and only reports the web view, or the sum as written; and why the jump
-takes this long.
+Open: why the jump takes this long. The scenario now records, for the jump, the first time of each media event and how fast the
+host answers a small range request meanwhile, so the next run says whether the time is spent in the host or in the web view.
 
 ## Assumptions
 

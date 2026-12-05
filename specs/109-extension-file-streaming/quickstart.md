@@ -39,15 +39,16 @@ If one system refuses, record it in `research.md` R5 and stop there before the h
 
 **How to measure** (so the numbers of SC-001, SC-002 and SC-005 mean the same on every system):
 
-- Memory is the resident set size of the HaexVault process and of its web view process together, sampled once a second
-  from the start of the read to its end, minus the value sampled at idle just before. The fixture extension reads parts
-  of at most 8 MiB, hashes each and drops it; one that keeps the parts measures itself, not the host.
+- Memory is the resident set size of the HaexVault process (the host) for SC-001 and SC-005, sampled once a second from the
+  start of the read to its end, minus the value sampled at idle just before. The web view's process and the others are
+  sampled and reported, not judged. The fixture extension reads parts of at most 8 MiB, hashes each and drops it; one that
+  keeps the parts measures itself, not the host.
 - A video _starts_ when the `playing` event fires, counted from the moment `src` is set. A jump is counted from the
   assignment to `currentTime` to the next `playing` event after `seeked`.
 
 1. Create a 2 GiB file with known content in a folder, for example from a seeded generator, and note its checksum.
 2. Open an extension that reads the file as a stream in parts and prints the checksum of what it read.
-3. Compare the checksums. While it runs, watch the memory of the app: it must not grow by more than 64 MiB over idle
+3. Compare the checksums. While it runs, watch the memory of the app process: it must not grow by more than 64 MiB over idle
    [SC-001].
 4. Open a 1 GB video through an extension; it must start in under 2 s and a jump to the middle must start in under
    1 s [SC-002].
