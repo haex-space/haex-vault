@@ -43,7 +43,7 @@ needs a key that protects something, and the passphrase is public anyway.
 public seed (identity, device names, the known entries, the test extension installed from its bundle, a published
 passphrase), prints the content fingerprint, and a CI job builds it, checks that the fingerprint equals the constant in the
 app and uploads it as a workflow artifact; the release attaches it. The passphrase is a documented test value. A new ADR
-(`0030`, a task of the first stage) records that, following ADR 0012.
+(`0030`, task T039) records that, following ADR 0012.
 
 **Rationale**: Principle I forbids committing passwords and encrypted secret blobs. A vault file is both. ADR 0012 already
 established the pattern for test keys derived from a public seed; the passphrase is the same case (protects nothing, says so,
@@ -103,7 +103,7 @@ flow when no extension delivering suites is installed (FR-011).
 handling, the deadline and the per-call gate. A new channel would duplicate it.
 
 **Risk, checked first in the tasks**: the tool registry's per-call approval gate is built for agents. A host-initiated call
-must pass the registry's path without the agent's prompt, because the person pressed start. The first task of the extension stage reads
+must pass the registry's path without the agent's prompt, because the person pressed start. Task T047 reads
 `agent_tools/tool.rs` and `frame_request.rs` and either calls the link directly (as the registry does) or adds a host
 caller with the same limits.
 

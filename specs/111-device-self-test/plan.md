@@ -57,7 +57,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 - **I. No secrets in git**: The published test vault has a well-known passphrase on purpose, and the vault file is an
   encrypted blob. Neither may be committed as such. Decision: the file is **never committed**; it is built by a script and
   by CI and published as a release asset, and the passphrase (which protects nothing, by design) is documented as a public
-  test value in an ADR that follows ADR 0012 (public test signing keys). The ADR is a task of the first stage. The project's public key
+  test value in an ADR that follows ADR 0012 (public test signing keys). The ADR is task T039. The project's public key
   for the mailbox is a public key, not key material.
 - **II, III, IV**: No local paths and no cross-repository reference without a pinned revision. The mailbox contract names its
   repository and a pinned revision when the server side exists.
@@ -65,7 +65,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 - **VII**: A missing mailbox never blocks local work: a run, the report and the saved file need no network.
 - **VIII**: No output tells anyone to conceal anything.
 
-**Pass**, with the ADR of the first stage as the condition. Re-checked after the design: unchanged.
+**Pass**, with the ADR of task T039 as the condition. Re-checked after the design: unchanged.
 
 ## Project Structure
 
