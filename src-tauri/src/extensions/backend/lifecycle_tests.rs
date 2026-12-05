@@ -133,7 +133,14 @@ fn a_call_that_arrives_while_the_change_is_applied_is_cancelled_after_it_ends() 
         });
         s.ctx.host.backend_change(s.extension, || {
             applying.store(true, std::sync::atomic::Ordering::Release);
-            std::thread::sleep(Duration::from_millis(150));
+            let start = Instant::now();
+            while s.ctx.host.backend_gate.waiting(s.extension) == 0 {
+                assert!(
+                    start.elapsed() < Duration::from_secs(10),
+                    "the call did not reach the backend gate"
+                );
+                std::thread::sleep(Duration::from_millis(2));
+            }
             install(&s.vault, &update, vec![], false, s.ctx.device, 20).expect("update");
             done.store(true, std::sync::atomic::Ordering::Release);
         });
