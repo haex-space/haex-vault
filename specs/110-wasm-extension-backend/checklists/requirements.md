@@ -40,3 +40,41 @@
   starting values, not measured.
 - The Android size cost of the runtime is measured on desktop only (about 6 MB, see the design doc); SC-008 makes the
   Android check part of closing this phase.
+
+## Coverage of the finished work (T059)
+
+Each requirement and success criterion against the test that holds it. Tests are under
+`src-tauri/src/extensions/` and run with `cargo test --lib extensions::backend` (and the files named).
+
+| Requirement or criterion                | Held by                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| FR-001, FR-002 block in the bundle      | `bundle/manifest_tests.rs`, `backend/bundle_roundtrip_tests.rs`                                             |
+| FR-003 refusal at install               | `backend/install_check_tests.rs`, `registry/install_tests.rs` (module `backend`), the format's own vectors  |
+| FR-004 signature covers the component   | `backend/source_tests.rs` (changed byte, swapped file)                                                      |
+| FR-005 frame calls its backend          | `bridge/backend_call_tests.rs`                                                                              |
+| FR-006 fresh instance per call          | `backend/invoke_tests.rs` (counter), `backend/fixtures_tests.rs`                                            |
+| FR-007 one entry point                  | `backend/runtime_tests.rs` (a component that does not fit the world is refused)                             |
+| FR-008 to FR-010 one generic host call  | `backend/host_call_tests.rs`, `bridge/backend_methods_tests.rs`                                             |
+| FR-011 to FR-013 rights and identity    | `backend/host_call_tests.rs` (foreign table with and without a grant, a parameter naming another extension) |
+| FR-014 bounds                           | `backend/bounds_tests.rs`                                                                                   |
+| FR-015 a request changes no limit       | `backend/bounds_tests.rs` (last test), `backend/install_check_tests.rs`                                     |
+| FR-016 failure stays inside             | `backend/isolation_tests.rs`, `backend/invoke_tests.rs` (trap, then the next call works)                    |
+| FR-017 typed error classes              | `backend/error_tests.rs`, `backend/invoke_tests.rs`, `bridge/backend_call_tests.rs`                         |
+| FR-018 concurrency and queue            | `backend/scheduler_tests.rs`, `backend/isolation_tests.rs` (flood)                                          |
+| FR-019 size limits                      | `backend/invoke_tests.rs` (payload, result)                                                                 |
+| FR-020 update, disable, removal         | `backend/lifecycle_tests.rs`, `backend/gate_tests.rs`                                                       |
+| FR-021 log                              | `backend/log_tests.rs`                                                                                      |
+| FR-022 no cost without a backend        | `host_tests.rs`, `bridge/backend_call_tests.rs`, `backend/lifecycle_tests.rs`, `backend/source_tests.rs`    |
+| FR-023 no waiting for a prompt          | `backend/host_call_tests.rs` (prompt ends the call), `backend/invoke_tests.rs` (rule of research R7)        |
+| FR-024 no recursion                     | `backend/host_call_tests.rs`, `bridge/backend_methods_tests.rs`                                             |
+| SC-002 end within a second of the clock | `backend/bounds_tests.rs`                                                                                   |
+| SC-003 corpus of bypass attempts        | `backend/host_call_tests.rs`                                                                                |
+| SC-004 next call after a failure        | `backend/isolation_tests.rs`                                                                                |
+| SC-005 nothing kept between calls       | `backend/invoke_tests.rs`, `backend/fixtures_tests.rs`                                                      |
+| SC-006 no difference without a block    | `registry/install_tests.rs`, `host_tests.rs`, `bridge/backend_call_tests.rs`                                |
+| SC-007 changed component refused        | `backend/source_tests.rs`                                                                                   |
+| SC-009 burst ends in results or errors  | `backend/scheduler_tests.rs` (burst of 40)                                                                  |
+
+Without an automated test: **SC-001** (an author's first call, quickstart §1 to §3, done by hand with the
+`backend-echo` example of the vault-sdk), **SC-008** (the same bundle on every platform: the compiler runs on
+Android, research R11; the run inside the app is T056 and was not done), and the rig scene of T057.
