@@ -114,14 +114,14 @@ specs/113-protocol-hygiene-probes/
 src-tauri/src/
 ├── chat/
 │   ├── model_checks/
-│   │   ├── mod.rs                 # the run: order, budget, cancel and skip, writes the rows
+│   │   ├── mod.rs                 # the gate and the run: order, budget, cancel and skip (its own managed
+│   │   │                          #   `ModelCheckState` holds the skip token, so `session.rs`, 511 lines, stays untouched)
 │   │   ├── verdict.rs             # pure: stream outcome -> status and failure kind
 │   │   ├── store.rs               # rows: results that hold, missing checks, replace, list
 │   │   ├── commands.rs            # skip, list results, run again
 │   │   ├── fixtures/              # recorded raw outputs per format, clean and each failure
 │   │   └── *_tests.rs
-│   ├── model_loading.rs           # runs the checks before set_model_ready; phase `checking`
-│   ├── session.rs                 # one more token in ChatState: skip of the running checks
+│   ├── model_loading.rs           # one call before set_model_ready, phase `checking` (925 lines already, see T019)
 │   ├── events.rs                  # event `model-checks-updated`
 │   └── eval/runner.rs             # `ask` widened and made pub(crate) (proposal above)
 ├── llm/
@@ -129,6 +129,7 @@ src-tauri/src/
 │   └── llamacpp/
 │       ├── adapter.rs             # probe_thinking_template for the loaded model
 │       └── formats/mod.rs         # leftover_markup() from FORMATS; OUTPUT_SUPPORT_VERSION
+├── lib.rs                         # manage ModelCheckState, register the three commands
 ├── adapters/mod.rs                # ProviderAdapter::probe_thinking_template and output_format (defaults: Inconclusive, None)
 └── identity/
     ├── migrations.rs              # registers 0074
