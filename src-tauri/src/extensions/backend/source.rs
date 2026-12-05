@@ -163,9 +163,10 @@ fn signed_manifest(
     let Some(manifest_object) = manifest_json.as_object() else {
         return Ok(None);
     };
-    let backend_invalid = manifest_object
-        .get("backend")
-        .is_some_and(|backend| haex_bundle::backend::check_backend(backend, &files).is_err());
+    let backend_invalid = manifest_object.get("backend").is_some_and(|backend| {
+        !matches!(backend, haex_bundle::jcs::JsonValue::Null)
+            && haex_bundle::backend::check_backend(backend, &files).is_err()
+    });
     if manifest.public_key.as_str() != public_key
         || bundle_id != crate::extensions::ids::bundle_id(&sha256_hex(&message))
         || backend_invalid
