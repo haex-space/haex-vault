@@ -20,7 +20,7 @@ fn sample() -> Envelope {
 
 /// The envelope as a JSON object, to change one field of it.
 fn as_object(envelope: &Envelope) -> serde_json::Map<String, Value> {
-    match serde_json::from_slice(&envelope.to_bytes()).expect("json") {
+    match serde_json::from_slice(&envelope.to_bytes().expect("serialize")).expect("json") {
         Value::Object(map) => map,
         other => panic!("not an object: {other}"),
     }
@@ -58,13 +58,16 @@ fn section<'a>(text: &'a str, heading: &str) -> &'a str {
 #[test]
 fn every_field_survives_a_round_trip() {
     let envelope = sample();
-    assert_eq!(Envelope::parse(&envelope.to_bytes()), Ok(envelope));
+    assert_eq!(
+        Envelope::parse(&envelope.to_bytes().expect("serialize")),
+        Ok(envelope)
+    );
 }
 
 #[test]
 fn the_control_stream_has_a_null_session() {
     let envelope = Envelope::new(None, 1, MessageType::List, 0, 10, json!({}));
-    let back = Envelope::parse(&envelope.to_bytes()).expect("parse");
+    let back = Envelope::parse(&envelope.to_bytes().expect("serialize")).expect("parse");
     assert_eq!(back.session, None);
     assert!(as_object(&envelope)
         .get("session")
@@ -80,9 +83,24 @@ fn what_is_not_json_is_rejected() {
 
 #[test]
 fn an_envelope_over_the_protocol_limit_is_rejected_before_parsing() {
-    let mut bytes = sample().to_bytes();
+    let mut bytes = sample().to_bytes().expect("serialize");
     bytes.resize(MAX_EVENT_BYTES + 1, b' ');
     assert_eq!(Envelope::parse(&bytes), Err(ParseError::TooLarge));
+}
+
+#[test]
+fn serialization_refuses_an_oversized_envelope() {
+    let oversized = Envelope::new(
+        None,
+        1,
+        MessageType::Start,
+        0,
+        1,
+        json!({
+            "project": "p", "agent": "claude", "prompt": "x".repeat(MAX_EVENT_BYTES), "worktree": false
+        }),
+    );
+    assert!(matches!(oversized.to_bytes(), Err(EncodeError::TooLarge)));
 }
 
 #[test]
@@ -260,10 +278,16 @@ fn each_command_reads_its_body() {
     );
     assert_eq!(
         command(MessageType::List, json!({"limit": 10})),
-        Ok(Command::List(ListBody { after: None, limit: 10 }))
+        Ok(Command::List(ListBody {
+            after: None,
+            limit: 10
+        }))
     );
     assert_eq!(
-        command(MessageType::List, json!({"after": "2026-01-01T00:00:00Z|id", "limit": 3})),
+        command(
+            MessageType::List,
+            json!({"after": "2026-01-01T00:00:00Z|id", "limit": 3})
+        ),
         Ok(Command::List(ListBody {
             after: Some("2026-01-01T00:00:00Z|id".into()),
             limit: 3
@@ -271,7 +295,10 @@ fn each_command_reads_its_body() {
     );
     assert_eq!(
         command(MessageType::ResultHistory, json!({"after": 8, "limit": 5})),
-        Ok(Command::ResultHistory(ResultHistoryBody { after: 8, limit: 5 }))
+        Ok(Command::ResultHistory(ResultHistoryBody {
+            after: 8,
+            limit: 5
+        }))
     );
     for (kind, body) in [
         (MessageType::List, json!({"limit": 0})),
@@ -389,9 +416,22 @@ fn an_unnamed_non_path_field_is_ignored_and_never_reaches_the_command() {
 #[test]
 fn a_start_path_or_command_line_field_has_its_specific_refusal_reason() {
     let valid = json!({"project": "p", "agent": "claude", "prompt": "x", "worktree": true});
-    for field in ["path", "cwd", "workingDirectory", "command", "commandLine", "command_line"] {
+    for field in [
+        "path",
+        "cwd",
+        "workingDirectory",
+        "projectPath",
+        "projectDir",
+        "command",
+        "commandLine",
+        "command_line",
+        "cmd",
+        "argv",
+    ] {
         let mut body = valid.clone();
-        body.as_object_mut().expect("object").insert(field.into(), json!("unsafe"));
+        body.as_object_mut()
+            .expect("object")
+            .insert(field.into(), json!("unsafe"));
         assert_eq!(
             command(MessageType::Start, body),
             Err(Reason::StartFieldNotAllowed),
