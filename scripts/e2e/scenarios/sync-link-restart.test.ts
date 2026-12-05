@@ -16,11 +16,14 @@ import {
 const PAGE_HOLD_MS = 12_000
 const CONTINUE_MS = 150_000
 
-// Spec 106, user story 3, FR-015 (quickstart M5 as far as a rig can): the application of the new
-// device ends while the link waits for its first page. After it starts again, its start page lists the
-// vault as "Linking paused"; with the vault's passphrase the link goes on and the vault ends complete.
-// The main device lists the link as paused in between. A second new device is cut the same way and
-// the main device gives that link up: a continue is then refused and removes the vault.
+// Spec 106, user story 3, FR-015 (quickstart M5 as far as a rig can): the link breaks, then the
+// application of the new device ends. After it starts again, its start page lists the vault as
+// "Linking paused"; with the vault's passphrase the link goes on and the vault ends complete. The main
+// device lists the link as paused in between. A second new device is cut the same way and the main
+// device gives that link up: a continue is then refused and removes the vault.
+// The break is the main device's application being killed while it holds its first page back; only a
+// link the new device saw break is marked to survive the end of its application (a transfer that is
+// killed while it still runs is not: the vault is taken back at the next start).
 scenario('sync-link-restart', { timeoutMs: 600_000 }, async (ctx) => {
   const restore = holdPagesBack(PAGE_HOLD_MS)
   try {
@@ -30,13 +33,23 @@ scenario('sync-link-restart', { timeoutMs: 600_000 }, async (ctx) => {
     await openFederation(laptop.page)
 
     const first = await joinUntilPlanned(ctx, g, laptop, 'phone-one')
-    await first.kill()
+    await laptop.kill()
     await ctx.waitFor(
-      'the main device to list the link as paused after the new device went away',
+      'the new device to say the link is paused after the main device went away',
+      async () => (await linkProgress(first.page)) === 'paused',
+      { timeoutMs: 60_000, fixed: true },
+    )
+    await first.kill()
+    await laptop.start()
+    await showLinkText(laptop.page)
+    await ctx.waitFor(
+      'the main device to list the link as paused',
       async () => (await pausedLinkCount(laptop.page)) === 1,
       { timeoutMs: 60_000, fixed: true },
     )
-    ctx.step('the main device lists the link as paused')
+    ctx.step(
+      'both applications ended; the main device lists the link as paused',
+    )
 
     await first.startUnopened()
     await ctx.waitFor(
@@ -75,9 +88,16 @@ scenario('sync-link-restart', { timeoutMs: 600_000 }, async (ctx) => {
     )
 
     // The main device gives a paused link up: a new device that comes back is refused.
-    await showLinkText(laptop.page)
     const second = await joinUntilPlanned(ctx, g, laptop, 'phone-two')
+    await laptop.kill()
+    await ctx.waitFor(
+      'the second new device to say the link is paused',
+      async () => (await linkProgress(second.page)) === 'paused',
+      { timeoutMs: 60_000, fixed: true },
+    )
     await second.kill()
+    await laptop.start()
+    await showLinkText(laptop.page)
     await ctx.waitFor(
       'the main device to list the second link as paused',
       async () => (await pausedLinkCount(laptop.page)) === 1,
