@@ -82,10 +82,7 @@ fn a_prompt_passes_through_exactly_as_the_host_call_gave_it() {
     assert_eq!(bridge.code, prompt.code);
     assert_eq!(bridge.message, prompt.message);
     assert_eq!(bridge.details, prompt.details);
-    assert_eq!(
-        bridge.asks,
-        Some(Box::new(crate::extensions::error::Asks::Nothing))
-    );
+    assert_eq!(bridge.asks, prompt.asks);
 }
 
 #[test]
