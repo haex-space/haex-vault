@@ -67,11 +67,22 @@ pub fn run(
     let outcome = call_handle(prepared, &mut store, &invocation);
     let refusal = store.data_mut().refusal.take();
     let refused_memory = store.data().limiter.refused();
-    let outcome = outcome.map_err(|error| classify(&error, refused_memory));
+    let outcome = if cancel.load(Ordering::Acquire) {
+        Err(wasmtime::Error::new(Cancelled))
+    } else if Instant::now() >= deadline {
+        Err(wasmtime::Error::new(DeadlineExceeded))
+    } else {
+        outcome
+    };
+    let outcome = match outcome {
+        Ok(Ok(text)) => result_value(&text, bounds).map(Ok),
+        Ok(Err(message)) => Ok(Err(message)),
+        Err(error) => Err(classify(&error, refused_memory)),
+    };
     // A prompt or a denial the backend met decides how a failed invocation ends: the caller
     // repeats after the answer (research R7). A result stands.
     match (outcome, refusal) {
-        (Ok(Ok(text)), _) => result_value(&text, bounds),
+        (Ok(Ok(value)), _) => Ok(value),
         (Err(InvocationError::Cancelled), _) => Err(InvocationError::Cancelled),
         (Ok(Err(_)) | Err(_), Some(refusal)) => {
             let mut error = BridgeError::new(code_of(refusal.code), refusal.message);
@@ -107,10 +118,24 @@ impl std::fmt::Display for Cancelled {
 
 impl std::error::Error for Cancelled {}
 
+#[derive(Debug)]
+struct DeadlineExceeded;
+
+impl std::fmt::Display for DeadlineExceeded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the backend invocation deadline expired")
+    }
+}
+
+impl std::error::Error for DeadlineExceeded {}
+
 /// What a trap or an instantiation failure means for the caller.
 fn classify(error: &wasmtime::Error, refused_memory: bool) -> InvocationError {
     if error.downcast_ref::<Cancelled>().is_some() {
         return InvocationError::Cancelled;
+    }
+    if error.downcast_ref::<DeadlineExceeded>().is_some() {
+        return InvocationError::Timeout;
     }
     match error.downcast_ref::<Trap>() {
         Some(Trap::OutOfFuel) => InvocationError::OutOfCpu,

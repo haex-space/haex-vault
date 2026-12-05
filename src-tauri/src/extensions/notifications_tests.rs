@@ -79,6 +79,7 @@ fn setup() -> Setup {
         host: Arc::clone(&host),
         session: host.frames.open(extension, bundle, "tab"),
         device,
+        backend_deadline: None,
         emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
     };
     let notes = context(installed(&vault, "good-notes-like.xt", device));
@@ -385,6 +386,7 @@ fn without_a_desktop_notifications_are_not_available() {
         ),
         host,
         device: s.notes.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     };
     assert_eq!(code(show_call(&ctx, json!({ "title": "t" }))), 8001);

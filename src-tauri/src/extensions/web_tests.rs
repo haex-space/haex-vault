@@ -74,6 +74,7 @@ fn setup() -> Setup {
             session: host.frames.open(extension, bundle, "tab"),
             host,
             device,
+            backend_deadline: None,
             emitter: Arc::new(Silent),
         }),
         opened,
@@ -535,6 +536,7 @@ fn without_a_desktop_opening_is_not_available() {
             .open(s.ctx.session.extension_id, Uuid::nil(), "tab"),
         host,
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: Arc::new(Silent),
     };
     s.grant("GET", "https://example.org/*", "granted");

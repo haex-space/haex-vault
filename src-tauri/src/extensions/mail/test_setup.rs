@@ -87,6 +87,7 @@ pub(super) fn setup() -> Setup {
             session: host.frames.open(extension, bundle, "tab"),
             host,
             device,
+            backend_deadline: None,
             emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
         }),
         server,

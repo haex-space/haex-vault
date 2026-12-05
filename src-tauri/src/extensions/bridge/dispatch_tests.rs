@@ -93,6 +93,7 @@ pub(in crate::extensions::bridge) fn setup_with(bundle: &str) -> Setup {
         host,
         session,
         device,
+        backend_deadline: None,
         emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
     };
     Setup {
@@ -266,6 +267,7 @@ fn with_forwarding(s: Setup) -> (Setup, std::sync::mpsc::Receiver<(String, Value
         host: Arc::clone(&s.ctx.host),
         session: Arc::clone(&s.ctx.session),
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: Arc::new(Forward(Mutex::new(tx))),
     };
     (Setup { ctx, ..s }, rx)

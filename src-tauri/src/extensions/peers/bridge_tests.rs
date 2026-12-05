@@ -29,6 +29,7 @@ pub(super) fn context(vault: &Vault, extension_id: Uuid) -> Arc<CallContext> {
         host: Arc::clone(&vault.host),
         session,
         device: vault.db.device_id(),
+        backend_deadline: None,
         emitter: vault.window.clone(),
     })
 }
