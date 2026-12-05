@@ -318,15 +318,22 @@ to compile and instantiate. If the compiler does not run, the fallback is wasmti
 bytecode target; slower, no executable memory). Whether Pulley is acceptable for the compute use case is then the
 operator's decision, and SC-008 is revised before more is built. The spike result goes into this file.
 
-**Spike result so far (2026-12-04, T003, partly done).** The build half is done; the run half is not.
+**Spike result (2026-12-05, T003, done: go).**
 
-- Built: the minimal wasmtime 51 program (`runtime`, `cranelift`, `component-model`, `std`, `opt-level = "z"`, LTO,
-  stripped) cross-compiles for `aarch64-linux-android` with the NDK of the repository's SDK (29.0.14033849, clang for
-  API 26, the app's `minSdk`). The binary is 4.22 MB; an empty Rust program built the same way is 0.27 MB, so the
-  compiler adds about 3.95 MB (the x86_64 Linux figure of the design, 5.7 MB, is larger).
-- Not done: running a component on Android. No device or emulator was reachable (`adb devices` empty, no AVD, no system
-  image). Whether the process may map executable memory for Cranelift's code stays unverified, so the stop or go
-  decision of this section is still open.
+- Built: the wasmtime 51 program (`runtime`, `cranelift`, `component-model`, `std`, `opt-level = "z"`, LTO, stripped)
+  cross-compiles for `aarch64-linux-android` with the NDK of the repository's SDK (29.0.14033849, clang for API 26, the
+  app's `minSdk`). The minimal binary is 4.22 MB; an empty Rust program built the same way is 0.27 MB, so the compiler
+  adds about 3.95 MB (the x86_64 Linux figure of the design, 5.7 MB, is larger).
+- Run: on a Pixel 11 (Android 17, SDK 37, aarch64) the Cranelift compiler runs. The spike loaded the `backend-echo`
+  component of vault-sdk (`wasm32-unknown-unknown`, 75 KB), compiled it, instantiated it once per invocation through
+  an `InstancePre`, answered `echo` and `parse`, passed `host.call` through to a host function, and returned the host's
+  error to the guest; five invocations including compile took 0.20 s wall clock for the whole process. Pulley is not
+  needed.
+- Limit of the test: it ran as the `adb shell` user from `/data/local/tmp`, not inside an app's SELinux domain. The
+  memory the compiler needs is anonymous memory made executable with `mprotect`, the same thing ART's JIT and WebView do
+  in an app, so a refusal is not expected, but it stays to be seen in the app (T055 covers the Android run with the
+  real runtime). Epoch interruption and fuel were not part of this spike: they are runtime behaviour, not platform.
+- Decision: go. SC-008 stands as written; T004 onward may proceed.
 
 ## Open points carried to tasks
 

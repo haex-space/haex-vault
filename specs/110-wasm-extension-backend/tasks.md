@@ -45,14 +45,14 @@ that is never committed (constitution II, IV). T055-T057 need A and B and a devi
 
 ## Phase 1: Setup (stage A)
 
-- [ ] T001 Push `docs/wasm-backend-design` and open pull request H (docs only: the design, spec 110, its checklist,
+- [x] T001 Push `docs/wasm-backend-design` and open pull request H (docs only: the design, spec 110, its checklist,
       plan, research, data model, contracts, quickstart, tasks). Merge it with rebase-merge before the code PR is
       opened. The number 110 is deliberate: 109 is spec 109-extension-file-streaming.
-- [ ] T002 Create the worktree for stage A:
+- [x] T002 Create the worktree for stage A:
       `git worktree add .worktrees/110-wasm-backend -b feat/110-wasm-backend --no-track origin/main` (check that
       `git log origin/main..HEAD` is empty in the checkout you start from; if PR H is not merged yet, base the worktree on
       `docs/wasm-backend-design` instead). Work in it from now on; run `nix develop --command pnpm install --frozen-lockfile` there once if you use `pnpm exec`.
-- [ ] T003 **Android spike (research R11), before anything else is built.** In a scratch crate outside the repository
+- [x] T003 **Android spike (research R11), before anything else is built.** In a scratch crate outside the repository
       (not committed), depend on `wasmtime` 51 with `default-features = false`, features `runtime`, `cranelift`,
       `component-model`, `std`; build it for `aarch64-linux-android` with the repository's NDK setup (`.cargo/config.toml`,
       the toolchain the Android build already uses); run a component with an echo and a loop on a device or emulator
