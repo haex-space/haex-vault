@@ -104,7 +104,8 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       logged, with no result), sender on the list (`notAllowed`), the validity checks (`clockSkew`, `expired`,
       `validityTooLong`), the `(sender, nonce)` (`replay`), dispatch (a supported command with an invalid body is
       `malformed`); each parseable command gets one `result` sealed to its sender, numbered in that recipient's result
-      sequence, and a `command_log` row; a message of an unknown type is logged and ignored, never fatal; the nonce and the
+      sequence, and a `command_log` row; a message of an unknown type is logged and ignored, never fatal; validity uses
+      `max(clock.now, time_high_water_ms)` so a clock rollback cannot make an expired message current; the nonce and the
       effect of a command are recorded in one transaction.
 - [ ] T018 Implement the intake in `AH/host/commands.rs` (a `Handler` trait, a registry of handlers by type, the results) and
       `AH/host/log.rs`.

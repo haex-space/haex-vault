@@ -63,11 +63,12 @@ this device's result. No conversation text, no model text, no path.
   offered without a wait (FR-018). The gate runs only the missing ones.
 - Each check writes its own row, in its own transaction, **the moment it finishes**; nothing is written for a check that did
   not finish. A run cut off at any point (skip, closed vault, budget) therefore keeps what finished before it.
-- **Speed** for a model = `1000 * sum(completion_tokens) / sum(duration_ms)` over the same holding rows with token counts;
-  absent when there are none or their summed duration is zero.
+- **Speed** for a model = `1000 * sum(completion_tokens) / sum(duration_ms)` over the latest holding row for each check
+  with token counts. It is an aggregate across retained checks and can span different loads; absent when there are none or
+  their summed duration is zero.
 - **Has a finding** (for the picker hint, FR-017) = at least one holding row with status `failed`.
-- A changed model file has a different loaded-file hash, so every row for its earlier bytes stops holding without a delete;
-  "Run again" deletes the rows explicitly.
+- A changed model file has a different loaded-file hash, so every row for its earlier bytes stops holding without a delete.
+  "Run again" keeps earlier rows until each replacement result is written.
 
 ## State of the load, per model
 

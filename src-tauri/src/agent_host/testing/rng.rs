@@ -43,7 +43,14 @@ impl Rng {
 
     /// The seed of `AGENT_HOST_SEED` when it is set, else `default`.
     pub(crate) fn from_env_or(default: u64) -> Self {
-        Self::new(parse_seed(std::env::var(SEED_VAR).ok().as_deref(), default))
+        let seed = match std::env::var(SEED_VAR) {
+            Ok(text) => parse_seed(Some(&text), default),
+            Err(std::env::VarError::NotPresent) => default,
+            Err(std::env::VarError::NotUnicode(_)) => {
+                panic!("{SEED_VAR} must be valid Unicode")
+            }
+        };
+        Self::new(seed)
     }
 
     pub(crate) fn seed(&self) -> u64 {

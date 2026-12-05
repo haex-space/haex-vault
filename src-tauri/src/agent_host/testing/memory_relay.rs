@@ -92,8 +92,8 @@ impl State {
     }
 }
 
-/// One live delivery: where to, what, and after how many milliseconds of tokio time.
-type Pending = (mpsc::UnboundedSender<Delivered>, Vec<u8>, u64);
+/// A pending live delivery group: the messages in a reorder pair stay in order after the delay.
+type Pending = (Vec<(mpsc::UnboundedSender<Delivered>, Vec<u8>)>, u64);
 
 #[derive(Clone)]
 pub(crate) struct InMemoryRelay {
@@ -160,18 +160,21 @@ impl InMemoryRelay {
 
     /// Sends now, or after the delay in tokio time, and counts what was delivered.
     fn dispatch(&self, pending: Vec<Pending>) {
-        for (tx, sealed, delay_ms) in pending {
+        for (deliveries, delay_ms) in pending {
             let state = self.state.clone();
             let send = move || {
-                if tx.send(Delivered { sealed }).is_ok() {
-                    state.lock().expect("relay state").delivered += 1;
+                for (tx, sealed) in deliveries {
+                    if tx.send(Delivered { sealed }).is_ok() {
+                        state.lock().expect("relay state").delivered += 1;
+                    }
                 }
             };
             if delay_ms == 0 {
                 send();
             } else {
+                let delay = tokio::time::sleep(Duration::from_millis(delay_ms));
                 tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                    delay.await;
                     send();
                 });
             }
@@ -208,11 +211,16 @@ impl Relay for InMemoryRelay {
             }
             let mut pending = Vec::new();
             for _ in 0..copies {
-                for (target, bytes) in state.plan_live(*to, sealed.clone()) {
+                let planned = state.plan_live(*to, sealed.clone());
+                if !planned.is_empty() {
                     let delay_ms = state.random_delay_ms();
-                    for tx in state.channels_for(&target) {
-                        pending.push((tx, bytes.clone(), delay_ms));
+                    let mut deliveries = Vec::new();
+                    for (target, bytes) in planned {
+                        for tx in state.channels_for(&target) {
+                            deliveries.push((tx, bytes.clone()));
+                        }
                     }
+                    pending.push((deliveries, delay_ms));
                 }
             }
             pending

@@ -20,10 +20,11 @@ itself, 1-bit models, cloud models.
   032 FR-018a/b): a static look at the chat template (does it show tools at all?), and a self-test of five example
   sentences that counts how often the model chooses the right action. Qwen3-4B reaches 4 of 5 and takes about 1.3 minutes
   on a CPU (spec 032 `eval-results.md`). Both checks answer one question: _can this model choose a tool?_
-- **What nobody checks.** HaexVault reads the raw text of a local model with a parser for each output format (spec 070;
-  the Hermes, Qwen XML and Gemma 4 formats). The engine picks the format from the model file's own chat template and refuses a
-  template it does not know (spec 070 US3), so an unknown family never loads. A fine-tune or a newer version of a known
-  family, whose template matches a known format but whose output deviates from it, can fail in a way the self-test does
+- **What nobody checks.** HaexVault reads the output of a local model with a parser for each output format (spec 070;
+  the Hermes, Qwen XML and Gemma 4 formats). A template the engine does not recognize can still load for requests without
+  tools, so those models can reach the checks; a tool check is skipped when the template probe says it ignores tools. A
+  fine-tune or a newer version of a known family, whose template matches a known format but whose output deviates from it,
+  can fail in a way the self-test does
   not see: the call stays in the answer as text (`<tool_call>…`), the thinking is shown to the person as
   if it were the answer, or the answer after a tool result never comes. The self-test scores which action was chosen and
   with which inputs; it does not read the answer text for leftover markup. The person sees a broken chat and cannot tell
@@ -138,7 +139,7 @@ results badly. This is a step further than US1 and can ship after it.
 
 On the settings page of the model, the person sees for each check its result in plain words: passed, failed with the kind and
 a one-sentence explanation, skipped, or not finished. A failed check says what it means for the chat in words the person can
-act on (for example: "this model shows its tool calls as text; HaexVault cannot use it with tools yet"). A maintainer finds the
+act on (for example: "this model showed its tool call as text; the parser may need an update"). A maintainer finds the
 same result with the kind in the diagnostic log, enough to open a parser issue for the model family without asking the
 person for more. The person can run the checks again.
 
@@ -221,9 +222,10 @@ rate.
 - **FR-003**: The checks MUST share one time budget for the whole run. A check that cannot start or finish inside the budget
   MUST end as "not finished", never as "failed". Each started request MUST also have a 90-second deadline; reaching that
   per-check deadline before the shared deadline writes a completed `error` result so a pathological request does not block
-  every later load forever; if the shared deadline arrives first, the check is not finished.
+  every later load forever; if the shared deadline arrives first, the check is not finished. The shared budget MUST be longer
+  than the per-check deadline so a request that does not return reaches its own deadline first.
 - **FR-004**: The tool check MUST tell apart at least these kinds of failure: the call arrived as text in the answer; no call
-  was made; the call was made but its arguments are not valid; the engine reported an error.
+  was made; the call was made but its arguments are not valid. An engine error has status `error`, not a failure kind.
 - **FR-005**: The thinking checks MUST run with thinking off and with thinking on for a model whose template can switch
   thinking on and off, and MUST fail when a recognized thinking marker is found in the answer in either case. Plain prose
   cannot be reliably classified as reasoning rather than an answer and is out of scope. For another model the checks are
@@ -291,7 +293,8 @@ rate.
 - **SC-003**: While the checks run, the person can skip them and write to the model being checked within one second of
   pressing "Skip"; the chat said why the model could not be used until then.
 - **SC-004**: Two runs of the same model file on the same device give the same status and kind for every check that
-  finished.
+  finishes with a model response. Operational errors and deadline outcomes are excluded because they describe the run, not
+  the model's output.
 - **SC-005**: A maintainer can name the output format and the failure kind of a failing model from the diagnostic log alone,
   without asking the person for more.
 - **SC-006**: No result and no log line of the checks contains text of a conversation of the person.

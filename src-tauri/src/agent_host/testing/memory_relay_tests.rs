@@ -176,6 +176,28 @@ async fn a_delay_holds_a_live_delivery_until_the_time_has_passed() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn delayed_reorder_delivers_the_new_message_before_the_held_one() {
+    let (relay, _clock) = relay(1);
+    relay.set_faults(Faults {
+        delay_ms: (100, 100),
+        reorder_per_mille: 1_000,
+        ..Faults::default()
+    });
+    let mut live = relay.subscribe(&key(2), 0).await.expect("subscribe");
+    relay.publish(&key(2), msg(1)).await.expect("hold first");
+    relay
+        .publish(&key(2), msg(2))
+        .await
+        .expect("publish second");
+
+    // The delay starts at publish time, even if the spawned task has not been polled yet.
+    tokio::time::advance(Duration::from_millis(100)).await;
+    settle().await;
+
+    assert_eq!(drain(&mut live), vec![msg(2), msg(1)]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_offline_window_refuses_publishing_and_subscribing_and_then_ends() {
     let (relay, clock) = relay(1);
     relay.add_offline_window(1_000, 2_000);

@@ -20,9 +20,9 @@ in-progress error. That is today's rule for any engine load. The operator accept
 and the vault's gate.
 
 Both modes pass here. `LoadMode::Chat` (the person picks the model) and `LoadMode::Activate` (the settings load it) call
-`load_model_inner`; a model that is already in memory is `held` and does not load again, so it does not run the checks
-again (it ran them when it was activated). `loads_local` is the existing flag for "this call put a local model into memory"
-and is the condition for the checks; api-key and delegate models never reach them (FR-016).
+`load_model_inner`; a model that is already in memory is `held` and does not load again. A held model still runs any checks
+whose results are missing after a prior skip or interruption, as required by FR-013. The gate therefore applies to a newly
+loaded local model or a held local model with missing checks; api-key and delegate models never reach it (FR-016).
 
 **Alternatives considered**: (a) Run after `Ready`, like the self-test, and block the composer in the frontend: two places
 would have to agree on "not usable", and a message typed in the gap would race the run. (b) Run at the end of a download:
@@ -31,20 +31,22 @@ rejected, the checks need the loaded model and a download must not load one (spe
 ## R2 – The requests go through `stream_chat`, not through the evaluation runner
 
 **Decision**: Each check is one request through `ProviderAdapter::stream_chat` with `Sampling::Deterministic`, no system
-prompt, a fixed user text and a small `max_new_tokens`. The stream is drained by the existing one-step helper `ask` of the
-evaluation runner, widened to also return the thinking text and the `Done` figures (see the proposal in the plan). The
-verdicts are pure functions over that answer.
+prompt, a fixed user text and a small `max_new_tokens`. The stream is drained by a one-step helper that returns the thinking
+text and the `Done` figures. Its cancellation select covers opening the request as well as draining the stream, so Skip,
+vault closure and both deadlines can end an in-flight open immediately. The verdicts are pure functions over that answer.
 
 **Rationale**: The evaluation runner scores "which action did the model choose" against the real tool registry and the
 example sentences; it needs action definitions, the search tool and the tool snapshot, and its self-test takes about 1.3
 minutes for five sentences. The checks need none of that: a fixed tool, a fixed question, and a read of what came out of the
-engine's own output parser. `ask` already does the draining, the cancellation and the error mapping, and a second copy
-exists in `chat/compact/summarize.rs`; a third would be the "similar but different" copy the graphify-first rule warns about.
+engine's own output parser. The evaluation runner's `ask` does the draining and error mapping, but its cancellation select
+begins only after `stream_chat` has returned. Reuse its drain logic while extending cancellation over the entire request
+future; a second copy exists in `chat/compact/summarize.rs`, and a third would be the "similar but different" copy the
+graphify-first rule warns about.
 `valid_against` (`chat/eval/scoring.rs:135`) already checks a call's input against a schema; the tool check uses it as is.
 
-**What is read**: the stream is what the engine delivers after its parser has run: `Delta.content`, `Delta.reasoning`,
-`ToolCalls`, `Done`. Leftover markup in `content` therefore means the parser did not take it out, which is the failure the
-spec is about. For tests, a recorded raw output is pushed through the engine's own output parser (the streamer in
+**What is read**: the verdict sees `Delta.content`, `Delta.reasoning`, `ToolCalls`, and `Done` after the engine parser runs,
+plus the parser's evidence of any recognized tool or thinking fragments it removed. The evidence survives removal so a
+wrapper-free Qwen call cannot become indistinguishable from an answer after parsing. For tests, a recorded raw output is pushed through the engine's own output parser (the streamer in
 `llm/llamacpp/streaming.rs` and `ChatFormat::parse`) to give the same chunks; the verdict is then pure. This is how FR-008 is
 met: the verdict needs no model; the parsing step is the engine's own code under test.
 
@@ -131,9 +133,10 @@ table will catch a missing classification line.
 - **Leftover markup** comes from `FORMATS` (Gemma4, QwenXml, Hermes): each format's `marker()` and `stray_markers()` are
   _tool_ markup, each format's `thinking().open/close` is _thinking_ markup. Qwen XML declares `<function=`, `<parameter=`,
   `</function>`, `</parameter>` and `</tool_call>` as stray markers; Hermes declares `</tool_call>`. Its parser must remove
-  these stray fragments from returned content as promised by the `ChatFormat` contract. This catches wrapper-free Qwen
-  calls as leaked tool markup, including in round-trip answers. One function, `leftover_markup(text)`, returns which kind
-  and which marker matched, looking for marks of every format, not only the detected one (a model may write another
+  these stray fragments from returned content as promised by the `ChatFormat` contract. The parser must preserve evidence
+  of removed fragments for the verdict, so wrapper-free Qwen calls are still classified as leaked tool markup, including
+  in round-trip answers. One function, `leftover_markup(text)`, returns which kind and which marker matched, looking for
+  marks of every format, not only the detected one (a model may write another
   family's syntax). Thinking markers win if the same substring is also declared as a tool stray marker; test Gemma's
   `<channel|>` as thinking markup. Match the complete `<|channel>thought` opener before any shorter prefix so it is not
   classified as a tool leak. A new format that implements `ChatFormat` is covered without a second list (FR-007).
@@ -150,9 +153,9 @@ table will catch a missing classification line.
   `enable_thinking` false and true and compare (`ThinkingTemplateProbe::{Toggles, Fixed, Inconclusive}`). Only `Toggles`
   runs the two thinking checks; otherwise both are `skipped` (spec US2 scenario 3).
 - **Tool checks are skipped** when the existing template probe says `IgnoresTools` (spec Edge Cases).
-- **Speed** is not a request of its own: `1000 * sum(completion_tokens) / sum(duration_ms)` over the same holding rows
-  with token counts, read from `StreamChunk::Done`; it is absent when there are no eligible rows or their total duration is
-  zero.
+- **Speed** is not a request of its own: `1000 * sum(completion_tokens) / sum(duration_ms)` over the latest holding row
+  for each check with token counts, read from `StreamChunk::Done`. This is an aggregate across retained checks and can span
+  different loads; it is absent when there are no eligible rows or their total duration is zero.
 
 `// ponytail:` the speed figure includes prompt processing and the first cold run, so it undershoots the steady rate. The
 ceiling is "one rough number on this device" (the spec says so on the page). Upgrade path: take the rate of the last check
@@ -165,7 +168,8 @@ unfinished answer has none; a leak after a very long thought goes unseen.
 "Skip" button (`skip_model_checks`). A failed check puts a passive hint at the model in the picker
 (`ModelSelection.vue`) that leads to `InstalledModels.vue`, where a section lists each check with its status, kind and
 sentence, the speed, and a "Run again" button. "Run again" uses the normal model activation path to load the model if
-needed (or reload it if already active), then runs the checks and replaces earlier rows as each new result finishes.
+needed (or reload it if already active), then runs every check and replaces each earlier row only when that check finishes.
+If the run is skipped, unfinished checks keep their previous rows.
 
 **Rationale**: Running in place while the chat uses the same engine would need a second guard against a running turn; using
 normal activation reuses the whole load flow, including the "checking" status and the skip. `// ponytail:` the ceiling is
@@ -184,7 +188,8 @@ needed and is not kept.
 
 ## R11 – Unknown family versus deviating output (a correction of the first spec draft)
 
-The engine chooses the format from the model file's chat template (`formats::detect`) and refuses a template it does not know
-(spec 070 US3). A family unknown to the engine never loads, so it never reaches the checks. The case the checks exist for is a
-file whose template matches a known format but whose output deviates: a fine-tune, a newer version of a known family, an odd
-quantisation. The spec's Background and its first story were reworded accordingly (2026-12-05).
+The engine chooses the format from the model file's chat template (`formats::detect`) (spec 070 US3). A template it does not
+recognize can still load for requests without tools; those models reach the checks, while tool checks are skipped when the
+template probe says it ignores tools. The checks also cover files whose template matches a known format but whose output
+deviates: a fine-tune, a newer version of a known family, or an odd quantisation. The spec's Background and first story
+describe both cases.
