@@ -245,8 +245,9 @@ check that the old file is intact.
 
 ### Measurable Outcomes
 
-- **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app during the read
-  grows by less than 64 MiB over its idle level (measured as the quickstart says).
+- **SC-001**: An extension can read a 2 GiB file completely in parts, and the combined memory of the app and its web view
+  processes during the read grows by less than 64 MiB over its idle level (measured as the quickstart says). Per-process
+  memory is reported beside the combined figure to help locate growth.
 - **SC-002**: A 1 GB video opened through an extension starts playing in under 2 seconds, and a jump to any point
   starts playing in under 1 second, on Linux, macOS, Windows and Android (measured as the quickstart says).
 - **SC-003**: Every authorization case that `read_file` is tested for today (granted, refused, ask, picked document of
@@ -257,6 +258,27 @@ check that the old file is intact.
   quickstart says), and an interrupted write over an existing file leaves that file byte for byte as it was.
 - **SC-006**: A retro-game extension can load a ROM image of at least 100 MB from a folder the person granted, using
   only this API.
+
+## Measurements
+
+Initial measurements from the first run of `extension-file-streams-measure` on the Linux runner of CI (debug build of the
+app, WebKitGTK under a virtual display), 2026-12-05. Other systems are not measured yet. That run stopped the jump timing
+when the seek reached ready state; the scenario now measures through the first `playing` event after `seeked`, so its next
+run supplies the comparable SC-002 measurement.
+
+- **SC-001** (2 GiB read, checksum correct): Read in 8 MiB parts, all processes together grew by 124.5 MiB and by 136.9 MiB
+  in the retry, over the 64 MiB limit: **not met as measured**. Read in 1 MiB parts, all processes grew by 41.6 MiB
+  (app 0.1, network 2.9, web 40.2): met. The scenario reports app-process memory for both runs to help locate the growth.
+- **SC-002** (1 GB video, a free box after the test film), run of 2026-12-05 (15:15 UTC) with the jump counted to the first
+  `playing` after `seeked`: starts in 212 ms, limit 2 000 ms: met on this system. The jump to the middle takes 13 474 ms,
+  limit 1 000 ms: **not met**. The events after the jump started come in one block: `seeking` 9 504 ms after the assignment
+  to `currentTime`, then `canplay`, `playing` and `seeked` at 9 626 ms. A small range request that the frame itself sent at the
+  same time also took 9 504 ms. So the web view did nothing for 9.5 s after the assignment, for the video and for the frame's
+  own request alike; the data arrived 120 ms after that. Whether the host is slow to answer in those seconds or the web view's
+  thread is blocked is not decided by this: the scenario now also sends a small range request every 300 ms from outside the web
+  view, and its slowest answer says it.
+
+Open: why the web view stalls for 9.5 s at the jump (host or web view).
 
 ## Assumptions
 

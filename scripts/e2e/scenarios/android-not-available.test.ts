@@ -86,6 +86,12 @@ scenario('android-not-available', { needs: { phone: true } }, async (ctx) => {
       'extension_filesystem_save_files',
       { files: [{ fileName: 'a.txt', data: 'eA==' }] },
     ),
+    'a stream of a free path': await probeRequest(
+      instance,
+      probe,
+      'extension_filesystem_open_stream',
+      { path: '/system/etc/hosts' },
+    ),
     'a watched folder': await probeRequest(
       instance,
       probe,

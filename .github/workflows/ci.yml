@@ -1221,6 +1221,21 @@ jobs:
         if: matrix.part == 'drives' && runner.os == 'Windows'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
 
+      # Spec 109: the streams of files at the operating system's own file calls: positional reads
+      # (`seek_read` on Windows), the identity of an open file, the media server's scope and the
+      # limit. The end-to-end scenario runs on Linux only; this is what Windows and macOS check.
+      - name: 'Stream tests: extension filesystem'
+        if: matrix.part == 'drives'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "extensions::fs::streams"
+
+      - name: 'Stream tests: open file source'
+        if: matrix.part == 'drives'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::streaming_open"
+
+      - name: 'Stream tests: media server'
+        if: matrix.part == 'drives'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::media"
+
   # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
   # the frame step covers all four systems. Only the `probe` part: the agent browser and the drives
   # have their own Linux jobs. No `voice`: the probe does not need it, and it spares the sherpa-onnx

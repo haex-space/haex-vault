@@ -31,6 +31,8 @@ const SCENARIO_FACING = [
 const KNOWN_VIOLATIONS: Record<string, string> = {
   'scenarios/relaunch-after-lock.test.ts':
     'checks the window server of the virtual screen through its framebuffer; a process-level scenario of spec 013, not a multi-device one',
+  'scenarios/extension-file-streams-measure.test.ts':
+    'measures Linux process RSS through /proc for spec 109; the measurement runs only on the Linux CI runner',
 }
 
 const scenarioFiles = () =>
