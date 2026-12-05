@@ -36,7 +36,7 @@ need A; C does not need B (a model with only the tool check still has results to
 
 ## Phase 1: Setup
 
-- [ ] T001 Send the proposal of the plan (Constitution Check, "Proposal (extend…)") to the operator and wait for the answer:
+- [x] T001 (approved by the operator, 2026-12-05: widen `ask`) Send the proposal of the plan (Constitution Check, "Proposal (extend…)") to the operator and wait for the answer:
       widen `Answer` and `ask` in `src-tauri/src/chat/eval/runner.rs` (thinking text, `completion_tokens`, `total_ms`,
       `pub(crate)`). Do not edit that file before the answer. If it is refused, T013 becomes a local drain in
       `src-tauri/src/chat/model_checks/mod.rs` with a `ponytail:` comment naming the duplicate in `chat/eval/runner.rs` and
