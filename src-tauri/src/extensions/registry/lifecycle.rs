@@ -21,6 +21,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::purge::{self, Removal};
+use super::effective::effective_bundle;
 use super::start::{self as starting, start, Effective, Registration};
 use super::status::{self, DeviceStatus};
 use crate::error::Result;
@@ -198,7 +199,16 @@ fn follow(
         return Ok(None);
     }
     let before = shown(db, extension.id, device)?;
-    let started = if extension.enabled {
+    let bundle_changed = if extension.enabled {
+        let id = extension.id;
+        let selected = db.read_blocking(move |q| {
+            Ok(effective_bundle(q, id)?.map(|bundle| bundle.bundle_id))
+        })?;
+        selected != host.effective_bundle_id(extension.id)
+    } else {
+        false
+    };
+    let start_here = || {
         start(
             db,
             extension.id,
@@ -207,6 +217,13 @@ fn follow(
             host.stream_origin().as_deref(),
         )
         .ok()
+    };
+    let started = if bundle_changed {
+        // A synced bundle update drains old backend calls and holds new calls until reconciliation
+        // finishes; backend_change also evicts the compiled component before reopening the gate.
+        host.backend_change(extension.id, start_here)
+    } else if extension.enabled {
+        start_here()
     } else {
         keep_tables(db, extension, now_ms);
         stopped_here(db, host, extension.id);

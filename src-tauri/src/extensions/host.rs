@@ -292,6 +292,15 @@ impl ExtensionHost {
             .insert(extension_id, bundle_id)
     }
 
+    /// The bundle this process currently follows for the extension, if it has started one.
+    pub fn effective_bundle_id(&self, extension_id: Uuid) -> Option<Uuid> {
+        self.effective
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&extension_id)
+            .copied()
+    }
+
     /// Forgets the bundle of a removed extension: its next start is not an update.
     pub fn forget_effective(&self, extension_id: Uuid) {
         self.effective

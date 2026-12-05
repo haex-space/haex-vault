@@ -95,7 +95,7 @@ pub struct InstallPreview {
 }
 
 impl InstallPreview {
-    fn refused(error: BundleRejection) -> Self {
+    pub(crate) fn refused(error: BundleRejection) -> Self {
         Self {
             signature_valid: false,
             error: Some(error),

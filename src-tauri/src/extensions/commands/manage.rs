@@ -109,16 +109,19 @@ pub async fn extension_set_enabled(
 ) -> Result<()> {
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
+        // Enabling an already-enabled extension is a no-op; it must not cancel calls or evict its
+        // compiled component. Disabling still drains calls around the registry change.
+        if enabled {
+            return set_enabled(db, id, enabled, now);
+        }
         // A disable ends the backend calls and keeps new ones out until it is applied (spec 110).
         host.backend_change(id, || {
             set_enabled(db, id, enabled, now)?;
-            if !enabled {
-                host.fs.watches.end_all(id);
-                host.notifications.close_all(id);
-                host.mail_watches.end_all(id);
-                host.shells.end_all(id);
-                host.peers.end_all(id);
-            }
+            host.fs.watches.end_all(id);
+            host.notifications.close_all(id);
+            host.mail_watches.end_all(id);
+            host.shells.end_all(id);
+            host.peers.end_all(id);
             Ok(())
         })
     })
