@@ -86,7 +86,7 @@ The ADR (T039) goes into D, but its text may be reviewed first because the const
       tables and the folders `LocalFolder::SelfTestReports` and `SelfTestScratch`, clearable, with its loss text (needs 112
       T008-T009). Extend 112's classification test fixture so the new tables are covered.
 - [ ] T013 [P] Write the failing test `src-tauri/src/selftest/cleanup_tests.rs`: a run left in `running` becomes
-      `interrupted` at the next start, scratch folders of runs are removed, the stored log level is restored (research R19).
+      `interrupted` at the next start, scratch folders of runs are removed, the stored log level is restored, and buffer rows that interrupted runs left in extensions' result tables are removed (research R19).
 - [ ] T014 Implement `src-tauri/src/selftest/cleanup.rs` and call it once at the session start beside
       `storage::maintenance` (find the call in `instances/open.rs`); it never fails the open (log only).
 
@@ -170,7 +170,7 @@ before and after.
       sync digest.
 - [ ] T031 [US1] Deleting results (FR-024, needs 112 T024): `selftest_delete_run` removes a run's rows and files and calls the
       compaction of the registry; deleting all is `local_data_clear("self-test")`. Test in
-      `src-tauri/src/selftest/delete_tests.rs`: the run is gone from the page and the file, the other runs and the diagnostic
+      `src-tauri/src/selftest/delete_tests.rs`: the run is gone from the page and the file, matching rows in an extension's buffer are gone too, the other runs and the diagnostic
       log are unchanged (US1 scenario 5, SC-014).
 - [ ] T032 [P] [US1] The list of saved runs with the space each takes and the two delete buttons with their confirmations in
       `src/components/settings/developer/RunsView.vue`; texts in both locale files.
@@ -252,10 +252,10 @@ outcomes from the real frame; with the frame blocked the report says so and the 
       [contracts/test-extension.md](contracts/test-extension.md) (unknown outcome, over-long text, NaN, more than 500 rows or
       256 KiB are dropped and counted in `droppedRows` with the reason); results carry the extension's id and name; text with
       markup stays text; a frame that does not start is one failed check with the host's reason and the app's suites still
-      run (US3 scenario 2); a stalled call fails at its deadline (scenario 3).
+      run (US3 scenario 2); a stalled call fails at its deadline (scenario 3); after harvesting, the extension's table holds no row of the run.
 - [ ] T049 [US3] Implement `src-tauri/src/selftest/extension_suite.rs`: find installed extensions that declare the tool
       `selftest.run` and the table, call the tool per suite, read the rows by the raw connection, validate, store with
-      `source` (research R8).
+      `source`, then delete every buffer row of the run from the extension's table, valid or not (research R8; contract step 4).
 - [ ] T050 [US3] The extension: `extensions/selftest/` with the manifest (tool, the table migration, the suite list), the
       frame page and the checks of `scripts/e2e/scenarios/extension-file-streams.test.ts` ported to run inside the frame
       (open a stream, read ranges, play and seek a video, a refused address, close), writing its rows into
