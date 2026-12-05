@@ -145,6 +145,7 @@ pub async fn extension_frame_reloaded(state: State<'_, AppState>, frame: String)
     let host = state.extensions();
     host.shells.frame_reloaded(&frame);
     if let Some(session) = host.frames.get(&frame) {
+        host.fs.frame_reloaded(&frame);
         // The new page runs a new MCP server; the agent's next call connects to it.
         session.mcp.reset();
         host.model_jobs()

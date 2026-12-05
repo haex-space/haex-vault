@@ -33,6 +33,8 @@ struct Grant {
     /// The file on this device, for a local source; `None` otherwise.
     root: Option<PathBuf>,
     source: Arc<dyn StreamingSource>,
+    /// Cancels a response that already cloned this grant when its address is released.
+    cancel: CancellationToken,
 }
 
 type Grants = Arc<Mutex<HashMap<String, Grant>>>;
@@ -138,6 +140,7 @@ impl MediaServer {
                 scope: scope.map(str::to_owned),
                 root,
                 source,
+                cancel: CancellationToken::new(),
             },
         );
         match scope {
@@ -157,12 +160,24 @@ impl MediaServer {
     /// Ends the token of `url` (or a bare token); true when there was one.
     pub fn release(&self, url: &str) -> bool {
         let token = url.rsplit('/').next().unwrap_or(url);
-        self.grants().remove(token).is_some()
+        let grant = self.grants().remove(token);
+        if let Some(grant) = grant {
+            grant.cancel.cancel();
+            true
+        } else {
+            false
+        }
     }
 
     /// Ends every token of `tab`.
     pub fn release_tab(&self, tab: &str) {
-        self.grants().retain(|_, grant| grant.tab != tab);
+        self.grants().retain(|_, grant| {
+            let keep = grant.tab != tab;
+            if !keep {
+                grant.cancel.cancel();
+            }
+            keep
+        });
     }
 
     /// Ends the tokens of files at or below `prefix`, before a drive is released (spec 064
@@ -171,10 +186,14 @@ impl MediaServer {
         let mut grants = self.grants();
         let before = grants.len();
         grants.retain(|_, grant| {
-            !grant
+            let keep = !grant
                 .root
                 .as_ref()
-                .is_some_and(|root| root.starts_with(prefix))
+                .is_some_and(|root| root.starts_with(prefix));
+            if !keep {
+                grant.cancel.cancel();
+            }
+            keep
         });
         before - grants.len()
     }
@@ -196,33 +215,41 @@ async fn serve(mut stream: TcpStream, grants: Grants) -> std::io::Result<()> {
     if head.method != "GET" && head.method != "HEAD" {
         return write(&mut stream, &http::empty(405, "Method Not Allowed")).await;
     }
-    let source = http::route_of(&head.path).and_then(|(scope, token)| {
+    let grant = http::route_of(&head.path).and_then(|(scope, token)| {
         grants
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(token)
             .filter(|grant| grant.scope.as_deref() == scope)
-            .map(|grant| Arc::clone(&grant.source))
+            .map(|grant| (Arc::clone(&grant.source), grant.cancel.clone()))
     });
-    let Some(source) = source else {
+    let Some((source, cancel)) = grant else {
         return write(&mut stream, &http::empty(404, "Not Found")).await;
     };
-    let Ok(total) = source.size().await else {
-        return write(&mut stream, &http::empty(404, "Not Found")).await;
+    let total = tokio::select! {
+        () = cancel.cancelled() => return Ok(()),
+        result = source.size() => match result {
+            Ok(total) => total,
+            Err(_) => return write(&mut stream, &http::empty(404, "Not Found")).await,
+        },
     };
     let (start, length, part) = match span(head.range.as_deref(), total) {
         Span::Whole => (0, total, None),
         Span::Part { start, end } => (start, end - start + 1, Some((start, end, total))),
         Span::Unsatisfiable => return write(&mut stream, &http::unsatisfiable(total)).await,
     };
-    stream
-        .write_all(http::body(source.content_type(), length, part).as_bytes())
-        .await?;
+    tokio::select! {
+        () = cancel.cancelled() => return Ok(()),
+        result = stream.write_all(http::body(source.content_type(), length, part).as_bytes()) => result?,
+    }
     if head.method == "HEAD" || length == 0 {
         return stream.shutdown().await;
     }
-    let mut reader = source.open_range(start, length).await?;
-    copy_body(&mut reader, &mut stream).await?;
+    let mut reader = tokio::select! {
+        () = cancel.cancelled() => return Ok(()),
+        result = source.open_range(start, length) => result?,
+    };
+    copy_body_until(&mut reader, &mut stream, &cancel).await?;
     stream.shutdown().await
 }
 
@@ -263,6 +290,29 @@ pub async fn copy_body(
             return writer.flush().await;
         }
         writer.write_all(&buf[..read]).await?;
+    }
+}
+
+/// Copies a response body until the grant is released, so a response already in flight ends with
+/// its frame, revoked permission, or released drive.
+async fn copy_body_until(
+    reader: &mut (dyn AsyncRead + Send + Unpin),
+    writer: &mut (impl AsyncWrite + Unpin),
+    cancel: &CancellationToken,
+) -> std::io::Result<()> {
+    let mut buf = vec![0u8; CHUNK];
+    loop {
+        let read = tokio::select! {
+            () = cancel.cancelled() => return Ok(()),
+            result = reader.read(&mut buf) => result?,
+        };
+        if read == 0 {
+            return writer.flush().await;
+        }
+        tokio::select! {
+            () = cancel.cancelled() => return Ok(()),
+            result = writer.write_all(&buf[..read]) => result?,
+        }
     }
 }
 

@@ -1280,7 +1280,8 @@ jobs:
         with:
           workspaces: src-tauri
           shared-key: platform-probe-linux
-          save-if: false
+          # This job is the only Linux platform-probe build and should refresh its own cache on main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build HaexVault with the probe
         run: corepack pnpm tauri build --no-bundle --features platform-probe -- --no-default-features
