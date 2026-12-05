@@ -139,11 +139,12 @@ impl InMemoryRelay {
             let Some((to, sealed)) = guard.held.take() else {
                 return;
             };
-            guard
+            let deliveries = guard
                 .channels_for(&to)
                 .into_iter()
-                .map(|tx| (tx, sealed.clone(), 0))
-                .collect::<Vec<_>>()
+                .map(|tx| (tx, sealed.clone()))
+                .collect();
+            vec![(deliveries, 0)]
         };
         self.dispatch(pending);
     }
