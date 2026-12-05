@@ -171,6 +171,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'android-not-available',
   },
   {
+    scenario: 'extension-file-streams',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'streams a file at a free path, which does not exist on Android (FR-016); a document streams with spec 109 stage C',
+    counterCase: 'android-not-available',
+  },
+  {
     scenario: 'extension-dev-mode',
     platform: 'android',
     kind: 'excluded',
