@@ -114,8 +114,8 @@ caller with the same limits.
 `duration_ms`, `detail`, `value`, `unit`, `target`). The app reads it with the raw connection, **validates every row**
 (known outcome, text length caps, at most 500 rows and 256 KiB per run and extension, numbers finite), keeps what is valid,
 reports how many rows it dropped and why, labels each result with the extension's id and name, then deletes every extension
-row for the run. Only the core copy remains, under the clearable `self-test` kind of spec 112; the extension's other state
-stays under its `extension-data` kind. Text is rendered as text only (the page never uses `v-html`). Any extension can
+row for the run; startup cleanup does the same for an interrupted run. Only the core copy remains, under the clearable
+`self-test` kind of spec 112; the extension's other state stays under its `extension-data` kind. Text is rendered as text only (the page never uses `v-html`). Any extension can
 declare the tool and table.
 
 **Rationale**: The operator rejected a fixed identity (spec, session 3): a report is a claim anyone can forge, so labelling
@@ -220,8 +220,9 @@ declaration with its confirmation.
 
 **Decision**: The core tables and report folder (`<vault>/selftest/`) are the clearable `self-test` kind of spec 112.
 The extension's result table is a temporary buffer: the app deletes each run's rows after harvesting them, leaving only the
-core copy. Deleting all results is the registry's `local_data_clear("self-test")`. Deleting one run is a `DELETE` by run
-id followed by the registry's compaction
+core copy. Startup cleanup clears leftover buffer rows for interrupted runs; deleting one run also clears any matching
+buffer rows. Deleting all results is the registry's `local_data_clear("self-test")`. Deleting one run is a `DELETE` by run id
+followed by the registry's compaction
 (`secure_delete`, `VACUUM`, checkpoint), so spec 112 (T024) must land first, or this spec carries its own compaction call
 until it does. The diagnostic log is a separate kind and is never touched (FR-024).
 

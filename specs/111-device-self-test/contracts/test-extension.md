@@ -33,7 +33,8 @@ each result with the extension's id and name. That is information, not trust (sp
 3. Validates each row against the table above; keeps valid rows, counts the rest in `droppedRows` with the reason; stops at
    500 rows or 256 KiB per run and extension.
 4. After harvesting, deletes every extension-table row for that `runId`, including invalid or over-limit rows. The core
-   `selftest_results_no_sync` table is the retained copy and is cleared through the `self-test` kind of spec 112.
+   `selftest_results_no_sync` table is the retained copy and is cleared through the `self-test` kind of spec 112. Startup
+   cleanup also removes buffer rows for an interrupted run.
 5. A measurement is judged only on a reference device (R15).
 6. A frame that does not start is a failed check with the reason the host saw (policy, web view), and the app's own suites
    still run (US3 scenario 2). A tool call that outlives its deadline is a failed check that says where it stopped.
