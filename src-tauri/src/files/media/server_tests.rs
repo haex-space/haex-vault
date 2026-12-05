@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::files::streaming::LocalFileSource;
+use crate::files::streaming_open::OpenFileSource;
 
 /// One raw request and the whole answer as text (bodies are small here) plus its raw bytes.
 async fn request(port: u16, raw: &str) -> (String, Vec<u8>) {
@@ -302,4 +303,37 @@ async fn a_large_file_goes_out_in_bounded_chunks() {
     copy_body(&mut reader, &mut writer).await.unwrap();
     assert_eq!(writer.total, SIZE);
     assert!(writer.largest <= CHUNK, "{}", writer.largest);
+}
+
+#[tokio::test]
+async fn a_stream_of_an_open_file_answers_head_ranges_and_416_with_its_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("film.mp4");
+    std::fs::write(&path, b"0123456789").unwrap();
+    let server = MediaServer::start(CancellationToken::new()).await.unwrap();
+    let source = OpenFileSource::new(std::fs::File::open(&path).unwrap(), "video/mp4").unwrap();
+    let url = server.register_scoped("frame-1", "ext-1", path, Arc::new(source));
+    let address = url
+        .strip_prefix(&format!("{}/", server.origin()))
+        .unwrap()
+        .to_owned();
+
+    let (head, body) = request(
+        server.port(),
+        &format!("HEAD /{address} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"),
+    )
+    .await;
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.contains("Content-Length: 10"), "{head}");
+    assert!(head.contains("Content-Type: video/mp4"), "{head}");
+    assert!(body.is_empty());
+
+    let (head, body) = request(server.port(), &get(&address, Some("bytes=2-5"))).await;
+    assert!(head.starts_with("HTTP/1.1 206"), "{head}");
+    assert!(head.contains("Content-Range: bytes 2-5/10"), "{head}");
+    assert_eq!(body, b"2345");
+
+    let (head, _) = request(server.port(), &get(&address, Some("bytes=20-30"))).await;
+    assert!(head.starts_with("HTTP/1.1 416"), "{head}");
+    assert!(head.contains("Content-Range: bytes */10"), "{head}");
 }
