@@ -278,7 +278,13 @@ run supplies the comparable SC-002 measurement.
   thread is blocked is not decided by this: the scenario now also sends a small range request every 300 ms from outside the web
   view, and its slowest answer says it.
 
-Open: why the web view stalls for 9.5 s at the jump (host or web view).
+Run of 2026-12-05 (18:00 UTC), same scenario with a request from outside the web view every 300 ms during the jump: the host
+answered all 34 of them in at most 2 ms, while the web view again waited 9.5 s (`seeking` at 9 504 ms) and the frame's own
+request again took 9 504 ms. So the host is not slow at the jump; the stall is in the web view (WebKitGTK on the CI runner,
+under a virtual display). The next run adds a control, the same jump on the small film itself without the 1 GB file, to see
+whether the stall depends on the file or is the web view's on this runner.
+
+Open: whether the 9.5 s stall depends on the file (the 1 GB free box) or occurs for any video on this runner.
 
 ## Assumptions
 

@@ -285,16 +285,17 @@ scenario(
     const size = writeLargeVideo(files.path('large.mp4'))
     const video = await open(files.path('large.mp4'))
     assert.equal(video.size, size)
-    let settled = false
-    const playback = inFrame<{
-      start: number
-      jump: number
-      marks: string
-      probe: number
-    }>(
-      instance,
-      probe,
-      `const [url] = arguments
+    const playAndJump = async (streamUrl: string) => {
+      let settled = false
+      const playback = inFrame<{
+        start: number
+        jump: number
+        marks: string
+        probe: number
+      }>(
+        instance,
+        probe,
+        `const [url] = arguments
        const wait = (label, element, events, accept) => new Promise((resolve, reject) => {
          const timer = setTimeout(() => reject(new Error('no ' + label + ' (' + events.join('/') + '); paused ' + element.paused + ', ended ' + element.ended + ', time ' + element.currentTime + ', ready ' + element.readyState + ', error ' + (element.error && element.error.code))), 15000)
          const done = () => { clearTimeout(timer); events.forEach((e) => element.removeEventListener(e, check)); resolve(performance.now()) }
@@ -382,29 +383,36 @@ scenario(
          video.remove()
          return { start, jump, marks: marks.join('; '), probe }
        })()`,
-      [video.url],
-    ).finally(() => {
-      settled = true
-    })
-    // The host seen from outside the web view while the frame plays and jumps: a small range request every
-    // 300 ms from this process. If these answer in milliseconds while the frame's own request waits, the
-    // time is spent in the web view, not in the host.
-    const outside: number[] = []
-    const began = Date.now()
-    while (!settled) {
-      const sent = Date.now()
-      const response = await fetch(video.url, {
-        headers: { Range: 'bytes=0-65535' },
+        [streamUrl],
+      ).finally(() => {
+        settled = true
       })
-      await response.arrayBuffer()
-      outside.push(Date.now() - sent)
-      await sleep(300)
+      // The host seen from outside the web view while the frame plays and jumps: a small range request every
+      // 300 ms from this process. If these answer in milliseconds while the frame's own request waits, the
+      // time is spent in the web view, not in the host.
+      const outside: number[] = []
+      while (!settled) {
+        const sent = Date.now()
+        const response = await fetch(streamUrl, {
+          headers: { Range: 'bytes=0-65535' },
+        })
+        await response.arrayBuffer()
+        outside.push(Date.now() - sent)
+        await sleep(300)
+      }
+      const timing = await playback
+      return { timing, outside }
     }
-    const timing = await playback
-    const slowest = Math.max(0, ...outside)
+    // The same jump on the small film itself, as a control: if it stalls just as long, the stall does not come
+    // from the size of the file or from the host.
+    copyFileSync(FILM, files.path('small.mp4'))
+    const small = await open(files.path('small.mp4'))
+    const control = await playAndJump(small.url)
     ctx.step(
-      `the host seen from outside the web view during ${((Date.now() - began) / 1000).toFixed(1)} s of playing and jumping: ${outside.length} range requests, slowest ${slowest} ms`,
+      `control, the small film: starts in ${control.timing.start.toFixed(0)} ms, jump in ${control.timing.jump.toFixed(0)} ms; events: ${control.timing.marks}; slowest of ${control.outside.length} requests from outside ${Math.max(0, ...control.outside)} ms`,
     )
+    const { timing, outside } = await playAndJump(video.url)
+    const slowest = Math.max(0, ...outside)
     ctx.step(
       `1 GB video: starts in ${timing.start.toFixed(0)} ms (limit ${START_MS}), jump to the middle in ${timing.jump.toFixed(0)} ms (limit ${JUMP_MS}); the host answered a 64 KiB range during the jump in ${timing.probe.toFixed(0)} ms; events after the jump started: ${timing.marks}; from outside the web view the slowest of ${outside.length} requests took ${slowest} ms`,
     )
