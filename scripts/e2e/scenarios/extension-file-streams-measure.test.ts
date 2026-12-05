@@ -349,32 +349,20 @@ scenario(
            if (bytes !== 65536) throw new Error('range probe returned ' + bytes + ' bytes')
            return performance.now() - probeStart
          })()
+         // Playing again after the jump: seeked, not seeking, enough data, not paused, and the position moving. A
+         // seek that is quick never fires the playing event (it only follows a wait), so that event alone cannot say it.
          const jump = await new Promise((resolve, reject) => {
-           const timer = setTimeout(() => {
-             video.removeEventListener('seeked', onSeeked)
-             video.removeEventListener('playing', onPlaying)
-             reject(new Error('no playing event after seek'))
-           }, 15000)
-           const onPlaying = () => {
-             clearTimeout(timer)
-             video.removeEventListener('seeked', onSeeked)
-             video.removeEventListener('playing', onPlaying)
-             resolve(performance.now() - t1)
+           let baseline = null
+           const check = () => {
+             if (baseline === null || video.seeking || video.paused || video.readyState < 3) return
+             if (video.currentTime > baseline + 0.02) done(performance.now() - t1)
            }
-           const onSeeked = () => {
-             if (video.seeking || Math.abs(video.currentTime - target) >= 1) return
-             video.removeEventListener('seeked', onSeeked)
-             if (
-               !video.paused &&
-               video.readyState >= 3 &&
-               Math.abs(video.currentTime - target) < 1
-             ) {
-               clearTimeout(timer)
-               resolve(performance.now() - t1)
-               return
-             }
-             video.addEventListener('playing', onPlaying, { once: true })
-           }
+           const timer = setTimeout(() => fail(new Error('no playback after the jump; paused ' + video.paused + ', seeking ' + video.seeking + ', ready ' + video.readyState + ', time ' + video.currentTime + ', target ' + target + '; ' + marks.join('; '))), 15000)
+           const poll = setInterval(check, 50)
+           const stop = () => { clearTimeout(timer); clearInterval(poll); video.removeEventListener('seeked', onSeeked) }
+           const done = (value) => { stop(); resolve(value) }
+           const fail = (error) => { stop(); reject(error) }
+           const onSeeked = () => { if (!video.seeking && Math.abs(video.currentTime - target) < 1) baseline = video.currentTime }
            video.addEventListener('seeked', onSeeked)
            video.currentTime = target
            video.play()
@@ -407,10 +395,14 @@ scenario(
     // from the size of the file or from the host.
     copyFileSync(FILM, files.path('small.mp4'))
     const small = await open(files.path('small.mp4'))
-    const control = await playAndJump(small.url)
-    ctx.step(
-      `control, the small film: starts in ${control.timing.start.toFixed(0)} ms, jump in ${control.timing.jump.toFixed(0)} ms; events: ${control.timing.marks}; slowest of ${control.outside.length} requests from outside ${Math.max(0, ...control.outside)} ms`,
-    )
+    try {
+      const control = await playAndJump(small.url)
+      ctx.step(
+        `control, the small film: starts in ${control.timing.start.toFixed(0)} ms, jump in ${control.timing.jump.toFixed(0)} ms; events: ${control.timing.marks}; slowest of ${control.outside.length} requests from outside ${Math.max(0, ...control.outside)} ms`,
+      )
+    } catch (error) {
+      ctx.step(`control, the small film, failed: ${String(error)}`)
+    }
     const { timing, outside } = await playAndJump(video.url)
     const slowest = Math.max(0, ...outside)
     ctx.step(

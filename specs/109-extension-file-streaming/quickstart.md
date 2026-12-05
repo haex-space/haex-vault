@@ -44,7 +44,7 @@ If one system refuses, record it in `research.md` R5 and stop there before the h
   values are also reported to help locate growth. The fixture extension reads parts of at most 8 MiB, hashes each and drops
   it; one that keeps the parts measures itself, not the host.
 - A video _starts_ when the `playing` event fires, counted from the moment `src` is set. A jump is counted from the
-  assignment to `currentTime` to the next `playing` event after `seeked`.
+  assignment to `currentTime` to the moment the video is playing again: after `seeked`, not seeking, enough data, not paused and the position moving (a quick seek never fires `playing`).
 
 1. Create a 2 GiB file with known content in a folder, for example from a seeded generator, and note its checksum.
 2. Open an extension that reads the file as a stream in parts and prints the checksum of what it read.
