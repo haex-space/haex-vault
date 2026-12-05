@@ -115,10 +115,12 @@ pub(crate) fn run_call(
     // Inside the gate until the call is over: an update waits for it; a call that waits through
     // an update is cancelled because its frame may still refer to the previous bundle.
     let runtime = ctx.host.backends();
+    let queue_bounds = runtime.queue_bounds();
     let entered = ctx.host.backend_gate.enter(
         extension,
         deadline,
-        runtime.queue_bounds().waiting_per_extension,
+        queue_bounds.waiting_per_extension,
+        queue_bounds.waiting_device,
     )?;
     let _slot = runtime
         .scheduler()

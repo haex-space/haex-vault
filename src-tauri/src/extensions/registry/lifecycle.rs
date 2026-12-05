@@ -24,7 +24,7 @@ use super::effective::effective_bundle;
 use super::purge::{self, Removal};
 use super::start::{self as starting, start_selected, Effective, Registration};
 use super::status::{self, DeviceStatus};
-use crate::error::Result;
+use crate::error::{HaexError, Result};
 use crate::extensions::commands::{ExtensionsChanged, EXTENSIONS_CHANGED};
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::ids::{device_status_id, ExtensionName, PublicKey, TablePrefix};
@@ -209,7 +209,7 @@ fn follow(
         None
     };
     let bundle_changed = extension.enabled && selected != host.effective_bundle_id(extension.id);
-    let start_here = || {
+    let start_expected = || {
         start_selected(
             db,
             extension.id,
@@ -218,14 +218,35 @@ fn follow(
             selected,
             host.stream_origin().as_deref(),
         )
-        .ok()
     };
+    let start_latest = || {
+        starting::start(
+            db,
+            extension.id,
+            device,
+            now_ms,
+            host.stream_origin().as_deref(),
+        )
+    };
+    let is_selection_change = |error: &HaexError| matches!(error, HaexError::ExtensionInstall { reason } if reason == "effective_bundle_changed");
     let started = if bundle_changed {
         // A synced bundle update drains old backend calls and holds new calls until reconciliation
         // finishes; backend_change also evicts the compiled component before reopening the gate.
-        host.backend_change(extension.id, start_here)
+        host.backend_change(extension.id, || match start_expected() {
+            Ok(started) => Some(started),
+            Err(error) if is_selection_change(&error) => start_latest().ok(),
+            Err(_) => None,
+        })
     } else if extension.enabled {
-        start_here()
+        match start_expected() {
+            Ok(started) => Some(started),
+            Err(error) if is_selection_change(&error) => {
+                // The sync write landed after the first selection read. Drain calls that still
+                // hold the previous frame bundle before starting the newly selected one.
+                host.backend_change(extension.id, || start_latest().ok())
+            }
+            Err(_) => None,
+        }
     } else {
         keep_tables(db, extension, now_ms);
         stopped_here(db, host, extension.id);
