@@ -1,5 +1,6 @@
 pub mod adapters;
 pub mod agent_browser;
+pub mod agent_host;
 pub mod agent_memory;
 pub mod agent_profiles;
 #[cfg(feature = "voice")]
