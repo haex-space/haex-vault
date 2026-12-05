@@ -908,6 +908,19 @@ jobs:
         if: matrix.features == 'default'
         run: node scripts/fetch-sherpa-onnx.ts --target aarch64-linux-android
 
+      # A cold Cargo cache runs sherpa-onnx-sys's build script, which reads the shared Android
+      # libraries from the extracted archive. A warm cache can hide this missing preparation step.
+      - name: Prepare sherpa-onnx Android libraries
+        if: matrix.features == 'default'
+        run: |
+          archive=src-tauri/target/sherpa-onnx-archives/sherpa-onnx-v2.0.1-android.tar.bz2
+          prebuilt=src-tauri/target/sherpa-onnx-prebuilt
+          rm -rf "$prebuilt"
+          mkdir -p "$prebuilt"
+          tar -xjf "$archive" -C "$prebuilt"
+          test -f "$prebuilt/jniLibs/arm64-v8a/libsherpa-onnx-c-api.so"
+          test -f "$prebuilt/jniLibs/arm64-v8a/libonnxruntime.so"
+
       - name: Run clippy for Android
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --target aarch64-linux-android ${{ matrix.flags }} -- -D warnings
 
