@@ -307,7 +307,28 @@ scenario(
            })
          }
          const probeStart = performance.now()
-         const probeResponse = fetch(url, { headers: { Range: 'bytes=0-65535' } }).then((r) => r.arrayBuffer()).then(() => performance.now() - probeStart)
+         const probeResponse = (async () => {
+           const response = await fetch(url, { headers: { Range: 'bytes=0-65535' } })
+           const contentRange = response.headers.get('content-range')
+           if (response.status !== 206 || !contentRange?.startsWith('bytes 0-65535/')) {
+             await response.body?.cancel()
+             throw new Error('range probe expected bytes 0-65535, got ' + response.status + ' (' + contentRange + ')')
+           }
+           const reader = response.body?.getReader()
+           if (!reader) throw new Error('range probe returned no body')
+           let bytes = 0
+           for (;;) {
+             const chunk = await reader.read()
+             if (chunk.done) break
+             bytes += chunk.value.byteLength
+             if (bytes > 65536) {
+               await reader.cancel()
+               throw new Error('range probe returned more than 64 KiB')
+             }
+           }
+           if (bytes !== 65536) throw new Error('range probe returned ' + bytes + ' bytes')
+           return performance.now() - probeStart
+         })()
          const jump = await new Promise((resolve, reject) => {
            const timer = setTimeout(() => {
              video.removeEventListener('seeked', onSeeked)
