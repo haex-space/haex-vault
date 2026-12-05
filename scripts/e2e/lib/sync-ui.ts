@@ -136,7 +136,7 @@ export function serverRows(
   )
 }
 
-/** The link view of a main device shows a code (a link that was done before offers to start again). */
+/** The link view of a main device shows a code (a link that was done before offers to start again; a code already shown stays). */
 export async function showLinkCode(page: FlowInstance): Promise<string> {
   const open = async () => {
     const outcome = await runAction(page, 'settings.devices.link')
@@ -150,7 +150,10 @@ export async function showLinkCode(page: FlowInstance): Promise<string> {
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   if (await exists(page, 'link-again')) await page.click('link-again')
-  await page.click('link-show-code')
+  // A code that is already shown (and not used yet) stays the one to join with.
+  if (!(await exists(page, 'link-code-text'))) {
+    await page.click('link-show-code')
+  }
   await page.waitForDisplayed('link-code-text')
   return page.exec<string>(
     `return document.querySelector('[data-testid="link-code-text"]').textContent.trim()`,
