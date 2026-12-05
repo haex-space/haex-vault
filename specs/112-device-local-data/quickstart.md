@@ -7,7 +7,7 @@ How to see the feature work once it is built.
    the keys of this device) shows its reason and has no button.
 3. Pick "Diagnostic log", choose delete. The confirmation says the log is gone and a new one starts. Confirm. The size
    falls to a few bytes, and the report says how much space was freed.
-4. Pick "Downloaded models" (shared). The confirmation says the other vaults of this device lose them too.
+4. Pick "Downloaded models" (shared). The confirmation says other vaults lose them too, and imported GGUF files must be re-imported.
 5. Choose "Delete everything that may be deleted". One confirmation lists each loss; shared kinds are a separate switch.
 6. The app keeps working: lock and unlock, open a chat, the log writes again.
 

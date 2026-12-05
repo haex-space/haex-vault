@@ -20,7 +20,9 @@ is interpolated from the extension's display name, or its id when the extension 
 ## Deletion report
 
 `{ kindId, freedBytes, compacted: bool, left: [{ what, why }], needsBytes?: number }`. `left` is empty on success.
-`compacted` is false when the `VACUUM` was skipped for want of space; then `needsBytes` says how much.
+`compacted` is true only when `VACUUM` and the WAL checkpoint finish. If `VACUUM` is skipped for want of space,
+`needsBytes` says how much; if checkpoint retries remain busy, `left` explains that old pages may remain in `-wal` and
+that the person should close other readers and retry compaction.
 
 ## First classification
 

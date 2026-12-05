@@ -39,7 +39,7 @@ LocalDataReport {
   scope: "vault" | "shared",
   freedBytes: number,
   compacted: boolean,
-  needsBytes?: number,           // when compacted is false
+  needsBytes?: number,           // only when VACUUM was skipped for lack of space
   left: { what: string, why: string }[],   // empty on success
 }
 ```
