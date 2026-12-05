@@ -169,7 +169,7 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
 - [ ] T029 [US2] Write the failing test for `busy` in `src-tauri/src/local_data/clear_tests.rs`: a kind whose owner says
       busy returns `Busy{kind}` and changes nothing; the command does not wait.
 - [ ] T030 [US2] Implement the owners' hook in `src-tauri/src/local_data/mod.rs`: `trait Owner { fn busy(&self) -> Option<String>; fn
-  before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; kinds without an owner use the
+before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; kinds without an owner use the
       default (not busy, nothing before or after).
 - [ ] T031 [P] [US2] Diagnostic log owner: `src-tauri/src/diagnostic_log/` gets `clear()` that flushes the sink, truncates the
       current file through the sink's own writer and removes the archives (`haex.log.1` …); test in
