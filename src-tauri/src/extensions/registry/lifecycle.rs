@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use super::effective::effective_bundle;
 use super::purge::{self, Removal};
-use super::start::{self as starting, start, Effective, Registration};
+use super::start::{self as starting, start_selected, Effective, Registration};
 use super::status::{self, DeviceStatus};
 use crate::error::Result;
 use crate::extensions::commands::{ExtensionsChanged, EXTENSIONS_CHANGED};
@@ -199,20 +199,20 @@ fn follow(
         return Ok(None);
     }
     let before = shown(db, extension.id, device)?;
-    let bundle_changed = if extension.enabled {
+    let selected = if extension.enabled {
         let id = extension.id;
-        let selected =
-            db.read_blocking(move |q| Ok(effective_bundle(q, id)?.map(|bundle| bundle.bundle_id)))?;
-        selected != host.effective_bundle_id(extension.id)
+        db.read_blocking(move |q| Ok(effective_bundle(q, id)?.map(|bundle| bundle.bundle_id)))?
     } else {
-        false
+        None
     };
+    let bundle_changed = extension.enabled && selected != host.effective_bundle_id(extension.id);
     let start_here = || {
-        start(
+        start_selected(
             db,
             extension.id,
             device,
             now_ms,
+            selected,
             host.stream_origin().as_deref(),
         )
         .ok()

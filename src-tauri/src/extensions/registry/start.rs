@@ -203,13 +203,59 @@ pub fn start(
     now_ms: i64,
     stream_origin: Option<&str>,
 ) -> Result<Started> {
+    start_inner(db, extension_id, device, now_ms, stream_origin, None)
+}
+
+/// Starts only the bundle `expected_bundle` that `follow` compared with the host's recorded bundle.
+/// If a synced registry write changes the selection between those reads, leave it for the next
+/// reconciliation instead of applying an un-gated bundle.
+pub(super) fn start_selected(
+    db: &VaultDb,
+    extension_id: Uuid,
+    device: Uuid,
+    now_ms: i64,
+    expected_bundle: Option<Uuid>,
+    stream_origin: Option<&str>,
+) -> Result<Started> {
+    start_inner(
+        db,
+        extension_id,
+        device,
+        now_ms,
+        stream_origin,
+        Some(expected_bundle),
+    )
+}
+
+fn start_inner(
+    db: &VaultDb,
+    extension_id: Uuid,
+    device: Uuid,
+    now_ms: i64,
+    stream_origin: Option<&str>,
+    expected_bundle: Option<Option<Uuid>>,
+) -> Result<Started> {
     match db.read_blocking(move |q| Ok(registration(q, extension_id)))?? {
         Registration::Missing => return Err(HaexError::ExtensionNotFound),
         Registration::Disabled => return Err(HaexError::ExtensionDisabled),
         Registration::Enabled => {}
     }
 
-    let (status, bundle_id, error, started) = match effective(db, extension_id)? {
+    let effective = effective(db, extension_id)?;
+    if let Some(expected_bundle) = expected_bundle {
+        let selected_bundle = match &effective {
+            Effective::Transferring(bundle_id) => *bundle_id,
+            Effective::SignatureFailed(bundle_id, _) => Some(*bundle_id),
+            Effective::Ready(prepared) => Some(prepared.bundle_id),
+        };
+        if selected_bundle != expected_bundle {
+            return Err(HaexError::ExtensionInstall {
+                reason: "effective_bundle_changed".into(),
+            });
+        }
+    }
+
+    let (status, bundle_id, error, started) = match effective {
         Effective::Transferring(bundle_id) => (DeviceStatus::Transferring, bundle_id, None, None),
         Effective::SignatureFailed(bundle_id, kind) => (
             DeviceStatus::SignatureFailed,
