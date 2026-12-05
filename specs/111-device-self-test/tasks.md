@@ -9,8 +9,7 @@
 repository (task T063 is the hand-over). Paths are relative to the repository root.
 
 **Depends on spec 112** ([../112-device-local-data/tasks.md](../112-device-local-data/tasks.md)): the registry of kinds
-(112 T008-T009) before T012, and the compaction of a deletion (112 T024) before T031. Until 112 lands, T012 and T031
-are the only tasks that wait; the rest of A and B does not.
+(112 T008-T009) before T012, and the compaction of a deletion (112 T024) before T031. T012 belongs to PR B so PR A does not wait for spec 112; until 112 lands, T012 and T031 are the only tasks that wait.
 
 **Tests**: required (the constitution asks for tests with a behavior change). Written first and seen to fail. Rust tests
 live in `*_tests.rs` files next to the module, never inline; frontend and script checks are `node --test` files.
@@ -29,16 +28,16 @@ person sends a report (P2).
 
 ## Pull requests
 
-| PR  | Tasks     | Delivers                                                                                                   |
-| --- | --------- | ---------------------------------------------------------------------------------------------------------- |
-| A   | T001-T018 | The tables, the engine, the gate, the declaration of own vaults (US6) and the first suite on a page        |
-| B   | T019-T034 | The app's own suites, the window checks, the report, the log, the proof that nothing syncs, deletion (US1) |
-| C   | T035-T038 | Measurements and the reference device (US5)                                                                |
-| D   | T039-T046 | The published test vault, its fingerprint, its refusals, the CI job and the ADR (US2)                      |
-| E   | T047-T054 | The test extension: the contract, the host call, the bundle, the suite (US3)                               |
-| F   | T055-T064 | Sharing a report: scrubbing, the public ticket, the private channel (US7)                                  |
-| G   | T065-T067 | The merge script (US4)                                                                                     |
-| H   | T068-T073 | Fault injection, the two-device proof, device runs, close-out                                              |
+| PR  | Tasks           | Delivers                                                                                                   |
+| --- | --------------- | ---------------------------------------------------------------------------------------------------------- |
+| A   | T001-T018       | The tables, the engine, the gate, the declaration of own vaults (US6) and the first suite on a page        |
+| B   | T012, T019-T034 | The app's own suites, the window checks, the report, the log, the proof that nothing syncs, deletion (US1) |
+| C   | T035-T038       | Measurements and the reference device (US5)                                                                |
+| D   | T039-T046       | The published test vault, its fingerprint, its refusals, the CI job and the ADR (US2)                      |
+| E   | T047-T054       | The test extension: the contract, the host call, the bundle, the suite (US3)                               |
+| F   | T055-T064       | Sharing a report: scrubbing, the public ticket, the private channel (US7)                                  |
+| G   | T065-T067       | The merge script (US4)                                                                                     |
+| H   | T068-T073       | Fault injection, the two-device proof, device runs, close-out                                              |
 
 A first: everything needs the tables, the engine and the gate. B needs A. C, F and G need B (they read the report and the
 results). D needs A (the gate) and can run beside B. E needs B and D (the published vault ships the extension). H is last.
@@ -77,7 +76,7 @@ The ADR (T039) goes into D, but its text may be reviewed first because the const
       reason; on and the vault neither published nor declared → `Refused`; declared → `Declared`; a refused start reads and
       writes nothing (hash of the vault file and its `-wal` before and after, SC-003).
 - [ ] T010 Implement `src-tauri/src/selftest/eligibility.rs`: `Eligibility::{Published, Declared, Refused(reason)}`, the one
-      function every start calls first (research R1). `Published` is not yet produced here; T040 adds it.
+      function every start calls first (research R1). `Published` is not yet produced here; T040 adds it. It also provides `require_developer_mode()`, which every command of `commands.rs` calls first (FR-006); test that each command is refused with developer mode off.
 - [ ] T011 Add the logging of a run in `src-tauri/src/selftest/runner.rs`: every step through `log` with target `selftest`
       and `selftest[run=<id>]`, the level raised to verbose through the row of `haex_diagnostic_log_no_sync` for the run and
       restored at the end, the previous level kept in `selftest_state_no_sync` (research R9); test in
@@ -103,13 +102,13 @@ vault file and open the copy: still declared.
       mode; undeclaring the published vault is refused (FR-009, once T040 exists).
 - [ ] T016 [US6] Implement `src-tauri/src/selftest/declaration.rs` and the commands `selftest_status`, `selftest_declare`,
       `selftest_undeclare` in `src-tauri/src/selftest/commands.rs`, registered in `src-tauri/src/lib.rs`
-      ([contracts/commands.md](contracts/commands.md)); the commands are guardrails, no catalog action exists for them.
+      ([contracts/commands.md](contracts/commands.md)); the commands are guardrails, no catalog action exists for them. The commands call `require_developer_mode()` (T010).
 - [ ] T017 [US6] The developer category: `developer` in `SettingsCategoryId` of `src/lib/settings/registry.ts` shown only
       while developer mode is on (read through `src/composables/useExtensionHost.ts`), its overview row, and the page
       `src/components/settings/developer/SelfTestView.vue` with the declaration card (what the self-test does, the
       confirmation of FR-007, the banner of a test vault, undeclare); extend the settings registry test
       (`scripts/check-settings-registry.ts` or the test that covers `registry.ts`) so the category appears and disappears
-      with the mode.
+      with the mode. Find the existing test of `src/lib/settings/registry.ts` first (`git grep -l "settings/registry" scripts src`) and extend that one.
 - [ ] T018 [P] [US6] `scripts/check-selftest-texts.ts`: every outcome, refusal reason and heading key exists in both locale
       files; add it to the check chain the other `scripts/check-*.ts` use.
 
@@ -137,11 +136,8 @@ before and after.
 - [ ] T022 [US1] Implement `src-tauri/src/selftest/suites/files.rs` over `files::streaming_open` and
       `extensions::fs::streams::open_verified` (the functions of spec 109), writing only under
       `LocalFolder::SelfTestScratch` (112), and `suites/media.rs` for the media server's range requests and tokens, and
-      `suites/memory.rs` for the app's resident memory around a big read as a measurement (judged in C).
-- [ ] T023 [US1] Window checks: `src-tauri/src/selftest/window_checks.rs` emits `selftest://window-checks` with the ids to
-      run, `src/lib/selftestWindow.ts` runs the existing steps of `src/lib/platformProbe*.ts` (loopback fetch, media, the
-      frame fetch of spec 109) and answers with `selftest_window_steps`; a check that gets no answer fails with where it
-      stopped (edge case "a stall in the web view"). Test in `window_checks_tests.rs` with a fake window.
+      `suites/memory.rs` for the app's resident memory around a big read as a measurement (judged in C). The memory suite skips with the reason and the free space when the device cannot hold the 2 GiB file, as the files suite does.
+- [ ] T023 [US1] Window checks: `src-tauri/src/selftest/window_checks.rs` emits `selftest://window-checks` with the ids to run, `src/lib/selftestWindow.ts` runs the steps of `src/lib/platformProbe*.ts` that work in a release build and answers with `selftest_window_steps`. Which steps run where is fixed by research R6: the loopback fetch and the media steps run in the window against the media server (the shipped policy of `tauri.conf.json` already allows `127.0.0.1`); the probe's own server, its `/__frame` page and its policy patch exist only with the feature `platform-probe`, so the frame step is not a window check of the suite and is replaced by the test extension (US3). A check that gets no answer fails with where it stopped (edge case "a stall in the web view"). Test in `window_checks_tests.rs` with a fake window, and a test that a build without the feature `platform-probe` still lists and runs these window checks.
 - [ ] T024 [P] [US1] Write the failing test `src-tauri/src/selftest/report_tests.rs`: the report has the fields of
       [contracts/report-schema.md](contracts/report-schema.md), the environment fields are present on every run (SC-007),
       the summary counts match the results, the text rendering lists failed checks with `tried` and `detail` first, and a
@@ -171,12 +167,10 @@ before and after.
 - [ ] T031 [US1] Deleting results (FR-024, needs 112 T024): `selftest_delete_run` removes a run's rows and files and calls the
       compaction of the registry; deleting all is `local_data_clear("self-test")`. Test in
       `src-tauri/src/selftest/delete_tests.rs`: the run is gone from the page and the file, matching rows in an extension's buffer are gone too, the other runs and the diagnostic
-      log are unchanged (US1 scenario 5, SC-014).
+      log are unchanged (US1 scenario 5, SC-014). The test reuses the marker search of spec 112 T023: a marker written into a result of the run is found in the vault file and its `-wal` before the deletion and in none after it (SC-014).
 - [ ] T032 [P] [US1] The list of saved runs with the space each takes and the two delete buttons with their confirmations in
       `src/components/settings/developer/RunsView.vue`; texts in both locale files.
-- [ ] T033 [P] [US1] Make the platform probe CI job also run the suite's `platform` and `vectors` checks through the same
-      functions, to see the move did not change a result: compare the probe's JSON of the four systems to the earlier run
-      (`.github/workflows/ci.yml` needs no change; the probe binary does it).
+- [ ] T033 [P] [US1] The probe's own tests must stay green after the move of T020: run `src-tauri/src/platform_probe_tests.rs` and `scripts/check-platform-probe.ts` unchanged, and compare the JSON line of the Linux probe job with an earlier run of the same job (same step names, same outcomes). The move changes no result.
 - [ ] T034 [US1] Run the whole of A and B on the Linux machine and the Pixel (`adb`): record the first run's report in
       `specs/111-device-self-test/quickstart.md` ("First runs") as a named check.
 
@@ -194,9 +188,9 @@ the first, failed on the second.
       non-reference device is `Measurement` with `judged: false` and does not fail the run; on a reference device it is
       `Failed` with value and target (SC-008, FR-016).
 - [ ] T036 [US5] Implement the judging in `src-tauri/src/selftest/runner.rs` and `selftest_set_reference` in
-      `src-tauri/src/selftest/commands.rs`, the mark stored in `selftest_state_no_sync`.
+      `src-tauri/src/selftest/commands.rs`, the mark stored in `selftest_state_no_sync`. `selftest_set_reference` calls `require_developer_mode()` (T010).
 - [ ] T037 [P] [US5] Turn the memory growth of `suites/memory.rs` and the stream timings of spec 109 (SC-001, SC-002) into
-      measurements with their targets from that spec (64 MiB, 2 s, 1 s).
+      measurements with their targets from that spec (64 MiB, 2 s, 1 s). The measurements needing a 2 GiB or 1 GB file skip with the reason and the free space when the device cannot hold it (edge case).
 - [ ] T038 [P] [US5] The reference-device switch with its confirmation on the page in
       `src/components/settings/developer/SelfTestView.vue`, and "information, not judged" in the result rows.
 
@@ -215,9 +209,9 @@ refused. Open an ordinary vault and try to start: refused, file unchanged.
 - [ ] T040 [US2] Write the failing test `src-tauri/src/selftest/published_tests.rs`: a vault built by the build script is
       recognised (`Eligibility::Published`); a copy with one entry changed is not (its content fingerprint differs); a copy
       with another identity is not; the fingerprint is the same on two builds of the same seed (determinism); the fingerprint
-      ignores the tables that do not sync and the per-device tables (research R2).
+      ignores the tables that do not sync and the per-device tables (research R2). Also test that the fingerprint stays the same after the vault is opened, a run is done, it is closed and it is opened on another installation (opening may add per-device rows), and that the list of tables the fingerprint ignores is derived from the schema (every `_no_sync` table and the per-device tables of `known_devices` kind), not kept by hand.
 - [ ] T041 [US2] Implement `src-tauri/src/selftest/published.rs`: the identity constant, the canonical dump and its SHA-256,
-      the check at the unlock, and the flag `AppState::published_test_vault`; `eligibility.rs` returns `Published` for it.
+      the check at the unlock, and the flag `AppState::published_test_vault`; `eligibility.rs` returns `Published` for it. At the start and at the end of a run the runner checks the fingerprint again (research R19): a difference is a failed check and makes the next start refuse; test in `published_tests.rs` with an entry changed between the two checks.
 - [ ] T042 [US2] Write the failing test in `src-tauri/src/selftest/published_tests.rs` (refusals): with the flag set, the sync
       endpoint does not start, the link commands, the share commands of files and contacts refuse, and no connection is
       opened (SC-004). First inventory the entry points (`instances/session_services.rs`, `instances/link_vault.rs`,
@@ -265,15 +259,13 @@ outcomes from the real frame; with the frame blocked the report says so and the 
       as a resource of the app; offer to install it from the page through the normal install flow when no extension that
       delivers suites is installed (FR-011).
 - [ ] T052 [P] [US3] The page lists the extension's suites before a run, says so and offers the install when none is installed,
-      and labels each result with the extension (`src/components/settings/developer/RunView.vue`).
+      and labels each result with the extension (`src/components/settings/developer/RunView.vue`). Add an eslint override `vue/no-v-html: error` for `src/components/settings/developer/` in `eslint.config.mjs`, so text delivered by an extension can only be rendered as text.
 - [ ] T053 [US3] e2e scenario `scripts/e2e/scenarios/selftest-extension.test.ts`: install the bundle, run its suite in the
       real frame, check the results reach the report; a second scenario with a frame policy that blocks the frame
       (US3 scenario 2).
-- [ ] T054 [US3] Install the bundle in the published vault build (T044) and verify the published vault with the extension
-      installed still matches its fingerprint (the extension's tables are `_no_sync`, so it must).
-
-**Checkpoint (PR E)**: the extension's checks appear in the report on Linux in the e2e scenario; the same run on Windows and
-macOS is a named check of T071.
+- [ ] T054 [US3] Install the bundle in the published vault build (T044). The install writes synced rows too (`extensions`, `extension_bundles`, `extension_permissions`, `extension_limits`; migration 0023), so they are part of the content fingerprint: a change of the bundle changes the fingerprint and the constant in the app, and the CI check of T045 fails until the constant is updated. Add the update step to `docs/` (build, copy the printed constant), and test that the published vault with the extension installed is recognised.
+      **Checkpoint (PR E)**: the extension's checks appear in the report on Linux in the e2e scenario; the same run on Windows and
+      macOS is a named check of T071.
 
 ## Phase 8: User Story 7 - A person sends a report (P2) - PR F
 
@@ -294,7 +286,7 @@ report cannot be read without the project's key.
       command is called a second time with the person's confirmation, and no network request is made (FR-020, FR-021).
 - [ ] T058 [US7] Implement `selftest_share_public` in `src-tauri/src/selftest/submit.rs`: builds the scrubbed summary, the link
       to `https://github.com/haex-space/haex-vault/issues/new`, saves the scrubbed file, returns `{url, text, file}`, and the
-      page opens `url` with `tauri-plugin-opener` after showing `text` and the file's place.
+      page opens `url` with `tauri-plugin-opener` after showing `text` and the file's place. `selftest_share_public` and `selftest_submit_private` call `require_developer_mode()` (T010).
 - [ ] T059 [US7] Write the failing test `src-tauri/src/selftest/submit_private_tests.rs`: a sealed report decrypts with the
       project's private key (a test key pair) and not without it; a different report gives a different ephemeral key and
       nonce; the body has the fields of [contracts/mailbox.md](contracts/mailbox.md) and none that names the person, vault or
@@ -307,7 +299,7 @@ report cannot be read without the project's key.
       as unavailable with the reason and the page disables it.
 - [ ] T061 [US7] The share page `src/components/settings/developer/SubmitView.vue`: which way fits which report (FR-023, a
       security finding is never a public ticket), what will leave the device shown before it does, the confirmation, the
-      receipt or the reason nothing was sent; tests of the texts in `src/lib/selftest.test.ts`.
+      receipt or the reason nothing was sent; tests of the texts in `src/lib/selftest.test.ts`. When the report is larger than the mailbox accepts, the page says so and offers to send it without the log lines or to save it (edge case).
 - [ ] T062 [P] [US7] A seeded-secrets check for the public path in `scripts/e2e/scenarios/selftest-run.test.ts`: the
       prefilled summary and the saved public file hold none of the seeded personal strings on Linux and the emulator;
       Windows and macOS run it as part of T071.
@@ -346,7 +338,7 @@ a damaged file is named and left out.
 - [ ] T071 Real-device runs: open the published vault on Linux, macOS, Windows and the Pixel with the published passphrase,
       check the entries and the refusals (SC-004), run the suite with the extension, save the reports, merge them (T067), and
       record the result per system in `spec.md` ("Results") as named checks; SC-006 by a person who has not seen the project,
-      timed.
+      timed. Record the total duration of each full run in the report of the reference device and compare it with the 15 minutes of SC-001.
 - [ ] T072 [P] Add the developer-page section to the developer documentation and a row to `plans/README.md`; update
       `specs/109-extension-file-streaming/tasks.md` where its hand checks (T025, T028 and the real frame on Windows and
       macOS) are now covered by the suite.

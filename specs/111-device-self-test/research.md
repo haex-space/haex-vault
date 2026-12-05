@@ -22,7 +22,11 @@ its identity public key, the value `vault_id.rs` writes) equals a constant of th
 the published one. The content fingerprint is the SHA-256 over a canonical dump (table names sorted, rows sorted by primary
 key, values length-prefixed) of every **synced** table except the tables that are per device (`known_devices`, device
 preferences, presence). It is not a hash of the file, because an encrypted file differs at every build (salts, page
-order), and it ignores the tables that do not sync, so a run does not change it (FR-005, FR-018).
+order), and it ignores the tables that do not sync, so a run does not change it (FR-005, FR-018). Installing the test extension writes
+synced rows too (`extensions`, `extension_bundles`, `extension_permissions`, `extension_limits`), so the fingerprint covers
+them and changes with the bundle; CI fails until the constant is updated. The list of ignored tables is derived from the
+schema (every `_no_sync` table and the per-device tables), and a test proves the fingerprint stays equal after an open, a
+run and an open on another installation.
 
 Refusing sync, link and share in it is one flag, `AppState::published_test_vault`, set at the unlock after the check, and
 read in the places that start them: the sync endpoint start in `instances/session_services.rs`, the link commands
@@ -79,9 +83,13 @@ dependency the spec asks for; the probe's `Step` maps to `Passed`/`Failed`.
 
 **Decision**: The probe stays for CI (`HAEX_PROBE`, `platform_probe.rs`) and its steps become functions of
 `selftest::suites::platform`, which the probe calls: `encrypted_vectors` (suite `vectors`), `all_files` (Android),
-`speech_detection` (feature `voice`). The steps that need the app's web view (the loopback fetch, the media playing, the
-frame fetch of spec 109) stay in TypeScript (`src/lib/platformProbe*.ts`); `window_checks.rs` asks the window to run a set
-of them by an event and takes the steps back through a command, as the probe already does with `platform_probe_report`.
+`speech_detection` (feature `voice`). The steps that need the app's web view and work in a release build (the loopback
+fetch and the media playing, against the media server, which the shipped policy of `tauri.conf.json` already allows) stay in
+TypeScript (`src/lib/platformProbe*.ts`); `window_checks.rs` asks the window to run a set of them by an event and takes the
+steps back through a command, as the probe already does with `platform_probe_report`. The probe's own server, its `/__frame`
+page and its policy patch exist only with the feature `platform-probe` (`lib.rs`), so they are not available on a user's
+device: the frame step of spec 109 is **not** a window check of the suite and is replaced by the test extension's real
+frame (R7). The list of steps per build is fixed in `window_checks.rs` and tested.
 New suites: `files` (the operating system's own file calls: open, read at offsets, a link swap, the refusal on a system
 without free paths), `media` (the media server's range requests, tokens), `memory` (the app's resident memory around a big
 read, a measurement). Free-space checks skip with the reason and the free space (edge case).

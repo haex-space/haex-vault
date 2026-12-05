@@ -123,8 +123,9 @@ linking and sharing are refused, and that a banner names it a test vault.
    refused or absent, and the vault never opens a connection for them.
 3. **Given** the published test vault and its published passphrase, **When** anyone opens it on any supported system,
    **Then** it opens and holds exactly the documented entries.
-4. **Given** a run changed a test vault, **When** the next run starts, **Then** it starts from the known state again (for
-   the published one); a declared vault is not reset, because the run changed none of its entries.
+4. **Given** a finished run in a test vault, **When** the next run starts, **Then** the entries are as they were (for the
+   published one its content fingerprint is the same), because a run changes no entry; the results of earlier runs are not
+   entries and stay until the person deletes them (FR-024).
 
 ---
 
@@ -343,7 +344,8 @@ private channel and check that what reaches the mailbox cannot be read without t
 - **FR-017**: A script MUST merge the saved reports of several devices into one table (each check in a row, each device in
   a column), keep published and custom runs apart, name a file it cannot read and still merge the rest.
 - **FR-018**: A run MUST leave no files of its own behind (files made for the checks are removed, also after an
-  interruption at the next start) and MUST restore the published test vault to its known state; it changes no entry of any other vault.
+  interruption at the next start) and MUST leave the entries of every vault as they were (the published test vault keeps its content fingerprint, checked at the
+  start and at the end of a run); the results of runs are not entries and stay until the person deletes them (FR-024).
 - **FR-019**: Only one run MUST run at a time: a second start while one runs is refused with the reason.
 - **FR-020**: The self-test MUST NOT send a report or anything else off the device by itself. A report leaves the device
   only by the person's choice of one of the two ways of FR-021 and FR-022, after they have seen what leaves, or when they
