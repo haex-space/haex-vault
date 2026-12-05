@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (one: the scope of the page, device-wide files)
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,5 @@
 
 ## Notes
 
-- The open question is the scope of the page: only the open vault's device-local data, or also the device-wide files that all
-  vaults share (downloaded models, caches). It changes what a deletion can affect (other vaults) and what the confirmation
-  must say. Resolve it with `/speckit.clarify` or an answer before planning.
+- The scope question was settled on 2026-12-05: the page lists the open vault's data and the device-wide files all vaults share, the latter marked as shared with a warning.
 - The spec names specs 098 and 111 and ADR 0001/0026 as dependencies, as the specs of this repository do.

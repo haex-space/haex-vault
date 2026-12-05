@@ -27,6 +27,8 @@ and has its own rules), and the content of the vault itself.
 - Each kind of device-local data is classified as clearable or protected, and the reason is shown to the person.
 - A check fails when a new device-local table is added without a classification.
 - Deleting is permanent and leaves nothing readable in the vault file.
+- The page also lists the device-wide files that all vaults of the device share (downloaded models, caches), marked as
+  shared, with a warning that deleting one affects the other vaults too.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -52,7 +54,9 @@ shows its reason.
    looks at it, **Then** the page says why it cannot be cleared and offers no way to clear it.
 3. **Given** the diagnostic log and the self-test results, **When** the person opens the page, **Then** both are listed as
    kinds, the first one governed by spec 098 and the second by spec 111.
-4. **Given** data changed since the page opened, **When** the person refreshes it, **Then** the sizes are current.
+4. **Given** device-wide files that all vaults of this device share (downloaded models, caches), **When** the person opens
+   the page, **Then** they are listed too, marked as shared by all vaults, with their size.
+5. **Given** data changed since the page opened, **When** the person refreshes it, **Then** the sizes are current.
 
 ---
 
@@ -77,9 +81,11 @@ kinds are unchanged.
 2. **Given** the person confirmed, **When** the deletion ends, **Then** the kind is empty, its space is free, and the page
    shows the new sizes.
 3. **Given** a deleted kind, **When** the vault file is examined, **Then** none of the deleted data can be read from it.
-4. **Given** a kind that is in use (a download running, a message being sent), **When** the person deletes it, **Then** the
+4. **Given** a shared device-wide kind, **When** the person deletes it, **Then** the confirmation says that the other vaults
+   of this device lose it too, and nothing is deleted until they confirm.
+5. **Given** a kind that is in use (a download running, a message being sent), **When** the person deletes it, **Then** the
    page says so and either waits until it is free or refuses with the reason, and nothing is left half deleted.
-5. **Given** the deletion fails part-way (a file that cannot be removed), **When** it ends, **Then** the page says what is
+6. **Given** the deletion fails part-way (a file that cannot be removed), **When** it ends, **Then** the page says what is
    left and why, and the kind is not shown as deleted.
 
 ---
@@ -165,8 +171,12 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
   the page is opened or refreshed, and the new sizes after a deletion.
 - **FR-010**: One action MUST delete every clearable kind after a single confirmation that lists each loss, leaving the
   protected kinds alone, and MUST say which kind it could not delete and why.
-- **FR-011**: The page MUST be available only while the vault is unlocked and MUST act only on the data of this vault and
-  this device; it MUST NOT touch data that syncs or the content of the vault, and MUST NOT affect other devices.
+- **FR-011**: The page MUST be available only while a vault is unlocked and MUST act only on the device-local data of this
+  vault and on the device-wide files of this device; it MUST NOT touch data that syncs or the content of the vault, and MUST
+  NOT affect other devices.
+- **FR-013**: The page MUST list the device-wide files that all vaults of this device share (downloaded models, caches) too,
+  marked as shared by all vaults. Deleting one MUST be preceded by a confirmation that says the other vaults of this device
+  lose it too.
 - **FR-012**: A deletion MUST say, when it ends, how much space it freed, and when it failed or freed less than expected,
   why.
 
@@ -175,6 +185,8 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
 - **Kind**: A group of device-local data a person can understand (for example the diagnostic log, the results of the
   self-test, the progress of the sync, the downloaded models, the unsent chat messages, the keys of this device). It has a
   name, a description, a size, a class and a reason.
+- **Scope**: Whether a kind belongs to the open vault or is shared by all vaults of this device (downloaded models,
+  caches).
 - **Class**: Clearable (the person may delete it, and the confirmation names what is lost or redone) or protected (it may
   not be deleted, and the reason is shown).
 - **Deletion**: The person's removal of a clearable kind, confirmed, permanent, leaving nothing readable in the file.
@@ -194,6 +206,8 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
   within the rounding of what is shown.
 - **SC-006**: A deletion interrupted at any point leaves the kind either deleted or whole, in every case tested.
 - **SC-007**: Deleting all clearable kinds leaves every protected kind byte for byte unchanged.
+- **SC-008**: A shared device-wide kind is marked as such on the page, and its deletion is never confirmed without the
+  statement that other vaults are affected, in every case tested.
 
 ## Assumptions
 
@@ -209,7 +223,6 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
 - Making a deletion leave nothing readable in the file includes compacting the file, which needs free space on the device;
   the plan decides how.
 - Data that syncs and the content of the vault are out of scope; deleting data of other devices is impossible by design.
-- The page is for the open vault on this device; whether device-wide files that all vaults of the device share (downloaded
-  models, caches) are listed and deletable here is [NEEDS CLARIFICATION: scope of the page. A: only the data of the open
-  vault. B: also the device-wide files that all vaults share, shown as shared with a warning that other vaults lose them.
-  C: device-wide files on a separate page outside any vault.].
+- The page shows the device-local data of the open vault and, marked as shared by all vaults of this device, the
+  device-wide files that every vault uses (downloaded models, caches). A person sees the shared files from whichever vault
+  is open, and deleting one affects the other vaults too, which the confirmation says.

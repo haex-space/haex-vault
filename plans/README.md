@@ -43,7 +43,7 @@ Ablage und Vorrang: Nummerierte `specs/`-Artefakte einschließlich ihrer Verträ
 | 069: Marketplace für Erweiterungen (`specs/069-marketplace/`) | P2 | L | Spezifiziert, geplant und in Aufgaben zerlegt 2026-10-29; PR A–F geliefert (2026-10-30), PR G (Zwei-Geräte-Szenario, Glossar) in Arbeit; offen: Android-Emulator, manuelle Prüfungen M10, M12, M13, M16 | 017 und 034 im Einsatz; öffentlicher Marketplace unter `https://marketplace.haex.space` |
 | 109: Große Dateien für Erweiterungen streamen (`specs/109-extension-file-streaming/`) | P2 | L | Spezifiziert, geklärt, geplant und in Aufgaben zerlegt 2026-12-04; Lieferungen PR A–F, Probe zuerst | 017 und 044 im Einsatz |
 | 111: Selbsttest auf echten Geräten (`specs/111-device-self-test/`) | P2 | L | Spezifiziert und geklärt 2026-12-05 (veröffentlichte Test-Vault, dazu jede Vault als Test-Vault erklärbar, Ergebnisse nur in `_no_sync`); Plan folgt | 098, 017 US12, 109 im Einsatz |
-| 112: Geräteeigene Daten verwalten (`specs/112-device-local-data/`) | P2 | M | Spezifiziert 2026-12-05; eine offene Frage (Umfang der Seite: nur die offene Vault oder auch geräteweite Dateien) | 098, 111 |
+| 112: Geräteeigene Daten verwalten (`specs/112-device-local-data/`) | P2 | M | Spezifiziert und geklärt 2026-12-05 (auch geräteweite Dateien, als geteilt markiert); Plan folgt | 098, 111 |
 
 Legende: Priorität `P1` (höchste) – `P3` (nachrangig); Aufwand `S` (klein), `M` (mittel), `L` (groß).
 
