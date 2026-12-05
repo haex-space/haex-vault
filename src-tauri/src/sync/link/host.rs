@@ -23,6 +23,7 @@ use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::applied;
 use crate::sync::link::code::{LinkCode, Role, Transcript};
 use crate::sync::link::error::LinkError;
+use crate::sync::link::page_delay;
 use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending, State};
 use crate::sync::link::status::LinkProgress;
@@ -246,6 +247,7 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         let Some(page) = outbox.next_page() else {
             break;
         };
+        page_delay::wait().await;
         let size = page.size();
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
         let written = Instant::now();
