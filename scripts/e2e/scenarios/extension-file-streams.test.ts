@@ -81,6 +81,23 @@ scenario('extension-file-streams', { timeoutMs: 480_000 }, async (ctx) => {
     let answer = await request()
     if (answer.error?.code === 1004) {
       await allow(page)
+      await ctx.waitFor(
+        'the stream permission to be recorded',
+        () =>
+          inFrame<boolean>(
+            page,
+            probe,
+            `const [path] = arguments
+             return window.probe.events.some((event) =>
+               event.type === 'extension:permission-resolved' &&
+               event.data?.resourceType === 'filesystem' &&
+               event.data?.action === 'read' &&
+               event.data?.target === path &&
+               event.data?.decision === 'granted')`,
+            [path],
+          ).catch(() => false),
+        { timeoutMs: 10_000 },
+      )
       answer = await request()
     }
     assert.equal(answer.error, undefined, JSON.stringify(answer))
@@ -201,9 +218,33 @@ scenario('extension-file-streams', { timeoutMs: 480_000 }, async (ctx) => {
   ctx.step('a video element plays the stream and seeks in it')
 
   // The address of a frame that reloads is useless to its new page (the new page asks again).
-  await inFrame(page, probe, `setTimeout(() => location.reload(), 0)`)
-  await ready()
-  assert.equal(await status(film.url), 404)
+  const reloadMarker = randomUUID()
+  await inFrame(
+    page,
+    probe,
+    `const [marker] = arguments
+     window.__streamReloadMarker = marker
+     setTimeout(() => location.reload(), 0)`,
+    [reloadMarker],
+  )
+  await ctx.waitFor(
+    'the probe document to reload',
+    () =>
+      inFrame<boolean>(
+        page,
+        probe,
+        `const [marker] = arguments
+         return document.documentElement.dataset.probeReady === '1' &&
+           window.__streamReloadMarker !== marker`,
+        [reloadMarker],
+      ).catch(() => false),
+    { timeoutMs: 20_000 },
+  )
+  await ctx.waitFor(
+    'the reloaded frame stream to be released',
+    async () => (await status(film.url)) === 404,
+    { timeoutMs: 10_000 },
+  )
   ctx.step('a reloaded frame ends its streams')
 
   // SC-006: what an emulator extension does with a disk image, 100 MB in parts of 8 MiB.

@@ -163,6 +163,23 @@ scenario(
       if (answer.error?.code === 1004) {
         await instance.waitForDisplayed('extension-permission-request', 10_000)
         await instance.click('extension-permission-allow')
+        await ctx.waitFor(
+          'the stream permission to be recorded',
+          () =>
+            inFrame<boolean>(
+              instance,
+              probe,
+              `const [path] = arguments
+               return window.probe.events.some((event) =>
+                 event.type === 'extension:permission-resolved' &&
+                 event.data?.resourceType === 'filesystem' &&
+                 event.data?.action === 'read' &&
+                 event.data?.target === path &&
+                 event.data?.decision === 'granted')`,
+              [path],
+            ).catch(() => false),
+          { timeoutMs: 10_000 },
+        )
         answer = await request()
       }
       assert.equal(answer.error, undefined, JSON.stringify(answer))
@@ -228,12 +245,11 @@ scenario(
         for (const [role, bytes] of now)
           peak.set(role, Math.max(peak.get(role) ?? 0, bytes))
         if (state.done) {
-          assert.equal(state.error, null)
-          if (checksum !== undefined)
-            assert.equal(
-              state.digest,
-              checksum,
-              'the checksum of what was read',
+          if (state.error !== null)
+            failures.push(`the ${part / MIB} MiB stream read failed: ${state.error}`)
+          else if (checksum !== undefined && state.digest !== checksum)
+            failures.push(
+              `the checksum of the ${part / MIB} MiB read did not match`,
             )
           break
         }
@@ -337,11 +353,22 @@ scenario(
            }, 15000)
            const onPlaying = () => {
              clearTimeout(timer)
+             video.removeEventListener('seeked', onSeeked)
+             video.removeEventListener('playing', onPlaying)
              resolve(performance.now() - t1)
            }
            const onSeeked = () => {
              if (video.seeking || Math.abs(video.currentTime - target) >= 1) return
              video.removeEventListener('seeked', onSeeked)
+             if (
+               !video.paused &&
+               video.readyState >= 3 &&
+               Math.abs(video.currentTime - target) < 1
+             ) {
+               clearTimeout(timer)
+               resolve(performance.now() - t1)
+               return
+             }
              video.addEventListener('playing', onPlaying, { once: true })
            }
            video.addEventListener('seeked', onSeeked)
