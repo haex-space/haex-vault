@@ -40,6 +40,29 @@ pub struct Manifest {
     /// Kinds of link the extension opens (spec 063), as the manifest writes them. A kind haex-vault
     /// does not know stays here; [`Manifest::opens`] only answers for the known ones.
     pub openers: Vec<String>,
+    /// The WebAssembly backend the extension ships (spec 110); `None` when it has none.
+    pub backend: Option<BackendDecl>,
+}
+
+/// The `backend` block of the manifest (spec 110, `contracts/manifest-backend.md`). `haex-bundle`
+/// checked its shape; whether the component is valid and fits the world is checked when it is
+/// installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendDecl {
+    /// Path of the component inside the bundle.
+    pub component: String,
+    /// The interface version, `haex:<name>@<major>.<minor>.<patch>`.
+    pub world: String,
+    pub resources: BackendResources,
+}
+
+/// What the extension would like (spec 110, phase 2 shows and confirms it); in phase 1 it is
+/// only read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BackendResources {
+    pub wall_clock_ms: Option<u64>,
+    pub memory_mib: Option<u64>,
+    pub fuel: Option<u64>,
 }
 
 /// A kind of link haex-vault can hand to an extension (spec 063 `contracts/manifest-openers.md`).
@@ -138,6 +161,32 @@ fn openers(manifest: &BTreeMap<String, JsonValue>) -> Vec<String> {
         .map(|entry| entry.as_str().map(str::to_owned))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default()
+}
+
+/// The `backend` block: an object with a string `component` and `world` counts, anything else is
+/// read as none (the format refused a bad block when the bundle was verified).
+fn backend(manifest: &BTreeMap<String, JsonValue>) -> Option<BackendDecl> {
+    let serde_json::Value::Object(block) = manifest.get("backend").map(serde_json::Value::from)?
+    else {
+        return None;
+    };
+    let component = block.get("component")?.as_str()?.to_owned();
+    let world = block.get("world")?.as_str()?.to_owned();
+    let resource = |key: &str| {
+        block
+            .get("resources")
+            .and_then(|resources| resources.get(key))
+            .and_then(serde_json::Value::as_u64)
+    };
+    Some(BackendDecl {
+        component,
+        world,
+        resources: BackendResources {
+            wall_clock_ms: resource("wallClockMs"),
+            memory_mib: resource("memoryMiB"),
+            fuel: resource("fuel"),
+        },
+    })
 }
 
 fn text(manifest: &BTreeMap<String, JsonValue>, key: &str) -> Option<String> {
@@ -263,6 +312,7 @@ impl Manifest {
             permissions,
             tools,
             openers: openers(manifest),
+            backend: backend(manifest),
         })
     }
 

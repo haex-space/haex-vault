@@ -153,6 +153,8 @@ fn stopped_here(db: &VaultDb, host: &ExtensionHost, extension_id: Uuid) {
             return;
         }
     };
+    // A change that came through sync ends the backend calls here as well (spec 110).
+    host.backend_change(extension_id, || ());
     host.fs.watches.end_all(extension_id);
     host.mail_watches.end_all(extension_id);
     host.shells.end_all(extension_id);

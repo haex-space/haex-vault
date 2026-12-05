@@ -98,3 +98,20 @@ fn a_theme_outside_the_sdk_names_counts_as_system() {
     host.set_context("sepia", "de", &BTreeMap::new());
     assert_eq!(host.context().theme, "system");
 }
+
+#[test]
+fn a_fresh_host_has_no_backend_runtime_and_the_first_use_creates_exactly_one() {
+    let host = ExtensionHost::default();
+    assert!(
+        !host.backends_started(),
+        "no engine and no ticker before the first backend call"
+    );
+
+    let first = host.backends() as *const _;
+    assert!(host.backends_started());
+    assert_eq!(
+        first,
+        host.backends() as *const _,
+        "the same runtime every time"
+    );
+}

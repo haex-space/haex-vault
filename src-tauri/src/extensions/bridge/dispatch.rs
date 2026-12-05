@@ -21,6 +21,7 @@ pub trait Emit: Send + Sync {
 
 /// Everything a bridge method may use: the session it was called from, never anything the
 /// extension says about itself.
+#[derive(Clone)]
 pub struct CallContext {
     pub db: VaultDb,
     pub host: Arc<ExtensionHost>,
@@ -31,6 +32,7 @@ pub struct CallContext {
 }
 
 pub use super::allowlist::METHODS;
+use super::backend_methods::BACKEND_METHODS;
 
 pub type Handler = fn(&CallContext, &Value) -> Result<Value, BridgeError>;
 
@@ -82,6 +84,21 @@ pub fn call(ctx: &CallContext, method: &str, params: &Value) -> Result<Value, Br
         return Err(BridgeError::not_available());
     }
     Err(BridgeError::not_supported())
+}
+
+/// [`call`] for a backend's `host.call` (spec 110): only the methods of
+/// [`BACKEND_METHODS`] exist, any other name answers "not supported" as an unknown method does for a
+/// frame. The context is the frame session's of the invocation, so the permission checks, the
+/// prompt and the SQL checks are the ones of the frame's own call.
+pub fn call_as_backend(
+    ctx: &CallContext,
+    method: &str,
+    params: &Value,
+) -> Result<Value, BridgeError> {
+    if !BACKEND_METHODS.contains(&method) {
+        return Err(BridgeError::not_supported());
+    }
+    call(ctx, method, params)
 }
 
 /// The answer in the form the SDK reads: `{id, result}` or `{id, error}`.

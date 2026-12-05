@@ -5,6 +5,7 @@
 //! identifiers, the error codes of the bridge and the pure permission model.
 
 pub mod agent_tools;
+pub mod backend;
 pub mod bridge;
 pub mod bundle;
 pub mod commands;
