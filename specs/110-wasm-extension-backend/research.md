@@ -224,8 +224,12 @@ permissionRetry.ts`, at most 8 prompts per call).
 1. The guest's `host.call` goes through `dispatch::call`, which raises the prompt and returns the `1004` error to the
    guest as the JSON error string.
 2. The host remembers the **first** `1004` or `1002` that a `host.call` returned during the invocation.
-3. If the invocation ends with an error (whatever the guest returned), the frame receives that remembered error, not the
-   guest's. If it ends with a result, the frame receives the result.
+3. If the invocation ends with an error (whatever the guest returned, and whichever bound it ran into after the
+   refusal), the frame receives that remembered error, not the guest's. If it ends with a result, the frame receives the
+   result. The one error that goes ahead of the remembered one is `cancelled`: the extension changed, and the frame's
+   repeat would meet the new state anyway. A bound that ended the call after a refusal does not: a guest that retries a
+   refused call until its fuel is gone would otherwise show the caller `out_of_cpu` and hide the permission it lacks. The
+   caller repeats after the answer, and a bound that is real shows itself in that run.
 4. The SDK sees `1004`, waits for the answer and repeats `backend.call`. The repeat is a **new invocation** from a clean
    state. If the user allowed, the request passes now; if the user denied, the next `host.call` returns `1002`, and the
    invocation ends with that, which the frame receives as `permission_denied`.
