@@ -57,7 +57,10 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       `src-tauri/src/extensions/fs/mod.rs`, `src-tauri/src/diagnostic_log/commands.rs`, `src-tauri/src/models/paths.rs`. One
       commit per caller, each with the existing tests green; `git grep app_cache_dir src-tauri/src` then lists only
       `folders.rs` and the places that are not storage of ours (the platform probe, `files/picked.rs` and `files/local/places.rs`,
-      which only list roots).
+      which only list roots). Start with an inventory of every caller of `app_local_data_dir()` and `app_data_dir()`
+      (`device/commands.rs`, `storage/wm_session_commands.rs`, `chat/peer/service.rs`, `contacts/commands/phone.rs`, `instances/paths.rs`):
+      write down in `research.md` what each stores, give it a `LocalFolder` variant and a kind, and move it too; what is not
+      understood lands under **other files** (protected).
 - [ ] T006 [P] Write the failing test `src-tauri/src/local_data/scan_tests.rs` for the folder walk: sizes of a fixture folder,
       a folder that does not exist (size 0, no error), a file that vanishes during the walk (skipped), a symlink (not
       followed).
@@ -73,8 +76,9 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
 **Independent Test**: The classification test passes on a migrated vault and fails, naming the table, when a migration
 adds an unclassified one; every refusal test leaves the data unchanged.
 
-- [ ] T008 [US3] Write the failing test `src-tauri/src/local_data/registry_tests.rs`: open a fully migrated vault (the
-      helper of `src-tauri/tests/bootstrap.rs`), read `sqlite_master`, take every table that ends in `_no_sync`, and assert
+- [ ] T008 [US3] Write the failing test `src-tauri/src/local_data/registry_tests.rs`: open a fully migrated vault (run the
+      migrations of `src-tauri/src/identity/` as `pre_rename_vault` does; the helpers of `src-tauri/tests/` are not reachable
+      from a unit test), read `sqlite_master`, take every table that ends in `_no_sync`, and assert
       each is in `registry::TABLES` or is an extension-owned table (R2, R6); assert every registry table exists in that
       vault (no stale line); assert each kind has a class, a scope and, for protected, a reason key present in `en.json` and
       `de.json`. The failure message names the table and says "add it to `local_data/registry.rs`".
@@ -122,7 +126,8 @@ its reason, the sizes add up to the total, a refresh shows current sizes.
       purpose, size, class badge, the reason of a protected kind, a delete button only when `canClear`), following the
       patterns of `DiagnosticLogSetting.vue` (`useErrorString`, toast on failure, ignore a stale reload).
 - [ ] T020 [P] [US1] Type the invoke through the generated bindings in `src/types/bindings/` and add the Tauri command name to
-      the places the repository lists commands (`src-tauri/capabilities` if it enumerates them; check `lib.rs` wrap).
+      the places the repository lists commands: `src-tauri/capabilities` only if it names commands one by one (check first; if it does
+      not, this task is only the typed invoke).
 - [ ] T021 [P] [US1] Make the page findable in the settings search (`keywordsKey`: "storage", "delete", "log", "cache",
       "space") (SC-002); extend the search test.
 - [ ] T022 [P] [US1] Add `scripts/check-local-data-texts.ts` (run by the existing check script chain, as
@@ -141,7 +146,10 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
 
 - [ ] T023 [US2] Write the failing test `src-tauri/src/local_data/clear_tests.rs` (tables): the rows of a kind are deleted in
       one transaction; a forced failure on the second table leaves the first table's rows in place; other kinds are
-      unchanged; the vault file is smaller after `VACUUM`; `PRAGMA secure_delete` reads 1 on the connection (R4).
+      unchanged; the vault file is smaller after `VACUUM`; `PRAGMA secure_delete` reads 1 on the connection (R4); the total of
+      `local_data_list` falls by the size of the kind (SC-005); and a marker string written into a table of the kind is
+      found by no byte search of the vault file and its `-wal` after the deletion, read through the key (a plaintext export
+      of the file, or an unencrypted fixture of the same code path) while the same search finds it before (FR-004, SC-003).
 - [ ] T024 [US2] Implement the table path in `src-tauri/src/local_data/clear.rs`: `BEGIN IMMEDIATE`, `DELETE FROM` each table of
       the kind, `COMMIT`, then `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` on the raw connection
       (`Database::with_connection`, as `storage/maintenance.rs`), and the report with `freedBytes`.
@@ -153,13 +161,15 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
 - [ ] T027 [US2] Write the failing test for folders and interruption in `src-tauri/src/local_data/clear_tests.rs`: a folder
       kind is renamed to `<name>.deleting`, then removed; a failure of the table step renames it back; a leftover
       `.deleting` folder is finished or restored by `local_data::recover(app, db)` according to whether the kind still has
-      rows (SC-006); a file that cannot be removed leaves `left` filled and the kind not reported as deleted (US2 scenario 6).
+      rows (SC-006); a file that cannot be removed leaves `left` filled and the kind not reported as deleted (US2 scenario 6); on Windows a
+      folder with an open file cannot be renamed, so the test holds a file open and expects `left` with that reason and the
+      kind whole.
 - [ ] T028 [US2] Implement the folder path and `recover` in `src-tauri/src/local_data/clear.rs`; call `recover` once in the
       session start next to `storage::maintenance` (find the call in `instances/open.rs`), never failing the open (log only).
 - [ ] T029 [US2] Write the failing test for `busy` in `src-tauri/src/local_data/clear_tests.rs`: a kind whose owner says
       busy returns `Busy{kind}` and changes nothing; the command does not wait.
 - [ ] T030 [US2] Implement the owners' hook in `src-tauri/src/local_data/mod.rs`: `trait Owner { fn busy(&self) -> Option<String>; fn
-    before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; kinds without an owner use the
+  before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; kinds without an owner use the
       default (not busy, nothing before or after).
 - [ ] T031 [P] [US2] Diagnostic log owner: `src-tauri/src/diagnostic_log/` gets `clear()` that flushes the sink, truncates the
       current file through the sink's own writer and removes the archives (`haex.log.1` …); test in
@@ -177,7 +187,7 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
       them as not installed and does not error).
 - [ ] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
-      `scope`.
+      `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).
 - [ ] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
       to `src/lib/actions/settingsActions.ts` and their handlers to `src/stores/settingsActionHandlers.ts`; `check:agent-actions`
       stays green (T012).
@@ -223,7 +233,8 @@ unchanged, a busy kind is reported as left.
 - [ ] T046 [P] Add a short section "Device-local data" to the developer documentation that says how to add a table or folder
       (the test names the line to edit) and links ADR 0001; add a row to `plans/README.md`.
 - [ ] T047 Run `quickstart.md` on a desktop vault and on the Pixel; record sizes and the freed space in `spec.md` ("Results")
-      and tick SC-002 by a person finding the page unaided (a named check, not a claim).
+      and tick SC-002 by a person finding the page unaided (a named check, not a claim); measure the list on a vault of about 1 GB (under 1 s) and a
+      deletion of about 100 MB (under 10 s) and record both (plan, Performance Goals).
 
 ## Dependencies and order
 

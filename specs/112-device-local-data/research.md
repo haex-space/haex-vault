@@ -24,7 +24,8 @@ whose table does not exist (a rename left a stale line).
 
 **Rationale**: It is the same shape as the checks the repository already runs (`check:storage`, the contract test of the
 bridge methods): a list in code, a test that compares it with the truth. It runs in `cargo test`, so CI needs no new job.
-A migrated vault is the truth because tables created by a migration are exactly what a user's file holds.
+The test builds that vault with the migration runner of `identity/` (the helpers of `src-tauri/tests/` are private to
+those integration tests). A migrated vault is the truth because tables created by a migration are exactly what a user's file holds.
 
 **Folders** get the same guarantee by construction: every folder the app keeps is a variant of `LocalFolder`
 (`folders.rs`), the only place that resolves it, and `LocalFolder` is matched exhaustively when it is given a kind, so a new

@@ -28,7 +28,7 @@ it), `tauri`, `ts-rs` (bindings in `src/types/bindings`). SQLite's `dbstat` is a
 (shared: thumbnails, pasted attachments, notification icons, scratch). Nothing new is stored.
 
 **Testing**: `cargo test` with tests in separate `*_tests.rs` files next to their module; a classification test over a
-migrated vault (the helper of `tests/bootstrap.rs`); `node --test` for the page's pure logic (as `scripts/check-*.ts`); one e2e scenario in
+migrated vault (the migration runner of `identity/`); `node --test` for the page's pure logic (as `scripts/check-*.ts`); one e2e scenario in
 `scripts/e2e/scenarios/` (delete a kind, check sizes and that the app works).
 
 **Target Platform**: Linux, macOS, Windows, Android. The folders resolve through Tauri's path API on all four.
