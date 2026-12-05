@@ -27,14 +27,14 @@ bridge methods): a list in code, a test that compares it with the truth. It runs
 The test builds that vault with the migration runner of `identity/` (the helpers of `src-tauri/tests/` are private to
 those integration tests). A migrated vault is the truth because tables created by a migration are exactly what a user's file holds.
 
-**Folders** get the same guarantee by construction: every folder the app keeps is a variant of `LocalFolder`
-(`folders.rs`), the only place that resolves it, and `LocalFolder` is matched exhaustively when it is given a kind, so a new
-variant does not compile without one. The existing callers of `app_cache_dir()` (thumbnails, pasted attachments,
-notification icons, shared-files scratch, the log snapshot of the Android share, the extension file scratch) move to it.
-What lies in the folders but in no variant is listed as the kind **other files** (protected, so nothing unknown is
-deleted), which also makes the sizes add up (SC-005) and shows a person what the app did not classify.
-
-**Alternatives**: A scan of the source for `app_cache_dir`: fragile, passes when a path is built another way. Rejected.
+**Folders** get the same guarantee from `LocalFolder` (`folders.rs`), the only place that resolves app data and cache
+directories. An exhaustive match ensures each variant has a kind. A CI script also rejects new calls to Tauri's
+`app_cache_dir()`, `app_local_data_dir()` and `app_data_dir()` path resolvers outside `folders.rs` and a short allowlist of
+callers that only enumerate roots; this catches a new folder producer before it can bypass the registry. Existing callers
+of `app_cache_dir()` (thumbnails, pasted attachments, notification icons, shared-files scratch, the log snapshot of the
+Android share, the extension file scratch) move to it. What lies in the folders but in no variant is listed as the kind
+**other files** (protected, so nothing unknown is deleted), which also makes sizes add up (SC-005) and shows a person what
+the app did not classify.
 
 ## R3. The default is protected
 
@@ -54,8 +54,13 @@ encryption. The registry makes the first cheap to fix.
 
 **Decision**: For the tables of a kind: `BEGIN IMMEDIATE`, `DELETE FROM` each table, `COMMIT`, on the raw connection
 (`Database::with_connection`, as `storage/maintenance.rs` does), because a PRAGMA and a `VACUUM` cannot run inside the
-CRDT transaction. Then `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)`. `secure_delete` is already on for every open
-vault (`storage/maintenance.rs` step 1), so deleted content is overwritten in the page, not only unlinked.
+CRDT transaction. An exclusive per-kind write barrier is acquired before the folder rename and held through row deletion,
+folder removal, `VACUUM`, checkpoint and recovery. Every owner must use that barrier for writes to the kind's tables and
+files; startup recovery runs before those writers are enabled. Then run `VACUUM` and read the `busy` column from
+`PRAGMA wal_checkpoint(TRUNCATE)`. Retry the checkpoint up to three times with a short backoff; if it remains busy, report
+the deletion as incomplete, say old pages may remain in `-wal`, and ask the person to close other readers and retry
+compaction. `compacted` is true only after both VACUUM and checkpoint complete. `secure_delete` is already on for every
+open vault (`storage/maintenance.rs` step 1), so deleted content is overwritten in the page, not only unlinked.
 
 **Rationale**: `secure_delete` alone zeroes content but leaves the file as large as before and keeps b-tree remnants;
 `VACUUM` rewrites the file and returns the space, and the WAL checkpoint removes the old pages from the `-wal` file. This
@@ -67,11 +72,13 @@ free space of the vault's volume (the helper `free_space` of `files/transfer/syn
 rows are still deleted (and zeroed by `secure_delete`), the `VACUUM` is skipped, and the report says that the file did
 not shrink and how much room it needs (edge case of the spec). The file is never left damaged: `VACUUM` is atomic.
 
-**Interruption (SC-006)**: The transaction is atomic, so tables are deleted or whole. A kind that is both (a table and a
-folder) runs in this order: rename the folder to `<name>.deleting` (atomic on one volume), run the transaction, remove
-`.deleting`; when the transaction fails, rename back. On start, `local_data` removes every `.deleting` folder whose kind
-has no rows left and renames back those whose kind still has rows. A crash between the steps therefore ends in one of the
-two states at the next open.
+**Interruption (SC-006)**: The transaction is atomic, so tables are deleted or whole. A kind that is both a table and a
+folder runs in this order while holding the per-kind write barrier: rename the folder to `<name>.deleting` (atomic on one
+volume), run the transaction, remove `.deleting`, compact and checkpoint; when the transaction fails, rename back. On
+start, recovery runs before any owner can write: it removes `.deleting` when the kind has no rows left and renames it back
+when rows remain. No writes to that kind are allowed between commit and recovery, so rows cannot reappear and resurrect
+the folder. If recovery ever sees rows after a committed deletion, it keeps the folder hidden as `.deleting`, blocks the
+kind's writers and reports incomplete recovery instead of restoring old files as live.
 
 **Alternatives**: Dropping and re-creating tables: the schema belongs to the migrations, and an extension's tables belong to
 its manifest. Rejected. Truncating via `DELETE` without `VACUUM`: fails "no deleted data in unused pages" and frees no
@@ -80,28 +87,29 @@ space. Rejected.
 ## R5. In use (FR-005, US2 scenario 5)
 
 **Decision**: Each clearable kind has an optional `busy()` answered by its owner; `local_data_clear` refuses with the
-reason when it is true and never waits (a person can try again). The first answers: models (a download or an import is
-running, from `model_jobs`/the download registry), thumbnails and caches (no answer, deleting a cache file under a reader
-is harmless: the reader falls back to making it again), the diagnostic log (the sink is told to truncate its own file, so
-no `busy`), development extensions (unloaded first, then the rows).
+reason when it is true and never waits (a person can try again). The first answers: models (a download or import is
+running, or a model is active in a chat session; active models are refused until the session releases them), thumbnails
+and regenerable caches (deleting a cache file under a reader is harmless: the reader falls back to making it again), the
+diagnostic log (the sink is told to truncate its own file, so no `busy`), development extensions (unloaded first, then the
+rows). Pasted attachments and pending Android shares are protected kinds, not regenerable cache data.
 
 **Rationale**: Waiting inside a command hides a hang in the page; refusing with a reason is honest and testable.
 
 ## R6. Extensions own device-local tables too
 
-**Decision**: An extension may own `_no_sync` tables (the prefix `<public key>__<name>__`, `extensions/ids.rs`). Each
-installed extension that has any is one kind, `extension-data:<extension id>`, scope vault, **clearable**. Its rows are
-deleted; its tables and its synced tables stay. The confirmation says that the extension starts as if new for the data it
-keeps only on this device. The size is read as `extensions/registry/list.rs::data_bytes` already does (`dbstat` by prefix),
-restricted to the suffix.
+**Decision**: An extension may own `_no_sync` tables (the prefix `<public key>__<name>__`, `extensions/ids.rs`). Its
+tables are grouped as `extension-data:<extension id>`, scope vault, for installed extensions and for removed extensions
+whose data was kept. The kind is protected unless the last verified signed manifest explicitly declares the extension's
+device-local data clearable; a missing or unreadable declaration means protected. The generic confirmation says the
+extension starts as if new for the data it kept only on this device. When removed data is retained, the kind stays listed
+until `purge_kept_data` runs, using its saved display name or the id. The size is read as
+`extensions/registry/list.rs::data_bytes` already does (`dbstat` by prefix), restricted to the suffix.
 
-**Rationale**: The spec asks for the self-test results to be the first clearable kind, and those live in the test
-extension's own tables (spec 111: extensions can own `_no_sync` tables). The same holds for any extension, which is what
-the operator asked for in spec 111 ("any extension may deliver suites"). Emptying a table does not break the extension: it
-must already cope with the state after a fresh install.
+**Rationale**: The spec asks for the self-test results to be clearable; spec 111 keeps harvested results in the core
+`self-test` kind and clears its extension buffer after harvesting. Other extension tables may hold keys, protocol state or
+data that exists only on this device, so the owner must opt in explicitly before they can be cleared.
 
-**Alternatives**: Protect extension data: it makes the self-test results undeletable, against FR-008. Let an extension
-declare which tables are clearable: a manifest change for a rule that is the same for all. Rejected.
+**Alternatives**: Clearing all extension data by default: rejected because the owner may keep irreplaceable local state.
 
 ## R7. The commands are guardrails and the only route
 

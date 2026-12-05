@@ -14,10 +14,10 @@ How to see the feature work once it is built.
 Checks that run without the page:
 
 ```text
-cargo test --lib local_data               # classification of a migrated vault, deletion, protection, interruption
+cargo test --manifest-path src-tauri/Cargo.toml --lib local_data # classification, deletion, protection, interruption
 node --test src/lib/localData.test.ts    # grouping, totals, confirmation texts
-pnpm test:e2e local-data-clear            # the page against a real vault (CI: workflow_dispatch e2e_scenario)
+pnpm test:e2e --grep local-data-clear     # the page against a real vault (CI: workflow_dispatch e2e_scenario)
 ```
 
-To see the guarantee of FR-007 fail: add a migration that creates `x_no_sync`; `cargo test --lib local_data::registry` names the
-table and the file to edit.
+To see the guarantee of FR-007 fail: add a migration that creates `x_no_sync`;
+`cargo test --manifest-path src-tauri/Cargo.toml --lib local_data::registry` names the table and the file to edit.

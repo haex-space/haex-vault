@@ -39,7 +39,8 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       `src-tauri/src/lib.rs`; the types derive `ts-rs` so `src/types/bindings/LocalDataKind.ts` and its siblings are
       generated (plan, data-model.md).
 - [ ] T002 [P] Add the i18n keys for the page in `src/i18n/locales/en.json` and `src/i18n/locales/de.json`: the page title,
-      the headings, `localData.kind.<id>.name|purpose|loss|reason` for every kind of data-model.md, the fixed sentence for
+      the headings, built-in `localData.kind.<id>.name|purpose|loss|reason` and shared generic extension-data keys for
+      runtime extension kinds (interpolating the extension name), the fixed sentence for
       shared kinds, the texts of the report (R9). A key script check (T022) keeps both files in step.
 
 ## Phase 2: Foundational (blocks every story)
@@ -51,7 +52,9 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       `PastedAttachments`, `NotificationIcons`, `SharedFilesScratch`, `LogSnapshot`, `ExtensionFileScratch`,
       `SelfTestScratch`, `SelfTestReports`, `InstallationId`), `fn path(&self, app, vault) -> PathBuf` resolving through Tauri's path API and the existing
       `instances::vault_paths`, `fn kind(&self) -> KindId`, `fn scope(&self) -> Scope` (R2, R10, spec 111 R18).
-- [ ] T005 Move the callers of `app_cache_dir()` and the model and log folders onto `LocalFolder` without changing a path:
+- [ ] T005 Move the callers of `app_cache_dir()` and the model and log folders onto `LocalFolder` without changing a path;
+      add `scripts/check-local-data-folders.ts` to reject new direct Tauri data-directory resolvers outside
+      `folders.rs` and the documented root-enumeration allowlist, and wire it into the existing check chain:
       `src-tauri/src/shared_files.rs`, `src-tauri/src/chat/pasted_attachments.rs`, `src-tauri/src/files/state.rs` (the
       constant `CACHE_FOLDER` of `files/thumbnails`), `src-tauri/src/notifications/system.rs`,
       `src-tauri/src/extensions/fs/mod.rs`, `src-tauri/src/diagnostic_log/commands.rs`, `src-tauri/src/models/paths.rs`. One
@@ -66,6 +69,7 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       followed).
 - [ ] T007 Implement `src-tauri/src/local_data/scan.rs`: `table_bytes(conn, tables)` from `dbstat` (table and indexes,
       `SUM(pgsize)`, as `extensions/registry/list.rs::data_bytes` does, matched by exact name not `LIKE`),
+      `table_has_data` from row presence and `folder_has_data` from non-empty files (independent of allocated bytes),
       `folder_bytes(path)` by a walk, `free_in_file(conn)` from `PRAGMA freelist_count * page_size`, and the remainder
       kind **other files** (R8).
 
@@ -91,10 +95,9 @@ adds an unclassified one; every refusal test leaves the data unchanged.
 - [ ] T011 [US3] Implement the guard in `src-tauri/src/local_data/clear.rs`: `fn authorize(kind) -> Result<Clearable>`
       that is the first line of every deletion and returns `Protected` for the class protected (R7); no function of the
       module takes a table name or a path.
-- [ ] T012 [US3] Add the route tests of SC-004 to `src-tauri/src/local_data/commands_tests.rs` and
-      `scripts/check-agent-actions.ts`: the catalog action `settings.localData.clear` has scope `guardrails` and is not in
-      `set_agent_actions`; an extension's SQL against a table of a protected kind is refused by the authorizer
-      (`src-tauri/src/extensions/sql/` test support); the page's commands refuse a protected id.
+- [ ] T012 [US3] Add tests to `src-tauri/src/extensions/sql/` proving an extension's SQL against a protected table is
+      refused by the authorizer. The catalog-action and page-command route tests belong with T036, where those routes are
+      implemented.
 
 **Checkpoint (PR A)**: `cargo test --lib local_data` passes; adding `x_no_sync` in a scratch migration makes T008 fail with
 its name.
@@ -141,7 +144,7 @@ its reason, the sizes add up to the total, a refresh shows current sizes.
 **Goal**: A confirmed deletion removes a clearable kind permanently, leaves nothing readable, never leaves it half deleted,
 and reports what it freed.
 
-**Independent Test**: Delete the diagnostic log and the extension data of the test extension: the confirmation names the
+**Independent Test**: Delete the diagnostic log and the core `self-test` kind: the confirmation names the
 loss, the kinds are empty afterwards, the freed space is reported, the app works, the other kinds are unchanged.
 
 - [ ] T023 [US2] Write the failing test `src-tauri/src/local_data/clear_tests.rs` (tables): the rows of a kind are deleted in
@@ -149,10 +152,12 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
       unchanged; the vault file is smaller after `VACUUM`; `PRAGMA secure_delete` reads 1 on the connection (R4); the total of
       `local_data_list` falls by the size of the kind (SC-005); and a marker string written into a table of the kind is
       found by no byte search of the vault file and its `-wal` after the deletion, read through the key (a plaintext export
-      of the file, or an unencrypted fixture of the same code path) while the same search finds it before (FR-004, SC-003).
+      of the file, or an unencrypted fixture of the same code path) while the same search finds it before (FR-004, SC-003);
+      a busy WAL checkpoint after the retry limit reports `compacted: false` and does not claim old pages were removed.
 - [ ] T024 [US2] Implement the table path in `src-tauri/src/local_data/clear.rs`: `BEGIN IMMEDIATE`, `DELETE FROM` each table of
       the kind, `COMMIT`, then `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` on the raw connection
-      (`Database::with_connection`, as `storage/maintenance.rs`), and the report with `freedBytes`.
+      (`Database::with_connection`, as `storage/maintenance.rs`); read and retry the checkpoint busy result, and report
+      compaction as incomplete if it remains busy (old pages may remain in `-wal`). Include the report with `freedBytes`.
 - [ ] T025 [P] [US2] Write the failing test for the free-space rule in `src-tauri/src/local_data/clear_tests.rs`: with too
       little free space (an injected `free_space`, as `files/transfer/local.rs` takes one) the rows are deleted, `compacted`
       is false and `needsBytes` is set; the file opens afterwards.
@@ -163,34 +168,39 @@ loss, the kinds are empty afterwards, the freed space is reported, the app works
       `.deleting` folder is finished or restored by `local_data::recover(app, db)` according to whether the kind still has
       rows (SC-006); a file that cannot be removed leaves `left` filled and the kind not reported as deleted (US2 scenario 6); on Windows a
       folder with an open file cannot be renamed, so the test holds a file open and expects `left` with that reason and the
-      kind whole.
+      kind whole; a concurrent kind writer is blocked from before the rename until recovery finishes, and recovery never
+      restores the folder when it finds rows after a committed deletion.
 - [ ] T028 [US2] Implement the folder path and `recover` in `src-tauri/src/local_data/clear.rs`; call `recover` once in the
-      session start next to `storage::maintenance` (find the call in `instances/open.rs`), never failing the open (log only).
+      session start next to `storage::maintenance` (find the call in `instances/open.rs`), before enabling kind writers;
+      never fail the open (log only), but block writers and report incomplete recovery if rows exist after a committed delete.
 - [ ] T029 [US2] Write the failing test for `busy` in `src-tauri/src/local_data/clear_tests.rs`: a kind whose owner says
       busy returns `Busy{kind}` and changes nothing; the command does not wait.
 - [ ] T030 [US2] Implement the owners' hook in `src-tauri/src/local_data/mod.rs`: `trait Owner { fn busy(&self) -> Option<String>; fn
-before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; kinds without an owner use the
-      default (not busy, nothing before or after).
+before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; acquire a per-kind write barrier before
+      folder rename and hold it through deletion, compaction, checkpoint and recovery; every kind writer uses that barrier.
+      Kinds without an owner use the default (not busy, nothing before or after).
 - [ ] T031 [P] [US2] Diagnostic log owner: `src-tauri/src/diagnostic_log/` gets `clear()` that flushes the sink, truncates the
       current file through the sink's own writer and removes the archives (`haex.log.1` …); test in
       `src-tauri/src/diagnostic_log/clear_tests.rs`: after the call the sink writes the next line to a fresh file and no
       old line is in any file.
-- [ ] T032 [P] [US2] Extension data owner: `kind_of_table` and `scan` already group by prefix (T009, T007); `clear` deletes
-      rows of the `_no_sync` tables of one extension only, keeps its synced tables, and a test in `clear_tests.rs` proves a
-      second extension and the core tables are unchanged (R6).
+- [ ] T032 [P] [US2] Extension data owner: `kind_of_table` and `scan` already group by prefix (T009, T007); include kept
+      data of removed extensions until `purge_kept_data` runs. Protect `_no_sync` tables by default; only clear them when
+      the last verified signed manifest explicitly opts in. `clear` removes rows of one extension only and keeps its synced
+      tables; a test proves a second extension and the core tables are unchanged (R6).
 - [ ] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
       (`src-tauri/src/extensions/dev.rs`), then the three tables are cleared; test in `src-tauri/src/extensions/dev_tests.rs`
       or `local_data/clear_tests.rs` that none is loaded afterwards.
 - [ ] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
-      `download.rs`); the folder `models/` is removed; the model rows that point at removed files are handled the way the
+      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); the folder `models/` is removed; the model rows that point at removed files are handled the way the
       existing "delete a model" path handles a missing file (check `models/commands.rs`; test that the list of models shows
       them as not installed and does not error).
 - [ ] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
       `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).
 - [ ] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
-      to `src/lib/actions/settingsActions.ts` and their handlers to `src/stores/settingsActionHandlers.ts`; `check:agent-actions`
-      stays green (T012).
+      to `src/lib/actions/settingsActions.ts` and their handlers to `src/stores/settingsActionHandlers.ts`; add T012's route
+      tests proving the actions are not in `set_agent_actions` and page commands refuse a protected id; `check:agent-actions`
+      stays green.
 - [ ] T037 [US2] The confirmation and the result in `src/components/settings/LocalDataView.vue`: the confirmation shows the loss
       text (and the fixed sentence for a shared kind, FR-013) and nothing is invoked before the person confirms; the result
       shows the freed space, and when `compacted` is false or `left` is not empty, why (FR-012). A test in

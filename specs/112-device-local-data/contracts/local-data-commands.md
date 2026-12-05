@@ -5,7 +5,9 @@ All commands need an unlocked vault (`FR-011`) and return `HaexError` on failure
 
 ## `local_data_list() -> LocalDataOverview`
 
-Read only. Sizes are current at the call; the page calls it on open and on refresh.
+Read only. Sizes are current at the call; the page calls it on open and on refresh. `bytes` reports allocated bytes.
+`canClear` is computed from whether rows or non-empty files exist, separately from allocated bytes: SQLite may retain a
+table root page after its last row is deleted.
 
 ```text
 LocalDataOverview {
@@ -19,7 +21,7 @@ LocalDataKind {
   scope: "vault" | "shared",
   class: "clearable" | "protected",
   bytes: number,
-  canClear: boolean,             // class is clearable, bytes > 0
+  canClear: boolean,             // class is clearable and rows/files contain data
   busy: boolean,                 // owner says in use
   extensionId?: string,          // extension-data kinds
 }
