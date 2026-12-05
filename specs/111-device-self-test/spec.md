@@ -50,6 +50,10 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
   test extension that the person installs like any extension.
 - The test extension keeps its results in its own tables that do not sync (extensions may own `_no_sync` tables), so
   nothing it produces leaves the device.
+- The developer page is a new settings category, "Entwickler", that appears only while developer mode is on, as the
+  developer options appear on Android. The developer-mode switch stays where it is, in the settings of the extensions
+  (spec 017 US12); only the self-test and its reports are on the new page, and the project-folder tools of the extensions
+  stay where they are.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -259,7 +263,7 @@ and after, and that the report is labelled custom and holds no entries.
   MUST hold in every vault and MUST be checked by comparing what the sync would send before and after a run.
 - **FR-009**: A person MUST be able to end the declaration of a vault they declared, after a confirmation. The published
   test vault cannot be undeclared.
-- **FR-010**: A developer page MUST list the suites and their checks, start a run (the only way a run starts: nothing outside the app starts one), show the results as they arrive, show
+- **FR-010**: A developer page MUST list the suites and their checks, start a run (the only way a run starts: nothing outside the app starts one), as a settings category that appears only while developer mode is on, show the results as they arrive, show
   the environment, and save the report as a file.
 - **FR-011**: The checks that need a real extension frame MUST come from a test extension that the person installs like
   any extension (the published test vault ships with it installed). It runs those checks in its frame and keeps its results
