@@ -9,9 +9,9 @@ vault's own folder, in `<AppLocalData>/models/` or in the app's cache folder. No
 
 **Rationale**: The suffix is the whole rule in the code that decides what syncs (`sync/replica.rs` filters
 `!ends_with("_no_sync")`, `sync/inbound_park.rs`, `extensions/sql/migrate_rules.rs`), and ADR 0001 names it. The grep of
-`CREATE TABLE … _no_sync` in `src-tauri/src/identity/` gives 45 names, but two are history: `device_downloaded_models_no_sync`
-was dropped (ADR 0001) and `holzi_maintenance_no_sync` is `haex_maintenance_no_sync` since migration 0065. So the list
-the registry starts from is read from a migrated vault, not from a grep (the test of R2 does exactly that).
+`CREATE TABLE … _no_sync` in `src-tauri/src/identity/` gives 45 names, but two are historical: one table was dropped
+(ADR 0001) and another was renamed in migration 0065. So the registry list is read from a migrated vault, not from a
+grep (the test of R2 does exactly that).
 
 **Alternatives**: A per-table flag in a new column or table: needs a migration and says nothing about folders. Rejected.
 
