@@ -200,6 +200,7 @@ pub(crate) fn setup_bundle(bytes: &[u8]) -> Setup {
         host,
         session,
         device,
+        backend_deadline: None,
         emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
     };
     Setup {
@@ -328,6 +329,7 @@ pub(crate) fn setup_pair(component: &[u8]) -> Setup {
             host,
             session,
             device,
+            backend_deadline: None,
             emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
         },
         recorded,

@@ -108,18 +108,21 @@ pub(crate) fn run_call(
     let (operation, payload) = parameters(params)?;
     let deadline = Instant::now() + bounds.wall_clock;
     let extension = ctx.session.extension_id;
-    // Inside the gate until the call is over: an update waits for it, and a call that arrives
-    // while an update is applied waits for the update.
-    let entered = ctx.host.backend_gate.enter(extension);
-    let prepared = source::load(ctx, bounds)?;
-    let _slot = ctx
-        .host
-        .backends()
+    // Inside the gate until the call is over: an update waits for it; a call that waits through
+    // an update is cancelled because its frame may still refer to the previous bundle.
+    let runtime = ctx.host.backends();
+    let entered = ctx.host.backend_gate.enter(
+        extension,
+        deadline,
+        runtime.queue_bounds().waiting_per_extension,
+    )?;
+    let _slot = runtime
         .scheduler()
         .acquire(extension, deadline, entered.cancel())?;
+    let prepared = source::load(ctx, bounds)?;
     invoke::run(
         &prepared,
-        Box::new(SessionBridge::new(ctx)),
+        Box::new(SessionBridge::new(ctx, deadline)),
         bounds,
         deadline,
         entered.cancel(),

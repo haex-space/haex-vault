@@ -74,6 +74,7 @@ fn setup() -> Setup {
         host: Arc::clone(&host),
         session: host.frames.open(extension, bundle, "tab"),
         device,
+        backend_deadline: None,
         emitter: Arc::new(Silent),
     };
     Setup {

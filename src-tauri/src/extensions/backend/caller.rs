@@ -19,6 +19,8 @@ pub trait HostBridge: Send {
 /// `out_of_memory`, not "the backend stopped".
 pub struct MemoryLimiter {
     max_memory: usize,
+    allocated_memory: usize,
+    failed_growth_rollback: Option<usize>,
     refused: bool,
 }
 
@@ -34,6 +36,8 @@ impl MemoryLimiter {
     pub fn new(max_memory: usize) -> Self {
         Self {
             max_memory,
+            allocated_memory: 0,
+            failed_growth_rollback: None,
             refused: false,
         }
     }
@@ -46,15 +50,34 @@ impl MemoryLimiter {
 impl ResourceLimiter for MemoryLimiter {
     fn memory_growing(
         &mut self,
-        _current: usize,
+        current: usize,
         desired: usize,
-        _maximum: Option<usize>,
+        maximum: Option<usize>,
     ) -> wasmtime::Result<bool> {
-        if desired > self.max_memory {
-            self.refused = true;
-            return Ok(false);
+        // A request beyond the memory's own declared maximum will fail in Wasmtime anyway. Do
+        // not charge it here: `memory_grow_failed` also runs for that case.
+        if maximum.is_some_and(|maximum| desired > maximum) {
+            self.failed_growth_rollback = None;
+            return Ok(true);
         }
+        let total = self
+            .allocated_memory
+            .saturating_sub(current)
+            .checked_add(desired);
+        if total.is_none_or(|total| total > self.max_memory) {
+            self.refused = true;
+            return Err(wasmtime::Error::new(MemoryLimitRefused));
+        }
+        self.failed_growth_rollback = Some(self.allocated_memory);
+        self.allocated_memory = total.expect("the checked total is present");
         Ok(true)
+    }
+
+    fn memory_grow_failed(&mut self, _error: wasmtime::Error) -> wasmtime::Result<()> {
+        if let Some(previous) = self.failed_growth_rollback.take() {
+            self.allocated_memory = previous;
+        }
+        Ok(())
     }
 
     fn table_growing(
@@ -78,6 +101,17 @@ impl ResourceLimiter for MemoryLimiter {
         MAX_TABLES
     }
 }
+
+#[derive(Debug)]
+struct MemoryLimitRefused;
+
+impl std::fmt::Display for MemoryLimitRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the backend exceeded its memory limit")
+    }
+}
+
+impl std::error::Error for MemoryLimitRefused {}
 
 /// The first host call of an invocation that was refused or that raised the permission prompt.
 /// When the invocation then ends in an error of any kind, the caller gets this one instead of the

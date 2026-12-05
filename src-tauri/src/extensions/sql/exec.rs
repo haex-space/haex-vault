@@ -249,7 +249,12 @@ pub(crate) fn prepare_unchecked(sql: &str, params: Vec<SqlValue>) -> Checked {
     }
 }
 
-fn guard(policy: Arc<SqlPolicy>, checked: &[Checked], limits: &Limits) -> SqlGuard {
+fn guard(
+    policy: Arc<SqlPolicy>,
+    checked: &[Checked],
+    limits: &Limits,
+    invocation_deadline: Option<Instant>,
+) -> SqlGuard {
     let writable: HashSet<String> = checked
         .iter()
         .flat_map(|c| c.writable.iter().cloned())
@@ -258,7 +263,8 @@ fn guard(policy: Arc<SqlPolicy>, checked: &[Checked], limits: &Limits) -> SqlGua
         .iter()
         .flat_map(|c| c.ctes.iter().cloned())
         .collect();
-    let deadline = Instant::now() + Duration::from_millis(limits.timeout_ms);
+    let sql_deadline = Instant::now() + Duration::from_millis(limits.timeout_ms);
+    let deadline = invocation_deadline.map_or(sql_deadline, |deadline| deadline.min(sql_deadline));
     SqlGuard {
         authorizer: authorizer::runtime(policy, writable, ctes),
         progress: Some((1000, Arc::new(move || Instant::now() > deadline))),
@@ -351,7 +357,19 @@ pub fn run_in(
     checked: Vec<Checked>,
     tables: Tables,
 ) -> Result<SqlResult, BridgeError> {
-    let guard = guard(policy, &checked, limits);
+    run_in_until(db, policy, limits, checked, tables, None)
+}
+
+/// [`run_in`] with the absolute deadline of a backend invocation, when called from `host.call`.
+pub fn run_in_until(
+    db: &VaultDb,
+    policy: Arc<SqlPolicy>,
+    limits: &Limits,
+    checked: Vec<Checked>,
+    tables: Tables,
+    invocation_deadline: Option<Instant>,
+) -> Result<SqlResult, BridgeError> {
+    let guard = guard(policy, &checked, limits, invocation_deadline);
     let collector = RowCollector::new(*limits);
     if let [only] = checked.as_slice() {
         if only.is_query {

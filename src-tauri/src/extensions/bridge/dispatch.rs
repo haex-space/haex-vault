@@ -4,6 +4,7 @@
 //! call of a disabled extension "disabled" (8002).
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -28,6 +29,8 @@ pub struct CallContext {
     pub session: Arc<FrameSession>,
     /// This device's `vault_device_uuid`.
     pub device: Uuid,
+    /// Only backend host calls set this, so blocking SQL also respects the enclosing invocation.
+    pub backend_deadline: Option<Instant>,
     pub emitter: Arc<dyn Emit>,
 }
 

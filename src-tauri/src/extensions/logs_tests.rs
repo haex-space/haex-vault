@@ -40,6 +40,7 @@ fn context(vault: &VaultDb, host: &Arc<ExtensionHost>, name: &str, device: Uuid)
         host: Arc::clone(host),
         session: host.frames.open(extension, bundle, "tab"),
         device,
+        backend_deadline: None,
         emitter: Arc::new(Silent),
     }
 }

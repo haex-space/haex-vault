@@ -51,6 +51,7 @@ fn sibling(ctx: &CallContext) -> CallContext {
             .frames
             .open(ctx.session.extension_id, bundle, "tab-2"),
         device: ctx.device,
+        backend_deadline: None,
         emitter: Arc::clone(&ctx.emitter),
     }
 }

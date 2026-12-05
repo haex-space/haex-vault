@@ -10,6 +10,11 @@ fn id() -> Uuid {
     Uuid::new_v4()
 }
 
+fn enter(gate: &Gate, extension: Uuid) -> Entered {
+    gate.enter(extension, Instant::now() + Duration::from_secs(10), 4)
+        .expect("entered")
+}
+
 fn wait_until(condition: impl Fn() -> bool) {
     let start = Instant::now();
     while !condition() {
@@ -41,7 +46,7 @@ fn a_running_call_is_told_to_stop_and_the_change_waits_until_it_left() {
             saw_cancel.clone(),
         );
         std::thread::spawn(move || {
-            let inside = gate.enter(extension);
+            let inside = enter(&gate, extension);
             entered.store(true, Ordering::Release);
             // A call that never ends by itself, as `forever` does, until the gate says so.
             while !inside.cancel().load(Ordering::Acquire) {
@@ -60,7 +65,7 @@ fn a_running_call_is_told_to_stop_and_the_change_waits_until_it_left() {
 }
 
 #[test]
-fn a_call_that_arrives_during_the_change_waits_and_runs_against_the_new_state() {
+fn a_call_that_arrives_during_the_change_is_cancelled() {
     let gate = Arc::new(Gate::default());
     let extension = id();
     let state = Arc::new(AtomicUsize::new(0));
@@ -69,8 +74,8 @@ fn a_call_that_arrives_during_the_change_waits_and_runs_against_the_new_state() 
         let (gate, state, applying) = (gate.clone(), state.clone(), applying.clone());
         std::thread::spawn(move || {
             wait_until(|| applying.load(Ordering::Acquire));
-            let _inside = gate.enter(extension);
-            state.load(Ordering::Acquire)
+            let outcome = gate.enter(extension, Instant::now() + Duration::from_secs(10), 4);
+            (outcome.err(), state.load(Ordering::Acquire))
         })
     };
     gate.cancel_and_drain(extension, || {
@@ -78,21 +83,24 @@ fn a_call_that_arrives_during_the_change_waits_and_runs_against_the_new_state() 
         std::thread::sleep(Duration::from_millis(100));
         state.store(2, Ordering::Release);
     });
-    assert_eq!(late.join().expect("the late call"), 2);
+    assert_eq!(
+        late.join().expect("the late call"),
+        (Some(InvocationError::Cancelled), 2)
+    );
 }
 
 #[test]
 fn the_flag_is_clear_again_and_another_extension_is_not_touched() {
     let gate = Gate::default();
     let (a, b) = (id(), id());
-    let other = gate.enter(b);
+    let other = enter(&gate, b);
     gate.cancel_and_drain(a, || {
         assert!(
             !other.cancel().load(Ordering::Acquire),
             "b was not cancelled"
         );
     });
-    assert!(!gate.enter(a).cancel().load(Ordering::Acquire));
+    assert!(!enter(&gate, a).cancel().load(Ordering::Acquire));
 }
 
 #[test]
@@ -105,5 +113,5 @@ fn a_panic_in_the_change_does_not_close_the_extension_for_good() {
             .join()
     };
     assert!(failed.is_err());
-    let _inside = gate.enter(extension);
+    let _inside = enter(&gate, extension);
 }

@@ -187,6 +187,7 @@ impl Setup {
             host: Arc::clone(&self.host),
             session: self.host.frames.open(extension, bundle, "tab"),
             device: self.device,
+            backend_deadline: None,
             emitter: Arc::clone(&self.recorded) as Arc<dyn Emit>,
         }
     }
