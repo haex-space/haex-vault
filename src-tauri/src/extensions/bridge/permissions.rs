@@ -27,6 +27,10 @@ pub const PERMISSION_REQUEST_CANCELLED: &str = "extension-permission-request-can
 /// Puts the question of a 1004 answer before the user, once per identical open question. It names
 /// `details.target` unless the answer [`Asks`] about something else.
 pub fn ask(ctx: &CallContext, error: &BridgeError) {
+    let _ = ctx.session.while_open(|| ask_open_frame(ctx, error));
+}
+
+fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
     let Some(details) = &error.details else {
         return;
     };

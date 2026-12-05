@@ -4,7 +4,8 @@
 //! vault).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use uuid::Uuid;
@@ -34,6 +35,9 @@ impl FrameSource {
 
 #[derive(Debug)]
 pub struct FrameSession {
+    /// Serializes teardown with permission-prompt registration and emission.
+    lifecycle: Mutex<()>,
+    ended: AtomicBool,
     /// Random id the frontend uses for bridge calls; the extension never sees it.
     pub frame: String,
     pub extension_id: Uuid,
@@ -46,6 +50,33 @@ pub struct FrameSession {
     pub mcp: McpSlot,
     /// What the frame's header remembers (spec 090).
     pub header: HeaderChannel,
+}
+
+impl FrameSession {
+    /// Runs work that may register or emit a frame-scoped request only while this frame is live.
+    pub(crate) fn while_open<R>(&self, action: impl FnOnce() -> R) -> Option<R> {
+        let _lifecycle = self
+            .lifecycle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.ended.load(Ordering::Acquire) {
+            None
+        } else {
+            Some(action())
+        }
+    }
+
+    pub(crate) fn is_open(&self) -> bool {
+        !self.ended.load(Ordering::Acquire)
+    }
+
+    fn end(&self) {
+        let _lifecycle = self
+            .lifecycle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        self.ended.store(true, Ordering::Release);
+    }
 }
 
 #[derive(Default)]
@@ -77,6 +108,8 @@ impl FrameRegistry {
         tab_id: &str,
     ) -> Arc<FrameSession> {
         let session = Arc::new(FrameSession {
+            lifecycle: Mutex::new(()),
+            ended: AtomicBool::new(false),
             frame: token::mint(),
             extension_id,
             source,
@@ -93,11 +126,13 @@ impl FrameRegistry {
 
     /// Ends a session and its tool connection.
     pub fn close(&self, frame: &str) -> Option<Arc<FrameSession>> {
-        let closed = self.sessions().remove(frame);
-        if let Some(session) = &closed {
-            session.mcp.close();
-        }
-        closed
+        let mut sessions = self.sessions();
+        let session = sessions.get(frame)?.clone();
+        session.end();
+        sessions.remove(frame);
+        drop(sessions);
+        session.mcp.close();
+        Some(session)
     }
 
     pub fn get(&self, frame: &str) -> Option<Arc<FrameSession>> {
