@@ -72,6 +72,7 @@ pub fn run(
     // repeats after the answer (research R7). A result stands.
     match (outcome, refusal) {
         (Ok(Ok(text)), _) => result_value(&text, bounds),
+        (Err(InvocationError::Cancelled), _) => Err(InvocationError::Cancelled),
         (Ok(Err(_)) | Err(_), Some(refusal)) => {
             let mut error = BridgeError::new(code_of(refusal.code), refusal.message);
             error.details = refusal.details;

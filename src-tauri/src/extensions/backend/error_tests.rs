@@ -79,7 +79,13 @@ fn a_prompt_passes_through_exactly_as_the_host_call_gave_it() {
     let prompt = BridgeError::new(ExtensionErrorCode::PermissionPromptRequired, "ask")
         .with_details(json!({ "target": "notes", "operation": "read" }));
     let bridge = InvocationError::Permission(prompt.clone()).into_bridge();
-    assert_eq!(bridge, prompt);
+    assert_eq!(bridge.code, prompt.code);
+    assert_eq!(bridge.message, prompt.message);
+    assert_eq!(bridge.details, prompt.details);
+    assert_eq!(
+        bridge.asks,
+        Some(Box::new(crate::extensions::error::Asks::Nothing))
+    );
 }
 
 #[test]

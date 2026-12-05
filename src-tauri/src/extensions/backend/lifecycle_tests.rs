@@ -86,7 +86,8 @@ fn disabling_an_extension_ends_its_running_call_too() {
 
 #[test]
 fn an_update_replaces_the_component_and_the_next_call_runs_the_new_one() {
-    let s = setup(&fixtures::returns_text("\"one\""));
+    let original = fixtures::returns_text("\"one\"");
+    let s = setup(&original);
     assert_eq!(
         run_call(&s.ctx, &go(), &RunBounds::DEFAULT),
         Ok(json!("one"))
@@ -103,10 +104,16 @@ fn an_update_replaces_the_component_and_the_next_call_runs_the_new_one() {
         run_call(&fresh, &go(), &RunBounds::DEFAULT),
         Ok(json!("two"))
     );
+    assert_eq!(s.ctx.host.backends().compiled_count(), 2);
+    s.ctx
+        .host
+        .backends()
+        .prepare_for(s.extension, &original)
+        .expect("the old component can compile again");
     assert_eq!(
         s.ctx.host.backends().compiled_count(),
-        2,
-        "the old component was forgotten"
+        3,
+        "the old component was evicted"
     );
 }
 

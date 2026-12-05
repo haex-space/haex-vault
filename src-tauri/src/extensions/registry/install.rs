@@ -29,6 +29,31 @@ use crate::files::picked::{self, Opener, PickedFile};
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
+/// Refuses a known unconfirmed downgrade before a caller drains backend work. The install path
+/// repeats this check because the effective bundle can change after this preflight.
+pub(crate) fn reject_unconfirmed_downgrade(
+    db: &VaultDb,
+    extension_id: Uuid,
+    version: semver::Version,
+    confirmed: bool,
+) -> Result<()> {
+    if confirmed {
+        return Ok(());
+    }
+    let current = db.read_blocking(move |q| {
+        if !is_installed(q, extension_id)? {
+            return Ok(None);
+        }
+        effective_bundle(q, extension_id)
+    })?;
+    if current.is_some_and(|current| version < current.version) {
+        return Err(HaexError::ExtensionInstall {
+            reason: "downgrade_not_confirmed".into(),
+        });
+    }
+    Ok(())
+}
+
 /// The installed extension a bundle would update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

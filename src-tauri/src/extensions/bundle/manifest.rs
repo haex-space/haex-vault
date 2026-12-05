@@ -250,6 +250,22 @@ impl Manifest {
             haex_bundle::openers::check_openers(openers)
                 .map_err(|_| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
         }
+        if let Some(backend) = manifest.get("backend") {
+            let component = backend
+                .as_object()
+                .and_then(|block| block.get("component"))
+                .and_then(JsonValue::as_str)
+                .ok_or_else(|| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
+            // A dev manifest has no signed-file list; provide the declared path so the format
+            // crate applies the same strict shape, path, world, and resource rules as a bundle.
+            let files = [haex_bundle::SignedFile {
+                path: component.to_owned(),
+                sha256: String::new(),
+                size: 0,
+            }];
+            haex_bundle::backend::check_backend(backend, &files)
+                .map_err(|_| BundleRejection::new(haex_bundle::ErrorKind::ManifestInvalid))?;
+        }
         if let Some(name) = from_package("name") {
             manifest.insert("name".to_owned(), name);
         }
