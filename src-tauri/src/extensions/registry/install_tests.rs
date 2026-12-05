@@ -483,7 +483,6 @@ mod backend {
 
     #[test]
     fn a_block_that_names_a_file_the_bundle_lacks_is_refused_by_the_format() {
-        let v = vault();
         let manifest = haex_bundle::jcs::parse_restricted(
             r#"{"name":"demo","version":"1.0.0","displayName":"Demo","permissions":{},"backend":{"component":"backend/missing.wasm","world":"haex:backend@0.1.0"}}"#,
         )
@@ -492,14 +491,14 @@ mod backend {
             path: "index.html".into(),
             data: b"<!doctype html>".to_vec(),
         }];
-        let bytes = haex_bundle::build_archive(files, manifest, &key(1)).unwrap();
-        let error = v.preview(&bytes).error.expect("refused");
-        assert_eq!(error.kind, "manifest_invalid");
+        // The builder checks the manifest with the verifier's rules, so the `haex` tool refuses the
+        // block at signing; a bundle that was signed some other way is refused by the preview.
+        let error = haex_bundle::build_archive(files, manifest, &key(1)).unwrap_err();
+        assert_eq!(error.kind.as_str(), "manifest_invalid");
     }
 
     #[test]
     fn a_manifest_with_a_bad_backend_shape_is_refused_by_the_format() {
-        let v = vault();
         let manifest = haex_bundle::jcs::parse_restricted(
             r#"{"name":"demo","version":"1.0.0","displayName":"Demo","permissions":{},"backend":{"component":"index.html","world":"haex:backend@0.1.0","surprise":1}}"#,
         )
@@ -508,10 +507,7 @@ mod backend {
             path: "index.html".into(),
             data: b"<!doctype html>".to_vec(),
         }];
-        let bytes = haex_bundle::build_archive(files, manifest, &key(1)).unwrap();
-        assert_eq!(
-            v.preview(&bytes).error.expect("refused").kind,
-            "manifest_invalid"
-        );
+        let error = haex_bundle::build_archive(files, manifest, &key(1)).unwrap_err();
+        assert_eq!(error.kind.as_str(), "manifest_invalid");
     }
 }

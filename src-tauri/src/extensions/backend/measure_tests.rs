@@ -18,7 +18,10 @@ use super::runtime::BackendRuntime;
 
 fn component() -> (String, Vec<u8>) {
     match std::env::var("HAEX_BACKEND_MEASURE_WASM") {
-        Ok(path) => (path.clone(), std::fs::read(&path).expect("the component is readable")),
+        Ok(path) => (
+            path.clone(),
+            std::fs::read(&path).expect("the component is readable"),
+        ),
         Err(_) => ("the echo fixture".to_owned(), fixtures::echo()),
     }
 }
@@ -63,7 +66,9 @@ fn how_long_a_tight_loop_takes_to_burn_its_fuel() {
     // Fuel that is still unsynced when a call ends by the epoch is lost, so the rate is taken the
     // other way round: how long a loop runs on a given amount of fuel until the fuel traps it.
     let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
-    let prepared = runtime.prepare(&fixtures::forever()).expect("a component of the world");
+    let prepared = runtime
+        .prepare(&fixtures::forever())
+        .expect("a component of the world");
     let fuel: u64 = 2_000_000_000;
     let mut store = Store::new(
         &prepared.engine,
