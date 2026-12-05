@@ -89,4 +89,7 @@ fn the_sealed_message_may_reach_the_limit_and_not_pass_it() {
     );
     let too_big = vec![7u8; MAX_SEALED_BYTES - OVERHEAD + 1];
     assert_eq!(alice.seal(&key(2), &too_big, NOW), Err(SealError::TooLarge));
+    let bob = TestSeal::new(key(2));
+    let oversized_sealed = vec![0u8; MAX_SEALED_BYTES + 1];
+    assert_eq!(bob.open(&oversized_sealed), Err(SealError::TooLarge));
 }
