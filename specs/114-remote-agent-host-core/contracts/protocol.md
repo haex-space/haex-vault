@@ -11,7 +11,7 @@ JSON, UTF-8, the plaintext inside the seal. The sender's key comes from the seal
 Envelope {
   v: 1,
   session: string | null,    // session id (UUID), or null for the control stream
-  seq: number,               // per (sender, session); from 1; no reuse
+  seq: number,               // sequence in the stream defined below; from 1; no reuse
   type: string,              // see the tables below
   nonce: string,             // 128 random bits, base64url, no padding
   issuedAt: number,          // ms since the Unix epoch, sender's clock
@@ -20,9 +20,10 @@ Envelope {
 }
 ```
 
-A receiver refuses an envelope when (in this order): it does not parse or `v` is unknown (`malformed`); `issuedAt` is ahead of
-its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is earlier than its clock minus the tolerance
-(`expired`); `expiresAt - issuedAt` is longer than the maximum for the type (`validityTooLong`).
+A receiver logs and drops an envelope it cannot parse or whose `v` is unknown. For a parseable envelope, it refuses the
+message when (in this order): `issuedAt` is ahead of its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is
+earlier than its clock minus the tolerance (`expired`); `expiresAt - issuedAt` is longer than the maximum for the type
+(`validityTooLong`). A supported command with an invalid body is refused as `malformed`.
 
 ## Streams and numbering
 
@@ -33,8 +34,9 @@ its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is earlier 
 | Session events              | the id  | transcript events (below)                                         | the host                                 | none: the controller asks for a missing range |
 | Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | each controller, in its own stream       | allowed                                       |
 
-Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `nonce`. Two controllers on one session have two
-command streams, so their numbers cannot collide; every controller is sent the same events with the same numbers.
+Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `(sender, nonce)`. Two controllers on one
+session have two command streams, so their numbers cannot collide; every controller is sent the same events with the same
+numbers. Results use a host-to-controller control stream scoped to the recipient.
 
 A controller that resends a command it has no `result` for (the same envelope) and is answered `replay` knows the original was
 accepted, because the host remembers only the nonces of accepted commands; it finds the effect with `list` or `history`.
@@ -71,7 +73,8 @@ result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", rea
 ```
 
 `data` carries the new session id for `start`, the session list for `list`, the events for `history`, the bytes (base64) for
-`output`. A message of an unknown `type` gets no result; it is logged and ignored.
+`output`. A `history` result is a fresh control-stream envelope; its event bodies retain their original session sequence
+numbers, and no expired event envelope is replayed. A message of an unknown `type` gets no result; it is logged and ignored.
 
 ### Reasons
 
@@ -85,7 +88,8 @@ The tables of [data-model.md](../data-model.md) ("Events of a session") are the 
 
 ## Rules the tests pin down
 
-1. A command with a used nonce is refused `replay`, also after the host restarted.
+1. A command from a sender with a used nonce is refused `replay`, also after the host restarted; another sender may use the
+   same nonce without colliding.
 2. A valid answer to an open request is accepted once; a second is `alreadyAnswered`; one for a closed request is `notOpen`;
    one that names another session's request id is `notOpen`.
 3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.

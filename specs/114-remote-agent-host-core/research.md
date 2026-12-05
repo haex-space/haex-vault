@@ -79,9 +79,12 @@ SQLite file, so no new crate is needed. Location: `<AppLocalData>/agent-host/hos
 device and not of a vault (CONTEXT.md, "Vault folder"). WAL mode; every event is appended in one transaction that also takes
 the next sequence number. Tables in [data-model.md](data-model.md).
 
-**Rationale**: The things that must be atomic together are: the sequence number, the event, the nonce of an accepted command
-and the effect of that command. SQLite transactions give that; append-only files would need their own recovery. The vault
-database is wrong because the spec says transcripts are not vault data, and a host without a vault has none.
+**Rationale**: The things that must be atomic together are host-owned state: a sequence number with its event or result and
+outbox row, a sender-scoped nonce with command acceptance, or a request transition with its event. SQLite transactions give
+that; append-only files would need their own recovery. Agent I/O happens after the acceptance transaction and cannot be part
+of it. If a host restart makes the outcome of an in-flight agent action unknown, the host ends that session with an error
+and does not replay the accepted command; the controller can then decide what to do. The vault database is wrong because the
+spec says transcripts are not vault data, and a host without a vault has none.
 
 **Cross-feature note**: Spec 112 (device-local data) will require every folder of the device to be a registered kind. When it
 lands, `agent-host/` MUST be registered as **protected**: deleting the file forgets the nonces, which would let a command that
@@ -102,14 +105,16 @@ over the code.
 
 ## R7. Replay and ordering
 
-**Decision**: Two mechanisms, for two jobs. **Events** (host to controller) carry a gap-free sequence number per session; the
-controller drops duplicates and asks for missing ranges. **Commands** (controller to host) are deduplicated by **nonce**: the
-host records the nonce with the effect of the command in one transaction and keeps it until `expiresAt` plus the skew
-tolerance has passed. The sequence number of a command is recorded for the log and may have gaps, because a command can
-expire before it is sent. Each controller has its own command stream, so two controllers on one session cannot collide, and
-every controller is sent the same events with the same numbers (the outbox holds one sealed copy per accepted controller). A
-controller that resends a command and is answered `replay` knows the original was accepted: the host keeps only the nonces of
-accepted commands.
+**Decision**: Sequence and replay rules are scoped to their streams. **Events** (host to controller) carry a gap-free
+sequence number per session, shared across controllers; a controller drops duplicates and asks for missing ranges.
+**Commands** (controller to host) have a sequence per sender and session, but are deduplicated by the sender-scoped
+**nonce**: the host records `(sender, nonce)` with the command's effect in one transaction and keeps it until `expiresAt` plus
+the skew tolerance has passed. A controller's command sequence may have gaps, because a command can expire before it is
+sent. **Results** use a host-to-controller control sequence per recipient. A `history` result is a fresh control-stream
+envelope containing the original event sequence numbers; the host never republishes an expired event envelope as current.
+Each controller is sent the same session events with the same numbers (the outbox holds one sealed copy per accepted
+controller). A controller that resends a command and is answered `replay` knows the original was accepted: the host keeps
+only nonces of accepted commands.
 
 **Rationale**: This reads FR-005 for the direction in which a gap is normal. A start command has no session yet, so it and
 `list` travel on a **control stream** (session id `null`, own sequence numbers), and the host's answers to them are `result`

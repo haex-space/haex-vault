@@ -82,7 +82,7 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    refused as "expired" and no agent starts; **When** the same wish is sent again with fresh time and nonce, **Then** it is
    accepted.
 5. **Given** an accepted message, **When** the same message (same nonce) arrives again within its validity, **Then** it is
-   refused as a replay; this also holds after the host restarted in between.
+   refused as a replay for that same sender; this also holds after the host restarted in between.
 6. **Given** a message whose expiry has passed but the relay delivered it, **When** it arrives, **Then** it is refused;
    **Given** a message past its expiry by less than the clock skew tolerance, **Then** it is accepted.
 7. **Given** a sender that is not on the host's list of accepted controllers, **When** it sends any command, **Then** it
@@ -90,7 +90,7 @@ refusal reason, each checked for "no effect" or "effect exactly once".
 8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
    **Then** it is refused; a path or command line from the controller is never interpreted.
 9. **Given** a start command whose own validity is longer than the host's start validity, **When** it arrives, **Then** it
-   is refused as "validity too long", whatever its expiry says.
+   is refused as `validityTooLong`, whatever its expiry says.
 
 ---
 
@@ -180,6 +180,8 @@ without repeating the spike.
 - The host's clock jumps backwards: no sequence number or nonce check relies on the wall clock alone.
 - A request for a range beyond the latest event, or for an unknown session: refused with a reason, no crash.
 - A message of an unknown type: logged and ignored, never fatal.
+- The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
+  session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
 - The store cannot be written (disk full): the host refuses new start commands, reports the error to the controller, and
   never drops an event silently.
@@ -196,29 +198,26 @@ without repeating the spike.
 **Protocol**
 
 - **FR-001**: Every message between controller and host MUST carry, inside its sealed part: a session id (or none for
-  host-wide messages), a sequence number in its sender's stream for that session and direction, a type, a nonce, an
-  issued-at time and an expiry.
+  host-wide messages), a sequence number in the stream defined in FR-005, a type, a nonce, an issued-at time and an expiry.
 - **FR-002**: The receiver MUST refuse a message whose expiry has passed, allowing a clock skew tolerance, and MUST NOT
   rely on the relay or on the outer time of the message for this.
 - **FR-003**: The default validity MUST be: events and questions 30 days; an answer to a question and an instruction,
   interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
   configurable by the person at the host. The receiver MUST also refuse a message whose own validity (expiry minus
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
-- **FR-004**: The host MUST refuse a command whose nonce it has accepted before, for as long as that command could still
-  be valid, also after a restart of the host.
+- **FR-004**: The host MUST refuse a command from a sender whose nonce it has accepted before, for as long as that
+  command could still be valid, also after a restart of the host. A different sender using the same nonce is a different
+  command.
 - **FR-005**: Sequence numbers MUST be assigned without reuse per sender, session and direction (with a separate
-  host-wide stream when there is no session id). The receiver MUST track each sender's stream separately, drop duplicates,
-  detect gaps, and be able to ask the host for a range of a session. This lets two controllers send commands to the same
-  session without their sequence numbers colliding. A gap in the events of a session is a fault to repair; a gap in the
-  commands of a controller is normal (a command can expire unsent), and commands are told apart from replays by their
-  nonce.
+  host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
+  results use a separate host-to-controller control sequence for each recipient; commands use a separate
+  controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
+  events, detect event gaps, and be able to ask the host for a range of a session. A gap in events is a fault to repair; a
+  gap in commands is normal (a command can expire unsent), and commands are told apart from replays by the sender and
+  nonce. This lets two controllers send commands to the same session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
-  order, for as long as the host's transcript holds them, however long it was away.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions
-  (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from
-  N, fetch a large output in chunks. Every command MUST be answered with "accepted" or a refusal with a reason (malformed,
-  clock skew, expired, validity too long, replay, unknown session, not open, already answered, not allowed, unknown project,
-  store unavailable, limit reached).
+  order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
@@ -234,7 +233,7 @@ without repeating the spike.
   the host emits an "answered" event.
 - **FR-013**: One session MUST NOT hold up the delivery or catch-up of another.
 - **FR-014**: A session whose agent cannot be reattached after a host restart MUST end with state "error" and a reason,
-  and its open questions MUST be closed.
+  its open questions MUST be closed, and an accepted command whose effect is uncertain MUST NOT be replayed.
 
 **Transcript store**
 
