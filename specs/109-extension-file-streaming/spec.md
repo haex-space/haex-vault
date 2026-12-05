@@ -245,10 +245,9 @@ check that the old file is intact.
 
 ### Measurable Outcomes
 
-- **SC-001**: An extension can read a 2 GiB file completely in parts, and the memory of the app process (the host) during
-  the read grows by less than 64 MiB over its idle level (measured as the quickstart says). The memory of the web view is
-  reported beside it and not judged: it holds what the frame fetched until its own garbage collection, so it measures the
-  frame, not the host.
+- **SC-001**: An extension can read a 2 GiB file completely in parts, and the combined memory of the app and its web view
+  processes during the read grows by less than 64 MiB over its idle level (measured as the quickstart says). Per-process
+  memory is reported beside the combined figure to help locate growth.
 - **SC-002**: A 1 GB video opened through an extension starts playing in under 2 seconds, and a jump to any point
   starts playing in under 1 second, on Linux, macOS, Windows and Android (measured as the quickstart says).
 - **SC-003**: Every authorization case that `read_file` is tested for today (granted, refused, ask, picked document of
@@ -267,10 +266,9 @@ app, WebKitGTK under a virtual display), 2026-12-05. Other systems are not measu
 when the seek reached ready state; the scenario now measures through the first `playing` event after `seeked`, so its next
 run supplies the comparable SC-002 measurement.
 
-- **SC-001** (2 GiB read, checksum correct): judged on the app process since the decision of 2026-12-05. Read in 1 MiB parts
-  the app process grew by 0.1 MiB (all processes by 41.6 MiB: network 2.9, web 40.2): met. Read in 8 MiB parts, all processes
-  together grew by 124.5 MiB and by 136.9 MiB in the retry, mostly in the web view; the app process's own value for that
-  read is taken by the next run of the scenario and entered here.
+- **SC-001** (2 GiB read, checksum correct): Read in 8 MiB parts, all processes together grew by 124.5 MiB and by 136.9 MiB
+  in the retry, over the 64 MiB limit: **not met as measured**. Read in 1 MiB parts, all processes grew by 41.6 MiB
+  (app 0.1, network 2.9, web 40.2): met. The scenario reports app-process memory for both runs to help locate the growth.
 - **SC-002** (1 GB video, a free box after the test film): starts in 245 ms, limit 2 000 ms: met on this system. A jump to the
   middle takes 9 623 ms, limit 1 000 ms: **not met**; the cause is not known.
 

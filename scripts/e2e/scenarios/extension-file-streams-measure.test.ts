@@ -23,9 +23,9 @@ import {
 } from '../lib/extensions.ts'
 
 // Spec 109, T025 and T028 (quickstart §3, SC-001, SC-002): the numbers the spec promises, measured
-// in the running app the way the quickstart describes. Memory is the resident set size of the
-// HaexVault process and of its web view processes together, sampled once a second from the start
-// of the read to its end, minus the value at idle just before; the probe reads 2 GiB in parts of
+// in the running app the way the quickstart describes. Memory is the combined resident set size
+// of the HaexVault process and its web view processes, sampled once a second from the start of the
+// read to its end, minus the value at idle just before; per-process values are also reported. The probe reads 2 GiB in parts of
 // 8 MiB, hashes each part and drops it. A video starts when `playing` fires, counted from the
 // assignment of `src`; a jump counts from the assignment to `currentTime` to the next `playing`
 // after `seeked`. The video file is the test film followed by a free box that makes it 1 GB: a
@@ -251,17 +251,16 @@ scenario(
 
     const eight = await measureRead(PART, expected)
     ctx.step(
-      `2 GiB in parts of 8 MiB: the app process grew by ${(eight.app / MIB).toFixed(1)} MiB (judged, limit ${MEMORY_BUDGET / MIB}); all processes by ${(eight.growth / MIB).toFixed(1)} MiB over ${(eight.idle / MIB).toFixed(0)} MiB idle (reported); by role, each at its own peak: ${eight.detail}; ${eight.seconds.toFixed(1)} s`,
+      `2 GiB in parts of 8 MiB: all processes grew by ${(eight.growth / MIB).toFixed(1)} MiB over ${(eight.idle / MIB).toFixed(0)} MiB idle (judged, limit ${MEMORY_BUDGET / MIB}); app process grew by ${(eight.app / MIB).toFixed(1)} MiB; by role, each at its own peak: ${eight.detail}; ${eight.seconds.toFixed(1)} s`,
     )
-    // SC-001 judges the host: the app process. The web view keeps what the frame fetched until its
-    // garbage collection, which is the frame's memory and not the host's (spec 109, Measurements).
-    if (eight.app >= MEMORY_BUDGET)
+    // SC-001 measures the app and its web view together; per-process peaks above help locate growth.
+    if (eight.growth >= MEMORY_BUDGET)
       failures.push(
-        `the app process grew by ${(eight.app / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
+        `all processes grew by ${(eight.growth / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
       )
     const one = await measureRead(MIB, undefined)
     ctx.step(
-      `2 GiB in parts of 1 MiB (reported only): the app process grew by ${(one.app / MIB).toFixed(1)} MiB; all processes by ${(one.growth / MIB).toFixed(1)} MiB over ${(one.idle / MIB).toFixed(0)} MiB idle; by role: ${one.detail}; ${one.seconds.toFixed(1)} s`,
+      `2 GiB in parts of 1 MiB (reported only): all processes grew by ${(one.growth / MIB).toFixed(1)} MiB over ${(one.idle / MIB).toFixed(0)} MiB idle; app process by ${(one.app / MIB).toFixed(1)} MiB; by role: ${one.detail}; ${one.seconds.toFixed(1)} s`,
     )
 
     // SC-002: a video of 1 GB starts fast, and a jump to the middle too.
