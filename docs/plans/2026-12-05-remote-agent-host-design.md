@@ -43,8 +43,9 @@ phone (vault device)  <—— Nostr relays, sealed to device keys ——>  agent
 ```
 
 The **agent host** is a new Rust module, `agent_host`. It runs inside the haex-vault process of a machine
-that has a vault, or as `haex --agent-host` on a machine that has none (mixed setup, operator decision).
-Both speak the same protocol.
+that has a vault, or as a small headless binary on a machine that has none (mixed setup, operator decision).
+Both speak the same protocol. The `haex` binary itself is the whole Tauri app and links GTK and WebKit on Linux,
+so it is not the headless host; the name and crate of that binary are open (spec 114, research R1).
 
 The host holds a transcript store of its own, local to the machine, and streams to the phone. It is
 **not** vault data and is never synced.
@@ -64,9 +65,13 @@ Honest limits, both of which stay true:
 The protocol is transport-neutral on purpose (sealed to device keys, per-session sequence number,
 expiry), so iroh can be added later if a spike shows Nostr is too slow for steering a running session.
 
-**Reuse.** [Guessing]: `chat/peer/` (gift wrap, ratchet, outbox, keep-alive, verify) is built for
-vault-to-vault chat and needs adjusting for a participant without a vault identity. Not yet examined for
-how much carries over.
+**Reuse** (spec 114, spike S6, read from the code on 2026-12-05). The wrap and seal layers
+(`sync/gift_wrap.rs`, `chat/peer/wrap.rs`) carry over almost as they are. The Olm ratchet does not: its
+functions take the vault's transaction type and keep their state in vault tables, so forward secrecy is not
+free; its persistence has to move behind a store trait first, as its own change. The sender verification of
+the chat rests on the vault's signed contact card and is new work for a host (step 3). There is no seam for
+the relay connection to fake in tests. The ratchet is wanted before a phone shows real agents, because the
+relay keeps sealed events for up to 30 days.
 
 ## 3. Protocol
 
@@ -79,18 +84,20 @@ tolerate a clock skew.
 done, error); one **step** event per assistant message and per tool call with a shortened result; a
 question or approval with a request id.
 
-**Phone to host** (commands): start a session (project id, agent, prompt, worktree choice), answer a
-question, send an instruction, interrupt, stop, fetch history from sequence N, fetch a large output in
-chunks.
+**Phone to host** (commands): start a session (project id, agent, prompt, worktree choice), list the
+sessions (so a phone that returns can find them), answer a question, send an instruction, interrupt, stop,
+fetch history from sequence N, fetch a large output in chunks. Starting a session and listing travel on a
+control stream without a session id; the host answers every command with a `result` on that stream. The
+receiver also refuses a message whose own validity is longer than the maximum for its type.
 
 **Validity.**
 
-| Message | Valid for | Why |
-|---|---|---|
-| Events and questions (host to phone) | 30 days (ADR 0024) | display only |
-| Answer to a question | 24 h | bound to an open request id; a closed one is refused, so a late answer is harmless. With two devices answering, the first wins |
-| Instruction, interrupt, stop on an existing session | 24 h | bound to a session; logged by the host |
-| **Start a session** | **short, default 10 min** | the one command that runs code from nothing; a host that is off for a day must not run yesterday's start. The phone shows "not delivered, host offline" with a resend button. Configurable in the host settings |
+| Message                                             | Valid for                 | Why                                                                                                                                                                                                             |
+| --------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Events and questions (host to phone)                | 30 days (ADR 0024)        | display only                                                                                                                                                                                                    |
+| Answer to a question                                | 24 h                      | bound to an open request id; a closed one is refused, so a late answer is harmless. With two devices answering, the first wins                                                                                  |
+| Instruction, interrupt, stop on an existing session | 24 h                      | bound to a session; logged by the host                                                                                                                                                                          |
+| **Start a session**                                 | **short, default 10 min** | the one command that runs code from nothing; a host that is off for a day must not run yesterday's start. The phone shows "not delivered, host offline" with a resend button. Configurable in the host settings |
 
 Version 1 sends one event per step. Ephemeral partial text is a later option and needs a spike on relay
 limits and an ephemeral wrapper.
@@ -113,11 +120,11 @@ same project folder are flagged: they can overwrite each other's files.
 
 **Control levels.** Verified against Claude Code 2.1.305 and Codex 0.147.0 (help output, not behaviour).
 
-| Level | Session | Observe | Answer / approve | New instruction | Steer while running |
-|---|---|---|---|---|---|
-| **1 Led** | started by the host (headless stream-json or app-server), or taken over via `--bg` / Codex app-server | live, complete | yes | any time | yes: interrupt, stop, redirect |
-| **2 Attached** | started by hand in VS Code or CLI, announced by a hook | hooks plus the transcript file (`~/.claude/projects`, `~/.codex/sessions`) | yes, via a permission hook | delivered at the next stop (stop hook) | at tool boundaries only (a hook can refuse the next tool call) |
-| **3 Visible** | no hook | read the transcript | no | no | no |
+| Level          | Session                                                                                               | Observe                                                                    | Answer / approve           | New instruction                        | Steer while running                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| **1 Led**      | started by the host (headless stream-json or app-server), or taken over via `--bg` / Codex app-server | live, complete                                                             | yes                        | any time                               | yes: interrupt, stop, redirect                                 |
+| **2 Attached** | started by hand in VS Code or CLI, announced by a hook                                                | hooks plus the transcript file (`~/.claude/projects`, `~/.codex/sessions`) | yes, via a permission hook | delivered at the next stop (stop hook) | at tool boundaries only (a hook can refuse the next tool call) |
+| **3 Visible**  | no hook                                                                                               | read the transcript                                                        | no                         | no                                     | no                                                             |
 
 Facts the levels rest on: `claude --bg` with `attach`, `logs`, `stop`; `claude agents --json` lists
 interactive and background sessions; `--bg --resume <id>` continues a session in the background under the
@@ -167,7 +174,7 @@ machine; the host uses the device key; other devices find it through the list. N
 
 **Machine without a vault** (modelled on spec 085):
 
-1. At the machine: `haex --agent-host pair`. The host makes its key pair and shows a code as QR code or
+1. At the machine: the host's `pair` command. The host makes its key pair and shows a code as QR code or
    link: host key, relay list and a one-use secret with a short lifetime.
 2. At the phone: scan. The phone sends, sealed, the vault's public key and the current signed device list.
 3. **Verification code.** Both devices compute the same short code from a hash over: host key, vault public
@@ -200,8 +207,8 @@ change that.
 step once a spike shows it holds on the operator's phone; a push service only if neither is enough.
 
 **Cross-cutting topic, not solved here.** File sync loses its connection in Doze too. Two parts, with
-different answers: *waking and catching up* (chat, agents, small messages) needs a signal that wakes the app
-briefly, then a catch-up from the relays; *long transfers* (file sync) needs run time as well. One waking
+different answers: _waking and catching up_ (chat, agents, small messages) needs a signal that wakes the app
+briefly, then a catch-up from the relays; _long transfers_ (file sync) needs run time as well. One waking
 mechanism can serve both; the work after waking differs. Platforms, [Likely] and unchecked: Android allows a
 foreground service, FCM or UnifiedPush, and WorkManager; iOS allows no lasting background connection and
 probably needs Apple push (APNs) and a push server of its own. This design depends only on "the app is woken
@@ -230,15 +237,15 @@ pinned versions as in the tested-version list of spec 094.
 
 ## 10. Order of work
 
-| Step | Content |
-|---|---|
-| 0 | **Spikes:** latency and limits of the operator's relays; hook time limit and stop hook of Claude Code; behaviour of `--bg --resume`; whether the Codex extension of VS Code attaches to an app-server; background on Android |
-| 1 | Protocol, envelope and session model in the host, with a fake agent |
-| 2 | Level 1 adapters: Claude first (stream-json, `--bg`), then Codex (app-server) |
-| 3 | Pairing, allowlist, security hardening |
-| 4 | Agent view on the phone and notification as in the chat |
-| 5 | Level 2: hooks and transcript reading for sessions started by hand |
-| 6 | `haex --agent-host` for machines without a vault; then the agent watch |
+| Step | Content                                                                                                                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | **Spikes:** latency and limits of the operator's relays; hook time limit and stop hook of Claude Code; behaviour of `--bg --resume`; whether the Codex extension of VS Code attaches to an app-server; background on Android |
+| 1    | Protocol, envelope and session model in the host, with a fake agent                                                                                                                                                          |
+| 2    | Level 1 adapters: Claude first (stream-json, `--bg`), then Codex (app-server)                                                                                                                                                |
+| 3    | Pairing, allowlist, security hardening                                                                                                                                                                                       |
+| 4    | Agent view on the phone and notification as in the chat                                                                                                                                                                      |
+| 5    | Level 2: hooks and transcript reading for sessions started by hand                                                                                                                                                           |
+| 6    | The headless host binary for machines without a vault; then the agent watch                                                                                                                                                  |
 
 Each step is its own pull request.
 
