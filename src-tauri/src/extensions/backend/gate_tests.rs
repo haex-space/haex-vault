@@ -80,7 +80,8 @@ fn a_call_that_arrives_during_the_change_is_cancelled() {
     };
     gate.cancel_and_drain(extension, || {
         applying.store(true, Ordering::Release);
-        std::thread::sleep(Duration::from_millis(100));
+        // Until the late call is waiting at the gate, not for a time that a slow machine can miss.
+        wait_until(|| gate.of(extension).state().waiting == 1);
         state.store(2, Ordering::Release);
     });
     assert_eq!(
