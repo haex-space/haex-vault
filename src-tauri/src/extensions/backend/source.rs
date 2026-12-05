@@ -218,6 +218,7 @@ pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
         Found::NoBackend => Err(InvocationError::NoBackend),
         Found::StaleFrame => Err(InvocationError::Cancelled),
         Found::Unverified => Err(InvocationError::Unverified),
+        Found::Component(_) => unreachable!("component bytes were not loaded in this check"),
     }
 }
 
