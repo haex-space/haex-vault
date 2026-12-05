@@ -16,14 +16,15 @@ person's answer and retries.
 - Then: the file is opened once; it must be a regular, seekable file; `size` is read from the open file.
 - `url` is the stream address (see `stream-address.md`); `streamId` names the stream to `close_stream`.
 
-| Failure                                                           | Code | Notes                    |
-| ----------------------------------------------------------------- | ---- | ------------------------ |
-| not allowed / protected                                           | 1002 | as `read_file`           |
-| the person must answer                                            | 1004 | as `read_file`           |
-| no free paths here (Android, iOS), not a document the frame chose | 8001 | as `read_file`           |
-| not a file, not seekable, cannot be opened                        | 2001 | `Filesystem`             |
-| 16 streams and write sessions already open                        | 7000 | `LimitExceeded` (FR-007) |
-| missing or wrong `path`                                           | 3001 | `Validation`             |
+| Failure                                                           | Code | Notes                        |
+| ----------------------------------------------------------------- | ---- | ---------------------------- |
+| not allowed / protected                                           | 1002 | as `read_file`               |
+| the person must answer                                            | 1004 | as `read_file`               |
+| no free paths here (Android, iOS), not a document the frame chose | 8001 | as `read_file`               |
+| not a regular file (folder, device, pipe)                         | 3001 | `Validation`, as `read_file` |
+| cannot be opened, or changed while it was opened (link swapped)   | 2001 | `Filesystem` (a swap: 1002)  |
+| 16 streams and write sessions already open                        | 7000 | `LimitExceeded` (FR-007)     |
+| missing or wrong `path`                                           | 3001 | `Validation`                 |
 
 ## `extension_filesystem_close_stream`
 
