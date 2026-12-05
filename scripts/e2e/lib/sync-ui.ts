@@ -420,3 +420,32 @@ export async function decideAdmission(
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
+
+/** The vaults the start page lists as "Linking paused" (spec 106, `PausedLinks.vue`), by name. */
+export function pausedVaultNames(page: FlowInstance): Promise<string[]> {
+  return page.exec<string[]>(
+    `return [...document.querySelectorAll('[data-testid="paused-links"] li')].map((el) => el.dataset.testid.replace('paused-vault-', ''))`,
+  )
+}
+
+/**
+ * Continues a paused vault from the start page the way a person does: "Continue", the vault's own
+ * passphrase under its field, send. The link sheet takes over from there.
+ */
+export async function continuePausedVault(
+  page: FlowInstance,
+  vaultName: string,
+  passphrase: string,
+): Promise<void> {
+  await page.waitForDisplayed('paused-vault-continue')
+  await page.click('paused-vault-continue')
+  await page.type(`#paused-vault-passphrase-${vaultName}`, passphrase)
+  await page.click('paused-vault-submit')
+}
+
+/** How many paused links the main device lists in its link view (spec 106, `LinkDeviceView.vue`). */
+export function pausedLinkCount(page: FlowInstance): Promise<number> {
+  return page.exec<number>(
+    `return document.querySelectorAll('[data-testid="link-paused-list"] [data-testid="link-paused"]').length`,
+  )
+}

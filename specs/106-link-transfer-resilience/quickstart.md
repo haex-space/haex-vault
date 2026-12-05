@@ -21,7 +21,7 @@ Prerequisites: a worktree with `nix develop --command pnpm install --frozen-lock
 | Cancel on either side removes the vault / the record; nothing is left                                                 | `join_resume_tests.rs`, `paused_tests.rs`                              | SC-006                     |
 | Retention: a record older than 24 h is dropped and refused                                                            | `pending` tests with an injected clock                                 | FR-014                     |
 | e2e: info shows `local` for two devices of the rig, `relay` when direct is blocked                                    | existing rig, new scenario                                             | SC-002                     |
-| e2e: break the connection mid-transfer, wait, observe `paused`, then `transferring`, then `done`                      | existing rig                                                           | US3, SC-003                |
+| e2e: break the connection mid-transfer, wait, observe `paused`, then `transferring`, then `done`                      | `sync-link-pause`, `sync-link-restart` (a debug build holds each page back, `HAEX_E2E_LINK_PAGE_DELAY_MS`) | US3, SC-003, FR-015        |
 
 Frontend: `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (all through `nix develop --command`). Rust: `cargo fmt
 --check`, `cargo clippy` and the targeted tests above.
