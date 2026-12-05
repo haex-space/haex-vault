@@ -238,9 +238,10 @@ async fn serve(mut stream: TcpStream, grants: Grants) -> std::io::Result<()> {
         Span::Part { start, end } => (start, end - start + 1, Some((start, end, total))),
         Span::Unsatisfiable => return write(&mut stream, &http::unsatisfiable(total)).await,
     };
+    let response_head = http::body(source.content_type(), length, part);
     tokio::select! {
         () = cancel.cancelled() => return Ok(()),
-        result = stream.write_all(http::body(source.content_type(), length, part).as_bytes()) => result?,
+        result = stream.write_all(response_head.as_bytes()) => result?,
     }
     if head.method == "HEAD" || length == 0 {
         return stream.shutdown().await;
