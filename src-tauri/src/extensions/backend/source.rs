@@ -179,7 +179,45 @@ enum Found {
     NoBackend,
     StaleFrame,
     Unverified,
+    HasBackend,
     Component(Vec<u8>),
+}
+
+/// Verify that the frame's current bundle offers a backend without reading its component bytes or
+/// starting Wasmtime. This preserves the no-engine path for extensions without a backend.
+pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
+    let bundle_id = ctx
+        .session
+        .source
+        .bundle()
+        .ok_or(InvocationError::NoBackend)?;
+    let extension_id = ctx.session.extension_id;
+    let found = ctx
+        .db
+        .read_blocking(move |q| {
+            let current_bundle = effective_bundle(q, extension_id)?.map(|b| b.bundle_id);
+            if current_bundle != Some(bundle_id) {
+                return Ok(Found::StaleFrame);
+            }
+            let Some((_, manifest)) = signed_manifest(q, bundle_id)? else {
+                return Ok(Found::Unverified);
+            };
+            if derive_extension_id(&manifest.public_key, &manifest.name) != extension_id {
+                return Ok(Found::Unverified);
+            }
+            Ok(if manifest.backend.is_some() {
+                Found::HasBackend
+            } else {
+                Found::NoBackend
+            })
+        })
+        .map_err(|_| InvocationError::BackendFailure("the backend cannot be read".to_owned()))?;
+    match found {
+        Found::HasBackend => Ok(()),
+        Found::NoBackend => Err(InvocationError::NoBackend),
+        Found::StaleFrame => Err(InvocationError::Cancelled),
+        Found::Unverified => Err(InvocationError::Unverified),
+    }
 }
 
 /// The compiled backend of the extension the frame belongs to.
@@ -240,6 +278,7 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
         Found::NoBackend => Err(InvocationError::NoBackend),
         Found::StaleFrame => Err(InvocationError::Cancelled),
         Found::Unverified => Err(InvocationError::Unverified),
+        Found::HasBackend => unreachable!("component bytes were not loaded in this check"),
         Found::Component(bytes) => ctx
             .host
             .backends()
