@@ -145,6 +145,38 @@ fn a_loop_of_cheap_host_calls_ends_by_fuel_or_by_the_clock() {
 }
 
 #[test]
+fn a_host_call_the_fuel_cannot_pay_for_is_not_dispatched() {
+    let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
+    let bounds = RunBounds {
+        fuel: 100_000,
+        host_call_fuel: 1_000_000,
+        ..short()
+    };
+    let prepared = runtime
+        .prepare(&fixtures::calls_host("extension_get_info", "{}"))
+        .expect("a component of the world");
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let bridge = Recording {
+        calls: calls.clone(),
+        answer: Ok("{}".to_owned()),
+    };
+    let outcome = run(
+        &prepared,
+        Box::new(bridge),
+        &bounds,
+        Instant::now() + Duration::from_secs(30),
+        &Arc::new(AtomicBool::new(false)),
+        "op",
+        &json!(null),
+    );
+    assert_eq!(outcome, Err(InvocationError::OutOfCpu));
+    assert!(
+        calls.lock().expect("lock").is_empty(),
+        "the bridge was never reached"
+    );
+}
+
+#[test]
 fn a_call_whose_wall_clock_is_already_over_does_not_run() {
     let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
     let outcome = go(&runtime, &fixtures::echo(), &short(), Duration::ZERO);
