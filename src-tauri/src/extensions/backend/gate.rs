@@ -46,6 +46,8 @@ impl ExtensionGate {
 #[derive(Default)]
 pub struct Gate {
     gates: Mutex<HashMap<Uuid, Arc<ExtensionGate>>>,
+    /// Device-wide bound for calls waiting at an extension transition.
+    waiting_device: Mutex<usize>,
 }
 
 /// A call inside the gate. Dropping it lets a waiting change go on.
@@ -84,6 +86,7 @@ impl Gate {
         extension: Uuid,
         deadline: Instant,
         max_waiters: usize,
+        max_device_waiters: usize,
     ) -> Result<Entered, InvocationError> {
         let gate = self.of(extension);
         {
@@ -95,17 +98,34 @@ impl Gate {
                 if state.waiting >= max_waiters {
                     return Err(InvocationError::Busy);
                 }
+                let mut waiting_device = self
+                    .waiting_device
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if *waiting_device >= max_device_waiters {
+                    return Err(InvocationError::Busy);
+                }
                 let generation = state.generation;
                 state.waiting += 1;
+                *waiting_device += 1;
+                drop(waiting_device);
                 loop {
                     if state.generation != generation {
                         state.waiting -= 1;
+                        *self
+                            .waiting_device
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner) -= 1;
                         gate.changed.notify_all();
                         return Err(InvocationError::Cancelled);
                     }
                     let remaining = deadline.saturating_duration_since(Instant::now());
                     if remaining.is_zero() {
                         state.waiting -= 1;
+                        *self
+                            .waiting_device
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner) -= 1;
                         gate.changed.notify_all();
                         return Err(InvocationError::Busy);
                     }

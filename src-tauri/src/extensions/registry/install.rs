@@ -289,22 +289,6 @@ pub fn preview_of(
     })
 }
 
-/// Reads and verifies `bytes` and builds the preview; a refused bundle is a preview with `error`.
-pub fn install_preview(q: &mut impl Query, bytes: &[u8]) -> Result<InstallPreview> {
-    let bundle = match verify_bundle(bytes) {
-        Ok(bundle) => bundle,
-        Err(rejection) => return Ok(InstallPreview::refused(rejection)),
-    };
-    let manifest = match Manifest::from_verified(&bundle) {
-        Ok(manifest) => manifest,
-        Err(rejection) => return Ok(InstallPreview::refused(rejection)),
-    };
-    if let Err(rejection) = backend::install_check::check_bundle(&bundle, &manifest) {
-        return Ok(InstallPreview::refused(rejection));
-    }
-    preview_of(q, &bundle, &manifest)
-}
-
 /// Writes the declared permissions (contracts/permissions.md §Installation): a declaration without
 /// any row becomes `granted` (ticked) or `ask` (unticked) with `declared = 1`, in the scope of
 /// its kind (`PermissionKind::scope_on`); a runtime row (`declared = 0`) the
@@ -503,6 +487,9 @@ mod install_agent_tools_tests;
 #[cfg(test)]
 #[path = "install_forbidden_tests.rs"]
 mod install_forbidden_tests;
+#[path = "install_preview.rs"]
+mod install_preview;
 #[cfg(test)]
 #[path = "install_tests.rs"]
 mod install_tests;
+pub use install_preview::install_preview;

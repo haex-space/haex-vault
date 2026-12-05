@@ -11,7 +11,7 @@ fn id() -> Uuid {
 }
 
 fn enter(gate: &Gate, extension: Uuid) -> Entered {
-    gate.enter(extension, Instant::now() + Duration::from_secs(10), 4)
+    gate.enter(extension, Instant::now() + Duration::from_secs(10), 4, 32)
         .expect("entered")
 }
 
@@ -74,7 +74,7 @@ fn a_call_that_arrives_during_the_change_is_cancelled() {
         let (gate, state, applying) = (gate.clone(), state.clone(), applying.clone());
         std::thread::spawn(move || {
             wait_until(|| applying.load(Ordering::Acquire));
-            let outcome = gate.enter(extension, Instant::now() + Duration::from_secs(10), 4);
+            let outcome = gate.enter(extension, Instant::now() + Duration::from_secs(10), 4, 32);
             (outcome.err(), state.load(Ordering::Acquire))
         })
     };
@@ -87,6 +87,35 @@ fn a_call_that_arrives_during_the_change_is_cancelled() {
     assert_eq!(
         late.join().expect("the late call"),
         (Some(InvocationError::Cancelled), 2)
+    );
+}
+
+#[test]
+fn gate_waiters_share_the_device_wide_admission_limit() {
+    let gate = Arc::new(Gate::default());
+    let (a, b) = (id(), id());
+    let waiting = gate.cancel_and_drain(a, || {
+        let waiter = {
+            let gate = Arc::clone(&gate);
+            std::thread::spawn(move || {
+                gate.enter(a, Instant::now() + Duration::from_secs(10), 4, 1)
+            })
+        };
+        wait_until(|| gate.of(a).state().waiting == 1);
+        gate.cancel_and_drain(b, || {
+            assert_eq!(
+                gate.enter(b, Instant::now() + Duration::from_secs(10), 4, 1)
+                    .err(),
+                Some(InvocationError::Busy),
+                "a waiter for another extension cannot exceed the device budget"
+            );
+            assert_eq!(*gate.waiting_device.lock().expect("waiting count"), 1);
+        });
+        waiter
+    });
+    assert_eq!(
+        waiting.join().expect("waiter thread").err(),
+        Some(InvocationError::Cancelled)
     );
 }
 
