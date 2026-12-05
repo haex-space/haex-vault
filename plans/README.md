@@ -42,7 +42,7 @@ Ablage und Vorrang: Nummerierte `specs/`-Artefakte einschließlich ihrer Verträ
 | 067: Meeting-Mitschrift mit Sprecherzuordnung (`specs/067-meeting-transcription/`) | P2 | L | Spezifiziert, geklärt und geplant 2026-10-28 (Lieferungen PR A–G) | 066 PR B–D umgesetzt; PR E nach 066 PR G |
 | 069: Marketplace für Erweiterungen (`specs/069-marketplace/`) | P2 | L | Spezifiziert, geplant und in Aufgaben zerlegt 2026-10-29; PR A–F geliefert (2026-10-30), PR G (Zwei-Geräte-Szenario, Glossar) in Arbeit; offen: Android-Emulator, manuelle Prüfungen M10, M12, M13, M16 | 017 und 034 im Einsatz; öffentlicher Marketplace unter `https://marketplace.haex.space` |
 | 109: Große Dateien für Erweiterungen streamen (`specs/109-extension-file-streaming/`) | P2 | L | Spezifiziert, geklärt, geplant und in Aufgaben zerlegt 2026-12-04; Lieferungen PR A–F, Probe zuerst | 017 und 044 im Einsatz |
-| 111: Selbsttest auf echten Geräten (`specs/111-device-self-test/`) | P2 | L | Spezifiziert 2026-12-05; eine offene Frage (Erkennung der Test-Vault, FR-005) | 098, 017 US12, 109 im Einsatz |
+| 111: Selbsttest auf echten Geräten (`specs/111-device-self-test/`) | P2 | L | Spezifiziert und geklärt 2026-12-05 (Test-Vault wird an der veröffentlichten Identität erkannt); Plan folgt | 098, 017 US12, 109 im Einsatz |
 
 Legende: Priorität `P1` (höchste) – `P3` (nachrangig); Aufwand `S` (klein), `M` (mittel), `L` (groß).
 

@@ -25,6 +25,9 @@ extension frame. Out of scope: running against a personal vault, and replacing t
 - The self-test runs in a purpose-built test vault only: known entries, a well-known passphrase, never personal data.
 - A test extension installed in the test vault runs the checks that need a real extension frame.
 - The platform probe (spec 044, spec 109) is the seed: its steps move into the suite.
+- Q: How is a test vault recognised? → A: By the fixed identity and content fingerprint of the vault the project
+  publishes, so no stored switch of a personal vault can turn it into one (FR-005). A signed marker for test vaults of
+  the maintainers' own making is possible later and is not part of this spec.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -181,10 +184,9 @@ result forced; the first reports the number as information, the second fails the
   the project and to verify a copy against a published fingerprint. It MUST open on every supported system.
 - **FR-004**: A test vault MUST never sync, link to another device or share, and the actions for these MUST be refused or
   absent in it. It MUST show on screen that it is a test vault.
-- **FR-005**: A vault MUST count as a test vault by [NEEDS CLARIFICATION: how a test vault is recognised. A: by the fixed
-  identity and content fingerprint of the vault the project publishes, so no stored switch of a personal vault can turn
-  it into one. B: by a marker inside the vault that anyone could add to their own vault. C: by a marker signed with a key
-  of the project.].
+- **FR-005**: A vault MUST count as a test vault only if it is the one the project publishes, recognised by that vault's
+  fixed identity and the fingerprint of its content. No setting or marker stored in a vault MUST be able to turn it into a
+  test vault. A copy that differs from the published one is not a test vault (it opens as any vault does).
 - **FR-006**: Developer mode (spec 017 US12) MUST be on for the self-test and its developer page to be available, and
   the actions that are dangerous or far-reaching MUST be available only behind it. Developer mode stays a setting of the
   device.
@@ -263,6 +265,8 @@ result forced; the first reports the number as information, the second fails the
 - The marking of a reference device is a choice of the maintainers on their devices, made on the developer page.
 - The CI end-to-end harness (Linux and Android emulator) stays as it is; this suite adds real-hardware runs on systems the
   harness does not drive (Windows, macOS) and on physical phones.
+- Recognition by the published identity and fingerprint means a changed test vault stops being one; the run then refuses
+  as in any other vault (FR-002), and the person opens a fresh copy.
 - A vault lock ends the process (ADR 0003), so a run in progress ends with it.
 - Reports and the diagnostic log of the test vault contain device details (system, model, paths of the device) on
   purpose; the personal-data guarantee rests on the test vault holding none.

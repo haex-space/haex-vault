@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (one: FR-005, how a test vault is recognised)
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,5 @@
 
 ## Notes
 
-- FR-005 carries the one open question: how a vault is recognised as a test vault. It changes what protects personal
-  data (a fixed identity cannot be forged by a stored switch, a marker can). Resolve it with `/speckit.clarify` before
-  planning.
+- FR-005 was the one open question (how a test vault is recognised); the operator chose recognition by the published identity and content fingerprint (2026-12-05).
 - Spec names existing specs (017, 044, 098, 109) and ADR 0003 as dependencies, as the specs of this repository do.
