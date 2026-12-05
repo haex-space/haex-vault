@@ -269,26 +269,32 @@ scenario(
       instance,
       probe,
       `const [url] = arguments
-       const once = (element, event) => new Promise((resolve, reject) => {
-         const timer = setTimeout(() => reject(new Error('no ' + event)), 15000)
-         element.addEventListener(event, () => { clearTimeout(timer); resolve(performance.now()) }, { once: true })
+       const wait = (label, element, events, accept) => new Promise((resolve, reject) => {
+         const timer = setTimeout(() => reject(new Error('no ' + label + ' (' + events.join('/') + '); paused ' + element.paused + ', ended ' + element.ended + ', time ' + element.currentTime + ', ready ' + element.readyState + ', error ' + (element.error && element.error.code))), 15000)
+         const done = () => { clearTimeout(timer); events.forEach((e) => element.removeEventListener(e, check)); resolve(performance.now()) }
+         const check = () => { if (!accept || accept()) done() }
+         events.forEach((e) => element.addEventListener(e, check))
        })
        return (async () => {
          const video = document.createElement('video')
          video.muted = true
+         video.loop = true
          document.body.append(video)
-         const playing = once(video, 'playing')
+         const playing = wait('first playing', video, ['playing'])
          const t0 = performance.now()
          video.src = url
          video.play()
          const start = (await playing) - t0
-         const seeked = once(video, 'seeked')
+         await wait('metadata', video, ['timeupdate'], () => Number.isFinite(video.duration) && video.currentTime > 0)
+         const target = video.duration / 2
          const t1 = performance.now()
-         video.currentTime = video.duration / 2
-         await seeked
-         const resumed = await once(video, 'playing')
+         const resumed = wait('playing after the jump', video, ['seeked', 'timeupdate', 'playing'], () => !video.seeking && Math.abs(video.currentTime - target) < 1 && video.readyState >= 3)
+         video.currentTime = target
+         video.play()
+         await resumed
+         const jump = performance.now() - t1
          video.remove()
-         return { start, jump: resumed - t1 }
+         return { start, jump }
        })()`,
       [video.url],
     )
