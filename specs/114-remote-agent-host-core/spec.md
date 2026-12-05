@@ -216,14 +216,8 @@ without repeating the spike.
   gap in commands is normal (a command can expire unsent), and commands are told apart from replays by the sender and
   nonce. This lets two controllers send commands to the same session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
-  order, for as long as the host's transcript holds them, however long it was away. The host MUST return those stored
-  events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence
-  number; it MUST NOT replay an expired event envelope as if it were current.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions
-  (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from
-  N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason
-  (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
-  `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`).
+  order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
