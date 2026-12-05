@@ -288,3 +288,49 @@ async fn a_vault_paused_before_the_app_closed_continues_when_the_app_is_back() {
         "the paused marker went with the link"
     );
 }
+
+/// SC-006: a link that is given up while it waits to go on leaves no vault and no marker behind.
+#[tokio::test]
+async fn giving_up_a_paused_link_removes_the_vault_and_its_markers() {
+    let (main, joiner) = several_groups();
+    let record = broken_at(&main, &joiner, Vec::new()).await;
+    let vault = joiner_vault(&joiner, "anna");
+    vault
+        .mark_paused(record.started_at)
+        .expect("pause the vault");
+    let marker = joiner_dir(&joiner).join("vault.db.paused");
+    assert!(marker.exists(), "the vault is marked while the link waits");
+    let (emit, seen) = collector();
+    let (join, config) = (LinkJoin::default(), join_config());
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let cancelling = async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        stop.cancel();
+    };
+
+    let (outcome, ()) = tokio::join!(
+        drive_resume(&join, &emit, &cancel, &vault, &config, record),
+        cancelling
+    );
+    join.conclude_with(
+        &emit,
+        cancel,
+        Arc::new(Notify::new()),
+        vault,
+        outcome.0,
+        outcome.1,
+    );
+
+    assert!(!marker.exists(), "the paused marker went with the vault");
+    #[cfg(not(windows))]
+    assert!(
+        !joiner_dir(&joiner).exists(),
+        "the folder of the vault is gone"
+    );
+    let states = seen.lock().expect("lock").clone();
+    assert!(
+        matches!(states.last(), Some(LinkJoinState::Failed { .. })),
+        "{states:?}"
+    );
+}
