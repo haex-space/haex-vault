@@ -200,6 +200,7 @@ fn the_job_of_another_frame_is_not_cancelled_by_a_frame_of_the_same_extension() 
         host: Arc::clone(&s.ctx.host),
         session: other,
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.ctx.emitter),
     };
 

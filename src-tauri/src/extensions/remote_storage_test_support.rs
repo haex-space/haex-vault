@@ -211,6 +211,7 @@ pub(crate) fn setup_with(names: Arc<dyn Resolver>) -> Setup {
             session: host.frames.open(extension, bundle, "tab"),
             host,
             device,
+            backend_deadline: None,
             emitter: events.clone(),
         },
         vault,

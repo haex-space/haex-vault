@@ -14,6 +14,7 @@ use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::bundle::manifest::Manifest;
 use crate::extensions::bundle::store::{read_verified_file_within, VerifiedFile};
 use crate::extensions::ids::extension_id as derive_extension_id;
+use crate::extensions::registry::effective::effective_bundle;
 use crate::storage::query::Query;
 use sha2::{Digest, Sha256};
 
@@ -176,6 +177,7 @@ fn signed_manifest(
 
 enum Found {
     NoBackend,
+    StaleFrame,
     Unverified,
     Component(Vec<u8>),
 }
@@ -192,6 +194,10 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
     let found = ctx
         .db
         .read_blocking(move |q| {
+            let current_bundle = effective_bundle(q, frame_extension_id)?.map(|b| b.bundle_id);
+            if current_bundle != Some(bundle_id) {
+                return Ok(Found::StaleFrame);
+            }
             let Some((signed_files, manifest)) = signed_manifest(q, bundle_id)? else {
                 return Ok(Found::Unverified);
             };
@@ -232,6 +238,7 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
         .map_err(|_| InvocationError::BackendFailure("the backend cannot be read".to_owned()))?;
     match found {
         Found::NoBackend => Err(InvocationError::NoBackend),
+        Found::StaleFrame => Err(InvocationError::Cancelled),
         Found::Unverified => Err(InvocationError::Unverified),
         Found::Component(bytes) => ctx
             .host

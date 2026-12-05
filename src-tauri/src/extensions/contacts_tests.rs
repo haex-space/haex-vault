@@ -143,6 +143,7 @@ fn setup() -> Setup {
             session: host.frames.open(extension, bundle, "tab"),
             host,
             device,
+            backend_deadline: None,
             emitter: Arc::new(Silent),
         },
         vault,

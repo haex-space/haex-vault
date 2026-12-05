@@ -17,7 +17,7 @@ use crate::extensions::permissions::store::candidates;
 use crate::extensions::permissions::PermissionKind;
 use crate::extensions::registry::start::{effective, migrate, Effective};
 use crate::extensions::sql::exec::{
-    existing_tables, limits_of, prepare, run_in, Limits, SqlResult,
+    existing_tables, limits_of, prepare, run_in_until, Limits, SqlResult,
 };
 use crate::extensions::sql::migrate::{apply_pending_local, applying, MigrationError, Tables};
 use crate::extensions::sql::policy::SqlPolicy;
@@ -132,10 +132,24 @@ pub fn policy_for(
 
 fn sql_call(ctx: &CallContext) -> Result<SqlCall, BridgeError> {
     let extension_id = ctx.session.extension_id;
-    let limits = ctx
+    let mut limits = ctx
         .db
         .read_blocking(move |q| limits_of(q, extension_id))
         .map_err(|_| unavailable())?;
+    if let Some(deadline) = ctx.backend_deadline {
+        let remaining_ms = deadline
+            .saturating_duration_since(std::time::Instant::now())
+            .as_millis();
+        if remaining_ms == 0 {
+            return Err(BridgeError::new(
+                ExtensionErrorCode::LimitExceeded,
+                "time limit exceeded",
+            ));
+        }
+        limits.timeout_ms = limits
+            .timeout_ms
+            .min(u64::try_from(remaining_ms).unwrap_or(u64::MAX));
+    }
     let slot = ctx
         .host
         .enter_sql(extension_id, limits.max_concurrent)
@@ -167,12 +181,13 @@ fn one_statement(ctx: &CallContext, call_params: &Value) -> Result<Value, Bridge
         &call.limits,
         &existing,
     )?;
-    result_json(run_in(
+    result_json(run_in_until(
         &ctx.db,
         Arc::clone(&call.policy),
         &call.limits,
         vec![checked],
         tables_of(ctx),
+        ctx.backend_deadline,
     )?)
 }
 
@@ -206,12 +221,13 @@ pub fn transaction(ctx: &CallContext, call_params: &Value) -> Result<Value, Brid
             )
         })
         .collect::<Result<Vec<_>, _>>()?;
-    result_json(run_in(
+    result_json(run_in_until(
         &ctx.db,
         Arc::clone(&call.policy),
         &call.limits,
         checked,
         tables_of(ctx),
+        ctx.backend_deadline,
     )?)
 }
 

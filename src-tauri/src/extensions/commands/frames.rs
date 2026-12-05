@@ -228,6 +228,7 @@ pub async fn extension_bridge_call(
         host,
         session,
         device,
+        backend_deadline: None,
         emitter: Arc::new(WindowEmitter(app.clone())),
     };
     let params = params.unwrap_or(Value::Null);

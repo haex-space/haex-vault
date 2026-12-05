@@ -128,18 +128,25 @@ impl BackendRuntime {
     /// Compile and link a component, or return the one compiled before from the same bytes.
     pub fn prepare(&self, bytes: &[u8]) -> Result<Arc<Prepared>, PrepareError> {
         let hash = Self::hash_of(bytes);
-        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(prepared) = cache.get(&hash) {
-            return Ok(prepared.clone());
+        if let Some(prepared) = self
+            .cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&hash)
+            .cloned()
+        {
+            return Ok(prepared);
         }
+        // Compilation can take a while. Do not keep the shared cache lock while compiling: a
+        // cold component for one extension must not make cache hits of other extensions wait.
         let pre = compile(&self.engine, bytes, &self.compiled)?;
         let prepared = Arc::new(Prepared {
             hash,
             engine: self.engine.clone(),
             pre,
         });
-        cache.insert(hash, prepared.clone());
-        Ok(prepared)
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(cache.entry(hash).or_insert(prepared).clone())
     }
 
     /// [`BackendRuntime::prepare`] for the calls of `extension`, remembered under it.

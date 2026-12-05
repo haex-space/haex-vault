@@ -38,6 +38,7 @@ fn dev_frame(s: &Setup) -> CallContext {
             .frames
             .open_dev(s.ctx.session.extension_id, "tab-dev"),
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     }
 }
@@ -150,6 +151,7 @@ fn a_new_frame_session_gets_the_pictures_again() {
             "tab-1",
         ),
         device: s.ctx.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     };
     call(&reloaded, "extension_header_set", &with_icon("icon.svg")).unwrap();

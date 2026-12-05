@@ -49,6 +49,7 @@ fn an_opened_document_is_read_through_its_address_and_only_by_its_frame() {
         db: s.vault.clone(),
         host: Arc::clone(&s.host),
         device: s.device,
+        backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
     };
     assert!(ops::read_file(&other, &json!({ "path": ADDRESS })).is_err());

@@ -109,6 +109,7 @@ fn setup() -> Setup {
             host,
             session,
             device,
+            backend_deadline: None,
             emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
         },
         recorded,

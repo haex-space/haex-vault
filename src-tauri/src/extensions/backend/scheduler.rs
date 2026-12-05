@@ -129,6 +129,9 @@ impl Scheduler {
         if cancel.load(Ordering::Acquire) {
             return Err(InvocationError::Cancelled);
         }
+        if Instant::now() >= deadline {
+            return Err(InvocationError::Busy);
+        }
         if state.waiting.is_empty() && self.has_room(&state, extension) {
             self.start(&mut state, extension);
             return Ok(Slot {
@@ -159,6 +162,13 @@ impl Scheduler {
                 self.changed.notify_all();
                 return Err(InvocationError::Cancelled);
             }
+            let now = Instant::now();
+            if now >= deadline {
+                Self::leave_queue(&mut state, ticket, extension);
+                drop(state);
+                self.changed.notify_all();
+                return Err(InvocationError::Busy);
+            }
             if self.next_ticket(&state) == Some(ticket) {
                 Self::leave_queue(&mut state, ticket, extension);
                 // The extension was served: it goes behind the others that wait.
@@ -174,13 +184,6 @@ impl Scheduler {
                     scheduler: self,
                     extension,
                 });
-            }
-            let now = Instant::now();
-            if now >= deadline {
-                Self::leave_queue(&mut state, ticket, extension);
-                drop(state);
-                self.changed.notify_all();
-                return Err(InvocationError::Busy);
             }
             let wait = (deadline - now).min(POLL);
             state = self

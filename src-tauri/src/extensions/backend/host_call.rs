@@ -6,6 +6,7 @@
 //! opens a window or starts a backend, answers "not supported".
 
 use serde_json::Value;
+use std::time::Instant;
 
 use super::caller::HostBridge;
 use super::error::InvocationError;
@@ -18,8 +19,10 @@ pub struct SessionBridge {
 }
 
 impl SessionBridge {
-    pub fn new(ctx: &CallContext) -> Self {
-        Self { ctx: ctx.clone() }
+    pub fn new(ctx: &CallContext, deadline: Instant) -> Self {
+        let mut ctx = ctx.clone();
+        ctx.backend_deadline = Some(deadline);
+        Self { ctx }
     }
 }
 
@@ -34,12 +37,7 @@ impl HostBridge for SessionBridge {
         call_as_backend(&self.ctx, method, &params)
             .map(|value| value.to_string())
             .map_err(|error| {
-                if is_refusal(&error) {
-                    let class = if error.code == ExtensionErrorCode::PermissionDenied {
-                        "permission_denied"
-                    } else {
-                        "not_supported"
-                    };
+                if let Some(class) = refusal_class(&error) {
                     super::log_failure(&self.ctx, class, "a host call was refused");
                 }
                 error_json(&error)
@@ -49,11 +47,13 @@ impl HostBridge for SessionBridge {
 
 /// A method the backend is not offered, or a denial: both are logged (FR-021). The prompt (1004)
 /// is a normal step and is not.
-fn is_refusal(error: &BridgeError) -> bool {
-    matches!(
-        error.code,
-        ExtensionErrorCode::NotSupported | ExtensionErrorCode::PermissionDenied
-    )
+fn refusal_class(error: &BridgeError) -> Option<&'static str> {
+    match error.code {
+        ExtensionErrorCode::NotSupported => Some("not_supported"),
+        ExtensionErrorCode::PermissionDenied => Some("permission_denied"),
+        ExtensionErrorCode::SecurityViolation => Some("security_violation"),
+        _ => None,
+    }
 }
 
 /// `{code, message, details?}` as text, the form the world's `err` carries.

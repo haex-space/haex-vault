@@ -130,6 +130,7 @@ fn setup() -> Setup {
         host: Arc::clone(&host),
         session: host.frames.open(extension, bundle, "tab"),
         device,
+        backend_deadline: None,
         emitter: Arc::clone(&recorded) as Arc<dyn Emit>,
     };
     let notes = context(installed(&vault, "good-notes-like.xt", device));
