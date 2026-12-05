@@ -73,6 +73,9 @@ impl Seal for TestSeal {
     }
 
     fn open(&self, sealed: &[u8]) -> Result<Opened, SealError> {
+        if sealed.len() > MAX_SEALED_BYTES {
+            return Err(SealError::TooLarge);
+        }
         if sealed.len() < OVERHEAD || sealed[0] != MAGIC {
             return Err(SealError::Corrupt);
         }

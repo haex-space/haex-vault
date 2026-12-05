@@ -136,9 +136,9 @@ pub enum Reason {
     AlreadyAnswered,
     NotAllowed,
     UnknownProject,
+    StartFieldNotAllowed,
     StoreUnavailable,
     LimitReached,
-    StartFieldNotAllowed,
 }
 
 impl Reason {
@@ -153,9 +153,9 @@ impl Reason {
         Self::AlreadyAnswered,
         Self::NotAllowed,
         Self::UnknownProject,
+        Self::StartFieldNotAllowed,
         Self::StoreUnavailable,
         Self::LimitReached,
-        Self::StartFieldNotAllowed,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -196,6 +196,14 @@ pub enum ParseError {
     UnknownVersion,
     #[error("the field `{0}` is missing or not valid")]
     Invalid(&'static str),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum EncodeError {
+    #[error("could not serialize the envelope: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("the envelope is larger than the protocol limit")]
+    TooLarge,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -254,8 +262,12 @@ impl Envelope {
         self.expires_at.saturating_sub(self.issued_at)
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).unwrap_or_default()
+    pub fn to_bytes(&self) -> Result<Vec<u8>, EncodeError> {
+        let bytes = serde_json::to_vec(self)?;
+        if bytes.len() > MAX_EVENT_BYTES {
+            return Err(EncodeError::TooLarge);
+        }
+        Ok(bytes)
     }
 
     /// Reads an envelope. The version is checked before anything else, so a future version whose
@@ -393,9 +405,20 @@ impl Command {
             return Err(Reason::Malformed);
         }
         if kind == MessageType::Start
-            && ["path", "cwd", "workingDirectory", "command", "commandLine", "command_line"]
-                .iter()
-                .any(|field| body.get(field).is_some())
+            && [
+                "path",
+                "cwd",
+                "workingDirectory",
+                "projectPath",
+                "projectDir",
+                "command",
+                "commandLine",
+                "command_line",
+                "cmd",
+                "argv",
+            ]
+            .iter()
+            .any(|field| body.get(field).is_some())
         {
             return Err(Reason::StartFieldNotAllowed);
         }
