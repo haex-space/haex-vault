@@ -1,0 +1,312 @@
+# Tasks: Remote agent host core
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md),
+[contracts/protocol.md](contracts/protocol.md), [contracts/seams.md](contracts/seams.md), [quickstart.md](quickstart.md)
+
+**Where**: all in this repository (haex-vault). Paths are relative to the repository root. `AH/` below stands for
+`src-tauri/src/agent_host/`.
+
+**Tests**: required (the constitution asks for tests with a behaviour change, and the spec's success criteria are tests).
+Written first and seen to fail. Rust tests live in `*_tests.rs` files next to the module, never inline, registered in the
+module with `#[cfg(test)] #[path = "x_tests.rs"] mod x_tests;` as `src-tauri/src/chat/peer/mod.rs` does.
+
+**Format**: `- [ ] T### [P?] [US?] description with file path`. `[P]` = a different file and no dependency on an open task.
+Run every tool through `nix develop --command ...` from the checkout you work in; cargo through
+`scripts/with-nix-host-bridge.sh`. Format every touched Markdown, JSON and TypeScript file with prettier from the worktree's
+own directory before committing; run `cargo fmt` for Rust. Commits are Conventional Commits, English, short, with no tool
+attribution lines. A pull request merges with rebase-merge or a merge commit, never squash. Each pull request is its own
+topic branch in its own worktree. No touched file may end over 500 lines: split by responsibility before it does.
+
+**Stories** (spec.md): US1 events arrive in order and without loss (P1) · US2 the host acts only on valid commands (P1) ·
+US3 several sessions stay apart (P1) · US4 the transcript survives a restart and large output comes in pieces (P2) · US5 the
+spikes give evidence (P2).
+
+## Pull requests
+
+| PR  | Tasks     | Delivers                                                                                      |
+| --- | --------- | --------------------------------------------------------------------------------------------- |
+| A   | T001-T013 | The module, the protocol (envelope, validity, sequence) and the test infrastructure           |
+| B   | T014-T023 | The store, the command intake, the agent seam, the fake agent, the host side of the harness   |
+| C   | T024-T033 | Sessions, the outbox, the controller view, `list` and `history` (US1)                         |
+| D   | T034-T040 | Questions, the write commands and the full refusal matrix (US2)                               |
+| E   | T041-T044 | Several sessions at once (US3)                                                                |
+| F   | T045-T052 | Restart, large output, a store that cannot be written, nonce removal (US4)                    |
+| G   | T061-T068 | The randomised runs, the ADR, the glossary, close-out                                         |
+| S   | T053-T060 | The spike notes (US5); each spike on its own throwaway branch, one pull request for the notes |
+
+A gates everything; B needs A; C needs B; D needs C (it uses the intake and the outbox); E and F need D. G needs all of A to F.
+The spikes (S) need nothing of the code and can start now, in parallel with A; only T059 touches code (the size constants).
+
+## Phase 1: Setup
+
+- [ ] T001 Create the module skeleton `AH/mod.rs` with the empty submodules of the plan's structure (`protocol/`, `host/`,
+      `controller/`, and `#[cfg(test)] testing/`), and register `mod agent_host;` in `src-tauri/src/lib.rs` like the other
+      modules (plan, Project Structure).
+- [ ] T002 [P] Write `AH/purity_tests.rs`: it reads the source files of `AH/protocol/`, `AH/host/` and `AH/controller/` and
+      fails when one contains `tauri::`, `crate::chat`, `crate::sync`, `crate::state`, `crate::vault_gate`,
+      `crate::storage` or a `haex_crdt::` path other than `haex_crdt::rusqlite`. Include a self-check that the scanner flags
+      a sample string, so the test cannot pass by finding nothing (research R1).
+- [ ] T003 [P] Write the failing `AH/testing/rng_tests.rs`, then `AH/testing/rng.rs`: a small seeded generator (splitmix64)
+      with `Rng::from_env_or(seed)` that reads `AGENT_HOST_SEED`, and a helper that prints the seed when a test fails
+      (research R11). No new crate.
+
+## Phase 2: Foundational (blocks every story)
+
+**Protocol (PR A)**
+
+- [ ] T004 [P] Write the failing `AH/protocol/envelope_tests.rs`: every field round-trips; an unknown `v`, a missing field, a
+      nonce that is not 128 bits of base64url, or a body that does not fit its type is `malformed`; the message types and the
+      `Reason` list are exactly those of `contracts/protocol.md`.
+- [ ] T005 Implement `AH/protocol/envelope.rs`: `Envelope`, `MessageType` (commands, events, `result`), `Reason`, parse and
+      serialise as JSON (contracts/protocol.md).
+- [ ] T006 [P] Write the failing `AH/protocol/validity_tests.rs`: the maxima of the validity table per type; the checks run in
+      the order `malformed`, `clockSkew`, `expired`, `validityTooLong`; the boundaries: accepted at expiry plus the
+      tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
+      `clockSkew`; the start maximum follows the host's configured start validity; a clock that moves back does not
+      accept an expired message.
+- [ ] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+      `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, defaults: start validity 10 min, skew tolerance 2 min) and
+      `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
+- [ ] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per (sender, session) returns `Applied`,
+      `Duplicate` or `Gap { from, to }`; events must be gap-free and the tracker buffers a bounded number of events that
+      arrive ahead of a gap; for commands a gap is accepted; two senders on one session do not collide.
+- [ ] T009 Implement `AH/protocol/sequence.rs` (research R7).
+- [ ] T010 [P] Write `AH/protocol/seal.rs` (`PeerKey`, `Seal`, `Opened`, `SealError`) and the failing
+      `AH/testing/test_seal_tests.rs`, then `AH/testing/test_seal.rs`: the sealed bytes do not contain the plaintext, `open`
+      names the sender, a flipped byte fails, a message sealed to another party fails (contracts/seams.md).
+- [ ] T011 [P] Write `AH/protocol/relay.rs` (`Relay`, `Subscription`, `Delivered`) and the failing
+      `AH/testing/manual_clock_tests.rs`, then `AH/testing/manual_clock.rs`: `advance` and `set` move the clock forwards and
+      back.
+- [ ] T012 Write the failing `AH/testing/memory_relay_tests.rs`, then `AH/testing/memory_relay.rs` (needs T003, T011): store and
+      forward; `subscribe` since a time; faults per test with a seed: delay (tokio paused time), drop, duplicate, reorder,
+      offline windows, a retention after which it forgets; it never enforces message expiry (FR-020).
+- [ ] T013 Checkpoint: `agent_host::protocol` and `agent_host::testing` pass, `agent_host::purity` passes.
+
+**Store, intake, agent seam (PR B)**
+
+- [ ] T014 [P] Write the failing `AH/host/store_tests.rs`: the schema of data-model.md is created and versioned in `meta`;
+      `append_event` gives the next number and writes the event and one outbox row per accepted controller in one
+      transaction; 50 concurrent appends to one session leave a gap-free sequence; `events_after` honours `after` and
+      `limit`; a nonce is recorded and removed after `expires_at` plus the tolerance; a `command_log` row is written; the file
+      is in WAL mode.
+- [ ] T015 Implement `AH/host/store.rs` through `haex_crdt::rusqlite` (one `Connection` behind a lock, calls on a blocking
+      thread), with the table creation in `AH/host/store_schema.rs` (data-model.md, research R5). The file is opened at
+      `<AppLocalData>/agent-host/host.db` by the caller; the store takes a path.
+- [ ] T016 [P] Write the failing `AH/host/config_tests.rs`, then `AH/host/config.rs`: `HostConfig` holds the accepted
+      controllers, the project map (identity to folder), the start validity, the skew tolerance and the limit of parallel
+      sessions; the defaults are the spec's (10 min, 2 min); an unknown project identity resolves to nothing.
+- [ ] T017 [P] Write the failing `AH/host/intake_tests.rs` with a stub handler: the order of the pipeline is open the seal
+      (a failure is dropped and logged), parse (`malformed`), sender on the list (`notAllowed`), the validity checks, the
+      nonce (`replay`), dispatch; each command gets one `result` sealed to its sender and a `command_log` row; a message of
+      an unknown type is logged and ignored, never fatal; the nonce and the effect of a command are recorded in one
+      transaction.
+- [ ] T018 Implement the intake in `AH/host/commands.rs` (a `Handler` trait, a registry of handlers by type, the results) and
+      `AH/host/log.rs`.
+- [ ] T019 [P] Write the failing `AH/host/agent_tests.rs`: each line of the host line format parses to its output; a line that
+      does not parse becomes `raw`; an end of lines without `finish` is a crash (contracts/seams.md).
+- [ ] T020 Implement `AH/host/agent.rs`: `AgentLauncher`, `AgentDriver`, `StartSpec`, the line parser.
+- [ ] T021 [P] Write the failing `AH/testing/fake_agent_tests.rs`, then `AH/testing/fake_agent.rs`: the `Script` builder of
+      contracts/seams.md (`text`, `tool_call`, `tool_result`, `ask`, `pause`, `malformed_line`, `copy_of`, `finish`,
+      `crash`); a `pause` holds until the test releases it; `ask` waits for `answer`.
+- [ ] T022 Write `AH/testing/harness.rs` (host side): a host with a store in a temporary directory, a `ManualClock`, an
+      `InMemoryRelay`, a `TestSeal`, a `FakeAgent` launcher and a test controller identity; a helper that sends a command from
+      a controller key.
+- [ ] T023 Checkpoint: `agent_host::host` (store, config, intake, agent) and `agent_host::testing` pass.
+
+## Phase 3: User Story 1 - Events arrive in order and without loss (P1)
+
+**Goal**: a controller's view of a session is the ordered, complete list of its events, each once, also after an absence
+and with a misbehaving relay (FR-001 to FR-006, FR-011, FR-015, FR-020, FR-021).
+
+**Independent test**: a scripted fake session of many steps; the controller goes offline in the middle and the relay
+misbehaves; the controller returns; its list equals the host's transcript.
+
+- [ ] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
+      FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
+      session `done`; a crash ends it `error` with reason `crashed`; a malformed line is a `raw` step and the session goes
+      on.
+- [ ] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
+      yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
+      filled; the list of a session is the events in order; the buffer is bounded.
+- [ ] T026 [P] [US1] Write the failing `AH/host/outbox_tests.rs`: an event is stored first, then the outbox publishes one sealed
+      copy per accepted controller; a relay error retries with back-off (paused time) and the row stays; the row is removed
+      after the relay took it; a session runs to its end with the relay offline from the start, its transcript is complete,
+      and the outbox flushes when the relay returns (constitution VII, research R10).
+- [ ] T027 [US1] Write the failing `AH/host/events_flow_tests.rs` for the acceptance scenarios 1 to 5 of US1: 20 steps arrive in
+      order once; offline during steps 8 to 15 then `history` after 7 gives exactly those and then the live ones; duplicates
+      and reordering change nothing; a dropped event 12 is noticed at 13 and repaired by `history`; a controller away
+      longer than the relay's retention still gets everything from the store.
+- [ ] T028 [US1] Implement `AH/host/sessions.rs`: session creation, the reading of the agent's lines into events, the state
+      changes of data-model.md, one task per session.
+- [ ] T029 [US1] Implement `AH/host/outbox.rs`: publish from the outbox with retry and back-off; the agent and the store never
+      wait for the relay.
+- [ ] T030 [US1] Implement `AH/controller/view.rs`: the per-session view of data-model.md, over `protocol/sequence.rs`.
+- [ ] T031 [US1] Implement the handlers `list` (descriptions and last sequence numbers) and `history` (events after N, with a
+      limit, within the size limits; `unknownSession` otherwise) in `AH/host/handlers_read.rs` and register them in the
+      intake.
+- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session and
+      asks for missing ranges; make T027 pass.
+- [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
+
+## Phase 4: User Story 2 - The host acts only on valid commands (P1)
+
+**Goal**: a stale, replayed, unauthorised or misdirected command has no effect, a valid one has it exactly once, and every
+command gets a result with a reason and a log row (FR-002 to FR-004, FR-007 to FR-010, FR-012).
+
+**Independent test**: a matrix of commands against the manual clock, one case per row of the validity table and per refusal
+reason, each checked for "no effect" or "effect exactly once".
+
+- [ ] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
+      valid answer wins and a second is `alreadyAnswered`; an answer to a closed request is `notOpen`; an answer that names
+      another session's request id is `notOpen`; the `answered` event is appended; the session is `waiting` while a request is
+      open and `running` after.
+- [ ] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
+      an unknown project is `unknownProject`; a path or command line in the body is never passed on (the `StartSpec` holds
+      only the folder the host resolved); the limit of parallel sessions gives `limitReached`; `instruction` reaches the
+      driver once; `interrupt` closes open requests with `interrupted`; `stop` ends the session `done` with reason
+      `stopped`; `answer` calls the driver once.
+- [ ] T036 [US2] Write the failing `AH/host/commands_matrix_tests.rs`: a table of at least 30 rows, one per row of the validity
+      table and per refusal reason: the boundaries of start (9 min 59 s accepted, 10 min 01 s `expired`, with a tolerance of
+      zero), the boundaries of the 24 h rows, `clockSkew`, `validityTooLong` for `start` and for an answer, `replay` (also
+      after the store was reopened), `malformed`, `unknownSession`, `notOpen`, `alreadyAnswered` with two controllers,
+      `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no
+      effect, the reason in the result and a log row.
+- [ ] T037 [US2] Implement `AH/host/requests.rs`: the request lifecycle of data-model.md in one transaction with the event.
+- [ ] T038 [US2] Implement the handlers `start`, `answer`, `instruction`, `interrupt`, `stop` in `AH/host/handlers_write.rs`,
+      with the project lookup through `HostConfig` and the parallel limit.
+- [ ] T039 [US2] Register the write handlers in the intake, apply the configured start validity, and make T034 to T036 pass.
+- [ ] T040 [US2] Checkpoint: `agent_host::host::requests`, `handlers_write` and `commands_matrix` pass.
+
+## Phase 5: User Story 3 - Several sessions stay apart (P1)
+
+**Goal**: one host runs several sessions with their own ids, numbers and questions, and nothing of one is taken for another
+(FR-011 to FR-013).
+
+**Independent test**: three fake sessions in parallel with interleaved events and questions; each session's view checked on
+its own; cross-session answers refused.
+
+- [ ] T041 [P] [US3] Write the failing `AH/host/multi_session_tests.rs`: three parallel sessions interleave on the relay and the
+      controller reconstructs each separately; an answer with session A and B's request id is refused; a state change of B
+      reaches the controller while a long `history` of A is still being served; a copy made by the fake agent has its own
+      id and `parent_id`, and `list` shows the link; the limit of parallel sessions holds.
+- [ ] T042 [US3] Make `AH/host/sessions.rs` and `AH/host/outbox.rs` serve sessions independently: ordering per session only, no
+      head-of-line blocking across sessions in the outbox or in `history`.
+- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` set `parent_id`, and the description carries the
+      link (`AH/host/sessions.rs`).
+- [ ] T044 [US3] Checkpoint: `agent_host::host::multi_session` passes.
+
+## Phase 6: User Story 4 - The transcript survives a restart, and large output comes in pieces (P2)
+
+**Goal**: nothing is lost or reused across a restart; a large output is stored whole and fetched in chunks; a store that
+cannot be written is never silent (FR-014 to FR-018).
+
+**Independent test**: restart the host at random points of a scripted session; fetch a large output in chunks and compare
+bytes.
+
+- [ ] T045 [P] [US4] Write the failing `AH/host/restart_tests.rs`: after reopening the store every earlier event is there and
+      the next event continues the sequence; a session whose agent cannot be reattached ends `error` with reason
+      `hostRestarted`; its open requests are closed with `hostRestarted` and the `closed` events are appended; a controller
+      that returns learns it through `history`; a used nonce is still refused after the restart.
+- [ ] T046 [P] [US4] Write the failing `AH/host/output_tests.rs`: a 10 MB result is stored whole in `outputs`; the `step` event
+      carries at most `STEP_TEXT_BYTES` of text, `truncated: true` and the `outputId`; `output` chunks of at most
+      `OUTPUT_CHUNK_BYTES` reassemble to the original bytes; no event and no sealed message exceeds its limit; `history` of
+      an ended session from N returns all events from N.
+- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is
+      `storeUnavailable`; a running session's agent is stopped, the session is `error` with reason `storeUnavailable`, an
+      unstored `state` event with the next number is published from memory so the controller is told, and no event is
+      dropped without that; starts are accepted again after a probe write succeeds.
+- [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a nonce is kept until its `expires_at` plus the tolerance and
+      then removed; the table stays bounded over many commands (the manual clock moves a day).
+- [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
+      `error` with `hostRestarted`, their open requests close, the events are appended.
+- [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
+      the `output` handler; apply `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` when an event is built.
+- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add what it does to
+      `specs/114-remote-agent-host-core/data-model.md` (the unstored `state` event).
+- [ ] T052 [US4] Implement the nonce removal in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
+      `store_failure` and `nonce` pass.
+
+## Phase 7: User Story 5 - The open questions of the design get evidence (P2)
+
+**Goal**: each of the six questions has a written note with a verdict (FR-022). The operator's own setup is needed; probe code
+is throwaway, on a branch `spike/114-<n>`, named in the note by commit, never merged; a note holds no address, key, token or
+secret log (constitution I, research R12).
+
+**Independent test**: a reviewer reads a note and decides whether the design assumption stands, without repeating the spike.
+
+- [x] T053 [US5] S6, the reuse assessment of the chat transport: done with the plan, in `research.md`.
+- [ ] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
+      the relays named in the environment and reads them back with a second client; record the round-trip time, the largest
+      event accepted, the rate before throttling, whether an expiration mark is honoured and whether non-stored events pass;
+      write the note under S1 in `specs/114-remote-agent-host-core/research.md`.
+- [ ] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
+      permission request, in a session started by hand and one in VS Code; then a stop hook that returns an instruction;
+      record the time limit, what the agent does after it, and whether the payload carries the session id; write the note
+      under S2.
+- [ ] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
+      `claude agents --json`; record whether it continues the session or starts a copy and what the listing shows; write the
+      note under S3.
+- [ ] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
+      second client and the VS Code extension; record what attaches; write the note under S4.
+- [ ] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
+      subscription and logs connection state and the time a published event takes to arrive, with the screen off for 10
+      minutes and for an hour, with and without a foreground service; write the note under S5 and point the separate
+      background spec at it.
+- [ ] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
+- [ ] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
+      correct `docs/plans/2026-12-05-remote-agent-host-design.md` where a verdict changes it.
+
+## Phase 8: Polish and cross-cutting
+
+- [ ] T061 Write `AH/randomised_tests.rs`, seeded through `AGENT_HOST_SEED`: SC-001 (1,000 runs of a scripted session with the
+      relay duplicating, reordering, dropping and going offline at random; the controller's list per session equals the host's
+      transcript), SC-002 (a controller away during 10,000 events catches up, each event once), SC-005 (100 restarts at
+      random points: no sequence number reused, no event lost, no used nonce accepted again).
+- [ ] T062 Run the whole suite once and note the time in the pull request: it MUST finish in under a minute with no network
+      and no waiting in real time (SC-007); if it does not, find the test that waits in real time and move it to the clock.
+- [ ] T063 Write the ADR `docs/adr/0030-remote-agent-host.md` (status proposed; the format of ADR 0005): the transport is
+      Nostr, the host holds its own key pair and only the vault's public key, who may command it is decided by the signed
+      device list, a host is not a linked device, a start command is short-lived. Link the design document and this spec.
+      Check the next free number first.
+- [ ] T064 Add to `CONTEXT.md` the terms **Agent host**, **Controller**, **Host session** (a run of an agent; say how it differs
+      from the **Active Session**, the **Sitzung (wm session)** and the vault session, and mark "session" alone as to avoid),
+      **Request** (an open question or approval; point at the **Rückfrage** it mirrors) and **Control stream**.
+- [ ] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
+      kind (deleting the file would forget the nonces, research R5); otherwise add a line to
+      `specs/112-device-local-data/plan.md` that this registration is due when it lands.
+- [ ] T066 Run each command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
+- [ ] T067 Run `cargo fmt --check`, `cargo clippy --lib` (fix warnings in `AH/`; older warnings elsewhere are not this task),
+      `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
+      ends over 500 lines.
+- [ ] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's
+      steps 2 to 6 (the production seal and the ratchet's extraction, the Nostr adapter, the adapters of the real CLIs, pairing).
+
+## Dependencies and order
+
+- **Setup (T001-T003)** first. **Foundational (T004-T023)** blocks every story: protocol and test infrastructure (A), then store,
+  intake and agent seam (B).
+- **US1** needs A and B. **US2** needs US1 (the intake, the outbox and the sessions are used by the write handlers). **US3**
+  and **US4** need US2 (they extend sessions and the intake). US3 and US4 do not depend on each other.
+- **US5 (spikes)** has no dependency on code and starts at any time; T059 needs T046 and T054.
+- **Polish** needs all stories; T061 needs US4 for restarts.
+- Inside a story: tests first and seen to fail, then the implementation, then the checkpoint.
+
+### Parallel examples
+
+- After T001: T002 and T003 together.
+- Protocol tests T004, T006, T008, T010, T011 are five different files and can be written together; their implementations
+  T005, T007, T009 are independent of each other too.
+- In B: T014, T016, T017, T019 and T021 are different files and can be written together.
+- US1 tests T024, T025, T026 together; US2 tests T034, T035 together; US4 tests T045 to T048 together.
+- The five spikes T054 to T058 are independent of each other and of the code.
+
+## Implementation strategy
+
+1. **Smallest useful slice**: Setup, Foundational and US1 (PRs A to C). A host streams a fake session to a controller that
+   catches up after an absence over a misbehaving relay: the reason for the transport is demonstrated.
+2. **Then the security core**: US2 (PR D). Nothing real is attached before the validity rules and the refusal matrix pass.
+3. **Then US3 and US4** (PRs E and F), in either order.
+4. **Spikes in parallel from the first day**: S1 can lower the constants of T007 and S2 to S4 decide the shape of steps 2 and
+   5 of the design; none blocks PRs A to F.
+5. **Last**: the randomised runs, the ADR, the glossary, close-out (PR G). Before the design's step 4 (a phone showing real
+   agents): the production seal and the ratchet's extraction, which this spec names and does not build.
