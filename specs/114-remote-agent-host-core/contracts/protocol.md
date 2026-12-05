@@ -31,7 +31,7 @@ supported command with an invalid body is refused as `malformed`.
 
 | Stream                      | Session | Carries                                                           | Numbered by                              | Gaps                                          |
 | --------------------------- | ------- | ----------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
-| Control, host to controller | `null`  | `result`                                                          | the host, separately for each controller | `resultHistory` fetches a missing range         |
+| Control, host to controller | `null`  | `result`                                                          | the host, separately for each controller | `resultHistory` fetches a missing range       |
 | Control, controller to host | `null`  | `start`, `list`, `resultHistory`                                  | each controller, in its own stream       | allowed (a command may expire unsent)         |
 | Session events              | the id  | transcript events (below)                                         | the host                                 | none: the controller asks for a missing range |
 | Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | each controller, in its own stream       | allowed                                       |
@@ -57,28 +57,28 @@ and receives `replay`, it recovers that command's original outcome with `resultH
 
 ## Validity
 
-| Type                                                                           | Maximum `expiresAt - issuedAt` | Default | Configurable     |
-| ------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
-| Events (`created`, `state`, `step`, `request`, `answered`, `closed`), `result` | 30 days                        | 30 days | no               |
-| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory` | 24 h | 24 h | no |
-| `start`                                                                        | the host's start validity      | 10 min  | yes, at the host |
+| Type                                                                                       | Maximum `expiresAt - issuedAt` | Default | Configurable     |
+| ------------------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
+| Events (`created`, `state`, `step`, `request`, `answered`, `closed`), `result`             | 30 days                        | 30 days | no               |
+| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory` | 24 h                           | 24 h    | no               |
+| `start`                                                                                    | the host's start validity      | 10 min  | yes, at the host |
 
 The skew tolerance defaults to 2 minutes and is configurable when the host store is first created. It is persisted with the
 store and cannot change during that store's lifetime, even after replay-protection data has been pruned.
 
 ## Commands (controller to host)
 
-| Type          | Body                                                                    | Effect                                                                                                                                                                                           |
-| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Type            | Body                                                                    | Effect                                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
-| `list`          | `after` (cursor, optional), `limit`                                       | One bounded page of session descriptions and last sequence numbers, with `nextCursor` or null |
-| `resultHistory` | `after` (last contiguous result seq), `limit`                              | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null |
-| `answer`      | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                           |
-| `instruction` | `text`                                                                  | Passes text to the agent                                                                                                                                                                         |
-| `interrupt`   | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`                                                                                                                              |
-| `stop`        | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`                                                                                                                                    |
-| `history`     | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                   |
-| `output`      | `outputId`, `offset`, `length`                                          | One chunk (at most `OUTPUT_CHUNK_BYTES`) of a stored output                                                                                                                                      |
+| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of session descriptions and last sequence numbers, with `nextCursor` or null                                                                    |
+| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                             |
+| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                           |
+| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                         |
+| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`                                                                                              |
+| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`                                                                                                    |
+| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                   |
+| `output`        | `outputId`, `offset`, `length`                                          | One chunk (at most `OUTPUT_CHUNK_BYTES`) of a stored output                                                                                                      |
 
 ## Results (host to controller, control stream)
 
