@@ -1,0 +1,46 @@
+# Contract: an extension that delivers suites
+
+Any extension that follows this contract may deliver suites; the project's own is `extensions/selftest/`. The app labels
+each result with the extension's id and name. That is information, not trust (spec FR-011).
+
+## What the extension declares
+
+- In its manifest, a tool `selftest.run` with the input `{ runId: string, suite: string, deadlineMs: number }` and the
+  result `{ done: boolean, count: number }`. The tool's declared effect is the one of a read of the device (no vault writes
+  beyond its own table). The install confirms it like any tool (ADR 0004, direction A).
+- A migration that creates the table `selftest_results_no_sync` in its own prefix (extensions may own `_no_sync` tables,
+  ADR 0008 and `extensions/sql/migrate_rules.rs`).
+- A list of its suites in the manifest metadata (`selftest.suites`: id and name) so the page can list them before a run.
+
+## The table
+
+| Column                    | Type             | Rule                                                           |
+| ------------------------- | ---------------- | -------------------------------------------------------------- |
+| `run_id`                  | TEXT             | The id the app passed to the tool                              |
+| `seq`                     | INTEGER          | Order, unique with `run_id`                                    |
+| `suite`                   | TEXT             | A suite the extension listed                                   |
+| `check_id`                | TEXT             | Stable id, at most 128 characters                              |
+| `name`                    | TEXT             | At most 256 characters                                         |
+| `outcome`                 | TEXT             | `passed`, `failed`, `skipped`, `not_applicable`, `measurement` |
+| `duration_ms`             | INTEGER          | 0 to 3 600 000                                                 |
+| `detail`                  | TEXT             | At most 8 KiB, shown as text only                              |
+| `value`, `unit`, `target` | REAL, TEXT, REAL | Only for `measurement`; finite numbers                         |
+
+## What the app does
+
+1. Calls the tool for each chosen suite with a deadline; the host opens the extension's window minimized when none is open.
+2. Reads the rows of `run_id` with the raw connection after the call ends or the deadline passes.
+3. Validates each row against the table above; keeps valid rows, counts the rest in `droppedRows` with the reason; stops at
+   500 rows or 256 KiB per run and extension.
+4. After harvesting, deletes every extension-table row for that `runId`, including invalid or over-limit rows. The core
+   `selftest_results_no_sync` table is the retained copy and is cleared through the `self-test` kind of spec 112. Startup
+   cleanup also removes buffer rows for an interrupted run.
+5. A measurement is judged only on a reference device (R15).
+6. A frame that does not start is a failed check with the reason the host saw (policy, web view), and the app's own suites
+   still run (US3 scenario 2). A tool call that outlives its deadline is a failed check that says where it stopped.
+
+## The project's extension
+
+First suite: the file streams of spec 109 (open a stream, read ranges, play and seek a video, a refused address, close),
+with the same checks as `scripts/e2e/scenarios/extension-file-streams.test.ts` so the real frame is checked on Windows and
+macOS too. It is signed with a key from a public seed (ADR 0012) and embedded in the app as a resource.
