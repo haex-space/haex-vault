@@ -54,15 +54,39 @@ function rss(pid: number): number {
   }
 }
 
-/** The app and its web view processes of this instance; not the driver or other tools. */
-function appMemory(instance: Instance): number {
-  return findByMarker(instance.marker)
-    .filter(
-      (process) =>
-        process.pid === instance.pid ||
-        /^WebKit(Web|Network|GPU)Process$/.test(basename(process.exe ?? '')),
+type Role = 'app' | 'web' | 'network' | 'gpu'
+
+/** The resident memory of the app and of each of its web view processes, by role; not the driver. */
+function processMemory(instance: Instance): Map<Role, number> {
+  const memory = new Map<Role, number>()
+  for (const process of findByMarker(instance.marker)) {
+    const name = basename(process.exe ?? '')
+    const role: Role | undefined =
+      process.pid === instance.pid
+        ? 'app'
+        : name === 'WebKitWebProcess'
+          ? 'web'
+          : name === 'WebKitNetworkProcess'
+            ? 'network'
+            : name === 'WebKitGPUProcess'
+              ? 'gpu'
+              : undefined
+    if (role) memory.set(role, (memory.get(role) ?? 0) + rss(process.pid))
+  }
+  return memory
+}
+
+const total = (memory: Map<Role, number>) =>
+  [...memory.values()].reduce((sum, bytes) => sum + bytes, 0)
+
+/** What each role grew from `idle` to `peak`, in MiB, as text. */
+function breakdown(idle: Map<Role, number>, peak: Map<Role, number>): string {
+  return [...peak.keys()]
+    .map(
+      (role) =>
+        `${role} ${(((peak.get(role) ?? 0) - (idle.get(role) ?? 0)) / MIB).toFixed(1)}`,
     )
-    .reduce((sum, process) => sum + rss(process.pid), 0)
+    .join(', ')
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -145,69 +169,96 @@ scenario(
       return answer.result as { url: string; size: number }
     }
 
-    // SC-001: 2 GiB read in parts, and the memory of the app does not follow it.
+    // What fails is collected and judged at the end, so one run yields every number.
+    const failures: string[] = []
+
+    // SC-001: 2 GiB read in parts, and the memory of the app does not follow it. The same read is
+    // run with parts of 8 MiB (the spec's measurement, judged) and of 1 MiB (only reported): if the
+    // memory follows the size of the part, the web view's collector is what holds it, not the host.
     const expected = writeParts(files.path('big.bin'))
     const big = await open(files.path('big.bin'))
     assert.equal(big.size, PARTS * PART)
-    await sleep(2000)
-    const idle = Math.min(
-      ...(await Promise.all(
-        [0, 1, 2].map(async () => {
-          await sleep(500)
-          return appMemory(instance)
-        }),
-      )),
-    )
-    await inFrame(
-      instance,
-      probe,
-      `const [url, size] = arguments
-       window.streamRead = { done: false, error: null, parts: 0, digest: null }
-       ;(async () => {
-         const part = ${PART}
-         const digests = []
-         for (let offset = 0; offset < size; offset += part) {
-           const end = Math.min(offset + part, size) - 1
-           const response = await fetch(url, { headers: { Range: 'bytes=' + offset + '-' + end } })
-           if (response.status !== 206) throw new Error('status ' + response.status)
-           const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()))
-           for (const byte of hash) digests.push(byte)
-           window.streamRead.parts += 1
-         }
-         const all = new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(digests)))
-         window.streamRead.digest = Array.from(all).map((b) => b.toString(16).padStart(2, '0')).join('')
-         window.streamRead.done = true
-       })().catch((error) => { window.streamRead.error = String(error); window.streamRead.done = true })`,
-      [big.url, big.size],
-    )
-    let peak = idle
-    const started = Date.now()
-    for (;;) {
-      const state = await inFrame<{
-        done: boolean
-        error: string | null
-        digest: string | null
-      }>(
+
+    async function measureRead(part: number, checksum: string | undefined) {
+      await sleep(3000)
+      const samples: Array<Map<Role, number>> = []
+      for (let i = 0; i < 3; i += 1) {
+        await sleep(500)
+        samples.push(processMemory(instance))
+      }
+      const idle = samples.reduce((least, one) =>
+        total(one) < total(least) ? one : least,
+      )
+      await inFrame(
         instance,
         probe,
-        `return JSON.parse(JSON.stringify(window.streamRead))`,
+        `const [url, size, part] = arguments
+         window.streamRead = { done: false, error: null, parts: 0, digest: null }
+         ;(async () => {
+           const digests = []
+           for (let offset = 0; offset < size; offset += part) {
+             const end = Math.min(offset + part, size) - 1
+             const response = await fetch(url, { headers: { Range: 'bytes=' + offset + '-' + end } })
+             if (response.status !== 206) throw new Error('status ' + response.status)
+             const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()))
+             for (const byte of hash) digests.push(byte)
+             window.streamRead.parts += 1
+           }
+           const all = new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(digests)))
+           window.streamRead.digest = Array.from(all).map((b) => b.toString(16).padStart(2, '0')).join('')
+           window.streamRead.done = true
+         })().catch((error) => { window.streamRead.error = String(error); window.streamRead.done = true })`,
+        [big.url, big.size, part],
       )
-      peak = Math.max(peak, appMemory(instance))
-      if (state.done) {
-        assert.equal(state.error, null)
-        assert.equal(state.digest, expected, 'the checksum of what was read')
-        break
+      const peak = new Map(idle)
+      let peakTotal = total(idle)
+      const started = Date.now()
+      for (;;) {
+        const state = await inFrame<{
+          done: boolean
+          error: string | null
+          digest: string | null
+        }>(
+          instance,
+          probe,
+          `return JSON.parse(JSON.stringify(window.streamRead))`,
+        )
+        const now = processMemory(instance)
+        peakTotal = Math.max(peakTotal, total(now))
+        for (const [role, bytes] of now)
+          peak.set(role, Math.max(peak.get(role) ?? 0, bytes))
+        if (state.done) {
+          assert.equal(state.error, null)
+          if (checksum !== undefined)
+            assert.equal(
+              state.digest,
+              checksum,
+              'the checksum of what was read',
+            )
+          break
+        }
+        assert.ok(Date.now() - started < 600_000, 'the read ended in time')
+        await sleep(500)
       }
-      assert.ok(Date.now() - started < 600_000, 'the read ended in time')
-      await sleep(1000)
+      return {
+        growth: peakTotal - total(idle),
+        idle: total(idle),
+        detail: breakdown(idle, peak),
+        seconds: (Date.now() - started) / 1000,
+      }
     }
-    const growth = peak - idle
+
+    const eight = await measureRead(PART, expected)
     ctx.step(
-      `2 GiB read in parts: memory grew by ${(growth / MIB).toFixed(1)} MiB over ${(idle / MIB).toFixed(0)} MiB idle (limit ${MEMORY_BUDGET / MIB}), ${((Date.now() - started) / 1000).toFixed(1)} s`,
+      `2 GiB in parts of 8 MiB: memory grew by ${(eight.growth / MIB).toFixed(1)} MiB over ${(eight.idle / MIB).toFixed(0)} MiB idle (limit ${MEMORY_BUDGET / MIB}); by role, each at its own peak: ${eight.detail}; ${eight.seconds.toFixed(1)} s`,
     )
-    assert.ok(
-      growth < MEMORY_BUDGET,
-      `the memory grew by ${(growth / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
+    if (eight.growth >= MEMORY_BUDGET)
+      failures.push(
+        `the memory grew by ${(eight.growth / MIB).toFixed(1)} MiB, the limit is ${MEMORY_BUDGET / MIB} MiB`,
+      )
+    const one = await measureRead(MIB, undefined)
+    ctx.step(
+      `2 GiB in parts of 1 MiB (reported only): memory grew by ${(one.growth / MIB).toFixed(1)} MiB over ${(one.idle / MIB).toFixed(0)} MiB idle; by role: ${one.detail}; ${one.seconds.toFixed(1)} s`,
     )
 
     // SC-002: a video of 1 GB starts fast, and a jump to the middle too.
@@ -244,10 +295,10 @@ scenario(
     ctx.step(
       `1 GB video: starts in ${timing.start.toFixed(0)} ms (limit ${START_MS}), jump to the middle in ${timing.jump.toFixed(0)} ms (limit ${JUMP_MS})`,
     )
-    assert.ok(
-      timing.start < START_MS,
-      `the video started in ${timing.start} ms`,
-    )
-    assert.ok(timing.jump < JUMP_MS, `the jump took ${timing.jump} ms`)
+    if (timing.start >= START_MS)
+      failures.push(`the video started in ${timing.start.toFixed(0)} ms`)
+    if (timing.jump >= JUMP_MS)
+      failures.push(`the jump took ${timing.jump.toFixed(0)} ms`)
+    assert.equal(failures.length, 0, failures.join('; '))
   },
 )
