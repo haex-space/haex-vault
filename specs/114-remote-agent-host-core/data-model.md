@@ -26,6 +26,11 @@ version in `meta`. Times are milliseconds since the Unix epoch.
 (and its outbox row); recording a sender-scoped nonce and applying the effect of its command; answering a request and
 appending the `answered` event.
 
+If an event write fails, the host MUST NOT publish an in-memory event with a sequence number it could not commit. It stops
+the affected agent and holds the error transition until a store probe succeeds, then appends the error state and outbox row
+atomically before publication. If the process restarts before storage recovers, ordinary recovery records
+`hostRestarted`; no sequence is consumed by an unpublished event.
+
 **Not in the store** (configuration given to the host in this spec, persisted in step 3): the list of accepted controllers
 (public keys), the project map (identity to folder), the start validity, the skew tolerance and the limit of parallel
 sessions.

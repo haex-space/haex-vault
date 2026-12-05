@@ -75,6 +75,8 @@ result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", rea
 `data` carries the new session id for `start`, the session list for `list`, the events for `history`, the bytes (base64) for
 `output`. A `history` result is a fresh control-stream envelope; its event bodies retain their original session sequence
 numbers, and no expired event envelope is replayed. A message of an unknown `type` gets no result; it is logged and ignored.
+If the store cannot commit a result, the host logs the refusal locally and delays its response until it can safely allocate
+and persist the recipient's next result sequence; it never sends an uncommitted sequence number.
 
 ### Reasons
 

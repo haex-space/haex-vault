@@ -224,10 +224,11 @@ bytes.
       carries at most `STEP_TEXT_BYTES` of text, `truncated: true` and the `outputId`; `output` chunks of at most
       `OUTPUT_CHUNK_BYTES` reassemble to the original bytes; no event and no sealed message exceeds its limit; `history` of
       an ended session from N returns all events from N.
-- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is
-      `storeUnavailable`; a running session's agent is stopped, the session is `error` with reason `storeUnavailable`, an
-      unstored `state` event with the next number is published from memory so the controller is told, and no event is
-      dropped without that; starts are accepted again after a probe write succeeds.
+- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
+      as `storeUnavailable`; a running session's agent is stopped and the failure is recorded locally; no event is published
+      before its body and sequence are committed. After a probe write succeeds, the `state(error, storeUnavailable)` event
+      and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
+      reusing a sequence number; starts are accepted again after the probe succeeds.
 - [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       tolerance and then removed; the table stays bounded over many commands (the manual clock moves a day); the same nonce
       from another sender is a different command.
@@ -238,8 +239,8 @@ bytes.
       `specs/114-remote-agent-host-core/data-model.md`.
 - [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
       the `output` handler; apply `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` when an event is built.
-- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add what it does to
-      `specs/114-remote-agent-host-core/data-model.md` (the unstored `state` event).
+- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
+      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
 - [ ] T052 [US4] Implement the nonce removal in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
       `store_failure` and `nonce` pass.
 
@@ -292,7 +293,7 @@ secret log (constitution I, research R12).
       kind (deleting the file would forget the nonces, research R5); otherwise add a line to
       `specs/112-device-local-data/plan.md` that this registration is due when it lands.
 - [ ] T066 Run each command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
-- [ ] T067 Run `cargo fmt --check`, `cargo clippy --lib` (fix warnings in `AH/`; older warnings elsewhere are not this task),
+- [ ] T067 Run `cargo fmt --check`, `cargo clippy --all-targets` (fix warnings in `AH/`; older warnings elsewhere are not this task),
       `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
       ends over 500 lines.
 - [ ] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's

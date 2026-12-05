@@ -183,8 +183,10 @@ without repeating the spike.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
-- The store cannot be written (disk full): the host refuses new start commands, reports the error to the controller, and
-  never drops an event silently.
+- The store cannot be written (disk full): the host refuses new starts as `storeUnavailable`, stops affected agents and
+  records the failure locally. It does not publish an event whose sequence and body were not committed to the transcript.
+  When storage recovers, it commits and publishes the error state; if the host restarts first, normal recovery records
+  `hostRestarted`. The controller is told once a durable event can be written.
 - An event would exceed the size the relays accept: it is shortened and marked, never split into an unordered pile.
 - Nonces of accepted commands are remembered for as long as the commands could still be valid, then removed, so the store
   of nonces stays bounded.
@@ -217,7 +219,7 @@ without repeating the spike.
   nonce. This lets two controllers send commands to the same session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`).
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`). When local storage cannot commit a result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
@@ -243,8 +245,10 @@ without repeating the spike.
   output can be fetched in chunks that reassemble to the original bytes.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
   and marked.
-- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and report the error, and MUST
-  NOT drop an event silently.
+- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
+  NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
+  locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
+  `hostRestarted` without reusing a sequence number.
 
 **Test infrastructure**
 
