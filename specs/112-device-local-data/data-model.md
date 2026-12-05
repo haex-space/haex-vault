@@ -4,14 +4,14 @@ Nothing is stored: the model is the registry (code) and what the commands return
 
 ## Kind
 
-| Field     | Meaning                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------- |
-| `id`      | Stable string, the key of the i18n texts and of the commands: `diagnostic-log`, `extension-data:<id>` |
-| `scope`   | `vault` (this vault on this device) or `shared` (every vault of this device)                          |
-| `class`   | `clearable` or `protected`                                                                            |
-| `sources` | The tables and the `LocalFolder`s it holds; every source belongs to exactly one kind                  |
-| `bytes`   | Size now (R8)                                                                                         |
-| `busy`    | Whether the owner says it is in use (clearable only)                                                  |
+| Field     | Meaning                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `id`      | Stable string used by commands: `diagnostic-log`, `extension-data:<id>`; built-in ids also select i18n keys |
+| `scope`   | `vault` (this vault on this device) or `shared` (every vault of this device)                                |
+| `class`   | `clearable` or `protected`                                                                                  |
+| `sources` | The tables and the `LocalFolder`s it holds; every source belongs to exactly one kind                        |
+| `bytes`   | Size now (R8)                                                                                               |
+| `busy`    | Whether the owner says it is in use (clearable only)                                                        |
 
 Texts are not fields. Built-in kinds use `localData.kind.<id>.name`, `.purpose`, `.loss` (clearable) or `.reason`
 (protected). Runtime extension kinds share `localData.kind.extension-data.name`, `.purpose`, `.loss` or `.reason`; the name
@@ -25,7 +25,8 @@ is interpolated from the extension's display name, or its id when the extension 
 ## First classification
 
 From the migrations; the list is re-read from a migrated vault by the test of research R2. **P** protected, **C** clearable.
-A protected line with "owner" in the reason is protected until its owning spec says what a person loses (R3).
+**P*** is protected unless the extension's last verified signed manifest opts in to clearing its device-local data. A
+protected line with "owner" in the reason is protected until its owning spec says what a person loses (R3).
 
 | Kind (`id`)            | Class | Tables and folders                                                                                                                   | Reason, or the loss                                                                                             |
 | ---------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +40,7 @@ A protected line with "owner" in the reason is protected until its owning spec s
 | `window-session`       | C     | `wm_sessions_no_sync`                                                                                                                | The windows are not restored at the next start                                                                  |
 | `chat-files-cache`     | P     | `chat_attachment_files_no_sync`, `chat_blobs_no_sync`, `chat_group_parts_no_sync`                                                    | Keep protected until the owning spec confirms originals are kept elsewhere                                      |
 | `models` (shared)      | C     | `<AppLocalData>/models/`                                                                                                             | Downloaded models must be downloaded again; imported GGUF files must be re-imported; other vaults lose them too |
-| `cache` (shared)       | C     | thumbnails, notification icons, regenerable scratch and log snapshot (all under the cache folder)                                    | These files are made again when needed; other vaults lose them too                                              |
+| `cache` (shared)       | C     | thumbnails, notification icons, regenerable scratch and log snapshot under the cache folder; excludes the next two rows              | These files are made again when needed; other vaults lose them too                                              |
 | `pending-attachments`  | P     | `pasted-attachments` under the cache folder                                                                                          | Unsent pasted attachments are lost                                                                              |
 | `pending-shared-files` | P     | `shared-files` under the cache folder                                                                                                | Files pending in Android's share window are lost                                                                |
 | `device-keys`          | P     | `device_keys_no_sync`, `vault_content_keys_no_sync`, `vault_identity_secret_no_sync`, `link_join_resume_no_sync`                     | Deleting a key makes the vault or this device's identity unusable                                               |
