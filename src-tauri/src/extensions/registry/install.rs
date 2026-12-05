@@ -44,7 +44,7 @@ pub(crate) fn reject_unconfirmed_downgrade(
         if !is_installed(q, extension_id)? {
             return Ok(None);
         }
-        effective_bundle(q, extension_id)
+        Ok(effective_bundle(q, extension_id)?)
     })?;
     if current.is_some_and(|current| version < current.version) {
         return Err(HaexError::ExtensionInstall {
