@@ -65,7 +65,7 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       the tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
       `clockSkew`; the start maximum follows the host's configured start validity; a clock that moves back does not accept an
       expired message.
-- [ ] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+- [ ] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
       `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min)
       and
       `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
@@ -158,11 +158,14 @@ repaired from retained results with the original sequence numbers.
 - [ ] T031 [US1] Implement the handlers `list` (stable-cursor pages of descriptions and last sequence numbers),
       `resultHistory` (bounded pages of retained results after a recipient sequence), and `history` (events after N, with a
       limit, within the size limits; `unknownSession` otherwise) in `AH/host/handlers_read.rs` and register them in the intake.
-      A `history` answer carries its events inside a fresh `result` envelope with current validity and each event's original
-      sequence number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an
-      expired event envelope as current.
-- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session and
-      asks for missing ranges; make T027 pass.
+      Cap event bodies, result bodies and list entries at `MAX_RECOVERY_ITEM_BYTES`; every serialized recovery envelope MUST
+      fit `MAX_EVENT_BYTES`, including a one-item first page, and each page MUST advance when more items remain. A `history`
+      answer carries its events inside a fresh `result` envelope with current validity and each event's original sequence
+      number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an expired
+      event envelope as current.
+- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
+      periodically compares its last applied sequence with the latest sequence in `list`, and asks for missing ranges even when
+      the final event was dropped; make T027 pass.
 - [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
 
 ## Phase 4: User Story 2 - The host acts only on valid commands (P1)
@@ -189,7 +192,8 @@ reason, each checked for "no effect" or "effect exactly once".
       the same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
       supported command with an invalid body, `unknownSession`, `notOpen`, `alreadyAnswered` with two controllers,
       `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no effect and a local log row; for `storeUnavailable`, restore writes
-      before asserting the delayed refusal result and durable log row. Test that `list` rejects limits outside 1..=32 and
+      before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
+      exactly one effect. Test that `list` rejects limits outside 1..=32 and
       `resultHistory` rejects limits outside 2..=32; each stops a page at `MAX_EVENT_BYTES`. Two more rows: an envelope that
       does not parse, or has an unknown version, is dropped and logged and gets no result; a message of an unknown type is
       logged and ignored.
@@ -214,7 +218,8 @@ its own; cross-session answers refused.
       id and `parent_id`, and `list` shows the link; the limit of parallel sessions holds.
 - [ ] T042 [US3] Make `AH/host/sessions.rs` and `AH/host/outbox.rs` serve sessions independently: ordering per session only, no
       head-of-line blocking across sessions in the outbox or in `history`.
-- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` set `parent_id`, and the description carries the
+- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` emit a `{"t":"copy","parentSession":"<UUID>"}` metadata line; the host verifies it,
+      sets `parent_id`, and the description carries the
       link (`AH/host/sessions.rs`).
 - [ ] T044 [US3] Checkpoint: `agent_host::host::multi_session` passes.
 
@@ -242,12 +247,14 @@ bytes.
       and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
       reusing a sequence number; starts are accepted again after the probe succeeds.
 - [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
-      tolerance and then removed; the table stays bounded over many commands (the manual clock moves a day); the same nonce
+      persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
+      nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
       from another sender is a different command.
 - [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. An accepted command is logged as
-      `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns; recovery treats an
-      `accepted-pending` command as uncertain and never delivers it again. Add these outcome values to `command_log` in
+      `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns. A driver error records
+      `delivery-uncertain`, ends the session with `agentControlFailed` and publishes that state event. Recovery treats an
+      `accepted-pending` command as uncertain and never delivers it again. Add these outcomes to `command_log` in
       `specs/114-remote-agent-host-core/data-model.md`.
 - [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
       the `output` handler; apply `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` when an event is built.
@@ -304,7 +311,8 @@ secret log (constitution I, research R12).
 - [ ] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
       kind (deleting the file would forget the nonces, research R5); otherwise add a line to
       `specs/112-device-local-data/plan.md` that this registration is due when it lands.
-- [ ] T066 Run each command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
+- [ ] T066 Implement a runnable harness test `agent_host::testing::quickstart` for the end-to-end quickstart scenario; run each
+      command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
 - [ ] T067 Run `cargo fmt --check`, `cargo clippy --all-targets` (fix warnings in `AH/`; older warnings elsewhere are not this task),
       `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
       ends over 500 lines.

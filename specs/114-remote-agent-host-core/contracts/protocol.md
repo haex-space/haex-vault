@@ -38,13 +38,18 @@ supported command with an invalid body is refused as `malformed`.
 
 Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `(sender, nonce)`. Two controllers on one
 session have two command streams, so their numbers cannot collide; every controller is sent the same events with the same
-numbers. Results use a host-to-controller control stream scoped to the recipient.
+numbers. Results use a host-to-controller control stream scoped to the recipient. A connected controller periodically
+compares each session's last applied event sequence with the latest sequence in `list` and requests `history` for any gap;
+sequence-gap detection alone cannot discover a lost final event.
 
 Every result body is retained by recipient and sequence after its outbox row is accepted by the relay. If a controller detects
 a control-stream gap, it sends `resultHistory` with the last contiguous result sequence and a page limit of at least two; smaller limits are `malformed`.
 The fresh result contains retained original results above that sequence, including their original sequence numbers; it fills
-gaps without replaying expired envelopes. Pages are ordered and bounded to `MAX_EVENT_BYTES`; the controller repeats with the
-last sequence it applied until there is no next page. A retained result for `resultHistory` includes its outcome and cursor
+gaps without replaying expired envelopes. Pages are ordered and bounded to `MAX_EVENT_BYTES`; every event body, result body,
+and list entry is capped at `MAX_RECOVERY_ITEM_BYTES = 12 KiB`, leaving room for recovery-envelope overhead inside the 16 KiB
+envelope limit. Recovery builders MUST also enforce the serialized response limit. Each page advances to the last item it
+includes while entries remain; if the next item cannot fit even on an empty page, the host returns a bounded error and MUST
+NOT return a non-advancing page. The controller repeats with the last sequence it applied until there is no next page. A retained result for `resultHistory` includes its outcome and cursor
 but omits its embedded page, which can be fetched again with a fresh nonce; this keeps nested recovery data bounded. If it
 resends a command
 and receives `replay`, it recovers that command's original outcome with `resultHistory` (or finds its effect with `list` or
@@ -55,10 +60,11 @@ and receives `replay`, it recovers that command's original outcome with `resultH
 | Type                                                                           | Maximum `expiresAt - issuedAt` | Default | Configurable     |
 | ------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
 | Events (`created`, `state`, `step`, `request`, `answered`, `closed`), `result` | 30 days                        | 30 days | no               |
-| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`      | 24 h                           | 24 h    | no               |
+| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory` | 24 h | 24 h | no |
 | `start`                                                                        | the host's start validity      | 10 min  | yes, at the host |
 
-The skew tolerance defaults to 2 minutes and is configurable at the host.
+The skew tolerance defaults to 2 minutes and is configurable when the host store is first created. It is persisted with the
+store and cannot change during that store's lifetime, even after replay-protection data has been pruned.
 
 ## Commands (controller to host)
 

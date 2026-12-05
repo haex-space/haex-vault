@@ -44,16 +44,25 @@ with `Faults { delay, drop_rate, duplicate_rate, reorder, offline_windows, reten
 ## Agent
 
 ```rust
+pub struct AgentSession {
+    pub driver: Box<dyn AgentDriver>,
+    pub control: Box<dyn AgentControl>,
+}
+
 pub trait AgentLauncher: Send + Sync {
-    async fn start(&self, spec: StartSpec) -> Result<Box<dyn AgentDriver>, StartError>;
+    async fn start(&self, spec: StartSpec) -> Result<AgentSession, StartError>;
 }                                           // StartSpec { project_dir, agent, prompt, worktree }
 
 pub trait AgentDriver: Send {
     async fn next_line(&mut self) -> Option<String>;     // None when the agent has ended
-    async fn answer(&mut self, request_id: &str, text: &str) -> Result<(), AgentError>;
-    async fn instruct(&mut self, text: &str) -> Result<(), AgentError>;
-    async fn interrupt(&mut self) -> Result<(), AgentError>;
-    async fn stop(&mut self) -> Result<(), AgentError>;
+}
+
+// Cloneable handle; its writer/control worker is independent of the pending output read.
+pub trait AgentControl: Send + Sync {
+    async fn answer(&self, request_id: &str, text: &str) -> Result<(), AgentError>;
+    async fn instruct(&self, text: &str) -> Result<(), AgentError>;
+    async fn interrupt(&self) -> Result<(), AgentError>;
+    async fn stop(&self) -> Result<(), AgentError>;
 }
 ```
 
@@ -62,7 +71,9 @@ from a script. Production: the adapters of step 2.
 
 ### Host line format (provisional, version 1)
 
-One JSON object per line. The host reads only this; adapters translate a vendor's own stream into it.
+One JSON object per line. The host reads only this; adapters translate a vendor's own stream into it. Output readers buffer
+complete lines independently of the control writer; `next_line` may wait while `AgentControl` delivers commands. Cancelling a
+read must preserve complete lines already written by the agent.
 
 ```text
 {"t":"text","text":"..."}
@@ -70,10 +81,12 @@ One JSON object per line. The host reads only this; adapters translate a vendor'
 {"t":"toolResult","name":"...","text":"...","bytes":N}
 {"t":"question","request":"r1","kind":"question|approval","prompt":"...","options":["..."]}
 {"t":"finish"}
+{"t":"copy","parentSession":"<session UUID>"}
 ```
 
-A line that does not parse is recorded as a `raw` step and the session continues. A process that ends without `finish` is a
-crash (`state error`, reason `crashed`).
+A `copy` line is host metadata, not a transcript step: the host verifies `parentSession` and sets the new session's
+`parent_id`. A line that does not parse is recorded as a `raw` step and the session continues. A process that ends without
+`finish` is a crash (`state error`, reason `crashed`).
 
 ## Fake agent script
 
