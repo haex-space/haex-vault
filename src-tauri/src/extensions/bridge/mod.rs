@@ -2,6 +2,7 @@
 //! sessions, the allowlist of bridge methods and events to frames.
 
 mod allowlist;
+pub mod backend_methods;
 pub mod blocking;
 pub mod database;
 pub mod dispatch;
@@ -41,3 +42,9 @@ mod model_jobs_storage_tests;
 mod model_jobs_tests;
 #[cfg(test)]
 mod openers_tests;
+
+#[cfg(test)]
+mod backend_methods_tests;
+
+#[cfg(test)]
+mod backend_call_tests;

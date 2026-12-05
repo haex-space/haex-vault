@@ -150,6 +150,12 @@ pub struct ExtensionHost {
     /// Where the agent of a subscription that runs a model job finds the tools of the open vault
     /// (spec 094).
     model_tools: OnceLock<ToolsOfOpenVault>,
+    /// The runtime of extension backends (spec 110). Not created before the first call that
+    /// needs it: a vault without a backend runs no engine and no ticker thread (FR-022).
+    backends: OnceLock<super::backend::runtime::BackendRuntime>,
+    /// Ends, drains and holds back the backend calls of an extension while it is updated, disabled
+    /// or removed (spec 110, research R8).
+    pub backend_gate: super::backend::gate::Gate,
 }
 
 /// A running SQL call; dropping it frees its place.
@@ -168,6 +174,39 @@ impl Drop for SqlSlot {
 }
 
 impl ExtensionHost {
+    /// The runtime of extension backends, created on first use.
+    pub fn backends(&self) -> &super::backend::runtime::BackendRuntime {
+        self.backends.get_or_init(|| {
+            super::backend::runtime::BackendRuntime::new(
+                super::backend::limits::QueueBounds::DEFAULT,
+            )
+        })
+    }
+
+    /// The runtime of extension backends if it has been created: a change of an extension that never
+    /// ran a backend must not start one.
+    pub fn backends_if_started(&self) -> Option<&super::backend::runtime::BackendRuntime> {
+        self.backends.get()
+    }
+
+    /// Apply a change of `extension` (an update, a disable or a removal) with its backend calls
+    /// ended and none starting, and drop the components its calls compiled (spec 110, research R8).
+    /// A change of an extension that never ran a backend starts no runtime.
+    pub fn backend_change<R>(&self, extension: Uuid, change: impl FnOnce() -> R) -> R {
+        self.backend_gate.cancel_and_drain(extension, || {
+            let result = change();
+            if let Some(runtime) = self.backends_if_started() {
+                runtime.forget_extension(extension);
+            }
+            result
+        })
+    }
+
+    /// Whether [`ExtensionHost::backends`] has been called yet.
+    pub fn backends_started(&self) -> bool {
+        self.backends.get().is_some()
+    }
+
     /// The in-memory registry of running model jobs.
     pub(crate) fn model_jobs(&self) -> crate::model_jobs::JobRegistry {
         self.model_jobs.clone()

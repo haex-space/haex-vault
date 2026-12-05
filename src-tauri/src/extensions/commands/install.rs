@@ -50,9 +50,13 @@ pub async fn extension_install(
     let device = current_device_uuid(&app, &db)?;
     let opener = app.clone();
     let pending = std::sync::Arc::clone(&market.pending);
+    let host = state.extensions();
     let id = tauri::async_runtime::spawn_blocking(move || {
         let now = unix_millis(std::time::SystemTime::now());
         let installed = install_source(&db, &opener, &pending, args, device, now)?;
+        // A new version replaces the old one: the backend calls of the old one end and its
+        // compiled component goes; the next call loads the new one (spec 110, FR-020).
+        host.backend_change(installed.ids.extension_id, || ());
         let id = installed.ids.extension_id.to_string();
         let summary = db
             .read_blocking(move |q| list(q, device).map_err(Into::into))?

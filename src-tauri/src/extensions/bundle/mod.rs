@@ -37,6 +37,10 @@ impl BundleRejection {
     /// The manifest asks for a permission only the user grants when asked, never a manifest
     /// (spec 048 FR-037: access to encrypted folders).
     pub const FORBIDDEN_PERMISSION: &'static str = "forbidden_permission";
+    /// The manifest's `backend` names an interface version this haex-vault does not run (spec 110).
+    pub const BACKEND_WORLD_UNSUPPORTED: &'static str = "backend_world_unsupported";
+    /// The `backend` component is not a valid component of the interface (spec 110).
+    pub const BACKEND_COMPONENT_INVALID: &'static str = "backend_component_invalid";
 
     pub fn new(kind: haex_bundle::ErrorKind) -> Self {
         Self {
@@ -52,6 +56,27 @@ impl BundleRejection {
             kind: Self::FORBIDDEN_PERMISSION.to_owned(),
             path: None,
             category: Some(category.to_owned()),
+        }
+    }
+}
+
+impl BundleRejection {
+    /// The refusal of a `backend` whose `world` this host does not run; `path` names the version.
+    pub fn backend_world_unsupported(world: &str) -> Self {
+        Self {
+            kind: Self::BACKEND_WORLD_UNSUPPORTED.to_owned(),
+            path: Some(world.to_owned()),
+            category: None,
+        }
+    }
+
+    /// The refusal of a `backend` component that is not a valid component of the interface;
+    /// `path` is the component's path in the bundle.
+    pub fn backend_component_invalid(component: &str) -> Self {
+        Self {
+            kind: Self::BACKEND_COMPONENT_INVALID.to_owned(),
+            path: Some(component.to_owned()),
+            category: None,
         }
     }
 }

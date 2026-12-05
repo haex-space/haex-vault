@@ -1,0 +1,150 @@
+//! One invocation of a backend: a fresh instance, bounded in time, fuel and memory (spec 110,
+//! FR-001, FR-009 to FR-012, FR-016).
+//!
+//! The store and the instance are dropped when `run` returns, so nothing of one call is there
+//! in the next (stateless). A trap never leaves this function: it is classified into an
+//! [`InvocationError`] and the host goes on.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
+
+use serde_json::{json, Value};
+use wasmtime::{Store, Trap, UpdateDeadline};
+
+use super::caller::{Caller, HostBridge};
+use super::error::InvocationError;
+use super::limits::RunBounds;
+use super::runtime::Prepared;
+use crate::extensions::error::{BridgeError, ExtensionErrorCode};
+
+/// The longest message of a component we pass on; a longer one is cut.
+const MAX_FAILURE_MESSAGE: usize = 1024;
+
+/// Run `handle` once for the call `name` with `payload`, through `bridge` for its host calls,
+/// and end by `deadline`.
+pub fn run(
+    prepared: &Prepared,
+    bridge: Box<dyn HostBridge>,
+    bounds: &RunBounds,
+    deadline: Instant,
+    cancel: &Arc<AtomicBool>,
+    name: &str,
+    payload: &Value,
+) -> Result<Value, InvocationError> {
+    let payload_text = serde_json::to_string(payload)
+        .map_err(|_| InvocationError::InvalidPayload("the payload is not JSON".to_owned()))?;
+    if payload_text.len() > bounds.max_payload {
+        return Err(InvocationError::InvalidPayload(
+            "the payload is too large".to_owned(),
+        ));
+    }
+    let invocation = json!({ "kind": "call", "name": name, "payload": payload }).to_string();
+
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(InvocationError::Timeout);
+    }
+    let mut store = Store::new(&prepared.engine, Caller::new(bounds, deadline, bridge));
+    store.limiter(|caller| &mut caller.limiter);
+    // The epoch callback looks at the clock and at the cancel flag every tick; that is what makes
+    // the wall clock exact to a tick and lets an update end a call.
+    store.set_epoch_deadline(1);
+    let cancelled = cancel.clone();
+    store.epoch_deadline_callback(move |_| {
+        if cancelled.load(Ordering::Acquire) {
+            return Err(wasmtime::Error::new(Cancelled));
+        }
+        if Instant::now() >= deadline {
+            return Ok(UpdateDeadline::Interrupt);
+        }
+        Ok(UpdateDeadline::Continue(1))
+    });
+    store
+        .set_fuel(bounds.fuel)
+        .map_err(|_| InvocationError::BackendFailure("the backend stopped".to_owned()))?;
+
+    let outcome = call_handle(prepared, &mut store, &invocation);
+    let refusal = store.data_mut().refusal.take();
+    let refused_memory = store.data().limiter.refused();
+    let outcome = outcome.map_err(|error| classify(&error, refused_memory));
+    // A prompt or a denial the backend met decides how a failed invocation ends: the caller
+    // repeats after the answer (research R7). A result stands.
+    match (outcome, refusal) {
+        (Ok(Ok(text)), _) => result_value(&text, bounds),
+        (Ok(Err(_)) | Err(_), Some(refusal)) => {
+            let mut error = BridgeError::new(code_of(refusal.code), refusal.message);
+            error.details = refusal.details;
+            Err(InvocationError::Permission(error))
+        }
+        (Ok(Err(message)), None) => Err(InvocationError::BackendFailure(cut(message))),
+        (Err(error), None) => Err(error),
+    }
+}
+
+fn call_handle(
+    prepared: &Prepared,
+    store: &mut Store<Caller>,
+    invocation: &str,
+) -> wasmtime::Result<Result<String, String>> {
+    let instance = prepared.pre.instantiate(&mut *store)?;
+    let handle =
+        instance.get_typed_func::<(String,), (Result<String, String>,)>(&mut *store, "handle")?;
+    let (result,) = handle.call(&mut *store, (invocation.to_owned(),))?;
+    Ok(result)
+}
+
+/// The error the epoch callback raises when the extension is being updated, disabled or removed.
+#[derive(Debug)]
+struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the backend was stopped")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+/// What a trap or an instantiation failure means for the caller.
+fn classify(error: &wasmtime::Error, refused_memory: bool) -> InvocationError {
+    if error.downcast_ref::<Cancelled>().is_some() {
+        return InvocationError::Cancelled;
+    }
+    match error.downcast_ref::<Trap>() {
+        Some(Trap::OutOfFuel) => InvocationError::OutOfCpu,
+        Some(Trap::Interrupt) => InvocationError::Timeout,
+        _ if refused_memory => InvocationError::OutOfMemory,
+        _ => InvocationError::BackendFailure("the backend stopped".to_owned()),
+    }
+}
+
+fn result_value(text: &str, bounds: &RunBounds) -> Result<Value, InvocationError> {
+    if text.len() > bounds.max_result {
+        return Err(InvocationError::ResultTooLarge);
+    }
+    serde_json::from_str(text).map_err(|_| InvocationError::InvalidResult)
+}
+
+fn cut(mut message: String) -> String {
+    if message.len() > MAX_FAILURE_MESSAGE {
+        let mut end = MAX_FAILURE_MESSAGE;
+        while !message.is_char_boundary(end) {
+            end -= 1;
+        }
+        message.truncate(end);
+    }
+    message
+}
+
+fn code_of(code: u16) -> ExtensionErrorCode {
+    if code == ExtensionErrorCode::PermissionPromptRequired.as_u16() {
+        ExtensionErrorCode::PermissionPromptRequired
+    } else {
+        ExtensionErrorCode::PermissionDenied
+    }
+}
+
+#[cfg(test)]
+#[path = "invoke_tests.rs"]
+mod tests;

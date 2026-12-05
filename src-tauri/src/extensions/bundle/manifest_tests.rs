@@ -250,3 +250,58 @@ fn a_development_version_with_a_malformed_openers_block_is_refused() {
         assert_eq!(error.kind, "manifest_invalid", "{openers}");
     }
 }
+
+fn with_backend(value: &str) -> Manifest {
+    let mut bundle = vector("good-minimal.xt");
+    bundle.manifest.insert(
+        "backend".into(),
+        haex_bundle::jcs::parse_restricted(value).unwrap(),
+    );
+    Manifest::from_verified(&bundle).unwrap()
+}
+
+#[test]
+fn a_manifest_without_a_backend_block_has_none() {
+    let manifest = Manifest::from_verified(&vector("good-minimal.xt")).unwrap();
+    assert_eq!(manifest.backend, None);
+}
+
+#[test]
+fn a_backend_block_is_read_with_its_resources() {
+    let manifest = with_backend(
+        r#"{"component":"backend/backend.wasm","world":"haex:backend@0.1.0","resources":{"wallClockMs":2000,"memoryMiB":32,"fuel":5000}}"#,
+    );
+    assert_eq!(
+        manifest.backend,
+        Some(BackendDecl {
+            component: "backend/backend.wasm".to_owned(),
+            world: "haex:backend@0.1.0".to_owned(),
+            resources: BackendResources {
+                wall_clock_ms: Some(2000),
+                memory_mib: Some(32),
+                fuel: Some(5000),
+            },
+        })
+    );
+}
+
+#[test]
+fn a_backend_block_without_resources_asks_for_nothing() {
+    let manifest = with_backend(r#"{"component":"b.wasm","world":"haex:backend@0.1.0"}"#);
+    let backend = manifest.backend.expect("a backend");
+    assert_eq!(backend.resources, BackendResources::default());
+}
+
+#[test]
+fn a_backend_block_of_the_wrong_type_counts_as_none() {
+    for value in [
+        r#""backend.wasm""#,
+        r#"[1]"#,
+        r#"{"world":"haex:backend@0.1.0"}"#,
+        r#"{"component":"b.wasm"}"#,
+        r#"{"component":1,"world":"haex:backend@0.1.0"}"#,
+        "null",
+    ] {
+        assert_eq!(with_backend(value).backend, None, "{value}");
+    }
+}

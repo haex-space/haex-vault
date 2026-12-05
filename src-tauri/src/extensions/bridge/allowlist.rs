@@ -8,12 +8,17 @@
 use super::dispatch::Method;
 use super::{database, header, methods, model_jobs, openers, permissions};
 use crate::extensions::{
-    contacts, encrypted_folder, fs, kv, logs, mail, notifications, passwords, peers,
+    backend, contacts, encrypted_folder, fs, kv, logs, mail, notifications, passwords, peers,
     remote_storage, remote_storage_manage, remote_storage_propose, shell, web,
 };
 
 /// The allowlist (contracts/bridge.md §Methoden).
 pub static METHODS: &[Method] = &[
+    Method {
+        name: "extension_backend_call",
+        handler: backend::call,
+        module: backend::MODULE,
+    },
     Method {
         name: "extension_model_job_start",
         handler: model_jobs::start,
