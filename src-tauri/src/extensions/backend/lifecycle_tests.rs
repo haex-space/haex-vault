@@ -118,7 +118,7 @@ fn an_update_replaces_the_component_and_the_next_call_runs_the_new_one() {
 }
 
 #[test]
-fn a_call_that_arrives_while_the_change_is_applied_waits_until_it_is_done() {
+fn a_call_that_arrives_while_the_change_is_applied_is_cancelled_after_it_ends() {
     let s = setup(&fixtures::returns_text("\"one\""));
     let update = bundle_at(&fixtures::returns_text("\"two\""), "2.0.0");
     let applying = std::sync::atomic::AtomicBool::new(false);
@@ -142,7 +142,7 @@ fn a_call_that_arrives_while_the_change_is_applied_waits_until_it_is_done() {
             change_was_done,
             "the call came back only after the change was applied"
         );
-        assert!(outcome.is_ok(), "{outcome:?}");
+        assert_eq!(outcome, Err(super::error::InvocationError::Cancelled));
     });
 }
 
