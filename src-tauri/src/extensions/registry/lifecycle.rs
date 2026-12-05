@@ -20,8 +20,8 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use super::purge::{self, Removal};
 use super::effective::effective_bundle;
+use super::purge::{self, Removal};
 use super::start::{self as starting, start, Effective, Registration};
 use super::status::{self, DeviceStatus};
 use crate::error::Result;
@@ -201,9 +201,8 @@ fn follow(
     let before = shown(db, extension.id, device)?;
     let bundle_changed = if extension.enabled {
         let id = extension.id;
-        let selected = db.read_blocking(move |q| {
-            Ok(effective_bundle(q, id)?.map(|bundle| bundle.bundle_id))
-        })?;
+        let selected =
+            db.read_blocking(move |q| Ok(effective_bundle(q, id)?.map(|bundle| bundle.bundle_id)))?;
         selected != host.effective_bundle_id(extension.id)
     } else {
         false
