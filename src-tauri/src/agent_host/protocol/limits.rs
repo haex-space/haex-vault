@@ -3,6 +3,10 @@
 
 /// The largest serialised envelope before sealing.
 pub const MAX_EVENT_BYTES: usize = 16 * 1024;
+/// The largest recoverable event/result body or list entry, leaving room for its envelope.
+pub const MAX_RECOVERY_ITEM_BYTES: usize = 12 * 1024;
+/// Maximum page size for list, history and result-history commands.
+pub const MAX_PAGE_ITEMS: u32 = 32;
 /// The largest chunk of a stored output a `result` carries.
 pub const OUTPUT_CHUNK_BYTES: usize = 8 * 1024;
 /// The largest sealed message: the chat's own limit for a wrap (`chat/peer/wrap.rs`).
@@ -27,6 +31,7 @@ pub const DEFAULT_SKEW_TOLERANCE_MS: i64 = 2 * MINUTE_MS;
 // the constants are compiled, so that changing one cannot break the order.
 const _: () = {
     assert!(STEP_TEXT_BYTES < OUTPUT_CHUNK_BYTES);
+    assert!(MAX_RECOVERY_ITEM_BYTES < MAX_EVENT_BYTES);
     assert!(OUTPUT_CHUNK_BYTES < MAX_EVENT_BYTES);
     assert!(MAX_EVENT_BYTES < MAX_SEALED_BYTES);
 };
