@@ -39,14 +39,14 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the module skeleton `AH/mod.rs` with the empty submodules of the plan's structure (`protocol/`, `host/`,
+- [x] T001 Create the module skeleton `AH/mod.rs` with the empty submodules of the plan's structure (`protocol/`, `host/`,
       `controller/`, and `#[cfg(test)] testing/`), and register `mod agent_host;` in `src-tauri/src/lib.rs` like the other
       modules (plan, Project Structure).
-- [ ] T002 [P] Write `AH/purity_tests.rs`: it reads the source files of `AH/protocol/`, `AH/host/` and `AH/controller/` and
+- [x] T002 [P] Write `AH/purity_tests.rs`: it reads the source files of `AH/protocol/`, `AH/host/` and `AH/controller/` and
       fails when one contains `tauri::`, `crate::chat`, `crate::sync`, `crate::state`, `crate::vault_gate`,
       `crate::storage` or a `haex_crdt::` path other than `haex_crdt::rusqlite`. Include a self-check that the scanner flags
       a sample string, so the test cannot pass by finding nothing (research R1).
-- [ ] T003 [P] Write the failing `AH/testing/rng_tests.rs`, then `AH/testing/rng.rs`: a small seeded generator (splitmix64)
+- [x] T003 [P] Write the failing `AH/testing/rng_tests.rs`, then `AH/testing/rng.rs`: a small seeded generator (splitmix64)
       with `Rng::from_env_or(seed)` that reads `AGENT_HOST_SEED`, and a helper that prints the seed when a test fails
       (research R11). No new crate.
 
@@ -54,36 +54,35 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 
 **Protocol (PR A)**
 
-- [ ] T004 [P] Write the failing `AH/protocol/envelope_tests.rs`: every field round-trips; an envelope that does not parse, has a
+- [x] T004 [P] Write the failing `AH/protocol/envelope_tests.rs`: every field round-trips; an envelope that does not parse, has a
       missing field, has a nonce that is not 128 bits of base64url, or has an unknown `v` is rejected by the parser (the
       intake drops and logs it); a supported command whose body does not fit its type is `malformed`; the message types and
       the `Reason` list are exactly those of `contracts/protocol.md`, including `startFieldNotAllowed`.
-- [ ] T005 Implement `AH/protocol/envelope.rs`: `Envelope`, `MessageType` (commands, events, `result`), `Reason`, parse and
+- [x] T005 Implement `AH/protocol/envelope.rs`: `Envelope`, `MessageType` (commands, events, `result`), `Reason`, parse and
       serialise as JSON (contracts/protocol.md).
-- [ ] T006 [P] Write the failing `AH/protocol/validity_tests.rs`: the maxima of the validity table per type; for a parseable
-      envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong` (expired takes precedence when both expired and overlong); the boundaries: accepted at expiry plus
+- [x] T006 [P] Write the failing `AH/protocol/validity_tests.rs`: the maxima of the validity table per type; for a parseable
+      envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong`; the boundaries: accepted at expiry plus
       the tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
-      `clockSkew`; the start maximum follows the host's configured start validity; a clock that moves back does not accept an
-      expired message.
-- [ ] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
-      `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min)
-      and
+      `clockSkew`; the start maximum follows the host's configured start validity; the check keeps no state, so a clock that moves
+      back is only another `now` (replay protection after that is the nonce store's, T017 and T048).
+- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+      `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min) and
       `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
-- [ ] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per stream (host events per session, results per
+- [x] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per stream (host events per session, results per
       recipient, commands per sender and session) returns `Applied`, `Duplicate` or `Gap { from, to }`; events and results
       must be gap-free and the controller repairs a result gap with `resultHistory`; the tracker buffers a bounded number of
       events that arrive ahead of a gap; for commands a gap is accepted; two senders on one session do not collide.
-- [ ] T009 Implement `AH/protocol/sequence.rs` (research R7).
-- [ ] T010 [P] Write `AH/protocol/seal.rs` (`PeerKey`, `Seal`, `Opened`, `SealError`) and the failing
+- [x] T009 Implement `AH/protocol/sequence.rs` (research R7).
+- [x] T010 [P] Write `AH/protocol/seal.rs` (`PeerKey`, `Seal`, `Opened`, `SealError`) and the failing
       `AH/testing/test_seal_tests.rs`, then `AH/testing/test_seal.rs`: the sealed bytes do not contain the plaintext, `open`
       names the sender, a flipped byte fails, a message sealed to another party fails (contracts/seams.md).
-- [ ] T011 [P] Write `AH/protocol/relay.rs` (`Relay`, `Subscription`, `Delivered`) and the failing
+- [x] T011 [P] Write `AH/protocol/relay.rs` (`Relay`, `Subscription`, `Delivered`) and the failing
       `AH/testing/manual_clock_tests.rs`, then `AH/testing/manual_clock.rs`: `advance` and `set` move the clock forwards and
       back.
-- [ ] T012 Write the failing `AH/testing/memory_relay_tests.rs`, then `AH/testing/memory_relay.rs` (needs T003, T011): store and
+- [x] T012 Write the failing `AH/testing/memory_relay_tests.rs`, then `AH/testing/memory_relay.rs` (needs T003, T011): store and
       forward; `subscribe` since a time; faults per test with a seed: delay (tokio paused time), drop, duplicate, reorder,
       offline windows, a retention after which it forgets; it never enforces message expiry (FR-020).
-- [ ] T013 Checkpoint: `agent_host::protocol` and `agent_host::testing` pass, `agent_host::purity` passes.
+- [x] T013 Checkpoint: `agent_host::protocol` and `agent_host::testing` pass, `agent_host::purity` passes.
 
 **Store, intake, agent seam (PR B)**
 
@@ -249,7 +248,7 @@ bytes.
 - [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
-      from another sender is a different command.
+      from another sender is a different command; a clock set back does not purge a nonce early.
 - [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. An accepted command is logged as
       `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns. A driver error records
