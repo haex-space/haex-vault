@@ -127,10 +127,11 @@ impl FrameRegistry {
     /// Ends a session and its tool connection.
     pub fn close(&self, frame: &str) -> Option<Arc<FrameSession>> {
         let mut sessions = self.sessions();
-        let session = sessions.get(frame)?.clone();
-        session.end();
-        sessions.remove(frame);
+        let session = sessions.remove(frame)?;
         drop(sessions);
+        // `end` waits for any in-flight frame-scoped action. Do not hold the registry lock while
+        // it waits, or closing one frame can block bridge lookups for every other frame.
+        session.end();
         session.mcp.close();
         Some(session)
     }

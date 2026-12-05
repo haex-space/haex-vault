@@ -27,6 +27,12 @@ pub const PERMISSION_REQUEST_CANCELLED: &str = "extension-permission-request-can
 /// Puts the question of a 1004 answer before the user, once per identical open question. It names
 /// `details.target` unless the answer [`Asks`] about something else.
 pub fn ask(ctx: &CallContext, error: &BridgeError) {
+    // A backend may handle a refused host call and still return a valid result. If it instead
+    // returns an error, the outer dispatch asks after the backend has finished so the SDK has
+    // registered its retry waiter before the user can answer.
+    if ctx.backend_deadline.is_some() {
+        return;
+    }
     let _ = ctx.session.while_open(|| ask_open_frame(ctx, error));
 }
 
