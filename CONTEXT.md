@@ -509,6 +509,23 @@ HaexVault. HaexVault creates both, so it knows whose a frame is; a frame has no 
 interface on any platform.
 _Avoid_: webview (HaexVault has no native extension webviews).
 
+**Backend** (extension backend, spec 110, ADR-0030):
+The WebAssembly component an extension may ship in its bundle, named in the manifest's `backend`
+block. HaexVault runs it when the extension's frame calls it (`backend.call`); it has no right of
+its own, every host request it makes is checked like the same request of the frame.
+_Avoid_: plugin, native helper, server.
+
+**Aufruf des Backends** (invocation):
+One run of a backend: a fresh instance that answers one call and is gone, bounded in time, CPU and
+memory. Nothing lives on between two invocations; state is in the database and the key-value store.
+_Avoid_: session, process.
+
+**Welt** (world, `haex:backend@0.1.0`):
+The versioned interface between HaexVault and a backend: one import `host.call` and one export
+`handle` (`extensions/backend/world.wit`). The manifest names the version; HaexVault refuses a
+version it does not run.
+_Avoid_: ABI, API version.
+
 **Berechtigung (vault-weit / Gerät)**:
 The permission of an extension to run one kind of host function on a target, in the state
 granted, denied or ask. A remembered one is vault data and holds **vault-wide** (all own devices)
