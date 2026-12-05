@@ -95,6 +95,12 @@ pub fn call_as_backend(
     method: &str,
     params: &Value,
 ) -> Result<Value, BridgeError> {
+    if !ctx.session.is_open() {
+        return Err(BridgeError::new(
+            ExtensionErrorCode::SecurityViolation,
+            "unknown frame",
+        ));
+    }
     if !BACKEND_METHODS.contains(&method) {
         return Err(BridgeError::not_supported());
     }

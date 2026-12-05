@@ -65,6 +65,12 @@ pub async fn extension_install(
         // admission check against the same bytes before it writes the registry.
         backend::install_check::check_bundle(&verified, &manifest)?;
         let extension_id = extension_id(&manifest.public_key, &manifest.name);
+        crate::extensions::registry::install::reject_unconfirmed_downgrade(
+            &db,
+            extension_id,
+            manifest.version.clone(),
+            args.confirmed,
+        )?;
         // Hold calls across the registry write so no backend observes the old bundle mid-update.
         let installed = host.backend_change(extension_id, || {
             let installed = install(

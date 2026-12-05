@@ -187,8 +187,11 @@ fn follow(
         if db.read_blocking(move |q| purge::due(q, &check))?
             && !starting::dev_prefix_here(db, prefix).unwrap_or(true)
         {
-            purge::run(db, &removal, device)?;
-            host.forget_effective(extension.id);
+            host.backend_change(extension.id, || {
+                purge::run(db, &removal, device)?;
+                host.forget_effective(extension.id);
+                Ok::<_, crate::error::HaexError>(())
+            })?;
         }
     }
     if !extension.installed {
