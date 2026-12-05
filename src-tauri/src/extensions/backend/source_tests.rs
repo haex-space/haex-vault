@@ -6,6 +6,7 @@
 use super::*;
 use crate::extensions::backend::fixtures;
 use crate::extensions::backend::test_support::{setup, setup_without_backend, COMPONENT_PATH};
+use crate::extensions::registry::remove::set_enabled;
 
 #[test]
 fn a_stored_bundle_with_a_component_loads() {
@@ -36,6 +37,19 @@ fn a_development_frame_has_no_backend() {
         load(&dev, &RunBounds::DEFAULT).err(),
         Some(InvocationError::NoBackend)
     );
+}
+
+#[test]
+fn a_disabled_extension_does_not_load_even_for_the_bundle_it_runs() {
+    // A disable does not change the effective bundle: the frame is still the current one, and
+    // only the enabled flag tells a call that waited through the disable not to run.
+    let s = setup(&fixtures::echo());
+    set_enabled(&s.vault, s.extension, false, 10).expect("disable");
+    assert_eq!(
+        load(&s.ctx, &RunBounds::DEFAULT).err(),
+        Some(InvocationError::Cancelled)
+    );
+    assert_eq!(s.ctx.host.backends().compiled_count(), 0);
 }
 
 #[test]

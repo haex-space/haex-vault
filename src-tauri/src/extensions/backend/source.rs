@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use super::error::InvocationError;
+use super::install_check::SUPPORTED_WORLDS;
 use super::limits::RunBounds;
 use super::runtime::Prepared;
 use crate::extensions::bridge::dispatch::CallContext;
@@ -179,6 +180,7 @@ fn signed_manifest(
 enum Found {
     NoBackend,
     StaleFrame,
+    UnsupportedWorld,
     Unverified,
     HasBackend,
     Component(Vec<u8>),
@@ -218,6 +220,9 @@ pub fn check(ctx: &CallContext) -> Result<(), InvocationError> {
         Found::NoBackend => Err(InvocationError::NoBackend),
         Found::StaleFrame => Err(InvocationError::Cancelled),
         Found::Unverified => Err(InvocationError::Unverified),
+        Found::UnsupportedWorld => {
+            unreachable!("the world is checked when the component is loaded")
+        }
         Found::Component(_) => unreachable!("component bytes were not loaded in this check"),
     }
 }
@@ -234,6 +239,16 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
     let found = ctx
         .db
         .read_blocking(move |q| {
+            // Under the gate, a disable that finished while the call waited is seen here: it does
+            // not change the effective bundle, so the bundle check alone would let the call run.
+            let enabled = q.query_row(
+                "SELECT enabled FROM extensions WHERE id = ?1 AND state = 'installed'",
+                &[&frame_extension_id.to_string()],
+                |r| r.get::<_, i64>(0),
+            )?;
+            if enabled != Some(1) {
+                return Ok(Found::StaleFrame);
+            }
             let current_bundle = effective_bundle(q, frame_extension_id)?.map(|b| b.bundle_id);
             if current_bundle != Some(bundle_id) {
                 return Ok(Found::StaleFrame);
@@ -247,6 +262,10 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
             let Some(declared) = manifest.backend else {
                 return Ok(Found::NoBackend);
             };
+            // A bundle that arrived by sync was not through the install check of this host.
+            if !SUPPORTED_WORLDS.contains(&declared.world.as_str()) {
+                return Ok(Found::UnsupportedWorld);
+            }
             let Some(signed_file) = signed_files
                 .iter()
                 .find(|file| file.path == declared.component)
@@ -279,6 +298,9 @@ pub fn load(ctx: &CallContext, bounds: &RunBounds) -> Result<Arc<Prepared>, Invo
     match found {
         Found::NoBackend => Err(InvocationError::NoBackend),
         Found::StaleFrame => Err(InvocationError::Cancelled),
+        Found::UnsupportedWorld => Err(InvocationError::BackendFailure(
+            "the backend cannot be loaded".to_owned(),
+        )),
         Found::Unverified => Err(InvocationError::Unverified),
         Found::HasBackend => unreachable!("component bytes were not loaded in this check"),
         Found::Component(bytes) => ctx
