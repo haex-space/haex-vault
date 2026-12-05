@@ -57,21 +57,22 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 - [x] T004 [P] Write the failing `AH/protocol/envelope_tests.rs`: every field round-trips; an envelope that does not parse, has a
       missing field, has a nonce that is not 128 bits of base64url, or has an unknown `v` is rejected by the parser (the
       intake drops and logs it); a supported command whose body does not fit its type is `malformed`; the message types and
-      the `Reason` list are exactly those of `contracts/protocol.md`.
+      the `Reason` list are exactly those of `contracts/protocol.md`, including `startFieldNotAllowed`.
 - [x] T005 Implement `AH/protocol/envelope.rs`: `Envelope`, `MessageType` (commands, events, `result`), `Reason`, parse and
       serialise as JSON (contracts/protocol.md).
 - [x] T006 [P] Write the failing `AH/protocol/validity_tests.rs`: the maxima of the validity table per type; for a parseable
-      envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong`; the boundaries: accepted at expiry plus
+      envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong` (expired takes precedence when both expired and overlong); the boundaries: accepted at expiry plus
       the tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
-      `clockSkew`; the start maximum follows the host's configured start validity; the check keeps no state, so a clock that moves
-      back is only another `now` (replay protection after that is the nonce store's, T017 and T048).
-- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
-      `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, defaults: start validity 10 min, skew tolerance 2 min) and
+      `clockSkew`; the start maximum follows the host's configured start validity; a clock that moves back does not accept an
+      expired message.
+- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+      `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min)
+      and
       `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
 - [x] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per stream (host events per session, results per
-      recipient, commands per sender and session) returns `Applied`, `Duplicate` or `Gap { from, to }`; events must be
-      gap-free and the tracker buffers a bounded number of events that arrive ahead of a gap; for commands a gap is
-      accepted; two senders on one session do not collide.
+      recipient, commands per sender and session) returns `Applied`, `Duplicate` or `Gap { from, to }`; events and results
+      must be gap-free and the controller repairs a result gap with `resultHistory`; the tracker buffers a bounded number of
+      events that arrive ahead of a gap; for commands a gap is accepted; two senders on one session do not collide.
 - [x] T009 Implement `AH/protocol/sequence.rs` (research R7).
 - [x] T010 [P] Write `AH/protocol/seal.rs` (`PeerKey`, `Seal`, `Opened`, `SealError`) and the failing
       `AH/testing/test_seal_tests.rs`, then `AH/testing/test_seal.rs`: the sealed bytes do not contain the plaintext, `open`
@@ -88,9 +89,11 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 
 - [ ] T014 [P] Write the failing `AH/host/store_tests.rs`: the schema of data-model.md is created and versioned in `meta`;
       `append_event` gives the next number of the session and writes the event and one outbox row per accepted controller in
-      one transaction; `append_result` does the same with the recipient's result sequence; 50 concurrent appends to one
-      session leave a gap-free sequence; `events_after` honours `after` and `limit`; a `(sender, nonce)` is recorded and
-      removed after `expires_at` plus the tolerance; a `command_log` row is written; the file is in WAL mode.
+      one transaction; `append_result` stores the body durably with the recipient's result sequence before publication; 50 concurrent appends to
+      one session leave a gap-free sequence; `events_after` honours `after` and `limit`; a result body remains recoverable after
+      its outbox row is accepted; a `(sender, nonce)` is recorded and removed only below persistent `time_high_water_ms`; after
+      advancing the clock and pruning, rolling it back does not revive that nonce; a `command_log` row is written; the file is
+      in WAL mode.
 - [ ] T015 Implement `AH/host/store.rs` through `haex_crdt::rusqlite` (one `Connection` behind a lock, calls on a blocking
       thread), with the table creation in `AH/host/store_schema.rs` (data-model.md, research R5). The file is opened at
       `<AppLocalData>/agent-host/host.db` by the caller; the store takes a path.
@@ -123,7 +126,8 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 and with a misbehaving relay (FR-001 to FR-006, FR-011, FR-015, FR-020, FR-021).
 
 **Independent test**: a scripted fake session of many steps; the controller goes offline in the middle and the relay
-misbehaves; the controller returns; its list equals the host's transcript.
+misbehaves; the controller returns; its list equals the host's transcript; a dropped control result followed by a later result is
+repaired from retained results with the original sequence numbers.
 
 - [ ] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
       FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
@@ -131,8 +135,9 @@ misbehaves; the controller returns; its list equals the host's transcript.
       on.
 - [ ] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
       yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
-      filled; events carried in a `history` result apply like live ones, by their original sequence numbers; the list of a
-      session is the events in order; the buffer is bounded.
+      filled; events carried in a `history` result apply like live ones, by their original sequence numbers; a result gap yields
+      `resultHistory` and its returned results fill the gap by original sequence; the list of a session is the events in order;
+      the buffer is bounded.
 - [ ] T026 [P] [US1] Write the failing `AH/host/outbox_tests.rs`: an event or a result is stored first, then the outbox publishes
       one sealed copy per accepted controller (a result to its recipient only); a relay error retries with back-off (paused
       time) and the row stays; the row is removed after the relay took it; an outbox row whose envelope has expired (manual
@@ -141,20 +146,26 @@ misbehaves; the controller returns; its list equals the host's transcript.
       VII, research R10).
 - [ ] T027 [US1] Write the failing `AH/host/events_flow_tests.rs` for the acceptance scenarios 1 to 5 of US1: 20 steps arrive in
       order once; offline during steps 8 to 15 then `history` after 7 gives exactly those and then the live ones; duplicates
-      and reordering change nothing; a dropped event 12 is noticed at 13 and repaired by `history`; a controller away
-      longer than the relay's retention still gets everything from the store. Add: after the manual clock has passed the
+      and reordering change nothing; a dropped event 12 is noticed at 13 and repaired by `history`; a control result
+      dropped before a later result is repaired by `resultHistory` with original sequence numbers; a controller away longer than
+      the relay's retention still gets everything from the store. Add: after the manual clock has passed the
       validity of the original event envelopes (30 days), `history` still returns them, inside a fresh `result` envelope.
 - [ ] T028 [US1] Implement `AH/host/sessions.rs`: session creation, the reading of the agent's lines into events, the state
       changes of data-model.md, one task per session.
 - [ ] T029 [US1] Implement `AH/host/outbox.rs`: publish from the outbox with retry and back-off; the agent and the store never
       wait for the relay.
 - [ ] T030 [US1] Implement `AH/controller/view.rs`: the per-session view of data-model.md, over `protocol/sequence.rs`.
-- [ ] T031 [US1] Implement the handlers `list` (descriptions and last sequence numbers) and `history` (events after N, with a
-      limit, within the size limits; `unknownSession` otherwise) in `AH/host/handlers_read.rs` and register them in the
-      intake. A `history` answer carries its events inside a fresh `result` envelope with current validity and each event's
-      original sequence number; the host never republishes an expired event envelope as current.
-- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session and
-      asks for missing ranges; make T027 pass.
+- [ ] T031 [US1] Implement the handlers `list` (stable-cursor pages of descriptions and last sequence numbers),
+      `resultHistory` (bounded pages of retained results after a recipient sequence), and `history` (events after N, with a
+      limit, within the size limits; `unknownSession` otherwise) in `AH/host/handlers_read.rs` and register them in the intake.
+      Cap event bodies, result bodies and list entries at `MAX_RECOVERY_ITEM_BYTES`; every serialized recovery envelope MUST
+      fit `MAX_EVENT_BYTES`, including a one-item first page, and each page MUST advance when more items remain. A `history`
+      answer carries its events inside a fresh `result` envelope with current validity and each event's original sequence
+      number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an expired
+      event envelope as current.
+- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
+      periodically compares its last applied sequence with the latest sequence in `list`, and asks for missing ranges even when
+      the final event was dropped; make T027 pass.
 - [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
 
 ## Phase 4: User Story 2 - The host acts only on valid commands (P1)
@@ -176,13 +187,18 @@ reason, each checked for "no effect" or "effect exactly once".
       `stopped`; `answer` calls the driver once.
 - [ ] T036 [US2] Write the failing `AH/host/commands_matrix_tests.rs`: a table of at least 30 rows, one per row of the validity
       table and per refusal reason: the boundaries of start (9 min 59 s accepted, 10 min 01 s `expired`, with a tolerance of
-      zero), the boundaries of the 24 h rows, `clockSkew`, `validityTooLong` for `start` and for an answer, `replay` for the
-      same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
+      zero), the boundaries of the 24 h rows, `clockSkew`, `validityTooLong` for an unexpired overlong `start` and for an
+      answer, expired-overlong `start` returns `expired`, `startFieldNotAllowed` for path/command-line fields, `replay` for
+      the same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
       supported command with an invalid body, `unknownSession`, `notOpen`, `alreadyAnswered` with two controllers,
-      `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no
-      effect, the reason in the result and a log row. Two more rows: an envelope that does not parse, or has an unknown
-      version, is dropped and logged and gets no result; a message of an unknown type is logged and ignored.
-- [ ] T037 [US2] Implement `AH/host/requests.rs`: the request lifecycle of data-model.md in one transaction with the event.
+      `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no effect and a local log row; for `storeUnavailable`, restore writes
+      before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
+      exactly one effect. Test that `list` rejects limits outside 1..=32 and
+      `resultHistory` rejects limits outside 2..=32; each stops a page at `MAX_EVENT_BYTES`. Two more rows: an envelope that
+      does not parse, or has an unknown version, is dropped and logged and gets no result; a message of an unknown type is
+      logged and ignored.
+- [ ] T037 [US2] Implement `AH/host/requests.rs`: the request lifecycle of data-model.md in one transaction with the event; oversized prompts, options and approval details are
+      stored whole as request output, and a bounded marked request event points to them.
 - [ ] T038 [US2] Implement the handlers `start`, `answer`, `instruction`, `interrupt`, `stop` in `AH/host/handlers_write.rs`,
       with the project lookup through `HostConfig` and the parallel limit.
 - [ ] T039 [US2] Register the write handlers in the intake, apply the configured start validity, and make T034 to T036 pass.
@@ -202,7 +218,8 @@ its own; cross-session answers refused.
       id and `parent_id`, and `list` shows the link; the limit of parallel sessions holds.
 - [ ] T042 [US3] Make `AH/host/sessions.rs` and `AH/host/outbox.rs` serve sessions independently: ordering per session only, no
       head-of-line blocking across sessions in the outbox or in `history`.
-- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` set `parent_id`, and the description carries the
+- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` emit a `{"t":"copy","parentSession":"<UUID>"}` metadata line; the host verifies it,
+      sets `parent_id`, and the description carries the
       link (`AH/host/sessions.rs`).
 - [ ] T044 [US3] Checkpoint: `agent_host::host::multi_session` passes.
 
@@ -224,22 +241,25 @@ bytes.
       carries at most `STEP_TEXT_BYTES` of text, `truncated: true` and the `outputId`; `output` chunks of at most
       `OUTPUT_CHUNK_BYTES` reassemble to the original bytes; no event and no sealed message exceeds its limit; `history` of
       an ended session from N returns all events from N.
-- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is
-      `storeUnavailable`; a running session's agent is stopped, the session is `error` with reason `storeUnavailable`, an
-      unstored `state` event with the next number is published from memory so the controller is told, and no event is
-      dropped without that; starts are accepted again after a probe write succeeds.
+- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
+      as `storeUnavailable`; a running session's agent is stopped and the failure is recorded locally; no event is published
+      before its body and sequence are committed. After a probe write succeeds, the `state(error, storeUnavailable)` event
+      and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
+      reusing a sequence number; starts are accepted again after the probe succeeds.
 - [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
-      tolerance and then removed; the table stays bounded over many commands (the manual clock moves a day); the same nonce
-      from another sender is a different command; a clock set back does not purge a nonce early.
+      persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
+      nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
+      from another sender is a different command.
 - [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. An accepted command is logged as
-      `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns; recovery treats an
-      `accepted-pending` command as uncertain and never delivers it again. Add these outcome values to `command_log` in
+      `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns. A driver error records
+      `delivery-uncertain`, ends the session with `agentControlFailed` and publishes that state event. Recovery treats an
+      `accepted-pending` command as uncertain and never delivers it again. Add these outcomes to `command_log` in
       `specs/114-remote-agent-host-core/data-model.md`.
 - [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
       the `output` handler; apply `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` when an event is built.
-- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add what it does to
-      `specs/114-remote-agent-host-core/data-model.md` (the unstored `state` event).
+- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
+      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
 - [ ] T052 [US4] Implement the nonce removal in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
       `store_failure` and `nonce` pass.
 
@@ -291,8 +311,9 @@ secret log (constitution I, research R12).
 - [ ] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
       kind (deleting the file would forget the nonces, research R5); otherwise add a line to
       `specs/112-device-local-data/plan.md` that this registration is due when it lands.
-- [ ] T066 Run each command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
-- [ ] T067 Run `cargo fmt --check`, `cargo clippy --lib` (fix warnings in `AH/`; older warnings elsewhere are not this task),
+- [ ] T066 Implement a runnable harness test `agent_host::testing::quickstart` for the end-to-end quickstart scenario; run each
+      command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
+- [ ] T067 Run `cargo fmt --check`, `cargo clippy --all-targets` (fix warnings in `AH/`; older warnings elsewhere are not this task),
       `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
       ends over 500 lines.
 - [ ] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's

@@ -48,13 +48,16 @@ misbehave, bring the controller back. Compare its view with the host's transcrip
 
 1. **Given** a running fake session and a connected controller, **When** the agent takes 20 steps, **Then** the controller
    holds events 1 to 20 of that session in order, each once.
-2. **Given** the controller is offline while steps 8 to 15 happen, **When** it returns and asks for the session after
-   event 7, **Then** it receives exactly events 8 to 15 and then the live ones, with no gap and no duplicate.
+2. **Given** the controller is offline while steps 9 to 15 happen after answering the question at step 8, **When** it returns
+   and compares its last applied sequence with the latest sequence in `list`, **Then** it asks for the missing range and
+   receives exactly the missing events and then the live ones, with no gap and no duplicate.
 3. **Given** the relay duplicates and reorders messages, **When** they arrive, **Then** the controller's list is the same
    as without the interference.
 4. **Given** the relay drops event 12, **When** the controller sees event 13 first, **Then** it recognises the gap, asks
    the host for the range, and receives event 12.
-5. **Given** the controller was away longer than the relay keeps events, **When** it returns, **Then** it still receives
+5. **Given** the relay drops the final event while the controller remains connected, **When** its periodic `list`
+   reconciliation finds a higher latest sequence, **Then** it requests `history` and applies the missing final event.
+6. **Given** the controller was away longer than the relay keeps events, **When** it returns, **Then** it still receives
    everything from the host's transcript.
 
 ---
@@ -89,8 +92,8 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    is refused and logged.
 8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
    **Then** it is refused; a path or command line from the controller is never interpreted.
-9. **Given** a start command whose own validity is longer than the host's start validity, **When** it arrives, **Then** it
-   is refused as `validityTooLong`, whatever its expiry says.
+9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
+   **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
 
 ---
 
@@ -183,8 +186,10 @@ without repeating the spike.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
-- The store cannot be written (disk full): the host refuses new start commands, reports the error to the controller, and
-  never drops an event silently.
+- The store cannot be written (disk full): the host refuses new starts as `storeUnavailable`, stops affected agents and
+  records the failure locally. It does not publish an event whose sequence and body were not committed to the transcript.
+  When storage recovers, it commits and publishes the error state; if the host restarts first, normal recovery records
+  `hostRestarted`. The controller is told once a durable event can be written.
 - An event would exceed the size the relays accept: it is shortened and marked, never split into an unordered pile.
 - Nonces of accepted commands are remembered for as long as the commands could still be valid, then removed, so the store
   of nonces stays bounded.
@@ -212,12 +217,23 @@ without repeating the spike.
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
   controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
-  events, detect event gaps, and be able to ask the host for a range of a session. A gap in events is a fault to repair; a
-  gap in commands is normal (a command can expire unsent), and commands are told apart from replays by the sender and
-  nonce. This lets two controllers send commands to the same session without their sequence numbers colliding.
+  events, detect event gaps, periodically compare each session's last applied sequence with its latest sequence in `list`, and
+  be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even when no
+  later event arrives. A controller MUST repair a result gap with
+  `resultHistory`; the host retains result bodies per recipient after relay acceptance and returns bounded pages inside a fresh
+  result envelope. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
+  and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
+  session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
-- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions (so a controller that returns can find them), answer a question, send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`, `notAllowed`, `unknownProject`, `storeUnavailable`, `limitReached`).
+- **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions in
+  bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
+  from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
+  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
+  recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
+  host MUST NOT retry that uncertain control call. When local storage cannot commit a
+  result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
@@ -242,9 +258,12 @@ without repeating the spike.
 - **FR-016**: Large outputs MUST be stored whole. The event carries a shortened result with a mark that more exists, and the
   output can be fetched in chunks that reassemble to the original bytes.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
-  and marked.
-- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and report the error, and MUST
-  NOT drop an event silently.
+  and marked. The complete content of an oversized question or approval (including options/details) MUST be stored and fetchable
+  in chunks through its marked `outputId` reference.
+- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
+  NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
+  locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
+  `hostRestarted` without reusing a sequence number.
 
 **Test infrastructure**
 
@@ -254,8 +273,9 @@ without repeating the spike.
 - **FR-020**: The project MUST provide an in-memory relay that stores and forwards messages and can be told to delay, drop,
   duplicate, reorder, go offline, and forget messages after a retention time. It MUST NOT enforce message expiry, so that
   the host's own enforcement is what is tested.
-- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control,
-  so that no test waits in real time.
+- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control;
+  the host MUST persist a nondecreasing clock high-water mark and use it for validity and nonce pruning, so a clock rollback
+  cannot revive a pruned nonce; tests control this clock, so no test waits in real time.
 
 **Spikes**
 
@@ -308,7 +328,8 @@ without repeating the spike.
 - The envelope rules (FR-001 to FR-005) do not depend on how the message is sealed. Whether the seal and ratchet of the
   chat are used or a test seal with the same observable properties (unreadable to the relay, sender authenticated) is
   decided in the plan, after the reuse assessment of US5 scenario 6.
-- The clock skew tolerance defaults to 2 minutes and is configurable.
+- The clock skew tolerance defaults to 2 minutes and is configurable only when a host store is created; the value is persisted
+  and cannot be changed for that store's lifetime, even after nonce pruning.
 - The host keeps a transcript until the person deletes it. It is stored with the same user-only protection as the
   transcripts the vendors' own tools keep on that machine; encryption at rest is a later decision. A transcript may hold
   source code and secrets, which is why it is never synced.

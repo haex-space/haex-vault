@@ -16,7 +16,7 @@ Parts, by name filter:
 agent_host::protocol    # envelope, validity table, sequence rules, limits
 agent_host::host        # store, sessions, requests, commands, outbox
 agent_host::controller  # the view: duplicates, gaps, catch-up
-agent_host::commands_matrix   # the 30-case matrix of SC-003
+agent_host::host::commands_matrix   # the 30-case matrix of SC-003
 agent_host::randomised  # 1,000 runs against a misbehaving relay (SC-001)
 agent_host::purity      # no tauri, vault or chat import in protocol, host, controller
 ```
@@ -32,13 +32,20 @@ AGENT_HOST_SEED=<seed> nix develop --command scripts/with-nix-host-bridge.sh car
 The harness is a test; a short scenario shows the behaviour end to end.
 
 1. Start a host with a fake agent that takes 20 steps, asks one question after step 8, and a controller. Everything arrives in order.
-2. Take the controller offline for steps 8 to 15, let the relay drop and duplicate. Bring it back. `list` shows the session;
-   `history` after the last event it holds returns exactly the missing ones.
-3. Answer the question. The agent continues; a second answer is refused `alreadyAnswered`.
-4. Move the manual clock 11 minutes and send the same `start`. It is refused `expired`; with a new nonce and time it starts.
+2. Answer the question while the controller is online. The agent continues; a second answer is refused `alreadyAnswered`.
+3. Take the controller offline for steps 9 to 15, let the relay drop and duplicate. Bring it back. `list` shows the session;
+   compare its latest sequence with the controller view, then `history` after the last event it holds returns exactly the missing ones.
+4. Move the manual clock 13 minutes and send the same `start`. It is refused `expired` (beyond the 10-minute validity plus
+   2-minute skew tolerance); with a new nonce and time it starts.
 5. Restart the host in the middle of a session. The transcript is whole, the session ends `error` with `hostRestarted`, and the
    next event has the next number.
-6. Run a session with the relay offline from the start. It finishes, the transcript is complete, and the controller catches
+6. Run the runnable scenario directly:
+
+```text
+nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml --lib agent_host::testing::quickstart
+```
+
+7. Run a session with the relay offline from the start. It finishes, the transcript is complete, and the controller catches
    up when the relay returns.
 
 ## The spikes

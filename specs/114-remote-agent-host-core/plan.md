@@ -9,9 +9,10 @@
 A new module `agent_host` in the app crate holds the core of the remote agent host: a message protocol with a sealed
 envelope (session id, per-session sequence number, nonce, issued-at, expiry), a session model, and a transcript store on the
 machine. It is built against four seams (clock, seal, relay, agent) so that every rule is tested with a fake agent and an
-in-memory relay, on a clock the tests control, with no network and no real CLI. Events are numbered gap-free per session and
-the controller catches up from the host's store; commands are deduplicated by sender and nonce, checked for expiry and for a
-validity no longer than their type allows, and refused with a reason; every command is logged. Sending never blocks the agent: events
+in-memory relay, on a clock the tests control, with no network and no real CLI. Events are numbered gap-free per session and the controller catches up from the host's store; per-recipient result bodies
+remain available after relay acceptance so a controller can repair control-stream gaps; session and result listings are paged
+to protocol limits. Commands are deduplicated by sender and nonce, checked against a persisted monotonic clock high-water mark
+for expiry and maximum validity, and refused with a reason; every command is logged. Sending never blocks the agent: events
 are stored first and published from an outbox. The six spikes of the design are answered in [research.md](research.md); the
 reuse assessment of the chat transport (S6) is done and shapes the decision on sealing: this spec ships a test seal and the
 seam, and names the production seal and its order of work. Nothing is built that no test of this spec can reach.

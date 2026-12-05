@@ -181,7 +181,7 @@ machine; the host uses the device key; other devices find it through the list. N
 3. **Verification code.** Both devices compute the same short code from a hash over: host key, vault public
    key, the pairing phone's key and the one-use secret. Substitute any key and the two codes differ. The
    name of the vault or the host is a self-claim and is shown small and marked unverified. At least about
-   40 bit (four words or eight digits) because the secret may have been seen with the QR code; fixed at
+   40 bits (four words or twelve decimal digits) because the secret may have been seen with the QR code; fixed at
    implementation.
 4. **Both sides confirm.** At the machine, so the host pins only a vault the person knows. At the phone, so
    a false host is not entered into the vault (it would later receive instructions and answers).
