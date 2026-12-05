@@ -6,7 +6,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::install::{install, preview_of, read_bundle_file, InstallPreview, Installed, PermissionChoice};
+use super::install::{
+    install, preview_of, read_bundle_file, InstallPreview, Installed, PermissionChoice,
+};
 use crate::error::Result;
 use crate::extensions::backend;
 use crate::extensions::bundle::{verify_bundle, Manifest};
