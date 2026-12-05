@@ -196,7 +196,8 @@ without repeating the spike.
 **Protocol**
 
 - **FR-001**: Every message between controller and host MUST carry, inside its sealed part: a session id (or none for
-  host-wide messages), a sequence number per session and direction, a type, a nonce, an issued-at time and an expiry.
+  host-wide messages), a sequence number in its sender's stream for that session and direction, a type, a nonce, an
+  issued-at time and an expiry.
 - **FR-002**: The receiver MUST refuse a message whose expiry has passed, allowing a clock skew tolerance, and MUST NOT
   rely on the relay or on the outer time of the message for this.
 - **FR-003**: The default validity MUST be: events and questions 30 days; an answer to a question and an instruction,
@@ -205,10 +206,12 @@ without repeating the spike.
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
 - **FR-004**: The host MUST refuse a command whose nonce it has accepted before, for as long as that command could still
   be valid, also after a restart of the host.
-- **FR-005**: Sequence numbers MUST be assigned by the sender per session and direction without reuse; the receiver MUST
-  drop duplicates, detect gaps, and be able to ask for a range of a session from the host. A gap in the events of a
-  session is a fault to repair; a gap in the commands of a controller is normal (a command can expire unsent), and
-  commands are told apart from replays by their nonce.
+- **FR-005**: Sequence numbers MUST be assigned without reuse per sender, session and direction (with a separate
+  host-wide stream when there is no session id). The receiver MUST track each sender's stream separately, drop duplicates,
+  detect gaps, and be able to ask the host for a range of a session. This lets two controllers send commands to the same
+  session without their sequence numbers colliding. A gap in the events of a session is a fault to repair; a gap in the
+  commands of a controller is normal (a command can expire unsent), and commands are told apart from replays by their
+  nonce.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away.
 - **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions
@@ -267,7 +270,8 @@ without repeating the spike.
   accepted controllers and the project configuration.
 - **Controller**: whoever sends commands and reads events, later the phone; in tests a test controller with an identity
   the transport vouches for.
-- **Session**: one run of an agent, with the description of FR-011. Has its own event sequence per direction.
+- **Session**: one run of an agent, with the description of FR-011. Host events share the host's sequence in the
+  host-to-controller direction; commands have separate sequences for each controller in the controller-to-host direction.
 - **Envelope**: the sealed part of a message with the fields of FR-001.
 - **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
   tool call or result, shortened), a question or approval, "answered".

@@ -26,14 +26,18 @@ its clock by more than the skew tolerance (`clockSkew`); `expiresAt` is earlier 
 
 ## Streams and numbering
 
-| Stream                      | Session | Carries                                                           | Numbered by    | Gaps                                          |
-| --------------------------- | ------- | ----------------------------------------------------------------- | -------------- | --------------------------------------------- |
-| Control, host to controller | `null`  | `result`                                                          | the host       | the controller asks again for a range         |
-| Control, controller to host | `null`  | `start`, `list`                                                   | the controller | allowed (a command may expire unsent)         |
-| Session events              | the id  | transcript events (below)                                         | the host       | none: the controller asks for a missing range |
-| Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | the controller | allowed                                       |
+| Stream                      | Session | Carries                                                           | Numbered by                              | Gaps                                          |
+| --------------------------- | ------- | ----------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| Control, host to controller | `null`  | `result`                                                          | the host, separately for each controller | the controller asks again for a range         |
+| Control, controller to host | `null`  | `start`, `list`                                                   | each controller, in its own stream       | allowed (a command may expire unsent)         |
+| Session events              | the id  | transcript events (below)                                         | the host                                 | none: the controller asks for a missing range |
+| Session commands            | the id  | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output` | each controller, in its own stream       | allowed                                       |
 
-Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `nonce`.
+Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `nonce`. Two controllers on one session have two
+command streams, so their numbers cannot collide; every controller is sent the same events with the same numbers.
+
+A controller that resends a command it has no `result` for (the same envelope) and is answered `replay` knows the original was
+accepted, because the host remembers only the nonces of accepted commands; it finds the effect with `list` or `history`.
 
 ## Validity
 

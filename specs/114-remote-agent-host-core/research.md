@@ -106,7 +106,10 @@ over the code.
 controller drops duplicates and asks for missing ranges. **Commands** (controller to host) are deduplicated by **nonce**: the
 host records the nonce with the effect of the command in one transaction and keeps it until `expiresAt` plus the skew
 tolerance has passed. The sequence number of a command is recorded for the log and may have gaps, because a command can
-expire before it is sent.
+expire before it is sent. Each controller has its own command stream, so two controllers on one session cannot collide, and
+every controller is sent the same events with the same numbers (the outbox holds one sealed copy per accepted controller). A
+controller that resends a command and is answered `replay` knows the original was accepted: the host keeps only the nonces of
+accepted commands.
 
 **Rationale**: This reads FR-005 for the direction in which a gap is normal. A start command has no session yet, so it and
 `list` travel on a **control stream** (session id `null`, own sequence numbers), and the host's answers to them are `result`
