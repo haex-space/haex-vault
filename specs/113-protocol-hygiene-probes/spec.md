@@ -291,9 +291,10 @@ rate.
 
 ## Assumptions
 
-- The result is device-local: it depends on the model file and the engine's output support on this device, and the same
-  model name can be another file on another device. Spec 112 then needs a classification for it (clearable, because it is
-  rebuilt by running the checks again).
+- The result is device-scoped: it depends on the model file and the engine's output support and speed on this device, and
+  the same model name can be another file on another device. Rows are keyed by this device's UUID, so a copied or synced
+  row from another device does not count as this device's result. Spec 112 classifies the table as clearable because the
+  checks can be run again.
 - Vision is not part of the first version: the catalog has few vision models and no leak of the kind described here is known
   for them. It can be a later check.
 - The example tool of the checks is a harmless fixed tool that exists for the check only; it is never offered to the person's

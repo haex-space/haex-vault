@@ -33,14 +33,15 @@ ModelCheckReport {
 }
 ```
 
-Without `modelId` it returns one report per installed local model that has any row (the picker reads `hasFinding` from it).
-Never returns text of a conversation or of a model answer.
+Without `modelId` it returns one report per installed local model that has any row for the current `vault_device_uuid` (the
+picker reads `hasFinding` from it). A result written by another device is never returned or treated as complete. Never
+returns text of a conversation or of a model answer.
 
 ### `rerun_model_checks(modelId: string) -> ()`
 
-Deletes the model's rows, emits `model-checks-updated`, and, when the model is the loaded local model, reloads it through the
-path the settings' activation uses, so the load runs the checks. Refused (`InvalidInput`) while a turn of the chat is
-running, as a model pick is.
+Deletes this device's rows for the model, emits `model-checks-updated`, and, when the model is the loaded local model,
+reloads it through the path the settings' activation uses, so the load runs the checks. Refused (`InvalidInput`) while a
+turn of the chat is running, as a model pick is.
 
 ## Events
 

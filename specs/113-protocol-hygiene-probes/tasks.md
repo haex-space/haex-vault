@@ -56,13 +56,15 @@ need A; C does not need B (a model with only the tool check still has results to
       marker (research R5) next to `OUTPUT_SUPPORT_VERSION`. Seen to fail.
 - [ ] T006 Add `leftover_markup`, `Leftover { kind, marker }`, `LeftoverKind` and `OUTPUT_SUPPORT_VERSION` (= 1, with the
       `ponytail:` comment of research R5) to `src-tauri/src/llm/llamacpp/formats/mod.rs`, derived from `FORMATS`.
-- [ ] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks_no_sync` exists
-      after all migrations with the columns and the primary key `(model_id, check_name)` of data-model.md. Seen to fail.
-- [ ] T008 Add `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks_no_sync …`) and register it in
+- [ ] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks` exists
+      after all migrations with the columns, foreign key to `known_devices`, and primary key
+      `(vault_device_uuid, model_id, check_name)` of data-model.md. Seen to fail.
+- [ ] T008 Add `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks …`) and register it in
       `src-tauri/src/identity/migrations.rs` under the number of T003, including the schema-version doc comment there.
-- [ ] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds for the same file hash and both
-      versions and is stale when any of the three changes; the missing checks are the expected ones without a holding row;
-      `write_row` writes one check's row in its own transaction and replaces by `(model_id, check_name)`; a failed row leaves the
+- [ ] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds only for the current device UUID, the
+      same file hash and both versions and is stale when any of those changes; the missing checks are the expected ones
+      without a holding row; `write_row` writes one check's row in its own transaction and replaces by
+      `(vault_device_uuid, model_id, check_name)`; a failed row leaves the
       `capabilities` (`tool_use`) of the model's row untouched (FR-011);
       `delete_rows`; the report carries `stale`, `missing`, `hasFinding` and the derived speed (sum of tokens over sum of
       milliseconds, absent without data). Seen to fail.
@@ -191,8 +193,9 @@ checks again.
 section shows the failed check and kind, the picker shows the hint, "Run again" deletes the rows.
 
 - [ ] T037 [P] [US4] Tests first: `src-tauri/src/chat/model_checks/commands_tests.rs`: `list_model_check_results` returns one report
-      per model with rows, `hasFinding` only for a holding failed row, `stale` for a changed hash; `rerun_model_checks` deletes
-      the rows, emits the event and is refused while a turn runs. Seen to fail.
+      per model with rows for the current device UUID, never another device's result; `hasFinding` only for a holding failed
+      row, `stale` for a changed hash; `rerun_model_checks` deletes only the current device's rows, emits the event and is
+      refused while a turn runs. Seen to fail.
 - [ ] T038 [US4] Add `list_model_check_results` and `rerun_model_checks` to `src-tauri/src/chat/model_checks/commands.rs`
       (reload through the path the settings' activation uses, research R9), register them in `src-tauri/src/lib.rs`, and
       generate the `ts-rs` bindings (`ModelCheckReport`, `CheckResult`) the way the repo does for the other bindings.
@@ -217,7 +220,7 @@ section shows the failed check and kind, the picker shows the hint, "Run again" 
 
 ## Phase 9: Close-out (PR D)
 
-- [ ] T045 Spec 112: add the kind `model-checks` (clearable, `model_checks_no_sync`, reason "the checks run again at the next
+- [ ] T045 Spec 112: add the kind `model-checks` (clearable, `model_checks` rows scoped to `vault_device_uuid`, reason "the checks run again at the next
       load of each model") to the classification table in `specs/112-device-local-data/data-model.md`, and to the registry of
       the `local_data` module in the same pull request when that module exists (research R7).
 - [ ] T046 Check every touched file stays under 500 lines (`wc -l`), except `src-tauri/src/chat/model_loading.rs`; run

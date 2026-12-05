@@ -14,9 +14,9 @@ button ends it. The requests go straight through `ProviderAdapter::stream_chat` 
 cap; the verdicts are pure functions over what came back (content, thinking, calls), so they are tested with recorded outputs
 and no model. "Leftover markup" is not a new list: it is derived from the markers the output formats already declare
 (`ChatFormat::marker`, `stray_markers`, `thinking`), so a new format brings its markers with its parser (FR-007). Results
-are one row per model and check in a new device-local table, keyed by the file's SHA-256 and two versions (the checks and
-the output support); a row that matches the current file and versions is a result that still holds, anything else runs
-again. A failed check is a finding only: a hint in the model picker and a section in the model's settings; nothing in the
+are one row per model and check in a device-scoped table, keyed by the device UUID, the file's SHA-256 and two versions
+(the checks and the output support); only a row for the current device that matches the current file and versions holds.
+Other rows run again on this device. A failed check is a finding only: a hint in the model picker and a section in the model's settings; nothing in the
 chat's tool offer changes (FR-011). The reasoning is in [research.md](research.md).
 
 ## Technical Context
@@ -27,7 +27,7 @@ picker hint and the settings section.
 **Primary Dependencies**: Existing only: `tokio`, `tokio-util` (`CancellationToken`), `futures` (stream), `serde_json`,
 `haex-crdt` (`Database::read`/`write`), `ts-rs` (bindings in `src/types/bindings`). No new crate.
 
-**Storage**: One new table `model_checks_no_sync` in the vault file (migration `0074`, see research R6 for the number and
+**Storage**: One new CRDT-tracked table `model_checks` in the vault file (migration `0074`, see research R6 for the number and
 the reason it is its own table). Nothing else is stored; the checks hold no conversation text.
 
 **Testing**: `cargo test` with tests in `*_tests.rs` next to their module: the verdicts over recorded raw outputs of the
@@ -63,12 +63,11 @@ harness (`.spaex/constitution.md`: Rust guidelines, ponytail, graphify-first aut
 - **Secrets, paths, pinned references, review gates** (I to VI): the feature commits none. The example tool and texts are
   fixed product text; the result rows hold a model id, a hash, a status and a kind. **Pass.**
 - **VII, relay unavailability**: the checks use only the local engine. **Pass.**
-- **ADR 0001** (device-scoped data): its rule says a persistent per-device row needs `vault_device_uuid`, and `_no_sync` is
-  for transient state. The rows here are a cache that is rebuilt by running the checks and that proves itself on a copied
-  vault file: the key holds the file's hash and the versions, so a copy on another device either matches the file there
-  (and is then true) or does not (and is ignored). Spec 112 and the migrations in use (`device_downloaded_models_no_sync`)
-  treat `_no_sync` as "stays on the device", so the table follows that. No ADR is needed; spec 112 gets one line in its
-  classification (clearable: the checks run again, research R7).
+- **ADR 0001** (device-scoped data): these results persist across loads and include a speed measurement that applies only
+  to the device that ran the checks. Store them in the CRDT-tracked `model_checks` table with `vault_device_uuid` in the
+  primary key and a hard FK to `known_devices`; every query and delete is scoped to the current device. A copied vault
+  may carry the source row, but a new installation has a different device UUID, so it cannot mistake that row or its speed
+  for a local result. Spec 112 gets a clearable per-device classification for `model_checks` (research R7).
 - **Phasing discipline**: the feature adds no capability that a later phase needs first; it extends spec 032 and spec 070,
   both shipped. **Pass.**
 - **Ponytail**: no new dependency, no new engine path; the one-step helper and the schema check of the evaluation are
@@ -135,7 +134,7 @@ src-tauri/src/
 ├── adapters/mod.rs                # ProviderAdapter::probe_thinking_template and output_format (defaults: Inconclusive, None)
 └── identity/
     ├── migrations.rs              # registers 0074
-    └── migrations_model_checks.rs # CREATE TABLE model_checks_no_sync (+ _tests)
+    └── migrations_model_checks.rs # CREATE TABLE model_checks (+ _tests)
 
 src/
 ├── composables/useChat.ts         # ModelLoadPhase += 'checking'; skip, list, run again
@@ -156,4 +155,4 @@ show a model's load status, its picker entry and its settings.
 | Departure                                                                                                                             | Why it is needed                                                                                                            | Simpler thing rejected                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Results kept per check, not per run (diverges from the wording "no result for an unfinished run" of the first spec draft, now FR-013) | Without it a slow device that never finishes in the budget would wait the whole budget at every load, forever (research R3) | One row per run: simpler, but loops on a slow CPU                                                                 |
-| A new table instead of a column on `device_downloaded_models_no_sync`                                                                 | Spec 112 must classify each table: the file registry is protected, the results are clearable (research R6)                  | A JSON column on the registry table: one migration line less, but protected and clearable data would share a kind |
+| A new device-scoped table instead of a column on the model registry                                                                   | The per-device speed and results are clearable; the model registry is protected (research R6)                               | A JSON column on the registry table: one migration line less, but protected and clearable data would share a kind |

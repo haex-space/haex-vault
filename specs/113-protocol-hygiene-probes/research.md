@@ -97,29 +97,29 @@ smallest thing that catches the common change and costs no wait on an unrelated 
 
 ## R6 – One table of its own, migration `0074`
 
-**Decision**: A new table `model_checks_no_sync` (migration `0074_model_checks_no_sync`, file
-`identity/migrations_model_checks.rs`), primary key `(model_id, check_name)`.
+**Decision**: A new CRDT-tracked table `model_checks` (migration `0074_model_checks`, file
+`identity/migrations_model_checks.rs`), primary key `(vault_device_uuid, model_id, check_name)` with a foreign key to
+`known_devices(vault_device_uuid)` and `ON DELETE CASCADE`.
 
 **Rationale**: The latest migration in `identity/` is `0073_link_resume`; `0074` is the next. Another open change may take
 the number first, so the number is confirmed when the migration is written (a task). Its own table, not a column on
-`device_downloaded_models_no_sync`: spec 112 classifies every device-local table as clearable or protected and the file
-registry is protected (deleting it forgets installed models), while the checks are clearable (they run again). Two kinds in
-one table could not be classified. The row holds the file hash, so a result for a replaced file is recognisably stale.
+the model registry: spec 112 classifies each table as clearable or protected and the file registry is protected (deleting
+it forgets installed models), while the checks are clearable (they run again). Two kinds in one table could not be
+classified. The row holds the file hash, so a result for a replaced file is recognisably stale.
 
 The `models` row already holds `file_sha256`, which `verify_local_model_integrity` checks on every load before the engine
 loads; a model with no valid hash fails that check and never reaches the checks, so the key is always present when it is read.
 
-## R7 – Device-local, copy-safe, and a line for spec 112
+## R7 – Device-scoped, copy-safe, and a line for spec 112
 
-**Decision**: The table is device-local (`_no_sync`). Spec 112's classification gets one line: kind `model-checks`,
-clearable, reason "the checks run again at the next load of each model".
+**Decision**: Results are scoped to `vault_device_uuid` in the synced `model_checks` table. Spec 112's classification gets
+one line: kind `model-checks`, clearable, source `model_checks` rows for the current device.
 
-**Rationale**: Whether a model's output parses depends on the file and the engine build on this device. ADR 0001 warns that a
-`_no_sync` row travels with a copied vault file; here that is harmless: the key holds the file hash and the versions, so a
-copy is either true on the other device (same file, same versions) or ignored. The rows are a cache, not an identity or a
-secret; that is why `_no_sync` is acceptable here although the ADR reserves the suffix for transient state, and why no
-`vault_device_uuid` column is needed. The test of spec 112 that fails on an unclassified table will catch it if the line is
-missing.
+**Rationale**: The output format and measured speed belong to the device that ran the check. ADR 0001 requires persistent
+per-device rows to include `vault_device_uuid`, and reserves `_no_sync` for transient state. The UUID is part of the key and
+queries filter by the current UUID. Although a copied or synced row may physically exist on another device, that device's
+new UUID prevents it from reusing the source device's result or speed. The spec 112 test that fails on an unclassified
+table will catch a missing classification line.
 
 ## R8 – Verdicts, the markup list and the speed figure
 
