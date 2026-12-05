@@ -61,10 +61,7 @@ impl FileStreams {
 
     /// Forgets the streams of a closed frame; the server ends their addresses (`release_tab`).
     pub fn end_frame(&self, frame: &str) {
-        let _opening = self
-            .opening
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
         self.records().retain(|_, stream| stream.frame != frame);
     }
 
@@ -72,10 +69,7 @@ impl FileStreams {
     /// extension; returns their tokens, so the caller ends their addresses. A stream a dialog
     /// choice allowed ends with its frame instead.
     pub fn end_unless(&self, allowed: impl Fn(Uuid, &Path) -> bool) -> Vec<String> {
-        let _opening = self
-            .opening
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
         let mut ended = Vec::new();
         self.records().retain(|token, stream| {
             let keep =
