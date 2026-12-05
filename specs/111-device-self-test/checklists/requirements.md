@@ -31,5 +31,5 @@
 
 ## Notes
 
-- FR-005 was the one open question (how a test vault is recognised); the operator chose recognition by the published identity and content fingerprint (2026-12-05).
+- The recognition question was settled twice on 2026-12-05: first by the published identity (published vault only), then, at the operator's request, extended by a declared test vault with the safeguard that a vault linked to other devices cannot be declared (FR-007 to FR-009).
 - Spec names existing specs (017, 044, 098, 109) and ADR 0003 as dependencies, as the specs of this repository do.
