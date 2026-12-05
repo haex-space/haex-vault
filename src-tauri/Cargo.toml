@@ -429,6 +429,12 @@ zbus = "5"
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 notify = "8"
 notify-debouncer-full = "0.5"
+# Spec 110 (research R1, R4): the runtime of extension backends. A backend ships as portable
+# WebAssembly and the device compiles it, so the compiler (`cranelift`) is on purpose; the runtime-only
+# build cannot load a portable `.wasm`. `component-model` is the interface of the world, `std` is the
+# default platform support. Nothing else: no WASI, no async, no pooling allocator, no threads. Not on
+# iOS, where executable memory is not available (spec 110, design). Android runs the compiler (T003).
+wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
 
 # Spec 044 (FR-023): deleting on desktops moves to the system's trash; the crate builds for neither
 # Android nor iOS, where haex-vault deletes for good after asking.
@@ -478,6 +484,9 @@ tauri = { version = "2.12.0", features = ["test"] }
 nostr-sdk = { version = "0.45", features = ["local-relay"] }
 # The macOS drive parser runs its fixture tests on every platform (spec 064 T067).
 plist = "1.10"
+# Spec 110: the test components of extension backends are written as WebAssembly text and turned into
+# binary components by this crate (the same one wasmtime uses for its own `wat` feature).
+wat = "1"
 # `tempfile` moved to `[dependencies]` above — tests already get it
 # transitively, no separate dev-dependency entry needed.
 # Additive to the `[dependencies]` rmcp entry: test-only `server` support
