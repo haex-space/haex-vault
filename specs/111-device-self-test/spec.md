@@ -11,8 +11,8 @@ real devices (Linux, macOS, Windows, Android) without doing anything by hand. It
 check failed and why, so a failure can be followed up. Decisions of the operator: it uses the app's existing diagnostic
 log (spec 098); dangerous or far-reaching actions are hidden behind the existing developer mode (spec 017 US12) and a
 developer page, as Android has developer options; the suite runs only in a test vault: a published one (a vault file with known entries and
-a well-known passphrase, for tests only) or a vault the person declares a test vault on the developer page, to test their
-own configuration and data state; a test extension in that vault runs checks from inside a real extension frame. Out of
+a well-known passphrase, for tests only) or a vault the person declares a test vault on the developer page (also one that syncs), to test their own
+configuration and data state; the suite writes nothing that syncs, so nothing reaches another device; a test extension in that vault runs checks from inside a real extension frame. Out of
 scope: running in a vault that is not a test vault, and replacing the CI end-to-end harness.
 
 ## Clarifications
@@ -33,9 +33,11 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
 - On the developer page a person can declare any vault a test vault, so that their own configurations and data states
   can be tested: problems come from particular constellations, and a fixed test vault cannot reproduce them.
 - The published test vault stays, as the common reference.
-- Safeguard that follows from it (stated by the assistant, adopted in the spec): a vault that is linked to other devices
-  or has sync servers cannot be declared, because the writes of the checks would sync to the person's other devices. The
-  developer page offers a standalone test copy instead.
+- Third change (operator, same day): a vault that syncs MUST be declarable, because a problem often shows in exactly that
+  constellation, the sync itself included. The first proposed safeguard (refuse a vault that is linked to other
+  devices) is withdrawn. Instead, a run writes its results and state only to storage that does not sync (tables whose name
+  ends in `_no_sync`, and files of the device), so nothing it produces reaches another device or a server. The declared
+  vault keeps syncing as before.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -71,8 +73,9 @@ that the saved file holds the same results as the page.
 A person who opens an ordinary vault, with developer mode on, cannot start the self-test there: the start is refused with
 a message that says why, and nothing is read, written or run. Two kinds of vault are test vaults. The **published** one is
 a vault file built for tests, with known entries and a well-known passphrase; anyone can open it on their own device. A
-**declared** one is a vault the person declared a test vault themselves (story 6). Both show on screen that they are test
-vaults, and neither syncs, links to another device or shares.
+**declared** one is a vault the person declared a test vault themselves (story 6). Both show on
+screen that they are test vaults. The published one never syncs, links or shares; a declared one keeps whatever sync it
+had.
 
 **Why this priority**: This is the guarantee that the self-test does not run where nobody agreed to it. Without it the
 suite is unsafe to run on a device people use.
@@ -85,12 +88,12 @@ linking and sharing are refused, and that a banner names it a test vault.
 
 1. **Given** an ordinary vault is open and developer mode is on, **When** the person tries to start the self-test,
    **Then** it is refused with a reason and no check runs.
-2. **Given** a test vault is open, **When** the person looks for sync, linking or sharing, **Then** each is refused or
-   absent, and the vault never opens a connection for them.
+2. **Given** the published test vault is open, **When** the person looks for sync, linking or sharing, **Then** each is
+   refused or absent, and the vault never opens a connection for them.
 3. **Given** the published test vault and its published passphrase, **When** anyone opens it on any supported system,
    **Then** it opens and holds exactly the documented entries.
 4. **Given** a run changed a test vault, **When** the next run starts, **Then** it starts from the known state again (for
-   the published one) or reports what changed (for a declared one).
+   the published one); a declared vault is not reset, because the run changed none of its entries.
 
 ---
 
@@ -166,48 +169,46 @@ result forced; the first reports the number as information, the second fails the
 
 ### User Story 6 - A person tests their own vault configuration (Priority: P2)
 
-A person has a problem that shows only with their configuration or data state. On the developer page they declare a vault
-a test vault, or, if it is linked to other devices, make a standalone test copy of it and declare that. They run the
-self-test in it, and the report says it ran in a custom test vault. They send the report to the maintainers, who see
-checks, environment and log lines but no entries of the vault.
+A person has a problem that shows only with their configuration or data state, a vault that syncs with other devices
+among them. On the developer page they declare that vault a test vault and run the self-test in it. The vault keeps
+syncing as before; the run writes its results and state only to storage that does not sync, so nothing it produces reaches
+another device or a server. The report says it ran in a custom test vault, and the person sends it to the maintainers,
+who see checks, environment and log lines but no entries of the vault.
 
-**Why this priority**: Problems come from particular constellations; a fixed test vault cannot show them. It is the reason
-the declaration exists.
+**Why this priority**: Problems come from particular constellations, and the person's own vault is the one that has the
+problem. A fixed test vault cannot show it.
 
-**Independent Test**: With a vault that has no linked devices, declare it a test vault, run the self-test and check that
-the report is labelled custom and holds no entries; then try to declare a vault that is linked to another device and check
-that it is refused and a standalone copy is offered, and that the copy leaves the original unchanged.
+**Independent Test**: Declare a vault that is linked to a second device, run the self-test and check that the vault still
+syncs, that the second device receives nothing the run produced, that the changes waiting to be sent are the same before
+and after, and that the report is labelled custom and holds no entries.
 
 **Acceptance Scenarios**:
 
-1. **Given** a standalone vault, **When** the person declares it a test vault and confirms, **Then** it shows the banner,
-   sync, linking and sharing are refused in it, and the self-test can run.
-2. **Given** a vault that is linked to other devices or has sync servers, **When** the person tries to declare it,
-   **Then** it is refused with the reason, and the page offers a standalone test copy.
-3. **Given** the person makes a test copy, **When** it is done, **Then** the copy keeps the configuration and data of the
-   vault, has no sync set-up and no link to other devices, is a declared test vault, and the original is unchanged.
-4. **Given** a declared vault, **When** the person ends the declaration, **Then** it is an ordinary vault again, after a
-   warning that checks may have changed or deleted entries in it.
-5. **Given** a run in a declared vault, **When** the report is saved, **Then** it is labelled custom, and it holds no
-   entry, password, key or other content of the vault.
+1. **Given** any vault, a syncing one included, **When** the person declares it a test vault and confirms, **Then** it
+   shows the banner and the self-test can run, and its sync is as it was.
+2. **Given** a declared vault that syncs, **When** a run ends, **Then** nothing the run produced (results, state, log
+   level, declaration) is in what the sync sends, and no other device of the group holds any of it.
+3. **Given** a declared vault, **When** the person ends the declaration, **Then** it is an ordinary vault again and the
+   results stay on the device only.
+4. **Given** a run in a declared vault, **When** the report is saved, **Then** it is labelled custom and holds no entry,
+   password, key or other content of the vault.
 
 ---
 
 ### Edge Cases
 
 - The run is interrupted (the app closes, the vault locks and ends the process): the next start cleans up what the run
-  left (files made for the checks) and the test vault is brought back to its known state.
+  left (files made for the checks) and the published test vault is brought back to its known state.
 - The device has too little free space for the checks with big files: they are skipped with the reason and the free
   space, and the others run.
 - Developer mode is switched off during a run: the run stops at the next check and the report says so.
 - The published test vault was changed by hand: it no longer is the published one (its fingerprint differs), so the
   self-test refuses as in any vault, unless the person declares it a test vault of their own.
-- A declared vault is linked to another device later: linking is refused while it is declared; ending the declaration
-  first is the only way.
-- A declared vault is copied to another device as a file: the copy keeps the declaration, which is stored in the vault
-  but never synced, so it is a test vault there too and never joins a group.
-- A person declares the vault of their only device: allowed when it has no linked devices; the confirmation says the
-  checks may change or delete data in it, and that a copy is the safer way.
+- A declared vault syncs while a run is going: what the run writes does not sync, and changes made by the person or by
+  other devices meanwhile sync as usual.
+- A declared vault is copied to another device as a file: the copy keeps the declaration and the results, which are stored
+  in the vault file but never synced (ADR 0001: tables that do not sync still travel with the file), so it is a test
+  vault there too.
 - The test vault has the wrong passphrase or is damaged: the app says so as for any vault; nothing special runs.
 - A system lacks a function (Android has no free paths): the checks that need it are not applicable with the reason, and
   the checks that test the refusal still run.
@@ -229,28 +230,28 @@ that it is refused and a standalone copy is offered, and that the copy leaves th
   documented, it holds no personal data, and it has a well-known passphrase that is published. It MUST be possible to
   rebuild it from the project and to verify a copy against a published fingerprint. It MUST open on every supported
   system.
-- **FR-004**: A test vault, published or declared, MUST never sync, link to another device or share, and the actions for
-  these MUST be refused or absent in it. It MUST show on screen that it is a test vault.
+- **FR-004**: The published test vault MUST never sync, link to another device or share, and the actions for these MUST
+  be refused or absent in it. Every test vault MUST show on screen that it is a test vault.
 - **FR-005**: The published test vault MUST be recognised by its fixed identity and the fingerprint of its content, never
   by a stored setting; a copy that differs from it is not the published test vault.
 - **FR-006**: Developer mode (spec 017 US12) MUST be on for the self-test and its developer page to be available, and
   the actions that are dangerous or far-reaching MUST be available only behind it. Developer mode stays a setting of the
   device.
-- **FR-007**: On the developer page a person MUST be able to declare a vault a test vault, after a confirmation that
-  names the consequences: the checks may change or delete data in it, and it no longer syncs, links or shares. The
-  declaration MUST be stored in the vault file but never synced, so a file copy keeps it and a sync never carries it to
-  another device.
-- **FR-008**: A vault that is linked to other devices, or has sync servers, MUST NOT be declarable. The page MUST say why
-  and offer a standalone test copy: a copy of the vault with its configuration and data, without sync set-up or links to
-  other devices, declared a test vault, that leaves the original unchanged.
-- **FR-009**: A person MUST be able to end the declaration of a vault they declared, after a warning. The published test
-  vault cannot be undeclared.
+- **FR-007**: On the developer page a person MUST be able to declare any vault a test vault, one that syncs included,
+  after a confirmation that says what the self-test does: it reads the configuration and state of the app and the device,
+  and writes only its own results to storage that does not sync. The declaration MUST be stored in the vault file in
+  storage that does not sync, so a file copy keeps it and a sync never carries it to another device.
+- **FR-008**: A run MUST write nothing that syncs and MUST NOT cause anything to be sent to other devices or servers by
+  itself: its results, state, log level and declaration go to tables that do not sync and to files of the device. This
+  MUST hold in every vault and MUST be checked by comparing what the sync would send before and after a run.
+- **FR-009**: A person MUST be able to end the declaration of a vault they declared, after a confirmation. The published
+  test vault cannot be undeclared.
 - **FR-010**: A developer page MUST list the suites and their checks, start a run, show the results as they arrive, show
   the environment, and save the report as a file.
-- **FR-011**: A test vault MUST hold a test extension that runs, inside a real extension frame, the checks that need one,
-  and reports each result to the app. The published test vault ships with it installed; in a declared vault the self-test
-  installs it for the run and removes it afterwards. If the frame does not start, the report MUST say so and why, and the
-  app's own checks MUST still run.
+- **FR-011**: A test vault MUST have a test extension that runs, inside a real extension frame, the checks that need one,
+  and reports each result to the app. It MUST NOT be stored through a path that syncs: the published test vault ships with
+  it installed (that vault never syncs), and in any other test vault it runs without being stored in the vault's synced
+  data. If the frame does not start, the report MUST say so and why, and the app's own checks MUST still run.
 - **FR-012**: The app's own checks MUST cover what the extension cannot reach: the platform's capabilities, files at the
   operating system's own file calls, the media server, the encryption test vectors and the memory of the app. The steps of
   the platform probe MUST move into the suite.
@@ -271,7 +272,7 @@ that it is refused and a standalone copy is offered, and that the copy leaves th
   status that says whether every check passed, and MUST write its report to a known place. A script MUST run a list of
   devices in a row, run every device even if one fails, and collect the reports into one table.
 - **FR-018**: A run MUST leave no files of its own behind (files made for the checks are removed, also after an
-  interruption at the next start) and MUST restore the test vault to its known state.
+  interruption at the next start) and MUST restore the published test vault to its known state; it changes no entry of any other vault.
 - **FR-019**: A run started from outside MUST be refused for the same reasons as one started on the page (not in developer
   mode, not in a test vault, another run in progress).
 - **FR-020**: The self-test MUST NOT send a report or anything else off the device by itself. A report leaves the device
@@ -279,12 +280,10 @@ that it is refused and a standalone copy is offered, and that the copy leaves th
 
 ### Key Entities
 
-- **Test vault**: A vault the self-test may run in, never synced, linked or shared. Either the **published** one (a vault
-  file built for tests: known entries and settings, a published passphrase and fingerprint, the test extension installed)
-  or a **declared** one (any vault a person declared a test vault).
-- **Declaration**: The mark that a vault is a test vault, stored in the vault file but never synced.
-- **Test copy**: A standalone copy of a vault, made on the developer page, with its configuration and data but without
-  sync set-up or links to other devices, declared a test vault.
+- **Test vault**: A vault the self-test may run in. Either the **published** one (a vault file built for tests: known
+  entries and settings, a published passphrase and fingerprint, the test extension installed, never synced, linked or
+  shared) or a **declared** one (any vault a person declared a test vault, one that syncs included).
+- **Declaration**: The mark that a vault is a test vault, stored in the vault file in storage that does not sync.
 - **Suite**: A named group of checks (for example the platform checks, the file streams) that can be run alone.
 - **Check**: One thing the self-test verifies; ends passed, failed, skipped or not applicable, or is a measurement.
 - **Measurement**: A check whose result is a value; judged against a target only on a reference device.
@@ -311,10 +310,10 @@ that it is refused and a standalone copy is offered, and that the copy leaves th
   saves the report within 10 minutes, following the steps the app shows.
 - **SC-007**: Every report holds the environment fields of FR-013 and the log lines of the run, in every run.
 - **SC-008**: The same slow measurement fails the check on a reference device and only informs on any other device.
-- **SC-009**: Of a set of vaults that are linked to other devices or have sync servers, none can be declared; each is
-  refused with the reason and offered a standalone copy.
-- **SC-010**: A standalone test copy holds the configuration and data of its source, has no sync set-up, and the source is
-  byte for byte the same before and after the copy.
+- **SC-009**: In a declared vault that syncs, the changes waiting to be sent are the same before and after a run, and
+  the vault syncs as before.
+- **SC-010**: After a run in a declared vault of a group of two devices, the second device holds no result, log line or
+  declaration of the run.
 - **SC-011**: No report of a run in a declared vault holds any entry content of that vault, checked on a vault seeded with
   known secrets: none of them appears in the report or its log lines.
 
@@ -333,10 +332,15 @@ that it is refused and a standalone copy is offered, and that the copy leaves th
 - The CI end-to-end harness (Linux and Android emulator) stays as it is; this suite adds real-hardware runs on systems the
   harness does not drive (Windows, macOS) and on physical phones.
 - Only the published test vault is recognised by its identity and fingerprint (FR-005); a declared vault is recognised by
-  its stored declaration, which a person can set only for a vault that is not linked to other devices (FR-008). The
-  declaration is the person's decision for their own vault, behind developer mode and a confirmation; the safeguard
-  against harming other devices is the sync block, not the secrecy of the mark.
+  its stored declaration. The declaration is the person's decision for their own vault, behind developer mode and a
+  confirmation; the protection of other devices is that a run writes nothing that syncs (FR-008), not a refusal to declare.
+- Results, state and the declaration live in tables whose name ends in `_no_sync` and in files of the device. That is a
+  documented exception to ADR 0001 (persistent per-device rows are normally synced), as ADR 0026 is for the chat
+  ratchet: the rows contain device details that must not reach other devices. ADR 0001 also notes that such rows travel
+  with a copy of the vault file; the self-test accepts that.
+- Suites that would write entries or settings of the vault itself (none yet) are not part of this spec; they would run
+  only in the published test vault or a standalone copy, and a later spec would define them.
 - A vault lock ends the process (ADR 0003), so a run in progress ends with it.
 - Reports carry device details (system, model) on purpose. The diagnostic log holds no content of a vault (spec 098
-  FR-009), so the log lines of a run are safe to share; the report adds none. A declared vault holds the person's own data
-  on their own device, and the self-test may change it, which the confirmation says.
+  FR-009), so the log lines of a run are safe to share; the report adds none. The checks of the first suites read the
+  device and the app and write temporary files outside the vault, so they need no vault writes beyond the results.
