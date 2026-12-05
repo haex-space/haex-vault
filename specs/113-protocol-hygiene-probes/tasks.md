@@ -201,8 +201,8 @@ leaked or lost tool call is found with its kind.
 checks again.
 
 **Independent Test**: Load a model with a known leak (a scripted result written to the table in a test vault); the settings
-      section shows the failed check and kind, the picker shows the hint, "Run again" repeats every check and preserves old
-      rows for checks that do not finish.
+section shows the failed check and kind, the picker shows the hint, "Run again" repeats every check and preserves old
+rows for checks that do not finish.
 
 - [ ] T037 [P] [US4] Tests first: `src-tauri/src/chat/model_checks/commands_tests.rs`: `list_model_check_results` returns one report
       per model with rows for the current device UUID, never another device's result; `hasFinding` only for a holding failed
