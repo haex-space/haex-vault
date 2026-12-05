@@ -269,11 +269,16 @@ run supplies the comparable SC-002 measurement.
 - **SC-001** (2 GiB read, checksum correct): Read in 8 MiB parts, all processes together grew by 124.5 MiB and by 136.9 MiB
   in the retry, over the 64 MiB limit: **not met as measured**. Read in 1 MiB parts, all processes grew by 41.6 MiB
   (app 0.1, network 2.9, web 40.2): met. The scenario reports app-process memory for both runs to help locate the growth.
-- **SC-002** (1 GB video, a free box after the test film): starts in 245 ms, limit 2 000 ms: met on this system. A jump to the
-  middle takes 9 623 ms, limit 1 000 ms: **not met**; the cause is not known.
+- **SC-002** (1 GB video, a free box after the test film), run of 2026-12-05 (15:15 UTC) with the jump counted to the first
+  `playing` after `seeked`: starts in 212 ms, limit 2 000 ms: met on this system. The jump to the middle takes 13 474 ms,
+  limit 1 000 ms: **not met**. The events after the jump started come in one block: `seeking` 9 504 ms after the assignment
+  to `currentTime`, then `canplay`, `playing` and `seeked` at 9 626 ms. A small range request that the frame itself sent at the
+  same time also took 9 504 ms. So the web view did nothing for 9.5 s after the assignment, for the video and for the frame's
+  own request alike; the data arrived 120 ms after that. Whether the host is slow to answer in those seconds or the web view's
+  thread is blocked is not decided by this: the scenario now also sends a small range request every 300 ms from outside the web
+  view, and its slowest answer says it.
 
-Open: why the jump takes this long. The scenario now records, for the jump, the first time of each media event and how fast the
-host answers a small range request meanwhile, so the next run says whether the time is spent in the host or in the web view.
+Open: why the web view stalls for 9.5 s at the jump (host or web view).
 
 ## Assumptions
 
