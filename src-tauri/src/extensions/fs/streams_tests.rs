@@ -179,6 +179,8 @@ fn every_decision_of_read_file_is_the_decision_for_open_stream() {
     let ctx = s.frame("good-notes-like.xt");
     s.grant(&ctx, "read", &s.root);
     std::fs::write(s.root.join("rom"), b"x").unwrap();
+    // The link case below exists on unix only; without it `cases` is never changed.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut cases = vec![
         ("granted file", s.root.join("note.txt")),
         ("outside, asks", s.outside.join("secret.txt")),
