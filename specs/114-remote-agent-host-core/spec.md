@@ -208,7 +208,10 @@ without repeating the spike.
   detect gaps, and be able to ask the host for a range of a session. This lets two controllers send commands to the same
   session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
-  order, for as long as the host's transcript holds them, however long it was away.
+  order, for as long as the host's transcript holds them, however long it was away. For catch-up, the host MUST seal each
+  stored event in a fresh delivery envelope with a new nonce and a new issued-at time and expiry, while preserving the
+  event's original session id and host-to-controller sequence number. This refreshes delivery validity without creating a
+  new event or changing its place in the transcript.
 - **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), answer a question,
   send an instruction, interrupt, stop, fetch history from N, fetch a large output in chunks. Every command MUST be
   answered with "accepted" or a refusal with a reason (expired, replay, unknown session, not open, already answered, not
