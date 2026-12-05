@@ -30,6 +30,7 @@ fn another_frame(s: &Setup, emitter: Arc<dyn Emit>) -> CallContext {
             .frames
             .open(s.notes.session.extension_id, *bundle, "tab-2"),
         device: s.notes.device,
+        backend_deadline: None,
         emitter,
     }
 }
