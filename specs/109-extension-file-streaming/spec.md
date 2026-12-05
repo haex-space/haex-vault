@@ -258,6 +258,21 @@ check that the old file is intact.
 - **SC-006**: A retro-game extension can load a ROM image of at least 100 MB from a folder the person granted, using
   only this API.
 
+## Measurements
+
+Taken by the scenario `extension-file-streams-measure` on the Linux runner of CI (debug build of the app, WebKitGTK under
+a virtual display), 2026-12-05. Other systems are not measured yet.
+
+- **SC-001** (2 GiB read, 8 MiB parts, checksum correct): the memory of app and web view together grew by 124.5 MiB and by
+  136.9 MiB in the retry, limit 64 MiB: **not met as measured**. Read in 1 MiB parts the total grew by 41.6 MiB (app 0.1,
+  network 2.9, web 40.2): met. The app process, which holds the host's side of the stream, grew by 0.1 MiB. The growth is in
+  the web view, which keeps the received parts until its garbage collection; it is not the host.
+- **SC-002** (1 GB video, a free box after the test film): starts in 245 ms, limit 2 000 ms: met on this system. A jump to the
+  middle takes 9 623 ms, limit 1 000 ms: **not met**; the cause is not known.
+
+Open: whether SC-001 judges the host (the app process) and only reports the web view, or the sum as written; and why the jump
+takes this long.
+
 ## Assumptions
 
 - **Scope of sources**: Local files at a path, and documents the person picked (spec 043). Encrypted folders (spec
