@@ -1,6 +1,7 @@
 # Extension backends in WebAssembly: design
 
-Date: 2026-12-04. Status: proposed. Builds on [ADR-0004](../adr/0004-extension-protocol-split.md),
+Date: 2026-12-04. Status: proposed; the decision is recorded in
+[ADR-0030](../adr/0030-extension-backends-are-webassembly.md). Builds on [ADR-0004](../adr/0004-extension-protocol-split.md),
 [ADR-0008](../adr/0008-extension-bundle-signature-and-sql-authorizer.md) and
 [ADR-0001](../adr/0001-device-scoped-data-convention.md).
 

@@ -19,7 +19,8 @@ agent tools without a window, device interfaces (USB, serial, smart card), nativ
 host-side default limits. The design is
 [`docs/plans/2026-12-04-wasm-backend-design.md`](../../docs/plans/2026-12-04-wasm-backend-design.md); it builds on
 [ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
-[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md).
+[ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md); the decision is recorded in
+[ADR-0030](../../docs/adr/0030-extension-backends-are-webassembly.md).
 
 ## Background
 
