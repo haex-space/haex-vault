@@ -6,6 +6,8 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::limits::{MAX_EVENT_BYTES, MAX_PAGE_ITEMS};
+
 /// The version of the wire form; a receiver drops an envelope of another version.
 pub const VERSION: u32 = 1;
 
@@ -26,6 +28,7 @@ pub enum MessageType {
     // Commands, controller to host.
     Start,
     List,
+    ResultHistory,
     Answer,
     Instruction,
     Interrupt,
@@ -52,9 +55,10 @@ pub enum Class {
 }
 
 impl MessageType {
-    pub const ALL: [MessageType; 15] = [
+    pub const ALL: [MessageType; 16] = [
         Self::Start,
         Self::List,
+        Self::ResultHistory,
         Self::Answer,
         Self::Instruction,
         Self::Interrupt,
@@ -74,6 +78,7 @@ impl MessageType {
         match self {
             Self::Start => "start",
             Self::List => "list",
+            Self::ResultHistory => "resultHistory",
             Self::Answer => "answer",
             Self::Instruction => "instruction",
             Self::Interrupt => "interrupt",
@@ -99,6 +104,7 @@ impl MessageType {
         match self {
             Self::Start
             | Self::List
+            | Self::ResultHistory
             | Self::Answer
             | Self::Instruction
             | Self::Interrupt
@@ -132,10 +138,11 @@ pub enum Reason {
     UnknownProject,
     StoreUnavailable,
     LimitReached,
+    StartFieldNotAllowed,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 12] = [
+    pub const ALL: [Reason; 13] = [
         Self::Malformed,
         Self::ClockSkew,
         Self::Expired,
@@ -148,6 +155,7 @@ impl Reason {
         Self::UnknownProject,
         Self::StoreUnavailable,
         Self::LimitReached,
+        Self::StartFieldNotAllowed,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -164,6 +172,7 @@ impl Reason {
             Self::UnknownProject => "unknownProject",
             Self::StoreUnavailable => "storeUnavailable",
             Self::LimitReached => "limitReached",
+            Self::StartFieldNotAllowed => "startFieldNotAllowed",
         }
     }
 }
@@ -179,6 +188,8 @@ pub enum Outcome {
 /// Why an envelope is dropped without an answer: the intake logs it and goes on.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseError {
+    #[error("the envelope is larger than the protocol limit")]
+    TooLarge,
     #[error("the envelope is not JSON")]
     NotJson,
     #[error("the envelope has an unknown version")]
@@ -250,6 +261,9 @@ impl Envelope {
     /// Reads an envelope. The version is checked before anything else, so a future version whose
     /// other fields look different is still told apart from garbage.
     pub fn parse(bytes: &[u8]) -> Result<Self, ParseError> {
+        if bytes.len() > MAX_EVENT_BYTES {
+            return Err(ParseError::TooLarge);
+        }
         let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(bytes) else {
             return Err(ParseError::NotJson);
         };
@@ -313,6 +327,21 @@ pub struct StartBody {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ListBody {
+    #[serde(default)]
+    pub after: Option<String>,
+    pub limit: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultHistoryBody {
+    pub after: u64,
+    pub limit: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AnswerBody {
     pub request_id: String,
     pub text: String,
@@ -343,7 +372,8 @@ pub struct OutputBody {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Start(StartBody),
-    List,
+    List(ListBody),
+    ResultHistory(ResultHistoryBody),
     Answer(AnswerBody),
     Instruction(InstructionBody),
     Interrupt,
@@ -362,9 +392,29 @@ impl Command {
         if kind.class() != Class::Command || !body.is_object() {
             return Err(Reason::Malformed);
         }
+        if kind == MessageType::Start
+            && ["path", "cwd", "workingDirectory", "command", "commandLine", "command_line"]
+                .iter()
+                .any(|field| body.get(field).is_some())
+        {
+            return Err(Reason::StartFieldNotAllowed);
+        }
         Ok(match kind {
             MessageType::Start => Self::Start(read(body)?),
-            MessageType::List => Self::List,
+            MessageType::List => {
+                let parsed: ListBody = read(body)?;
+                if !(1..=MAX_PAGE_ITEMS).contains(&parsed.limit) {
+                    return Err(Reason::Malformed);
+                }
+                Self::List(parsed)
+            }
+            MessageType::ResultHistory => {
+                let parsed: ResultHistoryBody = read(body)?;
+                if !(2..=MAX_PAGE_ITEMS).contains(&parsed.limit) {
+                    return Err(Reason::Malformed);
+                }
+                Self::ResultHistory(parsed)
+            }
             MessageType::Answer => Self::Answer(read(body)?),
             MessageType::Instruction => Self::Instruction(read(body)?),
             MessageType::Interrupt => Self::Interrupt,
