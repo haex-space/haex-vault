@@ -49,8 +49,8 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       assert the list of variants equals the list in data-model.md).
 - [ ] T004 Implement `src-tauri/src/local_data/folders.rs`: `LocalFolder` (`VaultLogs`, `Models`, `Thumbnails`,
       `PastedAttachments`, `NotificationIcons`, `SharedFilesScratch`, `LogSnapshot`, `ExtensionFileScratch`,
-      `InstallationId`), `fn path(&self, app, vault) -> PathBuf` resolving through Tauri's path API and the existing
-      `instances::vault_paths`, `fn kind(&self) -> KindId`, `fn scope(&self) -> Scope` (R2, R10).
+      `SelfTestScratch`, `SelfTestReports`, `InstallationId`), `fn path(&self, app, vault) -> PathBuf` resolving through Tauri's path API and the existing
+      `instances::vault_paths`, `fn kind(&self) -> KindId`, `fn scope(&self) -> Scope` (R2, R10, spec 111 R18).
 - [ ] T005 Move the callers of `app_cache_dir()` and the model and log folders onto `LocalFolder` without changing a path:
       `src-tauri/src/shared_files.rs`, `src-tauri/src/chat/pasted_attachments.rs`, `src-tauri/src/files/state.rs` (the
       constant `CACHE_FOLDER` of `files/thumbnails`), `src-tauri/src/notifications/system.rs`,
