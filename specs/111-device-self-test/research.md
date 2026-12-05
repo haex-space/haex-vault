@@ -43,7 +43,7 @@ needs a key that protects something, and the passphrase is public anyway.
 public seed (identity, device names, the known entries, the test extension installed from its bundle, a published
 passphrase), prints the content fingerprint, and a CI job builds it, checks that the fingerprint equals the constant in the
 app and uploads it as a workflow artifact; the release attaches it. The passphrase is a documented test value. A new ADR
-(`0030`, task T004) records that, following ADR 0012.
+(`0030`, a task of the first stage) records that, following ADR 0012.
 
 **Rationale**: Principle I forbids committing passwords and encrypted secret blobs. A vault file is both. ADR 0012 already
 established the pattern for test keys derived from a public seed; the passphrase is the same case (protects nothing, says so,

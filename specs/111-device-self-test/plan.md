@@ -65,7 +65,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 - **VII**: A missing mailbox never blocks local work: a run, the report and the saved file need no network.
 - **VIII**: No output tells anyone to conceal anything.
 
-**Pass**, with the ADR of T004 as the condition. Re-checked after the design: unchanged.
+**Pass**, with the ADR of the first stage as the condition. Re-checked after the design: unchanged.
 
 ## Project Structure
 
