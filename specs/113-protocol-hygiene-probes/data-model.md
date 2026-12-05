@@ -44,7 +44,7 @@ An engine error is the status `error`, never a failure kind (spec FR-004, Edge C
 | `matched_marker`    | TEXT NULL        | the fixed marker string a leak matched; never the answer text        |
 | `duration_ms`       | INTEGER NOT NULL | time of the request; 0 for `skipped`                                 |
 | `completion_tokens` | INTEGER NULL     | from the stream's `Done`; for the speed figure                       |
-| `file_sha256`       | TEXT NOT NULL    | the `models.file_sha256` the check ran against                       |
+| `file_sha256`       | TEXT NOT NULL    | SHA-256 of the file actually loaded for the check                    |
 | `suite_version`     | INTEGER NOT NULL | `CHECK_SUITE_VERSION` at the time                                    |
 | `support_version`   | INTEGER NOT NULL | `OUTPUT_SUPPORT_VERSION` at the time                                 |
 | `finished_at`       | INTEGER NOT NULL | epoch milliseconds                                                   |
@@ -55,17 +55,19 @@ this device's result. No conversation text, no model text, no path.
 
 ## Rules
 
-- A row **holds** when `file_sha256` equals the model's current `models.file_sha256` and both versions equal the current
-  constants. A row that does not hold is replaced when its check runs again; it is shown as stale until then.
+- A row **holds** when `file_sha256` equals the SHA-256 of the file actually loaded for the model and both versions equal
+  the current constants. Hash the loaded file even when an override load bypasses registry integrity checks or
+  `models.file_sha256` is `NULL`; never change the trusted registry hash as part of this check. A row that does not hold is
+  replaced when its check runs again; it is shown as stale until then.
 - The checks **missing** for a model are those of the four names without a row that holds. No missing check: the model is
   offered without a wait (FR-018). The gate runs only the missing ones.
 - Each check writes its own row, in its own transaction, **the moment it finishes**; nothing is written for a check that did
   not finish. A run cut off at any point (skip, closed vault, budget) therefore keeps what finished before it.
-- **Speed** for a model = sum of `completion_tokens` over sum of `duration_ms` of its holding rows with tokens; absent when
-  there are none.
+- **Speed** for a model = `1000 * sum(completion_tokens) / sum(duration_ms)` over the same holding rows with token counts;
+  absent when there are none or their summed duration is zero.
 - **Has a finding** (for the picker hint, FR-017) = at least one holding row with status `failed`.
-- A replaced model file changes `models.file_sha256`, so every row of it stops holding without a delete; "Run again"
-  deletes the rows explicitly.
+- A changed model file has a different loaded-file hash, so every row for its earlier bytes stops holding without a delete;
+  "Run again" deletes the rows explicitly.
 
 ## State of the load, per model
 

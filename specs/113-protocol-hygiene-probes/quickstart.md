@@ -8,8 +8,8 @@
 3. Pick another model and then the first again: no checks, no wait (the results hold).
 4. Open **Settings → Models → <model>**: each check shows passed, failed, skipped or error, the speed in tokens per
    second, and **Run again**.
-5. **Skip** during a first check: the model is offered at once; the finished checks are kept; the next load runs only the
-   missing ones.
+5. Choose **Run again**, then **Skip** during the check: the model is offered at once and finished checks are kept. Load it
+   again: missing checks run; after they finish, another load does not wait.
 6. Replace the model file (update or import): the next load runs all checks again.
 
 ## Run the tests

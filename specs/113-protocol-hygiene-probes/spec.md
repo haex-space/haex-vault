@@ -95,18 +95,19 @@ model that writes it correctly. No model has to load; the first is `leaked tool 
 ### User Story 2 - Thinking stays out of the answer (Priority: P1)
 
 For a model whose template can switch thinking on and off, HaexVault asks a short question twice, once with thinking off and once with it on. With thinking
-off the answer holds no thinking text. With thinking on the thinking goes to the thinking part and the answer holds none of
-the markers (`<think>`, channel markers and the like).
+off the answer holds no recognized thinking markers; with thinking on the thinking goes to the thinking part and the answer
+holds none of the markers (`<think>`, channel markers and the like). Plain prose cannot be distinguished reliably from an
+ordinary answer, so unmarked reasoning prose is out of scope.
 
 **Why this priority**: Thinking text shown as the answer is the other visible parser failure; it appears with the same new
 families as US1.
 
-**Independent Test**: Feed the check the raw output of a model that puts its thinking in the answer and one that does not,
+**Independent Test**: Feed the check raw output with a recognized thinking marker in the answer and raw output without one,
 once with thinking requested and once without.
 
 **Acceptance Scenarios**:
 
-1. **Given** thinking off, **When** the model answers, **Then** no thinking text and no marker is in the answer.
+1. **Given** thinking off, **When** the model answers, **Then** no recognized thinking marker is in the answer.
 2. **Given** thinking on, **When** the model answers, **Then** the thinking is in the thinking part and the answer is free of
    markers.
 3. **Given** a model whose thinking cannot be switched, **When** the check would run, **Then** it is skipped, not failed;
@@ -153,8 +154,8 @@ has the same entry.
    failed, its kind and meaning.
 2. **Given** a run that did not finish (the person skipped, closed the vault, or the time budget ran out), **When**
    the page is opened, **Then** it says "not finished" and offers to run again; no half result is shown as a verdict.
-3. **Given** a finished run, **When** the person chooses to run again, **Then** the checks run again and replace the earlier
-   result.
+3. **Given** a finished run, **When** the person chooses to run again, **Then** the model is loaded through its normal
+   activation path if needed, the checks run again, and their new results replace the earlier results.
 4. **Given** a model with a failed check, **When** the person looks at the model in the model picker, **Then** a short
    hint marks it, leading to the settings page; the model stays selectable and nothing else changes. When the checks have
    passed on a later run, the hint is gone.
@@ -194,8 +195,9 @@ rate.
 - A check whose request ends in an engine error is finished with the status "error", not "failed": an error is no
   evidence about the model's output format. The result is kept and shown, it does not run again at the next load, and the
   person can run the checks again from the settings page (FR-014).
-- A request takes longer than its share of the time budget, or the whole budget is used up: that check is "not finished", not
-  "failed"; the model is not blamed for a slow device.
+- A request whose 90-second per-check deadline expires is stored as `error`, not `failed`; a check that cannot start or
+  finish before the shared budget is exhausted remains "not finished". The model is not blamed for a slow device, and a
+  pathological request does not block every later load forever.
 - The same model file is loaded again: the earlier result stands; the checks do not run at every load.
 - The model file is replaced by another file with the same name, or the parser support of HaexVault changes in a new
   version: the earlier result no longer applies and the checks run again at the next load.
@@ -217,12 +219,15 @@ rate.
 - **FR-002**: The checks MUST use fixed texts, one fixed example tool, fixed settings with no randomness as far as the model
   allows, and a bounded length of answer, so that a run is repeatable and two runs of the same model give the same results.
 - **FR-003**: The checks MUST share one time budget for the whole run. A check that cannot start or finish inside the budget
-  MUST end as "not finished", never as "failed".
+  MUST end as "not finished", never as "failed". Each started request MUST also have a 90-second deadline; reaching that
+  per-check deadline before the shared deadline writes a completed `error` result so a pathological request does not block
+  every later load forever; if the shared deadline arrives first, the check is not finished.
 - **FR-004**: The tool check MUST tell apart at least these kinds of failure: the call arrived as text in the answer; no call
   was made; the call was made but its arguments are not valid; the engine reported an error.
 - **FR-005**: The thinking checks MUST run with thinking off and with thinking on for a model whose template can switch
-  thinking on and off, and MUST fail when thinking text or a thinking marker is found in the answer in either case. For
-  another model they are skipped; thinking markup is still looked for in the answer of every other check.
+  thinking on and off, and MUST fail when a recognized thinking marker is found in the answer in either case. Plain prose
+  cannot be reliably classified as reasoning rather than an answer and is out of scope. For another model the checks are
+  skipped; thinking markup is still looked for in the answer of every other check.
 - **FR-006**: The round-trip check MUST give the model a call with its result and MUST fail when the answer is empty, is only
   another call, or holds markup.
 - **FR-007**: What counts as leftover markup MUST be one list that covers every output format the engine reads (spec 070), and
@@ -239,7 +244,9 @@ rate.
   hide a model the maintainer could repair (operator, 2026-12-05).
 - **FR-012**: The result MUST be kept per model on this device, shown on the model's settings page, and written to the
   diagnostic log with its kind. It MUST NOT hold any text of a conversation of the person.
-- **FR-013**: A finished result applies to a model file under a version of the checks and of the engine's output support.
+- **FR-013**: A finished result applies to the SHA-256 of the file actually loaded under a version of the checks and of the
+  engine's output support, including override loads. HaexVault MUST hash that file even when the trusted registry hash is
+  `NULL`, and MUST NOT update the registry hash as a side effect of checking.
   HaexVault MUST run the checks again when the file or either version has changed, and MUST NOT run them again otherwise
   (apart from FR-014). A check that did not finish is no result and a run that ended early keeps the results of the checks
   that finished: HaexVault MUST run only the missing checks again at the next load, until every check has a result.

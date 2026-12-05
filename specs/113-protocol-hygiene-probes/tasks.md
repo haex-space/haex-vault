@@ -55,19 +55,21 @@ need A; C does not need B (a model with only the tool check still has results to
       clean answer returns `None`, text with another family's marker is found; and a test that pins a digest of every declared
       marker (research R5) next to `OUTPUT_SUPPORT_VERSION`. Seen to fail.
 - [ ] T006 Add `leftover_markup`, `Leftover { kind, marker }`, `LeftoverKind` and `OUTPUT_SUPPORT_VERSION` (= 1, with the
-      `ponytail:` comment of research R5) to `src-tauri/src/llm/llamacpp/formats/mod.rs`, derived from `FORMATS`.
+      `ponytail:` comment of research R5) to `src-tauri/src/llm/llamacpp/formats/mod.rs`, derived from `FORMATS`; declare
+      the Qwen XML and Hermes stray fragments in their formats and ensure `parse` removes them from returned content.
 - [ ] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks` exists
       after all migrations with the columns, foreign key to `known_devices`, and primary key
       `(vault_device_uuid, model_id, check_name)` of data-model.md. Seen to fail.
 - [ ] T008 Add `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks …`) and register it in
       `src-tauri/src/identity/migrations.rs` under the number of T003, including the schema-version doc comment there.
 - [ ] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds only for the current device UUID, the
-      same file hash and both versions and is stale when any of those changes; the missing checks are the expected ones
+      hash of the file actually loaded and both versions and is stale when any of those changes; verify an override load with
+      a `NULL` registry hash uses the loaded file's hash without changing the registry; the missing checks are the expected ones
       without a holding row; `write_row` writes one check's row in its own transaction and replaces by
       `(vault_device_uuid, model_id, check_name)`; a failed row leaves the
       `capabilities` (`tool_use`) of the model's row untouched (FR-011);
-      `delete_rows`; the report carries `stale`, `missing`, `hasFinding` and the derived speed (sum of tokens over sum of
-      milliseconds, absent without data). Seen to fail.
+      `delete_rows`; the report carries `stale`, `missing`, `hasFinding` and the derived speed (`1000 * tokens / milliseconds`
+      over the same holding rows, absent without data or when summed duration is zero). Seen to fail.
 - [ ] T010 Add `src-tauri/src/chat/model_checks/store.rs` with `Check`, `Status`, `FailureKind` (serde snake_case, `ts-rs`
       derive), the row type, and the functions of T009, using the database access the other stores use
       (`src-tauri/src/storage/models.rs` is the pattern). Register `mod model_checks;` in `src-tauri/src/chat/mod.rs`.
@@ -90,7 +92,8 @@ leaked or lost tool call is found with its kind.
 `src-tauri/src/chat/eval/testing.rs`; in the app, quickstart steps 1 to 3 and 5.
 
 - [ ] T014 [P] [US1] Fixtures in `src-tauri/src/chat/model_checks/fixtures/{hermes,qwen_xml,gemma4}/`: for each format a clean
-      call, a call left as text, a plain-words answer, and a call of another tool or with an input the schema rejects; the
+      call, a call left as text (including wrapper-free Qwen function/parameter tags and closing fragments), a plain-words answer,
+      and a call of another tool or with an input the schema rejects; the
       first line of each file holds the expected `# status kind` (quickstart, "Add a recorded output"). They are written from
       `specs/070-llama-cpp-engine/contracts/tool-call-formats.md` and marked `# synthetic`; T036 replaces them with recorded
       outputs.
@@ -104,13 +107,14 @@ leaked or lost tool call is found with its kind.
       (c) a template that ignores tools writes the tool check as `skipped`; (d) dropping the run (what the vault's gate does on
       close) writes nothing for the unfinished check and keeps the finished ones; (e) the skip token cancels the request in
       flight, keeps the finished ones and returns, and the load goes on;
-      (f) a deadline shorter than the request leaves the check unwritten, not failed; (g) a stream error is `error`, written,
-      and not run again. Seen to fail.
+      (f) the 90-second per-check deadline writes `error`, while the shared run deadline leaves the unfinished check unwritten;
+      (g) a stream error is `error`, written, and not run again. Seen to fail.
 - [ ] T018 [US1] Add `src-tauri/src/chat/model_checks/requests.rs` (the fixed text, example tool and caps of each check, research
       R4 provisional; the tool check now) and `src-tauri/src/chat/model_checks/mod.rs`: `CHECK_SUITE_VERSION` (= 1),
       `ModelCheckState` (the skip token), and the gate function: reads the missing checks (T010), runs them in order under one
-      120 s deadline with the `Sampling::Deterministic` request through `ask` (T013), does not start a check with less than
-      4 s left, writes each row the moment its check finishes, emits `model-checks-updated`.
+      120 s deadline with the `Sampling::Deterministic` request through `ask` (T013), gives each request a 90 s deadline,
+      does not start a check with less than 4 s left, writes each row the moment it completes (including timeout as `error`),
+      emits `model-checks-updated`.
 - [ ] T019 [US1] In `src-tauri/src/chat/model_loading.rs` add `LoadPhase::Checking` (wire `checking`) and one call of the gate
       before the existing `cancelled(cancel) || superseded(...)` check that precedes the `match mode` block (so that check still
       runs after the checks), under `loads_local`, publishing the phase through the existing `publish_load_phase`. The load
@@ -131,7 +135,8 @@ leaked or lost tool call is found with its kind.
       (SC-006).
 - [ ] T025 [US1] Manual check with a real model (quickstart steps 1 to 3 and 5): the status line shows `checking`, the field is
       held, picking another model or unloading is refused with the existing in-progress message while the checks run, Skip
-      offers the model at once, the second load of the model waits for nothing, and an api-key model shows no `checking`
+      offers the model at once, a later load runs missing checks, a fully completed model load waits for nothing, and an
+      api-key model shows no `checking`
       phase (FR-016). Measure how long Skip takes while a request is in flight (SC-003 asks for under one second; if the engine
       does not stop at once when the stream is dropped, stop and tell the operator before T020 ships) and note the time of
       the tool check on a CPU. Note the results in the PR description of A.
@@ -145,10 +150,10 @@ leaked or lost tool call is found with its kind.
 **Independent Test**: Verdict tests with recorded thinking outputs; the template probe tests; gate test (Fixed means both
 `skipped`).
 
-- [ ] T026 [P] [US2] Fixtures for `thinking_off` and `thinking_on` per format (clean, thinking text in the answer, marker in the
-      answer) in `src-tauri/src/chat/model_checks/fixtures/`, headers as T014, marked `# synthetic`.
+- [ ] T026 [P] [US2] Fixtures for `thinking_off` and `thinking_on` per format (clean answer and answer containing a thinking
+      marker) in `src-tauri/src/chat/model_checks/fixtures/`, headers as T014, marked `# synthetic`.
 - [ ] T027 [US2] Tests first: `decide_thinking` in `src-tauri/src/llm/probe_tests.rs` (renderings differ is `Toggles`, equal is
-      `Fixed`, a render error is `Inconclusive`); thinking verdict cases in `verdict_tests.rs` (marker in the answer fails with
+      `Fixed`, a render error is `Inconclusive`); thinking verdict cases in `verdict_tests.rs` (recognized marker in the answer fails with
       the leak kind, an empty answer from the token cap passes); a gate test in `mod_tests.rs` that `Fixed` and `Inconclusive`
       write both thinking checks as `skipped` and `Toggles` runs both. Seen to fail.
 - [ ] T028 [US2] Add `ThinkingTemplateProbe` to `src-tauri/src/adapters/types.rs`, `ProviderAdapter::probe_thinking_template`
@@ -168,7 +173,7 @@ leaked or lost tool call is found with its kind.
 - [ ] T030 [P] [US3] Fixtures for `tool_round_trip` per format (clean answer, empty, another call, markup) in
       `src-tauri/src/chat/model_checks/fixtures/`, headers as T014, marked `# synthetic`.
 - [ ] T031 [US3] Tests first: round-trip verdict cases in `src-tauri/src/chat/model_checks/verdict_tests.rs` and a gate case that
-      the request carries `ChatRole::ToolCall` then `ChatRole::ToolResult` before the question. Seen to fail.
+      the request carries the user message, then `ChatRole::ToolCall`, then `ChatRole::ToolResult`. Seen to fail.
 - [ ] T032 [US3] Add `tool_round_trip` to `Check`, its history (user message, `ChatRole::ToolCall`, `ChatRole::ToolResult`), its
       caps and its verdict in `src-tauri/src/chat/model_checks/requests.rs`, `mod.rs` and `verdict.rs`.
 
@@ -194,10 +199,11 @@ section shows the failed check and kind, the picker shows the hint, "Run again" 
 
 - [ ] T037 [P] [US4] Tests first: `src-tauri/src/chat/model_checks/commands_tests.rs`: `list_model_check_results` returns one report
       per model with rows for the current device UUID, never another device's result; `hasFinding` only for a holding failed
-      row, `stale` for a changed hash; `rerun_model_checks` deletes only the current device's rows, emits the event and is
+      row, `stale` for a changed loaded-file hash; override load with `models.file_sha256 = NULL` uses the actual loaded hash;
+      `rerun_model_checks` loads an inactive model through normal activation, deletes only the current device's rows, emits the event and is
       refused while a turn runs. Seen to fail.
 - [ ] T038 [US4] Add `list_model_check_results` and `rerun_model_checks` to `src-tauri/src/chat/model_checks/commands.rs`
-      (reload through the path the settings' activation uses, research R9), register them in `src-tauri/src/lib.rs`, and
+      (load through normal settings activation if inactive, reload if already active, research R9), register them in `src-tauri/src/lib.rs`, and
       generate the `ts-rs` bindings (`ModelCheckReport`, `CheckResult`) the way the repo does for the other bindings.
 - [ ] T039 [P] [US4] Tests first in `scripts/check-model-checks.ts`: the hint shows for a model with `hasFinding` and not for
       skipped, not-finished or error results; each failure kind maps to a sentence key. Seen to fail.
@@ -225,7 +231,7 @@ section shows the failed check and kind, the picker shows the hint, "Run again" 
       the `local_data` module in the same pull request when that module exists (research R7).
 - [ ] T046 Check every touched file stays under 500 lines (`wc -l`), except `src-tauri/src/chat/model_loading.rs`; run
       `cargo fmt`, `cargo clippy` on the touched modules (compare with the baseline of `main` for the known `generator/*.rs`
-      findings), `cargo test -p haex model_checks formats`, `node --test scripts/check-model-checks.ts`, and prettier on every
+      findings), `cargo test -p haex model_checks`, `cargo test -p haex formats`, `node --test scripts/check-model-checks.ts`, and prettier on every
       touched Markdown, JSON and TypeScript file.
 - [ ] T047 Walk through [quickstart.md](quickstart.md) on a real model on Linux; repeat steps 1 to 3 on Android if a device is at
       hand and note what was not tried.

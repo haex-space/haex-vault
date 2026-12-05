@@ -70,7 +70,9 @@ reworded to say this (2026-12-05).
 ## R4 – Budget and token caps: measure first
 
 **Decision**: One deadline of 120 s for the whole run (FR-003, FR-015); a check does not start with less than 4 s left; the
-budget ending leaves the unstarted checks "not finished". Provisional caps per request: tool call 192 tokens, round trip 128,
+budget ending leaves the unstarted checks "not finished". Each request also has a 90 s deadline: reaching it before the
+shared deadline writes a completed `error` row; if the shared deadline arrives first, the check is not finished. Provisional
+caps per request: tool call 192 tokens, round trip 128,
 thinking off 32, thinking on 384. Before the caps of the four checks ship (T033 to T035), an `#[ignore]` manual test loads Qwen3-4B on a CPU-only build,
 runs the four checks and prints the time and tokens of each; the caps and SC-002 are set from that run. The first pull request
 ships the tool check alone, one short request, with the provisional cap; T025 notes its time on a CPU.
@@ -107,8 +109,9 @@ the model registry: spec 112 classifies each table as clearable or protected and
 it forgets installed models), while the checks are clearable (they run again). Two kinds in one table could not be
 classified. The row holds the file hash, so a result for a replaced file is recognisably stale.
 
-The `models` row already holds `file_sha256`, which `verify_local_model_integrity` checks on every load before the engine
-loads; a model with no valid hash fails that check and never reaches the checks, so the key is always present when it is read.
+The registry hash is trusted metadata, not necessarily the bytes used by an override load. Hash the file actually loaded and
+key check rows to that SHA-256; do not modify `models.file_sha256`. This also gives an override load with a `NULL` registry
+hash a stable identity. Verify the loaded file hash is the one passed to the gate.
 
 ## R7 – Device-scoped, copy-safe, and a line for spec 112
 
@@ -126,22 +129,30 @@ table will catch a missing classification line.
 **Decision**:
 
 - **Leftover markup** comes from `FORMATS` (Gemma4, QwenXml, Hermes): each format's `marker()` and `stray_markers()` are
-  _tool_ markup, each format's `thinking().open/close` is _thinking_ markup. One function, `leftover_markup(text)`, returns
-  which kind and which marker matched, looking for the marks of every format, not only the detected one (a model may write
-  another family's syntax). A new format that implements `ChatFormat` is covered without a second list (FR-007).
-- **Every request's content** is read for both kinds of markup. The thinking checks therefore only add the on/off toggle;
-  a model that thinks aloud in a tool check is caught there too.
+  _tool_ markup, each format's `thinking().open/close` is _thinking_ markup. Qwen XML declares `<function=`, `<parameter=`,
+  `</function>`, `</parameter>` and `</tool_call>` as stray markers; Hermes declares `</tool_call>`. Its parser must remove
+  these stray fragments from returned content as promised by the `ChatFormat` contract. This catches wrapper-free Qwen
+  calls as leaked tool markup, including in round-trip answers. One function, `leftover_markup(text)`, returns which kind
+  and which marker matched, looking for marks of every format, not only the detected one (a model may write another
+  family's syntax). Thinking markers win if the same substring is also declared as a tool stray marker; test Gemma's
+  `<channel|>` as thinking markup. Match the complete `<|channel>thought` opener before any shorter prefix so it is not
+  classified as a tool leak. A new format that implements `ChatFormat` is covered without a second list (FR-007).
+- **Every request's content** is read for both kinds of recognized markers. The thinking checks therefore only add the
+  on/off toggle; a model that emits a thinking marker in a tool check is caught there too. Plain prose cannot be reliably
+  distinguished from an answer and is out of scope.
 - **Tool check**: error, then markup in the content (`leaked_tool_call` or `leaked_thinking`), then no call (`no_call`),
   then a wrong tool name or an input that fails `valid_against` (`call_not_valid`), then passed.
 - **Round trip**: the history is user message, `ChatRole::ToolCall`, `ChatRole::ToolResult`; it fails with
   `no_answer_after_result` when the content is empty or another call arrives, and with a leak kind on markup.
-- **Thinking off / on**: a request with `reasoning_requested` false / true and no tools; markup in the content fails it.
+- **Thinking off / on**: a request with `reasoning_requested` false / true and no tools; recognized thinking markup in the
+  content fails it.
   Whether thinking can be toggled is read from the template the way `llm/probe.rs` reads tool support: render with
   `enable_thinking` false and true and compare (`ThinkingTemplateProbe::{Toggles, Fixed, Inconclusive}`). Only `Toggles`
   runs the two thinking checks; otherwise both are `skipped` (spec US2 scenario 3).
 - **Tool checks are skipped** when the existing template probe says `IgnoresTools` (spec Edge Cases).
-- **Speed** is not a request of its own: it is the sum of `completion_tokens` over the sum of `total_ms` of the finished
-  checks, read from `StreamChunk::Done`.
+- **Speed** is not a request of its own: `1000 * sum(completion_tokens) / sum(duration_ms)` over the same holding rows
+  with token counts, read from `StreamChunk::Done`; it is absent when there are no eligible rows or their total duration is
+  zero.
 
 `// ponytail:` the speed figure includes prompt processing and the first cold run, so it undershoots the steady rate. The
 ceiling is "one rough number on this device" (the spec says so on the page). Upgrade path: take the rate of the last check
@@ -153,13 +164,12 @@ unfinished answer has none; a leak after a very long thought goes unseen.
 **Decision**: While the phase is `checking`: the existing status line reads "Checking {modelName} for first use…" and carries a
 "Skip" button (`skip_model_checks`). A failed check puts a passive hint at the model in the picker
 (`ModelSelection.vue`) that leads to `InstalledModels.vue`, where a section lists each check with its status, kind and
-sentence, the speed, and a "Run again" button. "Run again" deletes the model's rows and, if that model is the loaded local
-model, reloads it through the path the settings' activation uses, so the next load runs the checks; otherwise the next load
-does.
+sentence, the speed, and a "Run again" button. "Run again" uses the normal model activation path to load the model if
+needed (or reload it if already active), then runs the checks and replaces earlier rows as each new result finishes.
 
-**Rationale**: Running in place while the chat uses the same engine would need a second guard against a running turn; a reload
-reuses the whole load flow, including the "checking" status and the skip, and "Run again" is rare. `// ponytail:` the ceiling
-is the load time of the model on a re-run.
+**Rationale**: Running in place while the chat uses the same engine would need a second guard against a running turn; using
+normal activation reuses the whole load flow, including the "checking" status and the skip. `// ponytail:` the ceiling is
+the load time of the model on a re-run.
 
 ## R10 – What is logged
 

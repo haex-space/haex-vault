@@ -39,8 +39,8 @@ returns text of a conversation or of a model answer.
 
 ### `rerun_model_checks(modelId: string) -> ()`
 
-Deletes this device's rows for the model, emits `model-checks-updated`, and, when the model is the loaded local model,
-reloads it through the path the settings' activation uses, so the load runs the checks. Refused (`InvalidInput`) while a
+Deletes this device's rows for the model, emits `model-checks-updated`, and loads it through the normal settings activation
+path if it is inactive (or reloads it if already active), so the load runs the checks. Refused (`InvalidInput`) while a
 turn of the chat is running, as a model pick is.
 
 ## Events
