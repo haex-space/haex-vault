@@ -436,7 +436,7 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       `cancelled`.
 - [x] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
-- [ ] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
+- [x] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
 - [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
       `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
