@@ -148,5 +148,5 @@ protection. `<AppLocalData>/installation id` is device-wide and protected (it id
 ## Open points for tasks
 
 - Confirm with each owning spec what a person loses when a protected-by-default kind is cleared (sync rules, the
-  address-book link of the phone, pending links); each answer moves a line of the registry.
+  address-book link of the phone, pending links, chat-file originals); each answer moves a line of the registry.
 - Spec 111's own tables and folders get kinds in the plan of 111, using this registry (its first user).
