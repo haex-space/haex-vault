@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft
+**Status**: In implementation (spec, plan and the protocol slice are merged)
 
 **Input**: User description (operator, 2026-12-05): steps 0 and 1 of
 [the remote agent host design](../../docs/plans/2026-12-05-remote-agent-host-design.md). Step 0 is the spikes that settle the
@@ -204,10 +204,7 @@ without repeating the spike.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
-- The store cannot be written (disk full): the host refuses new starts as `storeUnavailable`, stops affected agents and
-  records the failure locally. It does not publish an event whose sequence and body were not committed to the transcript.
-  When storage recovers, it commits and publishes the error state; if the host restarts first, normal recovery records
-  `hostRestarted`. The controller is told once a durable event can be written.
+- The store cannot be written (disk full): see FR-018.
 - An event would exceed the size the relays accept: it is shortened and marked, never split into an unordered pile.
 - Nonces of accepted commands are remembered for as long as the commands could still be valid, then removed, so the store
   of nonces stays bounded.
@@ -226,7 +223,7 @@ without repeating the spike.
   rely on the relay or on the outer time of the message for this.
 - **FR-003**: The default validity MUST be: events and questions 30 days; an answer to a question and an instruction,
   interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
-  configurable by the person at the host. The receiver MUST also refuse a message whose own validity (expiry minus
+  configurable by the person at the host; the skew tolerance is set once when the host store is created. The receiver MUST also refuse a message whose own validity (expiry minus
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
 - **FR-004**: The host MUST refuse a command from a sender whose nonce it has accepted before, for as long as that
   command could still be valid, also after a restart of the host. A different sender using the same nonce is a different
@@ -320,6 +317,9 @@ without repeating the spike.
 - **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
   tool call or result, shortened), a question or approval, "answered".
 - **Command**: a message from controller to host, from the set of FR-007.
+- **Result**: the host's answer to one command, retained per recipient (FR-005, FR-007).
+- **Control stream**: the stream without a session id on which `start`, `list` and `resultHistory` travel and the host's
+  results come back, numbered separately for each controller.
 - **Request**: an open question or approval of a session, with a request id; open until answered or closed.
 - **Transcript store**: the host's local, ordered record of all events and the whole outputs.
 - **Fake agent**, **In-memory relay**: test infrastructure of FR-019 and FR-020.
