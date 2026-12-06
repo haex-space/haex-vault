@@ -21,34 +21,35 @@ deleted (P3).
 
 ## Pull requests
 
-| PR  | Tasks     | Delivers                                                                   |
-| --- | --------- | -------------------------------------------------------------------------- |
-| A   | T001-T012 | The registry, `LocalFolder`, the classification test, the protection (US3) |
-| B   | T013-T022 | Sizes, the list command and the page (US1)                                 |
-| C   | T023-T038 | The deletion of one kind and the owners' hooks (US2)                       |
-| D   | T039-T042 | Delete everything that may be deleted (US4)                                |
-| E   | T043-T047 | The owners' answers, the e2e scenario, close-out                           |
+| PR  | Tasks                | Delivers                                                                   |
+| --- | -------------------- | -------------------------------------------------------------------------- |
+| A   | T001-T004, T006-T012 | The registry, `LocalFolder`, the classification test, the protection (US3) |
+| A2  | T005                 | The callers of the data folders move onto `LocalFolder`, one commit each   |
+| B   | T013-T022            | Sizes, the list command and the page (US1)                                 |
+| C   | T023-T038            | The deletion of one kind and the owners' hooks (US2)                       |
+| D   | T039-T042            | Delete everything that may be deleted (US4)                                |
+| E   | T043-T047            | The owners' answers, the e2e scenario, close-out                           |
 
 A is first and gates the rest: the registry is what B lists and C deletes. B and C each need A; C does not need B's page
 but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan adds its kind) and needs A only.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the module `src-tauri/src/local_data/mod.rs` with the types `Kind`, `Class`, `Scope`, `KindId` (a string
+- [x] T001 Create the module `src-tauri/src/local_data/mod.rs` with the types `Kind`, `Class`, `Scope`, `KindId` (a string
       newtype; `extension-data:<id>` is built from an extension id) and register `mod local_data;` in
       `src-tauri/src/lib.rs`; the types derive `ts-rs` so `src/types/bindings/LocalDataKind.ts` and its siblings are
       generated (plan, data-model.md).
-- [ ] T002 [P] Add the i18n keys for the page in `src/i18n/locales/en.json` and `src/i18n/locales/de.json`: the page title,
-      the headings, built-in `localData.kind.<id>.name|purpose|loss|reason` and shared generic extension-data keys for
+- [x] T002 [P] Add the i18n keys for the page in `src/i18n/locales/en.json` and `src/i18n/locales/de.json`: the page title,
+      the headings, built-in `settings.localData.kinds.<id>.name|purpose|loss|reason` and shared generic extension-data keys for
       runtime extension kinds (interpolating the extension name), the fixed sentence for
       shared kinds, the texts of the report (R9). A key script check (T022) keeps both files in step.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Write the failing test `src-tauri/src/local_data/folders_tests.rs`: every folder the app keeps resolves through
+- [x] T003 Write the failing test `src-tauri/src/local_data/folders_tests.rs`: every folder the app keeps resolves through
       `LocalFolder`, and the match that gives it a kind is exhaustive (a variant added without a kind does not compile;
       assert the list of variants equals the list in data-model.md).
-- [ ] T004 Implement `src-tauri/src/local_data/folders.rs`: `LocalFolder` (`VaultLogs`, `Models`, `Thumbnails`,
+- [x] T004 Implement `src-tauri/src/local_data/folders.rs`: `LocalFolder` (`VaultLogs`, `Models`, `Thumbnails`,
       `PastedAttachments`, `NotificationIcons`, `SharedFilesScratch`, `LogSnapshot`, `ExtensionFileScratch`,
       `SelfTestScratch`, `SelfTestReports`, `InstallationId`), `fn path(&self, app, vault) -> PathBuf` resolving through Tauri's path API and the existing
       `instances::vault_paths`, `fn kind(&self) -> KindId`, `fn scope(&self) -> Scope` (R2, R10, spec 111 R18).
@@ -64,10 +65,10 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       (`device/commands.rs`, `storage/wm_session_commands.rs`, `chat/peer/service.rs`, `contacts/commands/phone.rs`, `instances/paths.rs`):
       write down in `research.md` what each stores, give it a `LocalFolder` variant and a kind, and move it too; what is not
       understood lands under **other files** (protected).
-- [ ] T006 [P] Write the failing test `src-tauri/src/local_data/scan_tests.rs` for the folder walk: sizes of a fixture folder,
+- [x] T006 [P] Write the failing test `src-tauri/src/local_data/scan_tests.rs` for the folder walk: sizes of a fixture folder,
       a folder that does not exist (size 0, no error), a file that vanishes during the walk (skipped), a symlink (not
       followed).
-- [ ] T007 Implement `src-tauri/src/local_data/scan.rs`: `table_bytes(conn, tables)` from `dbstat` (table and indexes,
+- [x] T007 Implement `src-tauri/src/local_data/scan.rs`: `table_bytes(conn, tables)` from `dbstat` (table and indexes,
       `SUM(pgsize)`, as `extensions/registry/list.rs::data_bytes` does, matched by exact name not `LIKE`),
       `table_has_data` from row presence and `folder_has_data` from non-empty files (independent of allocated bytes),
       `folder_bytes(path)` by a walk, `free_in_file(conn)` from `PRAGMA freelist_count * page_size`, and the remainder
@@ -80,22 +81,22 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
 **Independent Test**: The classification test passes on a migrated vault and fails, naming the table, when a migration
 adds an unclassified one; every refusal test leaves the data unchanged.
 
-- [ ] T008 [US3] Write the failing test `src-tauri/src/local_data/registry_tests.rs`: open a fully migrated vault (run the
+- [x] T008 [US3] Write the failing test `src-tauri/src/local_data/registry_tests.rs`: open a fully migrated vault (run the
       migrations of `src-tauri/src/identity/` as `pre_rename_vault` does; the helpers of `src-tauri/tests/` are not reachable
       from a unit test), read `sqlite_master`, take every table that ends in `_no_sync`, and assert
       each is in `registry::TABLES` or is an extension-owned table (R2, R6); assert every registry table exists in that
       vault (no stale line); assert each kind has a class, a scope and, for protected, a reason key present in `en.json` and
       `de.json`. The failure message names the table and says "add it to `local_data/registry.rs`".
-- [ ] T009 [US3] Implement `src-tauri/src/local_data/registry.rs`: `TABLES: &[(&str, KindId)]` and `KINDS` with the
+- [x] T009 [US3] Implement `src-tauri/src/local_data/registry.rs`: `TABLES: &[(&str, KindId)]` and `KINDS` with the
       classification of data-model.md (default protected, R3); `fn kind_of_table(name)` including the extension prefix rule
       (`extensions/ids.rs::TablePrefix`); `fn class_of(KindId) -> Option<Class>`.
-- [ ] T010 [P] [US3] Write the failing test `src-tauri/src/local_data/commands_tests.rs` (refusals): for every protected kind
+- [x] T010 [P] [US3] Write the failing test `src-tauri/src/local_data/commands_tests.rs` (refusals): for every protected kind
       the clear command returns `Protected` and a hash of its tables and files is unchanged; an unknown id returns
       `NotFound`; with the vault locked every command fails (FR-011).
-- [ ] T011 [US3] Implement the guard in `src-tauri/src/local_data/clear.rs`: `fn authorize(kind) -> Result<Clearable>`
+- [x] T011 [US3] Implement the guard in `src-tauri/src/local_data/clear.rs`: `fn authorize(kind) -> Result<Clearable>`
       that is the first line of every deletion and returns `Protected` for the class protected (R7); no function of the
       module takes a table name or a path.
-- [ ] T012 [US3] Add tests to `src-tauri/src/extensions/sql/` proving an extension's SQL against a protected table is
+- [x] T012 [US3] Add tests to `src-tauri/src/extensions/sql/` proving an extension's SQL against a protected table is
       refused by the authorizer. The catalog-action and page-command route tests belong with T036, where those routes are
       implemented.
 

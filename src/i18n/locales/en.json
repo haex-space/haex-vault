@@ -708,6 +708,155 @@
       "description": "No screenshots or recordings, an empty preview among the recent apps",
       "failed": "The setting could not be changed"
     },
+    "localData": {
+      "title": "Data on this device",
+      "description": "What stays on this device and never goes to other devices, and what you may delete.",
+      "clearable": "May be deleted",
+      "protected": "Protected",
+      "shared": "Shared by all vaults of this device",
+      "extensionName": "Data of {name}",
+      "extensionPurpose": "What the extension {name} keeps only on this device.",
+      "extensionLoss": "{name} starts as if new for what it keeps only on this device.",
+      "extensionReason": "Protected: this extension has not said that its device data may be cleared.",
+      "sharedWarning": "The other vaults of this device lose this too.",
+      "kinds": {
+        "diagnostic-log": {
+          "name": "Diagnostic log",
+          "purpose": "The lines the app writes down about what it does, for finding problems.",
+          "loss": "The log is gone; a new one starts at once."
+        },
+        "self-test": {
+          "name": "Self-test results",
+          "purpose": "Results and saved reports of the self-test.",
+          "loss": "The results and saved reports of all self-test runs are gone."
+        },
+        "extension-logs": {
+          "name": "Logs of extensions",
+          "purpose": "What extensions wrote to their own logs on this device.",
+          "loss": "The logs of the extensions are gone."
+        },
+        "agent-log": {
+          "name": "Record of agent actions",
+          "purpose": "What agents did on this device.",
+          "loss": "The record of what agents did on this device is gone."
+        },
+        "dev-extensions": {
+          "name": "Development versions of extensions",
+          "purpose": "Extensions loaded from a project folder on this device.",
+          "loss": "The development versions are unloaded and their data on this device is gone."
+        },
+        "sync-history": {
+          "name": "History of sync rule runs",
+          "purpose": "When each sync rule ran and what it did.",
+          "loss": "The history of the runs of the sync rules is gone."
+        },
+        "window-session": {
+          "name": "Saved windows",
+          "purpose": "The windows that are restored at the next start.",
+          "loss": "The windows are not restored at the next start."
+        },
+        "chat-files-cache": {
+          "name": "Chat files",
+          "purpose": "Files of chat messages kept on this device.",
+          "reason": "These may be the only copy of received files on this device."
+        },
+        "models": {
+          "name": "Downloaded models",
+          "purpose": "Language and speech models downloaded or imported on this device, shared by all vaults.",
+          "loss": "Downloaded models are downloaded again when needed, imported ones must be imported again."
+        },
+        "cache": {
+          "name": "Caches",
+          "purpose": "Thumbnails, icons and temporary files that are made again when needed, shared by all vaults.",
+          "loss": "These files are made again when needed."
+        },
+        "pending-attachments": {
+          "name": "Unsent attachments",
+          "purpose": "Pasted attachments that are not sent yet.",
+          "reason": "Unsent pasted attachments would be lost."
+        },
+        "pending-shared-files": {
+          "name": "Files waiting to be shared",
+          "purpose": "Files that wait in the share window of Android.",
+          "reason": "Files waiting in the share window would be lost."
+        },
+        "device-keys": {
+          "name": "Keys of this device",
+          "purpose": "The keys that identify this device and open this vault.",
+          "reason": "Deleting a key makes the vault or the identity of this device unusable."
+        },
+        "chat-ratchet": {
+          "name": "Chat encryption state",
+          "purpose": "The state of the encryption between this device and each contact.",
+          "reason": "Deleting it breaks the encryption of the chat and lets old messages in again."
+        },
+        "chat-delivery": {
+          "name": "Chat delivery state",
+          "purpose": "Messages waiting to be sent and how far each relay was read.",
+          "reason": "Unsent messages would be lost and old ones would be downloaded again."
+        },
+        "chat-gate": {
+          "name": "Chat contact requests",
+          "purpose": "Requests and answers of the contact gate.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "migration-journals": {
+          "name": "Journals of updates",
+          "purpose": "What ran when the app and its extensions updated their data.",
+          "reason": "Deleting them repeats steps or lets an older app version open a newer file."
+        },
+        "sync-state": {
+          "name": "State of the sync",
+          "purpose": "How far this device has synced and what it has received but not yet applied.",
+          "reason": "Deleting it forces full resyncs and loses data that is received but not applied."
+        },
+        "sync-rules": {
+          "name": "Sync rules",
+          "purpose": "The rules that copy files between places.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "device-settings": {
+          "name": "Settings of this device",
+          "purpose": "Settings that apply to this device only.",
+          "reason": "These are settings, not data."
+        },
+        "contacts-link": {
+          "name": "Link to the phone's contacts",
+          "purpose": "Which contact of the phone belongs to which contact here.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "encrypted-folders": {
+          "name": "Keys of encrypted folders",
+          "purpose": "The wrapped keys of the encrypted folders on this device.",
+          "reason": "They hold the wrapped keys of the folders; deleting them locks the folders for good."
+        },
+        "agent-browser": {
+          "name": "Browser of the agent",
+          "purpose": "The key to the archive of the agent's browser.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "storage-tests": {
+          "name": "Storage connection tests",
+          "purpose": "The state of the tests of the storage connections.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "crdt-state": {
+          "name": "Change tracking of the vault",
+          "purpose": "Which tables changed and how changes are written down.",
+          "reason": "Deleting it breaks the sync of this vault."
+        },
+        "installation": {
+          "name": "Identity of this installation",
+          "purpose": "The id that identifies this device to its own vaults.",
+          "reason": "It identifies this device to its own vaults."
+        },
+        "other-files": {
+          "name": "Other files",
+          "purpose": "Files that lie in the folders of the app and are not classified.",
+          "reason": "Not classified, so nothing unknown is deleted."
+        }
+      }
+    },
     "diagnosticLog": {
       "title": "Log",
       "description": "How much the app writes down for this vault. \"Verbose\" helps with troubleshooting and ends by itself after 24 hours or at the next start.",

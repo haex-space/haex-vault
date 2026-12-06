@@ -132,6 +132,7 @@ pub enum Reason {
     ValidityTooLong,
     Replay,
     UnknownSession,
+    RangeBeyondLatest,
     NotOpen,
     AlreadyAnswered,
     NotAllowed,
@@ -142,13 +143,14 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Reason; 13] = [
+    pub const ALL: [Reason; 14] = [
         Self::Malformed,
         Self::ClockSkew,
         Self::Expired,
         Self::ValidityTooLong,
         Self::Replay,
         Self::UnknownSession,
+        Self::RangeBeyondLatest,
         Self::NotOpen,
         Self::AlreadyAnswered,
         Self::NotAllowed,
@@ -166,6 +168,7 @@ impl Reason {
             Self::ValidityTooLong => "validityTooLong",
             Self::Replay => "replay",
             Self::UnknownSession => "unknownSession",
+            Self::RangeBeyondLatest => "rangeBeyondLatest",
             Self::NotOpen => "notOpen",
             Self::AlreadyAnswered => "alreadyAnswered",
             Self::NotAllowed => "notAllowed",
