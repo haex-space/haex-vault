@@ -117,7 +117,34 @@ Cost: manual transcription is slower. Acceptable for a one-time genesis step. If
 - LLM chat UI, MCP surfaces, per-device policy screens. Own specs.
 - Biometric unlock (`@choochmeque/tauri-plugin-biometry-api` in haex-vault 2.x). Post-v1.
 - Instance rename / merge / export. Post-v1; export is intentionally absent (see above).
-- List removal while retaining the file. The v1 list is a directory scan with no exclusion metadata, so the only removal action is moving an instance to `.trash`.
+- List removal while retaining the file. The list is a directory scan with no exclusion metadata, so the only removal action is deleting the vault (`delete_instance`, R-D1).
 - Filesystem watcher on `<AppLocalData>/instances/`. All v1 mutations go through Tauri commands that emit `instance-list-changed`; no CLI, share-intent bypass, or third-party file-manager path is in scope. If one is later added, a watcher can reuse the event topic and payload envelope, with its producer and reason added explicitly to the event contract.
 - Tour / onboarding walkthrough (`driver.js` in haex-vault 2.x). Post-v1.
 - Font choice + hosting. Assumed system-font stack for v1; if we later add a custom font, it MUST ship locally (same SC-006 rule).
+
+## Amendment 2026-12-06: Vault löschen (User Story 6, FR-023a–f)
+
+### R-D1: Removal order and the lock
+
+- **Decision**: Probe the vault's lock (`vault_lock::probe`), and while holding it write the `.pending` marker and remove `vault.db`; then release the lock and hand the rest to `cleanup::take_back`.
+- **Rationale**: `take_back` already removes a vault folder completely and crash-safely (marker last, folder after); the startup cleanup (`cleanup_orphans_in_dir`) finishes any folder that still carries the marker. The marker hides the vault from `list_instances` and `open_instance` at once. Removing `vault.db` before releasing the lock closes the window in which another process, which passed `open_instance`'s marker check and waits in `retry_while_locked`, could open a half-deleted vault: it finds no database, and `open_instance` never creates one (`create_if_missing = false`). The `.lock` file itself goes only after the guard is dropped, because Windows does not remove a file that is still open.
+- **Alternatives considered**: renaming the folder to a hidden `.deleting-<name>` first (a second hiding mechanism next to the marker the startup cleanup already understands); `remove_dir_all` while holding the lock (fails on Windows for the open `.lock`); app trash `vaults/.trash/` and the OS trash (rejected by the operator on 2026-12-06: an invisible store of old vaults, and no OS trash on Android).
+
+### R-D2: Errors
+
+- **Decision**: Reuse `InvalidName`, `InstanceActive`, `NotFound`, `VaultAlreadyOpenElsewhere` and `Io`; no new variant. `VaultAlreadyOpenElsewhere` already has a localized message.
+- **Alternatives considered**: a dedicated `VaultInUse`, which would duplicate `VaultAlreadyOpenElsewhere`'s meaning.
+
+### R-D3: Confirmation by typed name, no passphrase
+
+- **Decision**: The dialog asks for the vault's name and enables deletion only on an exact match (`typed === name`, no trimming, case-sensitive). The list carries no alias (`InstanceInfo.alias` is `null`), so the name shown is the name typed.
+- **Rationale**: Clarification 2026-12-06: a passphrase adds nothing a file manager does not bypass, and would make a vault with a forgotten passphrase undeletable in the app. Without unlocking, the app cannot know whether this is the only copy or the only main device, so the dialog warns about both in general terms.
+
+### R-D4: UI placement
+
+- **Decision**: A `UiButtonDelete` (haex-ui) beside `UiSelectAction` in `OnboardingInstancesSelect`, acting on the selected vault; the dialog is a new `OnboardingDeleteVaultDialog` on `ShadcnAlertDialog`, following `ExtensionsRemoveDialog` and `PasswordsEmptyTrashDialog` (destructive `UiButton` with `loading`, `toast.error(errString(e))` on failure, no success message).
+- **Alternatives considered**: a second action inside `UiSelectAction`'s input group (needs a change to the pinned haex-ui layer); a delete icon per dropdown item (operator chose the button next to "Öffnen").
+
+### R-D5: Known ceiling: Android phone-contacts sync list
+
+`contacts-phone-vaults.json` (spec 051 FR-027) lists the vaults syncing with the phone's address book by vault public key. Without unlocking, `delete_instance` cannot know the key (`.vault-id` holds only its SHA-256), so a deleted vault's entry stays. The file is documented as a hint; the stale entry can only make the "another vault already syncs" notice appear for a later vault on that phone. Follow-up: store the fingerprint beside the key in that list, or let the notice ignore keys whose vault is no longer on the device.

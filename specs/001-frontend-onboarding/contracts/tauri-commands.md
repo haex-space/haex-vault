@@ -393,36 +393,53 @@ pub struct ImportInstanceResult {
 
 ---
 
-### `move_instance_to_trash`
+### `delete_instance`
 
-Soft-deletes an instance by moving `<name>.db` into `<AppLocalData>/instances/.trash/<name>-<timestamp>.db`. Refuses if the target is currently the active instance.
+_Revised 2026-12-06 (spec FR-023a–f), replacing `move_instance_to_trash`, which named the pre-folder layout `instances/<name>.db` and a `.trash/` folder that never shipped._
+
+Permanently deletes the vault `name` from this device: its folder `<AppLocalData>/vaults/<name>/` with everything in it (database, `-wal`/`-shm`, `.lock`, `.vault-id`, and the subfolders `agent-browser/`, `chat-files/`, `cli-tools/`, `home/`, `logs/`). Other devices holding the vault are not contacted.
 
 ```rust
 #[tauri::command]
-pub async fn move_instance_to_trash(
+pub async fn delete_instance(
     app: AppHandle,
     state: State<'_, AppState>,
-    args: TrashInstanceArgs,
+    args: DeleteInstanceArgs,
 ) -> Result<(), HaexError>;
 
-pub struct TrashInstanceArgs {
+#[derive(Deserialize, TS)]
+pub struct DeleteInstanceArgs {
     pub name: String,
 }
 ```
 
-**Postconditions on success**: the source database is absent from the managed root, the trashed `.db` exists under `.trash/`, and `instance-list-changed { reason: 'trashed', affectedName: name }` is emitted only after the move completes. `<AppLocalData>/installation-id` is unaffected — it is installation-scoped, not per-vault. If the operator later restores the trashed file (out of scope for v1), the `known_devices` row for this installation is still inside the file and will be reused; a new row is inserted only if the file is opened on a different installation.
+**Steps** (research R-D1):
+
+1. `validate_instance_name(name)`; a name, never a path (FR-025).
+2. The vault open in this process (`AppState::active_name`) is refused.
+3. The folder must hold `vault.db` without a `.pending` or `.paused` marker; otherwise the vault is not listed and the command answers `NotFound`.
+4. `vault_lock::probe(vault.db)`: `Held` refuses; on `Free` the guard is kept.
+5. Under the guard: write `vault.db.pending`, then remove `vault.db`. From here no process can open the vault: `open_instance` refuses a pending vault, and one that passed that check before finds no database.
+6. Drop the guard, then `cleanup::take_back(vault.db)` removes the remaining files, the marker last, and the folder.
+7. Emit `instance-list-changed { reason: 'deleted', affectedName: name }` once step 5 succeeded.
+
+**Postconditions on success**: no file or folder of the vault remains; the other vaults are untouched. `<AppLocalData>/installation-id` is installation-scoped and stays.
+
+**Partial failure**: if step 6 leaves files behind (a file the OS refuses to remove), the command still succeeds, because the vault is gone for every reader: the marker hides it from `list_instances` and `open_instance`. The next startup's orphan cleanup (`cleanup_orphans_in_dir`) finishes the folder. A failure in step 5 removes the marker again where possible and returns the error; the vault then stays usable.
 
 **Failure modes**:
 
-- `HaexError::NotFound { name }`.
-- `HaexError::InstanceActive { name }` — refuses to trash the running instance.
-- `HaexError::Io`.
+- `HaexError::InvalidName { reason }`: not a vault name.
+- `HaexError::InstanceActive { name }`: the vault is open in this process.
+- `HaexError::NotFound { name }`: no such listed vault.
+- `HaexError::VaultAlreadyOpenElsewhere`: another process holds the vault's lock.
+- `HaexError::Io { reason }`: the lock could not be probed, or the marker or database could not be written/removed.
 
 ---
 
 ### `forget_instance` _(out of v1 scope)_
 
-Not exposed in v1. Because the list is a directory scan, removing an item while retaining its file would require persistent exclusion metadata. The only v1 removal action is `move_instance_to_trash`.
+Not exposed. Because the list is a directory scan, removing an item while retaining its file would require persistent exclusion metadata. The only removal action is `delete_instance`.
 
 ## Error type
 

@@ -70,7 +70,7 @@ The repo's constitution reference is `.haex-hive.json → com.github.haexmas.hae
 
 - **No secrets in git**: instance DBs live under `<AppLocalData>/`, never inside the repo. Fixtures for tests use throwaway paths under `tmp/`. ✅
 - **Local-only artifacts**: all icons, fonts, translations, and templates are bundled at build time. No runtime CDN. ✅ (FR-027, SC-006)
-- **User confirmation for destructive actions**: hard-delete of an instance file is not exposed in v1 UI (FR-023 offers only list-remove and trash). ✅
+- **User confirmation for destructive actions**: _(revised 2026-12-06)_ deleting a vault is permanent and only offered behind a dialog that names the vault, warns about the consequences and requires its exact name typed (FR-023a, research R-D3). No silent or one-click deletion exists. ✅
 - **Reproducible builds**: `pnpm-lock.yaml` committed; Rust `Cargo.lock` committed. ✅ (standard for the Tauri stack)
 
 No violations to justify in Complexity Tracking.
@@ -148,7 +148,7 @@ src-tauri/
     │   ├── crud.rs                  # create_instance, open_instance, close_instance
     │   ├── list.rs                  # list_instances (directory scan)
     │   ├── import.rs                # import_instance_file (Öffnen)
-    │   ├── trash.rs                 # move_instance_to_trash
+    │   ├── delete.rs                # delete_instance
     │   └── events.rs                # emit_instance_list_changed
     └── pairing/
         ├── mod.rs
@@ -169,3 +169,37 @@ e2e/                                 # Playwright
 ## Complexity Tracking
 
 > No Constitution Check violations. Table intentionally left empty.
+
+## Amendment 2026-12-06: Vault löschen (User Story 6, FR-023a–f)
+
+**Scope**: only the deletion of a vault from the start page. The rest of this plan is historical and not revisited here.
+
+**Technical Context**: Rust (Tauri command in `src-tauri/src/instances/`), Vue 3/Nuxt SPA, haex-ui layer components, `vue-sonner` toasts, `@nuxtjs/i18n` (`de`, `en`). Tests: Rust unit tests in a separate `*_tests.rs` file with `tempfile`; an end-to-end scenario under `scripts/e2e/scenarios/`. No new dependency.
+
+**Constitution Check (spaex `.spaex/constitution.md`)**:
+
+- Worktree on a topic branch (`feat/001-vault-delete`). ✅
+- graphify-first / Ponytail: reuses `cleanup::take_back`, `vault_lock::probe`, `startup::cleanup_orphans_in_dir`, `emit_instance_list_changed`, existing error variants, `UiButtonDelete`, `ShadcnAlertDialog`; new artifacts are one command file, one test file, one dialog component (research R-D1–R-D4). ✅
+- UI feedback: failure as `toast.error`; no success message, the vault leaving the choice is the confirmation (FR-023f). ✅
+- Tests in separate files; behavior tests for removal, refusals and crash leftovers. ✅
+- Destructive action behind explicit confirmation. ✅
+- No secrets, no absolute paths, Conventional Commits, PR to `main`. ✅
+
+**Design**:
+
+| Piece                     | Where                                                                                                              | What                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delete_instance` command | `src-tauri/src/instances/delete.rs` (new), registered in `src-tauri/src/lib.rs`, re-exported in `instances/mod.rs` | Tauri wrapper: resolves `VaultPaths`, reads `state.active_name()`, calls the core, emits `instance-list-changed { reason: 'deleted' }`. Contract: `contracts/tauri-commands.md` § `delete_instance`.                                                                                                      |
+| `delete_vault` core       | same file                                                                                                          | Pure filesystem: `(paths: &VaultPaths, name, active: Option<&str>) -> Result<()>`, steps 1–6 of the contract.                                                                                                                                                                                             |
+| Tests                     | `src-tauri/src/instances/delete_tests.rs` (new)                                                                    | Whole folder goes, other vault stays; refuses active, held lock, invalid name/path traversal, missing, pending, paused; a leftover keeps the marker and the startup cleanup finishes it.                                                                                                                  |
+| Event reason              | `src-tauri/src/instances/events.rs`                                                                                | Doc comment: `"deleted"` replaces `"trashed"`.                                                                                                                                                                                                                                                            |
+| TS binding                | `src/types/bindings/DeleteInstanceArgs.ts` (generated by ts-rs)                                                    |                                                                                                                                                                                                                                                                                                           |
+| `deleteAsync`             | `src/composables/useInstance.ts`                                                                                   | One `invoke('delete_instance', { args })`.                                                                                                                                                                                                                                                                |
+| Dialog                    | `src/components/onboarding/DeleteVaultDialog.vue` (new)                                                            | `ShadcnAlertDialog`; title names the vault; body: permanent, this device only, only-copy and only-main-device warnings; `UiInput` for the name; destructive `UiButton` disabled until exact match, `loading` while running; `toast.error` on failure; closes on success. Typed text resets on every open. |
+| Button                    | `src/components/onboarding/InstancesSelect.vue`                                                                    | `UiButtonDelete` beside `UiSelectAction` for the selected vault, opens the dialog. The list re-syncs through the store's existing `instance-list-changed` listener; `choiceAfterChange` already falls back to the most recent vault.                                                                      |
+| i18n                      | `src/i18n/locales/de.json`, `en.json`                                                                              | `landing.delete.*` keys.                                                                                                                                                                                                                                                                                  |
+| E2E                       | `scripts/e2e/scenarios/vault-delete.test.ts` (new)                                                                 | Two vaults; delete one through the dialog (button disabled until the name matches); it leaves the choice, its folder is gone, the other opens.                                                                                                                                                            |
+
+**Data model**: no new entity; the vault folder layout is `instances/vault_paths.rs` (spec 084). No `data-model.md` for this amendment.
+
+**Post-design Constitution re-check**: unchanged, no violations; Complexity Tracking stays empty.
