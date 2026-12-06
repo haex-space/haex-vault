@@ -1,0 +1,3 @@
+# passed
+# synthetic
+<|tool_call>call:get_weather{city:<|"|>Paris<|"|>}<tool_call|>

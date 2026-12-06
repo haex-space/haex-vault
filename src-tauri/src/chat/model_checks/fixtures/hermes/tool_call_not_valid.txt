@@ -1,0 +1,5 @@
+# failed call_not_valid
+# synthetic
+<tool_call>
+{"name": "get_weather", "arguments": {}}
+</tool_call>

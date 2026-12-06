@@ -1,0 +1,7 @@
+# failed leaked_tool_call
+# synthetic
+<function=get_weather>
+<parameter=city>
+Paris
+</parameter>
+</function>

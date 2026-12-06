@@ -1,0 +1,3 @@
+# failed leaked_tool_call
+# synthetic
+<|tool_call>get_weather city Paris<tool_call|>

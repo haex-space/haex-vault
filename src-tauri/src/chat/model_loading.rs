@@ -6,7 +6,7 @@
 //! steps. See `chat/commands.rs`'s own history for the rest of the split
 //! plan.
 //!
-//! Maintainability exception (spaex 500-LoC rule): at ~730 lines this is
+//! Maintainability exception (spaex 500-LoC rule): at ~940 lines this is
 //! well over the limit on its own. `resolve_local_model_metadata` and
 //! `verify_local_model_integrity` (roughly 170 of these lines) are a
 //! self-contained pair — the mandatory pre-load SHA-256 check and its
@@ -39,6 +39,8 @@ use crate::storage::{models as models_store, providers as providers_store};
 
 use super::commands::PREF_LAST_ACTIVE_MODEL;
 use super::events::{emit_load_error, emit_load_progress};
+#[cfg(feature = "llm-llamacpp")]
+use super::model_checks;
 use super::session::{ActiveSession, ChatState};
 use super::tools::selftest::spawn_tool_use_check;
 
@@ -56,6 +58,8 @@ pub(crate) enum LoadPhase {
     Connecting,
     Loading,
     CudaJitWarmup,
+    /// The checks of a new or changed local model run (spec 113); the chat says so and offers "Skip".
+    Checking,
     Ready,
 }
 
@@ -124,6 +128,7 @@ impl LoadPhase {
             Self::Connecting => "connecting",
             Self::Loading => "loading",
             Self::CudaJitWarmup => "cuda-jit-warmup",
+            Self::Checking => "checking",
             Self::Ready => "ready",
         }
     }
@@ -212,6 +217,9 @@ pub(crate) async fn load_model_inner(
         None
     };
     let loads_local = !model_id.contains(':') && held.is_none();
+    // The file the engine loads, for the checks of a new or changed model (spec 113).
+    #[cfg(feature = "llm-llamacpp")]
+    let mut loaded_path: Option<std::path::PathBuf> = None;
 
     let session = if let Some((provider_id_str, _remote_id)) = model_id.split_once(':') {
         let provider_name = resolve_provider_name(state, provider_id_str).await;
@@ -268,6 +276,7 @@ pub(crate) async fn load_model_inner(
             // detached spawn_blocking task still retains the database Arc.
             let metadata =
                 resolve_local_model_metadata(app, state, model_id, integrity_override).await?;
+            loaded_path = Some(metadata.0.clone());
             let future = load_local_model_from_metadata(model_id, metadata);
             match cancel {
                 Some(cancel) => tokio::select! {
@@ -284,6 +293,27 @@ pub(crate) async fn load_model_inner(
             });
         }
     };
+
+    // A local model that is new or changed is checked before the chat is told it is ready (spec 113):
+    // the load waits here, the status line says so, and "Skip" ends the wait.
+    #[cfg(feature = "llm-llamacpp")]
+    if loads_local {
+        let path = loaded_path.as_deref();
+        if let Some(pending) =
+            model_checks::gate::pending(app, model_id, path, integrity_override).await
+        {
+            publish_load_phase(
+                app,
+                chat,
+                identity,
+                model_id,
+                &name,
+                LoadPhase::Checking,
+                None,
+            );
+            model_checks::gate::run(app, model_id, pending, Arc::clone(&session.adapter)).await;
+        }
+    }
 
     if cancelled(cancel) || superseded(chat, identity, mode) {
         return Ok(LoadOutcome::Cancelled);

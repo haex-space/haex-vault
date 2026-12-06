@@ -1,0 +1,4 @@
+# failed leaked_tool_call
+# synthetic
+Checking the weather now.
+</tool_call>

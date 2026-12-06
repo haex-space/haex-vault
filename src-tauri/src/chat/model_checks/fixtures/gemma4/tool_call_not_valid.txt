@@ -1,0 +1,3 @@
+# failed call_not_valid
+# synthetic
+<|tool_call>call:get_weather{}<tool_call|>

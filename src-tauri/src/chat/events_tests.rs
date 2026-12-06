@@ -29,3 +29,9 @@ fn strip_leaked_tool_call_markup_is_a_no_op_without_a_tag() {
         "just a normal reply"
     );
 }
+
+#[cfg(feature = "llm-llamacpp")]
+#[test]
+fn the_model_checks_event_has_the_wire_name_the_frontend_listens_for() {
+    assert_eq!(EVENT_MODEL_CHECKS_UPDATED, "model-checks-updated");
+}
