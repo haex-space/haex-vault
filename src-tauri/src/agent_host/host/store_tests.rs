@@ -71,6 +71,16 @@ fn the_tables_of_the_data_model_are_created_and_the_version_is_in_meta() {
             .expect("count");
         assert_eq!(found, 1, "table {table}");
     }
+    for index in ["nonces_expires_at", "outbox_next_try_at"] {
+        let found: i64 = raw
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?1",
+                [index],
+                |row| row.get(0),
+            )
+            .expect("count");
+        assert_eq!(found, 1, "index {index}");
+    }
 }
 
 #[test]

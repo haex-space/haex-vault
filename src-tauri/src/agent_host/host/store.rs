@@ -363,12 +363,17 @@ impl Store {
     }
 
     /// The highest time the host has seen; never lower after it was raised.
+    ///
+    /// A bad forward clock jump cannot be reset in place without weakening replay protection.
+    /// Recover by replacing the store, which also discards its sessions and retained history.
     pub fn time_high_water_ms(&self) -> Result<i64, StoreError> {
         self.transaction(|tx| tx.time_high_water_ms())
     }
 
     /// Lifts the high-water mark to `now_ms` when that is higher and removes the nonces that can no
-    /// longer be replayed. Returns the mark.
+    /// longer be replayed. Returns the mark. The mark is deliberately irreversible: after a bad
+    /// forward clock jump, replace the store to recover rather than lowering the mark and reviving
+    /// expired commands.
     pub fn raise_time(&self, now_ms: i64) -> Result<i64, StoreError> {
         self.transaction(|tx| tx.raise_time(now_ms))
     }
@@ -494,9 +499,10 @@ impl Tx<'_> {
         // A nonce is needed only while its command could still be accepted: until its expiry plus
         // the tolerance is behind the mark, which never goes back.
         let tolerance = self.skew_tolerance_ms()?;
+        let nonce_cutoff = mark.saturating_sub(tolerance);
         self.tx.execute(
-            "DELETE FROM nonces WHERE expires_at + ?1 < ?2",
-            params![tolerance, mark],
+            "DELETE FROM nonces WHERE expires_at < ?1",
+            params![nonce_cutoff],
         )?;
         Ok(mark)
     }
