@@ -708,6 +708,155 @@
       "description": "Keine Bildschirmfotos und Aufnahmen, leere Vorschau in der App-Übersicht",
       "failed": "Die Einstellung konnte nicht geändert werden"
     },
+    "localData": {
+      "title": "Daten auf diesem Gerät",
+      "description": "Was auf diesem Gerät bleibt und nie auf andere Geräte geht, und was du löschen darfst.",
+      "clearable": "Darf gelöscht werden",
+      "protected": "Geschützt",
+      "shared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
+      "extensionName": "Daten von {name}",
+      "extensionPurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält.",
+      "extensionLoss": "{name} beginnt für das, was nur auf diesem Gerät liegt, wie neu.",
+      "extensionReason": "Geschützt: Diese Erweiterung hat nicht erklärt, dass ihre Gerätedaten gelöscht werden dürfen.",
+      "sharedWarning": "Die anderen Vaults dieses Geräts verlieren das ebenfalls.",
+      "kinds": {
+        "diagnostic-log": {
+          "name": "Diagnoseprotokoll",
+          "purpose": "Die Zeilen, die die App über ihr Tun mitschreibt, um Probleme zu finden.",
+          "loss": "Das Protokoll ist weg; sofort beginnt ein neues."
+        },
+        "self-test": {
+          "name": "Selbsttest-Ergebnisse",
+          "purpose": "Ergebnisse und gespeicherte Berichte des Selbsttests.",
+          "loss": "Die Ergebnisse und gespeicherten Berichte aller Selbsttest-Läufe sind weg."
+        },
+        "extension-logs": {
+          "name": "Protokolle der Erweiterungen",
+          "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
+          "loss": "Die Protokolle der Erweiterungen sind weg."
+        },
+        "agent-log": {
+          "name": "Aufzeichnung der Agenten-Aktionen",
+          "purpose": "Was Agenten auf diesem Gerät getan haben.",
+          "loss": "Die Aufzeichnung dessen, was Agenten auf diesem Gerät getan haben, ist weg."
+        },
+        "dev-extensions": {
+          "name": "Entwicklungsversionen von Erweiterungen",
+          "purpose": "Erweiterungen, die von einem Projektordner dieses Geräts geladen sind.",
+          "loss": "Die Entwicklungsversionen werden entladen, ihre Daten auf diesem Gerät sind weg."
+        },
+        "sync-history": {
+          "name": "Verlauf der Sync-Regel-Läufe",
+          "purpose": "Wann jede Sync-Regel lief und was sie getan hat.",
+          "loss": "Der Verlauf der Läufe der Sync-Regeln ist weg."
+        },
+        "window-session": {
+          "name": "Gespeicherte Fenster",
+          "purpose": "Die Fenster, die beim nächsten Start wiederhergestellt werden.",
+          "loss": "Die Fenster werden beim nächsten Start nicht wiederhergestellt."
+        },
+        "chat-files-cache": {
+          "name": "Chat-Dateien",
+          "purpose": "Dateien von Chat-Nachrichten, die auf diesem Gerät liegen.",
+          "reason": "Das kann die einzige Kopie empfangener Dateien auf diesem Gerät sein."
+        },
+        "models": {
+          "name": "Heruntergeladene Modelle",
+          "purpose": "Sprach- und Sprachmodelle, die auf dieses Gerät geladen oder importiert wurden, für alle Vaults gemeinsam.",
+          "loss": "Heruntergeladene Modelle werden bei Bedarf neu geladen, importierte müssen neu importiert werden."
+        },
+        "cache": {
+          "name": "Zwischenspeicher",
+          "purpose": "Vorschaubilder, Symbole und temporäre Dateien, die bei Bedarf neu entstehen, für alle Vaults gemeinsam.",
+          "loss": "Diese Dateien werden bei Bedarf neu erzeugt."
+        },
+        "pending-attachments": {
+          "name": "Ungesendete Anhänge",
+          "purpose": "Eingefügte Anhänge, die noch nicht gesendet sind.",
+          "reason": "Ungesendete eingefügte Anhänge gingen verloren."
+        },
+        "pending-shared-files": {
+          "name": "Wartende geteilte Dateien",
+          "purpose": "Dateien, die im Teilen-Fenster von Android warten.",
+          "reason": "Dateien im Teilen-Fenster gingen verloren."
+        },
+        "device-keys": {
+          "name": "Schlüssel dieses Geräts",
+          "purpose": "Die Schlüssel, die dieses Gerät ausweisen und diesen Vault öffnen.",
+          "reason": "Das Löschen eines Schlüssels macht den Vault oder die Identität dieses Geräts unbrauchbar."
+        },
+        "chat-ratchet": {
+          "name": "Verschlüsselungszustand des Chats",
+          "purpose": "Der Zustand der Verschlüsselung zwischen diesem Gerät und jedem Kontakt.",
+          "reason": "Das Löschen bricht die Verschlüsselung des Chats und lässt alte Nachrichten wieder zu."
+        },
+        "chat-delivery": {
+          "name": "Zustellung im Chat",
+          "purpose": "Nachrichten, die auf das Senden warten, und wie weit jedes Relay gelesen wurde.",
+          "reason": "Ungesendete Nachrichten gingen verloren und alte würden erneut geladen."
+        },
+        "chat-gate": {
+          "name": "Kontaktanfragen im Chat",
+          "purpose": "Anfragen und Antworten des Kontakt-Tors.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "migration-journals": {
+          "name": "Update-Journale",
+          "purpose": "Was lief, als die App und ihre Erweiterungen ihre Daten aktualisiert haben.",
+          "reason": "Das Löschen wiederholt Schritte oder lässt eine ältere App-Version eine neuere Datei öffnen."
+        },
+        "sync-state": {
+          "name": "Zustand der Synchronisation",
+          "purpose": "Wie weit dieses Gerät synchronisiert hat und was es empfangen, aber noch nicht angewendet hat.",
+          "reason": "Das Löschen erzwingt vollständige Neu-Synchronisationen und verliert empfangene, noch nicht angewendete Daten."
+        },
+        "sync-rules": {
+          "name": "Sync-Regeln",
+          "purpose": "Die Regeln, die Dateien zwischen Orten kopieren.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "device-settings": {
+          "name": "Einstellungen dieses Geräts",
+          "purpose": "Einstellungen, die nur für dieses Gerät gelten.",
+          "reason": "Das sind Einstellungen, keine Daten."
+        },
+        "contacts-link": {
+          "name": "Verbindung zu den Telefon-Kontakten",
+          "purpose": "Welcher Kontakt des Telefons zu welchem Kontakt hier gehört.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "encrypted-folders": {
+          "name": "Schlüssel verschlüsselter Ordner",
+          "purpose": "Die verpackten Schlüssel der verschlüsselten Ordner auf diesem Gerät.",
+          "reason": "Sie enthalten die verpackten Schlüssel der Ordner; das Löschen sperrt die Ordner für immer."
+        },
+        "agent-browser": {
+          "name": "Browser des Agenten",
+          "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "storage-tests": {
+          "name": "Tests der Speicherverbindungen",
+          "purpose": "Der Zustand der Tests der Speicherverbindungen.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "crdt-state": {
+          "name": "Änderungsverfolgung des Vaults",
+          "purpose": "Welche Tabellen sich geändert haben und wie Änderungen festgehalten werden.",
+          "reason": "Das Löschen bricht die Synchronisation dieses Vaults."
+        },
+        "installation": {
+          "name": "Identität dieser Installation",
+          "purpose": "Die Kennung, die dieses Gerät gegenüber seinen eigenen Vaults ausweist.",
+          "reason": "Sie weist dieses Gerät gegenüber seinen eigenen Vaults aus."
+        },
+        "other-files": {
+          "name": "Sonstige Dateien",
+          "purpose": "Dateien in den Ordnern der App, die nicht eingeordnet sind.",
+          "reason": "Nicht eingeordnet, damit nichts Unbekanntes gelöscht wird."
+        }
+      }
+    },
     "diagnosticLog": {
       "title": "Protokoll",
       "description": "Wie ausführlich die App für diese Vault mitschreibt. „Ausführlich“ hilft bei der Fehlersuche und endet nach 24 Stunden oder beim nächsten Start von selbst.",

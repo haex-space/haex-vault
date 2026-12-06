@@ -30,6 +30,7 @@ pub mod identity;
 pub mod instances;
 pub mod link_camera;
 pub mod llm;
+pub mod local_data;
 pub mod local_time;
 pub mod marketplace;
 pub mod mcp_server;
