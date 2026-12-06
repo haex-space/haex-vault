@@ -13,6 +13,10 @@ import type { CatalogEntryWithFit } from '~/composables/useCatalog'
 import type { ResolveDefaultModelResult } from '~/composables/usePreferences'
 import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
 import { usable } from '~/lib/cli-tools'
+import {
+  canSkipChecks as phaseCanSkipChecks,
+  loadingLabelKey,
+} from '~/lib/models/loadPhase'
 import { useModelInventory } from '~/composables/useModelInventory'
 import { useModelIntegrity } from '~/composables/useModelIntegrity'
 import { useReasoningPreference } from '~/composables/useReasoningPreference'
@@ -162,19 +166,25 @@ export const useModelsStore = defineStore('models', () => {
 
   /** Localised label for the current loading phase, if any. */
   const loadingLabel = computed<string | null>(() => {
-    const phase = loadingPhase.value
-    if (!phase || phase === 'ready') return null
-    const key =
-      phase === 'connecting'
-        ? 'chat.loading.connecting'
-        : phase === 'cuda-jit-warmup'
-          ? 'chat.loading.cudaJitWarmup'
-          : 'chat.loading.loading'
+    const key = loadingLabelKey(loadingPhase.value)
+    if (!key) return null
     return t(key, {
       modelName: loadingModelName.value,
       providerName: loadingProviderName.value ?? '',
     })
   })
+
+  /** Whether the status line offers "Skip": the checks of a new model are running (spec 113). */
+  const canSkipChecks = computed(() => phaseCanSkipChecks(loadingPhase.value))
+
+  /** Ends the checks of the loading model; the model is offered at once (spec 113 FR-019). */
+  async function skipChecks() {
+    try {
+      await chat.skipModelChecksAsync()
+    } catch (e) {
+      setError(errString(e))
+    }
+  }
 
   /** Refreshes the backend's currently active model snapshot. */
   async function refreshActiveModel() {
@@ -576,6 +586,8 @@ export const useModelsStore = defineStore('models', () => {
     updateEffortLevel,
     modelGroups,
     loadingLabel,
+    canSkipChecks,
+    skipChecks,
     refreshInstalledAndCatalog,
     refreshProviders,
     refreshActiveModel,

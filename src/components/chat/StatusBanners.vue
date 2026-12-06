@@ -15,6 +15,8 @@ const props = defineProps<{
   canRetrySend: boolean
   loadErrorModelId: string | null
   loadingLabel: string | null
+  /** Whether the checks of a new model run and the person may skip the wait (spec 113 FR-019). */
+  canSkipChecks?: boolean
   /** The tool-use notice to show (spec 032 US4, spec 021 US6), or `null`. */
   toolNotice?: ToolNotice | null
 }>()
@@ -22,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   retrySend: []
   retryModelLoad: []
+  skipChecks: []
   dismissError: []
   dismissToolNotice: []
   openProfile: [profileId: string]
@@ -111,9 +114,17 @@ watch(
 
   <div
     v-if="loadingLabel"
-    class="border-b border-primary/20 bg-primary/10 p-3 text-sm text-primary"
+    class="flex items-center gap-3 border-b border-primary/20 bg-primary/10 p-3 text-sm text-primary"
     role="status"
   >
-    {{ loadingLabel }}
+    <span class="flex-1">{{ loadingLabel }}</span>
+    <button
+      v-if="canSkipChecks"
+      type="button"
+      class="text-xs underline"
+      @click="emit('skipChecks')"
+    >
+      {{ t('chat.loading.skipChecks') }}
+    </button>
   </div>
 </template>

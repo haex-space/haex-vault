@@ -547,11 +547,13 @@ onBeforeUnmount(() => {
         :can-retry-send="!!pendingSend"
         :load-error-model-id="loadErrorModelId"
         :loading-label="loadingLabel"
+        :can-skip-checks="modelStore.canSkipChecks"
         :tool-notice="toolNotice"
         @dismiss-tool-notice="dismissToolNotice"
         @open-profile="openProfile"
         @retry-send="ui.retrySend"
         @retry-model-load="retryLoad()"
+        @skip-checks="modelStore.skipChecks()"
         @dismiss-error="dismissError"
       />
 
