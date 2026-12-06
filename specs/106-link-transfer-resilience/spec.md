@@ -270,7 +270,9 @@ the path; the target is in the Success Criteria.
   link and the new device is told so when it returns. The paused state MUST be shown on the main device as well, with
   the new device's name, and be cancellable there.
 - **FR-015**: A paused transfer MUST survive the app being closed and opened again, on both devices, within the
-  retention time.
+  retention time. This includes an app that is ended during the
+  transfer without a break being noticed first (the system closes it, the person swipes it away): from the host's
+  plan on, the new device's vault is kept and offered for continuing.
 - **FR-016**: On an Android version that allows it, the app MAY keep the transfer running while the screen is off
   with a foreground service that the person can see (a notification). This is an addition on top of FR-010 to
   FR-015, which MUST work without it, because iOS and other platforms have no such service.

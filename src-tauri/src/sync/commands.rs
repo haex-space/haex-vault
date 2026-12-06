@@ -182,7 +182,15 @@ pub struct PausedVaultInfo {
 /// The vaults whose link was paused when the app closed and may still be continued. Works with no
 /// vault open, like the other join commands.
 #[tauri::command]
-pub fn link_paused_vaults(app: AppHandle) -> Result<Vec<PausedVaultInfo>> {
+pub fn link_paused_vaults(
+    app: AppHandle,
+    join: State<'_, LinkJoin>,
+) -> Result<Vec<PausedVaultInfo>> {
+    // The vault of a join that runs now carries the marker too (an app that is ended during the
+    // transfer keeps it); it is not one to continue a second time.
+    if join.is_running() {
+        return Ok(Vec::new());
+    }
     let dir = crate::instances::paths::vault_paths(&app)?.vaults_dir();
     Ok(
         crate::instances::paused::list_paused(&dir, std::time::SystemTime::now())

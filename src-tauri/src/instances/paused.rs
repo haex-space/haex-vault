@@ -1,8 +1,9 @@
 //! A vault a link filled only in part, whose link is paused (spec 106, user story 3, FR-015,
 //! research R11).
 //!
-//! While the link waits for the main device, the vault carries a `vault.db.paused` marker instead
-//! of the `.pending` one. The startup cleanup keeps a `.paused` vault for the retention time and
+//! From the host's plan on (the record a break is continued from is stored then), the vault
+//! carries a `vault.db.paused` marker instead of the `.pending` one, whether the link runs, waits
+//! for the main device or the app is gone. The startup cleanup keeps a `.paused` vault for the retention time and
 //! takes back one older, so a standby that ended with the app closed (iOS gives a program no time
 //! in the background; Android may end it) does not lose a transfer. The marker's modification time
 //! is the start of the transfer, so the 24 hours count from there and a vault paused late does not
