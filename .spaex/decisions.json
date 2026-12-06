@@ -32,7 +32,8 @@
       "com.github.haexmas.atoms.spaex-constitution/amendment-procedure-requires-single-commit": "3ba58af8e79c075b7ee10fd03c0077d261f38981d7aa9449592b3382bbaf7cb3",
       "com.github.haexmas.atoms.spaex-constitution/device-independent-project-identity": "d07aa4bec2131f2782922f4ac5433009355c226b486cf1cdf044fac3909fca6d",
       "com.github.haexmas.atoms.spaex-constitution/phasing-discipline": "b9c2e35cd6fd9cb5692b4edf91aa3865d78c83a04d27ebf998e24729a6e18971",
-      "com.github.haexmas.atoms.spaex-constitution/version-bump-rules-follow-semver": "34bc8e69c3839756c503053f6ac39d3adb427937bc7eadb628c16f87a273e594"
+      "com.github.haexmas.atoms.spaex-constitution/version-bump-rules-follow-semver": "34bc8e69c3839756c503053f6ac39d3adb427937bc7eadb628c16f87a273e594",
+      "com.github.haexmas.atoms.ui-design/ui-design": "ff4a4913b8f41a591d55eacf4fcb876224f787c110db8563ffaef7482a69ca54"
     }
   },
   "open": [],

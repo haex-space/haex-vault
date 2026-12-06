@@ -1,0 +1,23 @@
+installed:
+- design
+- reuse
+settings:
+  auto_execute_hooks: true
+hooks:
+  before_plan:
+  - extension: reuse
+    command: speckit.reuse.plan
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.reuse.plan?
+    description: Match the feature against existing code before planning
+    condition: null
+  - extension: design
+    command: speckit.design.plan
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.design.plan?
+    description: Check the feature's UI against DESIGN.md before planning
+    condition: null
