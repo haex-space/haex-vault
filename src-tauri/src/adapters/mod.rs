@@ -171,6 +171,11 @@ pub trait ProviderAdapter: Send + Sync {
     async fn probe_tool_template(&self) -> ToolTemplateProbe {
         ToolTemplateProbe::Inconclusive
     }
+    /// The name of the output format the engine reads this model's answers with, for the log of the
+    /// model checks (spec 113). `None` for every provider that has no format of its own.
+    fn output_format(&self) -> Option<&'static str> {
+        None
+    }
     /// How many tokens the prompt and the answer of one request may fill together, where the model
     /// has a context of its own that is smaller than a conversation can grow: a local model has the
     /// one its load was planned for. `None` where the provider's limit is large and its own
