@@ -13,24 +13,24 @@ fn a_folder_is_the_sum_of_its_files() {
     fs::write(dir.path().join("a"), [0u8; 10]).expect("a");
     fs::create_dir(dir.path().join("sub")).expect("sub");
     fs::write(dir.path().join("sub").join("b"), [0u8; 32]).expect("b");
-    assert_eq!(folder_bytes(dir.path()), 42);
-    assert!(folder_has_data(dir.path()));
+    assert_eq!(folder_bytes(dir.path()).expect("folder bytes"), 42);
+    assert!(folder_has_data(dir.path()).expect("folder data"));
 }
 
 #[test]
 fn a_folder_that_does_not_exist_is_empty_and_no_error() {
     let dir = tempfile::tempdir().expect("dir");
     let missing = dir.path().join("missing");
-    assert_eq!(folder_bytes(&missing), 0);
-    assert!(!folder_has_data(&missing));
+    assert_eq!(folder_bytes(&missing).expect("missing folder bytes"), 0);
+    assert!(!folder_has_data(&missing).expect("missing folder data"));
 }
 
 #[test]
 fn a_folder_of_empty_files_has_no_data() {
     let dir = tempfile::tempdir().expect("dir");
     fs::write(dir.path().join("empty"), []).expect("empty");
-    assert_eq!(folder_bytes(dir.path()), 0);
-    assert!(!folder_has_data(dir.path()));
+    assert_eq!(folder_bytes(dir.path()).expect("empty folder bytes"), 0);
+    assert!(!folder_has_data(dir.path()).expect("empty folder data"));
 }
 
 #[cfg(unix)]
@@ -41,7 +41,7 @@ fn a_link_is_not_followed() {
     let dir = tempfile::tempdir().expect("dir");
     std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).expect("link");
     std::os::unix::fs::symlink(outside.path().join("big"), dir.path().join("file")).expect("file");
-    assert_eq!(folder_bytes(dir.path()), 0);
+    assert_eq!(folder_bytes(dir.path()).expect("folder bytes"), 0);
 }
 
 fn database() -> Connection {

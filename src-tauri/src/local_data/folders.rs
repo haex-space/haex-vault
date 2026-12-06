@@ -113,7 +113,9 @@ impl LocalFolder {
             | Self::ExtensionFileScratch => "cache",
             Self::PastedAttachments => "pending-attachments",
             Self::SharedFilesScratch => "pending-shared-files",
-            Self::SelfTestScratch | Self::SelfTestReports => "self-test",
+            // Scratch files live in the shared cache and are not part of the vault-local reports.
+            Self::SelfTestScratch => "cache",
+            Self::SelfTestReports => "self-test",
             Self::InstallationId => "installation",
         }
     }

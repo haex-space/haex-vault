@@ -93,6 +93,8 @@ fn the_folders_keep_the_paths_the_code_used_before() {
 #[test]
 fn the_scope_of_a_folder_is_the_scope_of_its_kind() {
     assert_eq!(LocalFolder::VaultLogs.scope(), Scope::Vault);
+    assert_eq!(LocalFolder::SelfTestScratch.scope(), Scope::Shared);
+    assert_eq!(LocalFolder::SelfTestReports.scope(), Scope::Vault);
     assert_eq!(LocalFolder::Models.scope(), Scope::Shared);
     assert_eq!(LocalFolder::Thumbnails.scope(), Scope::Shared);
     assert_eq!(LocalFolder::InstallationId.scope(), Scope::Shared);

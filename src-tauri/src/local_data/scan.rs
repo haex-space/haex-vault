@@ -64,35 +64,44 @@ pub fn free_in_file(conn: &Connection) -> haex_crdt::rusqlite::Result<u64> {
 
 /// The bytes of the files under `path` (or of the one file at `path`). A path that does not exist is 0.
 /// Links are not followed, and a file that vanishes during the walk is skipped.
-pub fn folder_bytes(path: &Path) -> u64 {
+pub fn folder_bytes(path: &Path) -> io::Result<u64> {
     walk(path, &mut |size| size)
 }
 
 /// Whether any file under `path` is not empty. Independent of allocated bytes.
-pub fn folder_has_data(path: &Path) -> bool {
-    walk(path, &mut |size| u64::from(size > 0)) > 0
+pub fn folder_has_data(path: &Path) -> io::Result<bool> {
+    walk(path, &mut |size| u64::from(size > 0)).map(|count| count > 0)
 }
 
 /// Sums `weight(size)` over the files under `path`.
-fn walk(path: &Path, weight: &mut dyn FnMut(u64) -> u64) -> u64 {
-    let Ok(meta) = fs::symlink_metadata(path) else {
-        return 0;
+fn walk(path: &Path, weight: &mut dyn FnMut(u64) -> u64) -> io::Result<u64> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
     };
     if meta.file_type().is_symlink() {
-        return 0;
+        return Ok(0);
     }
     if meta.is_file() {
-        return weight(meta.len());
+        return Ok(weight(meta.len()));
     }
     if !meta.is_dir() {
-        return 0;
+        return Ok(0);
     }
-    let entries: io::Result<fs::ReadDir> = fs::read_dir(path);
-    let Ok(entries) = entries else {
-        return 0;
+    let entries = match fs::read_dir(path) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
     };
-    entries
-        .flatten()
-        .map(|entry| walk(&entry.path(), &mut *weight))
-        .fold(0u64, u64::saturating_add)
+    entries.try_fold(0u64, |total, entry| {
+        let entry = match entry {
+            Ok(entry) => entry,
+            // A directory can disappear after read_dir starts. Ignore that race; report
+            // other iteration failures so an unreadable tree is never reported as empty.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(total),
+            Err(error) => return Err(error),
+        };
+        walk(&entry.path(), &mut *weight).map(|size| total.saturating_add(size))
+    })
 }
