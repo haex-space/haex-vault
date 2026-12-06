@@ -38,7 +38,7 @@ fn prepare_private_store_path(path: &Path) -> Result<(), StoreError> {
     for suffix in ["-wal", "-shm"] {
         let mut sidecar = path.as_os_str().to_os_string();
         sidecar.push(suffix);
-        secure_existing_file(&Path::new(&sidecar))?;
+        secure_existing_file(Path::new(&sidecar))?;
     }
     Ok(())
 }
@@ -65,6 +65,7 @@ fn private_store_file(path: &Path) -> Result<std::fs::File, StoreError> {
     options
         .create(true)
         .write(true)
+        .truncate(false)
         .mode(0o600)
         .custom_flags(libc::O_NOFOLLOW);
     let file = options.open(path)?;
@@ -103,7 +104,11 @@ fn set_private_directory(path: &Path) -> Result<(), StoreError> {
 
 #[cfg(windows)]
 fn private_store_file(path: &Path) -> Result<std::fs::File, StoreError> {
-    let file = OpenOptions::new().create(true).write(true).open(path)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
     set_owner_only_acl(path, "D:P(A;;FA;;;OW)")?;
     Ok(file)
 }
