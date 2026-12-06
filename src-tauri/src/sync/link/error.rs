@@ -38,7 +38,7 @@ pub enum LinkError {
     Refused,
     /// The new vault could not be marked as resumable before pages were transferred.
     #[error("could not mark the new vault as paused: {0}")]
-    PauseMarker(#[source] std::io::Error),
+    PauseMarker(String),
     #[error("the link ran out of time")]
     TimedOut,
 }
