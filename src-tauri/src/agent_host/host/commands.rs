@@ -109,6 +109,12 @@ impl Intake {
         self.handlers.insert(kind, handler);
     }
 
+    /// Advances the durable clock high-water mark from the host's periodic 60-second tick.
+    /// The caller owns the timer so tests can drive it with their manual clock.
+    pub fn tick(&self) -> Result<i64, StoreError> {
+        self.store.raise_time((self.clock)())
+    }
+
     /// Takes one sealed message from the relay.
     pub fn receive(&self, sealed: &[u8]) -> Result<Received, StoreError> {
         let opened = match self.seal.open(sealed) {
