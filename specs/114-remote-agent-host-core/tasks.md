@@ -92,7 +92,7 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       one session leave a gap-free sequence; `events_after` honours `after` and `limit`; a result body remains recoverable after
       its outbox row is accepted; a `(sender, nonce)` is recorded and removed only below persistent `time_high_water_ms`; after
       advancing the clock and pruning, rolling it back does not revive that nonce; a `command_log` row is written; the file is
-      in WAL mode.
+      in WAL mode; `raise_time` lifts `time_high_water_ms` and never lowers it, `prune` removes `results` older than 30 days and read-only `command_log` rows (`list`, `resultHistory`, `history`, `output`) older than 30 days and keeps every other row, and a stored result for those four commands holds only the outcome and the cursor.
 - [ ] T015 Implement `AH/host/store.rs` through `haex_crdt::rusqlite` (one `Connection` behind a lock, calls on a blocking
       thread), with the table creation in `AH/host/store_schema.rs` (data-model.md, research R5). The file is opened at
       `<AppLocalData>/agent-host/host.db` by the caller; the store takes a path.
@@ -105,7 +105,7 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       `validityTooLong`), the `(sender, nonce)` (`replay`), dispatch (a supported command with an invalid body is
       `malformed`); each parseable command gets one `result` sealed to its sender, numbered in that recipient's result
       sequence, and a `command_log` row; a message of an unknown type is logged and ignored, never fatal; validity uses
-      `max(clock.now, time_high_water_ms)` so a clock rollback cannot make an expired message current; the nonce and the
+      `max(clock.now, time_high_water_ms)` so a clock rollback cannot make an expired message current, and the intake raises the mark at each incoming command; the nonce and the
       effect of a command are recorded in one transaction.
 - [ ] T018 Implement the intake in `AH/host/commands.rs` (a `Handler` trait, a registry of handlers by type, the results) and
       `AH/host/log.rs`.
@@ -132,7 +132,7 @@ repaired from retained results with the original sequence numbers.
 - [ ] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
       FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
       session `done`; a crash ends it `error` with reason `crashed`; a malformed line is a `raw` step and the session goes
-      on.
+      on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (4 KiB) to `AH/protocol/limits.rs`.
 - [ ] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
       yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
       filled; events carried in a `history` result apply like live ones, by their original sequence numbers; a result gap yields
@@ -164,7 +164,7 @@ repaired from retained results with the original sequence numbers.
       number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an expired
       event envelope as current.
 - [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
-      periodically compares its last applied sequence with the latest sequence in `list`, and asks for missing ranges even when
+      compares its last applied sequence with the latest sequence in `list` on (re)connect, every 30 seconds while connected (a parameter the manual clock drives) and after each detected gap, and asks for missing ranges even when
       the final event was dropped; make T027 pass.
 - [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
 
@@ -179,7 +179,7 @@ reason, each checked for "no effect" or "effect exactly once".
 - [ ] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
       valid answer wins and a second is `alreadyAnswered`; an answer to a closed request is `notOpen`; an answer that names
       another session's request id is `notOpen`; the `answered` event is appended; the session is `waiting` while a request is
-      open and `running` after.
+      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 4 KiB each, marked `truncated`, with the whole request stored as an output.
 - [ ] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
       an unknown project is `unknownProject`; a path or command line in the body is never passed on (the `StartSpec` holds
       only the folder the host resolved); the limit of parallel sessions gives `limitReached`; `instruction` reaches the
@@ -249,7 +249,7 @@ bytes.
 - [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
-      from another sender is a different command; a clock set back does not purge a nonce early.
+      from another sender is a different command; a clock set back does not purge a nonce early; `results` older than 30 days and read-only `command_log` rows older than 30 days are removed while mutating and refused rows stay.
 - [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. An accepted command is logged as
       `accepted-pending` in the acceptance transaction and set to `accepted` when the driver call returns. A driver error records
@@ -257,10 +257,10 @@ bytes.
       `accepted-pending` command as uncertain and never delivers it again. Add these outcomes to `command_log` in
       `specs/114-remote-agent-host-core/data-model.md`.
 - [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
-      the `output` handler; apply `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` when an event is built.
+      the `output` handler; apply `MAX_RECOVERY_ITEM_BYTES` to every event body and `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` to the envelope when an event is built.
 - [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
       recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
-- [ ] T052 [US4] Implement the nonce removal in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
+- [ ] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
       `store_failure` and `nonce` pass.
 
 ## Phase 7: User Story 5 - The open questions of the design get evidence (P2)
@@ -306,7 +306,7 @@ secret log (constitution I, research R12).
       device list, a host is not a linked device, a start command is short-lived. Link the design document and this spec.
       Check the next free number first.
 - [ ] T064 Add to `CONTEXT.md` the terms **Agent host**, **Controller**, **Host session** (a run of an agent; say how it differs
-      from the **Active Session**, the **Sitzung (wm session)** and the vault session, and mark "session" alone as to avoid),
+      from the **Active Session**, the **Sitzung (wm session)** and the vault session, and mark "session" alone as to avoid; the code and the wire keep the name `session`),
       **Request** (an open question or approval; point at the **Rückfrage** it mirrors) and **Control stream**.
 - [ ] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
       kind (deleting the file would forget the nonces, research R5); otherwise add a line to

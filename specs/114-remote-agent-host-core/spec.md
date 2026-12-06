@@ -30,6 +30,24 @@ interface yet.
 - The expiry lives inside the sealed envelope and is checked by the host. Neither the relay nor the outer time of a
   message is trusted for it.
 
+### Session 2026-12-06 (operator, after the analysis of spec 114)
+
+- Q: How is every event kept inside a recovery page (an event body of at most `MAX_RECOVERY_ITEM_BYTES`)? → A: Field caps
+  plus a build-time check: `title` and `branch` at most 256 bytes, a request's prompt preview at most 4 KiB, its options
+  preview at most 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is still over
+  `MAX_RECOVERY_ITEM_BYTES` is reduced to a preview plus its `outputId`.
+- Q: What keeps `results` and `command_log` from growing without limit under periodic `list` polling? → A: Results are
+  removed after 30 days, and for `list`, `resultHistory`, `history` and `output` only the outcome and the cursor are kept;
+  log rows of state-changing commands and of every refusal are kept until the person deletes them, rows of accepted
+  read-only commands are removed after 30 days.
+- Q: How often does the controller reconcile with `list`, and when does the host raise `time_high_water_ms`? → A: The
+  controller reconciles on (re)connect, every 30 seconds while connected and after each detected gap; the host raises and
+  persists the mark at every incoming command and by a 60-second tick. Both intervals are parameters that the manual clock
+  drives in tests.
+- Q: What is the name of the host's "session"? → A: In code and on the wire it stays `session`; the glossary term is
+  **Host session**, and "session" alone is to be avoided in the glossary (CONTEXT.md already uses it for the chat's Active
+  Session, the window manager's Sitzung and the vault session).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
@@ -217,11 +235,12 @@ without repeating the spike.
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
   controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
-  events, detect event gaps, periodically compare each session's last applied sequence with its latest sequence in `list`, and
+  events, detect event gaps, compare each session's last applied sequence with its latest sequence in `list` on (re)connect, every 30 seconds while connected and after each detected gap, and
   be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even when no
   later event arrives. A controller MUST repair a result gap with
-  `resultHistory`; the host retains result bodies per recipient after relay acceptance and returns bounded pages inside a fresh
-  result envelope. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
+  `resultHistory`; the host retains result bodies per recipient after relay acceptance, for 30 days (the validity of a
+  result), and returns bounded pages inside a fresh result envelope. For `list`, `resultHistory`, `history` and `output` it
+  retains only the outcome and the cursor, never the page or the chunk. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
   and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
   session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
@@ -238,7 +257,10 @@ without repeating the spike.
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
   others. Where the list comes from in production (the signed device list) is step 3; here it is configured.
-- **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome.
+- **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome. Log rows of
+  `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
+  of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
+  periodic polling cannot grow the log without limit.
 
 **Sessions and questions**
 
@@ -258,8 +280,11 @@ without repeating the spike.
 - **FR-016**: Large outputs MUST be stored whole. The event carries a shortened result with a mark that more exists, and the
   output can be fetched in chunks that reassemble to the original bytes.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
-  and marked. The complete content of an oversized question or approval (including options/details) MUST be stored and fetchable
-  in chunks through its marked `outputId` reference.
+  and marked. The body of every event, result and list entry MUST be at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so
+  that a recovery page can always carry it. The variable fields have caps: `title` and `branch` 256 bytes, a request's prompt
+  preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
+  still over the limit is reduced to a preview plus its `outputId`. The complete content of an oversized question or
+  approval (including options/details) MUST be stored and fetchable in chunks through its marked `outputId` reference.
 - **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
   NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
   locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
@@ -274,7 +299,7 @@ without repeating the spike.
   duplicate, reorder, go offline, and forget messages after a retention time. It MUST NOT enforce message expiry, so that
   the host's own enforcement is what is tested.
 - **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control;
-  the host MUST persist a nondecreasing clock high-water mark and use it for validity and nonce pruning, so a clock rollback
+  the host MUST persist a nondecreasing clock high-water mark, raised at every incoming command and by a 60-second tick, and use it for validity and nonce pruning, so a clock rollback
   cannot revive a pruned nonce; tests control this clock, so no test waits in real time.
 
 **Spikes**
@@ -289,7 +314,7 @@ without repeating the spike.
   accepted controllers and the project configuration.
 - **Controller**: whoever sends commands and reads events, later the phone; in tests a test controller with an identity
   the transport vouches for.
-- **Session**: one run of an agent, with the description of FR-011. Host events share the host's sequence in the
+- **Host session** (in code and on the wire: `session`): one run of an agent, with the description of FR-011. Host events share the host's sequence in the
   host-to-controller direction; commands have separate sequences for each controller in the controller-to-host direction.
 - **Envelope**: the sealed part of a message with the fields of FR-001.
 - **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
