@@ -155,17 +155,19 @@ repaired from retained results with the original sequence numbers.
 - [ ] T029 [US1] Implement `AH/host/outbox.rs`: publish from the outbox with retry and back-off; the agent and the store never
       wait for the relay.
 - [ ] T030 [US1] Implement `AH/controller/view.rs`: the per-session view of data-model.md, over `protocol/sequence.rs`.
-- [ ] T031 [US1] Implement the handlers `list` (stable-cursor pages of descriptions and last sequence numbers),
-      `resultHistory` (bounded pages of retained results after a recipient sequence), and `history` (events after N, with a
-      limit, within the size limits; `unknownSession` otherwise) in `AH/host/handlers_read.rs` and register them in the intake.
+- [ ] T031 [US1] Implement the handlers `list` (stable-cursor pages of all retained sessions, including ended sessions,
+      and last sequence numbers), `resultHistory` (bounded pages of retained results after a recipient sequence), and
+      `history` (events after N, with a limit, within the size limits; `unknownSession` for an unknown session and
+      `rangeBeyondLatest` when N exceeds its latest sequence) in `AH/host/handlers_read.rs` and register them in the intake.
       Cap event bodies, result bodies and list entries at `MAX_RECOVERY_ITEM_BYTES`; every serialized recovery envelope MUST
       fit `MAX_EVENT_BYTES`, including a one-item first page, and each page MUST advance when more items remain. A `history`
       answer carries its events inside a fresh `result` envelope with current validity and each event's original sequence
       number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an expired
       event envelope as current.
 - [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
-      compares its last applied sequence with the latest sequence in `list` on (re)connect, every 30 seconds while connected (a parameter the manual clock drives) and after each detected gap, and asks for missing ranges even when
-      the final event was dropped; make T027 pass.
+      pages through every `list` result and compares each retained session's last applied sequence with its latest sequence
+      on (re)connect, every 30 seconds while connected (a parameter the manual clock drives) and after each detected gap,
+      and asks for missing ranges even when the final event was dropped; make T027 pass.
 - [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
 
 ## Phase 4: User Story 2 - The host acts only on valid commands (P1)
@@ -190,7 +192,7 @@ reason, each checked for "no effect" or "effect exactly once".
       zero), the boundaries of the 24 h rows, `clockSkew`, `validityTooLong` for an unexpired overlong `start` and for an
       answer, expired-overlong `start` returns `expired`, `startFieldNotAllowed` for path/command-line fields, `replay` for
       the same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
-      supported command with an invalid body, `unknownSession`, `notOpen`, `alreadyAnswered` with two controllers,
+      supported command with an invalid body, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered` with two controllers,
       `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no effect and a local log row; for `storeUnavailable`, restore writes
       before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
       exactly one effect. Test that `list` rejects limits outside 1..=32 and
@@ -291,10 +293,12 @@ secret log (constitution I, research R12).
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T061 Write `AH/randomised_tests.rs`, seeded through `AGENT_HOST_SEED`: SC-001 (1,000 runs of a scripted session with the
+- [ ] T061 Write `AH/randomised_tests.rs`, seeded through `AGENT_HOST_SEED`, using the production SQLite store backed by
+      temporary files and a deterministic in-process relay: SC-001 (1,000 runs of a scripted session with the
       relay duplicating, reordering, dropping and going offline at random; the controller's list per session equals the host's
       transcript), SC-002 (a controller away during 10,000 events catches up, each event once), SC-005 (100 restarts at
-      random points: no sequence number reused, no event lost, no used `(sender, nonce)` accepted again).
+      random points by closing and reopening the same database file: no sequence number reused, no event lost, no used
+      `(sender, nonce)` accepted again).
 - [ ] T062 Run the whole suite once (`--no-default-features`, as in the quickstart) and note the time in the pull request: it MUST finish in under a minute with no network
       and no waiting in real time (SC-007); if it does not, find the test that waits in real time and move it to the clock.
 - [ ] T063 Write the ADR `docs/adr/<next free number>-remote-agent-host.md` (0030 is taken by the WebAssembly extension backends; the next free one was 0031 at the time of writing) (status proposed; the format of ADR 0005): the transport is

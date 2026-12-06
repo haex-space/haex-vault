@@ -199,7 +199,8 @@ without repeating the spike.
 - Clock skew beyond the tolerance between host and controller: messages are refused with a reason that names the skew, not
   silently dropped.
 - The host's clock jumps backwards: no sequence number or nonce check relies on the wall clock alone.
-- A request for a range beyond the latest event, or for an unknown session: refused with a reason, no crash.
+- A `history` request whose `after` sequence is greater than the session's latest sequence is refused as
+  `rangeBeyondLatest`; an unknown session is refused as `unknownSession`. Neither case crashes the host.
 - A message of an unknown type: logged and ignored, never fatal.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
@@ -232,9 +233,11 @@ without repeating the spike.
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
   controller-to-host sequence for each sender and session. The receiver MUST track each stream separately, drop duplicate
-  events, detect event gaps, compare each session's last applied sequence with its latest sequence in `list` on (re)connect, every 30 seconds while connected and after each detected gap, and
-  be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even when no
-  later event arrives. A controller MUST repair a result gap with
+  events, detect event gaps, and reconcile every eligible session by paging through all `list` pages on (re)connect, every
+  30 seconds while connected and after each detected gap. `list` MUST include ended sessions for as long as their session
+  records are retained, so reconciliation can discover a dropped final event after the host ends a session. The controller
+  MUST be able to ask the host for a range of a session. Periodic reconciliation MUST discover a dropped final event even
+  when no later event arrives. A controller MUST repair a result gap with
   `resultHistory`; the host retains result bodies per recipient after relay acceptance, for 30 days (the validity of a
   result), and returns bounded pages inside a fresh result envelope. For `list`, `resultHistory`, `history` and `output` it
   retains only the outcome and the cursor, never the page or the chunk. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
@@ -245,7 +248,7 @@ without repeating the spike.
 - **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions in
   bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
   from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
-  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
   `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
   host MUST NOT retry that uncertain control call. When local storage cannot commit a
@@ -330,7 +333,8 @@ without repeating the spike.
 ### Measurable Outcomes
 
 - **SC-001**: In 1,000 randomised scripted runs, with the relay duplicating, reordering, dropping and going offline at
-  random, the controller's list of events per session equals the host's transcript in 100% of the runs.
+  random, using the file-backed SQLite store and a deterministic in-process relay, the controller's list of events per
+  session equals the host's transcript in 100% of the runs.
 - **SC-002**: A controller that was away during 10,000 events of a session catches up completely and receives each event
   exactly once.
 - **SC-003**: Of the commands in the test matrix (at least one per row of the validity table and per refusal reason, 30 or
@@ -342,7 +346,8 @@ without repeating the spike.
 - **SC-006**: A large output of 10 MB fetched in chunks is byte-identical to the original, and no event exceeds the size
   limit.
 - **SC-007**: The whole suite runs without a network, without a real CLI and without waiting in real time, and finishes in
-  under one minute on a developer machine.
+  under one minute on a developer machine. Persistence and restart tests use the production SQLite store on a temporary
+  file; restart cases close and reopen that same database. Relay and clock behavior use deterministic in-process fakes.
 - **SC-008**: Each of the six spike questions has a note with a verdict, and a reviewer can say for each whether the design
   stands, changes or is blocked without repeating the spike.
 
