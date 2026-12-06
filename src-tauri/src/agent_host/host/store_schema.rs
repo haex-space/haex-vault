@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS nonces (
     expires_at INTEGER NOT NULL,
     PRIMARY KEY (sender, nonce)
 );
+CREATE INDEX IF NOT EXISTS nonces_expires_at ON nonces (expires_at);
 CREATE TABLE IF NOT EXISTS outbox (
     session_id  TEXT NOT NULL,
     seq         INTEGER NOT NULL,
@@ -88,6 +89,7 @@ CREATE TABLE IF NOT EXISTS outbox (
     next_try_at INTEGER NOT NULL,
     PRIMARY KEY (session_id, seq, recipient)
 );
+CREATE INDEX IF NOT EXISTS outbox_next_try_at ON outbox (next_try_at);
 CREATE TABLE IF NOT EXISTS command_log (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     at         INTEGER NOT NULL,
