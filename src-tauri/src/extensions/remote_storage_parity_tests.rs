@@ -384,16 +384,15 @@ fn no_answer_and_no_log_line_carries_the_login_or_the_address() {
         let named: Vec<&str> = logs
             .lines()
             .filter(|l| l.contains(secret))
-            .filter(|l| !(addresses.iter().any(|a| a == secret) && from_iroh(l)))
+            .filter(|l| !(addresses.iter().any(|a| a == secret) && from_another_test_transport(l)))
             .collect();
         assert!(named.is_empty(), "log lines name {secret}: {named:#?}");
     }
 }
 
-/// Whether a log line comes from iroh. Other tests log into the same logger, and iroh's socket
-/// lines of a sync test name its UDP peers on 127.0.0.1; a UDP port can carry the number of a TCP
-/// port these servers listen on (CI, twice on 2026-11-11). Remote storage never goes through iroh,
-/// so such a line says nothing about the servers' addresses.
-fn from_iroh(line: &str) -> bool {
-    line.starts_with("iroh")
+/// Whether a line belongs to an unrelated test transport. The logger is process-wide, so parallel
+/// sync tests can log iroh UDP peers and Nostr relay WebSocket URLs whose ephemeral ports happen
+/// to match a remote-storage fixture address. Neither transport is used by remote storage.
+fn from_another_test_transport(line: &str) -> bool {
+    line.starts_with("iroh") || line.starts_with("nostr_sdk::relay::inner")
 }
