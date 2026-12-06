@@ -89,7 +89,7 @@ fn walk(path: &Path, weight: &mut dyn FnMut(u64) -> u64) -> io::Result<u64> {
     if !meta.is_dir() {
         return Ok(0);
     }
-    let entries = match fs::read_dir(path) {
+    let mut entries = match fs::read_dir(path) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(error),
