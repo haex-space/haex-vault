@@ -1,0 +1,7 @@
+# failed leaked_tool_call
+# synthetic
+<tool_call>
+<function get_weather>
+city: Paris
+</function>
+</tool_call>

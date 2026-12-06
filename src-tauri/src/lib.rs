@@ -316,6 +316,8 @@ pub fn run() {
     // Spec 085 (research R4): the camera the link sheet reads natively where the webview's is no use.
     let builder = builder.manage(link_camera::LinkCamera::default());
     let builder = builder.manage(models::cancel::DownloadRegistry::default());
+    // Spec 113: the token "Skip" cancels to end the checks of a model that is loading.
+    let builder = builder.manage(chat::model_checks::ModelCheckState::default());
     let builder = builder.manage(voice::VoiceState::new());
     let builder = builder.manage(assistant::commands::AssistantDriver::default());
     // Spec 066 FR-045a: the own tones assigned on this device, ready to play.
@@ -930,6 +932,7 @@ pub fn run() {
             resolve_default_model,
             use_session_model,
             select_model,
+            chat::model_checks::commands::skip_model_checks,
             send_message,
             inspect_attachment,
             read_attachment_preview,

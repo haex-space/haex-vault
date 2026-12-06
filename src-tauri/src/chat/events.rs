@@ -37,6 +37,9 @@ pub(crate) const EVENT_CHAT_TOOL_AVAILABILITY: &str = "chat-tool-availability";
 pub(crate) const EVENT_CHAT_PROFILE_RESTRICTED: &str = "chat-profile-restricted";
 /// After the probe or the self-test wrote what a model can do with tools (spec 032).
 pub(crate) const EVENT_MODEL_TOOL_USE_UPDATED: &str = "model-tool-use-updated";
+/// After the model checks wrote or deleted rows of a model (spec 113): the picker and the settings read again.
+#[cfg(feature = "llm-llamacpp")]
+pub(crate) const EVENT_MODEL_CHECKS_UPDATED: &str = "model-checks-updated";
 const EVENT_MODEL_LOAD_ERROR: &str = "model-load-error";
 pub(crate) const EVENT_CHAT_AGENT_ACTIVITY: &str = "chat-agent-activity";
 /// The built-in agent summarises older messages of a thread to fit a small context (spec 086):
