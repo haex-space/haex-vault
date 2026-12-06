@@ -340,6 +340,7 @@ impl ResumeHost {
                 LinkProgress { done: 0, total: remaining },
                 &mut report_progress,
                 timings,
+                false,
             ) => reply?,
         };
         match reply {

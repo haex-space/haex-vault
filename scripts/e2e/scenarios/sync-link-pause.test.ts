@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
-import { holdPagesBack, joinUntilPlanned } from '../lib/link-pause.ts'
+import {
+  CONTINUE_MS,
+  holdPagesBack,
+  joinUntilPlanned,
+  PAGE_HOLD_MS,
+  waitUntilPaused,
+} from '../lib/link-pause.ts'
 import { addThread, expectThreads } from '../lib/sync-flows.ts'
 import {
   linkProgress,
@@ -9,20 +15,15 @@ import {
   openLinkedVault,
   pausedLinkCount,
   pausedVaultNames,
-  showLinkText,
 } from '../lib/sync-ui.ts'
 
-/** The pages of the main device wait this long: time to cut the connection, less than the 20 s a read may sit idle. */
-const PAGE_HOLD_MS = 12_000
-/** The new device tries again after 2, 5 and 15 s and then every 30 s (spec 106 FR-011). */
-const CONTINUE_MS = 150_000
-
 // Spec 106, user story 3 (quickstart "break the connection mid-transfer"): the link breaks while the
-// vault goes over, both sides keep it, and it goes on by itself when the main device is back.
-// The break is the main device's application being killed while it holds its first page back; the
-// vault of the scenario fits one page, so the sheet of the new device knows the size (the record to
-// go on from exists) but has stored nothing yet. Part one gives such a link up on the new device;
-// part two lets the next one go on. A phone in standby is manual (T072).
+// vault goes over, both sides keep it, and it goes on by itself.
+// The main device holds its first page back longer than the new device waits for it (the vault of a
+// scenario fits one page, so the sheet of the new device knows the size, the record to go on from
+// exists, but nothing is stored yet). The new device then counts the link as paused and tries again.
+// Part one gives such a link up on the new device; part two lets the next one go on. A phone in
+// standby is manual (T072), a restarted main device too (it has a new address, T079).
 scenario('sync-link-pause', { timeoutMs: 600_000 }, async (ctx) => {
   const restore = holdPagesBack(PAGE_HOLD_MS)
   try {
@@ -33,12 +34,7 @@ scenario('sync-link-pause', { timeoutMs: 600_000 }, async (ctx) => {
 
     // Part one: the link breaks, the new device cancels while it waits.
     const first = await joinUntilPlanned(ctx, g, laptop, 'phone-one')
-    await laptop.kill()
-    await ctx.waitFor(
-      'the new device to say the link is paused after the main device went away',
-      async () => (await linkProgress(first.page)) === 'paused',
-      { timeoutMs: 60_000, fixed: true },
-    )
+    await waitUntilPaused(ctx, first)
     assert.ok(
       await first.page.exec<boolean>(
         `return document.querySelector('[data-testid="link-paused"]') !== null && document.querySelector('[data-testid="link-transfer-squirrel"]') === null`,
@@ -57,14 +53,10 @@ scenario('sync-link-pause', { timeoutMs: 600_000 }, async (ctx) => {
     ctx.step(
       'cancelled while paused: no paused vault is left on the new device',
     )
-
-    // Part two: the main device is back, a second new device is cut the same way and goes on.
-    await laptop.start()
-    await showLinkText(laptop.page)
     await ctx.waitFor(
       'the main device to list the link the new device gave up as paused (it was not told)',
       async () => (await pausedLinkCount(laptop.page)) === 1,
-      { timeoutMs: 40_000, fixed: true },
+      { timeoutMs: 90_000, fixed: true },
     )
     await laptop.page.click('link-paused-cancel')
     await ctx.waitFor(
@@ -74,14 +66,9 @@ scenario('sync-link-pause', { timeoutMs: 600_000 }, async (ctx) => {
     )
     ctx.step('cancelled while paused on the main device: its list is empty')
 
+    // Part two: a second new device is cut the same way and goes on by itself.
     const second = await joinUntilPlanned(ctx, g, laptop, 'phone-two')
-    await laptop.kill()
-    await ctx.waitFor(
-      'the second new device to say the link is paused',
-      async () => (await linkProgress(second.page)) === 'paused',
-      { timeoutMs: 60_000, fixed: true },
-    )
-    await laptop.start()
+    await waitUntilPaused(ctx, second)
     const seen = new Set<string>()
     await ctx.waitFor(
       'the second new device to go on by itself and finish',

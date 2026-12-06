@@ -212,6 +212,7 @@ where
             on_progress(link_id, progress);
         },
         timings,
+        true,
     )
     .await?;
     match reply {
@@ -227,6 +228,8 @@ where
 }
 
 /// Writes each page, waits until the new device has stored it, then sends the transfer record.
+/// `first_exchange` is false for a continuation after a break: the e2e hold of the pages
+/// ([`page_delay`]) applies to the first exchange only, so a continued link is not held back again.
 pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     send: &mut W,
     recv: &mut R,
@@ -235,6 +238,7 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     plan: LinkProgress,
     on_progress: &mut impl FnMut([u8; 32], LinkProgress),
     timings: &mut LinkTimings,
+    first_exchange: bool,
 ) -> Result<LinkMessage, LinkError> {
     let link_id = match transfer {
         LinkMessage::Transfer { link_id, .. } => *link_id,
@@ -247,7 +251,9 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         let Some(page) = outbox.next_page() else {
             break;
         };
-        page_delay::wait().await;
+        if first_exchange {
+            page_delay::wait().await;
+        }
         let size = page.size();
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
         let written = Instant::now();
