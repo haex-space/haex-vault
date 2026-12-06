@@ -135,7 +135,7 @@ pub fn declared_markers() -> Vec<Leftover> {
         }
         None => out.push(Leftover { kind, marker }),
     };
-    for format in FORMATS.iter().copied() {
+    for format in FORMATS.iter() {
         let Thinking { open, close } = format.thinking();
         add(LeftoverKind::Tool, format.marker());
         for &fragment in format.stray_markers().iter().chain(format.leak_markers()) {

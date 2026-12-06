@@ -149,8 +149,11 @@ fn request(
 pub(crate) struct Answer {
     pub(crate) calls: Vec<ToolCall>,
     pub(crate) text: String,
-    /// Tokens generated and milliseconds the step took, as the stream's `Done` reports them.
+    /// Tokens generated and milliseconds the step took, as the stream's `Done` reports them. Only the
+    /// model checks read them, and they exist with the llama.cpp engine.
+    #[cfg_attr(not(feature = "llm-llamacpp"), allow(dead_code))]
     pub(crate) completion_tokens: Option<usize>,
+    #[cfg_attr(not(feature = "llm-llamacpp"), allow(dead_code))]
     pub(crate) total_ms: u64,
 }
 
