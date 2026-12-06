@@ -16,6 +16,7 @@ use crate::local_data::registry::{kind_def, TABLES};
 use crate::local_data::Class;
 
 const CORE_REFUSED: u16 = 1000;
+const DATABASE_ERROR: u16 = 2000;
 
 fn protected_tables() -> Vec<&'static str> {
     TABLES
@@ -59,7 +60,7 @@ fn an_extension_cannot_read_write_or_change_a_table_of_a_protected_kind() {
             .expect_err(&format!("authorizer must refuse `{statement}`"));
             assert_eq!(
                 error.code.as_u16(),
-                CORE_REFUSED,
+                DATABASE_ERROR,
                 "authorizer refuses `{statement}` as something else: {error:?}"
             );
         }
