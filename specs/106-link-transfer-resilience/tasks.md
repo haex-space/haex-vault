@@ -33,7 +33,7 @@ One PR per slice, each mergeable and green alone (plan.md, "Stages"). Convention
 | D   | T049–T072       | US3: pause and continue in the running app (wire, host, join, UI)                             |
 | E   | T073–T080       | US3: survive an app restart                                                                   |
 | F   | T081–T082       | optional: Android foreground service, only if SC-005 on a phone asks for it                   |
-| G   | T083–T087       | spec 024 note, real-device runs, main CI check                                                |
+| G   | T083–T088       | spec 024 note, real-device runs, main CI check                                                |
 
 A, A2 and B1 do not depend on each other and can run in parallel. B2 needs A and B1. C needs B1. D needs A (the paused
 state is shown in `LinkTransfer`) and A2 (`Plan` with the link id and `Applied`, which a continue builds on). E needs D. D is large: if it nears 1000 lines, split after T061 (wire and host first, join
@@ -225,6 +225,7 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 - [ ] T085 Run the quickstart's automated table end to end and the manual M1–M6 on a phone and two desktops; note any gap as a bug, never as "intended" (every device and OS).
 - [ ] T086 Check the CI of `main` after the merges (e2e runs only there); fix or name any flake before a release tag.
 - [ ] T087 `/speckit-analyze` after this file and again before the last PR; resolve what it finds.
+- [x] T088 [US3] An app that is ended during the transfer (system kill, swipe-away) keeps the new device's vault: `join::run` reports `Stage::Planned` once the resume record is stored, `join_task::exchange` marks the vault paused then, `link_paused_vaults` lists nothing while a join runs (FR-015). Test: `host_cut_tests.rs` (plan reported after the record, before the first page). Manual check stays T079.
 
 ---
 

@@ -394,3 +394,98 @@ async fn the_host_drops_its_waiting_record_when_the_new_device_turns_up_on_its_l
     );
     assert!(pending_of(&main.device).is_empty());
 }
+
+/// Spec 106: the join reports `Planned` once, after the record a break is continued from is
+/// stored and before the first page. That moment marks the vault paused, so an app that is ended
+/// during the transfer keeps it.
+#[tokio::test]
+async fn the_join_reports_the_plan_after_it_stored_the_record_and_before_the_first_page() {
+    let main = Member::genesis();
+    let joiner = newcomer();
+    let code = LinkCode::generate();
+    let (host_side, join_side) = duplex(1 << 22);
+    let (host_recv, host_send) = split(host_side);
+    let (join_recv, join_send) = split(join_side);
+    let host = Host {
+        replica: &main.device.replica,
+        keys: &main.keys,
+        vault: main.vault,
+        code: &code,
+        schema: local_schema(),
+        now_ms: 1_000,
+    };
+    let joining = join::Join {
+        replica: &joiner.device.replica,
+        keys: &joiner.keys,
+        vault_device_uuid: joiner.device.db().device_id(),
+        code: &code,
+        name: "new laptop",
+        schema: local_schema(),
+        now_ms: 1_000,
+        host_addr: &[],
+    };
+    let seen = std::sync::Mutex::new(Vec::new());
+    let stored_at_plan = std::sync::Mutex::new(None);
+    let host_side = async {
+        let (mut send, mut recv) = (host_send, host_recv);
+        run(
+            &mut send,
+            &mut recv,
+            joiner.keys.endpoint_id,
+            &host,
+            |_| {},
+            async { Decision::Accept { as_main: false } },
+            |_, _| {},
+            &mut LinkTimings::default(),
+        )
+        .await
+    };
+    let join_side = async {
+        let (mut recv, mut send) = (join_recv, join_send);
+        join::run(
+            &mut send,
+            &mut recv,
+            main.keys.endpoint_id,
+            &joining,
+            |stage| {
+                if matches!(stage, join::Stage::Planned { .. }) {
+                    let record = crate::storage::query::read(joiner.device.db(), |r| {
+                        crate::sync::link::resume_record::load(r)
+                    })
+                    .expect("read the record");
+                    *stored_at_plan.lock().expect("lock") = Some(record);
+                }
+                seen.lock().expect("lock").push(stage);
+            },
+            &mut LinkTimings::default(),
+        )
+        .await
+    };
+    let (host, joined) = tokio::join!(host_side, join_side);
+    host.expect("the host finishes");
+    joined.expect("the joiner finishes");
+
+    let seen = seen.into_inner().expect("lock");
+    let planned: Vec<usize> = seen
+        .iter()
+        .enumerate()
+        .filter(|(_, stage)| matches!(stage, join::Stage::Planned { .. }))
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(planned.len(), 1, "once: {seen:?}");
+    let first_page = seen
+        .iter()
+        .position(|stage| matches!(stage, join::Stage::Transferring { .. }));
+    if let Some(first_page) = first_page {
+        assert!(planned[0] < first_page, "before the first page: {seen:?}");
+    }
+    let record = stored_at_plan
+        .into_inner()
+        .expect("lock")
+        .expect("the stage was reported")
+        .expect("the record was stored when the plan was reported");
+    assert!(
+        matches!(seen[planned[0]], join::Stage::Planned { started_at_ms } if started_at_ms == record.started_at),
+        "the stage carries the start of the transfer: {seen:?}"
+    );
+}

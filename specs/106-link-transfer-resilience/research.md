@@ -153,7 +153,10 @@ start. The secret is key material, so it never leaves the encrypted database. Be
 `<vault>.paused` (empty) replaces
 the `.pending` marker while a link is paused, so the start-up cleanup (which cannot open the database) does not
 remove the vault; the marker's modification time preserves the transfer's start time, so cleanup removes a `.paused`
-vault when 24 hours have elapsed since the first plan. To continue after a restart the person types the vault's
+vault when 24 hours have elapsed since the first plan. The marker is set as soon as the record is stored after the host's plan, not only when a
+break is noticed: an app that the system ends or the person swipes away mid-transfer gets no chance to react, so the
+vault must already be marked when that happens. A running link's own vault carries it too, which is why
+`link_paused_vaults` lists nothing while a join runs. To continue after a restart the person types the vault's
 passphrase (the one they chose when linking); the app then opens the vault, reads the record and runs the same resume.
 
 **Why**: the vault is encrypted with that passphrase, so there is no way to open it without the person (and none
