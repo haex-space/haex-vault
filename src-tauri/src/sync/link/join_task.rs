@@ -554,7 +554,7 @@ async fn exchange(
                 // Do not continue transferring unless the vault is durable across an app exit.
                 vault
                     .mark_paused(started_at_ms)
-                    .map_err(LinkError::PauseMarker)
+                    .map_err(|error| LinkError::PauseMarker(error.to_string()))
             },
             &mut timings,
         )
