@@ -1,0 +1,91 @@
+//! `delete_instance`: deletes a vault from this device for good (spec 001 US6, FR-023a–f).
+//!
+//! Contract: `specs/001-frontend-onboarding/contracts/tauri-commands.md` § `delete_instance`,
+//! research R-D1.
+
+use std::fs;
+
+use serde::Deserialize;
+use tauri::{AppHandle, State};
+use ts_rs::TS;
+
+use crate::error::{HaexError, Result};
+use crate::state::AppState;
+
+use super::cleanup::take_back;
+use super::events::emit_instance_list_changed;
+use super::paths::{get_pending_marker_path, validate_instance_name, vault_paths};
+use super::paused::is_paused;
+use super::vault_lock::{probe, Probe};
+use super::vault_paths::VaultPaths;
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct DeleteInstanceArgs {
+    pub name: String,
+}
+
+/// Deletes the vault `name` with its whole folder. `active` is the vault open in this process.
+///
+/// While the vault's lock is held, the `.pending` marker is written and the database removed:
+/// from then on nobody opens the vault, neither a process that checks the marker nor one that
+/// passed that check and waits for the lock (it finds no database, and opening never creates
+/// one). The lock file itself only goes after the lock is let go, since Windows keeps an open file.
+/// A file the OS refuses afterwards leaves the marker, and the startup cleanup finishes the folder.
+pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Result<()> {
+    validate_instance_name(name)?;
+    if active == Some(name) {
+        return Err(HaexError::InstanceActive {
+            name: name.to_string(),
+        });
+    }
+    let database = paths.database(name);
+    let marker = get_pending_marker_path(&database);
+    if !database.is_file() || marker.exists() || is_paused(&database) {
+        return Err(HaexError::NotFound {
+            name: name.to_string(),
+        });
+    }
+
+    let guard = match probe(&database).map_err(|reason| HaexError::Io { reason })? {
+        Probe::Free(guard) => guard,
+        Probe::Held => return Err(HaexError::VaultAlreadyOpenElsewhere),
+    };
+    fs::write(&marker, b"")?;
+    if let Err(error) = fs::remove_file(&database) {
+        // The vault stays as it was and usable.
+        let _ = fs::remove_file(&marker);
+        return Err(error.into());
+    }
+    drop(guard);
+
+    if !take_back(&database) {
+        log::warn!("vault deleted, its leftovers wait for the next startup cleanup");
+    }
+    Ok(())
+}
+
+/// Tauri command: deletes the vault `args.name` and tells the list.
+#[tauri::command]
+pub async fn delete_instance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: DeleteInstanceArgs,
+) -> Result<()> {
+    let paths = vault_paths(&app)?;
+    let active = state.active_name()?;
+    let name = args.name;
+    let deleted = name.clone();
+    tauri::async_runtime::spawn_blocking(move || delete_vault(&paths, &name, active.as_deref()))
+        .await
+        .map_err(|error| HaexError::Io {
+            reason: format!("delete task failed: {error}"),
+        })??;
+    emit_instance_list_changed(&app, "deleted", Some(deleted));
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "delete_tests.rs"]
+mod tests;
