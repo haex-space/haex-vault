@@ -25,6 +25,8 @@ export interface VaultFiles {
   read: (vault: string) => Buffer
   /** Removes the folder of the vault with everything in it. */
   remove: (vault: string) => void
+  /** Whether the folder of the vault (`vaults/<vault>/`) is there. */
+  exists: (vault: string) => boolean
   /** The text of the vault's diagnostic log (`logs/haex.log`, spec 098), or null while it does not exist. */
   log: (vault: string) => string | null
   /** The app-cache snapshot made for Android's share sheet, or null when it does not exist. */
@@ -53,6 +55,11 @@ export function vaultFiles(root: string): VaultFiles {
         )
       },
       remove: (vault) => void adb.runAs(PACKAGE, `rm -rf vaults/${vault}`),
+      exists: (vault) =>
+        adb
+          .runAs(PACKAGE, `[ -d 'vaults/${vault}' ] && echo yes || echo no`)
+          .toString()
+          .trim() === 'yes',
       log: (vault) => {
         const file = `vaults/${vault}/${LOG_FILE}`
         const exists = adb
@@ -77,6 +84,7 @@ export function vaultFiles(root: string): VaultFiles {
     read: (vault) => readFileSync(join(dir, vault, DATABASE_FILE)),
     remove: (vault) =>
       rmSync(join(dir, vault), { recursive: true, force: true }),
+    exists: (vault) => existsSync(join(dir, vault)),
     log: (vault) => {
       const file = join(dir, vault, LOG_FILE)
       return existsSync(file) ? readFileSync(file, 'utf8') : null

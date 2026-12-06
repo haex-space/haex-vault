@@ -152,8 +152,8 @@ use extensions::commands::permissions::{
 use hardware::get_hardware_info;
 use instances::{
     active_instance_name, change_vault_passphrase, cleanup_orphans_on_startup, close_instance,
-    create_instance, import_instance, list_instances, open_instance, paths::get_app_local_data,
-    ProcessPresence,
+    create_instance, delete_instance, import_instance, list_instances, open_instance,
+    paths::get_app_local_data, ProcessPresence,
 };
 use marketplace::commands::{
     marketplace_catalog, marketplace_categories, marketplace_check_updates, marketplace_details,
@@ -876,6 +876,7 @@ pub fn run() {
             list_instances,
             create_instance,
             import_instance,
+            delete_instance,
             open_instance,
             close_instance,
             change_vault_passphrase,

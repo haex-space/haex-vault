@@ -22,6 +22,7 @@ pub mod vault_paths;
 
 mod close_effects;
 mod create;
+mod delete;
 mod events;
 mod import;
 mod info;
@@ -35,6 +36,7 @@ mod session_services;
 
 pub use close::{close_instance, start_close, take_over_exit};
 pub use create::{create_instance, create_instance_core, CreateInstanceArgs, CreateInstanceResult};
+pub use delete::delete_instance;
 pub use import::{import_instance, import_instance_core, ImportInstanceArgs};
 pub use info::InstanceInfo;
 pub use list::{active_instance_name, list_instances};

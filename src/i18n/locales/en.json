@@ -6,7 +6,17 @@
     "import": "Open file",
     "lastUsed": "Recently used",
     "language": "Language",
-    "open": "Open"
+    "open": "Open",
+    "delete": {
+      "button": "Delete vault",
+      "title": "Delete “{name}”?",
+      "body": "The vault and all of its data are deleted from this device for good. Other devices that hold this vault keep their copy.",
+      "onlyCopy": "If no other device holds this vault, its data is lost.",
+      "mainDevice": "If this is its only main device, the remaining devices can no longer add or remove devices.",
+      "typeName": "Type the vault's name to confirm",
+      "confirm": "Delete for good",
+      "cancel": "Cancel"
+    }
   },
   "fields": {
     "show": "Show password",
@@ -144,8 +154,6 @@
       "reconnecting": "Connecting again …",
       "until": "Can go on until {time}",
       "cancel": "Cancel",
-      "titleUnknown": "Paused: {name}",
-      "titleUnnamedUnknown": "Paused",
       "vault": "Linking paused: {name}",
       "continue": "Continue",
       "remove": "Remove",

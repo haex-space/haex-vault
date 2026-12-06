@@ -5,6 +5,7 @@ import type { CreateInstanceResult } from '@bindings/CreateInstanceResult'
 import type { OpenInstanceArgs } from '@bindings/OpenInstanceArgs'
 import type { ImportInstanceArgs } from '@bindings/ImportInstanceArgs'
 import type { ChangePassphraseArgs } from '@bindings/ChangePassphraseArgs'
+import type { DeleteInstanceArgs } from '@bindings/DeleteInstanceArgs'
 
 /**
  * Thin wrapper around the Tauri command surface. Each function is a
@@ -36,6 +37,11 @@ export function useInstance() {
     return await invoke<CreateInstanceResult>('import_instance', { args })
   }
 
+  /** Spec 001 US6: deletes a vault that is not open from this device for good. */
+  async function deleteAsync(args: DeleteInstanceArgs): Promise<void> {
+    await invoke('delete_instance', { args })
+  }
+
   async function closeAsync(): Promise<void> {
     await invoke('close_instance')
   }
@@ -53,6 +59,7 @@ export function useInstance() {
     createAsync,
     openAsync,
     importAsync,
+    deleteAsync,
     closeAsync,
     changePassphraseAsync,
   }

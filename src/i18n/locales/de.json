@@ -6,7 +6,17 @@
     "import": "Datei öffnen",
     "lastUsed": "Zuletzt verwendet",
     "language": "Sprache",
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "delete": {
+      "button": "Tresor löschen",
+      "title": "„{name}“ löschen?",
+      "body": "Der Tresor und alle seine Daten werden auf diesem Gerät endgültig gelöscht. Andere Geräte, die diesen Tresor haben, behalten ihre Kopie.",
+      "onlyCopy": "Hat kein anderes Gerät diesen Tresor, sind seine Daten danach verloren.",
+      "mainDevice": "Ist dies sein einziges Hauptgerät, können die übrigen Geräte keine Geräte mehr hinzufügen oder entfernen.",
+      "typeName": "Zum Bestätigen den Namen des Tresors eingeben",
+      "confirm": "Endgültig löschen",
+      "cancel": "Abbrechen"
+    }
   },
   "fields": {
     "show": "Passwort anzeigen",
@@ -144,8 +154,6 @@
       "reconnecting": "Verbinde erneut …",
       "until": "Kann weitergehen bis {time}",
       "cancel": "Abbrechen",
-      "titleUnknown": "Pausiert: {name}",
-      "titleUnnamedUnknown": "Pausiert",
       "vault": "Verknüpfung pausiert: {name}",
       "continue": "Fortsetzen",
       "remove": "Entfernen",
