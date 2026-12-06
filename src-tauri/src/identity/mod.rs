@@ -93,6 +93,8 @@ mod migrations_legacy_names_tests;
 mod migrations_link_resume;
 #[cfg(test)]
 mod migrations_link_resume_tests;
+#[cfg(test)]
+mod migrations_local_data_tests;
 mod migrations_marketplaces;
 #[cfg(test)]
 mod migrations_marketplaces_tests;
@@ -131,8 +133,6 @@ mod migrations_sync_rules_tests;
 mod migrations_sync_runs_timing;
 #[cfg(test)]
 mod migrations_sync_runs_timing_tests;
-#[cfg(test)]
-mod migrations_local_data_tests;
 #[cfg(test)]
 mod migrations_tests;
 mod migrations_tts_voices;
