@@ -106,6 +106,9 @@ mod migrations_mcp_agents_tests;
 mod migrations_model_access;
 #[cfg(test)]
 mod migrations_model_access_tests;
+mod migrations_model_checks;
+#[cfg(test)]
+mod migrations_model_checks_tests;
 mod migrations_passwords;
 mod migrations_passwords_owner;
 #[cfg(test)]

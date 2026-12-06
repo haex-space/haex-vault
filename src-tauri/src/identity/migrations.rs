@@ -67,6 +67,7 @@ use super::migrations_link_resume::LINK_RESUME_0073;
 use super::migrations_marketplaces::MARKETPLACES_0048;
 use super::migrations_mcp_agents::MCP_AGENTS_0045;
 use super::migrations_model_access::MODEL_ACCESS_0037;
+use super::migrations_model_checks::MODEL_CHECKS_0074;
 use super::migrations_passwords::PASSWORDS_0022;
 use super::migrations_passwords_owner::PASSWORDS_OWNER_0027;
 use super::migrations_passwords_pass::PASSWORDS_PASS_0061;
@@ -170,7 +171,8 @@ use super::migrations_voice::VOICE_0050;
 ///   `haex_contacts_blocked_vaults`.
 /// - 46: `0072_chat_gate_decision_revision` added the CRDT-tracked
 ///   `haex_contacts_gate_decisions` table.
-pub const HAEX_TRIGGER_VERSION: i32 = 46;
+/// - 47: `0074_model_checks` (spec 113) added the CRDT-tracked, device-scoped `model_checks` table.
+pub const HAEX_TRIGGER_VERSION: i32 = 47;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -426,5 +428,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
         MigrationName::from("0073_link_resume"),
         LINK_RESUME_0073.to_owned(),
     );
+    // Spec 113: what the checks of a local model's output format found, per device.
+    m.insert(
+        MigrationName::from("0074_model_checks"),
+        MODEL_CHECKS_0074.to_owned(),
+    );
+
     Arc::new(StaticMigrationSource(m))
 }

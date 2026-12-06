@@ -14,6 +14,7 @@ pub mod eval;
 pub mod events;
 pub mod inject_commands;
 pub mod local_model;
+pub mod model_checks;
 pub mod model_loading;
 pub mod model_lock;
 pub mod pasted_attachments;
