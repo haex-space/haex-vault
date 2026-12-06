@@ -85,21 +85,21 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
 
 **Store, intake, agent seam (PR B)**
 
-- [ ] T014 [P] Write the failing `AH/host/store_tests.rs`: the schema of data-model.md is created and versioned in `meta`;
+- [x] T014 [P] Write the failing `AH/host/store_tests.rs`: the schema of data-model.md is created and versioned in `meta`;
       `append_event` gives the next number of the session and writes the event and one outbox row per accepted controller in
       one transaction; `append_result` stores the body durably with the recipient's result sequence before publication; 50 concurrent appends to
       one session leave a gap-free sequence; `events_after` honours `after` and `limit`; a result body remains recoverable after
       its outbox row is accepted; a `(sender, nonce)` is recorded and removed only below persistent `time_high_water_ms`; after
       advancing the clock and pruning, rolling it back does not revive that nonce; a `command_log` row is written; the file is
       in WAL mode; `raise_time` lifts `time_high_water_ms` and never lowers it, `prune` removes `results` older than 30 days and read-only `command_log` rows (`list`, `resultHistory`, `history`, `output`) older than 30 days and keeps every other row, and a stored result for those four commands holds only the outcome and the cursor; `skew_tolerance_ms` is written once when the store is created, and opening the store with another value is rejected.
-- [ ] T015 Implement `AH/host/store.rs` through `haex_crdt::rusqlite` (one `Connection` behind a lock, calls on a blocking
+- [x] T015 Implement `AH/host/store.rs` through `haex_crdt::rusqlite` (one `Connection` behind a lock, calls on a blocking
       thread), with the table creation in `AH/host/store_schema.rs` (data-model.md, research R5). The file is opened at
       `<AppLocalData>/agent-host/host.db` by the caller; the store takes a path.
-- [ ] T016 [P] Write the failing `AH/host/config_tests.rs`, then `AH/host/config.rs`: `HostConfig` holds the accepted
+- [x] T016 [P] Write the failing `AH/host/config_tests.rs`, then `AH/host/config.rs`: `HostConfig` holds the accepted
       controllers, the project map (identity to folder), the start validity and the limit of parallel
       sessions; the skew tolerance is not a field of `HostConfig` but a parameter of creating the store (default 2 min,
       persisted in `meta`, never changed afterwards); the default start validity is the spec's 10 min; an unknown project identity resolves to nothing.
-- [ ] T017 [P] Write the failing `AH/host/intake_tests.rs` with a stub handler: the order of the pipeline is open the seal
+- [x] T017 [P] Write the failing `AH/host/intake_tests.rs` with a stub handler: the order of the pipeline is open the seal
       (a failure is dropped and logged), parse (an envelope that does not parse or has an unknown version is dropped and
       logged, with no result), sender on the list (`notAllowed`), the validity checks (`clockSkew`, `expired`,
       `validityTooLong`), the `(sender, nonce)` (`replay`), dispatch (a supported command with an invalid body is
@@ -107,18 +107,18 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       sequence, and a `command_log` row; a message of an unknown type is logged and ignored, never fatal; validity uses
       `max(clock.now, time_high_water_ms)` so a clock rollback cannot make an expired message current, and the intake raises the mark at each incoming command; the nonce and the
       effect of a command are recorded in one transaction.
-- [ ] T018 Implement the intake in `AH/host/commands.rs` (a `Handler` trait, a registry of handlers by type, the results) and
+- [x] T018 Implement the intake in `AH/host/commands.rs` (a `Handler` trait, a registry of handlers by type, the results) and
       `AH/host/log.rs`.
-- [ ] T019 [P] Write the failing `AH/host/agent_tests.rs`: each line of the host line format parses to its output; a line that
+- [x] T019 [P] Write the failing `AH/host/agent_tests.rs`: each line of the host line format parses to its output; a line that
       does not parse becomes `raw`; an end of lines without `finish` is a crash (contracts/seams.md).
-- [ ] T020 Implement `AH/host/agent.rs`: `AgentLauncher`, `AgentSession` (an `AgentDriver` that reads the lines and an `AgentControl` handle that delivers `answer`, `instruct`, `interrupt` and `stop`), `StartSpec`, the line parser.
-- [ ] T021 [P] Write the failing `AH/testing/fake_agent_tests.rs`, then `AH/testing/fake_agent.rs`: the `Script` builder of
+- [x] T020 Implement `AH/host/agent.rs`: `AgentLauncher`, `AgentSession` (an `AgentDriver` that reads the lines and an `AgentControl` handle that delivers `answer`, `instruct`, `interrupt` and `stop`), `StartSpec`, the line parser.
+- [x] T021 [P] Write the failing `AH/testing/fake_agent_tests.rs`, then `AH/testing/fake_agent.rs`: the `Script` builder of
       contracts/seams.md (`text`, `tool_call`, `tool_result`, `ask`, `pause`, `malformed_line`, `copy_of`, `finish`,
       `crash`); a `pause` holds until the test releases it; `ask` waits for `answer`.
-- [ ] T022 Write `AH/testing/harness.rs` (host side): a host with a store in a temporary directory, a `ManualClock`, an
+- [x] T022 Write `AH/testing/harness.rs` (host side): a host with a store in a temporary directory, a `ManualClock`, an
       `InMemoryRelay`, a `TestSeal`, a `FakeAgent` launcher and a test controller identity; a helper that sends a command from
       a controller key.
-- [ ] T023 Checkpoint: `agent_host::host` (store, config, intake, agent) and `agent_host::testing` pass.
+- [x] T023 Checkpoint: `agent_host::host` (store, config, intake, agent) and `agent_host::testing` pass.
 
 ## Phase 3: User Story 1 - Events arrive in order and without loss (P1)
 

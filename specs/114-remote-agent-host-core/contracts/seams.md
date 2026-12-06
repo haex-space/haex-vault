@@ -46,7 +46,7 @@ with `Faults { delay_ms, drop_per_mille, duplicate_per_mille, reorder_per_mille,
 ```rust
 pub struct AgentSession {
     pub driver: Box<dyn AgentDriver>,
-    pub control: Box<dyn AgentControl>,
+    pub control: Arc<dyn AgentControl>,   // a cloneable handle
 }
 
 pub trait AgentLauncher: Send + Sync {
