@@ -29,7 +29,7 @@ bundled; a file opened without a key is plain SQLite). The test seal and the in-
 **Storage**: One SQLite file per device, `<AppLocalData>/agent-host/host.db`, WAL ([data-model.md](data-model.md)). Not the
 vault database, never synced.
 
-**Testing**: `cargo test --lib agent_host`; `*_tests.rs` next to their modules, included with `#[path]` as in
+**Testing**: `cargo test --no-default-features --lib agent_host` (the module needs neither llama.cpp nor the voice stack; CI runs both feature sets); `*_tests.rs` next to their modules, included with `#[path]` as in
 `chat/peer/`; a shared harness in the test-only `testing/` directory; a seeded generator for the randomised runs; tokio paused
 time for delays, a `ManualClock` for wall-clock expiry (research R2, R11). No e2e scenario: there is no transport or
 interface to drive yet.
@@ -110,18 +110,22 @@ src-tauri/src/agent_host/
 │   └── relay.rs                 # Relay, Subscription
 ├── host/                        # pure
 │   ├── store.rs                 # the SQLite file, one transaction per effect
+│   ├── store_schema.rs          # the tables of data-model.md
 │   ├── sessions.rs              # the session state machine, restart handling
 │   ├── requests.rs              # questions and approvals, first answer wins
 │   ├── commands.rs              # the command set, the checks, results
+│   ├── handlers_read.rs         # list, resultHistory, history
+│   ├── handlers_write.rs        # start, answer, instruction, interrupt, stop
+│   ├── outputs.rs               # large outputs stored whole, read in chunks
 │   ├── outbox.rs                # publish from the outbox, retry, back-off
 │   ├── log.rs                   # the command log
-│   ├── agent.rs                 # AgentLauncher, AgentDriver, the line format
+│   ├── agent.rs                 # AgentLauncher, AgentSession, the line format
 │   └── config.rs                # accepted controllers, project map, limits
 ├── controller/                  # pure
 │   └── view.rs                  # per-session view: duplicates, gaps, catch-up
 ├── testing/                     # #[cfg(test)]
 │   ├── fake_agent.rs  memory_relay.rs  manual_clock.rs  test_seal.rs  rng.rs  harness.rs
-└── *_tests.rs                   # next to each module, plus commands_matrix, randomised, purity
+└── *_tests.rs                   # next to each module, plus commands_matrix, randomised, purity and the quickstart scenario
 ```
 
 **Structure Decision**: One module in the existing crate, three pure subtrees and a test-only one (research R1). No new crate,
@@ -129,6 +133,8 @@ no workspace, no new dependency. The `agent-host/` folder under `<AppLocalData>`
 lands it MUST be registered there as a protected kind (research R5).
 
 ## Order of work
+
+The pull-request table of `tasks.md` is the order that counts; this list is the first sketch.
 
 1. **Protocol**: envelope, validity, sequence, limits, with their tests; the manual clock and the test seal.
 2. **Store and sessions**: the SQLite file, the transaction rules, the session and request state machines, restart handling.
