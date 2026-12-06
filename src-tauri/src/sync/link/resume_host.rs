@@ -22,7 +22,9 @@ use crate::sync::link::code::{
     resume_mac_host, vector_hash, verify_resume_mac_new, ResumeAccept, ResumeHello,
 };
 use crate::sync::link::error::LinkError;
-use crate::sync::link::host::{publish, send_snapshot, store_plan_done, transfer_message};
+use crate::sync::link::host::{
+    publish, send_snapshot, store_plan_done, transfer_message, SendSnapshotOptions,
+};
 use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending};
 use crate::sync::link::status::LinkProgress;
@@ -339,8 +341,10 @@ impl ResumeHost {
                 &transfer,
                 LinkProgress { done: 0, total: remaining },
                 &mut report_progress,
-                timings,
-                false,
+                SendSnapshotOptions {
+                    timings,
+                    first_exchange: false,
+                },
             ) => reply?,
         };
         match reply {
