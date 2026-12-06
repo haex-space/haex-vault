@@ -144,14 +144,18 @@ fn request(
     }
 }
 
-/// What a model did in one step: the tool calls it made and the text it wrote.
-struct Answer {
-    calls: Vec<ToolCall>,
-    text: String,
+/// What a model did in one step: the tool calls it made and the text it wrote. The evaluation reads the
+/// calls and the text; the model checks (spec 113) also read the figures of the step.
+pub(crate) struct Answer {
+    pub(crate) calls: Vec<ToolCall>,
+    pub(crate) text: String,
+    /// Tokens generated and milliseconds the step took, as the stream's `Done` reports them.
+    pub(crate) completion_tokens: Option<usize>,
+    pub(crate) total_ms: u64,
 }
 
 /// Runs one step and returns what the model did.
-async fn ask(
+pub(crate) async fn ask(
     adapter: &dyn ProviderAdapter,
     req: ChatRequest,
     sentence: &str,
@@ -174,7 +178,26 @@ async fn ask(
             item = stream.next() => item,
         };
         match item {
-            None | Some(Ok(StreamChunk::Done { .. })) => return Ok(Answer { calls, text }),
+            None => {
+                return Ok(Answer {
+                    calls,
+                    text,
+                    completion_tokens: None,
+                    total_ms: 0,
+                })
+            }
+            Some(Ok(StreamChunk::Done {
+                completion_tokens,
+                total_ms,
+                ..
+            })) => {
+                return Ok(Answer {
+                    calls,
+                    text,
+                    completion_tokens,
+                    total_ms,
+                })
+            }
             Some(Ok(StreamChunk::ToolCalls(batch))) => calls.extend(batch),
             Some(Ok(StreamChunk::Delta { content, .. })) => text.push_str(&content),
             Some(Ok(_)) => {}
