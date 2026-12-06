@@ -762,7 +762,7 @@
         },
         "models": {
           "name": "Heruntergeladene Modelle",
-          "purpose": "Sprach- und Sprachmodelle, die auf dieses Gerät geladen oder importiert wurden, für alle Vaults gemeinsam.",
+          "purpose": "Sprachmodelle und Modelle zur Sprachverarbeitung, die auf dieses Gerät geladen oder importiert wurden, für alle Vaults gemeinsam.",
           "loss": "Heruntergeladene Modelle werden bei Bedarf neu geladen, importierte müssen neu importiert werden."
         },
         "cache": {

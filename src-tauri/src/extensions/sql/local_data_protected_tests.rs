@@ -8,7 +8,9 @@
 #![allow(clippy::disallowed_methods)]
 
 use serde_json::json;
+use std::sync::Arc;
 
+use crate::extensions::sql::exec::{prepare_unchecked, run, Limits};
 use crate::extensions::sql::test_support::setup;
 use crate::local_data::registry::{kind_def, TABLES};
 use crate::local_data::Class;
@@ -45,6 +47,20 @@ fn an_extension_cannot_read_write_or_change_a_table_of_a_protected_kind() {
                 error.code.as_u16(),
                 CORE_REFUSED,
                 "`{statement}` is refused as something else: {error:?}"
+            );
+
+            let checked = prepare_unchecked(&statement, Vec::new());
+            let error = run(
+                &s.vault,
+                Arc::clone(&s.policy),
+                &Limits::default(),
+                vec![checked],
+            )
+            .expect_err(&format!("authorizer must refuse `{statement}`"));
+            assert_eq!(
+                error.code.as_u16(),
+                CORE_REFUSED,
+                "authorizer refuses `{statement}` as something else: {error:?}"
             );
         }
     }
