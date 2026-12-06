@@ -355,6 +355,21 @@ jobs:
             libasound2-dev \
             libclang-dev
 
+      # The Linux image ships toolchains that this Rust job does not use. The full test binary
+      # links Wasmtime, llama.cpp and the app's native dependencies; rust-lld can SIGBUS when the
+      # runner filesystem fills while it maps link inputs. Keep room for Cargo's build artifacts.
+      - name: Free unused Linux runner tools
+        if: needs.changes.outputs.non_docs == 'true'
+        run: |
+          sudo rm -rf \
+            /usr/local/lib/android \
+            /usr/share/dotnet \
+            /usr/local/share/boost \
+            /opt/ghc \
+            /usr/local/.ghcup
+          sudo apt-get clean
+          df -h /
+
       - name: Set up Rust toolchain
         if: needs.changes.outputs.non_docs == 'true'
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
