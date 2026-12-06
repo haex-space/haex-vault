@@ -27,7 +27,9 @@ bundled; a file opened without a key is plain SQLite). The test seal and the in-
 (research R5).
 
 **Storage**: One SQLite file per device, `<AppLocalData>/agent-host/host.db`, WAL ([data-model.md](data-model.md)). Not the
-vault database, never synced.
+vault database, never synced. The `agent-host` directory is private: mode `0700` on Unix, and a protected owner-only
+Windows DACL. The database is mode `0600` on Unix and has an owner-only DACL on Windows; SQLite sidecars inherit the
+private directory permissions, and any pre-existing sidecars are tightened before the database opens.
 
 **Testing**: `cargo test --no-default-features --lib agent_host` (the module needs neither llama.cpp nor the voice stack; CI runs both feature sets); `*_tests.rs` next to their modules, included with `#[path]` as in
 `chat/peer/`; a shared harness in the test-only `testing/` directory; a seeded generator for the randomised runs; tokio paused
@@ -35,7 +37,8 @@ time for delays, a `ManualClock` for wall-clock expiry (research R2, R11). No e2
 interface to drive yet.
 
 **Target Platform**: Linux, macOS, Windows for the host; the controller side of the protocol is plain Rust and also builds
-for Android because it is the same crate. No platform-specific code in this spec.
+for Android because it is the same crate. The host uses platform-specific file permissions to keep its transcript store
+private.
 
 **Project Type**: A module of the Tauri app crate, kept free of Tauri and vault types so that step 6 can lift it into a crate
 (research R1).
