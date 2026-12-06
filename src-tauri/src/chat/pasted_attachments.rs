@@ -13,7 +13,7 @@ use crate::chat::attachments::MAX_ANY_BYTES;
 use crate::error::{HaexError, Result};
 
 /// Name of the folder inside the app's cache folder that holds the staged files.
-const STAGING_FOLDER: &str = "pasted-attachments";
+pub const STAGING_FOLDER: &str = "pasted-attachments";
 
 /// A staged file is only needed until the message is sent; a day is far longer than composing one.
 const STAGED_LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
