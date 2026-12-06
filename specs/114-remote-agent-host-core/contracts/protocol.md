@@ -38,7 +38,9 @@ supported command with an invalid body is refused as `malformed`.
 
 Duplicates of events are dropped by `(session, seq)`; duplicates of commands by `(sender, nonce)`. Two controllers on one
 session have two command streams, so their numbers cannot collide; every controller is sent the same events with the same
-numbers. Results use a host-to-controller control stream scoped to the recipient. A connected controller compares each session's last applied event sequence with the latest sequence in `list` on (re)connect, every 30 seconds while connected and after each detected gap, and requests `history` for any gap;
+numbers. Results use a host-to-controller control stream scoped to the recipient. A connected controller pages through all
+`list` results on (re)connect, every 30 seconds while connected and after each detected gap, comparing each eligible
+session's last applied event sequence with its latest sequence and requesting `history` for any gap;
 sequence-gap detection alone cannot discover a lost final event.
 
 Every result body is retained by recipient and sequence after its outbox row is accepted by the relay, for 30 days (the validity of a result); for `list`, `resultHistory`, `history` and `output` only the outcome and the cursor are retained. If a controller detects
@@ -70,7 +72,7 @@ store and cannot change during that store's lifetime, even after replay-protecti
 | Type            | Body                                                                    | Effect                                                                                                                                                           |
 | --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
-| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of session descriptions and last sequence numbers, with `nextCursor` or null                                                                    |
+| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                      |
 | `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                             |
 | `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                           |
 | `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                         |
@@ -97,7 +99,7 @@ never sends an uncommitted sequence number.
 
 ### Reasons
 
-`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `notOpen`, `alreadyAnswered`,
+`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
 `notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`.
 
 ## Events (host to controller, session stream)
@@ -114,7 +116,8 @@ The tables of [data-model.md](../data-model.md) ("Events of a session") are the 
 3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.
 4. A `start` whose own validity is longer than the start validity is `validityTooLong`.
 5. A command from a sender not on the host's list is `notAllowed` and is in the log.
-6. A `history` after N returns exactly the events above N, in order, however long the controller was away.
+6. A `history` after N returns exactly the events above N, in order, however long the controller was away; if N is greater
+   than the latest sequence, it is refused as `rangeBeyondLatest`.
 7. A step whose result is longer than the cap carries a shortened text with `truncated: true` and an `outputId`; `output`
    chunks reassemble to the stored bytes.
 8. No event or sealed message exceeds the limits of `protocol/limits.rs`.
