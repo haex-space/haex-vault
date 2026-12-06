@@ -198,18 +198,18 @@ impl Intake {
                 body["data"] = data;
             }
             let result_seq =
-                tx.append_result(&sender, kind.as_str(), &body, clock_now, &mut |seq| {
+                tx.append_result(&sender, kind.as_str(), &body, effective, &mut |seq| {
                     let result = Envelope::new(
                         None,
                         seq,
                         MessageType::Result,
-                        clock_now,
-                        clock_now.saturating_add(EVENT_VALIDITY_MS),
+                        effective,
+                        effective.saturating_add(EVENT_VALIDITY_MS),
                         body.clone(),
                     );
                     let bytes = result.to_bytes().map_err(|e| e.to_string())?;
                     self.seal
-                        .seal(&sender, &bytes, clock_now)
+                        .seal(&sender, &bytes, effective)
                         .map_err(|e| e.to_string())
                 })?;
             let logged = if outcome == Outcome::Accepted {
@@ -219,7 +219,7 @@ impl Intake {
             };
             log::record(
                 tx,
-                clock_now,
+                effective,
                 &sender,
                 session,
                 kind.as_str(),
