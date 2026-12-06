@@ -299,8 +299,9 @@ secret log (constitution I, research R12).
       transcript), SC-002 (a controller away during 10,000 events catches up, each event once), SC-005 (100 restarts at
       random points by closing and reopening the same database file: no sequence number reused, no event lost, no used
       `(sender, nonce)` accepted again).
-- [ ] T062 Run the whole suite once (`--no-default-features`, as in the quickstart) and note the time in the pull request: it MUST finish in under a minute with no network
-      and no waiting in real time (SC-007); if it does not, find the test that waits in real time and move it to the clock.
+- [ ] T062 Run the whole suite once (`--no-default-features`, as in the quickstart) with its file-backed SQLite test stores
+      and note the time in the pull request: it MUST finish in under a minute with no network and no waiting in real time
+      (SC-007); if it does not, remove real-time waits or optimize the tests without replacing the production store.
 - [ ] T063 Write the ADR `docs/adr/<next free number>-remote-agent-host.md` (0030 is taken by the WebAssembly extension backends; the next free one was 0031 at the time of writing) (status proposed; the format of ADR 0005): the transport is
       Nostr, the host holds its own key pair and only the vault's public key, who may command it is decided by the signed
       device list, a host is not a linked device, a start command is short-lived. Link the design document and this spec.
