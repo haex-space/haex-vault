@@ -180,7 +180,6 @@
       "src/stores/windowManager.ts": 509
     },
     "inline-tests": [
-      "scripts/check-android-versions.ts",
       "scripts/check-e2e-exclusions.ts",
       "scripts/check-fields.ts",
       "src-tauri/src/agent_browser/act_pointer.rs",
