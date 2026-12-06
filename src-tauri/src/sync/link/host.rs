@@ -211,8 +211,10 @@ where
             store_plan_done(host.replica, &prepared.link_id, progress.done);
             on_progress(link_id, progress);
         },
-        timings,
-        true,
+        SendSnapshotOptions {
+            timings,
+            first_exchange: true,
+        },
     )
     .await?;
     match reply {
@@ -237,8 +239,7 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     transfer: &LinkMessage,
     plan: LinkProgress,
     on_progress: &mut impl FnMut([u8; 32], LinkProgress),
-    timings: &mut LinkTimings,
-    first_exchange: bool,
+    options: SendSnapshotOptions<'_>,
 ) -> Result<LinkMessage, LinkError> {
     let link_id = match transfer {
         LinkMessage::Transfer { link_id, .. } => *link_id,
@@ -251,18 +252,20 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         let Some(page) = outbox.next_page() else {
             break;
         };
-        if first_exchange {
+        if options.first_exchange {
             page_delay::wait().await;
         }
         let size = page.size();
         write_value(send, &LinkMessage::Page(page), FRAME_LIMIT).await?;
         let written = Instant::now();
-        timings.first_page(written.duration_since(started));
+        options.timings.first_page(written.duration_since(started));
         let acknowledgement =
             applied::read_page(recv, send, plan, link_id, done, &mut *on_progress).await;
         // The main device's work on a page is building and writing it; the rest is waiting for the
         // new device to store it.
-        timings.page(size, written.elapsed(), written.duration_since(built));
+        options
+            .timings
+            .page(size, written.elapsed(), written.duration_since(built));
         done = acknowledgement?;
     }
     write_value(send, transfer, FRAME_LIMIT).await?;
@@ -276,6 +279,12 @@ pub(super) async fn send_snapshot<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         on_progress,
     )
     .await
+}
+
+/// Timing data and the test-only delay mode for one snapshot exchange.
+pub(super) struct SendSnapshotOptions<'a> {
+    pub timings: &'a mut LinkTimings,
+    pub first_exchange: bool,
 }
 
 /// The new device as it introduced itself.
