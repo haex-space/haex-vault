@@ -20,6 +20,17 @@ impl ChatFormat for QwenXml {
         "<tool_call>"
     }
 
+    fn leak_markers(&self) -> &'static [&'static str] {
+        // A call written without its `<tool_call>` wrapper, and the closing tags of one left behind.
+        &[
+            "<function=",
+            "<parameter=",
+            "</function>",
+            "</parameter>",
+            "</tool_call>",
+        ]
+    }
+
     fn parse_calls(&self, text: &str, tools: &[ToolSpec]) -> (String, Vec<ToolCall>) {
         scan_tool_calls(text, |inner| parse_xml_call(inner, tools))
     }

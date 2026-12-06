@@ -22,6 +22,11 @@ impl ChatFormat for Hermes {
         "<tool_call>"
     }
 
+    fn leak_markers(&self) -> &'static [&'static str] {
+        // A closing tag with no block in front of it.
+        &["</tool_call>"]
+    }
+
     fn parse_calls(&self, text: &str, _tools: &[ToolSpec]) -> (String, Vec<ToolCall>) {
         scan_tool_calls(text, parse_json_call)
     }
