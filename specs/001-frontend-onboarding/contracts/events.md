@@ -8,14 +8,14 @@ Backend emits events via `AppHandle::emit(topic, payload)`. Frontend subscribes 
 
 ### `instance-list-changed`
 
-Emitted whenever a backend command changes instance-list-relevant state under `<AppLocalData>/instances/`: create, open (last-access bump), close (active-state transition), import, or trash. Also emitted on startup after any orphan-cleanup pass.
+Emitted whenever a backend command changes instance-list-relevant state under `<AppLocalData>/instances/`: create, open (last-access bump), close (active-state transition), import, or delete (`delete_instance`, spec FR-023). Also emitted on startup after any orphan-cleanup pass.
 
 **Payload**:
 
 ```ts
 type InstanceListChanged = {
   reason:
-    'created' | 'opened' | 'closed' | 'imported' | 'trashed' | 'startup-cleanup'
+    'created' | 'opened' | 'closed' | 'imported' | 'deleted' | 'startup-cleanup'
   affectedName?: string // Present for single-instance mutations
 }
 ```
