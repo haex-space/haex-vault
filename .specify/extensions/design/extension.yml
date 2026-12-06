@@ -1,0 +1,27 @@
+schema_version: "1.0"
+
+extension:
+  id: design
+  name: "Project Design Document"
+  version: "0.1.0"
+  description: "Creates the project's DESIGN.md and makes every UI feature plan against it"
+  author: haexmas
+  repository: https://github.com/haexmas/atoms
+
+requires:
+  speckit_version: ">=1.0.0"
+
+provides:
+  commands:
+    - name: speckit.design.init
+      file: commands/speckit.design.init.md
+      description: "Create or amend DESIGN.md: colours, components and their behaviour, layouts, feedback"
+    - name: speckit.design.plan
+      file: commands/speckit.design.plan.md
+      description: "Name the existing UI building blocks a feature reuses, extends or adds, before planning"
+
+hooks:
+  before_plan:
+    command: speckit.design.plan
+    optional: false
+    description: "Check the feature's UI against DESIGN.md before planning"
