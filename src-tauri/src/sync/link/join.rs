@@ -82,6 +82,7 @@ pub async fn run<W, R>(
     remote_endpoint: [u8; 32],
     join: &Join<'_>,
     on_stage: impl Fn(Stage),
+    on_plan: impl FnOnce(i64) -> Result<(), LinkError>,
     timings: &mut LinkTimings,
 ) -> Result<Joined, LinkError>
 where
@@ -159,6 +160,7 @@ where
                 replica.db().write(|tx| resume_record::store(tx, &record))
             })
             .await??;
+            on_plan(started_at_ms)?;
             on_stage(Stage::Planned { started_at_ms });
             total
         }

@@ -520,15 +520,7 @@ async fn exchange(
             Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation {
                 remote_id: remote_id.clone(),
             },
-            Stage::Planned { started_at_ms } => {
-                // The link can be continued from here, so an app that is ended during the
-                // transfer (the system closes it, the user swipes it away) keeps the vault: the
-                // next start lists it as paused instead of taking it back.
-                if let Err(error) = vault.mark_paused(started_at_ms) {
-                    log::warn!("sync: the vault of a running link could not be marked: {error}");
-                }
-                return;
-            }
+            Stage::Planned { .. } => return,
             Stage::Transferring { progress } => LinkJoinState::Transferring {
                 progress,
                 remote_id: remote_id.clone(),
@@ -558,6 +550,12 @@ async fn exchange(
             remote,
             &joining,
             on_stage,
+            |started_at_ms| {
+                // Do not continue transferring unless the vault is durable across an app exit.
+                vault
+                    .mark_paused(started_at_ms)
+                    .map_err(LinkError::PauseMarker)
+            },
             &mut timings,
         )
         .await

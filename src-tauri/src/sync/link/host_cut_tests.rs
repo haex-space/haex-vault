@@ -325,6 +325,7 @@ async fn link_whose_done_is_lost(
                     }
                 }
             },
+            |_| Ok(()),
             &mut LinkTimings::default(),
         )
         .await
@@ -457,6 +458,7 @@ async fn the_join_reports_the_plan_after_it_stored_the_record_and_before_the_fir
                 }
                 seen.lock().expect("lock").push(stage);
             },
+            |_| Ok(()),
             &mut LinkTimings::default(),
         )
         .await

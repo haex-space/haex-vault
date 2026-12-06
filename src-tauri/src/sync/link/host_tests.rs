@@ -157,6 +157,7 @@ pub(super) async fn link(
                     timeline.lock().expect("lock").push((false, progress));
                 }
             },
+            |_| Ok(()),
             &mut join_timings,
         ),
     );
