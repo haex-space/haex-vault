@@ -53,6 +53,12 @@ pub struct Join<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     WaitingForConfirmation,
+    /// The host's plan is in and the record a break is continued from is stored (spec 106): from
+    /// here on the vault can be continued, so it must not be taken back at the next start.
+    /// `started_at_ms` is the start of the transfer.
+    Planned {
+        started_at_ms: i64,
+    },
     /// The snapshot arrives, `progress` of the way.
     Transferring {
         progress: LinkProgress,
@@ -76,6 +82,7 @@ pub async fn run<W, R>(
     remote_endpoint: [u8; 32],
     join: &Join<'_>,
     on_stage: impl Fn(Stage),
+    on_plan: impl FnOnce(i64) -> Result<(), LinkError>,
     timings: &mut LinkTimings,
 ) -> Result<Joined, LinkError>
 where
@@ -148,10 +155,13 @@ where
                     refusals: 0,
                 },
             );
+            let started_at_ms = record.started_at;
             tokio::task::spawn_blocking(move || {
                 replica.db().write(|tx| resume_record::store(tx, &record))
             })
             .await??;
+            on_plan(started_at_ms)?;
+            on_stage(Stage::Planned { started_at_ms });
             total
         }
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),

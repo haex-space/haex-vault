@@ -36,6 +36,9 @@ pub enum LinkError {
     /// proof did not check, or it is not willing now (spec 106 FR-013). One outcome for all.
     #[error("the main device did not accept the continuation")]
     Refused,
+    /// The new vault could not be marked as resumable before pages were transferred.
+    #[error("could not mark the new vault as paused: {0}")]
+    PauseMarker(String),
     #[error("the link ran out of time")]
     TimedOut,
 }

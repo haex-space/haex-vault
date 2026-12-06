@@ -121,6 +121,12 @@ impl LinkJoin {
         &self.connections
     }
 
+    /// Whether a join is running now (not finished, not failed). The vault of a running join
+    /// carries the paused marker as well, but it is not one to offer for continuing.
+    pub fn is_running(&self) -> bool {
+        self.slot().as_ref().is_some_and(|r| !is_over(&r.state))
+    }
+
     /// The state of the current or last join, `None` if there was none.
     pub fn status(&self) -> Option<LinkJoinState> {
         self.slot().as_ref().map(|r| r.state.clone())
@@ -514,6 +520,7 @@ async fn exchange(
             Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation {
                 remote_id: remote_id.clone(),
             },
+            Stage::Planned { .. } => return,
             Stage::Transferring { progress } => LinkJoinState::Transferring {
                 progress,
                 remote_id: remote_id.clone(),
@@ -543,6 +550,12 @@ async fn exchange(
             remote,
             &joining,
             on_stage,
+            |started_at_ms| {
+                // Do not continue transferring unless the vault is durable across an app exit.
+                vault
+                    .mark_paused(started_at_ms)
+                    .map_err(|error| LinkError::PauseMarker(error.to_string()))
+            },
             &mut timings,
         )
         .await

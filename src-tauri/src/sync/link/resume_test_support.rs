@@ -174,6 +174,7 @@ pub(in crate::sync::link) async fn break_link(
             main.keys.endpoint_id,
             &joining,
             |_| {},
+            |_| Ok(()),
             &mut LinkTimings::default(),
         )
         .await

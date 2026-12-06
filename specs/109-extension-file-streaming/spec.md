@@ -280,6 +280,9 @@ run supplies the comparable SC-002 measurement.
 
 Open: why the web view stalls for 9.5 s at the jump (host or web view).
 
+Until these two limits (SC-001 with parts of 8 MiB, SC-002 jump) are met, `extension-file-streams-measure` still measures them on
+every run and prints "NOT MET, reported only", but does not fail the run; the start time, checksums and read errors still do.
+
 ## Assumptions
 
 - **Scope of sources**: Local files at a path, and documents the person picked (spec 043). Encrypted folders (spec

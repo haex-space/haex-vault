@@ -38,7 +38,7 @@ pub trait Relay: Send + Sync {
 ```
 
 `publish` returning `Ok` means the relay took the message, not that the controller has it. Test: `testing::InMemoryRelay`,
-with `Faults { delay, drop_rate, duplicate_rate, reorder, offline_windows, retention }`, a seed, and no enforcement of expiry
+with `Faults { delay_ms, drop_per_mille, duplicate_per_mille, reorder_per_mille, retention_ms }`, `add_offline_window`, a seed, and no enforcement of expiry
 (FR-020). Production: an adapter over `nostr-sdk`, out of this spec.
 
 ## Agent
