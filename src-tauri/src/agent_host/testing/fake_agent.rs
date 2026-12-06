@@ -170,7 +170,10 @@ struct FakeControl {
 impl AgentControl for FakeControl {
     async fn answer(&self, request_id: &str, text: &str) -> Result<(), AgentError> {
         let mut state = self.inner.lock();
-        if !state.asked.contains(request_id) || state.answers.contains_key(request_id) {
+        if state.stopped
+            || !state.asked.contains(request_id)
+            || state.answers.contains_key(request_id)
+        {
             return Err(AgentError::Failed(format!("no open question {request_id}")));
         }
         state.calls.push(ControlCall::Answer {

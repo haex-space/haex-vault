@@ -5,6 +5,7 @@
 //!
 //! The store is synchronous. Callers on an async runtime run it on a blocking thread (T015).
 
+use std::fs::{self, OpenOptions};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -27,6 +28,190 @@ const READ_ONLY_COMMANDS: [&str; 4] = ["list", "resultHistory", "history", "outp
 const META_SCHEMA_VERSION: &str = "schema_version";
 const META_TIME_HIGH_WATER: &str = "time_high_water_ms";
 const META_SKEW_TOLERANCE: &str = "skew_tolerance_ms";
+
+fn prepare_private_store_path(path: &Path) -> Result<(), StoreError> {
+    if let Some(folder) = path.parent() {
+        set_private_directory(folder)?;
+    }
+    let file = private_store_file(path)?;
+    drop(file);
+    for suffix in ["-wal", "-shm"] {
+        let mut sidecar = path.as_os_str().to_os_string();
+        sidecar.push(suffix);
+        secure_existing_file(&Path::new(&sidecar))?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn set_private_directory(path: &Path) -> Result<(), StoreError> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    // Applying mode at creation avoids a window where newly created transcript directories are
+    // readable by other local users. Re-apply it to tighten an existing directory as well.
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn private_store_file(path: &Path) -> Result<std::fs::File, StoreError> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let mut options = OpenOptions::new();
+    options
+        .create(true)
+        .write(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW);
+    let file = options.open(path)?;
+    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    Ok(file)
+}
+
+#[cfg(unix)]
+fn secure_existing_file(path: &Path) -> Result<(), StoreError> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+        Ok(metadata) if !metadata.file_type().is_file() => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "SQLite sidecar is not a regular file",
+        )
+        .into()),
+        Ok(_) => {
+            let file = OpenOptions::new()
+                .write(true)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(path)?;
+            file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            Ok(())
+        }
+    }
+}
+
+#[cfg(windows)]
+fn set_private_directory(path: &Path) -> Result<(), StoreError> {
+    fs::create_dir_all(path)?;
+    set_owner_only_acl(path, "D:P(A;OICI;FA;;;OW)")
+}
+
+#[cfg(windows)]
+fn private_store_file(path: &Path) -> Result<std::fs::File, StoreError> {
+    let file = OpenOptions::new().create(true).write(true).open(path)?;
+    set_owner_only_acl(path, "D:P(A;;FA;;;OW)")?;
+    Ok(file)
+}
+
+#[cfg(windows)]
+fn secure_existing_file(path: &Path) -> Result<(), StoreError> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+        Ok(metadata) if !metadata.file_type().is_file() => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "SQLite sidecar is not a regular file",
+        )
+        .into()),
+        Ok(_) => set_owner_only_acl(path, "D:P(A;;FA;;;OW)"),
+    }
+}
+
+#[cfg(windows)]
+fn set_owner_only_acl(path: &Path, sddl: &str) -> Result<(), StoreError> {
+    use std::iter;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{LocalFree, ERROR_SUCCESS, HLOCAL};
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SetNamedSecurityInfoW,
+        SDDL_REVISION_1, SE_FILE_OBJECT,
+    };
+    use windows_sys::Win32::Security::{
+        GetSecurityDescriptorDacl, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
+        PSECURITY_DESCRIPTOR,
+    };
+
+    let sddl: Vec<u16> = std::ffi::OsStr::new(sddl)
+        .encode_wide()
+        .chain(iter::once(0))
+        .collect();
+    let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+    // SAFETY: the SDDL string is NUL terminated and descriptor is a valid out pointer.
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            std::ptr::null_mut(),
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error().into());
+    }
+
+    let mut dacl_present = 0;
+    let mut dacl = std::ptr::null_mut();
+    let mut dacl_defaulted = 0;
+    // SAFETY: descriptor was created above; output pointers remain valid for the call.
+    let got_dacl = unsafe {
+        GetSecurityDescriptorDacl(
+            descriptor,
+            &mut dacl_present,
+            &mut dacl,
+            &mut dacl_defaulted,
+        )
+    };
+    if got_dacl == 0 || dacl_present == 0 {
+        // SAFETY: LocalFree owns the descriptor returned by the conversion API.
+        unsafe { LocalFree(descriptor as HLOCAL) };
+        return Err(std::io::Error::last_os_error().into());
+    }
+
+    let path: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(iter::once(0))
+        .collect();
+    // SAFETY: path and descriptor-derived DACL are valid for this call.
+    let status = unsafe {
+        SetNamedSecurityInfoW(
+            path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            dacl,
+            std::ptr::null_mut(),
+        )
+    };
+    // SAFETY: LocalFree owns the descriptor returned by the conversion API.
+    unsafe { LocalFree(descriptor as HLOCAL) };
+    if status != ERROR_SUCCESS {
+        return Err(std::io::Error::from_raw_os_error(status as i32).into());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn set_private_directory(path: &Path) -> Result<(), StoreError> {
+    fs::create_dir_all(path)?;
+    Ok(())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn private_store_file(path: &Path) -> Result<std::fs::File, StoreError> {
+    Ok(OpenOptions::new().create(true).write(true).open(path)?)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn secure_existing_file(_path: &Path) -> Result<(), StoreError> {
+    Ok(())
+}
 
 /// Builds the sealed message of an event with the given number for one recipient; the text of the
 /// error is why it could not.
@@ -113,9 +298,7 @@ impl Store {
     /// existing store with another value is refused, because a larger tolerance after nonces were
     /// pruned would make an expired command current again.
     pub fn open(path: &Path, skew_tolerance_ms: i64) -> Result<Self, StoreError> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
+        prepare_private_store_path(path)?;
         let mut conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         // The mode is reported as a row; an in-memory database answers "memory", which is fine.
@@ -463,6 +646,33 @@ impl Tx<'_> {
             params![sender.0.as_slice(), nonce, expires_at],
         )?;
         Ok(inserted == 1)
+    }
+
+    pub fn contains_nonce(&self, sender: &PeerKey, nonce: &str) -> Result<bool, StoreError> {
+        self.tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM nonces WHERE sender = ?1 AND nonce = ?2)",
+                params![sender.0.as_slice(), nonce],
+                |row| row.get(0),
+            )
+            .map_err(StoreError::from)
+    }
+
+    /// Runs handler work in a savepoint, rolling back its writes when `keep` rejects the reply.
+    pub fn handler_savepoint<R>(
+        &self,
+        work: impl FnOnce() -> Result<R, StoreError>,
+        keep: impl FnOnce(&R) -> bool,
+    ) -> Result<R, StoreError> {
+        self.tx.execute_batch("SAVEPOINT agent_host_handler")?;
+        let value = work()?;
+        if !keep(&value) {
+            self.tx
+                .execute_batch("ROLLBACK TO agent_host_handler; RELEASE agent_host_handler")?;
+        } else {
+            self.tx.execute_batch("RELEASE agent_host_handler")?;
+        }
+        Ok(value)
     }
 
     pub fn log_command(

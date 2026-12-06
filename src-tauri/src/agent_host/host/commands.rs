@@ -47,8 +47,8 @@ pub enum Reply {
     Refused(Reason),
 }
 
-/// Runs one kind of command. It runs inside the transaction that also records the nonce, the
-/// result and the log row, so what it writes through `tx` stands or falls with them.
+/// Runs one kind of command. It runs inside a savepoint in the transaction that records the nonce,
+/// result and log row; writes made by a refused handler reply are rolled back.
 pub trait Handler: Send + Sync {
     fn handle(&self, tx: &Tx<'_>, call: &Call<'_>) -> Result<Reply, StoreError>;
 }
@@ -160,9 +160,13 @@ impl Intake {
         kind: MessageType,
     ) -> Result<Received, StoreError> {
         let clock_now = (self.clock)();
+        // Persist the observation separately: a later refusal or failure to seal its result must
+        // not roll back the host's monotonic clock.
+        let raised = self.store.raise_time(clock_now)?;
         self.store.transaction(|tx| {
-            // The mark follows every command, whoever sent it: it is the host's own clock.
-            let effective = tx.raise_time(clock_now)?;
+            // Another command may have raised the mark between the durable write above and this
+            // transaction acquiring the store lock.
+            let effective = tx.time_high_water_ms()?.max(raised);
             let session = envelope.session.as_deref();
             let reply = if !self.config.is_accepted(&sender) {
                 Reply::Refused(Reason::NotAllowed)
@@ -173,25 +177,39 @@ impl Intake {
                 &self.config.policy(self.skew_tolerance_ms),
             ) {
                 Reply::Refused(reason)
-            } else if !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)? {
+            } else if tx.contains_nonce(&sender, &envelope.nonce)? {
                 Reply::Refused(Reason::Replay)
             } else {
                 match Command::parse(kind, &envelope.body) {
                     Err(reason) => Reply::Refused(reason),
                     Ok(command) => match self.handlers.get(&kind) {
                         None => Reply::Refused(Reason::Malformed),
-                        Some(handler) => handler.handle(
-                            tx,
-                            &Call {
-                                sender,
-                                session,
-                                command: &command,
-                                now_ms: effective,
+                        Some(handler) => tx.handler_savepoint(
+                            || {
+                                handler.handle(
+                                    tx,
+                                    &Call {
+                                        sender,
+                                        session,
+                                        command: &command,
+                                        now_ms: effective,
+                                    },
+                                )
                             },
+                            |reply| matches!(reply, Reply::Accepted(_)),
                         )?,
                     },
                 }
             };
+            if matches!(&reply, Reply::Accepted(_))
+                && !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)?
+            {
+                // The transaction lock prevents another command from inserting this nonce after
+                // the check above. If that invariant is broken, abort so no handler effect commits.
+                return Err(StoreError::Corrupt(
+                    "nonce appeared during command transaction",
+                ));
+            }
             let (outcome, reason, data) = match reply {
                 Reply::Accepted(data) => (Outcome::Accepted, None, data),
                 Reply::Refused(reason) => (Outcome::Refused, Some(reason), None),
