@@ -121,7 +121,7 @@ def _js_tests(data: bytes) -> re.Match[bytes] | None:
     in_source = _JS_IN_SOURCE.search(code)
     if in_source:
         return in_source
-    definition = _JS_TEST_DEFINITION.search(data)
+    definition = _JS_TEST_DEFINITION.search(code)
     return definition if definition and _JS_EXPORT.search(code) else None
 
 
