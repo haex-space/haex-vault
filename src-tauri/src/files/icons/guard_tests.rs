@@ -5,8 +5,16 @@
 /// The bridge methods an extension frame can call, as the source of their allowlist names them.
 const ALLOWLIST: &str = include_str!("../../extensions/bridge/allowlist.rs");
 /// The lists of commands that cross into the extension host and the agent tools.
-const SOURCES: [(&str, &str); 3] = [
+const SOURCES: [(&str, &str); 5] = [
     ("bridge allowlist", ALLOWLIST),
+    (
+        "bridge allowlist of mail",
+        include_str!("../../extensions/bridge/allowlist/mail.rs"),
+    ),
+    (
+        "bridge allowlist of storage",
+        include_str!("../../extensions/bridge/allowlist/storage.rs"),
+    ),
     (
         "bridge methods",
         include_str!("../../extensions/bridge/methods.rs"),

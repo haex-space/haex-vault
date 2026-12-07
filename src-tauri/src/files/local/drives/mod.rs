@@ -6,6 +6,8 @@
 use std::path::Path;
 
 use serde::Serialize;
+#[cfg(test)]
+pub(crate) use test_support::invariants_hold;
 use ts_rs::TS;
 
 pub mod android;
@@ -198,18 +200,8 @@ pub fn space(path: &Path) -> Option<(u64, u64)> {
     }
 }
 
-/// The rules every drive keeps (data-model.md "Invarianten"); for the tests of each backend.
 #[cfg(test)]
-pub(crate) fn invariants_hold(drive: &Drive) -> bool {
-    let mounted = drive.state == DriveState::Mounted;
-    mounted == drive.path.is_some()
-        && (drive.kind != DriveKind::System || drive.release == DriveRelease::None)
-        && (mounted
-            || (drive.release == DriveRelease::None
-                && drive.total.is_none()
-                && drive.free.is_none()))
-        && (drive.state != DriveState::Locked || drive.encrypted)
-}
+mod test_support;
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]

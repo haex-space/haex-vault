@@ -102,31 +102,8 @@ impl ContactsService {
 }
 
 #[cfg(test)]
-impl ContactsService {
-    /// Reads a text in with every default choice, as a new contact or into `contact`: what one
-    /// click on "Übernehmen" does.
-    pub(crate) async fn accept_defaults(
-        &self,
-        text: String,
-        contact: Option<String>,
-    ) -> Result<Contact> {
-        let target = match contact {
-            Some(id) => ContactShareTarget::Contact { id },
-            None => ContactShareTarget::New,
-        };
-        let seen = self
-            .share_preview(&Caller::User, text.clone(), Some(target.clone()))
-            .await?;
-        self.share_accept(
-            &Caller::User,
-            text,
-            target,
-            Vec::new(),
-            seen.target_revision,
-        )
-        .await
-    }
-}
+#[path = "share_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "share_tests.rs"]
