@@ -5,40 +5,30 @@
 //! Split out of `chat/commands.rs` (2026-09-15 review) — second of five
 //! steps. See `chat/commands.rs`'s own history for the rest of the split
 //! plan.
-//!
-//! Maintainability exception (spaex 500-LoC rule): at ~790 lines it
-//! remains above the limit. Local file resolution and integrity checks
-//! now live in `model_integrity.rs`, isolated from the session and UI
-//! state coordinated by this module's load lifecycle.
-//!
-//! Concrete next split: move the provider-name and display-name
-//! resolution helpers to a loader-focused module when they can move
-//! without coupling engine session lifetimes to command orchestration.
-
-use std::sync::Arc;
 
 use serde::Serialize;
-#[cfg(feature = "llm-llamacpp")]
-use tauri::Manager;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
-use crate::providers::build_adapter;
 use crate::state::AppState;
 use crate::state_utils::active_database;
+use crate::storage::models as models_store;
 use crate::storage::preferences::{self, PrefScope};
-use crate::storage::{models as models_store, providers as providers_store};
 
 use super::commands::PREF_LAST_ACTIVE_MODEL;
 use super::events::{emit_load_error, emit_load_progress};
-#[cfg(feature = "llm-llamacpp")]
-use super::model_checks;
-#[cfg(feature = "llm-llamacpp")]
-use super::model_integrity::{resolve_local_model_metadata, LocalModelMetadata};
 use super::session::{ActiveSession, ChatState};
-use super::tools::selftest::spawn_tool_use_check;
+
+mod loader;
+mod model_sources;
+
+pub(crate) use loader::load_model_inner;
+pub(crate) use model_sources::load_api_key_model;
+#[cfg(feature = "llm-llamacpp")]
+pub(crate) use model_sources::load_local_session;
+use model_sources::resolve_provider_name;
 
 /// Semantic phase of a model-load. See spec 002 §FR-015b + contracts.
 /// Backend never emits localised strings; frontend translates via
@@ -173,217 +163,6 @@ fn publish_load_phase(
         provider_name,
     );
     true
-}
-
-/// Shared implementation for the chat's model selection and the activation of a local model.
-/// The operation mutex is deliberately owned by the caller.
-pub(crate) async fn load_model_inner(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    chat: &ChatState,
-    model_id: &str,
-    identity: LoadIdentity,
-    cancel: Option<&CancellationToken>,
-    options: LoadOptions,
-) -> Result<LoadOutcome> {
-    let LoadOptions {
-        mode,
-        integrity_override,
-    } = options;
-    #[cfg(not(feature = "llm-llamacpp"))]
-    let _ = integrity_override;
-
-    if mode == LoadMode::Activate && model_id.contains(':') {
-        return Err(HaexError::InvalidInput {
-            reason: "only a local model can be activated".into(),
-        });
-    }
-    if cancelled(cancel) || superseded(chat, identity, mode) {
-        return Ok(LoadOutcome::Cancelled);
-    }
-    let name = resolve_display_name(state, model_id)
-        .await
-        .unwrap_or_else(|| model_id.to_string());
-
-    // The chat takes the engine of the active local model when it is in memory; when it is not,
-    // the chat's own load puts it there (and keeps it there, like an activation does).
-    let held = if mode == LoadMode::Chat && !model_id.contains(':') {
-        chat.session_for_local_model(model_id)
-    } else {
-        None
-    };
-    let loads_local = !model_id.contains(':') && held.is_none();
-    // The file the engine loads, for the checks of a new or changed model (spec 113).
-    #[cfg(feature = "llm-llamacpp")]
-    let mut loaded_path: Option<std::path::PathBuf> = None;
-    #[cfg(feature = "llm-llamacpp")]
-    let mut loaded_file_sha256: Option<String> = None;
-
-    let session = if let Some((provider_id_str, _remote_id)) = model_id.split_once(':') {
-        let provider_name = resolve_provider_name(state, provider_id_str).await;
-        if !publish_load_phase(
-            app,
-            chat,
-            LoadIdentity { ..identity },
-            model_id,
-            &name,
-            LoadPhase::Connecting,
-            provider_name,
-        ) || cancelled(cancel)
-        {
-            return Ok(LoadOutcome::Cancelled);
-        }
-        // This path only performs bounded database/adapter setup. Await it
-        // to completion so cancellation cannot drop a spawn_blocking DB read
-        // while a Vault close is waiting to release its Arc.
-        let delegate_chat_ctx = Some(super::delegate_context::delegate_chat_context(
-            app, state, chat,
-        )?);
-        load_api_key_model(state, model_id, provider_id_str, delegate_chat_ctx).await?
-    } else if let Some(held) = held {
-        held
-    } else {
-        if mode == LoadMode::Chat
-            && crate::chat::local_model::chosen_local_model(state)
-                .await?
-                .as_deref()
-                != Some(model_id)
-        {
-            return Err(HaexError::InvalidInput {
-                reason: "the local model is not active".into(),
-            });
-        }
-        #[cfg(feature = "llm-llamacpp")]
-        {
-            let phase = local_load_phase();
-            // A chat load that took over the status meanwhile is no reason to stop the activation.
-            publish_load_phase(
-                app,
-                chat,
-                LoadIdentity { ..identity },
-                model_id,
-                &name,
-                phase,
-                None,
-            );
-            if cancelled(cancel) {
-                return Ok(LoadOutcome::Cancelled);
-            }
-            // Resolve all database metadata before entering the cancellable
-            // model load. This guarantees that close never returns while a
-            // detached spawn_blocking task still retains the database Arc.
-            let metadata =
-                resolve_local_model_metadata(app, state, model_id, integrity_override).await?;
-            loaded_path = Some(metadata.0.clone());
-            loaded_file_sha256 = metadata.1.clone();
-            let future = load_local_model_from_metadata(model_id, metadata);
-            match cancel {
-                Some(cancel) => tokio::select! {
-                    _ = cancel.cancelled() => return Ok(LoadOutcome::Cancelled),
-                    result = future => result?,
-                },
-                None => future.await?,
-            }
-        }
-        #[cfg(not(feature = "llm-llamacpp"))]
-        {
-            return Err(HaexError::InvalidInput {
-                reason: "local inference is not enabled in this build".into(),
-            });
-        }
-    };
-
-    // A local model that is new or changed is checked before the chat is told it is ready (spec 113):
-    // the load waits here, the status line says so, and "Skip" ends the wait.
-    #[cfg(feature = "llm-llamacpp")]
-    if loads_local {
-        let path = loaded_path.as_deref();
-        if let Some(pending) = model_checks::gate::pending(
-            app,
-            model_id,
-            path,
-            integrity_override,
-            loaded_file_sha256.as_deref(),
-        )
-        .await
-        {
-            let skip = app
-                .try_state::<model_checks::ModelCheckState>()
-                .map(|state| state.begin())
-                .unwrap_or_default();
-            publish_load_phase(
-                app,
-                chat,
-                identity,
-                model_id,
-                &name,
-                LoadPhase::Checking,
-                None,
-            );
-            model_checks::gate::run(app, model_id, pending, Arc::clone(&session.adapter), skip)
-                .await;
-        }
-    }
-
-    if cancelled(cancel) || superseded(chat, identity, mode) {
-        return Ok(LoadOutcome::Cancelled);
-    }
-
-    // A local model nobody knows anything about is checked in the background (spec 032 FR-018b),
-    // once, when it is loaded.
-    let local_adapter = loads_local.then(|| Arc::clone(&session.adapter));
-
-    let info = LoadedModelInfo {
-        model_id: session.model_id.clone(),
-        name,
-        tokenizer_repo: session.tokenizer_repo.clone(),
-        context_window: session.context_window,
-        engine: session.engine,
-        placement: session.adapter.placement_info(),
-        injectable: session.adapter.injectable(),
-    };
-    match mode {
-        LoadMode::Chat => {
-            if loads_local {
-                // The model is in memory now: the active local model is this one, as after an
-                // activation. Before the chat's session is set, so the session survives it.
-                chat.cancel_tool_check();
-                chat.replace_local_model(Some(session.clone()));
-            }
-            *chat.session.lock().map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.session mutex poisoned: {e}"),
-            })? = Some(session);
-        }
-        LoadMode::Activate => {
-            // Another local model becomes the active one: the check of the last one is moot. Only
-            // now, so a failed load leaves the check of the retained model running.
-            chat.cancel_tool_check();
-            chat.replace_local_model(Some(session));
-        }
-    }
-    // An activation goes on when a chat load takes over the status meanwhile (`superseded`); its
-    // `Ready` would then report the chat load as done while that one still runs.
-    if chat.set_model_ready(
-        identity.vault_generation,
-        identity.load_id,
-        info.model_id.clone(),
-        info.name.clone(),
-    ) {
-        emit_load_progress(
-            app,
-            identity.vault_generation,
-            identity.load_id,
-            model_id,
-            &info.name,
-            LoadPhase::Ready,
-            None,
-        );
-    }
-    if let Some(adapter) = local_adapter {
-        let token = chat.begin_tool_check();
-        spawn_tool_use_check(app, info.model_id.clone(), adapter, token);
-    }
-    Ok(LoadOutcome::Loaded(info))
 }
 
 /// Loads the model of the chat session: a provider's model (`<provider_id>:<remote_id>`), or the
@@ -542,166 +321,6 @@ pub(super) async fn load_model_command(
             Err(error)
         }
     }
-}
-
-/// Returns the provider's display name for a `<provider_uuid>:...`
-/// composite id. Best-effort — `None` when the row is missing.
-async fn resolve_provider_name(
-    state: &State<'_, AppState>,
-    provider_id_str: &str,
-) -> Option<String> {
-    let provider_id = Uuid::parse_str(provider_id_str).ok()?;
-    let db = active_database(state).ok()?;
-    db.read(move |r| Ok(providers_store::get_provider(r, provider_id)?.map(|p| p.name)))
-        .await
-        .ok()?
-}
-
-/// Picks the load-phase for a local model.
-///
-/// Heuristic: on a CUDA build without an existing NV compute cache we
-/// emit `cuda-jit-warmup` (the ~30 s kernel-JIT window per Etappe-0
-/// finding #4). On CPU/Metal builds we always emit `loading` — no
-/// comparable warmup exists there (spec 002 §FR-015c).
-#[cfg(feature = "llm-llamacpp")]
-fn local_load_phase() -> LoadPhase {
-    #[cfg(feature = "llm-llamacpp-cuda")]
-    {
-        if let Some(home) = std::env::var_os("HOME") {
-            let cache = std::path::PathBuf::from(home).join(".nv/ComputeCache");
-            let has_cache = std::fs::read_dir(&cache)
-                .map(|mut it| it.next().is_some())
-                .unwrap_or(false);
-            if !has_cache {
-                return LoadPhase::CudaJitWarmup;
-            }
-        } else {
-            // No HOME → we cannot tell. Prefer the warmup label so the
-            // user is not surprised by a long first-load without an
-            // explanation.
-            return LoadPhase::CudaJitWarmup;
-        }
-    }
-    LoadPhase::Loading
-}
-
-/// Resolves a provider-qualified model id and builds its remote adapter session.
-///
-/// `delegate_chat_ctx` is only actually needed for a `cli_delegate`
-/// provider — it becomes that adapter's live approval-bridge handles
-/// (spec 007-cli-delegate data-model.md "Signatur-Änderung"); an
-/// `api_key` provider's `build_adapter` branch ignores it. Pass `None`
-/// from a call site that only checks whether a model *would* load
-/// (`default_model.rs`'s loadability scan never calls `stream_chat`).
-pub(crate) async fn load_api_key_model(
-    state: &State<'_, AppState>,
-    composite_id: &str,
-    provider_id_str: &str,
-    delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
-) -> Result<ActiveSession> {
-    let provider_id = Uuid::parse_str(provider_id_str).map_err(|_| HaexError::InvalidInput {
-        reason: format!("bad composite model id: {composite_id}"),
-    })?;
-    let db = active_database(state)?;
-    let id_owned = composite_id.to_string();
-    let (provider, row) = db
-        .read(move |r| {
-            let provider = providers_store::get_provider(r, provider_id)?.ok_or_else(|| {
-                haex_crdt::Error::from(haex_crdt::rusqlite::Error::QueryReturnedNoRows)
-            })?;
-            let row = models_store::get_model(r, &id_owned)?;
-            Ok((provider, row))
-        })
-        .await
-        .map_err(|_| HaexError::ModelNotFound {
-            id: composite_id.to_string(),
-        })?;
-    let legacy_codex_id = format!(
-        "{provider_id}:{}",
-        crate::adapters::cli_delegate::LEGACY_MODEL_ID
-    );
-    let is_legacy_codex = row.is_none()
-        && composite_id == legacy_codex_id
-        && provider.kind == crate::storage::providers::ProviderKind::CliDelegate
-        && provider.adapter.as_deref() == Some("codex");
-    if row.is_none() && !is_legacy_codex {
-        return Err(HaexError::ModelNotFound {
-            id: composite_id.to_string(),
-        });
-    }
-
-    let provider = crate::providers::repair_legacy_adapter(&db, &provider).await?;
-    let provider_kind = provider.kind;
-    let adapter = build_adapter(&provider, delegate_chat_ctx)?;
-    Ok(ActiveSession {
-        model_id: composite_id.to_string(),
-        provider_id: Some(provider_id),
-        provider_kind,
-        adapter: Arc::from(adapter),
-        tokenizer_repo: String::new(),
-        context_window: row.and_then(|row| row.context_window),
-        engine: None,
-    })
-}
-
-/// Loads an installed local model and wraps it in an adapter-backed session.
-///
-/// Resolves the on-disk file via [`paths::canonical_model_file`] rather
-/// than a persisted `relative_path` — the filesystem is authoritative
-/// for what is installed (spec 002 §"Installed model"). Metadata
-/// (`context_window`, `tokenizer_repo`) still comes from the
-/// synchronised `models` catalog row.
-///
-/// `integrity_override` is `true` only for the explicit
-/// `activate_local_model_with_integrity_override` path (contracts/tauri-commands.md
-/// §"load_model und lokale Integritätsprüfung"): it skips the blocking
-/// hash comparison and marks the row `untrusted` instead of `verified`,
-/// but never skips the file-existence check and never rewrites
-/// `file_sha256` — only a successful download/update/import may do that
-/// (research.md Entscheidung 6).
-#[cfg(feature = "llm-llamacpp")]
-async fn load_local_model_from_metadata(
-    model_id: &str,
-    (path, _verified_sha256, context_window, tokenizer_repo, drafter, setting): LocalModelMetadata,
-) -> Result<ActiveSession> {
-    // The engine follows from the file's own architecture (spec 070); a model no compiled engine
-    // loads fails here with a message, not inside the engine.
-    let (adapter, engine) = crate::llm::engine::load_local(
-        &path,
-        crate::llm::engine::LoadRequest {
-            context_window: context_window.and_then(|n| u32::try_from(n).ok()),
-            drafter: drafter.as_deref(),
-            choice: setting.choice(),
-            cache: setting.cache,
-        },
-    )
-    .await
-    .map_err(|e| HaexError::ModelDownload {
-        reason: format!("local model load: {e}"),
-    })?;
-
-    Ok(ActiveSession {
-        model_id: model_id.to_string(),
-        provider_id: None,
-        provider_kind: crate::storage::providers::ProviderKind::Local,
-        adapter,
-        tokenizer_repo,
-        context_window,
-        engine: Some(engine.name()),
-    })
-}
-
-/// Loads an installed local model into a session of its own, apart from the chat's: the model of a
-/// job that does not take the chat's place (spec 055 FR-033). Runs the same integrity check as a
-/// load in the chat.
-#[cfg(feature = "llm-llamacpp")]
-pub(crate) async fn load_local_session(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    model_id: &str,
-) -> Result<ActiveSession> {
-    let metadata = resolve_local_model_metadata(app, state, model_id, false).await?;
-    load_local_model_from_metadata(model_id, metadata).await
 }
 
 /// Returns the cached display name for a model when its row can be read.

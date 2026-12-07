@@ -131,15 +131,6 @@ impl ModelReplacements {
         }
     }
 
-    /// Lets a test end an unanswered question soon.
-    #[cfg(test)]
-    pub(crate) fn set_timeout(&self, timeout: Duration) {
-        let ms = u64::try_from(timeout.as_millis())
-            .unwrap_or(u64::MAX)
-            .max(1);
-        self.timeout_ms.store(ms, Ordering::Relaxed);
-    }
-
     fn pending(&self) -> MutexGuard<'_, Pending> {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -419,6 +410,10 @@ pub fn model_replacement_answer(
 ) {
     state.extensions().replacements.answer(&request_id, answer);
 }
+
+#[cfg(test)]
+#[path = "replacement_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "replacement_tests.rs"]

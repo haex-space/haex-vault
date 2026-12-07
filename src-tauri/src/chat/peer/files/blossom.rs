@@ -13,23 +13,23 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use base64::Engine;
 use futures::stream::{Stream, StreamExt};
-use nostr::event::{EventBuilder, FinalizeEvent, Kind, Tag};
 use nostr::key::Keys;
-use nostr::types::Timestamp;
 use reqwest::{Method, StatusCode, Url};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use tokio::time::Instant;
 
 use crate::remote_storage::address::{self, Resolver};
-use crate::remote_storage::http::pinned_client;
 use crate::remote_storage::EndpointScope;
-use crate::sync::keys::hex;
 
 use super::crypto::{ciphertext_len, MAX_PLAINTEXT};
+
+mod download;
+mod transport;
+
+use download::{checked_client, names_blob};
+pub use download::{download, Download};
+use transport::{answer, authorization, read, refused, send, standing_still_fails};
 
 /// The kind of Blossom's authorization events.
 pub const AUTH_KIND: u16 = 24242;
@@ -176,13 +176,6 @@ impl Server {
             scope,
             patience: Patience::default(),
         })
-    }
-
-    /// The same server with another patience, for the tests.
-    #[cfg(test)]
-    pub fn with_patience(mut self, patience: Patience) -> Self {
-        self.patience = patience;
-        self
     }
 
     /// The address as checked, ending with `/`.
@@ -338,204 +331,6 @@ fn check_upload_size(size: u64) -> Result<()> {
     Ok(())
 }
 
-/// A blob on its way down, checked as it comes: [`Self::chunk`] answers its bytes one piece at a
-/// time and, once the last one is in, whether they hashed to the name the message gave. The caller
-/// must treat what it wrote as unconfirmed until `chunk` has answered `None`.
-pub struct Download {
-    response: reqwest::Response,
-    hasher: Sha256,
-    expected: String,
-    max: u64,
-    received: u64,
-    patience: Patience,
-    until: Instant,
-}
-
-impl Download {
-    /// The bytes received so far.
-    pub fn received(&self) -> u64 {
-        self.received
-    }
-
-    /// The same download with another patience, for the tests.
-    #[cfg(test)]
-    pub fn with_patience(mut self, patience: Patience) -> Self {
-        self.patience = patience;
-        self
-    }
-
-    /// The next piece, or `None` when the blob is complete and is the one with the hash that was
-    /// named. Fails after [`Patience::stall`] without a byte, past the total allowance, above the
-    /// size the caller allows and when the hash is another.
-    pub async fn chunk(&mut self) -> Result<Option<Vec<u8>>> {
-        if Instant::now() >= self.until {
-            return Err(BlossomError::TimedOut);
-        }
-        let limit = (Instant::now() + self.patience.stall).min(self.until);
-        let piece = tokio::time::timeout_at(limit, self.response.chunk())
-            .await
-            .map_err(|_| BlossomError::TimedOut)?
-            .map_err(|_| BlossomError::Network)?;
-        let Some(piece) = piece else {
-            return if hex(&self.hasher.clone().finalize()).eq_ignore_ascii_case(&self.expected) {
-                Ok(None)
-            } else {
-                Err(BlossomError::Mismatch)
-            };
-        };
-        self.received += piece.len() as u64;
-        if self.received > self.max {
-            return Err(BlossomError::TooLarge);
-        }
-        self.hasher.update(&piece);
-        Ok(Some(piece.to_vec()))
-    }
-}
-
-/// Starts the download of the blob at `url` (from a message) with hash `sha256`, at most `max`
-/// bytes. `own` is the user's own server: only there may a local address be reached.
-pub async fn download(
-    url: &str,
-    sha256: &str,
-    max: u64,
-    own: Option<&Server>,
-    resolver: &dyn Resolver,
-) -> Result<Download> {
-    let url = Url::parse(url).map_err(|_| BlossomError::NotAllowed)?;
-    if !allowed_scheme(&url) || !names_blob(&url, sha256) {
-        return Err(BlossomError::NotAllowed);
-    }
-    let scope = match own.filter(|server| server.same_origin(&url)) {
-        Some(server) => server.scope,
-        None => EndpointScope::Public,
-    };
-    let patience = own.map_or_else(Patience::default, |server| server.patience);
-    let client = checked_client(&url, scope, resolver).await?;
-    // `send()` also configures reqwest's whole-request timeout, which would cap a progressing
-    // response body. Here only waiting for the headers gets the answer deadline; `Download::chunk`
-    // applies the stall and size-based deadlines to the body.
-    let response = match tokio::time::timeout(patience.answer, client.get(url).send()).await {
-        Err(_) => return Err(BlossomError::TimedOut),
-        Ok(result) => answer(result)?,
-    };
-    if response.status() == StatusCode::NOT_FOUND {
-        return Err(BlossomError::Gone);
-    }
-    if let Some(refusal) = refused(&response) {
-        return Err(refusal);
-    }
-    if response.content_length().is_some_and(|length| length > max) {
-        return Err(BlossomError::TooLarge);
-    }
-    Ok(Download {
-        response,
-        hasher: Sha256::new(),
-        expected: sha256.to_owned(),
-        max,
-        received: 0,
-        patience,
-        until: Instant::now() + total_limit(max),
-    })
-}
-
-/// Resolves and pins an endpoint within the same 30-second connection allowance as the request.
-async fn checked_client(
-    url: &Url,
-    scope: EndpointScope,
-    resolver: &dyn Resolver,
-) -> Result<reqwest::Client> {
-    tokio::time::timeout(SHORT, pinned_client(url, scope, resolver))
-        .await
-        .map_err(|_| BlossomError::TimedOut)?
-        .map_err(|_| BlossomError::NotAllowed)
-}
-
-/// The last path segment of a blob address is its hash, with or without an extension (BUD-01).
-fn names_blob(url: &Url, sha256: &str) -> bool {
-    url.path_segments()
-        .and_then(|mut segments| segments.next_back())
-        .map(|last| last.split('.').next().unwrap_or_default())
-        .is_some_and(|name| name.eq_ignore_ascii_case(sha256))
-}
-
-/// BUD-11 requires base64url without padding. The two public servers we tested only accept standard
-/// base64, so keep that compatibility exception scoped to those hosts.
-fn authorization(
-    server: &Url,
-    signer: &Keys,
-    action: &str,
-    sha256: &str,
-    content: &str,
-) -> Result<String> {
-    let expiration = Timestamp::from_secs(Timestamp::now().as_secs() + AUTH_VALID.as_secs());
-    let event = EventBuilder::new(Kind::Custom(AUTH_KIND), content)
-        .tag(Tag::custom("t", [action]))
-        .tag(Tag::custom("x", [sha256]))
-        .tag(Tag::expiration(expiration))
-        .finalize(signer)
-        .map_err(|_| BlossomError::Network)?;
-    let json = serde_json::to_vec(&event).map_err(|_| BlossomError::Network)?;
-    let encoded = match server.host_str() {
-        Some("nostr.download" | "files.sovbit.host") => STANDARD.encode(json),
-        _ => URL_SAFE_NO_PAD.encode(json),
-    };
-    Ok(format!("Nostr {encoded}"))
-}
-
-async fn send(request: reqwest::RequestBuilder, limit: Duration) -> Result<reqwest::Response> {
-    match tokio::time::timeout(limit, request.timeout(limit).send()).await {
-        Err(_) => Err(BlossomError::TimedOut),
-        Ok(result) => answer(result),
-    }
-}
-
-/// A transport answer as this client's result: a timeout, a failure, a redirect (never followed).
-fn answer(
-    result: std::result::Result<reqwest::Response, reqwest::Error>,
-) -> Result<reqwest::Response> {
-    match result {
-        Err(error) if error.is_timeout() => Err(BlossomError::TimedOut),
-        Err(_) => Err(BlossomError::Network),
-        Ok(response) if response.status().is_redirection() => Err(BlossomError::Network),
-        Ok(response) => Ok(response),
-    }
-}
-
-/// Runs `operation` (an upload whose body is read by the connection, counted in `moved`) and gives
-/// up when `moved` stands still for the stall time, when the answer to a finished body takes
-/// longer than the answer time, or after the total allowance of `size` bytes. `progress` hears
-/// `moved` as it grows.
-async fn standing_still_fails<T>(
-    operation: impl std::future::Future<Output = T>,
-    moved: &AtomicU64,
-    size: u64,
-    patience: Patience,
-    progress: &mut (dyn FnMut(u64) + Send),
-) -> Result<(T, Instant)> {
-    tokio::pin!(operation);
-    let until = Instant::now() + total_limit(size);
-    let (mut last, mut since) = (0, Instant::now());
-    let mut tick = tokio::time::interval(
-        (patience.stall / 4).clamp(Duration::from_millis(20), Duration::from_millis(500)),
-    );
-    loop {
-        tokio::select! {
-            output = &mut operation => return Ok((output, until)),
-            _ = tick.tick() => {
-                let now = moved.load(Ordering::Relaxed);
-                if now != last {
-                    (last, since) = (now, Instant::now());
-                    progress(now);
-                }
-                let waiting_for = patience.stall.min(patience.answer);
-                if since.elapsed() >= waiting_for || Instant::now() >= until {
-                    return Err(BlossomError::TimedOut);
-                }
-            }
-        }
-    }
-}
-
 /// What an upload sends: the blob as a stream of pieces, with the hash and length of all of it
 /// (the server is asked and the upload is signed before the first byte).
 pub struct UploadBody {
@@ -544,55 +339,11 @@ pub struct UploadBody {
     pub chunks: Pin<Box<dyn Stream<Item = std::io::Result<Vec<u8>>> + Send + Sync>>,
 }
 
-impl UploadBody {
-    /// A blob that is in memory.
-    #[cfg(test)]
-    pub fn whole(blob: Vec<u8>) -> Self {
-        Self {
-            sha256: hex(&Sha256::digest(&blob)),
-            size: blob.len() as u64,
-            chunks: Box::pin(futures::stream::once(async move { Ok(blob) })),
-        }
-    }
-}
+impl UploadBody {}
 
-/// A `4xx`/`5xx` answer as a refusal with the server's `X-Reason`.
-fn refused(response: &reqwest::Response) -> Option<BlossomError> {
-    let status = response.status();
-    if status.is_success() {
-        return None;
-    }
-    let reason = response
-        .headers()
-        .get("X-Reason")
-        .and_then(|value| value.to_str().ok())
-        .map(|reason| reason.chars().take(200).collect());
-    Some(BlossomError::Refused {
-        status: status.as_u16(),
-        reason,
-    })
-}
-
-async fn read(
-    mut response: reqwest::Response,
-    max: usize,
-    deadline: Instant,
-    progress: &mut (dyn FnMut(u64) + Send),
-) -> Result<Vec<u8>> {
-    let mut body = Vec::new();
-    while let Some(chunk) = tokio::time::timeout_at(deadline, response.chunk())
-        .await
-        .map_err(|_| BlossomError::TimedOut)?
-        .map_err(|_| BlossomError::Network)?
-    {
-        if body.len() + chunk.len() > max {
-            return Err(BlossomError::TooLarge);
-        }
-        body.extend_from_slice(&chunk);
-        progress(body.len() as u64);
-    }
-    Ok(body)
-}
+#[cfg(test)]
+#[path = "blossom_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "blossom_tests.rs"]
