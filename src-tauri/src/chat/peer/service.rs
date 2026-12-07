@@ -10,7 +10,8 @@ use super::files::store::{self, ChatFileStore};
 use super::files::transfers::{ChatFiles, TRANSFER_EVENT};
 use super::session::{Me, PeerRegistry, Session};
 use super::targets;
-use crate::identity::{installation_id_path, read_or_mint_installation_uuid};
+use crate::identity::read_or_mint_installation_uuid;
+use crate::local_data::folders::installation_id_file;
 use crate::remote_storage::address::SystemResolver;
 use crate::state::AppState;
 use crate::storage::known_devices;
@@ -31,13 +32,9 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
             return;
         }
     };
-    let installation = app
-        .path()
-        .app_local_data_dir()
+    let installation = installation_id_file(&app)
         .map_err(|e| e.to_string())
-        .and_then(|dir| {
-            read_or_mint_installation_uuid(&installation_id_path(&dir)).map_err(|e| e.to_string())
-        });
+        .and_then(|file| read_or_mint_installation_uuid(&file).map_err(|e| e.to_string()));
     let installation = match installation {
         Ok(installation) => installation,
         Err(error) => {
@@ -130,9 +127,7 @@ fn files<R: Runtime>(
         .ok()
         .flatten()
         .ok_or_else(|| not_found("open vault"))?;
-    let data = app
-        .path()
-        .app_local_data_dir()
+    let data = crate::instances::paths::get_app_local_data(&app)
         .map_err(|_| not_found("app data folder"))?;
     let vault_app = app.clone();
     let store = ChatFileStore::new(
