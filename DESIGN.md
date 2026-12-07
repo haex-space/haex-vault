@@ -1,0 +1,112 @@
+# DESIGN.md: how haex-vault looks and behaves
+
+<!--
+  Rules for this document:
+  - It names tokens, components and layouts. Values stay in the code.
+  - Every component and layout names its source path.
+  - The shared UI layer does not currently ship a DESIGN.md; this document records
+    the haex-vault choices until that shared guide exists.
+-->
+
+**Extends**: none. The app uses the Shadcn and Ui components and theme from the
+`haex-ui` Nuxt layer pinned in `nuxt.config.ts`; that layer has no design guide
+at the pinned revision.
+
+## 1. Character
+
+haex-vault is a local-first application for managing private data and connected
+devices. Its interface uses the shared theme for consistent controls, keeps
+routine actions quiet, and makes destructive or security-sensitive actions
+explicit.
+
+## 2. Colour and tokens
+
+**Values live in**: `src/assets/css/tailwind.css` and the pinned `haex-ui` theme.
+
+| Token / role | Use |
+| ------------ | --- |
+| `background`, `foreground` | Main surfaces and text |
+| `card`, `popover` and their foregrounds | Raised surfaces and their text |
+| `primary` and `primary-foreground` | Main actions, active state and focus |
+| `secondary`, `muted`, `accent` and their foregrounds | Supporting surfaces and emphasis; keep their current theme roles distinct |
+| `border`, `input`, `ring` | Control boundaries and keyboard focus |
+| `destructive`, `error` | Irreversible actions and failures |
+| `success`, `warning` | Completion and caution states |
+
+Use the named theme utilities. Do not add literal colours or Tailwind palette
+colours to app components. Status colours describe status; they are not brand
+accents.
+
+## 3. Typography
+
+Use the theme's sans-serif text styles and Tailwind type utilities. Use
+monospace styling only for technical values such as identifiers, paths and
+diagnostic output. Text sizes and line heights remain in the theme and utility
+classes.
+
+## 4. Components
+
+**Shared components live in**: the pinned `haex-ui` layer, under
+`haextension/packages/haex-ui/components` at the revision in `nuxt.config.ts`.
+
+| Component | Use it for | Variants | States and behaviour | Path |
+| --------- | ---------- | -------- | -------------------- | ---- |
+| `UiButton` | Actions | Layer-provided variants | Disabled and loading states; destructive actions use the destructive variant | `haex-ui/components/ui/button/index.vue` |
+| `UiButtonDelete` | Compact delete actions | Labelled icon action | Disabled when the target is unavailable | `haex-ui/components/ui/button/delete.vue` |
+| `UiInput` and `UiInputPassword` | Text and secret entry | Layer-provided input options | Labelled; validation and disabled state stay with the field | `haex-ui/components/ui/input/index.vue`, `password.vue` |
+| `UiSelectAction` | Choosing a vault with its primary action | Options with labels and descriptions | Selection and action are one control | `haex-ui/components/ui/select-action/index.vue` |
+| `ShadcnAlertDialog*` | Confirming destructive actions | Header, content, description, cancel and action | Modal confirmation with explicit cancel and confirm actions | `haex-ui/components/shadcn/alert-dialog/` |
+| `ShadcnSheet*` | Multi-step or full-form flows | Layer-provided sheet sizes | Dismissal follows the operation's safety requirements | `haex-ui/components/shadcn/sheet/` |
+
+Prefer these shared components over new local controls. Native buttons may be
+used for compact text actions in an existing status or banner component when a
+shared button would add visual weight; keep the accessible name and keyboard
+behaviour.
+
+## 5. Layouts
+
+| Layout | Use it for | Regions | Path |
+| ------ | ---------- | ------- | ---- |
+| Landing | Vault selection, creation and import | Brand, welcome content and the selected vault actions | `src/pages/index.vue` |
+| Workspace shell | Open app windows and navigation | Window controls, app content, sidebar and dock | `src/components/wm/` |
+| Chat workspace | Chat and session work | Conversation, composer and optional sidebar | `src/pages/chat/[instance].vue`, `src/components/chat/SidebarLayout.vue` |
+
+Use the existing page and workspace shell structure. Spacing and corner radii
+come from the theme's `--spacing` and `--radius` tokens and Tailwind utilities.
+Responsive layout uses the configured Tailwind breakpoints. **[OPEN: the
+project has no documented maximum content width or breakpoint policy.]**
+
+## 6. Interaction and feedback
+
+- **Success**: show the resulting state change; use a toast only when the
+  outcome would otherwise be unclear.
+- **Action errors**: use the app toast service and keep the operation available
+  for retry when it is safe.
+- **Wrong input**: keep the field labelled and disable confirmation until its
+  required value is valid; explain validation inline when needed.
+- **Loading and empty**: use the shared loading state and a short empty-state
+  explanation with the available next action.
+- **Destructive action**: explain permanence and scope before confirmation.
+  Vault deletion requires typing the exact vault name.
+- **Keyboard and focus**: retain the shared components' focus treatment and
+  keyboard interaction; every icon-only action needs an accessible label.
+
+## 7. Do and don't
+
+- Do use the existing shared building block when it covers the interaction.
+- Do keep user-facing strings in the locale files.
+- Don't introduce a page-local style variant when a shared component can be
+  extended to cover it.
+- Don't use colour alone to communicate status or validity.
+
+## 8. Exceptions
+
+| Place | What it may do differently | Why |
+| ----- | -------------------------- | --- |
+| `src/components/chat/StatusBanners.vue` | Uses compact native text buttons for inline actions | These actions stay within the status line and preserve its compact layout |
+
+## 9. Checks
+
+There is no automated design check yet. The rule most in need of a check is
+preventing literal or palette colours in app components while allowing the
+theme stylesheet to define token values.
