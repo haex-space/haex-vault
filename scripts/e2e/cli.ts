@@ -41,6 +41,7 @@ import {
 } from './lib/platform/reach.ts'
 import type { AndroidPreflight } from './lib/platform/android-preflight.ts'
 import { PACKAGE } from './lib/platform/android.ts'
+import { scenarioEnvWithNeutralBaseline } from './lib/scenario-baseline.ts'
 import { exclusionsFor } from './platform-exclusions.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -526,15 +527,13 @@ function realDeps(env: NodeJS.ProcessEnv): CliDeps {
     async runScenarios({ names, runDir, env: scenarioEnv, signal }) {
       if (names.length === 0) return
       const files = names.map((name) => join(SCENARIOS_DIR, `${name}.test.ts`))
+      const childEnv = scenarioEnvWithNeutralBaseline(process.env, scenarioEnv)
       // A scenario that shares a Nostr relay between instances needs the relay program (built with
       // `--features e2e`); it is built here, before any scenario's own deadline starts.
       if (
         files.some((file) => readFileSync(file, 'utf8').includes('nostrRelay('))
       ) {
-        await buildNostrRelay(join(runDir, 'nostr-relay-build.log'), {
-          ...process.env,
-          ...scenarioEnv,
-        })
+        await buildNostrRelay(join(runDir, 'nostr-relay-build.log'), childEnv)
       }
       // Own process group, so the terminal's Ctrl-C reaches only this command, which cleans up in order.
       const child = spawn(
@@ -542,7 +541,7 @@ function realDeps(env: NodeJS.ProcessEnv): CliDeps {
         ['--test', '--test-concurrency=1', ...files],
         {
           cwd: REPO_ROOT,
-          env: { ...process.env, ...scenarioEnv },
+          env: childEnv,
           stdio: 'inherit',
           detached: true,
         },

@@ -15,7 +15,7 @@
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,
       "scripts/cli-tools/lib/entry.ts": 581,
-      "scripts/e2e/cli.ts": 577,
+      "scripts/e2e/cli.ts": 576,
       "scripts/e2e/lib/group.test.ts": 543,
       "scripts/e2e/lib/instance.ts": 503,
       "scripts/e2e/lib/marketplace.ts": 523,

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
 import { scenario } from '../lib/scenario.ts'
 import { runAction } from '../lib/settings.ts'
 import type { FlowInstance } from '../lib/flows.ts'
@@ -69,10 +68,11 @@ async function inScheme(page: FlowInstance, scheme: 'light' | 'dark') {
 scenario('neutral-tokens-equal', { timeoutMs: 300_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const page = group.device('anna/laptop').page
-  const file = process.env.NEUTRAL_BASELINE_FILE ?? ''
-  const baseline: Record<string, Record<string, string>> = file &&
-  existsSync(file)
-    ? JSON.parse(readFileSync(file, 'utf8'))
+  const baseline = process.env.NEUTRAL_BASELINE
+    ? (JSON.parse(process.env.NEUTRAL_BASELINE) as Record<
+        string,
+        Record<string, string>
+      >)
     : {}
   const states: Record<string, Painted> = {}
 
@@ -145,6 +145,6 @@ scenario('neutral-tokens-equal', { timeoutMs: 300_000 }, async (ctx) => {
     }
   }
   ctx.step(
-    `neutral tokens painted under the new names${file ? ', equal to the baseline' : ''}`,
+    `neutral tokens painted under the new names${process.env.NEUTRAL_BASELINE ? ', equal to the baseline' : ''}`,
   )
 })
