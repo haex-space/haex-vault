@@ -16,7 +16,7 @@ import { basename, dirname, join, relative } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { createAdb } from './adb.ts'
 import type { Adb } from './adb.ts'
-import { PACKAGE } from './android.ts'
+import { PACKAGE } from './android-app.ts'
 
 export interface DeviceFiles {
   folder: string

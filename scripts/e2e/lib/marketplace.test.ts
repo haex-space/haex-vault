@@ -5,11 +5,11 @@ import { after, describe, it } from 'node:test'
 import { fixture } from './extensions.ts'
 import {
   ADDRESS_VARIABLE,
-  catalogPage,
   pointPresetAt,
   startMarketplace,
   type TestMarketplace,
 } from './marketplace.ts'
+import { catalogPage } from './marketplace-flows.ts'
 
 const open: TestMarketplace[] = []
 after(async () => {

@@ -4,14 +4,13 @@ import { createAndUnlock } from '../lib/flows.ts'
 import type { FlowInstance } from '../lib/flows.ts'
 import { deviceFiles } from '../lib/extension-files.ts'
 import { clickHeaderControl, clickHeaderMenuItem } from '../lib/header.ts'
+import { createEntry, createPass } from '../lib/passwords.ts'
 import {
   boxOverflow,
-  createEntry,
-  createPass,
   horizontalOverflow,
   overflowCulprits,
-  selectTab,
-} from '../lib/passwords.ts'
+} from '../lib/passwords-overflow.ts'
+import { selectTab } from '../lib/passwords-tabs.ts'
 import { trainPass } from '../lib/pkpass.ts'
 import { resizeAppWindow } from '../lib/settings.ts'
 import { openWallet } from '../lib/wallet.ts'

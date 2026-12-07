@@ -19,17 +19,6 @@
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,
       "scripts/cli-tools/lib/entry.ts": 581,
-      "scripts/e2e/cli.ts": 576,
-      "scripts/e2e/lib/group.test.ts": 543,
-      "scripts/e2e/lib/instance.ts": 503,
-      "scripts/e2e/lib/marketplace.ts": 523,
-      "scripts/e2e/lib/passwords.ts": 569,
-      "scripts/e2e/lib/platform/android.test.ts": 648,
-      "scripts/e2e/lib/platform/android.ts": 648,
-      "scripts/e2e/lib/scenario.test.ts": 613,
-      "scripts/e2e/lib/scenario.ts": 638,
-      "scripts/e2e/scenarios/files-drives.test.ts": 509,
-      "scripts/e2e/scenarios/passwords-tags.test.ts": 556,
       "scripts/lib/chat-state-harness.ts": 625,
       "src/components/apps/ChatApp.vue": 644,
       "src/components/chat/PeerConversation.vue": 533,
@@ -46,10 +35,7 @@
       "src/stores/models.ts": 592,
       "src/stores/windowManager.ts": 509
     },
-    "inline-tests": [
-      "scripts/check-e2e-exclusions.ts",
-      "scripts/check-fields.ts"
-    ]
+    "inline-tests": ["scripts/check-fields.ts"]
   },
   "test_files": ["scripts/check-local-data-folders.ts"]
 }

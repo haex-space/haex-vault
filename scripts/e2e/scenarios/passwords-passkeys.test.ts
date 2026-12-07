@@ -6,12 +6,14 @@ import { createAndUnlock, unwrap, type FlowInstance } from '../lib/flows.ts'
 import {
   contextMenu,
   importExport,
-  inEditorExtra,
   openPasswords,
   overview,
+} from '../lib/passwords.ts'
+import {
+  inEditorExtra,
   selectTab,
   slideSettled,
-} from '../lib/passwords.ts'
+} from '../lib/passwords-tabs.ts'
 
 // Spec 036, quickstart M5 (US5): a passkey imported from a Bitwarden export shows in the tab
 // Extra with relying party and user; it is renamed; a copy with "Passkeys per Verweis" shows it as

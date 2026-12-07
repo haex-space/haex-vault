@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap, type FlowInstance } from '../lib/flows.ts'
+import { pointPresetAt, startMarketplace } from '../lib/marketplace.ts'
 import {
   enabled,
   openMarketplace,
-  pointPresetAt,
   repointPreset,
-  startMarketplace,
   textOf,
-} from '../lib/marketplace.ts'
+} from '../lib/marketplace-flows.ts'
 import { errorToasts } from '../lib/toasts.ts'
 
 const PRESET = 'preset-public'

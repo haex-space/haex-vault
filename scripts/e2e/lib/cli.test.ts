@@ -11,15 +11,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { findNameProblems, listScenarioNames, runCli } from '../cli.ts'
 import {
   UsageError,
-  findNameProblems,
-  listScenarioNames,
   parseCliOptions,
   parseShard,
-  runCli,
   selectShard,
-} from '../cli.ts'
+} from './cli-options.ts'
 import type { CliDeps } from '../cli.ts'
 import type { ScenarioResult } from './scenario.ts'
 
