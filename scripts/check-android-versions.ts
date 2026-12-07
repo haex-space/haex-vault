@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-export interface AndroidVersions {
+interface AndroidVersions {
   platforms: string[]
   buildTools: string[]
   ndk: string[]
@@ -25,7 +25,7 @@ const quotedList = (text: string, name: string): string[] => {
 }
 
 /** The versions the devShell installs. */
-export function fromDevshell(
+function fromDevshell(
   packagesNix: string,
   toolchainToml: string,
 ): AndroidVersions {
@@ -40,7 +40,7 @@ export function fromDevshell(
 }
 
 /** The versions a workflow installs; empty lists when it sets up no Android SDK. */
-export function fromWorkflow(workflow: string): AndroidVersions {
+function fromWorkflow(workflow: string): AndroidVersions {
   const all = (pattern: RegExp): string[] =>
     sorted([...workflow.matchAll(pattern)].map((m) => m[1]!))
   const targets = [...workflow.matchAll(/targets:\s*([^\n#]+)/g)]
@@ -56,7 +56,7 @@ export function fromWorkflow(workflow: string): AndroidVersions {
 }
 
 /** What a workflow gets wrong against the devShell; empty when it matches. */
-export function mismatches(
+function mismatches(
   devshell: AndroidVersions,
   workflow: AndroidVersions,
 ): string[] {
