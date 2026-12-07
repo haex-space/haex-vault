@@ -2,8 +2,8 @@
 
 /* Scan the UI layer so its Shadcn variant classes from Vue and TypeScript
    sources are emitted into the application stylesheet. */
-@source "../../../node_modules/.c12/**/*.vue";
-@source "../../../node_modules/.c12/**/*.ts";
+@source "../../../node_modules/@haex-space/ui/**/*.vue";
+@source "../../../node_modules/@haex-space/ui/**/*.ts";
 
 @import 'tw-animate-css';
 
