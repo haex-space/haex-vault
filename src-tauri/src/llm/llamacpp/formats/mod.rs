@@ -105,7 +105,7 @@ pub fn detect(template: &str) -> Option<&'static dyn ChatFormat> {
 /// ponytail: a test pins the declared markers, so a changed marker without a bump fails; a parser fix
 /// that touches no marker needs a manual bump, which review of a change to this directory catches.
 /// Upgrade path: a digest of the recorded outputs of the model-check fixtures instead.
-pub const OUTPUT_SUPPORT_VERSION: u32 = 1;
+pub const OUTPUT_SUPPORT_VERSION: u32 = 2;
 
 /// What a leftover in an answer is: a tool call that stayed text, or thinking that stayed in the answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

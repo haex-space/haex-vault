@@ -19,7 +19,6 @@ use crate::chat::events::EVENT_MODEL_CHECKS_UPDATED;
 use crate::llm::llamacpp::formats::OUTPUT_SUPPORT_VERSION;
 use crate::models::hash::sha256_file;
 use crate::state::AppState;
-use crate::storage::models as models_store;
 
 /// What a model's load has to wait for: the device and the hash of the file the results belong to,
 /// and the checks that have no result that holds.
@@ -67,35 +66,30 @@ pub async fn loaded_sha256(path: &Path, verified_registry_sha: Option<&str>) -> 
 /// What the load of `model_id` has to run, or `None` when every check holds for the loaded file: the
 /// model is offered without a wait (FR-018). A vault that cannot be read, or a file that cannot be
 /// hashed, is no reason to keep a model from the person. `loaded_path` is the file the engine loaded;
-/// `integrity_override` says the load skipped the registry's integrity check.
+/// `integrity_override` says the load skipped the registry's integrity check. `verified_file_sha256`
+/// is the hash captured with the load metadata; the gate must not reread a newer registry value.
 pub async fn pending(
     app: &AppHandle,
     model_id: &str,
     loaded_path: Option<&Path>,
     integrity_override: bool,
+    verified_file_sha256: Option<&str>,
 ) -> Option<Pending> {
     let path = loaded_path?;
     let db = app.state::<AppState>().database().ok()?;
     let device = db.device_id();
     let id = model_id.to_owned();
-    let read = db
-        .read(move |r| {
-            let registry = models_store::get_model(r, &id)?.and_then(|model| model.file_sha256);
-            Ok((registry, store::rows(r, device, &id)?))
-        })
-        .await;
-    let (registry, rows) = match read {
+    let read = db.read(move |r| store::rows(r, device, &id)).await;
+    let rows = match read {
         Ok(read) => read,
         Err(error) => {
             log::warn!("model checks of {model_id} not started: {error}");
             return None;
         }
     };
-    let verified = if integrity_override {
-        None
-    } else {
-        registry.as_deref()
-    };
+    let verified = (!integrity_override)
+        .then_some(verified_file_sha256)
+        .flatten();
     let file_sha256 = loaded_sha256(path, verified).await?;
     let missing = missing_checks(&rows, &file_sha256);
     (!missing.is_empty()).then_some(Pending {
@@ -141,11 +135,8 @@ pub async fn run(
     model_id: &str,
     pending: Pending,
     adapter: Arc<dyn ProviderAdapter>,
+    skip: CancellationToken,
 ) {
-    let skip = match app.try_state::<ModelCheckState>() {
-        Some(state) => state.begin(),
-        None => CancellationToken::new(),
-    };
     let sink = DbSink {
         app: app.clone(),
         device: pending.device,

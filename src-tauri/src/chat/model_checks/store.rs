@@ -147,37 +147,46 @@ impl CheckRow {
 
 fn read_row(row: &Row<'_>) -> haex_crdt::rusqlite::Result<Option<CheckRow>> {
     let check: String = row.get(1)?;
-    let status: String = row.get(2)?;
-    let kind: Option<String> = row.get(3)?;
-    let duration: i64 = row.get(5)?;
-    let tokens: Option<i64> = row.get(6)?;
-    let suite: i64 = row.get(8)?;
-    let support: i64 = row.get(9)?;
+    let verdict: String = row.get(2)?;
+    let duration: i64 = row.get(4)?;
+    let tokens: Option<i64> = row.get(5)?;
+    let suite: i64 = row.get(7)?;
+    let support: i64 = row.get(8)?;
     // A row of a check or status this build does not know (a newer build wrote it) reads as absent.
-    let (Some(check), Some(status)) = (Check::from_name(&check), Status::from_name(&status)) else {
+    let (status_name, kind_name) = verdict
+        .split_once(':')
+        .map_or((verdict.as_str(), None), |(status, kind)| {
+            (status, Some(kind))
+        });
+    let (Some(check), Some(status)) = (Check::from_name(&check), Status::from_name(status_name))
+    else {
         return Ok(None);
     };
+    let failure_kind = kind_name.and_then(FailureKind::from_name);
+    if (status == Status::Failed) != failure_kind.is_some() {
+        return Ok(None);
+    }
     Ok(Some(CheckRow {
         model_id: row.get(0)?,
         check,
         status,
-        failure_kind: kind.as_deref().and_then(FailureKind::from_name),
-        matched_marker: row.get(4)?,
+        failure_kind,
+        matched_marker: row.get(3)?,
         duration_ms: u64::try_from(duration).unwrap_or(0),
         completion_tokens: tokens.and_then(|t| u32::try_from(t).ok()),
-        file_sha256: row.get(7)?,
+        file_sha256: row.get(6)?,
         versions: Versions {
             suite: u32::try_from(suite).unwrap_or(0),
             support: u32::try_from(support).unwrap_or(0),
         },
-        finished_at: row.get(10)?,
+        finished_at: row.get(9)?,
     }))
 }
 
 /// Every stored row of `model_id` for `device`, holding or stale.
 pub fn rows(q: &mut impl Query, device: Uuid, model_id: &str) -> haex_crdt::Result<Vec<CheckRow>> {
     let read = q.query_map(
-        "SELECT model_id, check_name, status, failure_kind, matched_marker, duration_ms, \
+        "SELECT model_id, check_name, verdict, matched_marker, duration_ms, \
                 completion_tokens, file_sha256, suite_version, support_version, finished_at \
          FROM model_checks WHERE vault_device_uuid = ?1 AND model_id = ?2",
         params![device.to_string(), model_id],
@@ -225,7 +234,10 @@ pub fn write_row(
             |r| r.get::<_, i64>(0),
         )?
         .unwrap_or(0);
-    let failure_kind = row.failure_kind.map(FailureKind::as_str);
+    let verdict = match row.failure_kind {
+        Some(kind) => format!("{}:{}", row.status.as_str(), kind.as_str()),
+        None => row.status.as_str().to_owned(),
+    };
     let duration = i64::try_from(row.duration_ms).unwrap_or(i64::MAX);
     let tokens = row.completion_tokens.map(i64::from);
     let (suite, support) = (
@@ -234,13 +246,12 @@ pub fn write_row(
     );
     if exists > 0 {
         tx.execute(
-            "UPDATE model_checks SET status = ?1, failure_kind = ?2, matched_marker = ?3, \
-               duration_ms = ?4, completion_tokens = ?5, file_sha256 = ?6, suite_version = ?7, \
-               support_version = ?8, finished_at = ?9 \
-             WHERE vault_device_uuid = ?10 AND model_id = ?11 AND check_name = ?12",
+            "UPDATE model_checks SET verdict = ?1, matched_marker = ?2, \
+               duration_ms = ?3, completion_tokens = ?4, file_sha256 = ?5, suite_version = ?6, \
+               support_version = ?7, finished_at = ?8 \
+             WHERE vault_device_uuid = ?9 AND model_id = ?10 AND check_name = ?11",
             params![
-                row.status.as_str(),
-                failure_kind,
+                verdict,
                 row.matched_marker,
                 duration,
                 tokens,
@@ -256,16 +267,15 @@ pub fn write_row(
     } else {
         tx.execute(
             "INSERT INTO model_checks \
-               (vault_device_uuid, model_id, check_name, status, failure_kind, matched_marker, \
+               (vault_device_uuid, model_id, check_name, verdict, matched_marker, \
                 duration_ms, completion_tokens, file_sha256, suite_version, support_version, \
                 finished_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 device,
                 row.model_id,
                 row.check.as_str(),
-                row.status.as_str(),
-                failure_kind,
+                verdict,
                 row.matched_marker,
                 duration,
                 tokens,

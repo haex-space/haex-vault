@@ -210,6 +210,14 @@ fn a_clean_answer_has_no_leftover_markup() {
 }
 
 #[test]
+fn a_stray_gemma4_closing_tag_is_leftover_tool_markup() {
+    assert_eq!(
+        found("<tool_call|>"),
+        Some((LeftoverKind::Tool, "<tool_call|>"))
+    );
+}
+
+#[test]
 fn the_declared_markers_are_pinned_to_the_output_support_version() {
     // A marker is how the engine reads every model's output. When this list changes, update it and
     // bump `OUTPUT_SUPPORT_VERSION` in the same change: stored check results of the older output
@@ -221,7 +229,7 @@ fn the_declared_markers_are_pinned_to_the_output_support_version() {
     assert_eq!(
         (OUTPUT_SUPPORT_VERSION, declared),
         (
-            1,
+            2,
             vec![
                 (LeftoverKind::Tool, "<|tool_call>"),
                 (LeftoverKind::Thinking, "<|channel>"),
@@ -233,6 +241,7 @@ fn the_declared_markers_are_pinned_to_the_output_support_version() {
                 (LeftoverKind::Tool, "</function>"),
                 (LeftoverKind::Tool, "</parameter>"),
                 (LeftoverKind::Tool, "</tool_call>"),
+                (LeftoverKind::Tool, "<tool_call|>"),
                 (LeftoverKind::Thinking, "<think>"),
                 (LeftoverKind::Thinking, "</think>"),
             ]
