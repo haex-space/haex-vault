@@ -67,13 +67,13 @@ pub(crate) async fn add_with(
     match args.kind {
         ProviderKind::ApiKey => {
             validate_adapter(args.adapter.as_deref())?;
-            if args.base_url.as_deref().unwrap_or("").is_empty() {
+            let Some(base_url) = args.base_url.as_deref().filter(|url| !url.is_empty()) else {
                 return Err(HaexError::InvalidInput {
                     reason: "api_key provider requires base_url".into(),
                 });
-            }
+            };
             if args.adapter.as_deref() == Some(super::OPENAI_COMPATIBLE) {
-                validate_openai_compatible_base_url(args.base_url.as_deref().unwrap())?;
+                validate_openai_compatible_base_url(base_url)?;
             }
             // A server in the own network (Ollama, a school server) often wants no key.
             if !key_is_optional(args.adapter.as_deref())
