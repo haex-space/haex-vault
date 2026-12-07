@@ -4,24 +4,24 @@ import type { DiagnosticLogLevel } from "./DiagnosticLogLevel";
 /**
  * What the setting shows and the interface plugin follows.
  */
-export type DiagnosticLogStatus = { level: DiagnosticLogLevel, 
+export type DiagnosticLogStatus = { level: DiagnosticLogLevel,
 /**
  * Unix milliseconds; only with "Ausführlich".
  */
-untilMs: number | null, 
+untilMs: number | null,
 /**
  * `false` after a failed write or a failed start of the log.
  */
-writable: boolean, 
+writable: boolean,
 /**
  * Fresh and opaque per unlock; the interface sends it with every message, so a message
  * queued for an earlier vault is dropped. `None` while no vault is attached.
  */
-sessionId: string | null, 
+sessionId: string | null,
 /**
  * This platform can show the folder of the log in the file manager (a computer).
  */
-canReveal: boolean, 
+canReveal: boolean,
 /**
  * This platform can hand the log to the system's share sheet (Android).
  */
