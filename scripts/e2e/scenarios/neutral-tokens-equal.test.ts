@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { scenario } from '../lib/scenario.ts'
 import { runAction } from '../lib/settings.ts'
-import type { Page } from '../lib/page.ts'
+import type { FlowInstance } from '../lib/flows.ts'
 
 // Spec 115 (the move to the renamed neutral tokens), SC-001, FR-003, FR-004: the neutral tokens are
 // painted under their new names (`muted`, `hover`, `sidebar-hover`, with their foregrounds), the
@@ -57,11 +57,11 @@ type Painted = Record<string, string>
 const six = (value: string) =>
   value.replace(/-?\d+(\.\d+)?/g, (n) => String(Number(Number(n).toFixed(6))))
 
-async function painted(page: Page): Promise<Painted> {
+async function painted(page: FlowInstance): Promise<Painted> {
   return JSON.parse(await page.exec<string>(GRAB)) as Painted
 }
 
-async function inScheme(page: Page, scheme: 'light' | 'dark') {
+async function inScheme(page: FlowInstance, scheme: 'light' | 'dark') {
   await runAction(page, 'settings.appearance.setColorScheme', { scheme })
   await new Promise((resolve) => setTimeout(resolve, 800))
 }
