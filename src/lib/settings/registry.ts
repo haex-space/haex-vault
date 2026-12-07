@@ -172,6 +172,11 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     icon: 'lucide:scale',
     overviewRow: true,
   }),
+  // Spec 112: what stays on this device, by kind and size.
+  subView('general.localData', 'general/local-data', 'general', {
+    icon: 'lucide:hard-drive',
+    overviewRow: true,
+  }),
   // "KI" gathers the models and the agents, grouped by task in the overview.
   categoryLocation('ai'),
   // "Anbieter": Claude, Codex and OpenAI-compatible endpoints (spec 055 US5) on one page; an

@@ -172,9 +172,9 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:peers-lost
 
-      - name: Check device-local data folders
+      - name: Check device-local data
         if: needs.changes.outputs.non_docs == 'true'
-        run: corepack pnpm check:local-data-folders
+        run: corepack pnpm check:local-data
 
       - name: Check link transfer progress
         if: needs.changes.outputs.non_docs == 'true'
