@@ -1,5 +1,8 @@
 {
-  "exclude": ["src/types/bindings/*", ".specify/*"],
+  "exclude": [
+    "src/types/bindings/*",
+    ".specify/*"
+  ],
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
@@ -93,7 +96,7 @@
       "src-tauri/src/files/transfer/mod.rs": 577,
       "src-tauri/src/identity/migrations.rs": 926,
       "src-tauri/src/identity/migrations_tests.rs": 597,
-      "src-tauri/src/lib.rs": 1268,
+      "src-tauri/src/lib.rs": 1267,
       "src-tauri/src/llm/llamacpp/memory_tests.rs": 506,
       "src-tauri/src/marketplace/credentials_tests.rs": 532,
       "src-tauri/src/marketplace/download_tests.rs": 729,
@@ -194,5 +197,8 @@
       "src-tauri/src/sync/link/page_delay.rs",
       "src-tauri/src/tts/qwen/ffi.rs"
     ]
-  }
+  },
+  "test_files": [
+    "scripts/check-local-data-folders.ts"
+  ]
 }
