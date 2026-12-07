@@ -10,12 +10,15 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+#[cfg(mobile)]
+use tauri::Manager;
+use tauri::{AppHandle, Emitter, Runtime};
 #[cfg(mobile)]
 use tauri_plugin_notification::PermissionState;
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
 use super::{NotificationResponse, NotificationSpec, ShownNotification, Target, CHAT_OPEN};
+use crate::local_data::folders::LocalFolder;
 use crate::sync::keys::hex;
 
 /// The plugin's action id of a click on the notification itself.
@@ -151,10 +154,12 @@ impl<R: Runtime> SystemNotifier<R> {
         if let Some(body) = &spec.body {
             builder = builder.body(body);
         }
-        let icons = self.app.path().app_cache_dir().ok();
-        if let Some(path) = spec.icon.as_ref().and_then(|(bytes, extension)| {
-            icon_file(&icons?.join("notification-icons"), bytes, extension)
-        }) {
+        let icons = LocalFolder::NotificationIcons.in_cache(&self.app).ok();
+        if let Some(path) = spec
+            .icon
+            .as_ref()
+            .and_then(|(bytes, extension)| icon_file(&icons?, bytes, extension))
+        {
             builder = builder.icon(path.to_string_lossy());
         }
         let buttons = (!spec.buttons.is_empty()).then(|| {
