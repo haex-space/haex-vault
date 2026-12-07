@@ -264,7 +264,6 @@ fn clear_inherited_nix_library_path() {
         std::env::remove_var("LD_LIBRARY_PATH");
     }
 }
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Builds and starts the haex-vault Tauri application.
 pub fn run() {
