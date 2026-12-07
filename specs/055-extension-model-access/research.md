@@ -1,7 +1,7 @@
 # Research: Erweiterungen nutzen haex-vaults Modelle
 
 Grundlage: `spec.md` (mit den Klärungen vom 2026-10-17), eine Code-Erkundung vom 2026-10-17 (Stellen unten
-geprüft) und der Modelltest in `~/Projekte/haex-ocr-eval` (nicht im Repo; Ergebnisse unter R10 und R11
+geprüft) und der Modelltest im lokalen Projekt `haex-ocr-eval` (nicht im Repo; Ergebnisse unter R10 und R11
 zusammengefasst). Pfade `S/` stehen für `src-tauri/src/`.
 
 ## R1 — `agent_tasks` wird zu `model_jobs` umgebaut, nicht ergänzt

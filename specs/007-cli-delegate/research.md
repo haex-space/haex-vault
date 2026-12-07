@@ -139,7 +139,7 @@ strength. The non-`--bare` mechanism was verified directly instead:
 **Skills/plugins isolation, verified** (tasks.md T009, 2026-09-16): compared `system/init`'s `skills`/
 `plugins` fields between a non-isolated and an isolated run of the same `claude -p "say hi"` prompt.
 Non-isolated: 47 skills including the operator's personal ones (`brainstorming`, `diagnose`,
-`graphify`, etc.) and one real plugin loaded (`superpowers`, `/home/haex/.claude/skills/superpowers`,
+`graphify`, etc.) and one real plugin loaded (`superpowers`, from the operator's own skills folder,
 v4.1.1). Isolated (`CLAUDE_CONFIG_DIR` pointed at a fresh empty directory): exactly 15 skills — all of
 them the CLI's own bundled/built-in set (`deep-research`, `dataviz`, `doctor`, etc.), none of the
 operator's personal ones — and zero plugins. This confirms the isolation mechanism blocks user-level
