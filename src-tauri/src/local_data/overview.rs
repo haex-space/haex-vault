@@ -32,7 +32,9 @@ const OTHER_FILES: &str = "other-files";
 pub struct LocalDataKind {
     /// Stable id; built-in ids are the keys of the texts.
     pub id: String,
+    #[ts(type = "import(\"./LocalDataScope.js\").LocalDataScope")]
     pub scope: Scope,
+    #[ts(type = "import(\"./LocalDataClass.js\").LocalDataClass")]
     pub class: Class,
     /// Allocated bytes now.
     #[ts(type = "number")]
@@ -62,6 +64,7 @@ pub struct LocalDataOverview {
     /// Free pages inside the vault file: what a compaction gives back.
     #[ts(type = "number")]
     pub free_in_file_bytes: u64,
+    #[ts(type = "Array<import(\"./LocalDataKind.js\").LocalDataKind>")]
     pub kinds: Vec<LocalDataKind>,
 }
 
