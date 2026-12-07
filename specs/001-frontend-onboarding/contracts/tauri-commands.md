@@ -420,12 +420,12 @@ pub struct DeleteInstanceArgs {
 3. The folder must hold `vault.db` without a `.pending` or `.paused` marker; otherwise the vault is not listed and the command answers `NotFound`.
 4. `vault_lock::probe(vault.db)`: `Held` refuses; on `Free` the guard is kept.
 5. Under the guard: write `vault.db.pending`, then remove `vault.db`. From here no process can open the vault: `open_instance` refuses a pending vault, and one that passed that check before finds no database.
-6. Drop the guard, then `cleanup::take_back(vault.db)` removes the remaining files, the marker last, and the folder.
+6. Drop the guard, then `cleanup::take_back(vault.db)` removes remaining vault-local files and directories while keeping the marker, removes the marker only once all other entries are gone, then removes the empty folder. If a removal fails, the marker remains for startup cleanup to retry.
 7. Emit `instance-list-changed { reason: 'deleted', affectedName: name }` once step 5 succeeded.
 
 **Postconditions on success**: no file or folder of the vault remains; the other vaults are untouched. `<AppLocalData>/installation-id` is installation-scoped and stays.
 
-**Partial failure**: if step 6 leaves files behind (a file the OS refuses to remove), the command still succeeds, because the vault is gone for every reader: the marker hides it from `list_instances` and `open_instance`. The next startup's orphan cleanup (`cleanup_orphans_in_dir`) finishes the folder. A failure in step 5 removes the marker again where possible and returns the error; the vault then stays usable.
+**Partial failure**: if step 6 leaves files behind (a file the OS refuses to remove), the command still succeeds, because the vault is gone for every reader: the marker hides it from `list_instances` and `open_instance`. The next startup's orphan cleanup (`cleanup_orphans_in_dir`) finishes the folder. If step 5 cannot remove the database and also cannot remove the marker, the command returns an error explaining that deletion remains pending; startup cleanup honors that marker and completes the requested deletion. If it removes the marker, it returns the database-removal error and the vault stays usable.
 
 **Failure modes**:
 

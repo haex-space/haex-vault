@@ -27,7 +27,15 @@ fn every_file_of_the_vault_goes_and_others_stay() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     left.sort();
-    assert_eq!(left, ["anna-2.db", "anna-2.db.vault-id", "anna.dbx"]);
+    assert_eq!(
+        left,
+        [
+            "anna-2.db",
+            "anna-2.db.vault-id",
+            "anna.db.pending",
+            "anna.dbx"
+        ]
+    );
 }
 
 #[test]
@@ -35,7 +43,7 @@ fn missing_files_are_no_failure() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("b.db.pending"), b"").unwrap();
     assert!(remove_vault_files(&dir.path().join("b.db")));
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    assert!(dir.path().join("b.db.pending").exists());
 }
 
 #[test]
