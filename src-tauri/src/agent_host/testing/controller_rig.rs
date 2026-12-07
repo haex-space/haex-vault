@@ -82,8 +82,19 @@ impl ControllerRig {
         host: &HostHarness,
         since_ms: i64,
     ) -> Result<(), RelayError> {
-        self.subscription = Some(host.relay.subscribe(&self.key, since_ms).await?);
+        self.subscribe(host, since_ms).await?;
         self.reconcile(host).await;
+        Ok(())
+    }
+
+    /// Subscribes without the initial comparison. Tests use this when they need to construct a
+    /// particular relay history before asking the controller to reconcile it.
+    pub(crate) async fn subscribe(
+        &mut self,
+        host: &HostHarness,
+        since_ms: i64,
+    ) -> Result<(), RelayError> {
+        self.subscription = Some(host.relay.subscribe(&self.key, since_ms).await?);
         Ok(())
     }
 

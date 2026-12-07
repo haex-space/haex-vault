@@ -38,11 +38,13 @@ fn the_pause_doubles_up_to_a_limit() {
 
 #[tokio::test(start_paused = true)]
 async fn an_event_is_stored_first_then_published_once_per_accepted_controller() {
-    let (host, id) = finished_session(2).await;
+    let host = HostHarness::new([Script::new().text("hi").finish()], 2, 4);
     let mut rigs = [ControllerRig::new(&host, 0), ControllerRig::new(&host, 1)];
     for rig in &mut rigs {
-        rig.connect(&host, 0).await.expect("connected");
+        rig.subscribe(&host, 0).await.expect("connected");
     }
+    let (id, task) = host.start_session("t").await;
+    task.await.expect("ends");
 
     // Stored, with a copy sealed for each controller, and nothing is on the relay yet.
     assert_eq!(host.store.latest_seq(&id).expect("latest"), 3);
@@ -117,20 +119,22 @@ async fn a_relay_error_keeps_the_row_and_retries_with_back_off() {
 
     // When the relay is back, the next due pass publishes everything.
     host.advance(10 * SECOND_MS).await;
-    rig.connect(&host, 0).await.expect("connected");
     let pass = host.outbox.pass().await.expect("a pass");
     assert_eq!(pass.published, 3);
     assert_eq!(due(&host), 0);
+    rig.connect(&host, 0).await.expect("connected");
     rig.pump();
     assert_eq!(rig.view.last_applied(&id), 3);
 }
 
 #[tokio::test(start_paused = true)]
 async fn an_expired_envelope_is_not_published_and_the_controller_gets_it_through_history() {
-    let (host, id) = finished_session(1).await;
-    host.advance(EVENT_VALIDITY_MS + 1).await;
+    let host = HostHarness::new([Script::new().text("hi").finish()], 1, 4);
     let mut rig = ControllerRig::new(&host, 0);
-    rig.connect(&host, 0).await.expect("connected");
+    rig.subscribe(&host, 0).await.expect("connected");
+    let (id, task) = host.start_session("t").await;
+    task.await.expect("ends");
+    host.advance(EVENT_VALIDITY_MS + 1).await;
 
     let pass = host.outbox.pass().await.expect("a pass");
     assert_eq!(
