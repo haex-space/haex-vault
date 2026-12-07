@@ -56,6 +56,14 @@ pub trait ChatFormat: Sync {
         &[]
     }
 
+    /// Fragments of a call that are leftovers wherever they show up in an answer: a call the model wrote
+    /// without its wrapper, or a closing tag with no block. Unlike [`ChatFormat::stray_markers`] they are
+    /// not held back or removed: the person sees the lost call as it was written, and a model check reads
+    /// the answer for them (spec 113 FR-007).
+    fn leak_markers(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// The tags the family's thinking is wrapped in.
     fn thinking(&self) -> Thinking {
         THINK
@@ -88,6 +96,70 @@ static FORMATS: [&dyn ChatFormat; 3] = [&Gemma4, &QwenXml, &Hermes];
 /// The format whose marks the template carries, or `None` when the engine does not know the syntax.
 pub fn detect(template: &str) -> Option<&'static dyn ChatFormat> {
     FORMATS.iter().copied().find(|f| f.fingerprint(template))
+}
+
+/// The version of how this engine reads model output: the formats, their markers and their parsers.
+/// Stored model checks (spec 113) hold only for the version they ran under, so bump it with any change
+/// to what a format reads or removes from an answer.
+///
+/// ponytail: a test pins the declared markers, so a changed marker without a bump fails; a parser fix
+/// that touches no marker needs a manual bump, which review of a change to this directory catches.
+/// Upgrade path: a digest of the recorded outputs of the model-check fixtures instead.
+pub const OUTPUT_SUPPORT_VERSION: u32 = 3;
+
+/// What a leftover in an answer is: a tool call that stayed text, or thinking that stayed in the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeftoverKind {
+    Tool,
+    Thinking,
+}
+
+/// A marker a format declares, with what its presence in an answer means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Leftover {
+    pub kind: LeftoverKind,
+    pub marker: &'static str,
+}
+
+/// Every marker the formats declare (call marker, stray and leak markers, thinking tags), once each, in the
+/// order of `FORMATS`. A new format brings its markers with its [`ChatFormat`] impl, so there is no second
+/// list. A string that is also part of a thinking tag is thinking markup (Gemma 4's `<channel|>`).
+pub fn declared_markers() -> Vec<Leftover> {
+    let mut out: Vec<Leftover> = Vec::new();
+    let mut add = |kind, marker: &'static str| match out.iter_mut().find(|l| l.marker == marker) {
+        // Declared twice: thinking wins, and the first place in the order stays.
+        Some(known) => {
+            if kind == LeftoverKind::Thinking {
+                known.kind = LeftoverKind::Thinking;
+            }
+        }
+        None => out.push(Leftover { kind, marker }),
+    };
+    for format in FORMATS.iter() {
+        let Thinking { open, close } = format.thinking();
+        add(LeftoverKind::Tool, format.marker());
+        for &fragment in format.stray_markers().iter().chain(format.leak_markers()) {
+            let kind = if open.contains(fragment) || close.contains(fragment) {
+                LeftoverKind::Thinking
+            } else {
+                LeftoverKind::Tool
+            };
+            add(kind, fragment);
+        }
+        add(LeftoverKind::Thinking, open);
+        add(LeftoverKind::Thinking, close);
+    }
+    out
+}
+
+/// The declared marker that comes first in `text` (the longer one where two start at the same place), or
+/// `None` for an answer without any: what a model check reads an answer for (spec 113 FR-007).
+pub fn leftover_markup(text: &str) -> Option<Leftover> {
+    declared_markers()
+        .into_iter()
+        .filter_map(|l| text.find(l.marker).map(|at| (at, l)))
+        .min_by_key(|(at, l)| (*at, std::cmp::Reverse(l.marker.len())))
+        .map(|(_, l)| l)
 }
 
 /// The tool definitions in the shape the templates read (`{"type": "function", "function": {…}}`).

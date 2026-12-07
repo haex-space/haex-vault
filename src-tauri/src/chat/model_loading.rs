@@ -6,31 +6,25 @@
 //! steps. See `chat/commands.rs`'s own history for the rest of the split
 //! plan.
 //!
-//! Maintainability exception (spaex 500-LoC rule): at ~730 lines this is
-//! well over the limit on its own. `resolve_local_model_metadata` and
-//! `verify_local_model_integrity` (roughly 170 of these lines) are a
-//! self-contained pair — the mandatory pre-load SHA-256 check and its
-//! `integrity_override` bypass — that only needs `AppState`/`paths`/
-//! `models_store`, not `ChatState` or the events layer the rest of this
-//! file shares with `load_model_inner`.
+//! Maintainability exception (spaex 500-LoC rule): at ~790 lines it
+//! remains above the limit. Local file resolution and integrity checks
+//! now live in `model_integrity.rs`, isolated from the session and UI
+//! state coordinated by this module's load lifecycle.
 //!
-//! Concrete split plan, if this grows further: move
-//! `resolve_local_model_metadata` and `verify_local_model_integrity` to a
-//! new `chat/model_integrity.rs` — that alone gets this file to roughly
-//! 560 lines, still over the limit, so a second extraction (e.g. the
-//! display-name/provider-name resolution helpers) would be needed to
-//! actually reach 500.
+//! Concrete next split: move the provider-name and display-name
+//! resolution helpers to a loader-focused module when they can move
+//! without coupling engine session lifetimes to command orchestration.
 
 use std::sync::Arc;
 
 use serde::Serialize;
+#[cfg(feature = "llm-llamacpp")]
+use tauri::Manager;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
-#[cfg(feature = "llm-llamacpp")]
-use crate::models::paths;
 use crate::providers::build_adapter;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -39,6 +33,10 @@ use crate::storage::{models as models_store, providers as providers_store};
 
 use super::commands::PREF_LAST_ACTIVE_MODEL;
 use super::events::{emit_load_error, emit_load_progress};
+#[cfg(feature = "llm-llamacpp")]
+use super::model_checks;
+#[cfg(feature = "llm-llamacpp")]
+use super::model_integrity::{resolve_local_model_metadata, LocalModelMetadata};
 use super::session::{ActiveSession, ChatState};
 use super::tools::selftest::spawn_tool_use_check;
 
@@ -56,6 +54,8 @@ pub(crate) enum LoadPhase {
     Connecting,
     Loading,
     CudaJitWarmup,
+    /// The checks of a new or changed local model run (spec 113); the chat says so and offers "Skip".
+    Checking,
     Ready,
 }
 
@@ -124,6 +124,7 @@ impl LoadPhase {
             Self::Connecting => "connecting",
             Self::Loading => "loading",
             Self::CudaJitWarmup => "cuda-jit-warmup",
+            Self::Checking => "checking",
             Self::Ready => "ready",
         }
     }
@@ -212,6 +213,11 @@ pub(crate) async fn load_model_inner(
         None
     };
     let loads_local = !model_id.contains(':') && held.is_none();
+    // The file the engine loads, for the checks of a new or changed model (spec 113).
+    #[cfg(feature = "llm-llamacpp")]
+    let mut loaded_path: Option<std::path::PathBuf> = None;
+    #[cfg(feature = "llm-llamacpp")]
+    let mut loaded_file_sha256: Option<String> = None;
 
     let session = if let Some((provider_id_str, _remote_id)) = model_id.split_once(':') {
         let provider_name = resolve_provider_name(state, provider_id_str).await;
@@ -268,6 +274,8 @@ pub(crate) async fn load_model_inner(
             // detached spawn_blocking task still retains the database Arc.
             let metadata =
                 resolve_local_model_metadata(app, state, model_id, integrity_override).await?;
+            loaded_path = Some(metadata.0.clone());
+            loaded_file_sha256 = metadata.1.clone();
             let future = load_local_model_from_metadata(model_id, metadata);
             match cancel {
                 Some(cancel) => tokio::select! {
@@ -284,6 +292,38 @@ pub(crate) async fn load_model_inner(
             });
         }
     };
+
+    // A local model that is new or changed is checked before the chat is told it is ready (spec 113):
+    // the load waits here, the status line says so, and "Skip" ends the wait.
+    #[cfg(feature = "llm-llamacpp")]
+    if loads_local {
+        let path = loaded_path.as_deref();
+        if let Some(pending) = model_checks::gate::pending(
+            app,
+            model_id,
+            path,
+            integrity_override,
+            loaded_file_sha256.as_deref(),
+        )
+        .await
+        {
+            let skip = app
+                .try_state::<model_checks::ModelCheckState>()
+                .map(|state| state.begin())
+                .unwrap_or_default();
+            publish_load_phase(
+                app,
+                chat,
+                identity,
+                model_id,
+                &name,
+                LoadPhase::Checking,
+                None,
+            );
+            model_checks::gate::run(app, model_id, pending, Arc::clone(&session.adapter), skip)
+                .await;
+        }
+    }
 
     if cancelled(cancel) || superseded(chat, identity, mode) {
         return Ok(LoadOutcome::Cancelled);
@@ -620,189 +660,9 @@ pub(crate) async fn load_api_key_model(
 /// `file_sha256` — only a successful download/update/import may do that
 /// (research.md Entscheidung 6).
 #[cfg(feature = "llm-llamacpp")]
-async fn resolve_local_model_metadata(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    model_id: &str,
-    integrity_override: bool,
-) -> Result<LocalModelMetadata> {
-    let canonical =
-        paths::canonical_model_file(app, model_id)?.ok_or_else(|| HaexError::ModelNotFound {
-            id: model_id.to_string(),
-        })?;
-
-    let db = active_database(state)?;
-    let id_owned = model_id.to_string();
-    let row = db
-        .read(move |r| {
-            let row = models_store::get_model(r, &id_owned)?.ok_or_else(|| {
-                haex_crdt::Error::from(haex_crdt::rusqlite::Error::QueryReturnedNoRows)
-            })?;
-            Ok(row)
-        })
-        .await
-        .map_err(|_| HaexError::ModelNotFound {
-            id: model_id.to_string(),
-        })?;
-
-    if integrity_override {
-        // Persist the explicit safety decision before loading. If this
-        // write fails, continuing would create a successful load that is
-        // no longer visibly marked as untrusted.
-        let db = active_database(state)?;
-        let id_for_update = model_id.to_string();
-        let status_update = db
-            .write(move |tx| {
-                models_store::set_integrity_status(
-                    tx,
-                    &id_for_update,
-                    models_store::IntegrityStatus::Untrusted,
-                )
-            })
-            .await
-            .map_err(|e| HaexError::ModelIntegrityError {
-                model_id: model_id.to_string(),
-                reason: format!("persisting untrusted status: {e}"),
-            })?;
-        if status_update == 0 {
-            return Err(HaexError::ModelIntegrityError {
-                model_id: model_id.to_string(),
-                reason: "model row disappeared while marking it untrusted".into(),
-            });
-        }
-    } else {
-        verify_local_model_integrity(
-            state,
-            model_id,
-            &canonical.absolute_path,
-            row.file_sha256.as_deref(),
-        )
-        .await?;
-    }
-
-    // Prefer the persisted `tokenizer_repo` (migration 0009 onwards).
-    // The catalog fallback covers pre-0009 rows the lazy backfill in
-    // `list_installed_models` has not yet touched.
-    let tokenizer_repo = row
-        .tokenizer_repo
-        .or_else(|| crate::catalog::get(model_id).map(|e| e.tokenizer_repo.clone()))
-        .ok_or_else(|| HaexError::InvalidInput {
-            reason: format!("tokenizer_repo missing for model {model_id}"),
-        })?;
-
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let drafter = crate::models::drafter::for_load(paths::models_root(app)?, model_id).await;
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    let drafter = None;
-    // What this device's person chose for the model's context (spec 086); Auto while nothing is.
-    let device = db.device_id();
-    let setting_id = model_id.to_string();
-    let setting = db
-        .read(move |r| crate::models::context_setting::read(r, device, &setting_id))
-        .await?;
-    Ok((
-        canonical.absolute_path,
-        row.context_window,
-        tokenizer_repo,
-        drafter,
-        setting,
-    ))
-}
-
-/// Model file, context window, tokenizer repository, installed drafter and the context setting of this
-/// device of a local model.
-#[cfg(feature = "llm-llamacpp")]
-type LocalModelMetadata = (
-    std::path::PathBuf,
-    Option<i64>,
-    String,
-    Option<std::path::PathBuf>,
-    crate::models::context_setting::ContextSetting,
-);
-
-/// Mandatory pre-load integrity gate for local models (contracts/
-/// tauri-commands.md §"load_model und lokale Integritätsprüfung",
-/// research.md Entscheidung 6). Recomputes the full SHA-256 of the
-/// canonical file in a blocking task and compares it against
-/// `models.file_sha256`. Only an exact match lets the normal load
-/// proceed; every other outcome returns a structured error the frontend
-/// renders as the integrity decision dialog (`load_untrusted` /
-/// `repair_source` / `choose_other`).
-#[cfg(feature = "llm-llamacpp")]
-async fn verify_local_model_integrity(
-    state: &State<'_, AppState>,
-    model_id: &str,
-    absolute_path: &std::path::Path,
-    expected_sha256: Option<&str>,
-) -> Result<()> {
-    let Some(expected) = expected_sha256.filter(|s| crate::models::hash::is_valid_sha256_hex(s))
-    else {
-        return Err(HaexError::ModelIntegrityUnknown {
-            model_id: model_id.to_string(),
-            expected_sha256: expected_sha256.map(str::to_string),
-        });
-    };
-
-    let path_owned = absolute_path.to_path_buf();
-    let hash_result =
-        tauri::async_runtime::spawn_blocking(move || crate::models::hash::sha256_file(&path_owned))
-            .await
-            .map_err(|e| HaexError::ModelIntegrityError {
-                model_id: model_id.to_string(),
-                reason: format!("hashing task join: {e}"),
-            })?;
-
-    let actual = hash_result.map_err(|e| HaexError::ModelIntegrityError {
-        model_id: model_id.to_string(),
-        reason: e.to_string(),
-    })?;
-
-    if actual != expected {
-        // Keep the persisted status aligned with the failed check. This is
-        // best-effort because the mismatch itself must remain the reported
-        // error and the expected file hash must never be rewritten here.
-        if let Ok(db) = active_database(state) {
-            let id_for_update = model_id.to_string();
-            let _ = db
-                .write(move |tx| {
-                    models_store::set_integrity_status(
-                        tx,
-                        &id_for_update,
-                        models_store::IntegrityStatus::Untrusted,
-                    )
-                })
-                .await;
-        }
-        return Err(HaexError::ModelIntegrityMismatch {
-            model_id: model_id.to_string(),
-            expected_sha256: expected.to_string(),
-            actual_sha256: actual,
-        });
-    }
-
-    // Match — record the confirmation so the model list reflects the
-    // latest check. Never touches `file_sha256` itself (Entscheidung 6).
-    // Best-effort: a failure here must not turn a successful integrity
-    // check into a blocked load.
-    if let Ok(db) = active_database(state) {
-        let id_for_update = model_id.to_string();
-        let _ = db
-            .write(move |tx| {
-                models_store::set_integrity_status(
-                    tx,
-                    &id_for_update,
-                    models_store::IntegrityStatus::Verified,
-                )
-            })
-            .await;
-    }
-    Ok(())
-}
-
-#[cfg(feature = "llm-llamacpp")]
 async fn load_local_model_from_metadata(
     model_id: &str,
-    (path, context_window, tokenizer_repo, drafter, setting): LocalModelMetadata,
+    (path, _verified_sha256, context_window, tokenizer_repo, drafter, setting): LocalModelMetadata,
 ) -> Result<ActiveSession> {
     // The engine follows from the file's own architecture (spec 070); a model no compiled engine
     // loads fails here with a message, not inside the engine.

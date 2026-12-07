@@ -1,0 +1,6 @@
+# failed call_not_valid
+# synthetic
+<tool_call>
+<function=get_weather>
+</function>
+</tool_call>

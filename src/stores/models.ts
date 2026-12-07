@@ -13,6 +13,7 @@ import type { CatalogEntryWithFit } from '~/composables/useCatalog'
 import type { ResolveDefaultModelResult } from '~/composables/usePreferences'
 import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
 import { usable } from '~/lib/cli-tools'
+import { useModelLoadStatus } from '~/composables/useModelLoadStatus'
 import { useModelInventory } from '~/composables/useModelInventory'
 import { useModelIntegrity } from '~/composables/useModelIntegrity'
 import { useReasoningPreference } from '~/composables/useReasoningPreference'
@@ -160,21 +161,14 @@ export const useModelsStore = defineStore('models', () => {
       setError,
     })
 
-  /** Localised label for the current loading phase, if any. */
-  const loadingLabel = computed<string | null>(() => {
-    const phase = loadingPhase.value
-    if (!phase || phase === 'ready') return null
-    const key =
-      phase === 'connecting'
-        ? 'chat.loading.connecting'
-        : phase === 'cuda-jit-warmup'
-          ? 'chat.loading.cudaJitWarmup'
-          : 'chat.loading.loading'
-    return t(key, {
-      modelName: loadingModelName.value,
-      providerName: loadingProviderName.value ?? '',
-    })
-  })
+  const { loadingLabel, canSkipChecks, skipChecks } = useModelLoadStatus(
+    loadingPhase,
+    loadingModelName,
+    loadingProviderName,
+    t,
+    () => chat.skipModelChecksAsync(),
+    (error) => setError(errString(error)),
+  )
 
   /** Refreshes the backend's currently active model snapshot. */
   async function refreshActiveModel() {
@@ -576,6 +570,8 @@ export const useModelsStore = defineStore('models', () => {
     updateEffortLevel,
     modelGroups,
     loadingLabel,
+    canSkipChecks,
+    skipChecks,
     refreshInstalledAndCatalog,
     refreshProviders,
     refreshActiveModel,

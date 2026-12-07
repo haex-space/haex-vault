@@ -310,6 +310,8 @@
       "connecting": "Connecting to {providerName}…",
       "loading": "Loading {modelName}…",
       "cudaJitWarmup": "Optimising GPU for the first run of {modelName}, one-off ~30 seconds…",
+      "checking": "Checking {modelName} before first use…",
+      "skipChecks": "Skip",
       "ready": "Ready",
       "error": "Model could not be loaded",
       "retry": "Try loading again",

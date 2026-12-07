@@ -310,6 +310,8 @@
       "connecting": "Verbinde mit {providerName}…",
       "loading": "Lade {modelName}…",
       "cudaJitWarmup": "Optimiere GPU für erste Nutzung von {modelName}, dauert einmalig etwa 30 Sekunden…",
+      "checking": "{modelName} wird vor der ersten Nutzung geprüft…",
+      "skipChecks": "Überspringen",
       "ready": "Bereit",
       "error": "Modell konnte nicht geladen werden",
       "retry": "Erneut laden",

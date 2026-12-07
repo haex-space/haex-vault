@@ -1,4 +1,4 @@
-use super::{finish_reason, probe, prompt_for, stream_error, PromptParts};
+use super::{finish_reason, output_format, probe, prompt_for, stream_error, PromptParts};
 use crate::adapters::types::{
     ChatMessage, ChatRequest, ChatRole, Sampling, StreamError, ToolSpec, ToolTemplateProbe,
 };
@@ -149,4 +149,11 @@ fn the_finish_reason_follows_the_contract() {
 fn one_adapter_can_be_shared_between_tasks() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<super::LlamaCppAdapter>();
+}
+
+#[test]
+fn the_output_format_is_named_for_a_known_template_and_absent_for_an_unknown_one() {
+    assert_eq!(output_format(&parts(GEMMA4)), Some("gemma4"));
+    assert_eq!(output_format(&parts(QWEN3)), Some("hermes-json"));
+    assert_eq!(output_format(&parts("{{ messages }}")), None);
 }

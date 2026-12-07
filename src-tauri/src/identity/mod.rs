@@ -60,6 +60,8 @@ mod migrations_contacts_self;
 mod migrations_contacts_self_tests;
 #[cfg(test)]
 mod migrations_contacts_tests;
+mod migrations_core_a;
+mod migrations_core_b;
 mod migrations_default_model;
 #[cfg(test)]
 mod migrations_default_model_tests;
@@ -104,6 +106,9 @@ mod migrations_mcp_agents_tests;
 mod migrations_model_access;
 #[cfg(test)]
 mod migrations_model_access_tests;
+mod migrations_model_checks;
+#[cfg(test)]
+mod migrations_model_checks_tests;
 mod migrations_passwords;
 mod migrations_passwords_owner;
 #[cfg(test)]

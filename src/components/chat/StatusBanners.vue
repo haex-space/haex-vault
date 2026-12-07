@@ -9,6 +9,7 @@
 import { toast } from 'vue-sonner'
 import type { ToolNotice } from '~/composables/useToolNotice'
 import { profileLabel } from '~/lib/agents/profiles'
+import { useModelsStore } from '~/stores/models'
 
 const props = defineProps<{
   displayedError: string | null
@@ -28,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const models = useModelsStore()
 
 /** The text of the notice: a notice of an agent profile names it ("Standard" translated), the topic
  * or the extension it lacks (spec 083 US5). */
@@ -111,9 +113,17 @@ watch(
 
   <div
     v-if="loadingLabel"
-    class="border-b border-primary/20 bg-primary/10 p-3 text-sm text-primary"
+    class="flex items-center gap-3 border-b border-primary/20 bg-primary/10 p-3 text-sm text-primary"
     role="status"
   >
-    {{ loadingLabel }}
+    <span class="flex-1">{{ loadingLabel }}</span>
+    <button
+      v-if="models.canSkipChecks"
+      type="button"
+      class="text-xs underline"
+      @click="models.skipChecks()"
+    >
+      {{ t('chat.loading.skipChecks') }}
+    </button>
   </div>
 </template>

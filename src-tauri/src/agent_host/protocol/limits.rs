@@ -19,6 +19,9 @@ pub const TITLE_MAX_BYTES: usize = 256;
 pub const BRANCH_MAX_BYTES: usize = 256;
 /// The most of a request's prompt, and of its options together, a `request` event carries.
 pub const REQUEST_PREVIEW_BYTES: usize = 4 * 1024;
+/// How many `answer` and `instruction` commands of one session may wait for the agent, the one
+/// being delivered included; one more is refused `limitReached` (contracts/protocol.md).
+pub const CONTROL_QUEUE_LEN: usize = 32;
 
 const MINUTE_MS: i64 = 60 * 1000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
@@ -42,5 +45,7 @@ const _: () = {
     assert!(2 * REQUEST_PREVIEW_BYTES < MAX_RECOVERY_ITEM_BYTES);
     assert!(4 * TITLE_MAX_BYTES + 4 * BRANCH_MAX_BYTES < MAX_RECOVERY_ITEM_BYTES);
     assert!(OUTPUT_CHUNK_BYTES < MAX_EVENT_BYTES);
+    // An `output` result carries one chunk in base64.
+    assert!(OUTPUT_CHUNK_BYTES.div_ceil(3) * 4 < MAX_RECOVERY_ITEM_BYTES);
     assert!(MAX_EVENT_BYTES < MAX_SEALED_BYTES);
 };

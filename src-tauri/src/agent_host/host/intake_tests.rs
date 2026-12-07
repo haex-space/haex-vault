@@ -35,12 +35,12 @@ fn stranger() -> PeerKey {
 /// Counts its calls, writes a log row so the test can see the effect, and answers as told.
 struct Stub {
     calls: AtomicUsize,
-    reply: Reply,
+    reply: fn() -> Reply,
     fail_first: bool,
 }
 
 impl Stub {
-    fn answering(reply: Reply) -> Arc<Self> {
+    fn answering(reply: fn() -> Reply) -> Arc<Self> {
         Arc::new(Self {
             calls: AtomicUsize::new(0),
             reply,
@@ -68,7 +68,7 @@ impl Handler for Stub {
         if self.fail_first && call_number == 0 {
             return Err(StoreError::Corrupt("the handler failed"));
         }
-        Ok(self.reply.clone())
+        Ok((self.reply)())
     }
 }
 
@@ -108,7 +108,7 @@ fn rig_with(stop: Arc<Stub>, config: HostConfig) -> Rig {
 
 fn rig() -> Rig {
     rig_with(
-        Stub::answering(Reply::Accepted(None)),
+        Stub::answering(|| Reply::Accepted(None)),
         HostConfig::new(3)
             .accept_controller(controller())
             .with_project("git:example.org/a/b", "/work/b"),
@@ -195,7 +195,7 @@ fn a_command_is_answered_with_a_result_sealed_to_its_sender() {
 #[test]
 fn the_data_of_the_handler_is_the_data_of_the_result() {
     let rig = rig_with(
-        Stub::answering(Reply::Accepted(Some(json!({"session": SESSION})))),
+        Stub::answering(|| Reply::Accepted(Some(json!({"session": SESSION})))),
         HostConfig::new(3).accept_controller(controller()),
     );
     rig.send(&rig.envelope(MessageType::Stop, json!({})));
@@ -208,7 +208,7 @@ fn the_data_of_the_handler_is_the_data_of_the_result() {
 #[test]
 fn a_refusal_of_the_handler_is_the_reason_of_the_result() {
     let rig = rig_with(
-        Stub::answering(Reply::Refused(Reason::UnknownSession)),
+        Stub::answering(|| Reply::Refused(Reason::UnknownSession)),
         HostConfig::new(3).accept_controller(controller()),
     );
     assert_eq!(
@@ -225,7 +225,7 @@ fn a_refusal_of_the_handler_is_the_reason_of_the_result() {
 #[test]
 fn results_are_numbered_in_the_stream_of_each_recipient() {
     let rig = rig_with(
-        Stub::answering(Reply::Accepted(None)),
+        Stub::answering(|| Reply::Accepted(None)),
         HostConfig::new(3)
             .accept_controller(controller())
             .accept_controller(stranger()),
@@ -384,7 +384,7 @@ fn the_validity_is_checked_in_the_order_skew_expired_too_long() {
 #[test]
 fn a_nonce_that_was_used_is_a_replay_but_another_sender_may_use_it() {
     let rig = rig_with(
-        Stub::answering(Reply::Accepted(None)),
+        Stub::answering(|| Reply::Accepted(None)),
         HostConfig::new(3)
             .accept_controller(controller())
             .accept_controller(stranger()),
@@ -426,7 +426,7 @@ fn a_replay_is_refused_also_after_the_host_restarted() {
         HostConfig::new(3).accept_controller(controller()),
     )
     .expect("intake");
-    intake.register(MessageType::Stop, Stub::answering(Reply::Accepted(None)));
+    intake.register(MessageType::Stop, Stub::answering(|| Reply::Accepted(None)));
     let sealed = rig.seal_from(&rig.controller_seal, &command);
     // The first store is still open in `rig`; SQLite serialises the two connections.
     assert_eq!(
@@ -513,7 +513,7 @@ fn a_clock_that_jumped_back_cannot_make_an_expired_message_current() {
 fn the_nonce_and_the_effect_of_a_command_are_recorded_in_one_transaction() {
     let stub = Arc::new(Stub {
         calls: AtomicUsize::new(0),
-        reply: Reply::Accepted(None),
+        reply: || Reply::Accepted(None),
         fail_first: true,
     });
     let rig = rig_with(stub, HostConfig::new(3).accept_controller(controller()));

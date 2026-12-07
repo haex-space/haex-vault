@@ -86,6 +86,8 @@ pub struct View {
     buffer: usize,
     sessions: BTreeMap<String, StreamView>,
     control: StreamView,
+    /// The whole of each shortened request fetched with `output`, by session and request id.
+    whole_requests: BTreeMap<(String, String), Value>,
 }
 
 impl Default for View {
@@ -100,6 +102,7 @@ impl View {
             buffer,
             sessions: BTreeMap::new(),
             control: StreamView::new(buffer),
+            whole_requests: BTreeMap::new(),
         }
     }
 
@@ -139,6 +142,48 @@ impl View {
     /// The results applied so far, in order.
     pub fn results(&self) -> &[Item] {
         self.control.items()
+    }
+
+    /// The `request` event of a request of the session, if it was applied.
+    pub fn request(&self, session: &str, request_id: &str) -> Option<&Item> {
+        self.events(session)
+            .iter()
+            .find(|event| event.kind == "request" && event.body["requestId"] == request_id)
+    }
+
+    /// Keeps the whole of a shortened request, as reassembled from its output. It must be the
+    /// request the event names; `false` when it is not.
+    pub fn take_whole_request(&mut self, session: &str, whole: Value) -> bool {
+        let Some(request_id) = whole["requestId"].as_str().map(str::to_owned) else {
+            return false;
+        };
+        if self.request(session, &request_id).is_none() {
+            return false;
+        }
+        self.whole_requests
+            .insert((session.to_owned(), request_id), whole);
+        true
+    }
+
+    /// The whole of a request: its event when nothing was cut, else the fetched output.
+    pub fn whole_request(&self, session: &str, request_id: &str) -> Option<&Value> {
+        let event = self.request(session, request_id)?;
+        if event.body["truncated"] == true {
+            self.whole_requests
+                .get(&(session.to_owned(), request_id.to_owned()))
+        } else {
+            Some(&event.body)
+        }
+    }
+
+    /// Whether the person can be offered to answer: the request is open, and the controller has
+    /// all of it (spec, Session 2026-12-07; a shortened request needs its output first).
+    pub fn answerable(&self, session: &str, request_id: &str) -> bool {
+        let ended = self.events(session).iter().any(|event| {
+            matches!(event.kind.as_str(), "answered" | "closed")
+                && event.body["requestId"] == request_id
+        });
+        !ended && self.whole_request(session, request_id).is_some()
     }
 }
 

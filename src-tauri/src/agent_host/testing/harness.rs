@@ -17,10 +17,10 @@ use super::test_seal::TestSeal;
 use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
 use crate::agent_host::host::commands::{Intake, Received};
 use crate::agent_host::host::config::HostConfig;
-use crate::agent_host::host::handlers_read;
 use crate::agent_host::host::outbox::{Outbox, Pass};
 use crate::agent_host::host::sessions::{NewSession, Origin, Sessions};
 use crate::agent_host::host::store::Store;
+use crate::agent_host::host::{handlers_read, handlers_write, outputs};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::DEFAULT_SKEW_TOLERANCE_MS;
 use crate::agent_host::protocol::relay::{Relay, Subscription};
@@ -64,12 +64,26 @@ impl HostHarness {
         controllers: u8,
         max_sessions: usize,
     ) -> Self {
+        Self::with_tolerance(
+            scripts,
+            controllers,
+            max_sessions,
+            DEFAULT_SKEW_TOLERANCE_MS,
+        )
+    }
+
+    /// The same with a store created with the skew tolerance `skew_tolerance_ms`.
+    pub(crate) fn with_tolerance(
+        scripts: impl IntoIterator<Item = Script>,
+        controllers: u8,
+        max_sessions: usize,
+        skew_tolerance_ms: i64,
+    ) -> Self {
         let dir = TempDir::new().expect("a temporary directory");
         let project_dir = dir.path().join("project");
         let clock = ManualClock::new(START_MS);
         let store = Arc::new(
-            Store::open(&dir.path().join("host.db"), DEFAULT_SKEW_TOLERANCE_MS)
-                .expect("the store opens"),
+            Store::open(&dir.path().join("host.db"), skew_tolerance_ms).expect("the store opens"),
         );
         let host_key = PeerKey([0xA0; 32]);
         let controllers: Vec<Controller> = (1..=controllers)
@@ -90,7 +104,6 @@ impl HostHarness {
             config.clone(),
         )
         .expect("the intake starts");
-        handlers_read::register(&mut intake);
         let wake = Arc::new(Notify::new());
         let sessions = Sessions::new(
             Arc::clone(&store),
@@ -98,6 +111,14 @@ impl HostHarness {
             clock.clock(),
             config,
             Arc::clone(&wake),
+        );
+        let launcher = Arc::new(FakeLauncher::new(scripts));
+        handlers_read::register(&mut intake);
+        outputs::register(&mut intake);
+        handlers_write::register(
+            &mut intake,
+            sessions.clone(),
+            Arc::clone(&launcher) as Arc<dyn AgentLauncher>,
         );
         let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
         let outbox = Arc::new(Outbox::new(
@@ -111,7 +132,7 @@ impl HostHarness {
             sessions,
             outbox,
             host_subscription: AsyncMutex::new(None),
-            launcher: Arc::new(FakeLauncher::new(scripts)),
+            launcher,
             _dir: dir,
             store,
             clock,
@@ -260,6 +281,82 @@ impl HostHarness {
                     .expect("opens for its recipient");
                 Envelope::parse(&opened.plaintext).expect("an envelope")
             })
+            .collect()
+    }
+
+    /// An intake over the same file opened anew, as after a restart of the host, with the
+    /// commands that only read.
+    pub(crate) fn reopened_intake(&self) -> Intake {
+        let store = Arc::new(
+            Store::open(
+                &self._dir.path().join("host.db"),
+                self.store.skew_tolerance_ms().expect("the tolerance"),
+            )
+            .expect("the store opens again"),
+        );
+        let mut intake = Intake::new(
+            store,
+            Arc::new(TestSeal::new(self.host_key)),
+            self.clock.clock(),
+            self.sessions.config().clone(),
+        )
+        .expect("the intake starts");
+        handlers_read::register(&mut intake);
+        intake
+    }
+
+    /// Seals `envelope` to the host as controller number `index`.
+    pub(crate) fn seal_from(&self, index: usize, envelope: &Envelope) -> Vec<u8> {
+        self.seal_bytes_from(index, &envelope.to_bytes().expect("the envelope fits"))
+    }
+
+    /// Seals any bytes to the host as controller number `index`.
+    pub(crate) fn seal_bytes_from(&self, index: usize, plaintext: &[u8]) -> Vec<u8> {
+        self.controllers[index]
+            .seal
+            .seal(&self.host_key, plaintext, self.clock.now())
+            .expect("the seal fits")
+    }
+
+    /// The body of the last result sealed to controller number `index`.
+    pub(crate) fn last_result(&self, index: usize) -> Value {
+        self.results_for(index)
+            .pop()
+            .expect("a result was sealed")
+            .body
+    }
+
+    /// Lets the tasks of the host and the fake agents run until they wait.
+    pub(crate) async fn settle(&self) {
+        for _ in 0..4 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    }
+
+    /// Starts a session with a `start` command of controller number `index` and waits until its
+    /// agent runs; the id of the session.
+    pub(crate) async fn start_by_command(&self, index: usize, prompt: &str) -> String {
+        let body = serde_json::json!({
+            "project": PROJECT, "agent": "fake", "prompt": prompt, "worktree": false,
+        });
+        self.send_command(index, MessageType::Start, None, body);
+        let result = self.last_result(index);
+        assert_eq!(result["outcome"], "accepted", "{result}");
+        self.settle().await;
+        result["data"]["session"]
+            .as_str()
+            .expect("the id of the session")
+            .to_owned()
+    }
+
+    /// The outcome of each command of `kind` in the log, in order.
+    pub(crate) fn log_outcomes(&self, kind: &str) -> Vec<String> {
+        self.store
+            .command_log()
+            .expect("the log")
+            .into_iter()
+            .filter(|row| row.kind == kind)
+            .map(|row| row.outcome)
             .collect()
     }
 }

@@ -284,6 +284,16 @@ impl ProviderAdapter for LlamaCppAdapter {
             .await
             .unwrap_or(ToolTemplateProbe::Inconclusive)
     }
+
+    fn output_format(&self) -> Option<&'static str> {
+        output_format(&self.model.prompt_parts())
+    }
+}
+
+/// The name of the format that reads this model's answers, or `None` when the engine does not know the
+/// syntax of its template.
+pub(super) fn output_format(parts: &PromptParts<'_>) -> Option<&'static str> {
+    parts.format.map(|f| f.name())
 }
 
 /// Renders the fixed message with and without the dummy tool through the real template and compares.

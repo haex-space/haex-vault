@@ -43,30 +43,30 @@ need A; C does not need B (a model with only the tool check still has results to
       `pub(crate)`). Do not edit that file before the answer. If it is refused, T013 becomes a local drain in
       `src-tauri/src/chat/model_checks/mod.rs` with a `ponytail:` comment naming the duplicate in `chat/eval/runner.rs` and
       `chat/compact/summarize.rs`.
-- [ ] T002 Run `graphify query` for each new artifact (the drain, the schema check, the template look, the markup list, the
+- [x] T002 Run `graphify query` for each new artifact (the drain, the schema check, the template look, the markup list, the
       managed state, the store functions) from the checkout, record the candidates and the decision per artifact in the PR
       description of A; the plan's table is the starting point.
-- [ ] T003 `git fetch` and list the migrations in `src-tauri/src/identity/` on `origin/main`; use the next free number for the
+- [x] T003 `git fetch` and list the migrations in `src-tauri/src/identity/` on `origin/main`; use the next free number for the
       table. If it is not `0074`, update the number in plan.md, research.md R6, data-model.md and this file in the same PR.
-- [ ] T004 Create the topic branch and worktree for PR A (`feat/113-model-checks-gate`).
+- [x] T004 Create the topic branch and worktree for PR A (`feat/113-model-checks-gate`).
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 [P] Test first: `src-tauri/src/llm/llamacpp/formats/formats_tests.rs` gets tests for `leftover_markup`: each of the
+- [x] T005 [P] Test first: `src-tauri/src/llm/llamacpp/formats/formats_tests.rs` gets tests for `leftover_markup`: each of the
       three formats' `marker()` and `stray_markers()` is found as kind `Tool` unless it overlaps a thinking tag, each
       `thinking()` tag is found as kind `Thinking` (which wins on overlap), a clean answer returns `None`, text with another
       family's marker is found; and a test that pins a digest of every declared
       marker (research R5) next to `OUTPUT_SUPPORT_VERSION`. Seen to fail.
-- [ ] T006 Add `leftover_markup`, `Leftover { kind, marker }`, `LeftoverKind` and `OUTPUT_SUPPORT_VERSION` (= 1, with the
+- [x] T006 Add `leftover_markup`, `Leftover { kind, marker }`, `LeftoverKind` and `OUTPUT_SUPPORT_VERSION` (= 1, with the
       `ponytail:` comment of research R5) to `src-tauri/src/llm/llamacpp/formats/mod.rs`, derived from `FORMATS`; declare
       the Qwen XML and Hermes stray fragments in their formats and ensure `parse` removes them from returned content.
-- [ ] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks` exists
+- [x] T007 [P] Test first: `src-tauri/src/identity/migrations_model_checks_tests.rs` asserts the table `model_checks` exists
       after all migrations with the columns, foreign key to `known_devices`, and primary key
       `(vault_device_uuid, model_id, check_name)` of data-model.md. Seen to fail.
-- [ ] T008 Split `src-tauri/src/identity/migrations.rs` by migration group into modules under 500 lines, then add
+- [x] T008 Split `src-tauri/src/identity/migrations.rs` by migration group into modules under 500 lines, then add
       `src-tauri/src/identity/migrations_model_checks.rs` (`CREATE TABLE model_checks …`) and register it under the number
       of T003, including the schema-version doc comment in the new module.
-- [ ] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds only for the current device UUID, the
+- [x] T009 [P] Test first: `src-tauri/src/chat/model_checks/store_tests.rs`: a row holds only for the current device UUID, the
       hash of the file actually loaded and both versions and is stale when any of those changes; verify an override load with
       a `NULL` registry hash uses the loaded file's hash without changing the registry; the missing checks are the expected ones
       without a holding row; `write_row` writes one check's row in its own transaction and replaces by
@@ -74,15 +74,15 @@ need A; C does not need B (a model with only the tool check still has results to
       `capabilities` (`tool_use`) of the model's row untouched (FR-011); the report carries `stale`, `missing`, `hasFinding`
       and the aggregate speed (`1000 * tokens / milliseconds` over the latest holding row for each check, absent without data
       or when summed duration is zero). Seen to fail.
-- [ ] T010 Add `src-tauri/src/chat/model_checks/store.rs` with `Check`, `Status`, `FailureKind` (serde snake_case, `ts-rs`
+- [x] T010 Add `src-tauri/src/chat/model_checks/store.rs` with `Check`, `Status`, `FailureKind` (serde snake_case, `ts-rs`
       derive), the row type, and the functions of T009, using the database access the other stores use
       (`src-tauri/src/storage/models.rs` is the pattern). Register `mod model_checks;` in `src-tauri/src/chat/mod.rs`.
-- [ ] T011 [P] Test first: `src-tauri/src/llm/llamacpp/adapter_tests.rs` asserts `output_format()` returns the detected
+- [x] T011 [P] Test first: `src-tauri/src/llm/llamacpp/adapter_tests.rs` asserts `output_format()` returns the detected
       format's name for a model with a known template and `None` for the default adapter. Seen to fail.
-- [ ] T012 Add `ProviderAdapter::output_format(&self) -> Option<&'static str>` (default `None`) in
+- [x] T012 Add `ProviderAdapter::output_format(&self) -> Option<&'static str>` (default `None`) in
       `src-tauri/src/adapters/mod.rs` and its llama.cpp implementation in `src-tauri/src/llm/llamacpp/adapter.rs`
       (`ChatFormat::name()`).
-- [ ] T013 After T001 is answered: widen `Answer` and `ask` in `src-tauri/src/chat/eval/runner.rs` as proposed. The existing
+- [x] T013 After T001 is answered: widen `Answer` and `ask` in `src-tauri/src/chat/eval/runner.rs` as proposed. The existing
       tests in `src-tauri/src/chat/eval/runner_tests.rs` stay green unchanged.
 
 **Checkpoint**: markup, table, store, adapter hook and the drain exist and are tested; nothing runs them yet.
@@ -95,48 +95,48 @@ leaked or lost tool call is found with its kind.
 **Independent Test**: The verdict tests with recorded outputs (no model), and the gate tests with the scripted adapter of
 `src-tauri/src/chat/eval/testing.rs`; in the app, quickstart steps 1 to 3 and 5.
 
-- [ ] T014 [P] [US1] Fixtures in `src-tauri/src/chat/model_checks/fixtures/{hermes,qwen_xml,gemma4}/`: for each format a clean
+- [x] T014 [P] [US1] Fixtures in `src-tauri/src/chat/model_checks/fixtures/{hermes,qwen_xml,gemma4}/`: for each format a clean
       call, a call left as text (including wrapper-free Qwen function/parameter tags and closing fragments), a plain-words answer,
       and a call of another tool or with an input the schema rejects; the
       first line of each file holds the expected `# status kind` (quickstart, "Add a recorded output"). They are written from
       `specs/070-llama-cpp-engine/contracts/tool-call-formats.md` and marked `# synthetic`; T036 replaces them with recorded
       outputs.
-- [ ] T015 [P] [US1] Test first: `src-tauri/src/chat/model_checks/verdict_tests.rs`: every fixture of T014 is pushed through the
+- [x] T015 [P] [US1] Test first: `src-tauri/src/chat/model_checks/verdict_tests.rs`: every fixture of T014 is pushed through the
       engine's output parser and the tool-check verdict and equals its header; the precedence of research R8 (error, markup,
       no call, not valid, passed) holds for a table of cases. Seen to fail.
-- [ ] T016 [US1] Add `src-tauri/src/chat/model_checks/verdict.rs` with the tool-check verdict over the drained answer, using
+- [x] T016 [US1] Add `src-tauri/src/chat/model_checks/verdict.rs` with the tool-check verdict over the drained answer, using
       `leftover_markup` (T006) and `valid_against` (`src-tauri/src/chat/eval/scoring.rs`).
-- [ ] T017 [US1] Test first: `src-tauri/src/chat/model_checks/mod_tests.rs` with the scripted adapter: (a) every check holds, so
+- [x] T017 [US1] Test first: `src-tauri/src/chat/model_checks/mod_tests.rs` with the scripted adapter: (a) every check holds, so
       the gate does nothing and reports no phase; (b) a missing check runs and its row is written as soon as that check finishes;
       (c) a template that ignores tools writes the tool check as `skipped`; (d) dropping the run (what the vault's gate does on
       close) writes nothing for the unfinished check and keeps the finished ones; (e) the skip token cancels the request in
       flight, keeps the finished ones and returns, and the load goes on;
       (f) the 90-second per-check deadline writes `error`, while the shared run deadline leaves the unfinished check unwritten;
       (g) a stream error is `error`, written, and not run again. Seen to fail.
-- [ ] T018 [US1] Add `src-tauri/src/chat/model_checks/requests.rs` (the fixed text, example tool and caps of each check, research
+- [x] T018 [US1] Add `src-tauri/src/chat/model_checks/requests.rs` (the fixed text, example tool and caps of each check, research
       R4 provisional; the tool check now) and `src-tauri/src/chat/model_checks/mod.rs`: `CHECK_SUITE_VERSION` (= 1),
       `ModelCheckState` (the skip token), and the gate function: reads the missing checks (T010), runs them in order under one
       120 s deadline with the `Sampling::Deterministic` request through `ask` (T013), gives each request a 90 s deadline,
       does not start a check with less than 4 s left, writes each row the moment it completes (including timeout as `error`),
       emits `model-checks-updated`.
-- [ ] T019 [US1] Split `src/composables/useChat.ts` into focused composables so touched files remain under 500 lines. In
+- [x] T019 [US1] Split `src/composables/useChat.ts` into focused composables so touched files remain under 500 lines. In
       `src-tauri/src/chat/model_loading.rs` add `LoadPhase::Checking` (wire `checking`) and one call of the gate before the
       existing `cancelled(cancel) || superseded(...)` check that precedes the `match mode` block (so that check still runs
       after the checks), when the local model has missing check results, publishing the phase through the existing
       `publish_load_phase`. The load
       has no cancel token and holds the engine exclusively (research R1), so the gate needs no cancel path besides T020.
       Nothing else changes in this file; update its header line count.
-- [ ] T020 [US1] Add `src-tauri/src/chat/model_checks/commands.rs` with `skip_model_checks`, `.manage(ModelCheckState::default())`
+- [x] T020 [US1] Add `src-tauri/src/chat/model_checks/commands.rs` with `skip_model_checks`, `.manage(ModelCheckState::default())`
       and the command registration in `src-tauri/src/lib.rs` (a guardrail command: not an agent action, ADR 0006).
-- [ ] T021 [P] [US1] Add `EVENT_MODEL_CHECKS_UPDATED` (`model-checks-updated`) beside `EVENT_MODEL_TOOL_USE_UPDATED` in
+- [x] T021 [P] [US1] Add `EVENT_MODEL_CHECKS_UPDATED` (`model-checks-updated`) beside `EVENT_MODEL_TOOL_USE_UPDATED` in
       `src-tauri/src/chat/events.rs`, with its test in `src-tauri/src/chat/events_tests.rs`.
-- [ ] T022 [P] [US1] Test first: `scripts/check-model-checks.ts` (node --test): the phase `checking` gives the label key
+- [x] T022 [P] [US1] Test first: `scripts/check-model-checks.ts` (node --test): the phase `checking` gives the label key
       `chat.loading.checking` and shows the Skip control; every other phase does not show it. Seen to fail.
-- [ ] T023 [US1] Frontend: add `'checking'` to `ModelLoadPhase` and a `skipModelChecks` invoke in the composable extracted
+- [x] T023 [US1] Frontend: add `'checking'` to `ModelLoadPhase` and a `skipModelChecks` invoke in the composable extracted
       from `src/composables/useChat.ts`; the label in `src/stores/models.ts` (`loadingLabel`); the Skip button in
       `src/components/chat/StatusBanners.vue`; `chat.loading.checking` and `chat.loading.skipChecks` in
       `src/i18n/locales/en.json` and `de.json`.
-- [ ] T024 [US1] Log one line per finished check and one per early end through the diagnostic log (contracts, "Log line"), in
+- [x] T024 [US1] Log one line per finished check and one per early end through the diagnostic log (contracts, "Log line"), in
       `src-tauri/src/chat/model_checks/mod.rs`, with a test in `mod_tests.rs` that the line holds the marker and no answer text
       (SC-006).
 - [ ] T025 [US1] Manual check with a real model (quickstart steps 1 to 3 and the initial-run part of step 5): the status line shows `checking`, the field is

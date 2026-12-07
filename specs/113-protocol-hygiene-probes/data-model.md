@@ -16,11 +16,11 @@ The speed figure is not a check: it is derived from the finished rows (below).
 ## Status
 
 `passed`, `failed`, `skipped`, `error` are stored. `not_finished` is a state of a check that has no row: it is shown, never
-written (spec FR-009, FR-013).
+written (spec FR-009, FR-013). The stored `verdict` cell contains the status and, for failures, the kind as `failed:<kind>` so sync applies both atomically.
 
 ## Failure kind
 
-Stored with a `failed` row; `NULL` otherwise.
+Stored in the same `verdict` cell as `failed:<kind>`; other statuses have no failure kind.
 
 | Kind                     | Meaning                                                                  | Set by                         |
 | ------------------------ | ------------------------------------------------------------------------ | ------------------------------ |
@@ -34,20 +34,19 @@ An engine error is the status `error`, never a failure kind (spec FR-004, Edge C
 
 ## Table `model_checks` (migration `0074`)
 
-| Column              | Type             | Notes                                                                |
-| ------------------- | ---------------- | -------------------------------------------------------------------- |
-| `vault_device_uuid` | TEXT NOT NULL    | the device whose model produced these results; FK to `known_devices` |
-| `model_id`          | TEXT NOT NULL    | catalog id or `models.id` of the local model                         |
-| `check_name`        | TEXT NOT NULL    | one of the four names above                                          |
-| `status`            | TEXT NOT NULL    | `passed` \| `failed` \| `skipped` \| `error`                         |
-| `failure_kind`      | TEXT NULL        | set only with `failed`                                               |
-| `matched_marker`    | TEXT NULL        | the fixed marker string a leak matched; never the answer text        |
-| `duration_ms`       | INTEGER NOT NULL | time of the request; 0 for `skipped`                                 |
-| `completion_tokens` | INTEGER NULL     | from the stream's `Done`; for the speed figure                       |
-| `file_sha256`       | TEXT NOT NULL    | SHA-256 of the file actually loaded for the check                    |
-| `suite_version`     | INTEGER NOT NULL | `CHECK_SUITE_VERSION` at the time                                    |
-| `support_version`   | INTEGER NOT NULL | `OUTPUT_SUPPORT_VERSION` at the time                                 |
-| `finished_at`       | INTEGER NOT NULL | epoch milliseconds                                                   |
+| Column              | Type             | Notes                                                                   |
+| ------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `vault_device_uuid` | TEXT NOT NULL    | the device whose model produced these results; FK to `known_devices`    |
+| `model_id`          | TEXT NOT NULL    | catalog id or `models.id` of the local model                            |
+| `check_name`        | TEXT NOT NULL    | one of the four names above                                             |
+| `verdict`           | TEXT NOT NULL    | `passed`, `skipped`, `error`, or `failed:<failure_kind>`; one CRDT cell |
+| `matched_marker`    | TEXT NULL        | the fixed marker string a leak matched; never the answer text           |
+| `duration_ms`       | INTEGER NOT NULL | time of the request; 0 for `skipped`                                    |
+| `completion_tokens` | INTEGER NULL     | from the stream's `Done`; for the speed figure                          |
+| `file_sha256`       | TEXT NOT NULL    | SHA-256 of the file actually loaded for the check                       |
+| `suite_version`     | INTEGER NOT NULL | `CHECK_SUITE_VERSION` at the time                                       |
+| `support_version`   | INTEGER NOT NULL | `OUTPUT_SUPPORT_VERSION` at the time                                    |
+| `finished_at`       | INTEGER NOT NULL | epoch milliseconds                                                      |
 
 Primary key `(vault_device_uuid, model_id, check_name)`, with `ON DELETE CASCADE` to `known_devices`. Results are queried
 only for the current device UUID. A synced row from another device, or one carried by a copied vault file, never counts as
