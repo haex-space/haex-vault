@@ -34,6 +34,15 @@ in one pass in every repository, so no screen shows the old and the new meaning 
 The layer's design check can list every old neutral use (its migration mode). Run on the host's `src/` today it finds
 40 old neutral uses in 25 files, and 22 colour literals in other places.
 
+## Clarifications
+
+### Session 2026-12-07
+
+- Q: What does the host's check do with the 22 colour literals? → A: Option A. The check is binding from this change
+  on, but only for the old neutral names; the literals get their own follow-up and are silenced meanwhile by one
+  exception with a reason (the check has no switch for its colour rules, so the exception names those three rules
+  and the host's source), which the check itself reports the day it silences nothing.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Nothing on screen changes (Priority: P1)
@@ -153,9 +162,11 @@ it: no finding.
 - **FR-007**: The repository MUST hold a design check configuration for the host, the check MUST run with the
   other checks of the repository, and it MUST pass with the migration flag off at the end of this change. While the
   migration is open the flag is on and the check lists the old names.
-- **FR-008**: The colour literals the check lists today MAY stay; if the check is enforced for them, each one is
-  either moved to a token or declared as an exception with a reason. This change MUST NOT make the check fail on
-  them without a decision (see Assumptions).
+- **FR-008**: The host's check configuration MUST silence the colour rules (literals, palette classes, arbitrary
+  colours) for the host's source with one exception that names those rules and gives the reason (decided in a
+  follow-up), and MUST NOT silence the rule for the old neutral names. The 22 literals stay as they are in this
+  change. When the follow-up has moved or excepted them, the exception silences nothing and the check says so, which
+  is the reminder to remove it.
 - **FR-009**: Existing tests of the appearance code, of the token map and of the screens that used the old names
   MUST be moved to the new names and pass.
 - **FR-010**: The rename MUST land in one change set, so no state of the main branch mixes the old and the new
@@ -196,9 +207,8 @@ it: no finding.
   verified on the layer's side (spec 107 quickstart parts 2 to 6).
 - The seven appearance controls (step 3b) and the extension migration (step 4) follow in their own specs; until step
   3b the brand `secondary` and `tertiary` are not derived by the host and keep the layer's defaults.
-- The 22 colour literals are outside this change. The check's colour rules are not enforced for the host here; they get
-  a follow-up with a decision per place (a token or an exception with a reason). The plan decides how the check
-  configuration expresses that without hiding the old-name rule.
+- The 22 colour literals are outside this change (FR-008). Where the layer's script is run from (installed as a pinned
+  development dependency, or read from the layer's clone the build already fetches) is a plan decision.
 - The neutral values are equal today: the old neutral `secondary`, `muted` and `accent` have the same value in the
   light and the dark defaults, and the layer's `muted` equals its `hover` (tested in step 1). Under a tint of the
   "component" control they are set from the same source, so renaming does not change what is painted; SC-001 proves it.

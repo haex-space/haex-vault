@@ -31,4 +31,4 @@
 
 ## Notes
 
-- FR-008 leaves the handling of the 22 colour literals to the plan; clarify may take it up.
+- Clarify session 2026-12-07: one question asked (the 22 colour literals, answered A); FR-008 and the assumptions updated.
