@@ -35,6 +35,8 @@ use super::signature_chain::{label, validate, ChainError};
 use super::signature_cms::{parse, verify_signer, Parsed};
 use super::signature_manifest::check_files;
 use der::Decode;
+#[cfg(test)]
+pub(super) use test_support::embedded;
 
 /// Apple's root certificates, the trust anchors. Public data, from `roots/README.md`.
 const ROOTS: [&[u8]; 3] = [
@@ -213,8 +215,6 @@ fn decide(
     })
 }
 
-/// The embedded certificates, DER, for the test that all of them parse.
 #[cfg(test)]
-pub(super) fn embedded() -> (Vec<&'static [u8]>, Vec<&'static [u8]>) {
-    (ROOTS.to_vec(), INTERMEDIATES.to_vec())
-}
+#[path = "signature_test_support.rs"]
+mod test_support;

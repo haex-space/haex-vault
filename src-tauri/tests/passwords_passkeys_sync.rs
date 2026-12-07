@@ -2,7 +2,6 @@
 //! changes through the pull of spec 024, as `passwords_sync.rs` does. After both confirm with the
 //! same passkey and sync, the counter is 0 on both; a link made on one device appears on the other,
 //! and goes there when its passkey or the passkey's entry is deleted on the other device.
-//! (`passwords_sync.rs` is over the 500-line boundary, so these cases live here.)
 
 // These tests read raw vault state (rows) that the CRDT write path does not expose.
 #![allow(clippy::disallowed_methods)]
