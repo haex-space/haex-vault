@@ -16,24 +16,14 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   ssr: false,
   srcDir: 'src/',
-  // haex-ui Nuxt layer — provides Shadcn* + Ui* components and the theme
-  // tokens. Pinned by commit SHA so upstream changes never surprise our
-  // build. Layer declares its peers; we list them explicitly under
-  // `dependencies` below. It ships no i18n: pass translated labels to
-  // its components (e.g. `UiInputPassword` `labels`).
-  // Keep this on or after the haextension merge commit of #173 (UiProgress);
-  // it also carries #96: a closed context menu trigger no longer catches
-  // clicks meant for what lies above it, and #177: `UiDrawerModal` `dismissible`, which the dialogs
-  // that wait for an answer turn off (a click that only brings the window forward must not decline),
-  // and #178: the focus ring of fields is no longer half transparent (it read as disabled).
-  // #186 adds `UiButtonCopy` with `external`, `UiButtonDelete`, `UiButtonDownload` and the named icon
-  // buttons (close, back, edit, add, open-external, menu, info, refresh) on `UiButtonIcon`.
-  // #187 gives them the primary hover (`hover` prop), a slot on `UiButtonIcon`, and adds
-  // `UiButtonReveal`, `UiButtonMoveUp`, `UiButtonMoveDown`, `UiButtonSave` and `UiButtonLink`.
-  // #188 gives the copy, delete and download buttons the same plain colour as the other icon buttons.
-  extends: [
-    'github:haex-space/haextension/packages/haex-ui#b46f67d86ade1c9c3fbe639609e7f6b3d8dcec5b',
-  ],
+  // haex-ui Nuxt layer (`@haex-space/ui`, published from haextension) — provides
+  // Shadcn* + Ui* components and the theme tokens. Installed from npm instead of
+  // `github:`: c12 re-downloads a `github:` layer into `node_modules/.c12` on every
+  // config load, which races between `nuxt dev` forks and `nuxt prepare`.
+  // The layer declares its peers; we list them explicitly under `dependencies`
+  // below. It ships no i18n: pass translated labels to its components (e.g.
+  // `UiInputPassword` `labels`).
+  extends: ['@haex-space/ui'],
   build: {
     transpile: ['reka-ui'],
   },
