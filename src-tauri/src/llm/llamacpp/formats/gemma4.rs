@@ -37,6 +37,10 @@ impl ChatFormat for Gemma4 {
         &[CHANNEL_OPEN, CHANNEL_CLOSE]
     }
 
+    fn leak_markers(&self) -> &'static [&'static str] {
+        &[CALL_CLOSE]
+    }
+
     fn thinking(&self) -> Thinking {
         Thinking {
             open: "<|channel>thought",

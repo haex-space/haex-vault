@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { invokeLong, unwrap, createAndUnlock } from '../lib/flows.ts'
+import type { InvokeResult } from '../lib/platform/host.ts'
 import { pinnedModelFile, QWEN3_0_6B } from '../lib/local-model.ts'
 import { onDevice } from '../lib/platform/device-files.ts'
 import { scenario } from '../lib/scenario.ts'
@@ -108,11 +109,14 @@ scenario('model-checks-first-load', { timeoutMs: 900_000 }, async (ctx) => {
     async () => {
       // Pressing "Skip" before the checks run is a no-op, so press it until the load is over.
       await instance.invoke('skip_model_checks')
-      const answer = await instance.exec<{ ok: boolean } | null>(
+      const answer = await instance.exec<InvokeResult | null>(
         'return window.__haexE2eAnswers?.[arguments[0]] ?? null',
         [key],
       )
-      if (answer !== null) settledAt = Date.now()
+      if (answer !== null) {
+        settledAt = Date.now()
+        unwrap('activate_local_model', answer)
+      }
       return answer !== null
     },
     { timeoutMs: 400_000, intervalMs: 50 },

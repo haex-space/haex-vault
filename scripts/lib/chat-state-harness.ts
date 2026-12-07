@@ -327,6 +327,8 @@ export function createChatState(
     if (specifier === 'marked') return nodeRequire('marked')
     // The toasts of the page's composables, recorded so a case can read what the person was told.
     if (specifier === 'vue-sonner') return { toast: toastDouble }
+    if (specifier === './useModelLoadEvents')
+      return runComposable(composablePath('useModelLoadEvents'), req)
     // The message queue's rules (spec 072 US9): pure, runs as it is.
     if (specifier === '~/lib/chat/messageQueue')
       return runComposable(
@@ -404,6 +406,11 @@ export function createChatState(
     if (specifier === '~/lib/models/servers')
       return runComposable(
         resolvePath(repoRoot, 'src/lib/models/servers.ts'),
+        req,
+      )
+    if (specifier === '~/lib/models/loadPhase')
+      return runComposable(
+        resolvePath(repoRoot, 'src/lib/models/loadPhase.ts'),
         req,
       )
     // Used only inside an action handler (`chat.messages.list`), which these tests never call.

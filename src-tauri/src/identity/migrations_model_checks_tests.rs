@@ -1,6 +1,6 @@
 //! Migration tests for `0074_model_checks` (spec 113, data-model.md): a fresh vault and a vault from
 //! before it end with the tracked, device-scoped table of the model checks, one row per device, model
-//! and check, and a failure kind only on a failed row.
+//! and check, with status and failure kind in one tracked verdict column.
 
 // These tests read `pragma_*` directly and seed rows below the CRDT write path.
 #![allow(clippy::disallowed_methods)]
@@ -9,18 +9,21 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
-use crate::identity::haex_migration_source;
+use super::migrations_tests::{
+    column_names, migration_source_before, open, open_with_trigger_version, table_exists,
+};
+use crate::chat::model_checks::store::{self, Check, CheckRow, FailureKind, Status, Versions};
+use crate::identity::{haex_migration_source, HAEX_TRIGGER_VERSION};
+use haex_crdt::ScanFilters;
 
 const MIGRATION: &str = "0074_model_checks";
 const TABLE: &str = "model_checks";
 /// The columns of data-model.md, without the columns haex-crdt adds.
-const COLUMNS: [&str; 12] = [
+const COLUMNS: [&str; 11] = [
     "vault_device_uuid",
     "model_id",
     "check_name",
-    "status",
-    "failure_kind",
+    "verdict",
     "matched_marker",
     "duration_ms",
     "completion_tokens",
@@ -85,13 +88,14 @@ fn insert(
     status: &str,
     kind: Option<&str>,
 ) -> haex_crdt::Result<usize> {
+    let verdict = kind.map_or_else(|| status.to_owned(), |kind| format!("{status}:{kind}"));
     db.with_connection(|conn| {
         Ok(conn.execute(
             "INSERT INTO model_checks \
-               (vault_device_uuid, model_id, check_name, status, failure_kind, duration_ms, \
+               (vault_device_uuid, model_id, check_name, verdict, duration_ms, \
                 file_sha256, suite_version, support_version, finished_at) \
-             VALUES (?1, 'm', ?2, ?3, ?4, 10, 'abc', 1, 1, 5)",
-            params![device, check, status, kind],
+             VALUES (?1, 'm', ?2, ?3, 10, 'abc', 1, 1, 5)",
+            params![device, check, verdict],
         )?)
     })
 }
@@ -133,6 +137,53 @@ async fn migration_0074_adds_the_table_to_an_older_vault_once() {
 }
 
 #[tokio::test]
+async fn a_vault_upgraded_from_trigger_version_46_exports_a_new_check_result() {
+    tokio::task::spawn_blocking(|| {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = open_with_trigger_version(
+            dir.path(),
+            "checks-trigger-upgrade",
+            true,
+            migration_source_before(MIGRATION),
+            46,
+        );
+        assert!(HAEX_TRIGGER_VERSION >= 47);
+        drop(db);
+
+        let db = open(
+            dir.path(),
+            "checks-trigger-upgrade",
+            false,
+            haex_migration_source(),
+        );
+        let own = uuid::Uuid::parse_str(&own_device(&db)).expect("the own device uuid");
+        let row = CheckRow {
+            model_id: "m".to_owned(),
+            check: Check::ToolCall,
+            status: Status::Failed,
+            failure_kind: Some(FailureKind::NoCall),
+            matched_marker: None,
+            duration_ms: 10,
+            completion_tokens: Some(5),
+            file_sha256: "abc".to_owned(),
+            versions: Versions {
+                suite: 1,
+                support: 1,
+            },
+            finished_at: 5,
+        };
+        db.write(|tx| store::write_row(tx, own, &row))
+            .expect("write through the upgraded CRDT triggers");
+        let changes = db
+            .scan_table_for_local_changes(TABLE, None, ScanFilters::default())
+            .expect("scan changes");
+        assert!(!changes.is_empty(), "the upgraded table exports its row");
+    })
+    .await
+    .expect("join");
+}
+
+#[tokio::test]
 async fn a_device_has_one_row_per_model_and_check_and_another_device_has_its_own() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -164,25 +215,23 @@ async fn a_device_has_one_row_per_model_and_check_and_another_device_has_its_own
 }
 
 #[tokio::test]
-async fn a_kind_belongs_to_a_failed_row_only_and_an_unfinished_check_has_no_row() {
+async fn the_status_and_failure_kind_are_stored_as_one_verdict_cell() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(dir.path(), "checks-kinds", true, haex_migration_source());
         let own = own_device(&db);
 
         insert(&db, &own, "thinking_on", "failed", Some("leaked_thinking")).expect("a failed row");
-        assert!(
-            insert(&db, &own, "thinking_off", "failed", None).is_err(),
-            "a failed row without a kind is refused"
-        );
-        assert!(
-            insert(&db, &own, "tool_round_trip", "passed", Some("no_call")).is_err(),
-            "a kind on a row that did not fail is refused"
-        );
-        assert!(
-            insert(&db, &own, "tool_round_trip", "not_finished", None).is_err(),
-            "a check that did not finish has no row"
-        );
+        let verdict: String = db
+            .with_connection(|conn| {
+                Ok(conn.query_row(
+                    "SELECT verdict FROM model_checks WHERE vault_device_uuid = ?1 AND model_id = 'm'",
+                    params![own],
+                    |row| row.get(0),
+                )?)
+            })
+            .expect("one verdict cell");
+        assert_eq!(verdict, "failed:leaked_thinking");
     })
     .await
     .expect("join");

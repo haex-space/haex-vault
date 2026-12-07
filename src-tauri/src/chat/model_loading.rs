@@ -220,6 +220,7 @@ pub(crate) async fn load_model_inner(
     // The file the engine loads, for the checks of a new or changed model (spec 113).
     #[cfg(feature = "llm-llamacpp")]
     let mut loaded_path: Option<std::path::PathBuf> = None;
+    let mut loaded_file_sha256: Option<String> = None;
 
     let session = if let Some((provider_id_str, _remote_id)) = model_id.split_once(':') {
         let provider_name = resolve_provider_name(state, provider_id_str).await;
@@ -277,6 +278,7 @@ pub(crate) async fn load_model_inner(
             let metadata =
                 resolve_local_model_metadata(app, state, model_id, integrity_override).await?;
             loaded_path = Some(metadata.0.clone());
+            loaded_file_sha256 = metadata.1.clone();
             let future = load_local_model_from_metadata(model_id, metadata);
             match cancel {
                 Some(cancel) => tokio::select! {
@@ -299,9 +301,19 @@ pub(crate) async fn load_model_inner(
     #[cfg(feature = "llm-llamacpp")]
     if loads_local {
         let path = loaded_path.as_deref();
-        if let Some(pending) =
-            model_checks::gate::pending(app, model_id, path, integrity_override).await
+        if let Some(pending) = model_checks::gate::pending(
+            app,
+            model_id,
+            path,
+            integrity_override,
+            loaded_file_sha256.as_deref(),
+        )
+        .await
         {
+            let skip = app
+                .try_state::<model_checks::ModelCheckState>()
+                .map(|state| state.begin())
+                .unwrap_or_default();
             publish_load_phase(
                 app,
                 chat,
@@ -311,7 +323,8 @@ pub(crate) async fn load_model_inner(
                 LoadPhase::Checking,
                 None,
             );
-            model_checks::gate::run(app, model_id, pending, Arc::clone(&session.adapter)).await;
+            model_checks::gate::run(app, model_id, pending, Arc::clone(&session.adapter), skip)
+                .await;
         }
     }
 
@@ -732,6 +745,7 @@ async fn resolve_local_model_metadata(
         .await?;
     Ok((
         canonical.absolute_path,
+        row.file_sha256,
         row.context_window,
         tokenizer_repo,
         drafter,
@@ -744,6 +758,7 @@ async fn resolve_local_model_metadata(
 #[cfg(feature = "llm-llamacpp")]
 type LocalModelMetadata = (
     std::path::PathBuf,
+    Option<String>,
     Option<i64>,
     String,
     Option<std::path::PathBuf>,
@@ -832,7 +847,7 @@ async fn verify_local_model_integrity(
 #[cfg(feature = "llm-llamacpp")]
 async fn load_local_model_from_metadata(
     model_id: &str,
-    (path, context_window, tokenizer_repo, drafter, setting): LocalModelMetadata,
+    (path, _verified_sha256, context_window, tokenizer_repo, drafter, setting): LocalModelMetadata,
 ) -> Result<ActiveSession> {
     // The engine follows from the file's own architecture (spec 070); a model no compiled engine
     // loads fails here with a message, not inside the engine.

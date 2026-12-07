@@ -48,6 +48,16 @@ pub(super) fn open(
     create: bool,
     source: Arc<StaticMigrationSource>,
 ) -> Database {
+    open_with_trigger_version(dir, passphrase, create, source, HAEX_TRIGGER_VERSION)
+}
+
+pub(super) fn open_with_trigger_version(
+    dir: &Path,
+    passphrase: &str,
+    create: bool,
+    source: Arc<StaticMigrationSource>,
+    trigger_version: i32,
+) -> Database {
     Database::open(DatabaseConfig {
         path: dir.join("vault.db"),
         key: SqlCipherKey::new(passphrase),
@@ -55,7 +65,7 @@ pub(super) fn open(
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir))),
         signature_provider: Arc::new(NoopSignatureProvider),
         migration_source: source,
-        trigger_version: HAEX_TRIGGER_VERSION,
+        trigger_version,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
     })
