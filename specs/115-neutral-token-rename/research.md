@@ -32,7 +32,10 @@ from the same pin. One mechanism gives the theme, the components and the check, 
 
 **Fallback (option B)**: keep `extends: github:…` and the stylesheet copy, renamed. It meets the rename but not the
 removal of duplicates (FR-001), so it is a fallback only if the spike fails (peer dependencies of the layer, a pnpm
-git-subdirectory dependency in CI, the Android build).
+git-subdirectory dependency in CI, the Android build). The layer's check script then has no stable path (it lies in the
+clone with the random name), so B adds one small wrapper, `scripts/run-design-check.ts`, that finds the newest
+`node_modules/.c12/github_haex_space_*/scripts/check-design.js` and runs it with the host's configuration; `check:design`
+calls the wrapper. Only B has this file.
 
 **Alternatives rejected**: a git submodule or a vendored copy (a second source of truth); a Nuxt `css` entry pointing at
 the clone (needs the random path).

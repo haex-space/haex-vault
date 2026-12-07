@@ -10,8 +10,8 @@
 tokens of the shared UI layer: bump the layer's pin to the release of step 1; remove the local colour overrides the
 layer now provides; rename every old neutral use in `src/` (neutral `secondary` to `muted`, `accent` to `hover`,
 `sidebar-accent` to `sidebar-hover`, with their `-foreground` tokens), found with the layer's design check in migration
-mode; adapt the appearance code so the tints and the shim for extensions use the new names; run the check for the host,
-first with migration on and then off. Both colour schemes must look the same as before. Out of scope: the seven
+mode; adapt the appearance code so the tints and the shim for extensions use the new names; run the check for the host
+with its migration mode on (the description first said "then off"; see Clarifications). Both colour schemes must look the same as before. Out of scope: the seven
 appearance controls instead of five, the colour literals the check lists, the migration of the extensions (step 4).
 The design is
 [`docs/plans/2026-12-03-design-system-design.md`](../../docs/plans/2026-12-03-design-system-design.md), "Rollout" step
@@ -42,6 +42,10 @@ The layer's design check can list every old neutral use (its migration mode). Ru
   on, but only for the old neutral names; the literals get their own follow-up and are silenced meanwhile by one
   exception with a reason (the check has no switch for its colour rules, so the exception names those three rules
   and the host's source), which the check itself reports the day it silences nothing.
+- Q: Does the host turn the check's migration flag off at the end? → A: No, not in this change (decided in the plan,
+  analysis finding F1). The layer lists old neutral names only while the flag is on; with it off, a new `bg-accent` would
+  paint nothing and no check would say so. The flag goes off in the change that first uses the brand `secondary` in the
+  host (step 3b).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -189,8 +193,8 @@ it: no finding.
 
 ### Measurable Outcomes
 
-- **SC-001**: For the 26 neutral and role values read before (light and dark, default and one tinted appearance), the
-  painted colour after the change is equal for all neutral tokens; zero differences.
+- **SC-001**: For every neutral token read before (the list of tasks T002, light and dark, default and one tinted
+  appearance), the painted colour after the change is equal under the new name; zero differences.
 - **SC-002**: The design check in migration mode reports zero old neutral uses in `src/` (from 40 in 25 files today),
   and the flag stays on (FR-007).
 - **SC-003**: A person opening each of the five screens that used the old names most (chat list, file list, dock,
@@ -198,8 +202,8 @@ it: no finding.
   painted values in the end to end rig).
 - **SC-004**: The token map sent to an extension is entry for entry equal to the one sent before; the host's code
   holds no rename table for neutral tokens.
-- **SC-005**: A deliberately added old name is caught by the repository's checks in 100% of the tries (one file, one
-  class), and the check runs with the other checks of every change.
+- **SC-005**: A deliberately added old name in one file is reported by the check with file and line, and the check runs
+  with the other checks of every change (a step of the CI workflow).
 - **SC-006**: No stored appearance of an existing vault needs a change: opening a vault created before the change
   shows the same appearance.
 

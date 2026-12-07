@@ -20,7 +20,7 @@ import can name. The plan answers it with a pinned development dependency and ke
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5 / Vue 3 / Nuxt 4.7 (static, `ssr: false`), Tailwind CSS 4, Node 22 for scripts
+**Language/Version**: TypeScript 5 / Vue 3 / Nuxt 4.7 (static, `ssr: false`), Tailwind CSS 4, Node 22.19 (CI) for scripts
 
 **Primary Dependencies**: `@haex-space/ui` (layer, `ui-v0.3.0`, revision `23b5d551c32220fe6483a838f199af493bea0485`),
 reka-ui, the layer's `scripts/check-design.js`

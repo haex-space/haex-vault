@@ -38,8 +38,9 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       keep `extends: github:…` with the new SHA and keep the stylesheet copy, renamed.
 - [ ] T004 Move the layer in `package.json` and `pnpm-lock.yaml`: the dependency of T003 (option A), or only the SHA in
       `nuxt.config.ts` (option B). Full SHA, no branch (constitution IV).
-- [ ] T005 `nuxt.config.ts`: `extends` points at the layer as decided in T003; keep `build.transpile`, `devServer` and
-      the comment block of the layer's history trimmed to what is still true.
+- [ ] T005 `nuxt.config.ts`: `extends` points at the layer as decided in T003; keep `build.transpile` and `devServer`;
+      rewrite the comment above `extends` (the history of the old pin's pull requests) to name the new pin and
+      the layer release `ui-v0.3.0`.
 - [ ] T006 `src/assets/css/tailwind.css`: import the layer's theme and point `@source` at the package's components;
       delete everything the layer provides (the `@theme` blocks, the `:root` and `.dark` colour, radius and type
       values, the base layer rule, the compact-mode block); keep what only the host has (research R3): `--brand-from`,
@@ -51,8 +52,8 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       `--hover` and `--sidebar-hover`.
 - [ ] T008 Create `design-check.config.json` as in `contracts/check-config.md` (themeFile, `migration: true`,
       `include: ["src/**"]`, the one colour-rule exception with its reason) and the script
-      `"check:design": "node node_modules/@haex-space/ui/scripts/check-design.js"` in `package.json` (option B:
-      the path of the layer clone, or the layer's script copied by the pin; decided in T003). Run it: expect exactly 40
+      `"check:design": "node node_modules/@haex-space/ui/scripts/check-design.js"` in `package.json` (option B: the
+      script `scripts/run-design-check.ts` of research R2 and `"check:design": "node scripts/run-design-check.ts"`). Run it: expect exactly 40
       `old-neutral` findings and exit 1.
 
 **Checkpoint**: the host builds on the new layer; the check lists exactly the work of the next phases.
@@ -107,12 +108,14 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       like).
 - [ ] T021 [US2] Check the stored appearance path: `src/lib/appearance/schema.ts` and the settings action
       (`src/lib/actions/settingsActions.ts`) keep the control names; a vault stored before this change opens with the
-      same derived values (SC-006) — add a case to `scripts/check-appearance-file.ts` that loads a stored appearance
-      and compares the derived neutrals with the values recorded in T002.
+      same derived values (SC-006). On `main` compute the derived neutral tokens (`derive()` for light and dark, for the
+      default and for one tinted appearance) once with a throw-away script and write them as literals into a new case of
+      `scripts/check-appearance-file.ts`, under the new names; the test loads a stored appearance and compares. The
+      values live in the test, not in a file outside the repository, so CI can run it.
 - [ ] T022 [US2] New `scripts/e2e/scenarios/neutral-tokens-equal.test.ts`: in both schemes read the painted neutrals at
       the default and with a tint; assert `muted` equals `hover` at the default; assert a component tint changes
       `muted`, `hover`, `sidebar-hover` and leaves `primary`, `secondary`, `tertiary` unchanged; if
-      `NEUTRAL_BASELINE_FILE` is set compare with it (mapping `accent` to `hover`, `sidebar-accent` to `sidebar-hover`).
+      `NEUTRAL_BASELINE_FILE` is set compare with it (mapping the old names to the new ones: `accent` to `hover`, `accent-foreground` to `hover-foreground`, `sidebar-accent` to `sidebar-hover`, `sidebar-accent-foreground` to `sidebar-hover-foreground`, and the old neutral `secondary` to `muted`; the old `secondary-foreground` is not compared, it has no successor and the host uses it nowhere).
       Without the file it still asserts the invariants, so it is a lasting scenario.
 
 **Checkpoint**: tints and brand roles are separate; the rig proves it.
@@ -158,7 +161,7 @@ table.
       to come (a short note "done in spec 115"); `docs/plans/2026-12-03-design-system-design.md`: mark the rename of the
       host as done under "Rollout" step 3.
 - [ ] T031 Run the repository's checks that touch the change (`pnpm lint`, `pnpm check:appearance`,
-      `pnpm check:extensions`, `pnpm check:design`, `pnpm exec vue-tsc` or the type check of the repository) and the
+      `pnpm check:extensions`, `pnpm check:design`, `pnpm typecheck`) and the
       rig scenarios `appearance-basic`, `appearance-sync-two-devices`, `extension-context-tokens`,
       `neutral-tokens-equal`. Start the full CI on the branch (`gh workflow run ci.yml --ref feat/neutral-rename`),
       because the rig does not run on pull requests.
