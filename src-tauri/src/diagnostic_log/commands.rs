@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tauri_plugin_haex_android::HaexAndroidExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -17,13 +17,13 @@ use super::{
     Emitter, SINK,
 };
 use crate::error::{HaexError, Result};
+use crate::local_data::folders::LocalFolder;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::vault_gate::{VaultDb, VaultGate};
 
-/// The folder in the app's cache that holds the copy of the log handed to the share sheet, and the
-/// copy's name. The Android plugin's file provider exposes only this folder.
-const SNAPSHOT_DIR: &str = "diagnostic-log";
+/// The name of the copy of the log handed to the share sheet, in `LocalFolder::LogSnapshot`. The
+/// Android plugin's file provider exposes only that folder.
 const SNAPSHOT_FILE: &str = "haex-diagnostic-log.txt";
 
 static LEVEL_TRANSITION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -208,13 +208,11 @@ pub async fn diagnostic_log_share(app: AppHandle, state: State<'_, AppState>) ->
     require(super::can_share())?;
     active_database(&state)?;
     let folder = log_folder(&app, &state)?;
-    let target = app
-        .path()
-        .app_cache_dir()
+    let target = LocalFolder::LogSnapshot
+        .in_cache(&app)
         .map_err(|error| HaexError::InvalidInput {
             reason: format!("no cache folder: {error}"),
         })?
-        .join(SNAPSHOT_DIR)
         .join(SNAPSHOT_FILE);
     let copy = target.clone();
     tokio::task::spawn_blocking(move || {
