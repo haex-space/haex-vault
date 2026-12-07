@@ -53,7 +53,7 @@ but its e2e (T044) does. D needs C. Spec 111 consumes the registry (its plan add
       `PastedAttachments`, `NotificationIcons`, `SharedFilesScratch`, `LogSnapshot`, `ExtensionFileScratch`,
       `SelfTestScratch`, `SelfTestReports`, `InstallationId`), `fn path(&self, app, vault) -> PathBuf` resolving through Tauri's path API and the existing
       `instances::vault_paths`, `fn kind(&self) -> KindId`, `fn scope(&self) -> Scope` (R2, R10, spec 111 R18).
-- [ ] T005 Move the callers of `app_cache_dir()` and the model and log folders onto `LocalFolder` without changing a path;
+- [x] T005 Move the callers of `app_cache_dir()` and the model and log folders onto `LocalFolder` without changing a path;
       add `scripts/check-local-data-folders.ts` to reject new direct Tauri data-directory resolvers outside
       `folders.rs` and the documented root-enumeration allowlist, and wire it into the existing check chain:
       `src-tauri/src/shared_files.rs`, `src-tauri/src/chat/pasted_attachments.rs`, `src-tauri/src/files/state.rs` (the
