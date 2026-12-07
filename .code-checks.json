@@ -52,7 +52,7 @@
       "src-tauri/src/assistant/driver_tests.rs": 945,
       "src-tauri/src/browser_bridge/approvals.rs": 510,
       "src-tauri/src/chat/eval/everyday/runner_tests.rs": 511,
-      "src-tauri/src/chat/model_loading.rs": 793,
+      "src-tauri/src/chat/model_loading.rs": 787,
       "src-tauri/src/chat/peer/files/blossom.rs": 599,
       "src-tauri/src/chat/peer/files/transfers.rs": 1102,
       "src-tauri/src/chat/peer/files/transfers_tests.rs": 911,
