@@ -239,7 +239,7 @@ All tasks in this phase are retained for history only and MUST NOT be implemente
 
 ### Verification
 
-- [ ] T080 [US6] Run inside the devShell: `pnpm exec prettier --write` on touched files, `pnpm lint`, `pnpm typecheck`, `pnpm check:onboarding`, `scripts/with-nix-host-bridge.sh cargo test --lib instances::delete`, `cargo clippy` on the crate, and the e2e scenario `vault-delete`. Walk quickstart § Vault löschen in `pnpm tauri dev`. Report anything not run.
+- [x] T080 [US6] Run inside the devShell: `pnpm exec prettier --write` on touched files, `pnpm lint`, `pnpm typecheck`, `pnpm check:onboarding`, `scripts/with-nix-host-bridge.sh cargo test --lib instances::delete`, `cargo clippy` on the crate, and the e2e scenario `vault-delete`. Walk quickstart § Vault löschen in `pnpm tauri dev`. Report anything not run. — Done 2026-12-07: all checks green locally; `vault-delete` green in CI on the desktop and on Android (run 47772876991; the local WebKitWebDriver 2.54.1 does not match the host WebView 2.52.6). Not run: the walk in `pnpm tauri dev`.
 
 **Checkpoint**: User Story 6 shipped; FR-023a–f and SC-008/009 covered by T072/T073.
 
