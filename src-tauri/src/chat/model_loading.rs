@@ -6,20 +6,14 @@
 //! steps. See `chat/commands.rs`'s own history for the rest of the split
 //! plan.
 //!
-//! Maintainability exception (spaex 500-LoC rule): at ~940 lines this is
-//! well over the limit on its own. `resolve_local_model_metadata` and
-//! `verify_local_model_integrity` (roughly 170 of these lines) are a
-//! self-contained pair — the mandatory pre-load SHA-256 check and its
-//! `integrity_override` bypass — that only needs `AppState`/`paths`/
-//! `models_store`, not `ChatState` or the events layer the rest of this
-//! file shares with `load_model_inner`.
+//! Maintainability exception (spaex 500-LoC rule): at ~790 lines it
+//! remains above the limit. Local file resolution and integrity checks
+//! now live in `model_integrity.rs`, isolated from the session and UI
+//! state coordinated by this module's load lifecycle.
 //!
-//! Concrete split plan, if this grows further: move
-//! `resolve_local_model_metadata` and `verify_local_model_integrity` to a
-//! new `chat/model_integrity.rs` — that alone gets this file to roughly
-//! 560 lines, still over the limit, so a second extraction (e.g. the
-//! display-name/provider-name resolution helpers) would be needed to
-//! actually reach 500.
+//! Concrete next split: move the provider-name and display-name
+//! resolution helpers to a loader-focused module when they can move
+//! without coupling engine session lifetimes to command orchestration.
 
 use std::sync::Arc;
 
