@@ -89,8 +89,8 @@ Every command gets one `result` (sent on the control stream even for a session c
 result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", reason?: Reason, data?: object }
 ```
 
-`data` carries the new session id for `start`; one page plus `nextCursor` for `list`; one page plus `nextAfter` for
-`resultHistory`; the events for `history`; the bytes (base64) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
+`data` carries the new session id for `start`; `sessions` plus `nextCursor` for `list`; `results` plus `nextAfter` for
+`resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; the bytes (base64) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
 fewer entries to keep each page within `MAX_EVENT_BYTES`. `list` cursors follow stable `(createdAt, id)` order. A `history` result is a fresh control-stream
 envelope; its event bodies retain their original session sequence numbers, and no expired event envelope is replayed. A
 message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit a result, the host logs the

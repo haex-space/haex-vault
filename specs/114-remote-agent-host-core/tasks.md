@@ -129,33 +129,33 @@ and with a misbehaving relay (FR-001 to FR-006, FR-011, FR-015, FR-020, FR-021).
 misbehaves; the controller returns; its list equals the host's transcript; a dropped control result followed by a later result is
 repaired from retained results with the original sequence numbers.
 
-- [ ] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
+- [x] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
       FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
       session `done`; a crash ends it `error` with reason `crashed`; a malformed line is a `raw` step and the session goes
       on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (4 KiB) to `AH/protocol/limits.rs`.
-- [ ] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
+- [x] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
       yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
       filled; events carried in a `history` result apply like live ones, by their original sequence numbers; a result gap yields
       `resultHistory` and its returned results fill the gap by original sequence; the list of a session is the events in order;
       the buffer is bounded.
-- [ ] T026 [P] [US1] Write the failing `AH/host/outbox_tests.rs`: an event or a result is stored first, then the outbox publishes
+- [x] T026 [P] [US1] Write the failing `AH/host/outbox_tests.rs`: an event or a result is stored first, then the outbox publishes
       one sealed copy per accepted controller (a result to its recipient only); a relay error retries with back-off (paused
       time) and the row stays; the row is removed after the relay took it; an outbox row whose envelope has expired (manual
       clock) is not published, the controller gets that event through `history` instead; a session runs to its end with the
       relay offline from the start, its transcript is complete, and the outbox flushes when the relay returns (constitution
       VII, research R10).
-- [ ] T027 [US1] Write the failing `AH/host/events_flow_tests.rs` for the acceptance scenarios 1 to 6 of US1: 20 steps arrive in
+- [x] T027 [US1] Write the failing `AH/host/events_flow_tests.rs` for the acceptance scenarios 1 to 6 of US1: 20 steps arrive in
       order once; with the controller offline during steps 9 to 15 (the question of step 8 answered) its comparison with `list` shows the gap and `history` after its last applied event gives exactly the missing ones and then the live ones; duplicates
       and reordering change nothing; a dropped event 12 is noticed at 13 and repaired by `history`; a dropped final event is found by the `list` comparison although no later event arrives; a control result
       dropped before a later result is repaired by `resultHistory` with original sequence numbers; a controller away longer than
       the relay's retention still gets everything from the store. Add: after the manual clock has passed the
       validity of the original event envelopes (30 days), `history` still returns them, inside a fresh `result` envelope.
-- [ ] T028 [US1] Implement `AH/host/sessions.rs`: session creation, the reading of the agent's lines into events, the state
+- [x] T028 [US1] Implement `AH/host/sessions.rs`: session creation, the reading of the agent's lines into events, the state
       changes of data-model.md, one task per session.
-- [ ] T029 [US1] Implement `AH/host/outbox.rs`: publish from the outbox with retry and back-off; the agent and the store never
+- [x] T029 [US1] Implement `AH/host/outbox.rs`: publish from the outbox with retry and back-off; the agent and the store never
       wait for the relay.
-- [ ] T030 [US1] Implement `AH/controller/view.rs`: the per-session view of data-model.md, over `protocol/sequence.rs`.
-- [ ] T031 [US1] Implement the handlers `list` (stable-cursor pages of all retained sessions, including ended sessions,
+- [x] T030 [US1] Implement `AH/controller/view.rs`: the per-session view of data-model.md, over `protocol/sequence.rs`.
+- [x] T031 [US1] Implement the handlers `list` (stable-cursor pages of all retained sessions, including ended sessions,
       and last sequence numbers), `resultHistory` (bounded pages of retained results after a recipient sequence), and
       `history` (events after N, with a limit, within the size limits; `unknownSession` for an unknown session and
       `rangeBeyondLatest` when N exceeds its latest sequence) in `AH/host/handlers_read.rs` and register them in the intake.
@@ -164,11 +164,11 @@ repaired from retained results with the original sequence numbers.
       answer carries its events inside a fresh `result` envelope with current validity and each event's original sequence
       number; result bodies remain recoverable by `resultHistory` after relay acceptance; the host never republishes an expired
       event envelope as current.
-- [ ] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
+- [x] T032 [US1] Extend `AH/testing/harness.rs` with a controller that subscribes to the relay, keeps a `View` per session,
       pages through every `list` result and compares each retained session's last applied sequence with its latest sequence
       on (re)connect, every 30 seconds while connected (a parameter the manual clock drives) and after each detected gap,
       and asks for missing ranges even when the final event was dropped; make T027 pass.
-- [ ] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
+- [x] T033 [US1] Checkpoint: `agent_host::host::events_flow`, `outbox`, `sessions` and `agent_host::controller` pass.
 
 ## Phase 4: User Story 2 - The host acts only on valid commands (P1)
 

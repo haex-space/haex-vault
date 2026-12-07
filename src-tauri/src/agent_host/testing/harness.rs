@@ -8,16 +8,22 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tempfile::TempDir;
+use tokio::sync::{Mutex as AsyncMutex, Notify};
 
 use super::fake_agent::{FakeLauncher, Script};
 use super::manual_clock::ManualClock;
 use super::memory_relay::InMemoryRelay;
 use super::test_seal::TestSeal;
+use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
 use crate::agent_host::host::commands::{Intake, Received};
 use crate::agent_host::host::config::HostConfig;
+use crate::agent_host::host::handlers_read;
+use crate::agent_host::host::outbox::{Outbox, Pass};
+use crate::agent_host::host::sessions::{NewSession, Origin, Sessions};
 use crate::agent_host::host::store::Store;
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::DEFAULT_SKEW_TOLERANCE_MS;
+use crate::agent_host::protocol::relay::{Relay, Subscription};
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
 /// Where the clock of every rig starts: a time well after the epoch, so that going back stays
@@ -41,6 +47,10 @@ pub(crate) struct HostHarness {
     pub(crate) relay: Arc<InMemoryRelay>,
     pub(crate) launcher: Arc<FakeLauncher>,
     pub(crate) intake: Intake,
+    pub(crate) sessions: Sessions,
+    pub(crate) outbox: Arc<Outbox>,
+    /// What the host reads from the relay: the commands of its controllers.
+    host_subscription: AsyncMutex<Option<Subscription>>,
     pub(crate) host_key: PeerKey,
     pub(crate) controllers: Vec<Controller>,
     pub(crate) project_dir: PathBuf,
@@ -72,15 +82,35 @@ impl HostHarness {
             HostConfig::new(max_sessions).with_project(PROJECT, project_dir.clone()),
             |config, controller| config.accept_controller(controller.key),
         );
-        let intake = Intake::new(
+        let seal: Arc<dyn Seal> = Arc::new(TestSeal::new(host_key));
+        let mut intake = Intake::new(
             Arc::clone(&store),
-            Arc::new(TestSeal::new(host_key)),
+            Arc::clone(&seal),
             clock.clock(),
-            config,
+            config.clone(),
         )
         .expect("the intake starts");
+        handlers_read::register(&mut intake);
+        let wake = Arc::new(Notify::new());
+        let sessions = Sessions::new(
+            Arc::clone(&store),
+            seal,
+            clock.clock(),
+            config,
+            Arc::clone(&wake),
+        );
+        let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
+        let outbox = Arc::new(Outbox::new(
+            Arc::clone(&store),
+            Arc::clone(&relay) as Arc<dyn Relay>,
+            clock.clock(),
+            wake,
+        ));
         Self {
-            relay: Arc::new(InMemoryRelay::new(clock.clock(), 0)),
+            relay,
+            sessions,
+            outbox,
+            host_subscription: AsyncMutex::new(None),
             launcher: Arc::new(FakeLauncher::new(scripts)),
             _dir: dir,
             store,
@@ -90,6 +120,93 @@ impl HostHarness {
             controllers,
             project_dir,
         }
+    }
+
+    /// Starts the next scripted fake agent as a session titled `title` and returns its id and the
+    /// task that reads it; the task ends when the agent finishes or crashes.
+    pub(crate) async fn start_session(&self, title: &str) -> (String, tokio::task::JoinHandle<()>) {
+        let agent = self
+            .launcher
+            .start(StartSpec {
+                project_dir: self.project_dir.clone(),
+                agent: "fake".to_owned(),
+                prompt: String::new(),
+                worktree: false,
+            })
+            .await
+            .expect("the fake agent starts");
+        let id = self
+            .sessions
+            .create(NewSession {
+                title: title.to_owned(),
+                agent: "fake".to_owned(),
+                project: PROJECT.to_owned(),
+                branch: None,
+                origin: Origin::Host,
+                level: 1,
+                parent_id: None,
+            })
+            .expect("the session is created");
+        let task = self.sessions.spawn(id.clone(), agent);
+        (id, task)
+    }
+
+    /// Moves the manual clock and tokio's paused time by the same amount, so that what waits on
+    /// either (an expiry, a back-off) sees the same time.
+    pub(crate) async fn advance(&self, ms: i64) {
+        self.clock.advance(ms);
+        tokio::time::advance(std::time::Duration::from_millis(
+            u64::try_from(ms).expect("time moves forward"),
+        ))
+        .await;
+    }
+
+    /// Reads what the relay holds for the host and gives every message to the intake; the number of
+    /// messages it took.
+    pub(crate) async fn pump_host(&self) -> usize {
+        let mut guard = self.host_subscription.lock().await;
+        if guard.is_none() {
+            *guard = Some(
+                self.relay
+                    .subscribe(&self.host_key, 0)
+                    .await
+                    .expect("the relay is up"),
+            );
+        }
+        let subscription = guard.as_mut().expect("subscribed above");
+        let mut taken = 0;
+        while let Some(delivered) = subscription.try_next() {
+            self.intake
+                .receive(&delivered.sealed)
+                .expect("the store works");
+            taken += 1;
+        }
+        taken
+    }
+
+    /// Runs the host's side of the network until nothing is left to move: the outbox hands what is
+    /// due to the relay, the host reads the commands that arrived and answers them.
+    pub(crate) async fn deliver(&self) -> Pass {
+        let mut total = Pass::default();
+        for _ in 0..50 {
+            let pass = self.outbox.pass().await.expect("the store works");
+            let taken = self.pump_host().await;
+            total.published += pass.published;
+            total.retried += pass.retried;
+            total.expired += pass.expired;
+            if pass == Pass::default() && taken == 0 {
+                break;
+            }
+        }
+        total
+    }
+
+    /// Whether the outbox holds nothing that is due now.
+    pub(crate) fn outbox_idle(&self) -> bool {
+        self.store
+            .outbox_due(self.clock.now(), 1)
+            .expect("the outbox")
+            .is_empty()
     }
 
     /// A command envelope valid now, in the stream of the controller.
