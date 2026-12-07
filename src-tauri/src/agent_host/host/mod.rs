@@ -4,6 +4,7 @@ pub mod agent;
 pub mod commands;
 pub mod config;
 pub mod control_queue;
+pub mod copies;
 pub mod handlers_read;
 pub mod handlers_write;
 pub mod log;
@@ -23,3 +24,7 @@ mod events_flow;
 #[cfg(test)]
 #[path = "commands_matrix_tests.rs"]
 mod commands_matrix;
+
+#[cfg(test)]
+#[path = "multi_session_tests.rs"]
+mod multi_session;

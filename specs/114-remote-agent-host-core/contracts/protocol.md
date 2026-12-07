@@ -60,7 +60,7 @@ and receives `replay`, it recovers that command's original outcome with `resultH
 
 | Type                                                                                       | Maximum `expiresAt - issuedAt` | Default | Configurable     |
 | ------------------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
-| Events (`created`, `state`, `step`, `request`, `answered`, `closed`), `result`             | 30 days                        | 30 days | no               |
+| Events (`created`, `state`, `step`, `request`, `answered`, `closed`, `linked`), `result`   | 30 days                        | 30 days | no               |
 | `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory` | 24 h                           | 24 h    | no               |
 | `start`                                                                                    | the host's start validity      | 10 min  | yes, at the host |
 
@@ -129,7 +129,13 @@ the intake does not wait for the agent.
 ## Events (host to controller, session stream)
 
 The tables of [data-model.md](../data-model.md) ("Events of a session") are the bodies: `created` (seq 1), `state`, `step`,
-`request`, `answered`, `closed`.
+`request`, `answered`, `closed`, `linked`.
+
+The outbox publishes the due messages of each pass in turns across streams (a session's events to one controller, or one
+controller's results): first the oldest of every stream, then the second, and so on, each stream in sequence order. While
+the relay takes messages, a backlog of one stream does not delay another (FR-013); at a refusal the rest of the pass is put
+off for all streams, so a relay that is down is not asked again and again. A controller repairs any order the relay or a
+retry changes, as for every event.
 
 ## Rules the tests pin down
 

@@ -62,6 +62,18 @@ interface yet.
   `limitReached`. A cancelled `answer` closes its request, because the agent never received it; the details are in
   contracts/protocol.md, "Delivery to the agent".
 
+### Session 2026-12-07 (operator, before PR E)
+
+- Q: How does the link of a copy reach the controller, when `created` (event 1) is already written before the agent says
+  that its session is a copy? → A: With an event of its own, `linked` (`parentId`). The host takes the first `copy` line of
+  a session that has no parent yet, if the parent is another session on this host and the link makes no cycle: it sets
+  `parent_id` and appends `linked` in one transaction. Any other `copy` line is kept as a `raw` step. `list` shows the link
+  through `parentId`, the transcript through `linked`.
+- Q: What does FR-013 mean for the outbox? → A: Each pass takes the due messages in turns across streams (a session's
+  events to one controller, or one controller's results): first the oldest of every stream, then the second, and so on,
+  each stream in sequence order. While the relay takes messages, a backlog of one session therefore does not delay a new
+  event of another; when it refuses one, the rest of the pass is put off for all streams, as before.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
@@ -149,7 +161,8 @@ separately and try cross-session answers.
 3. **Given** a controller is catching up on a long session A, **When** session B changes state, **Then** that change is
    visible without waiting for A's catch-up to end.
 4. **Given** a session that is a copy of another (the fake agent can simulate one), **When** the controller lists
-   sessions, **Then** the copy has its own id and a link to the original.
+   sessions, **Then** the copy has its own id and a link to the original, in `list` and as a `linked` event in its
+   transcript.
 
 ---
 
@@ -283,6 +296,7 @@ without repeating the spike.
 
 - **FR-011**: The host MUST mint an opaque session id for every session. A session MUST describe: title, agent, project id,
   branch, origin, control level, state (running, waiting for you, done, error) and, for a copy, a link to the original.
+  A link the host learns after `created` comes as a `linked` event and takes precedence over the `parentId` of `created`.
 - **FR-012**: A question or approval MUST carry the session id and a request id that is unique within the session. An
   answer is valid only for an open request of that same session; the first valid answer wins, later ones are refused, and
   the host emits an "answered" event. A controller MUST NOT offer an answer to a request marked `truncated` before it has
@@ -337,7 +351,7 @@ without repeating the spike.
   host-to-controller direction; commands have separate sequences for each controller in the controller-to-host direction.
 - **Envelope**: the sealed part of a message with the fields of FR-001.
 - **Event**: a stored message from host to controller: session created or ended, state change, a step (assistant text,
-  tool call or result, shortened), a question or approval, "answered".
+  tool call or result, shortened), a question or approval, "answered", a request closed, a copy linked.
 - **Command**: a message from controller to host, from the set of FR-007.
 - **Result**: the host's answer to one command, retained per recipient (FR-005, FR-007).
 - **Control stream**: the stream without a session id on which `start`, `list` and `resultHistory` travel and the host's

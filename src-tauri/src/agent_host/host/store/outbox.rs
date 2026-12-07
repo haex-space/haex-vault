@@ -5,6 +5,15 @@ use crate::agent_host::protocol::seal::PeerKey;
 
 use super::{to_i64, Store, StoreError, Tx};
 
+/// The due rows in turns across streams (a session's events to one recipient, or one recipient's
+/// results): the oldest of every stream first, then the second, and so on, each stream in its
+/// own order (contracts/protocol.md, "Events"; FR-013).
+pub(super) const DUE: &str = "\
+    SELECT session_id, seq, recipient, sealed, expires_at, attempts, next_try_at FROM ( \
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id, recipient ORDER BY seq) AS turn \
+        FROM outbox WHERE next_try_at <= ?1) \
+    ORDER BY turn, next_try_at, session_id, recipient, seq LIMIT ?2";
+
 impl Store {
     /// The relay did not take the message: it is tried again at `next_try_at`.
     pub fn outbox_retry(

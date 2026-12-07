@@ -737,10 +737,7 @@ impl Tx<'_> {
     }
 
     pub fn outbox_due(&self, now_ms: i64, limit: u32) -> Result<Vec<OutboxRow>, StoreError> {
-        let mut statement = self.tx.prepare(
-            "SELECT session_id, seq, recipient, sealed, expires_at, attempts, next_try_at FROM outbox \
-             WHERE next_try_at <= ?1 ORDER BY next_try_at, session_id, seq, recipient LIMIT ?2",
-        )?;
+        let mut statement = self.tx.prepare(outbox::DUE)?;
         let rows = statement.query_map(params![now_ms, limit], outbox_columns)?;
         rows.map(|row| {
             let (session_id, seq, recipient, sealed, expires_at, attempts, next_try_at) = row?;

@@ -42,6 +42,7 @@ pub enum MessageType {
     Request,
     Answered,
     Closed,
+    Linked,
     // The host's answer to a command.
     Result,
 }
@@ -55,7 +56,7 @@ pub enum Class {
 }
 
 impl MessageType {
-    pub const ALL: [MessageType; 16] = [
+    pub const ALL: [MessageType; 17] = [
         Self::Start,
         Self::List,
         Self::ResultHistory,
@@ -71,6 +72,7 @@ impl MessageType {
         Self::Request,
         Self::Answered,
         Self::Closed,
+        Self::Linked,
         Self::Result,
     ];
 
@@ -91,6 +93,7 @@ impl MessageType {
             Self::Request => "request",
             Self::Answered => "answered",
             Self::Closed => "closed",
+            Self::Linked => "linked",
             Self::Result => "result",
         }
     }
@@ -116,7 +119,8 @@ impl MessageType {
             | Self::Step
             | Self::Request
             | Self::Answered
-            | Self::Closed => Class::Event,
+            | Self::Closed
+            | Self::Linked => Class::Event,
             Self::Result => Class::Result,
         }
     }
