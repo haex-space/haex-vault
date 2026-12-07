@@ -1,8 +1,5 @@
 {
-  "exclude": [
-    "src/types/bindings/*",
-    ".specify/*"
-  ],
+  "exclude": ["src/types/bindings/*", ".specify/*"],
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
@@ -198,7 +195,5 @@
       "src-tauri/src/tts/qwen/ffi.rs"
     ]
   },
-  "test_files": [
-    "scripts/check-local-data-folders.ts"
-  ]
+  "test_files": ["scripts/check-local-data-folders.ts"]
 }
