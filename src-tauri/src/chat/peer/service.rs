@@ -32,7 +32,7 @@ pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppStat
             return;
         }
     };
-    let installation = installation_id_file(&app)
+    let installation = installation_id_file(app)
         .map_err(|e| e.to_string())
         .and_then(|file| read_or_mint_installation_uuid(&file).map_err(|e| e.to_string()));
     let installation = match installation {
@@ -127,7 +127,7 @@ fn files<R: Runtime>(
         .ok()
         .flatten()
         .ok_or_else(|| not_found("open vault"))?;
-    let data = crate::instances::paths::get_app_local_data(&app)
+    let data = crate::instances::paths::get_app_local_data(app)
         .map_err(|_| not_found("app data folder"))?;
     let vault_app = app.clone();
     let store = ChatFileStore::new(

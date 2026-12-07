@@ -82,7 +82,7 @@ pub(crate) fn current_device_uuid<R: tauri::Runtime>(
     app: &AppHandle<R>,
     db: &VaultDb,
 ) -> Result<Uuid> {
-    let installation_id_file = installation_id_file(&app)?;
+    let installation_id_file = installation_id_file(app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
     db.read_blocking(|r| known_devices::get_vault_device_uuid(r, installation_uuid))?
