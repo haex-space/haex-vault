@@ -154,6 +154,29 @@ words the confirmation.
 **Rationale**: They are not in any vault file, so another vault open elsewhere cannot be told; the warning is the
 protection. `<AppLocalData>/installation id` is device-wide and protected (it identifies this device to its own vaults).
 
+## R11. The callers of the data folders (task T005)
+
+Inventory of every direct call of `app_cache_dir()`, `app_local_data_dir()` and `app_data_dir()` in `src-tauri/src` before
+T005, what the place stores, and where it went. `scripts/check-local-data-folders.ts` keeps the list closed.
+
+| Place                                                                          | What it stores                                                  | After T005                                                                                    |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `chat/pasted_attachments.rs`                                                   | pasted files not sent yet                                       | `LocalFolder::PastedAttachments.in_cache`                                                     |
+| `shared_files.rs`                                                              | files waiting in Android's share window                         | `LocalFolder::SharedFilesScratch.in_cache`                                                    |
+| `files/state.rs`                                                               | thumbnails of files                                             | `LocalFolder::Thumbnails.in_cache`                                                            |
+| `notifications/system.rs`                                                      | icons of notifications                                          | `LocalFolder::NotificationIcons.in_cache`                                                     |
+| `extensions/fs/mod.rs`                                                         | files an extension's dialog hands over                          | `LocalFolder::ExtensionFileScratch.in_cache`                                                  |
+| `diagnostic_log/commands.rs`                                                   | the copy of the log for the share sheet                         | `LocalFolder::LogSnapshot.in_cache`                                                           |
+| `device/commands.rs`, `storage/wm_session_commands.rs`, `chat/peer/service.rs` | the installation id (read, or made on first use)                | `local_data::folders::installation_id_file`, the file of `LocalFolder::InstallationId`        |
+| `contacts/commands/phone.rs`                                                   | the list of vaults that sync phone contacts (`VAULTS_FILE`)     | `instances::paths::get_app_local_data`; **other files** (protected), not named by a variant   |
+| `chat/peer/service.rs` (chat file store)                                       | received chat attachments, per vault (`VaultPaths::chat_files`) | `instances::paths::get_app_local_data`; in the vault's folder, so **other files** (protected) |
+| `instances/paths.rs`                                                           | the one resolver of `<AppLocalData>`: vaults, models, the id    | stays; the allowlist names it                                                                 |
+| `platform_probe.rs`, `files/picked.rs`, `files/local/places.rs`                | scratch of the probe; lists of roots a path may lie in          | stay; they do not store anything of ours (allowlist)                                          |
+
+The vault's folder holds more than the variants name: chat files, the agent browser profile, the folders of the CLI tools
+and the home of every delegate. They are all **other files** until a later change gives one of them a variant; that is the
+fallback of R10 and keeps them protected.
+
 ## Open points for tasks
 
 - Confirm with each owning spec what a person loses when a protected-by-default kind is cleared (sync rules, the
