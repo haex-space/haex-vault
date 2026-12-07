@@ -2,4 +2,8 @@
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
+if ! command -v python3 >/dev/null 2>&1; then
+  printf 'code-checks: python3 is not on PATH, checks skipped.\n' >&2
+  exit 0
+fi
 exec python3 "$repo_root/.code-checks/check.py" --hook
