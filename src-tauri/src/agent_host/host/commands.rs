@@ -11,10 +11,13 @@
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
 //! sender's result stream, and a row in the command log. The nonce, the effect of the handler,
-//! the result and the log row are written in one transaction.
+//! the result and the log row are written in one transaction. What has to reach the agent is
+//! handed on after that commit, in the order of the commits (contracts/protocol.md, "Delivery to
+//! the agent").
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::fmt;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
@@ -39,12 +42,37 @@ pub struct Call<'a> {
     pub now_ms: i64,
 }
 
+/// Work that may run only once the command is committed; it is given the id of the command's
+/// log row, which is `accepted-pending` until the work settles it.
+pub struct AfterCommit(Box<dyn FnOnce(i64) + Send + Sync>);
+
+impl AfterCommit {
+    pub fn new(work: impl FnOnce(i64) + Send + Sync + 'static) -> Self {
+        Self(Box::new(work))
+    }
+}
+
+impl fmt::Debug for AfterCommit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("AfterCommit")
+    }
+}
+
 /// What a handler answers.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub enum Reply {
     /// The command ran; `data` is the `data` of the result.
     Accepted(Option<Value>),
+    /// The command is accepted and its effect on the host is written; what still has to reach
+    /// the agent runs after the commit. The result says `accepted`, the log `accepted-pending`.
+    Pending(Option<Value>, AfterCommit),
     Refused(Reason),
+}
+
+impl Reply {
+    fn is_accepted(&self) -> bool {
+        !matches!(self, Self::Refused(_))
+    }
 }
 
 /// Runs one kind of command. It runs inside a savepoint in the transaction that records the nonce,
@@ -82,6 +110,9 @@ pub struct Intake {
     config: HostConfig,
     skew_tolerance_ms: i64,
     handlers: HashMap<MessageType, Arc<dyn Handler>>,
+    /// Held from the transaction of a command until its after-commit work was handed on, so that
+    /// this work runs in the order of the commits.
+    order: Mutex<()>,
 }
 
 impl Intake {
@@ -99,6 +130,7 @@ impl Intake {
             config,
             skew_tolerance_ms,
             handlers: HashMap::new(),
+            order: Mutex::new(()),
         })
     }
 
@@ -159,11 +191,15 @@ impl Intake {
         envelope: &Envelope,
         kind: MessageType,
     ) -> Result<Received, StoreError> {
+        let _order = self
+            .order
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let clock_now = (self.clock)();
         // Persist the observation separately: a later refusal or failure to seal its result must
         // not roll back the host's monotonic clock.
         let raised = self.store.raise_time(clock_now)?;
-        self.store.transaction(|tx| {
+        let (received, after) = self.store.transaction(|tx| {
             // Another command may have raised the mark between the durable write above and this
             // transaction acquiring the store lock.
             let effective = tx.time_high_water_ms()?.max(raised);
@@ -196,12 +232,12 @@ impl Intake {
                                     },
                                 )
                             },
-                            |reply| matches!(reply, Reply::Accepted(_)),
+                            Reply::is_accepted,
                         )?,
                     },
                 }
             };
-            if matches!(&reply, Reply::Accepted(_))
+            if reply.is_accepted()
                 && !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)?
             {
                 // The transaction lock prevents another command from inserting this nonce after
@@ -210,9 +246,10 @@ impl Intake {
                     "nonce appeared during command transaction",
                 ));
             }
-            let (outcome, reason, data) = match reply {
-                Reply::Accepted(data) => (Outcome::Accepted, None, data),
-                Reply::Refused(reason) => (Outcome::Refused, Some(reason), None),
+            let (outcome, reason, data, after) = match reply {
+                Reply::Accepted(data) => (Outcome::Accepted, None, data, None),
+                Reply::Pending(data, after) => (Outcome::Accepted, None, data, Some(after)),
+                Reply::Refused(reason) => (Outcome::Refused, Some(reason), None, None),
             };
             let mut body = json!({ "of": envelope.nonce, "outcome": outcome });
             if let Some(reason) = reason {
@@ -236,12 +273,12 @@ impl Intake {
                         .seal(&sender, &bytes, effective)
                         .map_err(|e| e.to_string())
                 })?;
-            let logged = if outcome == Outcome::Accepted {
-                LogOutcome::Accepted
-            } else {
-                LogOutcome::Refused
+            let logged = match (outcome, &after) {
+                (Outcome::Refused, _) => LogOutcome::Refused,
+                (_, Some(_)) => LogOutcome::AcceptedPending,
+                (_, None) => LogOutcome::Accepted,
             };
-            log::record(
+            let log_id = log::record(
                 tx,
                 effective,
                 &sender,
@@ -250,12 +287,17 @@ impl Intake {
                 logged,
                 reason,
             )?;
-            Ok(Received::Answered {
+            let received = Received::Answered {
                 result_seq,
                 outcome,
                 reason,
-            })
-        })
+            };
+            Ok((received, after.map(|after| (after, log_id))))
+        })?;
+        if let Some((AfterCommit(work), log_id)) = after {
+            work(log_id);
+        }
+        Ok(received)
     }
 }
 

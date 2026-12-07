@@ -10,8 +10,11 @@ use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use super::agent::{AgentSession, Line, LineReader, Next};
+use super::agent::{AgentLauncher, AgentSession, Line, LineReader, Next, StartSpec};
 use super::config::HostConfig;
+use super::control_queue::ControlQueues;
+use super::log::{self, LogOutcome};
+use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
 use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
@@ -67,6 +70,18 @@ pub fn shorten(text: &str, max: usize) -> (&str, bool) {
     (&text[..end], true)
 }
 
+/// Whether an event of `kind` with `body` stays within `MAX_RECOVERY_ITEM_BYTES` as an item of a
+/// recovery page, with the largest number and time it could carry.
+pub(crate) fn fits_recovery_item(kind: MessageType, body: &Value) -> Result<bool, StoreError> {
+    let item = json!({
+        "seq": u64::MAX,
+        "type": kind.as_str(),
+        "body": body,
+        "createdAt": i64::MAX,
+    });
+    Ok(serde_json::to_vec(&item)?.len() <= MAX_RECOVERY_ITEM_BYTES)
+}
+
 /// The sessions of one host. Cheap to clone: everything in it is shared.
 #[derive(Clone)]
 pub struct Sessions {
@@ -76,6 +91,8 @@ pub struct Sessions {
     config: HostConfig,
     /// Told after every commit that adds an outbox row.
     wake: Arc<Notify>,
+    /// The control lanes of the sessions whose agent runs here.
+    queues: Arc<ControlQueues>,
 }
 
 impl Sessions {
@@ -92,7 +109,29 @@ impl Sessions {
             clock,
             config,
             wake,
+            queues: Arc::new(ControlQueues::default()),
         }
+    }
+
+    pub(crate) fn queues(&self) -> &ControlQueues {
+        &self.queues
+    }
+
+    pub(crate) fn store(&self) -> &Store {
+        &self.store
+    }
+
+    pub(crate) fn now(&self) -> i64 {
+        (self.clock)()
+    }
+
+    /// Tells the outbox that a commit added rows.
+    pub(crate) fn wake(&self) {
+        self.wake.notify_one();
+    }
+
+    pub(crate) fn config(&self) -> &HostConfig {
+        &self.config
     }
 
     /// Creates a session: its row, and `created` as event 1, in one transaction. Returns its id.
@@ -158,9 +197,48 @@ impl Sessions {
         Ok(())
     }
 
-    /// Starts the task that reads the agent of session `id`. It ends when the agent finishes or
-    /// crashes, or when the store cannot be written.
+    /// Starts the agent of a session that a `start` command created, after that command was
+    /// committed with the log row `log_id`. A launcher that fails ends the session `error`,
+    /// `startFailed`.
+    pub(crate) fn launch(
+        &self,
+        id: String,
+        spec: StartSpec,
+        launcher: Arc<dyn AgentLauncher>,
+        log_id: i64,
+    ) {
+        let sessions = self.clone();
+        tokio::spawn(async move {
+            let started = launcher.start(spec).await;
+            let outcome = if started.is_ok() {
+                LogOutcome::Accepted
+            } else {
+                LogOutcome::DeliveryUncertain
+            };
+            if let Err(error) = log::settle(&sessions.store, log_id, outcome) {
+                ::log::error!("agent host: session {id}: the log could not be settled: {error}");
+            }
+            match started {
+                Ok(agent) => {
+                    sessions.spawn(id, agent);
+                }
+                Err(error) => {
+                    ::log::error!("agent host: session {id} could not start: {error}");
+                    if let Err(error) = sessions.end(&id, "error", Some("startFailed")) {
+                        ::log::error!(
+                            "agent host: session {id}: the end could not be written: {error}"
+                        );
+                    }
+                }
+            }
+        });
+    }
+
+    /// Starts the task that reads the agent of session `id` and the lanes that deliver commands
+    /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
+    /// written.
     pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
+        self.attach_control(&id, Arc::clone(&agent.control));
         let sessions = self.clone();
         tokio::spawn(async move { sessions.run(&id, agent).await })
     }
@@ -171,8 +249,29 @@ impl Sessions {
             let done = match reader.next().await {
                 // The copy line is metadata, not a step (T043).
                 Next::Line(Line::Copy { .. }) => Ok(false),
+                Next::Line(Line::Question {
+                    request,
+                    kind,
+                    prompt,
+                    options,
+                }) => {
+                    let asked = Asked {
+                        request_id: &request,
+                        kind,
+                        prompt: &prompt,
+                        options: &options,
+                    };
+                    self.record_request(id, &asked).map(|()| false)
+                }
                 Next::Line(line) => self.record_step(id, &line).map(|()| false),
-                Next::Finished => self.end(id, "done", None).map(|()| true),
+                Next::Finished => {
+                    let stopped = self
+                        .queues
+                        .get(id)
+                        .is_some_and(|queue| queue.stop_delivered());
+                    let reason = stopped.then_some("stopped");
+                    self.end(id, "done", reason).map(|()| true)
+                }
                 Next::Crashed => self.end(id, "error", Some("crashed")).map(|()| true),
             };
             match done {
@@ -191,6 +290,27 @@ impl Sessions {
         }
     }
 
+    /// Opens the request the agent asked for. A request id that is too long, or one the session
+    /// already has, makes no request: the line is kept as a raw step.
+    fn record_request(&self, id: &str, asked: &Asked<'_>) -> Result<(), StoreError> {
+        let now = (self.clock)();
+        let opened = asked.request_id.len() <= REQUEST_ID_MAX_BYTES
+            && self
+                .store
+                .transaction(|tx| self.open_request(tx, id, asked, now))?;
+        if !opened {
+            let line = Line::Question {
+                request: asked.request_id.to_owned(),
+                kind: asked.kind,
+                prompt: asked.prompt.to_owned(),
+                options: asked.options.to_vec(),
+            };
+            return self.record_step(id, &line);
+        }
+        self.wake.notify_one();
+        Ok(())
+    }
+
     pub(crate) fn record_step(&self, id: &str, line: &Line) -> Result<(), StoreError> {
         let (kind, text, cut_before) = match line {
             Line::Text { text } => ("text", text.clone(), false),
@@ -201,8 +321,7 @@ impl Sessions {
                 *bytes > text.len() as u64,
             ),
             Line::Raw(raw) => ("raw", raw.clone(), false),
-            // Questions are the requests of a later slice (T037); until then one is kept as a
-            // step, so that nothing the agent says is lost.
+            // A question that cannot be a request is kept as a step, so that nothing is lost.
             Line::Question {
                 request, prompt, ..
             } => ("raw", format!("question {request}: {prompt}"), false),
@@ -216,13 +335,7 @@ impl Sessions {
             "truncated": cut || cut_before,
         });
         loop {
-            let item = json!({
-                "seq": u64::MAX,
-                "type": "step",
-                "body": body.clone(),
-                "createdAt": i64::MAX,
-            });
-            if serde_json::to_vec(&item)?.len() <= MAX_RECOVERY_ITEM_BYTES {
+            if fits_recovery_item(MessageType::Step, &body)? {
                 break;
             }
             let text = body["text"].as_str().unwrap_or_default();
@@ -242,10 +355,25 @@ impl Sessions {
         Ok(())
     }
 
-    /// Ends the session in a final state: the row and the `state` event in one transaction.
-    fn end(&self, id: &str, state: &str, reason: Option<&str>) -> Result<(), StoreError> {
+    /// Ends the session in a final state, in one transaction: the commands still waiting for the
+    /// agent are cancelled, the open requests closed, and the row and the `state` event written.
+    /// A session that has already ended stays as it is.
+    pub(crate) fn end(
+        &self,
+        id: &str,
+        state: &str,
+        reason: Option<&str>,
+    ) -> Result<(), StoreError> {
         let now = (self.clock)();
         self.store.transaction(|tx| {
+            let Some(session) = tx.session(id)? else {
+                return Err(StoreError::Corrupt("a session to end does not exist"));
+            };
+            if session.state == "done" || session.state == "error" {
+                return Ok(());
+            }
+            self.cancel_queue_in(tx, id, now)?;
+            self.close_requests(tx, id, "sessionEnded", now)?;
             tx.set_session_state(id, state, reason, Some(now))?;
             self.append(
                 tx,

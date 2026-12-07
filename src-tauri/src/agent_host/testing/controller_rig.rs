@@ -5,13 +5,15 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use serde_json::{json, Value};
 
 use super::harness::HostHarness;
 use super::test_seal::TestSeal;
 use crate::agent_host::controller::view::{Apply, Item, View};
 use crate::agent_host::protocol::envelope::{Class, Envelope, MessageType};
-use crate::agent_host::protocol::limits::MAX_PAGE_ITEMS;
+use crate::agent_host::protocol::limits::{MAX_PAGE_ITEMS, OUTPUT_CHUNK_BYTES};
 use crate::agent_host::protocol::relay::{Relay, RelayError, Subscription};
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
@@ -224,6 +226,60 @@ impl ControllerRig {
     /// The body of the result to the command with this nonce, once it has arrived.
     pub(crate) fn answer(&self, nonce: &str) -> Option<&Value> {
         self.answers.get(nonce)
+    }
+
+    /// Fetches the whole of a shortened request with `output`, chunk by chunk, and gives it to
+    /// the view; whether the view has all of the request afterwards.
+    pub(crate) async fn fetch_request(
+        &mut self,
+        host: &HostHarness,
+        session: &str,
+        request_id: &str,
+    ) -> bool {
+        let Some(event) = self.view.request(session, request_id) else {
+            return false;
+        };
+        let Some(output_id) = event.body["outputId"].as_str().map(str::to_owned) else {
+            return self.view.whole_request(session, request_id).is_some();
+        };
+        let mut bytes = Vec::new();
+        loop {
+            let body = json!({
+                "outputId": output_id, "offset": bytes.len(), "length": OUTPUT_CHUNK_BYTES,
+            });
+            let Ok(nonce) = self
+                .send(host, MessageType::Output, Some(session), body)
+                .await
+            else {
+                return false;
+            };
+            self.exchange(host).await;
+            let Some(data) = self
+                .answers
+                .get(&nonce)
+                .map(|answer| answer["data"].clone())
+            else {
+                return false;
+            };
+            let Some(chunk) = data["bytes"]
+                .as_str()
+                .and_then(|text| STANDARD.decode(text).ok())
+            else {
+                return false;
+            };
+            let size = data["size"].as_u64().unwrap_or(0);
+            if chunk.is_empty() && (bytes.len() as u64) < size {
+                return false;
+            }
+            bytes.extend(chunk);
+            if bytes.len() as u64 >= size {
+                break;
+            }
+        }
+        match serde_json::from_slice(&bytes) {
+            Ok(whole) => self.view.take_whole_request(session, whole),
+            Err(_) => false,
+        }
     }
 
     /// Moves everything until it rests: the host's outbox and commands, then what reached this

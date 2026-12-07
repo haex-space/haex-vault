@@ -100,3 +100,70 @@ fn the_buffer_is_bounded_and_a_dropped_event_comes_with_the_repair() {
     assert_eq!(view.apply_event(S, item(5)), Apply::Applied);
     assert_eq!(view.last_applied(S), 5);
 }
+
+fn event(seq: u64, kind: &str, body: serde_json::Value) -> Item {
+    Item {
+        seq,
+        kind: kind.to_owned(),
+        body,
+    }
+}
+
+fn request(truncated: bool) -> Item {
+    event(
+        2,
+        "request",
+        json!({
+            "requestId": "r1", "kind": "approval", "prompt": "Run it?", "options": ["yes"],
+            "truncated": truncated, "outputId": if truncated { json!("o1") } else { json!(null) },
+        }),
+    )
+}
+
+#[test]
+fn a_request_that_fits_is_answerable_until_it_is_answered() {
+    let mut view = View::default();
+    view.apply_event(S, item(1));
+    assert!(!view.answerable(S, "r1"), "not asked yet");
+    view.apply_event(S, request(false));
+    assert!(view.answerable(S, "r1"));
+    view.apply_event(
+        S,
+        event(3, "answered", json!({ "requestId": "r1", "by": "k" })),
+    );
+    assert!(!view.answerable(S, "r1"));
+}
+
+#[test]
+fn a_shortened_request_is_answerable_only_once_the_whole_was_fetched() {
+    let mut view = View::default();
+    view.apply_event(S, item(1));
+    view.apply_event(S, request(true));
+    assert!(
+        !view.answerable(S, "r1"),
+        "half a question is no basis for a decision"
+    );
+    assert!(view.whole_request(S, "r1").is_none());
+
+    assert!(
+        !view.take_whole_request(S, json!({ "requestId": "r9" })),
+        "only the request the event names"
+    );
+    let whole = json!({ "requestId": "r1", "kind": "approval", "prompt": "Run it? ...", "options": ["yes", "no"] });
+    assert!(view.take_whole_request(S, whole.clone()));
+    assert!(view.answerable(S, "r1"));
+    assert_eq!(view.whole_request(S, "r1"), Some(&whole));
+
+    view.apply_event(
+        S,
+        event(
+            3,
+            "closed",
+            json!({ "requestId": "r1", "reason": "interrupted" }),
+        ),
+    );
+    assert!(
+        !view.answerable(S, "r1"),
+        "a closed request takes no answer"
+    );
+}
