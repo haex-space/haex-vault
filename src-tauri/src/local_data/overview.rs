@@ -162,7 +162,12 @@ pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
             let is_database = path
                 .file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with(database_name));
+                .is_some_and(|name| {
+                    name == database_name
+                        || name
+                            .strip_prefix(database_name)
+                            .is_some_and(|suffix| matches!(suffix, "-wal" | "-shm"))
+                });
             !is_database && not_named(path, is_dir)
         };
         facts.other_bytes = facts.other_bytes.saturating_add(children_bytes(

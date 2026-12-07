@@ -330,6 +330,7 @@ fn a_file_in_a_managed_folder_that_no_variant_names_is_other_files() {
             .join("received.bin"),
         200,
     );
+    write(&f.paths.database(VAULT).with_extension("db.bak"), 75);
     write(&f.paths.root().join("vaults-of-the-phone.json"), 50);
     // These are named by a variant, so they are not other files.
     write(
@@ -349,7 +350,7 @@ fn a_file_in_a_managed_folder_that_no_variant_names_is_other_files() {
     let overview = list(&f);
 
     let other = kind(&overview, "other-files");
-    assert_eq!(other.bytes - before, 550, "only the three unnamed files");
+    assert_eq!(other.bytes - before, 625, "only the four unnamed files");
     assert_eq!(other.class, Class::Protected);
     assert!(!other.can_clear);
     assert_eq!(kind(&overview, "diagnostic-log").bytes, 1_000);

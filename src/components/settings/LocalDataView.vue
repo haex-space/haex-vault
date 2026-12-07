@@ -98,6 +98,19 @@ onBeforeUnmount(() => {
       {{ t('settings.localData.description') }}
     </p>
 
+    <div class="flex justify-end">
+      <UiButton
+        variant="outline"
+        size="sm"
+        :disabled="loading"
+        data-testid="local-data-refresh"
+        @click="reloadAsync"
+      >
+        <Icon name="lucide:refresh-cw" class="size-4" />
+        {{ t('settings.localData.refresh') }}
+      </UiButton>
+    </div>
+
     <template v-if="overview !== null">
       <SettingsGroup>
         <SettingsRow
@@ -108,16 +121,6 @@ onBeforeUnmount(() => {
           <span class="font-medium tabular-nums">
             {{ formatKindSize(overview.totalBytes) }}
           </span>
-          <UiButton
-            variant="outline"
-            size="sm"
-            :disabled="loading"
-            data-testid="local-data-refresh"
-            @click="reloadAsync"
-          >
-            <Icon name="lucide:refresh-cw" class="size-4" />
-            {{ t('settings.localData.refresh') }}
-          </UiButton>
         </SettingsRow>
       </SettingsGroup>
 

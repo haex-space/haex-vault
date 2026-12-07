@@ -11,14 +11,37 @@ import { searchSettings } from '../src/lib/settings/search.ts'
 // in both languages (FR-005, FR-008).
 const REGISTRY = readFileSync('src-tauri/src/local_data/registry.rs', 'utf8')
 const KIND_LINE =
-  /^\s*kind\("([a-z-]+)",\s*(Vault|Shared),\s*(Clearable|Protected)\),?$/gm
+  /^[ \t]*kind\([ \t\r\n]*"([a-z-]+)"[ \t\r\n]*,[ \t\r\n]*(Vault|Shared)[ \t\r\n]*,[ \t\r\n]*(Clearable|Protected)[ \t\r\n]*,?[ \t\r\n]*\),?[ \t]*$/gm
 
-function registryKinds(): { id: string; clearable: boolean }[] {
-  return [...REGISTRY.matchAll(KIND_LINE)].map((match) => ({
+function registryKinds(
+  registry: string = REGISTRY,
+): { id: string; clearable: boolean }[] {
+  const declarations = [...registry.matchAll(/^[ \t]*kind\(/gm)]
+  const kinds = [...registry.matchAll(KIND_LINE)]
+  assert.equal(
+    kinds.length,
+    declarations.length,
+    'every kind declaration in registry.rs must be recognized',
+  )
+  return kinds.map((match) => ({
     id: match[1]!,
     clearable: match[3] === 'Clearable',
   }))
 }
+
+test('registry declarations split across lines are included', () => {
+  assert.deepEqual(
+    registryKinds('kind(\n  "multiline",\n  Vault,\n  Protected,\n)'),
+    [{ id: 'multiline', clearable: false }],
+  )
+})
+
+test('an unrecognized registry declaration fails the check', () => {
+  assert.throws(
+    () => registryKinds('kind(\n  "unrecognized",\n  Vault,\n  Unknown,\n)'),
+    /every kind declaration in registry\.rs must be recognized/,
+  )
+})
 
 function localeTexts(locale: 'en' | 'de'): Record<string, unknown> {
   const json = JSON.parse(
