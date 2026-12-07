@@ -407,6 +407,9 @@ restore the ignored local `/speckit.*` entrypoints with:
 specify init --here --ai claude --offline
 ```
 
+Install the repository's pre-commit checks with `pnpm setup:git-hooks`. The
+hook checks staged source files before each commit; CI checks the full tree.
+
 ### Local inference build
 
 When using the Linux Nix devShell, run Rust/Tauri commands through
