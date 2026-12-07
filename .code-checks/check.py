@@ -146,7 +146,9 @@ _INLINE_TESTS: dict[str, Callable[[bytes], "re.Match[bytes] | None"]] = {
         r"(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{"
     ).search,
     # Module-level only: a method named ``test_connection`` is production code.
-    ".py": _pattern(r"^(?:async[ \t]+)?def test_\w*[ \t]*\(|^class \w+\(.*\bTestCase\b.*\):").search,
+    ".py": _pattern(
+        r"^(?:async[ \t]+)?def test_\w*[ \t]*\(|^class \w+\(.*\bTestCase\b.*\):|^class Test\w*\b"
+    ).search,
     ".go": _pattern(r"^func Test\w*\([ \t]*\w+[ \t]+\*testing\.T[ \t]*\)").search,
     ".cs": _pattern(r"^[ \t]*\[(?:Test|TestMethod|TestCase|Fact|Theory)\b[^\]]*\]").search,
     ".swift": _pattern(r":[ \t]*XCTestCase\b|^[ \t]*@Test\b").search,
