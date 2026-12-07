@@ -6,7 +6,7 @@
 
 ## Summary
 
-haex-vault takes the layer release `ui-v0.3.0` (step 1) and drops the neutral meaning of `secondary` and `accent` in
+haex-vault takes the layer release `ui-v0.3.1` (step 1) and drops the neutral meaning of `secondary` and `accent` in
 one change: the pin moves, the host's stylesheet stops copying what the layer provides, every old neutral class in
 `src/` is renamed by its meaning (`muted`, `hover`, `sidebar-hover`), the appearance code names the tokens its
 "component" and "text" controls drive the new way and stops writing the neutral `secondary`, and the rename table of
@@ -22,7 +22,7 @@ import can name. The plan answers it with a pinned development dependency and ke
 
 **Language/Version**: TypeScript 5 / Vue 3 / Nuxt 4.7 (static, `ssr: false`), Tailwind CSS 4, Node 22.19 (CI) for scripts
 
-**Primary Dependencies**: `@haex-space/ui` (layer, `ui-v0.3.0`, revision `23b5d551c32220fe6483a838f199af493bea0485`),
+**Primary Dependencies**: `@haex-space/ui` (layer, `ui-v0.3.1`, revision `1ee8aa8f630cee11351301654c510e8ee2bb93a3`),
 reka-ui, the layer's `scripts/check-design.js`
 
 **Storage**: N/A. The stored appearance of a vault (keys `accent`, `window`, `container`, `component`, `text`) is not
@@ -51,7 +51,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | I. No secrets in git                              | Pass. Nothing secret is involved.                                                               |
 | II. No local absolute paths                       | Pass. The check configuration and the stylesheet use repository-relative or package paths only. |
-| IV. Cross-repo references pin immutable revisions | Pass. The layer is pinned by full commit SHA (`23b5d551c3…`), as before.                        |
+| IV. Cross-repo references pin immutable revisions | Pass. The layer is pinned by full commit SHA (`1ee8aa8f63…`), as before.                        |
 | V. External sources opt-in                        | Pass. The layer is already an allowed dependency; no new source.                                |
 | VI. Self-modifying instructions review-gated      | Pass. A new CI step is a reviewable change in the pull request.                                 |
 | Workflow: no squash-merge, Conventional Commits   | Applies to landing: the pull request is rebase-merged or merged by merge commit.                |

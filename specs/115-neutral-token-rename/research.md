@@ -4,7 +4,7 @@ Facts were read from the repository and from the layer (haextension) on 2026-12-
 
 ## R1. Which layer revision
 
-**Decision**: pin `ui-v0.3.0`, commit `23b5d551c32220fe6483a838f199af493bea0485` (full SHA, constitution IV).
+**Decision**: pin `ui-v0.3.1`, commit `1ee8aa8f630cee11351301654c510e8ee2bb93a3` (full SHA, constitution IV). It differs from `ui-v0.3.0` (`23b5d551…`) in one comment: `apply-host-tokens.ts` uses `@ts-ignore` instead of `@ts-expect-error`, because the host's `pnpm typecheck` (Nuxt allows `.ts` imports) failed with TS2578 on the older directive.
 
 **Rationale**: It is the layer's release (`chore(haex-ui): release 0.3.0`, `7446dbf1`, is the last commit that touches
 the package) and contains all of step 1 (spec 107: theme with the roles and the neutral rename, the plugin, the check,

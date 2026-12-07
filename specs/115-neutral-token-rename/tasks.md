@@ -40,7 +40,7 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       `nuxt.config.ts` (option B). Full SHA, no branch (constitution IV).
 - [x] T005 `nuxt.config.ts`: `extends` points at the layer as decided in T003; keep `build.transpile` and `devServer`;
       rewrite the comment above `extends` (the history of the old pin's pull requests) to name the new pin and
-      the layer release `ui-v0.3.0`.
+      the layer release `ui-v0.3.1`.
 - [x] T006 `src/assets/css/tailwind.css`: import the layer's theme and point `@source` at the package's components;
       delete everything the layer provides (the `@theme` blocks, the `:root` and `.dark` colour, radius and type
       values, the base layer rule, the compact-mode block); keep what only the host has (research R3): `--brand-from`,
@@ -79,7 +79,7 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       names built from parts. Each hit is renamed by meaning, or kept with a reason if it is the appearance
       _control_ `accent` (not a token).
 - [x] T014 [US1] `pnpm check:design`: expect 0 findings, exit 0.
-- [ ] T015 [US1] Measure "after": build the debug app from the branch and run the scenario of T022 with
+- [x] T015 [US1] Measure "after": build the debug app from the branch and run the scenario of T022 with
       `NEUTRAL_BASELINE_FILE` set to the file of T002. Expect every neutral token equal to six places in both
       schemes, default and tinted (SC-001). Differences are fixed, not tolerated.
 - [ ] T016 [US1] By eye (SC-003): in the built app open the chat list, the file list, the dock, the launcher and a
@@ -160,7 +160,7 @@ table.
 - [x] T030 [P] `specs/108-extension-host-tokens/spec.md` and `plan.md`: replace the statements that the rename is still
       to come (a short note "done in spec 115"); `docs/plans/2026-12-03-design-system-design.md`: mark the rename of the
       host as done under "Rollout" step 3.
-- [ ] T031 Run the repository's checks that touch the change (`pnpm lint`, `pnpm check:appearance`,
+- [x] T031 Run the repository's checks that touch the change (`pnpm lint`, `pnpm check:appearance`,
       `pnpm check:extensions`, `pnpm check:design`, `pnpm typecheck`) and the
       rig scenarios `appearance-basic`, `appearance-sync-two-devices`, `extension-context-tokens`,
       `neutral-tokens-equal`. Start the full CI on the branch (`gh workflow run ci.yml --ref feat/neutral-rename`),
