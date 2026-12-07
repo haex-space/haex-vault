@@ -129,8 +129,11 @@
             # CUDA_ROOT and LIBCLANG_PATH above.
             export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
             export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
-            # Nix-built headless browsers need their own Mesa stack for WebGL. Keep
-            # these paths scoped to the browser process instead of LD_LIBRARY_PATH.
+            # WebGL in a Nix-built headless browser needs a GL stack of its own: the host's
+            # drivers are out of reach for Nix-linked binaries. Mesa (llvmpipe, software)
+            # is offered through variables only. Not on LD_LIBRARY_PATH: that would put a
+            # second libEGL/libGL in front of the host's for every program started in the
+            # shell. A tool that launches the browser passes them to that one process.
             export PLAYWRIGHT_GL_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.mesa pkgs.libglvnd ]}"
             export PLAYWRIGHT_GL_EGL_VENDOR="${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
             export PLAYWRIGHT_GL_DRIVERS="${pkgs.mesa}/lib/dri"
