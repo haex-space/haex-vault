@@ -173,7 +173,7 @@ async fn a_vault_upgraded_from_trigger_version_46_exports_a_new_check_result() {
             migration_source_before(MIGRATION),
             46,
         );
-        assert!(HAEX_TRIGGER_VERSION >= 47);
+        const { assert!(HAEX_TRIGGER_VERSION >= 47) };
         drop(db);
 
         let db = open(
