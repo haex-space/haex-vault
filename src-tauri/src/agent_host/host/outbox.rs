@@ -67,13 +67,16 @@ impl Outbox {
             }
             let mut failed = false;
             for row in &due {
-                if failed {
-                    self.put_off(row, now)?;
-                    pass.retried += 1;
-                } else if row.expires_at <= now {
+                let now = (self.clock)();
+                if row.expires_at <= now {
                     self.store
                         .outbox_done(&row.session_id, row.seq, &row.recipient)?;
                     pass.expired += 1;
+                    continue;
+                }
+                if failed {
+                    self.put_off(row, now)?;
+                    pass.retried += 1;
                 } else if self
                     .relay
                     .publish(&row.recipient, row.sealed.clone())
@@ -84,7 +87,7 @@ impl Outbox {
                         .outbox_done(&row.session_id, row.seq, &row.recipient)?;
                     pass.published += 1;
                 } else {
-                    self.put_off(row, now)?;
+                    self.put_off(row, (self.clock)())?;
                     pass.retried += 1;
                     failed = true;
                 }
@@ -109,8 +112,15 @@ impl Outbox {
     pub fn spawn(self: Arc<Self>) -> JoinHandle<()> {
         tokio::spawn(async move {
             loop {
-                if let Err(error) = self.pass().await {
+                let pass_failed = if let Err(error) = self.pass().await {
                     ::log::error!("agent host: the outbox pass failed: {error}");
+                    true
+                } else {
+                    false
+                };
+                if pass_failed {
+                    tokio::time::sleep(Duration::from_millis(FIRST_BACKOFF_MS as u64)).await;
+                    continue;
                 }
                 let wait = match self.store.outbox_next_try_at() {
                     Ok(Some(at)) => Some(u64::try_from(at - (self.clock)()).unwrap_or(0)),

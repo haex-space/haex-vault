@@ -83,6 +83,7 @@ impl ControllerRig {
         since_ms: i64,
     ) -> Result<(), RelayError> {
         self.subscription = Some(host.relay.subscribe(&self.key, since_ms).await?);
+        self.reconcile(host).await;
         Ok(())
     }
 
@@ -170,6 +171,10 @@ impl ControllerRig {
             .pointer("/data/results")
             .and_then(Value::as_array);
         for result in results.into_iter().flatten() {
+            if let Some(nonce) = result["body"].get("of").and_then(Value::as_str) {
+                self.answers
+                    .insert(nonce.to_owned(), result["body"].clone());
+            }
             self.apply_result(Item {
                 seq: result["seq"].as_u64().expect("a result has a number"),
                 kind: result["type"].as_str().unwrap_or_default().to_owned(),
@@ -315,7 +320,7 @@ impl ControllerRig {
 
     /// Compares when the 30 seconds have passed; the test calls it after it moved the clock.
     pub(crate) async fn tick(&mut self, host: &HostHarness) {
-        if self.subscription.is_some() && self.reconcile_due(host) {
+        if self.subscription.is_some() && (!self.gaps.is_empty() || self.reconcile_due(host)) {
             self.reconcile(host).await;
         }
     }

@@ -2,7 +2,7 @@
 
 /// The version written to `meta` when the store is created. A store of another version is not
 /// opened: nothing here migrates yet.
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 /// Creates every table that does not exist. Times are milliseconds since the Unix epoch; keys are
 /// the 32 raw bytes of a device public key.
