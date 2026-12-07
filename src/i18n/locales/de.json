@@ -724,7 +724,7 @@
       "total": "Insgesamt auf diesem Gerät",
       "totalHint": "Was die Liste darunter ergibt. Die Vault-Datei gehört nicht dazu.",
       "vaultFile": "Vault-Datei",
-      "vaultFileHint": "Die Datei dieses Vaults und ihr Schreibprotokoll, getrennt angezeigt.",
+      "vaultFileHint": "Die Datei dieses Vaults und ihre SQLite-Nebendateien, getrennt angezeigt.",
       "freeInFile": "Freier Platz in der Vault-Datei",
       "refresh": "Größen neu lesen",
       "loadFailed": "Die Daten auf diesem Gerät konnten nicht gelesen werden",

@@ -724,7 +724,7 @@
       "total": "Total on this device",
       "totalHint": "What the list below adds up to. The vault file is not part of it.",
       "vaultFile": "Vault file",
-      "vaultFileHint": "The file of this vault and its write-ahead log, shown apart.",
+      "vaultFileHint": "The file of this vault and its SQLite side files, shown apart.",
       "freeInFile": "Free space inside the vault file",
       "refresh": "Read sizes again",
       "loadFailed": "The data on this device could not be read",

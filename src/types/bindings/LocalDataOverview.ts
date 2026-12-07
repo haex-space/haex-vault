@@ -10,7 +10,7 @@ export type LocalDataOverview = {
  */
 totalBytes: number,
 /**
- * The vault file and its write-ahead log, shown apart and not part of the total.
+ * The vault file and its SQLite sidecars, shown apart and not part of the total.
  */
 vaultFileBytes: number,
 /**
