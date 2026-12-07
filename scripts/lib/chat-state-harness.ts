@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
-import { resolveChatStateModelImport } from './chat-state-model-imports'
+import { resolveChatStateModelImport } from './chat-state-model-imports.ts'
 
 /** Same shape the page's own `useI18n()` gets — see the bare-globals list below. */
 const useI18nDouble = () => ({ t: (key: string) => key })

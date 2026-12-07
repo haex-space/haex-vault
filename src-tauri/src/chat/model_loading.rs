@@ -18,13 +18,13 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+#[cfg(feature = "llm-llamacpp")]
+use tauri::Manager;
+use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
-#[cfg(feature = "llm-llamacpp")]
-use crate::models::paths;
 use crate::providers::build_adapter;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -36,9 +36,7 @@ use super::events::{emit_load_error, emit_load_progress};
 #[cfg(feature = "llm-llamacpp")]
 use super::model_checks;
 #[cfg(feature = "llm-llamacpp")]
-use super::model_integrity::{
-    resolve_local_model_metadata, verify_local_model_integrity, LocalModelMetadata,
-};
+use super::model_integrity::{resolve_local_model_metadata, LocalModelMetadata};
 use super::session::{ActiveSession, ChatState};
 use super::tools::selftest::spawn_tool_use_check;
 
