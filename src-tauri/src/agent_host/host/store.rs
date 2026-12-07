@@ -15,7 +15,7 @@ use haex_crdt::rusqlite::{
 use serde_json::Value;
 
 use super::store_schema::{SCHEMA_VERSION, TABLES};
-use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
+mod outbox;
 use crate::agent_host::protocol::seal::PeerKey;
 
 /// How long a retained result, and a read-only entry of the command log, is kept (the validity of
@@ -484,22 +484,6 @@ impl Store {
     ) -> Result<(), StoreError> {
         self.transaction(|tx| tx.outbox_done(session_id, seq, recipient))
     }
-
-    /// The relay did not take the message: it is tried again at `next_try_at`.
-    pub fn outbox_retry(
-        &self,
-        session_id: &str,
-        seq: u64,
-        recipient: &PeerKey,
-        next_try_at: i64,
-    ) -> Result<(), StoreError> {
-        self.transaction(|tx| tx.outbox_retry(session_id, seq, recipient, next_try_at))
-    }
-
-    /// When the next message is due, or `None` when the outbox is empty.
-    pub fn outbox_next_try_at(&self) -> Result<Option<i64>, StoreError> {
-        self.transaction(|tx| tx.outbox_next_try_at())
-    }
 }
 
 /// The work of one transaction. Everything the store does is a method here, so that a caller can
@@ -782,50 +766,6 @@ impl Tx<'_> {
         self.tx.execute(
             "DELETE FROM outbox WHERE session_id = ?1 AND seq = ?2 AND recipient = ?3",
             params![session_id, to_i64(seq), recipient.0.as_slice()],
-        )?;
-        Ok(())
-    }
-
-    pub fn outbox_retry(
-        &self,
-        session_id: &str,
-        seq: u64,
-        recipient: &PeerKey,
-        next_try_at: i64,
-    ) -> Result<(), StoreError> {
-        self.tx.execute(
-            "UPDATE outbox SET attempts = attempts + 1, next_try_at = ?4 \
-             WHERE session_id = ?1 AND seq = ?2 AND recipient = ?3",
-            params![session_id, to_i64(seq), recipient.0.as_slice(), next_try_at],
-        )?;
-        Ok(())
-    }
-
-    pub fn outbox_next_try_at(&self) -> Result<Option<i64>, StoreError> {
-        Ok(self
-            .tx
-            .query_row("SELECT MIN(next_try_at) FROM outbox", [], |row| row.get(0))?)
-    }
-
-    fn insert_outbox(
-        &self,
-        session_id: &str,
-        seq: u64,
-        recipient: &PeerKey,
-        sealed: &[u8],
-        now_ms: i64,
-    ) -> Result<(), StoreError> {
-        self.tx.execute(
-            "INSERT INTO outbox (session_id, seq, recipient, sealed, expires_at, attempts, next_try_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)",
-            params![
-                session_id,
-                to_i64(seq),
-                recipient.0.as_slice(),
-                sealed,
-                now_ms.saturating_add(EVENT_VALIDITY_MS),
-                now_ms
-            ],
         )?;
         Ok(())
     }
