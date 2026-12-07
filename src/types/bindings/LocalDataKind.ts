@@ -5,24 +5,24 @@ import type { LocalDataScope } from "./LocalDataScope";
 /**
  * One kind of device-local data as the page shows it.
  */
-export type LocalDataKind = { 
+export type LocalDataKind = {
 /**
  * Stable id; built-in ids are the keys of the texts.
  */
-id: string, scope: LocalDataScope, class: LocalDataClass, 
+id: string, scope: LocalDataScope, class: LocalDataClass,
 /**
  * Allocated bytes now.
  */
-bytes: number, 
+bytes: number,
 /**
  * The kind is clearable and rows or non-empty files exist. Independent of `bytes`: SQLite keeps
  * the pages of a table after its last row is gone.
  */
-canClear: boolean, 
+canClear: boolean,
 /**
  * The owner says it is in use. Nothing reports that yet, so it is always `false` for now.
  */
-busy: boolean, 
+busy: boolean,
 /**
  * Only for the kind of one extension.
  */

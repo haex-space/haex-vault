@@ -4,15 +4,15 @@ import type { LocalDataKind } from "./LocalDataKind";
 /**
  * What the page shows.
  */
-export type LocalDataOverview = { 
+export type LocalDataOverview = {
 /**
  * The sum of `kinds.bytes`, other files included. Not the size of the vault file.
  */
-totalBytes: number, 
+totalBytes: number,
 /**
  * The vault file and its write-ahead log, shown apart and not part of the total.
  */
-vaultFileBytes: number, 
+vaultFileBytes: number,
 /**
  * Free pages inside the vault file: what a compaction gives back.
  */
