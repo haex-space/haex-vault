@@ -172,6 +172,21 @@ impl HostHarness {
         (id, task)
     }
 
+    /// Creates a session titled `title` with no agent behind it; its id.
+    pub(crate) fn create_session(&self, title: &str) -> String {
+        self.sessions
+            .create(NewSession {
+                title: title.to_owned(),
+                agent: "fake".to_owned(),
+                project: PROJECT.to_owned(),
+                branch: None,
+                origin: Origin::Host,
+                level: 1,
+                parent_id: None,
+            })
+            .expect("the session is created")
+    }
+
     /// Moves the manual clock and tokio's paused time by the same amount, so that what waits on
     /// either (an expiry, a back-off) sees the same time.
     pub(crate) async fn advance(&self, ms: i64) {

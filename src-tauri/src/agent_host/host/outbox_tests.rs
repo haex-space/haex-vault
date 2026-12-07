@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::json;
 
 use super::{backoff_ms, Pass};
+use crate::agent_host::host::agent::Line;
 use crate::agent_host::protocol::envelope::MessageType;
 use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
 use crate::agent_host::testing::controller_rig::ControllerRig;
@@ -214,4 +215,28 @@ async fn the_background_task_publishes_when_a_session_writes_and_after_a_back_of
     assert_eq!(rig.view.last_applied(&id), 3);
     assert_eq!(due(&host), 0);
     runner.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pass_takes_the_streams_in_turns_so_a_backlog_holds_up_no_other_stream() {
+    let host = HostHarness::new([], 1, 4);
+    let a = host.create_session("a");
+    for n in 0..100 {
+        let step = Line::Text {
+            text: format!("step {n}"),
+        };
+        host.sessions.record_step(&a, &step).expect("a step");
+    }
+    host.advance(SECOND_MS).await;
+    let b = host.create_session("b");
+    host.send_command(0, MessageType::List, None, json!({ "limit": 5 }));
+
+    // The first of every stream, then the second, ...: the new event of `b` and the result on
+    // the control stream (session "") do not wait behind the 101 events of `a`.
+    let due = host.store.outbox_due(host.clock.now(), 4).expect("due");
+    let order: Vec<(&str, u64)> = due.iter().map(|r| (r.session_id.as_str(), r.seq)).collect();
+    assert_eq!(
+        order,
+        [(a.as_str(), 1), ("", 1), (b.as_str(), 1), (a.as_str(), 2)]
+    );
 }

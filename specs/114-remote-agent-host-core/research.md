@@ -134,7 +134,7 @@ tolerance) and `validityTooLong`.
 
 **Decision**: The host talks to an agent through `AgentDriver` (lines in, answers and control out) and `AgentLauncher`
 (contract: [seams.md](contracts/seams.md)). The lines are a **neutral JSON line format owned by the host**
-(`text`, `toolCall`, `toolResult`, `question`, `finish`); a line that does not parse is recorded as `raw` and the session
+(`text`, `toolCall`, `toolResult`, `question`, `finish`, `copy`); a line that does not parse is recorded as `raw` and the session
 goes on. `testing::FakeAgent` runs a script in-process and can also crash, produce a 10 MB result, print a malformed line and
 announce a copy of itself. The adapters of step 2 translate each vendor's own stream into this format.
 

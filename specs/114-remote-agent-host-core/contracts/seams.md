@@ -86,8 +86,9 @@ read must preserve complete lines already written by the agent.
 {"t":"copy","parentSession":"<session UUID>"}
 ```
 
-A `copy` line is host metadata, not a transcript step: the host verifies `parentSession` and sets the new session's
-`parent_id`. A line that does not parse is recorded as a `raw` step and the session continues. A process that ends without
+A `copy` line that the host takes is metadata, not a transcript step. The host takes the first one of a session without a parent, if
+`parentSession` is another session on this host and the link makes no cycle: it sets the session's `parent_id` and appends
+`linked` (`parentId`) in one transaction. Any other `copy` line is recorded as a `raw` step. A line that does not parse is recorded as a `raw` step and the session continues. A process that ends without
 `finish` is a crash (`state error`, reason `crashed`).
 
 ## Fake agent script

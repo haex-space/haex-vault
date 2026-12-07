@@ -101,6 +101,15 @@ impl Tx<'_> {
         }
     }
 
+    /// Sets the parent of a session that has none; whether it did.
+    pub fn set_parent(&self, id: &str, parent_id: &str) -> Result<bool, StoreError> {
+        let changed = self.tx.execute(
+            "UPDATE sessions SET parent_id = ?2 WHERE id = ?1 AND parent_id IS NULL",
+            params![id, parent_id],
+        )?;
+        Ok(changed == 1)
+    }
+
     /// Up to `limit` sessions after the cursor in the stable order `(created_at, id)`.
     pub fn sessions_after(
         &self,
