@@ -425,7 +425,7 @@ test('a spoken conversation is marked in "Verlauf" and in the session header (T0
     /pub origin: Option<ThreadOrigin>/,
     'list_threads hands the origin to the window',
   )
-  assert.match(read('src/composables/useChat.ts'), /origin: 'voice' \| null/)
+  assert.match(read('src/composables/useChatTypes.ts'), /origin: 'voice' \| null/)
   assert.match(VOICE_THREAD_ICON, /^lucide:/)
   for (const [file, guard] of [
     [
