@@ -23,16 +23,16 @@ spikes give evidence (P2).
 
 ## Pull requests
 
-| PR  | Tasks     | Delivers                                                                                      |
-| --- | --------- | --------------------------------------------------------------------------------------------- |
-| A   | T001-T013 | The module, the protocol (envelope, validity, sequence) and the test infrastructure           |
-| B   | T014-T023 | The store, the command intake, the agent seam, the fake agent, the host side of the harness   |
-| C   | T024-T033 | Sessions, the outbox, the controller view, `list` and `history` (US1)                         |
-| D   | T034-T040 | Questions, the write commands and the full refusal matrix (US2)                               |
-| E   | T041-T044 | Several sessions at once (US3)                                                                |
-| F   | T045-T052 | Restart, large output, a store that cannot be written, nonce removal (US4)                    |
-| G   | T061-T069 | The randomised runs, the ADR, the glossary, the unlisted-sender bound, close-out              |
-| S   | T053-T060 | The spike notes (US5); each spike on its own throwaway branch, one pull request for the notes |
+| PR  | Tasks                | Delivers                                                                                      |
+| --- | -------------------- | --------------------------------------------------------------------------------------------- |
+| A   | T001-T013            | The module, the protocol (envelope, validity, sequence) and the test infrastructure           |
+| B   | T014-T023            | The store, the command intake, the agent seam, the fake agent, the host side of the harness   |
+| C   | T024-T033            | Sessions, the outbox, the controller view, `list` and `history` (US1)                         |
+| D   | T034-T040, T070-T072 | Questions, `output`, the write commands, the delivery queue and the refusal matrix (US2)      |
+| E   | T041-T044            | Several sessions at once (US3)                                                                |
+| F   | T045-T052            | Restart, large output, a store that cannot be written, nonce removal (US4)                    |
+| G   | T061-T069            | The randomised runs, the ADR, the glossary, the unlisted-sender bound, close-out              |
+| S   | T053-T060            | The spike notes (US5); each spike on its own throwaway branch, one pull request for the notes |
 
 A gates everything; B needs A; C needs B; D needs C (it uses the intake and the outbox); E and F need D. G needs all of A to F.
 The spikes (S) need nothing of the code and can start now, in parallel with A; only T059 touches code (the size constants).
@@ -173,21 +173,22 @@ repaired from retained results with the original sequence numbers.
 ## Phase 4: User Story 2 - The host acts only on valid commands (P1)
 
 **Goal**: a stale, replayed, unauthorised or misdirected command has no effect, a valid one has it exactly once, and every
-command gets a result with a reason and a log row (FR-002 to FR-004, FR-007 to FR-010, FR-012).
+command gets a result with a reason and a log row (FR-002 to FR-004, FR-007 to FR-010, FR-012, FR-013 for the delivery
+queue, and the request part of FR-016 and FR-017).
 
 **Independent test**: a matrix of commands against the manual clock, one case per row of the validity table and per refusal
 reason, each checked for "no effect" or "effect exactly once".
 
-- [ ] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
+- [x] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
       valid answer wins and a second is `alreadyAnswered`; an answer to a closed request is `notOpen`; an answer that names
       another session's request id is `notOpen`; the `answered` event is appended; the session is `waiting` while a request is
-      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 4 KiB each, marked `truncated`, with the whole request stored as an output.
-- [ ] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
+      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 4 KiB each, marked `truncated`, with the whole request stored as an output whose `outputId` the event carries; `output` chunks of at most `OUTPUT_CHUNK_BYTES` reassemble to the stored request, an unknown `outputId` is `malformed` and an offset past the end gives an empty chunk; a request that fits is not marked and has no `outputId`.
+- [x] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
       an unknown project is `unknownProject`; a path or command line in the body is never passed on (the `StartSpec` holds
       only the folder the host resolved); the limit of parallel sessions gives `limitReached`; `instruction` reaches the
       agent's `AgentControl` once; `interrupt` closes open requests with `interrupted`; `stop` ends the session `done` with reason
       `stopped`; `answer` calls `AgentControl::answer` once; an accepted command is logged `accepted-pending` in the acceptance transaction and `accepted` when the control call returns, and a control error records `delivery-uncertain`, ends the session with `agentControlFailed` and publishes that state event without a retry.
-- [ ] T036 [US2] Write the failing `AH/host/commands_matrix_tests.rs`: a table of at least 30 rows, one per row of the validity
+- [x] T036 [US2] Write the failing `AH/host/commands_matrix_tests.rs`: a table of at least 30 rows, one per row of the validity
       table and per refusal reason: the boundaries of start (9 min 59 s accepted, 10 min 01 s `expired`, with a tolerance of
       zero), the boundaries of the 24 h rows, `clockSkew`, `validityTooLong` for an unexpired overlong `start` and for an
       answer, expired-overlong `start` returns `expired`, `startFieldNotAllowed` for path/command-line fields, `replay` for
@@ -199,12 +200,30 @@ reason, each checked for "no effect" or "effect exactly once".
       `resultHistory` rejects limits outside 2..=32; each stops a page at `MAX_EVENT_BYTES`. Two more rows: an envelope that
       does not parse, or has an unknown version, is dropped and logged and gets no result; a message of an unknown type is
       logged and ignored.
-- [ ] T037 [US2] Implement `AH/host/requests.rs`: the request lifecycle of data-model.md in one transaction with the event; oversized prompts, options and approval details are
-      stored whole as request output, and a bounded marked request event points to them.
-- [ ] T038 [US2] Implement the handlers `start`, `answer`, `instruction`, `interrupt`, `stop` in `AH/host/handlers_write.rs`,
-      with the project lookup through `HostConfig` and the parallel limit, and with the `accepted-pending` → `accepted` bookkeeping and the `delivery-uncertain` path around each control call (T035).
-- [ ] T039 [US2] Register the write handlers in the intake, apply the configured start validity, and make T034 to T036 pass.
-- [ ] T040 [US2] Checkpoint: `agent_host::host::requests`, `handlers_write` and `commands_matrix` pass.
+- [x] T037 [US2] Implement `AH/host/requests.rs`: the request lifecycle of data-model.md in one transaction with the event; a shortened prompt or options preview
+      stores the whole request as request output, and a bounded marked request event points to them. Implement the storage and chunk
+      reading of `AH/host/outputs.rs` (by `substr` on the blob) and the `output` handler, which T050 extends to step output.
+- [x] T038 [US2] Implement the handlers `start`, `answer`, `instruction`, `interrupt`, `stop` in `AH/host/handlers_write.rs`,
+      with the project lookup through `HostConfig` and the parallel limit; each accepted effect is handed to the control queue
+      (T071), which owns the log transitions and the `delivery-uncertain` path (T035).
+- [x] T070 [P] [US2] Write the failing `AH/host/control_queue_tests.rs`: `answer` and `instruction` of one session reach the
+      agent one at a time in the order they were accepted, while the intake goes on accepting commands; `interrupt` and `stop`
+      are delivered while a control call of the session is still running, and the commands still waiting are cancelled and
+      logged `cancelled`; a cancelled `answer` closes its request (`interrupted` or `sessionEnded`); the 33rd waiting command
+      is refused `limitReached` with no effect, while `interrupt` is still accepted; after `stop`, `instruction` is `notOpen`;
+      a failing control call cancels the commands still waiting and ends the session `agentControlFailed`, but not when an
+      `interrupt` or `stop` was delivered while it ran; the end of a session cancels what waits; a slow agent of one session
+      does not delay the queue of another.
+- [x] T071 [US2] Implement `AH/host/control_queue.rs`: one bounded queue and one worker per session, a priority path for
+      `interrupt` and `stop`, the log transitions `accepted-pending` → `accepted`, `delivery-uncertain` or `cancelled`; add
+      `CONTROL_QUEUE_LEN` (32) to `AH/protocol/limits.rs`; the write handlers of T038 hand their effects to it after commit.
+      Extend `AH/testing/fake_agent.rs` with a gate that holds `answer` and `instruct` until the test releases it and an
+      injected error for the next control call.
+- [x] T072 [US2] In `AH/controller/view.rs` and its tests, a request marked `truncated` is not answerable until its output
+      was fetched and reassembled (`View::answerable`); the test controller fetches it with `output`.
+- [x] T039 [US2] Register the write handlers in the intake, apply the configured start validity, and make T034 to T036 and T070 pass.
+- [x] T040 [US2] Checkpoint: `agent_host::host::requests` (with its `output` cases), `handlers_write`, `control_queue`,
+      `commands_matrix` and `agent_host::controller` pass.
 
 ## Phase 5: User Story 3 - Several sessions stay apart (P1)
 
@@ -238,7 +257,8 @@ bytes.
       `hostRestarted`; its open requests are closed with `hostRestarted` and the `closed` events are appended; a controller
       that returns learns it through `history`; a used `(sender, nonce)` is still refused after the restart; a restart while
       an accepted command is being delivered to the agent (the control call has not returned) ends the session `error` with
-      reason `hostRestarted` and the command is not delivered again.
+      reason `hostRestarted` and the command is not delivered again; with one call running and two commands queued at the restart, all three are logged
+      `delivery-uncertain`.
 - [ ] T046 [P] [US4] Write the failing `AH/host/output_tests.rs`: a 10 MB result is stored whole in `outputs`; the `step` event
       carries at most `STEP_TEXT_BYTES` of text, `truncated: true` and the `outputId`; `output` chunks of at most
       `OUTPUT_CHUNK_BYTES` reassemble to the original bytes; no event and no sealed message exceeds its limit; `history` of
@@ -253,9 +273,9 @@ bytes.
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
       from another sender is a different command; a clock set back does not purge a nonce early; `results` older than 30 days and read-only `command_log` rows older than 30 days are removed while mutating and refused rows stay.
 - [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
-      `error` with `hostRestarted`, their open requests close, the events are appended. Recovery treats an `accepted-pending` command (logged by T038) as uncertain and never delivers it again; the outcomes `accepted-pending`, `accepted`, `refused` and `delivery-uncertain` are those of `command_log` in `specs/114-remote-agent-host-core/data-model.md`.
-- [ ] T050 [US4] Implement `AH/host/outputs.rs` (storage whole, the shortened `step`, chunk reading by `substr` on the blob) and
-      the `output` handler; apply `MAX_RECOVERY_ITEM_BYTES` to every event body and `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` to the envelope when an event is built.
+      `error` with `hostRestarted`, their open requests close, the events are appended. Recovery sets every `accepted-pending` command (logged by T038, whether it was running or still queued) to `delivery-uncertain` and never delivers it again; the outcomes `accepted-pending`, `accepted`, `refused`, `delivery-uncertain` and `cancelled` are those of `command_log` in `specs/114-remote-agent-host-core/data-model.md`.
+- [ ] T050 [US4] Extend `AH/host/outputs.rs` (T037) to step output: the result stored whole and the shortened `step` with its
+      `outputId`; apply `MAX_RECOVERY_ITEM_BYTES` to every event body and `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` to the envelope when an event is built.
 - [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
       recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
 - [ ] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs`; checkpoint: `agent_host::host::restart`, `output`,
@@ -343,7 +363,7 @@ secret log (constitution I, research R12).
 - Protocol tests T004, T006, T008, T010, T011 are five different files and can be written together; their implementations
   T005, T007, T009 are independent of each other too.
 - In B: T014, T016, T017, T019 and T021 are different files and can be written together.
-- US1 tests T024, T025, T026 together; US2 tests T034, T035 together; US4 tests T045 to T048 together.
+- US1 tests T024, T025, T026 together; US2 tests T034, T035, T070 together; US4 tests T045 to T048 together.
 - The five spikes T054 to T058 are independent of each other and of the code.
 
 ## Implementation strategy

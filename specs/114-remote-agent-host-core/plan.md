@@ -119,6 +119,7 @@ src-tauri/src/agent_host/
 │   ├── commands.rs              # the command set, the checks, results
 │   ├── handlers_read.rs         # list, resultHistory, history
 │   ├── handlers_write.rs        # start, answer, instruction, interrupt, stop
+│   ├── control_queue.rs         # per-session delivery to the agent, interrupt and stop first
 │   ├── outputs.rs               # large outputs stored whole, read in chunks
 │   ├── outbox.rs                # publish from the outbox, retry, back-off
 │   ├── log.rs                   # the command log

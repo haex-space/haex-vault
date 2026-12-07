@@ -48,6 +48,20 @@ interface yet.
   **Host session**, and "session" alone is to be avoided in the glossary (CONTEXT.md already uses it for the chat's Active
   Session, the window manager's Sitzung and the vault session).
 
+### Session 2026-12-07 (operator, before PR D)
+
+- Q: Can a person decide on a request whose prompt or options were shortened? → A: No. When a preview is shortened, the
+  whole request is stored as an output and the `request` event carries its `outputId`; a controller MUST NOT offer an
+  answer to a request marked `truncated` until it has fetched the complete request with `output`. The host cannot know what
+  a person has read, so the rule binds the controller. The `output` command is therefore part of the request slice, not of
+  the large-output slice.
+- Q: In which order do accepted commands reach the agent? → A: Through one bounded queue per session, in the order the
+  host accepted them, delivered by one worker; the intake never waits for the agent. `interrupt` and `stop` take priority:
+  they are delivered at once, also while another control call is still running, and every command of that session still
+  waiting in the queue is cancelled (log outcome `cancelled`). A command that would overfill the queue is refused
+  `limitReached`. A cancelled `answer` closes its request, because the agent never received it; the details are in
+  contracts/protocol.md, "Delivery to the agent".
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
@@ -251,7 +265,10 @@ without repeating the spike.
   reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
   `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
-  host MUST NOT retry that uncertain control call. When local storage cannot commit a
+  host MUST NOT retry that uncertain control call. Accepted `answer` and `instruction` commands reach the agent in the order
+  they were accepted, through a bounded queue per session; `interrupt` and `stop` are delivered ahead of it and cancel the
+  commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
+  `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
   result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
@@ -268,7 +285,8 @@ without repeating the spike.
   branch, origin, control level, state (running, waiting for you, done, error) and, for a copy, a link to the original.
 - **FR-012**: A question or approval MUST carry the session id and a request id that is unique within the session. An
   answer is valid only for an open request of that same session; the first valid answer wins, later ones are refused, and
-  the host emits an "answered" event.
+  the host emits an "answered" event. A controller MUST NOT offer an answer to a request marked `truncated` before it has
+  fetched the complete request through its `outputId`.
 - **FR-013**: One session MUST NOT hold up the delivery or catch-up of another.
 - **FR-014**: A session whose agent cannot be reattached after a host restart MUST end with state "error" and a reason,
   its open questions MUST be closed, and an accepted command whose effect is uncertain MUST NOT be replayed.
@@ -283,8 +301,9 @@ without repeating the spike.
   and marked. The body of every event, result and list entry MUST be at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so
   that a recovery page can always carry it. The variable fields have caps: `title` and `branch` 256 bytes, a request's prompt
   preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
-  still over the limit is reduced to a preview plus its `outputId`. The complete content of an oversized question or
-  approval (including options/details) MUST be stored and fetchable in chunks through its marked `outputId` reference.
+  still over the limit is reduced to a preview plus its `outputId`. Whenever a request's prompt or options preview is
+  shortened, the complete request (prompt and options) MUST be stored and fetchable in chunks through its marked `outputId`
+  reference.
 - **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
   NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
   locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
