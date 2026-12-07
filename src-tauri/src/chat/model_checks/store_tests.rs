@@ -188,9 +188,9 @@ fn a_row_with_a_check_this_build_does_not_know_reads_as_absent() {
     db.with_connection(|conn| {
         Ok(conn.execute(
             "INSERT INTO model_checks \
-               (vault_device_uuid, model_id, check_name, status, duration_ms, file_sha256, \
-                suite_version, support_version, finished_at) \
-             VALUES (?1, 'm', 'vision', 'passed', 1, 'aaa', 1, 1, 1)",
+               (vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, \
+                completion_tokens, file_sha256, suite_version, support_version, finished_at) \
+             VALUES (?1, 'm', 'vision', 'passed', NULL, 1, NULL, 'aaa', 1, 1, 1)",
             [device.to_string()],
         )?)
     })
