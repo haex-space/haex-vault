@@ -52,7 +52,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | I. No secrets in git                              | Pass. Nothing secret is involved.                                                               |
 | II. No local absolute paths                       | Pass. The check configuration and the stylesheet use repository-relative or package paths only. |
-| IV. Cross-repo references pin immutable revisions | Pass. The package tarball is pinned by version and integrity in `pnpm-lock.yaml`.                |
+| IV. Cross-repo references pin immutable revisions | Pass. The package tarball is pinned by version and integrity in `pnpm-lock.yaml`.               |
 | V. External sources opt-in                        | Pass. The layer is already an allowed dependency; no new source.                                |
 | VI. Self-modifying instructions review-gated      | Pass. A new CI step is a reviewable change in the pull request.                                 |
 | Workflow: no squash-merge, Conventional Commits   | Applies to landing: the pull request is rebase-merged or merged by merge commit.                |

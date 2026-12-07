@@ -68,12 +68,13 @@ async function inScheme(page: FlowInstance, scheme: 'light' | 'dark') {
 scenario('neutral-tokens-equal', { timeoutMs: 300_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const page = group.device('anna/laptop').page
+  // Unset: invariants only. Set (by `NEUTRAL_BASELINE_FILE` through the runner): every state and name is compared.
   const baseline = process.env.NEUTRAL_BASELINE
     ? (JSON.parse(process.env.NEUTRAL_BASELINE) as Record<
         string,
         Record<string, string>
       >)
-    : {}
+    : null
   const states: Record<string, Painted> = {}
 
   for (const state of ['default', 'tinted']) {
@@ -102,12 +103,14 @@ scenario('neutral-tokens-equal', { timeoutMs: 300_000 }, async (ctx) => {
         six(now.muted!),
         `${state}/${scheme}: secondary is a brand role`,
       )
+      if (!baseline) continue
+      // A baseline that is supplied must be usable: an empty or partial one would compare nothing.
       const before = baseline[`${state}/${scheme}`]
-      if (!before) continue
+      assert.ok(before, `the baseline has no ${state}/${scheme}`)
       for (const name of NAMES) {
-        const old = name === 'muted' ? 'muted' : (OLD_NAME[name] ?? name)
-        if (!before[old] || ['primary', 'secondary', 'tertiary'].includes(name))
-          continue
+        if (['primary', 'secondary', 'tertiary'].includes(name)) continue
+        const old = OLD_NAME[name] ?? name
+        assert.ok(before[old], `${state}/${scheme}: the baseline has no ${old}`)
         assert.equal(
           six(now[name]!),
           six(before[old]!),
@@ -115,13 +118,15 @@ scenario('neutral-tokens-equal', { timeoutMs: 300_000 }, async (ctx) => {
         )
       }
       // The old neutral `secondary` is `muted` now.
-      if (before.secondary) {
-        assert.equal(
-          six(now.muted!),
-          six(before.secondary),
-          `${state}/${scheme}: muted (was secondary)`,
-        )
-      }
+      assert.ok(
+        before.secondary,
+        `${state}/${scheme}: the baseline has no secondary`,
+      )
+      assert.equal(
+        six(now.muted!),
+        six(before.secondary),
+        `${state}/${scheme}: muted (was secondary)`,
+      )
     }
   }
 

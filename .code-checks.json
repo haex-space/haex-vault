@@ -166,7 +166,7 @@
       "src/components/chat/PeerConversation.vue": 533,
       "src/components/files/FolderView.vue": 647,
       "src/components/files/Panel.vue": 628,
-      "src/components/files/SyncRulesList.vue": 524,
+      "src/components/files/SyncRulesList.vue": 522,
       "src/components/onboarding/LinkSheet.vue": 600,
       "src/components/passwords/ImportWizard.vue": 524,
       "src/components/wallet/CaptureDialog.vue": 550,
