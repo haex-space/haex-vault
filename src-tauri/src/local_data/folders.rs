@@ -28,6 +28,24 @@ pub const SELF_TEST_SCRATCH_FOLDER: &str = "selftest";
 /// The folder in the vault's folder for the reports a self-test run saved (spec 111).
 pub const SELF_TEST_REPORTS_FOLDER: &str = "selftest";
 
+/// The app's cache folder, the one place that asks the platform for it.
+fn cache_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, crate::error::HaexError> {
+    app.path()
+        .app_cache_dir()
+        .map_err(|e| crate::error::HaexError::PathResolution {
+            reason: format!("resolve app_cache_dir: {e}"),
+        })
+}
+
+/// The file that holds this installation's id, the one place the commands ask for it.
+pub fn installation_id_file<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<PathBuf, crate::error::HaexError> {
+    Ok(installation_id_path(
+        &crate::instances::paths::get_app_local_data(app)?,
+    ))
+}
+
 /// The directories the folders hang off.
 #[derive(Debug, Clone)]
 pub struct Roots {
@@ -45,15 +63,9 @@ impl Roots {
         app: &AppHandle<R>,
         vault_name: Option<&str>,
     ) -> Result<Self, crate::error::HaexError> {
-        let app_cache =
-            app.path()
-                .app_cache_dir()
-                .map_err(|e| crate::error::HaexError::PathResolution {
-                    reason: format!("resolve app_cache_dir: {e}"),
-                })?;
         Ok(Self {
             vaults: crate::instances::paths::vault_paths(app)?,
-            app_cache,
+            app_cache: cache_dir(app)?,
             vault: vault_name.map(str::to_owned),
         })
     }
@@ -129,9 +141,39 @@ impl LocalFolder {
         kind_def(self.kind_id()).map_or(Scope::Shared, |def| def.scope)
     }
 
+    /// The name under the app's cache folder, `None` for a folder that lives elsewhere.
+    const fn cache_name(self) -> Option<&'static str> {
+        match self {
+            Self::Thumbnails => Some(CACHE_FOLDER),
+            Self::PastedAttachments => Some(STAGING_FOLDER),
+            Self::NotificationIcons => Some(NOTIFICATION_ICONS_FOLDER),
+            Self::SharedFilesScratch => Some(SHARED_FILES_DIRECTORY),
+            Self::LogSnapshot => Some(LOG_SNAPSHOT_FOLDER),
+            Self::ExtensionFileScratch => Some(EXTENSION_FILES_FOLDER),
+            Self::SelfTestScratch => Some(SELF_TEST_SCRATCH_FOLDER),
+            Self::VaultLogs | Self::SelfTestReports | Self::Models | Self::InstallationId => None,
+        }
+    }
+
+    /// Where a folder under the cache folder is, for a caller that has the app but no vault.
+    /// Fails for a folder that does not live in the cache.
+    pub fn in_cache<R: Runtime>(
+        self,
+        app: &AppHandle<R>,
+    ) -> Result<PathBuf, crate::error::HaexError> {
+        let name = self
+            .cache_name()
+            .ok_or_else(|| crate::error::HaexError::PathResolution {
+                reason: format!("{self:?} is not under the cache folder"),
+            })?;
+        Ok(cache_dir(app)?.join(name))
+    }
+
     /// Where the folder is, `None` for a folder of the open vault while no vault is open.
     pub fn path(self, roots: &Roots) -> Option<PathBuf> {
-        let cache = |name: &str| Some(roots.app_cache.join(name));
+        if let Some(name) = self.cache_name() {
+            return Some(roots.app_cache.join(name));
+        }
         match self {
             Self::VaultLogs => roots
                 .vault
@@ -142,14 +184,15 @@ impl LocalFolder {
                 .as_deref()
                 .map(|name| roots.vaults.subfolder(name, SELF_TEST_REPORTS_FOLDER)),
             Self::Models => Some(roots.vaults.root().join(MODELS_DIRECTORY)),
-            Self::Thumbnails => cache(CACHE_FOLDER),
-            Self::PastedAttachments => cache(STAGING_FOLDER),
-            Self::NotificationIcons => cache(NOTIFICATION_ICONS_FOLDER),
-            Self::SharedFilesScratch => cache(SHARED_FILES_DIRECTORY),
-            Self::LogSnapshot => cache(LOG_SNAPSHOT_FOLDER),
-            Self::ExtensionFileScratch => cache(EXTENSION_FILES_FOLDER),
-            Self::SelfTestScratch => cache(SELF_TEST_SCRATCH_FOLDER),
             Self::InstallationId => Some(installation_id_path(roots.vaults.root())),
+            // Under the cache folder: answered by `cache_name` above.
+            Self::Thumbnails
+            | Self::PastedAttachments
+            | Self::NotificationIcons
+            | Self::SharedFilesScratch
+            | Self::LogSnapshot
+            | Self::ExtensionFileScratch
+            | Self::SelfTestScratch => None,
         }
     }
 }
