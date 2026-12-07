@@ -54,8 +54,15 @@ pub fn delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Res
     };
     fs::write(&marker, b"")?;
     if let Err(error) = fs::remove_file(&database) {
-        // The vault stays as it was and usable.
-        let _ = fs::remove_file(&marker);
+        // Keep the marker if rollback cannot remove it: startup will finish the explicit delete
+        // request rather than exposing a vault whose state is uncertain.
+        if let Err(marker_error) = fs::remove_file(&marker) {
+            return Err(HaexError::Io {
+                reason: format!(
+                    "could not remove the vault database ({error}); deletion remains pending because its marker could not be removed ({marker_error})"
+                ),
+            });
+        }
         return Err(error.into());
     }
     drop(guard);

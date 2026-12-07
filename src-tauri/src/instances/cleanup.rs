@@ -24,7 +24,8 @@ fn remove(path: &Path) -> bool {
 }
 
 /// Removes `<name>.db`, its sidecar files, temporary copies (`<name>.db.*.tmp`) and, when all of
-/// them are gone, the pending marker. Returns whether everything went.
+/// them are gone. The pending marker remains until [`take_back`] has removed every remaining
+/// folder entry, so startup can resume after an interrupted recursive removal.
 pub fn remove_vault_files(db_path: &Path) -> bool {
     let Some(file_name) = db_path.file_name().and_then(|name| name.to_str()) else {
         return false;
@@ -56,9 +57,6 @@ pub fn remove_vault_files(db_path: &Path) -> bool {
             }
         }
     }
-    if all {
-        all = remove(&get_pending_marker_path(db_path));
-    }
     all
 }
 
@@ -72,11 +70,47 @@ pub fn take_back(db_path: &Path) -> bool {
     let Some(folder) = db_path.parent() else {
         return false;
     };
-    match fs::remove_dir_all(folder) {
+    let marker = get_pending_marker_path(db_path);
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return true,
+        Err(error) => {
+            log::warn!("could not read a vault folder: {error}");
+            return false;
+        }
+    };
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                log::warn!("could not read a vault folder entry: {error}");
+                return false;
+            }
+        };
+        if entry.path() == marker {
+            continue;
+        }
+        let result = if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
+            fs::remove_dir_all(entry.path())
+        } else {
+            fs::remove_file(entry.path())
+        };
+        if let Err(error) = result {
+            log::warn!("could not remove a vault folder entry: {error}");
+            return false;
+        }
+    }
+    if let Err(error) = fs::remove_file(&marker) {
+        if error.kind() != ErrorKind::NotFound {
+            log::warn!("could not remove a vault deletion marker: {error}");
+            return false;
+        }
+    }
+    match fs::remove_dir(folder) {
         Ok(()) => true,
         Err(error) if error.kind() == ErrorKind::NotFound => true,
         Err(error) => {
-            log::warn!("could not remove a vault folder: {error}");
+            log::warn!("could not remove an empty vault folder: {error}");
             false
         }
     }
