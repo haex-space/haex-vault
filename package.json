@@ -41,6 +41,7 @@
     "check:file-icons": "node --test scripts/check-file-icons.ts scripts/check-thesvg-icons.ts scripts/check-icon-kinds.ts",
     "check:platform-probe": "node --test scripts/check-platform-probe.ts",
     "check:diagnostic-log": "node --test scripts/check-diagnostic-log.ts",
+    "check:local-data-folders": "node --test scripts/check-local-data-folders.ts",
     "check:agent-memory": "node --test scripts/check-agent-memory.ts",
     "check:cli-tools-catalog": "node --test scripts/check-cli-tools-catalog.ts",
     "check:cli-tools": "node --test scripts/check-cli-tools.ts",
