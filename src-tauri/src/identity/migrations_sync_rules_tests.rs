@@ -9,9 +9,17 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::has_hlc_column;
-use super::migrations_sync_rules::TABLES;
 use super::migrations_tests::{device_of, migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The tables of [`SYNC_RULES_0044`], none of them synced.
+pub(super) const TABLES: [&str; 5] = [
+    "haex_sync_rules_no_sync",
+    "haex_sync_rule_files_no_sync",
+    "haex_sync_rule_pending_no_sync",
+    "haex_sync_runs_no_sync",
+    "haex_sync_run_items_no_sync",
+];
 
 fn assert_schema(db: &Database) {
     for table in TABLES {

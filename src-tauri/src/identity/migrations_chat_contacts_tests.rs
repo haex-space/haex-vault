@@ -9,10 +9,39 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use super::migrations_chat_contacts::{DEVICE_TABLES, SYNCED_TABLES, THREAD_COLUMNS};
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
 use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The columns 0049 adds to the existing `chat_threads`.
+const THREAD_COLUMNS: [&str; 8] = [
+    "kind",
+    "state",
+    "peer_vault",
+    "muted",
+    "last_read_at",
+    "picture",
+    "meta_at",
+    "meta_op",
+];
+
+/// The device-local tables of [`CHAT_CONTACTS_0049`].
+const DEVICE_TABLES: [&str; 6] = [
+    "chat_outbox_no_sync",
+    "chat_wraps_seen_no_sync",
+    "chat_relay_cursors_no_sync",
+    "chat_blobs_no_sync",
+    "chat_attachment_files_no_sync",
+    "chat_group_parts_no_sync",
+];
+
+/// The tables of [`CHAT_CONTACTS_0049`] that haex-crdt tracks and syncs.
+const SYNCED_TABLES: [&str; 4] = [
+    "chat_members",
+    "chat_peer_messages",
+    "chat_attachments",
+    "chat_deliveries",
+];
 
 fn assert_schema(db: &Database) {
     for table in SYNCED_TABLES {

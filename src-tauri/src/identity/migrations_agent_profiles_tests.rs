@@ -10,10 +10,16 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
 
-use super::migrations_agent_profiles::SYNCED_TABLES;
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
 use super::migrations_tests::{migration_source_before, open, table_exists};
 use crate::identity::{haex_migration_source, installation_id_path, HaexBootstrap};
+
+/// The tables of [`AGENT_PROFILES_0054`]; all three are tracked and synced by haex-crdt.
+const SYNCED_TABLES: [&str; 3] = [
+    "haex_agent_profiles",
+    "haex_agent_profile_grants",
+    "haex_agent_profile_members",
+];
 
 fn columns(db: &Database, table: &str) -> Vec<String> {
     db.with_connection(|conn| {

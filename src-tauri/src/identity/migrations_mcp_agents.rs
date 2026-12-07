@@ -50,11 +50,3 @@ CREATE TABLE haex_mcp_agent_log_no_sync (
 );
 --> statement-breakpoint
 CREATE INDEX idx_mcp_agent_log ON haex_mcp_agent_log_no_sync(agent_id, created_at);"#;
-
-/// The tables of [`MCP_AGENTS_0045`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 2] = ["haex_mcp_agents", "haex_mcp_agent_grants"];
-
-/// The device-only table of [`MCP_AGENTS_0045`].
-#[cfg(test)]
-pub const LOG_TABLE: &str = "haex_mcp_agent_log_no_sync";

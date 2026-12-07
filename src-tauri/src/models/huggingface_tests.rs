@@ -8,6 +8,7 @@
 //! install preview, update check, range fetch).
 
 use super::*;
+use crate::HaexError;
 
 // ---------------------------------------------------------------------
 // T005: repo id / revision / filename / host validation

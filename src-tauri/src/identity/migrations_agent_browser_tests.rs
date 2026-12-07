@@ -8,10 +8,12 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use super::migrations_agent_browser::TABLE;
 use super::migrations_extensions_tests::has_hlc_column;
 use super::migrations_tests::{migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The table of [`AGENT_BROWSER_0047`].
+const TABLE: &str = "haex_agent_browser_no_sync";
 
 fn columns(db: &Database) -> Vec<String> {
     db.with_connection(|conn| {

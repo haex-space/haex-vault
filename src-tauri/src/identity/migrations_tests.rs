@@ -26,6 +26,13 @@ use crate::identity::{
 };
 use crate::storage::known_devices;
 
+#[path = "migrations_password_tables_tests.rs"]
+mod password_tables;
+#[path = "migrations_session_tables_tests.rs"]
+mod session_tables;
+#[path = "migrations_sync_identity_tests.rs"]
+mod sync_identity;
+
 const LEGACY_TABLES: [&str; 3] = ["workspaces", "shell_windows", "shell_window_tabs"];
 
 /// The frozen migration set, truncated to everything before `name` — models
@@ -118,80 +125,6 @@ fn assert_current_schema(db: &Database) {
     );
 }
 
-#[tokio::test]
-async fn migration_0020_gives_a_fresh_vault_the_session_tables_only() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let db = open(
-            dir.path(),
-            "wm-session-migration-fresh",
-            true,
-            haex_migration_source(),
-        );
-        assert_current_schema(&db);
-        assert_eq!(delete_markers_for_legacy_tables(&db), 0);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0020_drops_populated_spec_015_tables_without_delete_markers() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-
-        // First open: the schema before 0020, with a saved spec 015 session.
-        {
-            let db = open(
-                dir.path(),
-                "wm-session-migration-upgrade",
-                true,
-                migration_source_before("0020_wm_session_no_sync"),
-            );
-            let device = device_of(&db, dir.path()).to_string();
-            db.with_connection(|conn| {
-                conn.execute(
-                    "INSERT INTO workspaces (vault_device_uuid, workspace_id, position, haex_hlc_no_sync) \
-                     VALUES (?1, 'ws-1', 0, current_hlc())",
-                    params![device],
-                )?;
-                conn.execute(
-                    "INSERT INTO shell_windows \
-                     (vault_device_uuid, window_id, workspace_id, x, y, width, height, \
-                      is_minimized, is_maximized, stack_order, active_tab_id, haex_hlc_no_sync) \
-                     VALUES (?1, 'win-1', 'ws-1', 0, 0, 800, 600, 0, 0, 1, 'tab-1', current_hlc())",
-                    params![device],
-                )?;
-                conn.execute(
-                    "INSERT INTO shell_window_tabs \
-                     (vault_device_uuid, tab_id, window_id, app_id, position, haex_hlc_no_sync) \
-                     VALUES (?1, 'tab-1', 'win-1', 'system.chat', 0, current_hlc())",
-                    params![device],
-                )?;
-                Ok(())
-            })
-            .expect("save a spec 015 session");
-            assert_eq!(delete_markers_for_legacy_tables(&db), 0);
-        }
-
-        // Second open: the current build applies 0020 on top.
-        let db = open(
-            dir.path(),
-            "wm-session-migration-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_current_schema(&db);
-        assert_eq!(
-            delete_markers_for_legacy_tables(&db),
-            0,
-            "DROP TABLE must not write delete markers that would sync to other devices"
-        );
-    })
-    .await
-    .expect("join");
-}
-
 const SYNC_TABLES: [&str; 10] = [
     "vault_identity_secret_no_sync",
     "device_keys_no_sync",
@@ -250,101 +183,6 @@ fn legacy_vault_with_placeholder(dir: &Path, passphrase: &str, placeholder: [u8;
         Ok(())
     })
     .expect("placeholder identity");
-}
-
-#[tokio::test]
-async fn migration_0021_gives_a_fresh_vault_the_sync_tables_and_an_empty_identity() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let db = open(
-            dir.path(),
-            "sync-migration-fresh",
-            true,
-            haex_migration_source(),
-        );
-        for table in SYNC_TABLES {
-            assert!(table_exists(&db, table), "{table} is created by 0021");
-        }
-        let columns = column_names(&db, "vault_identity");
-        assert!(columns.contains(&"pubkey".to_string()));
-        assert!(!columns.contains(&"privkey".to_string()), "{columns:?}");
-        assert!(
-            columns.contains(&"haex_hlc_no_sync".to_string()),
-            "the rebuilt table stays a CRDT table"
-        );
-        assert_eq!(count(&db, "SELECT COUNT(*) FROM vault_identity"), 0);
-        assert_eq!(stored_seed(&db), None);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0021_keeps_the_placeholder_as_seed_without_delete_markers() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let placeholder = [11u8; 32];
-        legacy_vault_with_placeholder(dir.path(), "sync-migration-upgrade", placeholder);
-
-        let db = open(
-            dir.path(),
-            "sync-migration-upgrade",
-            false,
-            haex_migration_source(),
-        );
-
-        assert_eq!(stored_seed(&db), Some(placeholder.to_vec()));
-        assert_eq!(count(&db, "SELECT COUNT(*) FROM vault_identity"), 0);
-        assert_eq!(
-            count(
-                &db,
-                "SELECT COUNT(*) FROM haex_deleted_rows WHERE table_name = 'vault_identity'"
-            ),
-            0,
-            "rebuilding the identity table writes no delete marker"
-        );
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn two_copies_of_a_legacy_vault_derive_the_same_identity() {
-    tokio::task::spawn_blocking(|| {
-        let first_dir = tempfile::tempdir().expect("tempdir");
-        let second_dir = tempfile::tempdir().expect("tempdir");
-        let placeholder = [12u8; 32];
-        legacy_vault_with_placeholder(first_dir.path(), "sync-migration-copies", placeholder);
-        std::fs::copy(
-            first_dir.path().join("vault.db"),
-            second_dir.path().join("vault.db"),
-        )
-        .expect("copy the vault file");
-
-        let identity = |dir: &Path| {
-            let db = open(dir, "sync-migration-copies", false, haex_migration_source());
-            let installation =
-                read_or_mint_installation_uuid(&installation_id_path(dir)).expect("installation");
-            crate::sync::genesis::ensure_sync_state(&db, installation, false)
-                .expect("sync state")
-                .vault_pubkey
-                .expect("the placeholder yields an identity")
-        };
-        let first = identity(first_dir.path());
-        let second = identity(second_dir.path());
-
-        let derived = crate::sync::keys::derive_vault_identity(&placeholder);
-        assert_eq!(
-            first, second,
-            "research R3: every copy derives the same identity"
-        );
-        assert_eq!(
-            first,
-            crate::sync::signing::xonly_public_key(&derived).expect("public key")
-        );
-    })
-    .await
-    .expect("join");
 }
 
 const PASSWORDS_TABLES: [(&str, &[&str]); 12] = [
@@ -510,88 +348,4 @@ fn assert_passwords_schema(db: &Database) {
             "{table}: a UNIQUE constraint would halt the sync on a conflict (A3)"
         );
     }
-}
-
-#[tokio::test]
-async fn migration_0022_gives_a_fresh_vault_the_password_tables() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let db = open(
-            dir.path(),
-            "passwords-migration-fresh",
-            true,
-            haex_migration_source(),
-        );
-        assert_passwords_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0022_upgrades_a_vault_from_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "passwords-migration-upgrade",
-            true,
-            migration_source_before("0022_passwords"),
-        );
-        assert!(!table_exists(&old, "haex_passwords_item_details"));
-        drop(old);
-
-        let db = open(
-            dir.path(),
-            "passwords-migration-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_passwords_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn a_binary_that_an_attachment_still_links_cannot_be_deleted() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let db = open(
-            dir.path(),
-            "passwords-migration-restrict",
-            true,
-            haex_migration_source(),
-        );
-        db.with_connection(|conn| {
-            conn.execute(
-                "INSERT INTO haex_passwords_item_details (id) VALUES ('item-1')",
-                [],
-            )?;
-            conn.execute(
-                "INSERT INTO haex_passwords_binaries (hash, data, size) VALUES ('h1', x'0102', 2)",
-                [],
-            )?;
-            conn.execute(
-                "INSERT INTO haex_passwords_item_binaries (id, item_id, binary_hash, file_name) \
-                 VALUES ('l1', 'item-1', 'h1', 'a.txt')",
-                [],
-            )?;
-            let refused = conn.execute("DELETE FROM haex_passwords_binaries WHERE hash = 'h1'", []);
-            assert!(
-                refused.is_err(),
-                "ON DELETE RESTRICT must refuse deleting a linked binary (A4)"
-            );
-            // Without the link the binary can go.
-            conn.execute(
-                "DELETE FROM haex_passwords_item_binaries WHERE id = 'l1'",
-                [],
-            )?;
-            conn.execute("DELETE FROM haex_passwords_binaries WHERE hash = 'h1'", [])?;
-            Ok(())
-        })
-        .expect("restrict test");
-    })
-    .await
-    .expect("join");
 }

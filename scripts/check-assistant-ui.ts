@@ -548,7 +548,7 @@ test('live entries join the stored ones in the order of the table', () => {
 
 test('the chat shows the transcript of a spoken session and searches transcripts (T127)', () => {
   assert.match(
-    read('src-tauri/src/lib.rs'),
+    read('src-tauri/src/command_list.rs'),
     /assistant::transcript::assistant_transcript_search,/,
   )
   const app = read('src/components/apps/ChatApp.vue')
