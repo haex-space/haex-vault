@@ -223,7 +223,14 @@ async fn no_event_body_built_from_a_script_is_over_the_recovery_cap() {
     let all = events(&host, &id);
     assert_eq!(all.len(), 6);
     for event in &all {
-        let size = serde_json::to_vec(&event.body).expect("json").len();
+        let size = serde_json::to_vec(&serde_json::json!({
+            "seq": u64::MAX,
+            "type": event.kind,
+            "body": event.body,
+            "createdAt": i64::MAX,
+        }))
+        .expect("json")
+        .len();
         assert!(
             size <= MAX_RECOVERY_ITEM_BYTES,
             "event {} ({}) is {size} bytes",
@@ -236,6 +243,34 @@ async fn no_event_body_built_from_a_script_is_over_the_recovery_cap() {
         assert!(text.len() <= STEP_TEXT_BYTES);
         assert_eq!(step.body["truncated"], true, "a shortened step says so");
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn escaped_step_text_stays_within_the_serialized_recovery_cap() {
+    let host = HostHarness::new([], 1, 4);
+    let id = host
+        .sessions
+        .create(new_session("t", None))
+        .expect("created");
+    host.sessions
+        .record_step(
+            &id,
+            &crate::agent_host::host::agent::Line::Raw("\0".repeat(STEP_TEXT_BYTES)),
+        )
+        .expect("recorded");
+
+    let step = &events(&host, &id)[1];
+    let recovered = serde_json::json!({
+        "seq": u64::MAX,
+        "type": "step",
+        "body": step.body,
+        "createdAt": i64::MAX,
+    });
+    assert!(
+        serde_json::to_vec(&recovered).expect("json").len() <= MAX_RECOVERY_ITEM_BYTES,
+        "history must fit the item after JSON escaping and wrapper fields"
+    );
+    assert_eq!(step.body["truncated"], true);
 }
 
 #[tokio::test(start_paused = true)]

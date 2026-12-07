@@ -17,7 +17,7 @@ use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{
-    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
+    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, MAX_RECOVERY_ITEM_BYTES, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
 };
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
@@ -209,12 +209,30 @@ impl Sessions {
             Line::Finish | Line::Copy { .. } => return Ok(()),
         };
         let (shown, cut) = shorten(&text, STEP_TEXT_BYTES);
-        let body = json!({
+        let mut body = json!({
             "kind": kind,
             "text": shown,
             "outputId": Value::Null,
             "truncated": cut || cut_before,
         });
+        loop {
+            let item = json!({
+                "seq": u64::MAX,
+                "type": "step",
+                "body": body.clone(),
+                "createdAt": i64::MAX,
+            });
+            if serde_json::to_vec(&item)?.len() <= MAX_RECOVERY_ITEM_BYTES {
+                break;
+            }
+            let text = body["text"].as_str().unwrap_or_default();
+            let mut shortened = text.to_owned();
+            if shortened.pop().is_none() {
+                return Err(StoreError::Corrupt("a step cannot fit the recovery cap"));
+            }
+            body["text"] = Value::String(shortened);
+            body["truncated"] = Value::Bool(true);
+        }
         let now = (self.clock)();
         self.store.transaction(|tx| {
             self.append(tx, id, MessageType::Step, &body, now)?;
