@@ -128,7 +128,7 @@ function pick(value: unknown) {
             v-for="tag in shown"
             :key="tag.id"
             :value="tag.id"
-            class="flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+            class="flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-hover data-[highlighted]:text-hover-foreground"
             :data-testid="`passwords-tag-picker-${tag.id}`"
           >
             <span

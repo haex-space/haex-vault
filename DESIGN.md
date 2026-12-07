@@ -23,15 +23,16 @@ explicit.
 
 **Values live in**: `src/assets/css/tailwind.css` and the pinned `haex-ui` theme.
 
-| Token / role                                         | Use                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| `background`, `foreground`                           | Main surfaces and text                                                    |
-| `card`, `popover` and their foregrounds              | Raised surfaces and their text                                            |
-| `primary` and `primary-foreground`                   | Main actions, active state and focus                                      |
-| `secondary`, `muted`, `accent` and their foregrounds | Supporting surfaces and emphasis; keep their current theme roles distinct |
-| `border`, `input`, `ring`                            | Control boundaries and keyboard focus                                     |
-| `destructive`, `error`                               | Irreversible actions and failures                                         |
-| `success`, `warning`                                 | Completion and caution states                                             |
+| Token / role                                  | Use                                          |
+| --------------------------------------------- | -------------------------------------------- |
+| `background`, `foreground`                    | Main surfaces and text                       |
+| `card`, `popover` and their foregrounds       | Raised surfaces and their text               |
+| `primary` and `primary-foreground`            | Main actions, active state and focus         |
+| `muted`, `hover` and their foregrounds        | Neutral supporting surfaces and hover states |
+| `secondary`, `tertiary` and their foregrounds | Brand roles; never a neutral grey            |
+| `border`, `input`, `ring`                     | Control boundaries and keyboard focus        |
+| `destructive`, `error`                        | Irreversible actions and failures            |
+| `success`, `warning`                          | Completion and caution states                |
 
 Use the named theme utilities. Do not add literal colours or Tailwind palette
 colours to app components. Status colours describe status; they are not brand

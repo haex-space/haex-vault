@@ -435,7 +435,7 @@ const showOtpInput = computed(
             :key="name"
             :value="name"
             :aria-label="name.replace('lucide:', '')"
-            class="flex size-9 items-center justify-center rounded-lg border border-transparent bg-background hover:bg-accent data-[state=checked]:border-primary data-[state=checked]:bg-primary/10"
+            class="flex size-9 items-center justify-center rounded-lg border border-transparent bg-background hover:bg-hover data-[state=checked]:border-primary data-[state=checked]:bg-primary/10"
             @select="
               clearOnReselect(
                 $event,

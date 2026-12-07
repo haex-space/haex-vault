@@ -6,7 +6,8 @@ import type { TokenName } from '../appearance/tokens.ts'
 /**
  * The colour token names a host may send: the shared UI layer's list (spec 107, contracts/theme.md),
  * written without `--`. The brand roles `secondary` and `tertiary` are on it although the host
- * derives no value for them yet (their controls come with step 3).
+ * derives no value for them yet (their controls come with step 3b); the appearance names its tokens the
+ * way the layer does (spec 115), so nothing is renamed on the way out.
  */
 export const HOST_TOKEN_NAMES: readonly string[] = [
   'primary',
@@ -38,37 +39,13 @@ export const HOST_TOKEN_NAMES: readonly string[] = [
   'sidebar-border',
 ]
 
-/**
- * The appearance still names its neutral tokens the old way; the layer's names are the new ones.
- * Removed when the tokens are renamed at the source (step 3 of the design system). The neutral
- * `secondary` and its foreground have no entry on purpose: in the layer `secondary` is a brand
- * role, so sending the neutral grey under that name would colour every brand-secondary element of
- * every extension grey. `muted` carries the neutral value.
- */
-const RENAMED: Partial<Record<TokenName, string>> = {
-  accent: 'hover',
-  'accent-foreground': 'hover-foreground',
-  'sidebar-accent': 'sidebar-hover',
-  'sidebar-accent-foreground': 'sidebar-hover-foreground',
-}
-
-const NEUTRAL_SECONDARY: readonly TokenName[] = [
-  'secondary',
-  'secondary-foreground',
-]
-
 /** The map for `extension_host_context_set`: `{ '--name': value }`; `{}` without derived tokens. */
 export function hostTokensOf(
   tokens: Readonly<Record<TokenName, string>> | null,
 ): Record<string, string> {
   if (!tokens) return {}
   const map: Record<string, string> = {}
-  for (const [source, value] of Object.entries(tokens) as [
-    TokenName,
-    string,
-  ][]) {
-    if (NEUTRAL_SECONDARY.includes(source)) continue
-    const name = RENAMED[source] ?? source
+  for (const [name, value] of Object.entries(tokens) as [TokenName, string][]) {
     if (HOST_TOKEN_NAMES.includes(name)) map[`--${name}`] = value
   }
   return map

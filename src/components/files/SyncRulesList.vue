@@ -270,7 +270,7 @@ async function confirmDeleteAsync() {
           :data-testid="`files-sync-rule-${view.rule.name}`"
         >
           <div
-            class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-accent"
+            class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-hover"
           >
             <button
               type="button"

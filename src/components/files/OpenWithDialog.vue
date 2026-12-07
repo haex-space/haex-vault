@@ -116,7 +116,7 @@ function choose(id: string) {
             v-for="app in recommended"
             :key="app.id"
             type="button"
-            class="hover:bg-accent flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
+            class="hover:bg-hover flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
             data-testid="files-open-with-app"
             @click="choose(app.id)"
           >
@@ -146,7 +146,7 @@ function choose(id: string) {
             v-for="app in others"
             :key="app.id"
             type="button"
-            class="hover:bg-accent flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
+            class="hover:bg-hover flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm"
             data-testid="files-open-with-app"
             @click="choose(app.id)"
           >

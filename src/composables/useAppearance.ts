@@ -42,7 +42,7 @@ export type AppearancePatch = Partial<Omit<Appearance, 'v'>>
 const appearance = shallowRef<Appearance>(DEFAULT_APPEARANCE)
 const tokens = shallowRef<Record<TokenName, string> | null>(null)
 const adjustments = shallowRef<Adjustment[]>([])
-/** Whether a vault's appearance applies; before that `tailwind.css` has the defaults. */
+/** Whether a vault's appearance applies; before that the UI layer's theme has the defaults. */
 let active = false
 let started = false
 let writeQueue: Promise<void> = Promise.resolve()
@@ -72,9 +72,9 @@ function apply() {
 /**
  * The appearance of the app (spec 035-appearance-and-fields): the colour fields, tints and the
  * window hint of the vault, one value for the whole vault like the colour scheme. It sets the
- * theme's CSS variables on `<html>` (an inline style beats `tailwind.css`, whose values are the
+ * theme's CSS variables on `<html>` (an inline style beats the UI layer's theme, whose values are the
  * defaults); all windows share one webview, so that is the whole app. Before the vault is open, and
- * after `clear`, the defaults of `tailwind.css` apply.
+ * after `clear`, the defaults of the UI layer's theme apply.
  */
 export function useAppearance() {
   const { getPrefAsync, setPrefAsync } = usePreferences()

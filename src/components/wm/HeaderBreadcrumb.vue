@@ -90,7 +90,7 @@ function select(segmentId: string) {
         v-for="segment in segments"
         :key="segment.id"
         type="button"
-        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:opacity-50"
         :disabled="disabled"
         :aria-current="segment.id === last?.id ? 'page' : undefined"
         @click="select(segment.id)"
@@ -105,7 +105,7 @@ function select(segmentId: string) {
       <button
         v-if="editable"
         type="button"
-        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:opacity-50"
         :disabled="disabled"
         :data-testid="`${testId}-edit`"
         @click="edit"

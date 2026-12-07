@@ -172,7 +172,7 @@ test('text and component tints change only their own tokens', () => {
     { ...DEFAULT_APPEARANCE, component: { preset: 'violet' } },
     'light',
   ).tokens
-  for (const name of ['secondary', 'muted', 'accent', 'input', 'border']) {
+  for (const name of ['muted', 'hover', 'sidebar-hover', 'input', 'border']) {
     assert.notEqual(
       violetComponent[name as TokenName],
       base[name as TokenName],
@@ -182,6 +182,33 @@ test('text and component tints change only their own tokens', () => {
   assert.equal(violetComponent.background, base.background)
   assert.equal(violetComponent.card, base.card)
   assert.equal(violetComponent.foreground, base.foreground)
+  // The brand roles are not derived (spec 115): a component tint never reaches them.
+  assert.equal(violetComponent['secondary' as TokenName], undefined)
+  assert.equal(violetComponent['tertiary' as TokenName], undefined)
+})
+
+test('no token of the old neutral meaning is derived (spec 115)', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    const names = Object.keys(derive(DEFAULT_APPEARANCE, scheme).tokens)
+    for (const old of [
+      'secondary',
+      'secondary-foreground',
+      'accent',
+      'accent-foreground',
+      'sidebar-accent',
+      'sidebar-accent-foreground',
+    ]) {
+      assert.ok(!names.includes(old), `${scheme}: ${old}`)
+    }
+    for (const name of [
+      'hover',
+      'hover-foreground',
+      'sidebar-hover',
+      'sidebar-hover-foreground',
+    ]) {
+      assert.ok(names.includes(name), `${scheme}: ${name}`)
+    }
+  }
 })
 
 test('the window hint is not part of the tokens', () => {

@@ -169,7 +169,7 @@ test('every colour field has a name in German and English; ids are unique', () =
 /** The `--name: oklch(...)` declarations of the first block that starts with `selector`. */
 function declarations(css: string, selector: string): Record<string, string> {
   const start = css.indexOf(`\n${selector} {`)
-  assert.ok(start >= 0, `no ${selector} block in tailwind.css`)
+  assert.ok(start >= 0, `no ${selector} block in the layer's theme.css`)
   const block = css.slice(start, css.indexOf('\n}', start))
   return Object.fromEntries(
     [...block.matchAll(/--([a-z-]+):\s*(oklch\([^)]*\))/g)].map((m) => [
@@ -179,8 +179,12 @@ function declarations(css: string, selector: string): Record<string, string> {
   )
 }
 
-test('derive(default) is exactly the default tokens of tailwind.css, in both schemes', () => {
-  const css = readFileSync('src/assets/css/tailwind.css', 'utf8')
+// The defaults live in the UI layer's theme (spec 115); the host's stylesheet imports it.
+test("derive(default) is exactly the default tokens of the layer's theme.css, in both schemes", () => {
+  const css = readFileSync(
+    'node_modules/@haex-space/ui/assets/css/theme.css',
+    'utf8',
+  )
   const blocks: Record<Scheme, Record<string, string>> = {
     light: declarations(css, ':root'),
     dark: declarations(css, '.dark'),
@@ -194,7 +198,10 @@ test('derive(default) is exactly the default tokens of tailwind.css, in both sch
     )
     for (const name of TOKEN_NAMES) {
       const expected = parseOklch(blocks[scheme][name] ?? '')
-      assert.ok(expected, `${scheme}: --${name} is missing in tailwind.css`)
+      assert.ok(
+        expected,
+        `${scheme}: --${name} is missing in the layer's theme.css`,
+      )
       assert.equal(
         tokens[name],
         formatOklch(expected),

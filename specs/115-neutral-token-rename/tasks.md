@@ -64,21 +64,21 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
 
 **Independent test**: `pnpm check:design` is green and the painted neutral values equal the baseline of T002.
 
-- [ ] T009 [P] [US1] Rename `bg-accent` to `bg-hover` (and `hover:bg-accent` to `hover:bg-hover`) in
+- [x] T009 [P] [US1] Rename `bg-accent` to `bg-hover` (and `hover:bg-accent` to `hover:bg-hover`) in
       `src/components/chat/{AgentHeader,AgentListItem,AgentSessionsPopover,ComposerSettingsDrawer,NewContactDialog,PeerListItem,SearchHits}.vue`.
-- [ ] T010 [P] [US1] The same in
+- [x] T010 [P] [US1] The same in
       `src/components/files/{FolderPicker,FolderView,OpenWithDialog,SearchResults,SpaceDonut,SyncRulesList}.vue`.
-- [ ] T011 [P] [US1] The same in `src/components/passwords/{EditorDetails,FolderDialog,TagPicker}.vue` and
+- [x] T011 [P] [US1] The same in `src/components/passwords/{EditorDetails,FolderDialog,TagPicker}.vue` and
       `src/components/wallet/{EditorDetails,Linked}.vue`; in `TagPicker.vue` also
       `text-accent-foreground` to `text-hover-foreground`.
-- [ ] T012 [P] [US1] The same in
+- [x] T012 [P] [US1] The same in
       `src/components/wm/{AppTile,DockItem,HeaderBreadcrumb,HeaderControl,Launcher,WindowOverview}.vue` and
       `src/components/extensions/DevConsole.vue`.
-- [ ] T013 [US1] Close the gaps the check cannot see: search `src/` and `scripts/` for `--accent`, `--sidebar-accent`,
+- [x] T013 [US1] Close the gaps the check cannot see: search `src/` and `scripts/` for `--accent`, `--sidebar-accent`,
       `--secondary`, `var(--accent`, `sidebar-accent`, `'accent'` and `"accent"` used as a token name, and for class
       names built from parts. Each hit is renamed by meaning, or kept with a reason if it is the appearance
       _control_ `accent` (not a token).
-- [ ] T014 [US1] `pnpm check:design`: expect 0 findings, exit 0.
+- [x] T014 [US1] `pnpm check:design`: expect 0 findings, exit 0.
 - [ ] T015 [US1] Measure "after": build the debug app from the branch and run the scenario of T022 with
       `NEUTRAL_BASELINE_FILE` set to the file of T002. Expect every neutral token equal to six places in both
       schemes, default and tinted (SC-001). Differences are fixed, not tolerated.
@@ -94,25 +94,25 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
 **Independent test**: with a component tint set, `muted`, `hover`, `sidebar-hover` change and `secondary`,
 `tertiary`, `primary` do not.
 
-- [ ] T017 [US2] `src/lib/appearance/tokens.ts`: in `TOKEN_CONTROL`, `DEFAULT_LIGHTNESS` (both schemes) and
+- [x] T017 [US2] `src/lib/appearance/tokens.ts`: in `TOKEN_CONTROL`, `DEFAULT_LIGHTNESS` (both schemes) and
       `TEXT_PAIRS`, rename `accent`, `accent-foreground`, `sidebar-accent`, `sidebar-accent-foreground` to
       `hover`, `hover-foreground`, `sidebar-hover`, `sidebar-hover-foreground`; remove `secondary` and
       `secondary-foreground` and the pairs that use them (data-model.md).
-- [ ] T018 [US2] `src/lib/appearance/derive.ts` and `src/composables/useAppearance.ts`: confirm nothing else names the
+- [x] T018 [US2] `src/lib/appearance/derive.ts` and `src/composables/useAppearance.ts`: confirm nothing else names the
       old tokens (the `accent` there is the control); adapt any hit. The brand `secondary` is written nowhere.
-- [ ] T019 [P] [US2] `scripts/check-appearance.ts`, `scripts/check-appearance-file.ts`,
+- [x] T019 [P] [US2] `scripts/check-appearance.ts`, `scripts/check-appearance-file.ts`,
       `scripts/check-appearance-matrix.ts`: move the expectations to the new names; add an assertion that no derived
       token is called `secondary`, `secondary-foreground`, `accent` or `sidebar-accent`. Run `pnpm check:appearance`.
-- [ ] T020 [P] [US2] `scripts/e2e/lib/appearance.ts`, `scripts/e2e/scenarios/appearance-basic.test.ts`,
+- [x] T020 [P] [US2] `scripts/e2e/lib/appearance.ts`, `scripts/e2e/scenarios/appearance-basic.test.ts`,
       `scripts/e2e/scenarios/appearance-sync-two-devices.test.ts`: move token names (`--accent` to `--hover` and the
       like).
-- [ ] T021 [US2] Check the stored appearance path: `src/lib/appearance/schema.ts` and the settings action
+- [x] T021 [US2] Check the stored appearance path: `src/lib/appearance/schema.ts` and the settings action
       (`src/lib/actions/settingsActions.ts`) keep the control names; a vault stored before this change opens with the
       same derived values (SC-006). On `main` compute the derived neutral tokens (`derive()` for light and dark, for the
       default and for one tinted appearance) once with a throw-away script and write them as literals into a new case of
       `scripts/check-appearance-file.ts`, under the new names; the test loads a stored appearance and compares. The
       values live in the test, not in a file outside the repository, so CI can run it.
-- [ ] T022 [US2] New `scripts/e2e/scenarios/neutral-tokens-equal.test.ts`: in both schemes read the painted neutrals at
+- [x] T022 [US2] New `scripts/e2e/scenarios/neutral-tokens-equal.test.ts`: in both schemes read the painted neutrals at
       the default and with a tint; assert `muted` equals `hover` at the default; assert a component tint changes
       `muted`, `hover`, `sidebar-hover` and leaves `primary`, `secondary`, `tertiary` unchanged; if
       `NEUTRAL_BASELINE_FILE` is set compare with it (mapping the old names to the new ones: `accent` to `hover`, `accent-foreground` to `hover-foreground`, `sidebar-accent` to `sidebar-hover`, `sidebar-accent-foreground` to `sidebar-hover-foreground`, and the old neutral `secondary` to `muted`; the old `secondary-foreground` is not compared, it has no successor and the host uses it nowhere).
@@ -127,13 +127,13 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
 **Independent test**: `hostTokensOf` returns the same entries and values before and after, and the file has no rename
 table.
 
-- [ ] T023 [US3] `src/lib/extensions/hostTokens.ts`: remove `RENAMED` and `NEUTRAL_SECONDARY`; `hostTokensOf` keeps
+- [x] T023 [US3] `src/lib/extensions/hostTokens.ts`: remove `RENAMED` and `NEUTRAL_SECONDARY`; `hostTokensOf` keeps
       only the `HOST_TOKEN_NAMES.includes(name)` rule; update the comment of `HOST_TOKEN_NAMES` (the brand roles are
       listed but not derived until step 3b).
-- [ ] T024 [P] [US3] `scripts/check-extensions-host-tokens.ts`: expectations on the new source names; keep the case that
+- [x] T024 [P] [US3] `scripts/check-extensions-host-tokens.ts`: expectations on the new source names; keep the case that
       no brand `secondary` is sent as a grey; assert the sent entries.
-- [ ] T025 [P] [US3] `scripts/e2e/scenarios/extension-context-tokens.test.ts`: token names.
-- [ ] T026 [US3] Equality of the map (SC-004): with a scratch script, build the map for the default and for a tinted
+- [x] T025 [P] [US3] `scripts/e2e/scenarios/extension-context-tokens.test.ts`: token names.
+- [x] T026 [US3] Equality of the map (SC-004): with a scratch script, build the map for the default and for a tinted
       appearance, light and dark, with `hostTokensOf` on `main` and on the branch; the key set and the values are
       equal. Run `pnpm check:extensions`.
 
@@ -145,9 +145,9 @@ table.
 
 **Independent test**: quickstart section 1.
 
-- [ ] T027 [US4] `.github/workflows/ci.yml`: add a step `corepack pnpm check:design` beside the other `check:*`
+- [x] T027 [US4] `.github/workflows/ci.yml`: add a step `corepack pnpm check:design` beside the other `check:*`
       steps (use the `haexmas` account to push, it has the workflow scope).
-- [ ] T028 [US4] Quickstart section 1: add `hover:bg-accent` to `src/components/wm/Launcher.vue`, expect one
+- [x] T028 [US4] Quickstart section 1: add `hover:bg-accent` to `src/components/wm/Launcher.vue`, expect one
       `old-neutral` finding with file and line and exit 1; remove it. Remove the exception of `design-check.config.json`,
       expect 22 `colour-literal` findings; restore it. Note both results in the pull request.
 
@@ -155,9 +155,9 @@ table.
 
 ## Phase 7: Polish
 
-- [ ] T029 [P] `DESIGN.md` (host root): the table row that lists `secondary`, `muted`, `accent` becomes the layer's
+- [x] T029 [P] `DESIGN.md` (host root): the table row that lists `secondary`, `muted`, `accent` becomes the layer's
       roles (`muted`, `hover`, and the brand `secondary` and `tertiary`); keep it to the names, no values.
-- [ ] T030 [P] `specs/108-extension-host-tokens/spec.md` and `plan.md`: replace the statements that the rename is still
+- [x] T030 [P] `specs/108-extension-host-tokens/spec.md` and `plan.md`: replace the statements that the rename is still
       to come (a short note "done in spec 115"); `docs/plans/2026-12-03-design-system-design.md`: mark the rename of the
       host as done under "Rollout" step 3.
 - [ ] T031 Run the repository's checks that touch the change (`pnpm lint`, `pnpm check:appearance`,

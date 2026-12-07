@@ -32,7 +32,7 @@ const usedLength = computed(() =>
     <ShadcnPopoverTrigger as-child>
       <button
         type="button"
-        class="shrink-0 rounded p-1.5 hover:bg-accent"
+        class="shrink-0 rounded p-1.5 hover:bg-hover"
         :aria-label="t('files.sidebar.spaceOf', { name })"
         v-bind="$attrs"
       >

@@ -13,7 +13,8 @@ The appearance code already derives the final colours once, for the scheme on sc
 spec puts that map into the context that frames receive:
 
 1. **haex-vault, frontend**: a pure function turns the derived tokens into the map the layer expects (translates the old
-   neutral names, drops the two that would change meaning, keeps only names of the host list), and `useExtensionHost`
+   neutral names, drops the two that would change meaning, keeps only names of the host list; since spec 115 the
+   translation is gone and the function only filters), and `useExtensionHost`
    sends it together with scheme and language in one call, throttled so a slider drag does not flood.
 2. **haex-vault, Rust**: `HostContext` holds the map, `extension_host_context_set` takes it, `context_of` puts it into the
    answer of `extension_context_get` and into every `haextension:context:changed`; the stored value is bounded and
