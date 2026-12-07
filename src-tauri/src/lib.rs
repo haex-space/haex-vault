@@ -150,6 +150,10 @@ use extensions::commands::permissions::{
     extension_permission_set, extension_permissions_list,
 };
 use hardware::get_hardware_info;
+use instances::{
+    active_instance_name, change_vault_passphrase, close_instance, create_instance,
+    delete_instance, import_instance, list_instances, open_instance,
+};
 use marketplace::commands::{
     marketplace_catalog, marketplace_categories, marketplace_check_updates, marketplace_details,
     marketplace_download, marketplace_download_cancel, marketplace_download_discard,
@@ -722,7 +726,7 @@ pub fn run() {
         .invoke_handler(gate.wrap(tauri::generate_handler![
             #[cfg(feature = "platform-probe")]
             platform_probe::platform_probe_report,
-            instances::active_instance_name,
+            active_instance_name,
             platform::commands::platform_capabilities,
             files::commands::picked_file_name,
             files::browser_commands::navigate::files_sources,
@@ -868,13 +872,13 @@ pub fn run() {
             diagnostic_log::commands::diagnostic_log_ui_message,
             diagnostic_log::commands::diagnostic_log_reveal,
             diagnostic_log::commands::diagnostic_log_share,
-            instances::list_instances,
-            instances::create_instance,
-            instances::import_instance,
-            instances::delete_instance,
-            instances::open_instance,
-            instances::close_instance,
-            instances::change_vault_passphrase,
+            list_instances,
+            create_instance,
+            import_instance,
+            delete_instance,
+            open_instance,
+            close_instance,
+            change_vault_passphrase,
             get_hardware_info,
             list_catalog,
             catalog_recommend_tiers,
