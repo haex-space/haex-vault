@@ -2,6 +2,11 @@
 //! hands a `content://` address): the frame reads and writes exactly that document and never sees
 //! a path.
 
+use crate::extensions::fs::dialogs::names::MAX_NAME_BYTES;
+use crate::extensions::fs::dialogs::names::MAX_SAVE_TOTAL_BYTES;
+use crate::extensions::fs::dialogs::viewer::is_pass;
+use crate::extensions::fs::dialogs::viewer::viewable_extension;
+use crate::extensions::fs::dialogs::viewer::VIEWABLE;
 use std::sync::Arc;
 
 use serde_json::json;

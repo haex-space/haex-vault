@@ -1,6 +1,6 @@
 //! The list of host methods a backend may call (spec 110, FR-005, FR-024).
 
-use super::allowlist::METHODS;
+use super::allowlist::all_methods;
 use super::backend_methods::BACKEND_METHODS;
 
 /// The table of `contracts/bridge-backend.md` §2, hard-coded so a change of the list is a change
@@ -34,7 +34,7 @@ fn the_list_is_exactly_the_contracts_table() {
 fn every_method_of_the_list_exists_in_the_allowlist() {
     for name in BACKEND_METHODS {
         assert!(
-            METHODS.iter().any(|method| method.name == *name),
+            all_methods().any(|method| method.name == *name),
             "{name} is not a bridge method"
         );
     }
@@ -44,9 +44,7 @@ fn every_method_of_the_list_exists_in_the_allowlist() {
 fn a_backend_cannot_start_a_backend() {
     assert!(!BACKEND_METHODS.contains(&"extension_backend_call"));
     assert!(
-        METHODS
-            .iter()
-            .any(|method| method.name == "extension_backend_call"),
+        all_methods().any(|method| method.name == "extension_backend_call"),
         "the frame's method exists, only the backend's list lacks it"
     );
 }
@@ -65,8 +63,7 @@ fn the_list_holds_only_methods_of_the_allowed_modules() {
         "::extensions::logs",
     ];
     for name in BACKEND_METHODS {
-        let method = METHODS
-            .iter()
+        let method = all_methods()
             .find(|method| method.name == *name)
             .expect("in the allowlist");
         assert!(

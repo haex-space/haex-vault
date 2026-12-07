@@ -3,6 +3,9 @@
 //! the caller. The rules themselves are tested in `passwords/access_tests.rs` and
 //! `tests/passwords_access.rs`; here: that the bridge hands the right caller and grants to them.
 
+use crate::passwords::model::ItemInput;
+use crate::passwords::model::KeyValueInput;
+use crate::passwords::model::SecretItem;
 use std::path::Path;
 use std::sync::Arc;
 

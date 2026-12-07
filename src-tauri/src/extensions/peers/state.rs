@@ -103,12 +103,6 @@ impl PeerState {
         *self.timing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Replaces the waits, so a test need not wait them out.
-    #[cfg(test)]
-    pub(crate) fn set_timing(&self, timing: Timing) {
-        *self.timing.lock().unwrap_or_else(PoisonError::into_inner) = timing;
-    }
-
     fn session_slot(&self) -> MutexGuard<'_, Option<(Arc<PeerContext>, Weak<SyncNode>)>> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -273,12 +267,6 @@ impl PeerState {
         });
     }
 
-    /// How many events wait for a frame for `channel`, for the tests.
-    #[cfg(test)]
-    pub(crate) fn held(&self, channel: Uuid) -> usize {
-        self.pending().held(channel)
-    }
-
     /// A frame of `extension_id` is there: what waited for one goes to it, in order. Called when
     /// the frame reports its handshake, as only then does haex-vault's window know the frame and keep
     /// events for it.
@@ -374,6 +362,10 @@ fn full(channels: &HashMap<Uuid, Arc<Channel>>, extension_id: Uuid) -> bool {
         .count()
         >= CHANNELS_PER_EXTENSION
 }
+
+#[cfg(test)]
+#[path = "state_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "state_tests.rs"]

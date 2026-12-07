@@ -84,14 +84,6 @@ impl PeerProtocol {
             admission_limit: ADMISSION_LIMIT,
         }
     }
-
-    /// The handler with a shorter wait for the admission message, so a test need not wait out
-    /// [`ADMISSION_LIMIT`].
-    #[cfg(test)]
-    pub(crate) fn with_admission_limit(mut self, limit: Duration) -> Self {
-        self.admission_limit = limit;
-        self
-    }
 }
 
 impl ProtocolHandler for PeerProtocol {
@@ -226,6 +218,10 @@ pub(super) async fn verify_incoming(
 pub(super) fn refuse(connection: &Connection) {
     connection.close(ErrorCode::Rejected.as_u32().into(), b"");
 }
+
+#[cfg(test)]
+#[path = "admission_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "admission_tests.rs"]

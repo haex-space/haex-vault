@@ -27,6 +27,8 @@ use crate::extensions::bridge::events::emit_to_frames;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::{Action, Decision};
 use crate::vault_gate::VaultDb;
+#[cfg(test)]
+pub use test_support::MIN_INTERVAL;
 
 /// The SDK's event for new messages.
 pub const NEW_MESSAGES: &str = "mail:new-messages";
@@ -36,8 +38,6 @@ pub const IDLE_RENEW: Duration = Duration::from_secs(25 * 60);
 /// The bounds of the polling interval of a server without IDLE (the SDK's `intervalSeconds`).
 #[cfg(not(test))]
 pub const MIN_INTERVAL: Duration = Duration::from_secs(30);
-#[cfg(test)]
-pub const MIN_INTERVAL: Duration = Duration::from_millis(200);
 pub const MAX_INTERVAL: Duration = Duration::from_secs(3600);
 /// Watches one extension may run at a time.
 pub const MAX_WATCHES: usize = 16;
@@ -98,21 +98,6 @@ impl MailWatches {
         if running.get(key).is_some_and(|w| w.id == id) {
             running.remove(key);
         }
-    }
-
-    /// Registers a watch of `extension_id` that runs nothing, for tests of when watches end.
-    #[cfg(test)]
-    pub fn insert_for_test(&self, extension_id: Uuid) {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        self.lock().insert(
-            (extension_id, "test".into(), format!("box-{id}")),
-            Watch {
-                id,
-                stop: CancellationToken::new(),
-                host: "imap.example.org".into(),
-                port: 993,
-            },
-        );
     }
 
     /// Counts the watches currently registered for an extension.
@@ -378,3 +363,7 @@ pub fn end_revoked(db: &VaultDb, host: &ExtensionHost, device: Uuid) {
     host.mail_watches
         .end_where(|ext, server, port| revoked.contains(&(ext, server.to_owned(), port)));
 }
+
+#[cfg(test)]
+#[path = "watch_test_support.rs"]
+mod test_support;

@@ -304,9 +304,7 @@ fn the_method_is_on_the_allowlist_without_a_permission() {
 
 #[test]
 fn the_relayed_method_name_is_the_one_on_the_allowlist() {
-    assert!(super::allowlist::METHODS
-        .iter()
-        .any(|m| m.name == super::header::METHOD));
+    assert!(super::allowlist::all_methods().any(|m| m.name == super::header::METHOD));
 }
 
 #[tokio::test(flavor = "current_thread")]

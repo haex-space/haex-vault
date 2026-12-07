@@ -5,7 +5,7 @@
 
 use serde_json::{json, Value};
 
-use super::allowlist::METHODS;
+use super::allowlist::all_methods;
 use super::dispatch::call;
 use crate::extensions::backend;
 use crate::extensions::backend::fixtures;
@@ -27,8 +27,7 @@ fn code_and_class(outcome: Result<Value, BridgeError>) -> (u16, Option<String>) 
 
 #[test]
 fn the_method_is_on_the_allowlist_with_its_module() {
-    let method = METHODS
-        .iter()
+    let method = all_methods()
         .find(|method| method.name == METHOD)
         .expect("on the allowlist");
     assert_eq!(method.module, backend::MODULE);

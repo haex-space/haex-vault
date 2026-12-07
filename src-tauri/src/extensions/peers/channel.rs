@@ -259,12 +259,6 @@ impl Channel {
         self.closing.is_cancelled() || self.connection.close_reason().is_some()
     }
 
-    /// The largest datagram the connection can carry now, for the tests of research R2.
-    #[cfg(test)]
-    pub(crate) fn max_datagram_size(&self) -> Option<usize> {
-        self.connection.max_datagram_size()
-    }
-
     /// Ends this channel through its extension's state, so the end is told once.
     fn end(&self, reason: EndReason) {
         match self.frames.host() {
@@ -408,6 +402,10 @@ async fn receive_datagrams(channel: Arc<Channel>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "channel_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "channel_tests.rs"]

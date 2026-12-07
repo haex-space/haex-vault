@@ -1,5 +1,5 @@
 //! The one checkpoint for calls from extension frames (ADR-0004, research R14, FR-060): the frame
-//! session says who calls, the allowlist [`METHODS`] says what can be called. A method that is not
+//! session says who calls, the allowlist [`all_methods`] says what can be called. A method that is not
 //! listed answers "not supported" (8000), one of a later delivery "not available" (8001), every
 //! call of a disabled extension "disabled" (8002).
 
@@ -34,7 +34,7 @@ pub struct CallContext {
     pub emitter: Arc<dyn Emit>,
 }
 
-pub use super::allowlist::METHODS;
+pub use super::allowlist::all_methods;
 use super::backend_methods::BACKEND_METHODS;
 
 pub type Handler = fn(&CallContext, &Value) -> Result<Value, BridgeError>;
@@ -76,7 +76,7 @@ pub fn call(ctx: &CallContext, method: &str, params: &Value) -> Result<Value, Br
     if !is_enabled(ctx)? {
         return Err(BridgeError::disabled());
     }
-    if let Some(found) = METHODS.iter().find(|m| m.name == method) {
+    if let Some(found) = all_methods().find(|m| m.name == method) {
         return (found.handler)(ctx, params).inspect_err(|error| {
             if error.code == ExtensionErrorCode::PermissionPromptRequired {
                 super::permissions::ask(ctx, error);
