@@ -3,7 +3,7 @@
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
-      "scripts/check-assistant-ui.ts": 712,
+      "scripts/check-assistant-ui.ts": 711,
       "scripts/check-chat-queue-flow.ts": 777,
       "scripts/check-chat-state.ts": 1532,
       "scripts/check-cli-tools.ts": 773,

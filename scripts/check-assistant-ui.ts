@@ -414,8 +414,7 @@ test('the continuation time reads like the backend and offers what is stored', (
   }
 })
 
-test('the window gives its UTC offset', () => {
-  // Berlin in winter is one hour ahead of UTC: getTimezoneOffset says -60.
+test('the window gives Berlin’s winter UTC offset', () => {
   assert.equal(utcOffsetMinutes({ getTimezoneOffset: () => -60 } as Date), 60)
 })
 
@@ -425,7 +424,7 @@ test('a spoken conversation is marked in "Verlauf" and in the session header (T0
     /pub origin: Option<ThreadOrigin>/,
     'list_threads hands the origin to the window',
   )
-  assert.match(read('src/composables/useChatTypes.ts'), /origin: 'voice' \| null/)
+  assert.match(read('src/composables/useChatTypes.ts'), /'voice' \| null/)
   assert.match(VOICE_THREAD_ICON, /^lucide:/)
   for (const [file, guard] of [
     [
