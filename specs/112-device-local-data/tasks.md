@@ -110,35 +110,36 @@ its name.
 **Independent Test**: Open the page on a used vault: every kind is listed with a size and a class, a protected kind shows
 its reason, the sizes add up to the total, a refresh shows current sizes.
 
-- [ ] T013 [US1] Write the failing test `src-tauri/src/local_data/list_tests.rs`: on a vault with rows in several kinds
+- [x] T013 [US1] Write the failing test `src-tauri/src/local_data/list_tests.rs`: on a vault with rows in several kinds
       the list returns every kind with `bytes > 0` where data exists, the sum of `kinds.bytes` equals `totalBytes`
       (SC-005), one `extension-data` kind per extension that has rows, `canClear` only for clearable kinds with data, shared
       kinds carry `scope: shared`, a file in a managed folder that no variant names appears under **other files**.
-- [ ] T014 [US1] Implement `fn overview(app, db) -> LocalDataOverview` in `src-tauri/src/local_data/mod.rs` using
+- [x] T014 [US1] Implement `fn overview(app, db) -> LocalDataOverview` in `src-tauri/src/local_data/mod.rs` using
       `registry`, `scan` and `folders`; the folder walks run in `spawn_blocking`.
-- [ ] T015 [US1] Implement `local_data_list` in `src-tauri/src/local_data/commands.rs` and register it in
+- [x] T015 [US1] Implement `local_data_list` in `src-tauri/src/local_data/commands.rs` and register it in
       `src-tauri/src/lib.rs` next to `diagnostic_log::commands::diagnostic_log_get`; require an unlocked vault.
-- [ ] T016 [P] [US1] Write the failing test `src/lib/localData.test.ts`: grouping of kinds (vault above shared, clearable
+- [x] T016 [P] [US1] Write the failing test `scripts/check-local-data.ts` (the repository's pure-module tests are `scripts/check-*.ts`, run with `node --test`; there is no `*.test.ts` beside `src/lib`): grouping of kinds (vault above shared, clearable
       and protected apart), formatting of sizes through `formatFileSize`, the total, that an empty kind offers no deletion.
-- [ ] T017 [US1] Implement `src/lib/localData.ts` (pure): grouping, totals, the key of the loss text of a kind, the
+- [x] T017 [US1] Implement `src/lib/localData.ts` (pure): grouping, totals, the key of the loss text of a kind, the
       confirmation text builder (R9; the shared sentence is added for `scope: shared`).
-- [ ] T018 [US1] Add the settings location to `src/lib/settings/registry.ts` (category `general`, with an overview row,
+- [x] T018 [US1] Add the settings location to `src/lib/settings/registry.ts` (category `general`, with an overview row,
       title/description/keywords keys) and its component to `src/components/wm/appRoutes.ts`; extend the registry's existing
       test so the new location is covered.
-- [ ] T019 [US1] Build `src/components/settings/LocalDataView.vue` (the list, the total, the vault file's own size shown
+- [x] T019 [US1] Build `src/components/settings/LocalDataView.vue` (the list, the total, the vault file's own size shown
       apart, a refresh button, the empty and locked states) and `src/components/settings/LocalDataKindRow.vue` (name,
       purpose, size, class badge, the reason of a protected kind, a delete button only when `canClear`), following the
       patterns of `DiagnosticLogSetting.vue` (`useErrorString`, toast on failure, ignore a stale reload).
-- [ ] T020 [P] [US1] Type the invoke through the generated bindings in `src/types/bindings/` and add the Tauri command name to
+- [x] T020 [P] [US1] Type the invoke through the generated bindings in `src/types/bindings/` and add the Tauri command name to
       the places the repository lists commands: `src-tauri/capabilities` only if it names commands one by one (check first; if it does
       not, this task is only the typed invoke).
-- [ ] T021 [P] [US1] Make the page findable in the settings search (`keywordsKey`: "storage", "delete", "log", "cache",
+- [x] T021 [P] [US1] Make the page findable in the settings search (`keywordsKey`: "storage", "delete", "log", "cache",
       "space") (SC-002); extend the search test.
-- [ ] T022 [P] [US1] Add `scripts/check-local-data-texts.ts` (run by the existing check script chain, as
+- [x] T022 [P] [US1] Add `scripts/check-local-data-texts.ts` (run by the existing check script chain, as
       `check-agent-actions.ts`): every kind id of `registry::KINDS` (exported as JSON by a test or listed in
       `src/lib/localData.ts`) has name, purpose and loss or reason in both locale files.
 
-**Checkpoint (PR B)**: the page shows the kinds on a real vault; `node --test src/lib/localData.test.ts` passes.
+**Checkpoint (PR B)**: the page shows the kinds on a real vault; `pnpm check:local-data` passes. The delete button of a row
+is not in PR B (T019 lists it): there is no command to call yet, so a button would do nothing; it comes with T037.
 
 ## Phase 5: User Story 2 - A person deletes a clearable kind (P1) - PR C
 
