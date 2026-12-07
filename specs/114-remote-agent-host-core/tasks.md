@@ -31,7 +31,7 @@ spikes give evidence (P2).
 | D   | T034-T040 | Questions, the write commands and the full refusal matrix (US2)                               |
 | E   | T041-T044 | Several sessions at once (US3)                                                                |
 | F   | T045-T052 | Restart, large output, a store that cannot be written, nonce removal (US4)                    |
-| G   | T061-T068 | The randomised runs, the ADR, the glossary, close-out                                         |
+| G   | T061-T069 | The randomised runs, the ADR, the glossary, the unlisted-sender bound, close-out              |
 | S   | T053-T060 | The spike notes (US5); each spike on its own throwaway branch, one pull request for the notes |
 
 A gates everything; B needs A; C needs B; D needs C (it uses the intake and the outbox); E and F need D. G needs all of A to F.
@@ -317,6 +317,13 @@ secret log (constitution I, research R12).
 - [ ] T067 Run `cargo fmt --check`, `cargo clippy --no-default-features --lib --tests` (fix warnings in `AH/`; older warnings elsewhere are not this task),
       `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
       ends over 500 lines.
+- [ ] T069 Bound what a sender that is not on the list can cost the host. Today `notAllowed` writes a sealed result, an outbox
+      row, a result-stream entry and a `command_log` row per command (T017, FR-009), and FR-010 keeps every refusal until the
+      person deletes it, so an unlisted sender can grow the store without limit. First amend FR-009 and FR-010 (through a
+      clarify round, with a cap per sender for results and log rows and what happens beyond it, for example one coalesced
+      log row with a count and no further result), then implement it in `AH/host/commands.rs` and `AH/host/store.rs` and
+      test it in `AH/host/intake_tests.rs` (a flood from an unlisted sender stays under the cap; a listed sender is not affected).
+      Do this before T068.
 - [ ] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's
       steps 2 to 6 (the production seal and the ratchet's extraction, the Nostr adapter, the adapters of the real CLIs, pairing).
 
