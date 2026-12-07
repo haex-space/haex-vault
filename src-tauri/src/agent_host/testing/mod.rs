@@ -5,6 +5,7 @@
 // Parts of it are used only by the later slices of spec 114.
 #![allow(dead_code)]
 
+pub(crate) mod controller_rig;
 pub(crate) mod fake_agent;
 pub(crate) mod harness;
 pub(crate) mod manual_clock;
