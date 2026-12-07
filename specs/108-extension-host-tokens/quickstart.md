@@ -35,3 +35,22 @@ In the SDK repository: `pnpm typecheck && pnpm test`. A host without `tokens` le
 An extension that extends the layer (haex-notes after step 4, or a scratch one): change the accent in haex-vault; the
 extension's main-action colour changes within a second, no reload. Reload the tab after a change: no jump from the
 default. Reset the appearance: the extension returns to the defaults. Record the result in this spec.
+
+### Verified (2026-12-07)
+
+Run on a Linux debug build of the host (main at `eb732859c`) in the end-to-end rig (a throw-away scenario, not
+committed), with `haex-mail` (SDK 6.3.0, extends the layer) built from haextension `390d6bb` and loaded in developer
+mode from a local static server. Result:
+
+- First frame: the extension's inline `--primary` equals the host's, and the painted colour equals the host's.
+- Accent change (`green`): the extension showed the host's new primary after 26 ms, no reload, painted colour changed
+  and equals the host's.
+- Reload of the frame: the first value seen is the host's green, not the default.
+- Reset of the appearance: the extension returned to the default and equals the host's.
+- `haex-notes` (SDK 5.4.2, from before the field, extends the layer) mounted and stayed mounted over an accent change
+  without an error. Its context carries the extra field, and the layer's plugin applied it, so such an extension
+  follows the host too; the SDK does not strip it. An extension that does not extend the layer ignores the field.
+
+Limits: the rig polls, so it cannot see a frame between its creation and its first paint. "No jump on reload" is shown
+as: the first value the rig can read is already the host's. Only the iframe mode was run; the native webview mode was
+not. The window of the host was an `xvfb` screen, not a real display.
