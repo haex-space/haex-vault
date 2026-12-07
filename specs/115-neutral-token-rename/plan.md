@@ -14,15 +14,15 @@ spec 108 goes. The layer's design check runs for the host and is wired into CI; 
 exception with a reason until a follow-up decides the 22 literals. Painted values are compared before and after in the
 end to end rig.
 
-The one open technical question is how the host reads the layer's theme without a copy (R2 in
-[research.md](research.md)): the layer is fetched into a clone with a random directory name, which no stylesheet
-import can name. The plan answers it with a pinned development dependency and keeps the status quo as the fallback.
+The host reads the layer's theme through the published `@haex-space/ui` package, pinned to version `0.3.1` in the
+lockfile. This replaced the GitHub subdirectory dependency explored during planning after PR #1319 published and
+integrated the package.
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5 / Vue 3 / Nuxt 4.7 (static, `ssr: false`), Tailwind CSS 4, Node 22.19 (CI) for scripts
 
-**Primary Dependencies**: `@haex-space/ui` (layer, `ui-v0.3.1`, revision `1ee8aa8f630cee11351301654c510e8ee2bb93a3`),
+**Primary Dependencies**: `@haex-space/ui` (layer, package version `0.3.1`, locked in `pnpm-lock.yaml`),
 reka-ui, the layer's `scripts/check-design.js`
 
 **Storage**: N/A. The stored appearance of a vault (keys `accent`, `window`, `container`, `component`, `text`) is not
@@ -37,8 +37,9 @@ touched (FR-005).
 
 **Performance Goals**: none; the generated stylesheet gets smaller, not larger
 
-**Constraints**: No visible change of the neutral colours in either scheme (SC-001); one change set (FR-010); the pin is
-a full commit SHA (constitution IV); no machine-local path in committed configuration (constitution II)
+**Constraints**: No visible change of the neutral colours in either scheme (SC-001); one change set (FR-010); the
+published package version and integrity are locked in `pnpm-lock.yaml`; no machine-local path in committed
+configuration (constitution II)
 
 **Scale/Scope**: 40 old neutral findings in 25 files under `src/`; one stylesheet of 424 lines; 5 appearance and
 extension files; 7 test and rig files
@@ -51,7 +52,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | I. No secrets in git                              | Pass. Nothing secret is involved.                                                               |
 | II. No local absolute paths                       | Pass. The check configuration and the stylesheet use repository-relative or package paths only. |
-| IV. Cross-repo references pin immutable revisions | Pass. The layer is pinned by full commit SHA (`1ee8aa8f63…`), as before.                        |
+| IV. Cross-repo references pin immutable revisions | Pass. The package tarball is pinned by version and integrity in `pnpm-lock.yaml`.                |
 | V. External sources opt-in                        | Pass. The layer is already an allowed dependency; no new source.                                |
 | VI. Self-modifying instructions review-gated      | Pass. A new CI step is a reviewable change in the pull request.                                 |
 | Workflow: no squash-merge, Conventional Commits   | Applies to landing: the pull request is rebase-merged or merged by merge commit.                |

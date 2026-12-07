@@ -2,6 +2,11 @@
 
 Facts were read from the repository and from the layer (haextension) on 2026-12-07.
 
+**Implementation update (2026-12-08)**: PR #1319 published `@haex-space/ui@0.3.1` to the package registry and
+merged its use in this repository. This PR now consumes that package; `pnpm-lock.yaml` records the exact package
+version and tarball integrity. The GitHub SHA and dependency experiments below document the planning spike, not the
+current dependency source.
+
 ## R1. Which layer revision
 
 **Decision**: pin `ui-v0.3.1`, commit `1ee8aa8f630cee11351301654c510e8ee2bb93a3` (full SHA, constitution IV). It differs from `ui-v0.3.0` (`23b5d551…`) in one comment: `apply-host-tokens.ts` uses `@ts-ignore` instead of `@ts-expect-error`, because the host's `pnpm typecheck` (Nuxt allows `.ts` imports) failed with TS2578 on the older directive.
@@ -40,7 +45,7 @@ calls the wrapper. Only B has this file.
 **Alternatives rejected**: a git submodule or a vendored copy (a second source of truth); a Nuxt `css` entry pointing at
 the clone (needs the random path).
 
-**Verified in T003 (2026-12-07)**: option A works. `pnpm add -D "github:haex-space/haextension#23b5d551…&path:/packages/haex-ui"` installs `@haex-space/ui 0.3.0` with `assets`, `components`, `lib`, `plugins` and `scripts`; `extends: ['@haex-space/ui']` and `@import '@haex-space/ui/assets/css/theme.css'` resolve, `pnpm generate` builds, the generated CSS holds `--hover` and `--sidebar-hover`, and the check runs from `node_modules/@haex-space/ui/scripts/check-design.js`. pnpm warns that the layer wants `@vueuse/core ^14.1` and the host has 15.1 (a warning, no failure). Option B is not needed.
+**Verified in T003 (2026-12-07)**: the initial GitHub dependency experiment worked. `pnpm add -D "github:haex-space/haextension#23b5d551…&path:/packages/haex-ui"` installs `@haex-space/ui 0.3.0` with `assets`, `components`, `lib`, `plugins` and `scripts`; `extends: ['@haex-space/ui']` and `@import '@haex-space/ui/assets/css/theme.css'` resolve, `pnpm generate` builds, the generated CSS holds `--hover` and `--sidebar-hover`, and the check runs from `node_modules/@haex-space/ui/scripts/check-design.js`. pnpm warns that the layer wants `@vueuse/core ^14.1` and the host has 15.1 (a warning, no failure). This experiment was superseded by PR #1319's registry package.
 
 **To verify in T003** (done, see above): `pnpm install` of the git subdirectory dependency in CI and on a clean checkout; `pnpm generate`
 produces the layer's components; the stylesheet import resolves; the e2e build is unchanged.
