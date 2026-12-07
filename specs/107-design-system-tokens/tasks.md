@@ -266,15 +266,18 @@ design.
       holzi step pins (`specs/107-design-system-tokens/plan.md`, "Summary") and tick the tasks of A-D here.
 - [x] T052 [P] In holzi update `docs/plans/2026-12-03-design-system-design.md` "Open points": tick what steps 1 settled
       (dark-scheme equality, the exception list's first entries) and add the baseline counts of T043.
-- [x] T053 Run the quickstart of this spec end to end once on the merged layer (all six parts) and note the result in
+- [ ] T053 Run the quickstart of this spec end to end once on the merged layer (all six parts) and note the result in
       the holzi PR. Run 2026-12-07 on haextension `390d6bb`: parts 2 to 6 pass (3: `check:design` green with
       `migration` on and off; 4: 70 of 70 unit tests; 5: three findings and exit 1, an exception with a reason silences
       them, one without a reason or silencing nothing is a finding; 2: a runtime change of the three roles repaints
-      and hover and muted stay neutral; 6: no colour or size value in `DESIGN.md`). Part 1 was not done: the
-      side-by-side look of the five screen kinds, light and dark and below 768 px, was not compared by eye, and the
-      defaults of the layer were not read against Sky, Fuchsia and gold (the built `haex-mail` showed a teal primary,
-      which is probably its own override). The end-to-end run of spec 108 only shows that a frame takes the host's
-      colours.
+      and hover and muted stay neutral; 6: no colour or size value in `DESIGN.md`). Part 1 was done on
+      the token level only: `haex-notes` without its own `--primary` lines shows Sky, Fuchsia and gold in the light
+      scheme (and their dark values in the dark scheme). Against the host's painted tokens (light and dark, 26 values
+      read in the rig) the neutral surfaces, text, borders, `primary`, status colours, charts, radius, spacing and
+      font size are equal. `secondary` (neutral in the host), `tertiary`, `hover`, `hover-foreground` and
+      `sidebar-hover` (unset in the host) differ because the host still pins the layer from before step 1, so they
+      are for the host's pin bump (step 3). The side-by-side look of the five screen kinds was not compared by eye:
+      an app outside the host renders only an error page.
 - [x] T054 Open the holzi pull request for the spec documents (this directory, the design doc) from branch
       `docs/design-system`: before pushing, `git fetch` and check `git log origin/main..HEAD`; use the `gh` account
       holzi's remote needs and fall back to `gh api` if `gh pr create` fails on GraphQL; after the merge give the SHA
