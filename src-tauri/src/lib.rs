@@ -150,11 +150,6 @@ use extensions::commands::permissions::{
     extension_permission_set, extension_permissions_list,
 };
 use hardware::get_hardware_info;
-use instances::{
-    active_instance_name, change_vault_passphrase, cleanup_orphans_on_startup, close_instance,
-    create_instance, delete_instance, import_instance, list_instances, open_instance,
-    paths::get_app_local_data, ProcessPresence,
-};
 use marketplace::commands::{
     marketplace_catalog, marketplace_categories, marketplace_check_updates, marketplace_details,
     marketplace_download, marketplace_download_cancel, marketplace_download_discard,
@@ -385,7 +380,7 @@ pub fn run() {
             // Spec 098: the log runs in every build; its sink writes into the open vault's folder.
             app.handle().plugin(diagnostic_log::plugin())?;
             diagnostic_log::level::LogLevel::Standard.apply();
-            let app_local_data = get_app_local_data(app.handle())?;
+            let app_local_data = instances::paths::get_app_local_data(app.handle())?;
             // Spec 084: vaults of the old layout move into their folders first, so the clean-up
             // below and every command see the new one only.
             instances::layout_move::run_at_start(&instances::vault_paths::VaultPaths::new(
@@ -399,8 +394,8 @@ pub fn run() {
             // itself is logged but does not abort startup — an orphan just stays around, and
             // `list_instances` filters it out because of its `.pending` marker.
             let app_for_cleanup = app.handle().clone();
-            let presence = ProcessPresence::announce(&app_local_data, move || {
-                if let Err(e) = cleanup_orphans_on_startup(&app_for_cleanup) {
+            let presence = instances::ProcessPresence::announce(&app_local_data, move || {
+                if let Err(e) = instances::cleanup_orphans_on_startup(&app_for_cleanup) {
                     log::warn!("startup orphan cleanup failed: {e}");
                 }
             })?;
@@ -727,7 +722,7 @@ pub fn run() {
         .invoke_handler(gate.wrap(tauri::generate_handler![
             #[cfg(feature = "platform-probe")]
             platform_probe::platform_probe_report,
-            active_instance_name,
+            instances::active_instance_name,
             platform::commands::platform_capabilities,
             files::commands::picked_file_name,
             files::browser_commands::navigate::files_sources,
@@ -873,13 +868,13 @@ pub fn run() {
             diagnostic_log::commands::diagnostic_log_ui_message,
             diagnostic_log::commands::diagnostic_log_reveal,
             diagnostic_log::commands::diagnostic_log_share,
-            list_instances,
-            create_instance,
-            import_instance,
-            delete_instance,
-            open_instance,
-            close_instance,
-            change_vault_passphrase,
+            instances::list_instances,
+            instances::create_instance,
+            instances::import_instance,
+            instances::delete_instance,
+            instances::open_instance,
+            instances::close_instance,
+            instances::change_vault_passphrase,
             get_hardware_info,
             list_catalog,
             catalog_recommend_tiers,
