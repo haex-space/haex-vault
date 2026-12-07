@@ -254,7 +254,6 @@ use tts::commands::{
 use voice::{
     cancel_voice_recording, invalidate_stt_model_cache, start_voice_recording, stop_voice_recording,
 };
-
 /// Prevents host WebKit children from inheriting the devShell's Nix libraries.
 /// The bridge selects either the host or Nix interpreter with its matching libc
 /// and runtime paths. Those paths resolve this process's libraries before main;
@@ -869,6 +868,7 @@ pub fn run() {
             privacy::screen_display::screen_set_keep_on,
             privacy::screen_capture::screen_capture_protection_set,
             diagnostic_log::commands::diagnostic_log_get,
+            local_data::commands::local_data_list,
             diagnostic_log::commands::diagnostic_log_set,
             diagnostic_log::commands::diagnostic_log_ui_message,
             diagnostic_log::commands::diagnostic_log_reveal,
