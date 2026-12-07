@@ -10,6 +10,9 @@
       "registered_commands": {
         "claude": [
           "speckit.reuse.plan"
+        ],
+        "codex": [
+          "speckit.reuse.plan"
         ]
       },
       "registered_skills": [],
@@ -23,6 +26,10 @@
       "priority": 10,
       "registered_commands": {
         "claude": [
+          "speckit.design.init",
+          "speckit.design.plan"
+        ],
+        "codex": [
           "speckit.design.init",
           "speckit.design.plan"
         ]
