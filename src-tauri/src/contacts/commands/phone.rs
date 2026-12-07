@@ -31,13 +31,7 @@ fn available() -> Result<()> {
 }
 
 fn vaults_file(app: &AppHandle) -> Result<PathBuf> {
-    let dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|error| HaexError::PathResolution {
-            reason: format!("app_local_data_dir: {error}"),
-        })?;
-    Ok(dir.join(VAULTS_FILE))
+    Ok(crate::instances::paths::get_app_local_data(app)?.join(VAULTS_FILE))
 }
 
 /// The vault's public key as hex, which names it in the list of syncing vaults (FR-027).
