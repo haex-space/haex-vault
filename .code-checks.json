@@ -1,5 +1,8 @@
 {
-  "exclude": ["src/types/bindings/*", ".specify/*"],
+  "exclude": [
+    "src/types/bindings/*",
+    ".specify/*"
+  ],
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
@@ -49,7 +52,7 @@
       "src-tauri/src/assistant/driver_tests.rs": 945,
       "src-tauri/src/browser_bridge/approvals.rs": 510,
       "src-tauri/src/chat/eval/everyday/runner_tests.rs": 511,
-      "src-tauri/src/chat/model_loading.rs": 925,
+      "src-tauri/src/chat/model_loading.rs": 793,
       "src-tauri/src/chat/peer/files/blossom.rs": 599,
       "src-tauri/src/chat/peer/files/transfers.rs": 1102,
       "src-tauri/src/chat/peer/files/transfers_tests.rs": 911,
@@ -91,7 +94,6 @@
       "src-tauri/src/files/open_with.rs": 877,
       "src-tauri/src/files/storage_source.rs": 560,
       "src-tauri/src/files/transfer/mod.rs": 577,
-      "src-tauri/src/identity/migrations.rs": 926,
       "src-tauri/src/identity/migrations_tests.rs": 597,
       "src-tauri/src/lib.rs": 1267,
       "src-tauri/src/llm/llamacpp/memory_tests.rs": 506,
@@ -171,12 +173,11 @@
       "src/components/onboarding/LinkSheet.vue": 600,
       "src/components/passwords/ImportWizard.vue": 524,
       "src/components/wallet/CaptureDialog.vue": 550,
-      "src/composables/useChat.ts": 763,
       "src/composables/useChatTranscript.ts": 541,
       "src/composables/useFilesManage.ts": 610,
       "src/lib/actions/browserActions.ts": 647,
       "src/lib/actions/settingsActions.ts": 598,
-      "src/stores/models.ts": 596,
+      "src/stores/models.ts": 592,
       "src/stores/windowManager.ts": 509
     },
     "inline-tests": [
