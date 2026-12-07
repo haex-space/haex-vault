@@ -34,8 +34,7 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
       `github:haex-space/haextension#23b5d551c32220fe6483a838f199af493bea0485&path:/packages/haex-ui`, set
       `extends: ['@haex-space/ui']` in `nuxt.config.ts`, import `@haex-space/ui/assets/css/theme.css` in
       `src/assets/css/tailwind.css`, run `pnpm generate`, and run the check script from it
-      the config of T008. Record
-      the outcome and the decision (A or fallback B) in `research.md` R2. If A fails, T004 to T006 use the fallback:
+      against the config of T008. Record the outcome and the decision (A or fallback B) in `research.md` R2. If A fails, T004 to T006 use the fallback:
       keep `extends: github:…` with the new SHA and keep the stylesheet copy, renamed.
 - [ ] T004 Move the layer in `package.json` and `pnpm-lock.yaml`: the dependency of T003 (option A), or only the SHA in
       `nuxt.config.ts` (option B). Full SHA, no branch (constitution IV).
