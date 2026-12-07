@@ -1,8 +1,5 @@
 {
-  "exclude": [
-    "src/types/bindings/*",
-    ".specify/*"
-  ],
+  "exclude": ["src/types/bindings/*", ".specify/*"],
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
