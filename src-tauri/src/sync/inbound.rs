@@ -52,6 +52,10 @@ use receive_park::Parking;
 mod removal;
 use removal::{is_removed_at, removal_limits};
 
+mod grouping;
+
+use grouping::{changed_table, groups, report_unknown_columns};
+
 /// haex-crdt's delete log, a synced table like any other.
 const DELETED_ROWS_TABLE: &str = "haex_deleted_rows";
 
@@ -167,15 +171,6 @@ impl Inbox {
     /// Wire bytes represented by groups stored locally so far. Split values count each part as sent.
     pub fn stored_bytes(&self) -> u64 {
         self.stored_bytes
-    }
-
-    /// An inbox with a parking limit of `bytes` per extension.
-    #[cfg(test)]
-    pub fn with_park_limit(bytes: usize) -> Self {
-        Self {
-            park_limit: Some(bytes),
-            ..Self::default()
-        }
     }
 
     /// The rows a finished snapshot carried and the progress its sender
@@ -454,52 +449,9 @@ impl Inbox {
     }
 }
 
-/// Logs and counts received cells haex-crdt skipped for a table or column this device lacks.
-/// Parking catches those before; any left means a check missed one, or a clear-up dropped the
-/// table meanwhile.
-fn report_unknown_columns(outcome: &haex_crdt::ApplyOutcome) -> usize {
-    let (columns, tables) = (
-        outcome.report.skipped_unknown_column,
-        outcome.report.skipped_unknown_table,
-    );
-    if columns > 0 {
-        log::error!("sync: {columns} received cells named a column this device lacks");
-    }
-    if tables > 0 {
-        log::error!("sync: {tables} received cells named a table this device lacks");
-    }
-    columns + tables
-}
-
-/// The table a change touches as the views see it: for a delete marker the
-/// table whose row it deletes.
-fn changed_table(change: &ColumnChange) -> Option<String> {
-    if change.table_name != DELETED_ROWS_TABLE {
-        return Some(change.table_name.clone());
-    }
-    (change.column_name == "table_name")
-        .then(|| change.value.as_str().map(str::to_string))
-        .flatten()
-}
-
-type SizedChange = (Change, u64);
-type SizedGroup = (String, Vec<SizedChange>);
-
-/// Splits `changes` into groups of one transaction HLC, which must follow
-/// in ascending order.
-fn groups(changes: Vec<SizedChange>) -> Result<Vec<SizedGroup>, InboundError> {
-    let mut groups: Vec<SizedGroup> = Vec::new();
-    for (change, bytes) in changes {
-        match groups.last_mut() {
-            Some((hlc, group)) if *hlc == change.hlc => group.push((change, bytes)),
-            Some((hlc, _)) if compare_hlc_strings(&change.hlc, hlc) != Ordering::Greater => {
-                return Err(InboundError::Malformed("groups out of HLC order"));
-            }
-            _ => groups.push((change.hlc.clone(), vec![(change, bytes)])),
-        }
-    }
-    Ok(groups)
-}
+#[cfg(test)]
+#[path = "inbound_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "inbound_tests.rs"]

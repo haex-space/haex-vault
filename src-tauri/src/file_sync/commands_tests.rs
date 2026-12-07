@@ -5,6 +5,7 @@
 // These tests insert devices directly, which the CRDT write path does not expose.
 #![allow(clippy::disallowed_methods)]
 
+use crate::file_sync::commands::ignore::not_for_a_file_rule;
 use std::path::PathBuf;
 
 use haex_crdt::rusqlite::params;

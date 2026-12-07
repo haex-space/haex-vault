@@ -1,3 +1,6 @@
+use crate::sync::device_list;
+use crate::sync::link::pending::Pending;
+use crate::sync::link::pending::State;
 use std::collections::BTreeSet;
 
 use haex_crdt::rusqlite::params;
@@ -6,6 +9,7 @@ use tokio::io::{duplex, split};
 use super::*;
 use crate::storage::query::{self, Query};
 use crate::sync::content_keys;
+use crate::sync::device_list::Role as ListRole;
 use crate::sync::handshake::local_schema;
 use crate::sync::link::join::{self, Join};
 use crate::sync::test_support::{Device, Member};
