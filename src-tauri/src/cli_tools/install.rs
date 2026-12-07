@@ -13,11 +13,8 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::Arc;
-use std::time::Duration;
 
-use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -28,20 +25,20 @@ use super::installed::{
 };
 use super::platform::PlatformKey;
 use super::record::Record;
-use super::runtime::DelegateRuntime;
-use super::unpack::{place_file, unpack_tar_gz, unpack_zip, UnpackError};
-use crate::error::HaexError;
-use crate::models::{download, download_check, hash};
+use crate::models::download_check;
+
+mod artifact;
+mod start_check;
+
+use artifact::{download_artifact, unpack, verify};
+#[cfg(test)]
+use start_check::spawn_retrying_busy;
+use start_check::start_check;
 
 /// The lock file of a vendor in a vault: one install at a time.
 const LOCK_FILE: &str = ".install.lock";
 /// Where a package is downloaded to inside its staging folder, until it is unpacked.
 const DOWNLOAD_FILE: &str = ".haex-download";
-/// How long the start check may take.
-const START_CHECK_TIMEOUT: Duration = Duration::from_secs(60);
-/// How often the start check tries to start a program that is busy, and the wait between tries.
-const BUSY_ATTEMPTS: u32 = 40;
-const BUSY_WAIT: Duration = Duration::from_millis(50);
 
 /// Where an install is, for the progress shown in Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,230 +331,6 @@ fn check_cancelled(cancel: &CancellationToken) -> Result<(), InstallError> {
         Err(InstallError::Cancelled)
     } else {
         Ok(())
-    }
-}
-
-async fn download_artifact<F>(
-    ctx: &InstallContext,
-    destination: &Path,
-    cancel: &CancellationToken,
-    progress: &mut F,
-) -> Result<(), InstallError>
-where
-    F: FnMut(Progress) + Send,
-{
-    let total = ctx.artifact.size;
-    let transfer = download::download_to_file(&ctx.artifact.url, destination.to_path_buf(), |p| {
-        progress(Progress {
-            phase: Phase::Downloading,
-            bytes_done: p.bytes_downloaded,
-            bytes_total: p.bytes_total.unwrap_or(total),
-        });
-    });
-    let outcome = tokio::select! {
-        () = cancel.cancelled() => None,
-        result = transfer => Some(result),
-    };
-    match outcome {
-        None => {
-            download::discard_partial(destination).await;
-            Err(InstallError::Cancelled)
-        }
-        Some(Ok(_)) => Ok(()),
-        Some(Err(error)) => Err(classify_download_error(&error)),
-    }
-}
-
-/// The downloader reports a failure as text; this reads the wording it uses for the cases a user
-/// can act on (`models/download.rs`: `GET <url>: <error>` when the host cannot be reached, `GET
-/// <url> returned status <code>` for an error answer, `stream:` and `body ended` for a cut
-/// connection). The tests of this module run the real downloader against a local server, so a
-/// change of that wording fails there.
-fn classify_download_error(error: &HaexError) -> InstallError {
-    let reason = match error {
-        HaexError::ModelDownload { reason } => reason.as_str(),
-        other => return io_error("download", other),
-    };
-    if let Some((_, after)) = reason.split_once(" returned status ") {
-        let status = after.split_whitespace().next().unwrap_or("?");
-        return InstallError::ServerError {
-            status: status.chars().filter(char::is_ascii_digit).collect(),
-        };
-    }
-    if reason.starts_with("GET ")
-        || reason.starts_with("stream:")
-        || reason.starts_with("body ended")
-    {
-        return InstallError::Offline;
-    }
-    // A file system failure of the downloader: keep the kind, drop the path it names.
-    InstallError::Io {
-        reason: "the download could not be written".into(),
-    }
-}
-
-async fn verify(downloaded: &Path, artifact: &Artifact) -> Result<(), InstallError> {
-    let path = downloaded.to_path_buf();
-    let sum = tokio::task::spawn_blocking(move || hash::sha256_file(&path))
-        .await
-        .map_err(|e| io_error("hash the download", e))?
-        .map_err(|e| io_error("hash the download", e))?;
-    let size_matches = fs::metadata(downloaded).is_ok_and(|meta| meta.len() == artifact.size);
-    if sum == artifact.sha256 && size_matches {
-        Ok(())
-    } else {
-        Err(InstallError::IntegrityMismatch)
-    }
-}
-
-async fn unpack(
-    ctx: &InstallContext,
-    downloaded: &Path,
-    staging: &Path,
-    executable: &Path,
-    cancel: &CancellationToken,
-) -> Result<(), InstallError> {
-    let result = match ctx.artifact.kind {
-        ArtifactKind::File => {
-            let (from, to) = (downloaded.to_path_buf(), executable.to_path_buf());
-            tokio::task::spawn_blocking(move || place_file(&from, &to).map(|()| 0))
-                .await
-                .map_err(|e| io_error("place the program", e))?
-        }
-        ArtifactKind::TarGz | ArtifactKind::Zip => {
-            let (archive, target) = (downloaded.to_path_buf(), staging.to_path_buf());
-            let limit = ctx.artifact.unpacked_size.unwrap_or(0);
-            let token = cancel.clone();
-            let kind = ctx.artifact.kind;
-            let unpacked = tokio::task::spawn_blocking(move || match kind {
-                ArtifactKind::Zip => unpack_zip(&archive, &target, limit, &token),
-                _ => unpack_tar_gz(&archive, &target, limit, &token),
-            })
-            .await
-            .map_err(|e| io_error("unpack the package", e))?;
-            // The archive has served its purpose whatever the outcome.
-            let _ = fs::remove_file(downloaded);
-            unpacked
-        }
-    };
-    result.map(|_| ()).map_err(|error| match error {
-        UnpackError::Refused(reason) => InstallError::UnpackRefused { reason },
-        UnpackError::Cancelled => InstallError::Cancelled,
-        UnpackError::Io(reason) => InstallError::Io { reason },
-    })
-}
-
-/// Starts `command`, trying again a few times while the program is "busy".
-///
-/// Linux refuses to execute a file that some process still holds open for writing. The file was
-/// just written by this install, and another thread of the app that forks at that moment
-/// inherits the open descriptor until its own exec closes it. The refusal ends within
-/// milliseconds, so waiting a little is correct; any other error is returned at once.
-async fn spawn_retrying_busy<F, Fut>(
-    command: &mut Command,
-    mut wait: F,
-) -> std::io::Result<tokio::process::Child>
-where
-    F: FnMut() -> Fut,
-    Fut: std::future::Future<Output = ()>,
-{
-    let mut attempt = 1;
-    loop {
-        match command.spawn() {
-            Err(error)
-                if error.kind() == std::io::ErrorKind::ExecutableFileBusy
-                    && attempt < BUSY_ATTEMPTS =>
-            {
-                attempt += 1;
-                wait().await;
-            }
-            other => return other,
-        }
-    }
-}
-
-/// Runs the program once and asks for its version, under the containment a real run has. It must
-/// exit successfully and name the version it was installed as (spec FR-022).
-async fn start_check(
-    ctx: &InstallContext,
-    executable: &Path,
-    cancel: &CancellationToken,
-) -> Result<(), InstallError> {
-    let runtime = DelegateRuntime {
-        vendor: ctx.vendor.clone(),
-        executable: executable.to_path_buf(),
-        home: ctx.home.clone(),
-        run_root: ctx.run_root.clone(),
-        containment: ctx.containment.clone(),
-        record: ctx.record.clone(),
-        lease: None,
-    };
-    let run = runtime
-        .run_folder()
-        .map_err(|e| io_error("create the run folder for the start check", e))?;
-    let mut command = Command::new(executable);
-    command
-        .args(&ctx.vendor.config_args)
-        .arg("--version")
-        .current_dir(run.path())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    runtime.contain(command.as_std_mut(), &run);
-
-    let child = match spawn_retrying_busy(&mut command, || tokio::time::sleep(BUSY_WAIT)).await {
-        Ok(child) => child,
-        Err(error) => {
-            // Only the kind of the error is recorded: the text of an OS error carries a path.
-            let kind = format!("{:?}", error.kind());
-            ctx.record.append(
-                "start_check_failed",
-                &[
-                    ("vendor", ctx.vendor.vendor.as_str()),
-                    ("version", ctx.version.as_str()),
-                    ("kind", kind.as_str()),
-                ],
-            );
-            return Err(InstallError::SmokeFailed {
-                reason: "start_failed",
-            });
-        }
-    };
-    let finished = tokio::select! {
-        () = cancel.cancelled() => return Err(InstallError::Cancelled),
-        result = tokio::time::timeout(START_CHECK_TIMEOUT, child.wait_with_output()) => result,
-    };
-    let output = match finished {
-        Err(_) => return Err(InstallError::SmokeFailed { reason: "timeout" }),
-        Ok(Err(_)) => {
-            return Err(InstallError::SmokeFailed {
-                reason: "start_failed",
-            })
-        }
-        Ok(Ok(output)) => output,
-    };
-    if !output.status.success() {
-        return Err(InstallError::SmokeFailed {
-            reason: "exit_status",
-        });
-    }
-    let said = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let reports_version = said.split_whitespace().any(|part| {
-        part.trim_matches(|character: char| {
-            !character.is_ascii_alphanumeric() && !matches!(character, '.' | '-' | '+')
-        }) == ctx.version
-    });
-    if reports_version {
-        Ok(())
-    } else {
-        Err(InstallError::SmokeFailed {
-            reason: "version_mismatch",
-        })
     }
 }
 

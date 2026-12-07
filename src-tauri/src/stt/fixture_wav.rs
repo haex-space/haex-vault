@@ -5,20 +5,8 @@
 use std::io::Read;
 #[cfg(test)]
 use std::path::Path;
-
-/// Minimal RIFF/WAVE chunk walker for the checked-in fixtures only — reads 16-bit PCM straight
-/// into normalized `f32`. Not a general decoder: the fixtures are already 16 kHz mono
-/// (`stt::SAMPLE_RATE_HZ`), so this deliberately does not exercise resampling/downmixing (that is
-/// `audio::`'s job, tested there against synthetic buffers instead, T006).
 #[cfg(test)]
-pub(crate) fn read_fixture_wav(path: &Path) -> Vec<f32> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .unwrap()
-        .read_to_end(&mut bytes)
-        .unwrap();
-    decode_fixture_wav(&bytes)
-}
+pub(crate) use test_support::read_fixture_wav;
 
 /// [`read_fixture_wav`] for bytes already in memory (the platform probe builds its sample in).
 pub(crate) fn decode_fixture_wav(bytes: &[u8]) -> Vec<f32> {
@@ -45,3 +33,7 @@ pub(crate) fn decode_fixture_wav(bytes: &[u8]) -> Vec<f32> {
         .map(|b| i16::from_le_bytes(*b) as f32 / i16::MAX as f32)
         .collect()
 }
+
+#[cfg(test)]
+#[path = "fixture_wav_test_support.rs"]
+mod test_support;

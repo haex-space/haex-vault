@@ -12,6 +12,8 @@ use crate::cli_tools::runtime::DelegateTools;
 use crate::error::{HaexError, Result};
 use crate::storage::providers::{self as storage, Provider, ProviderCapability, ProviderKind};
 use crate::vault_gate::{ChildRegistry, VaultDb};
+#[cfg(test)]
+pub(crate) use test_support::add;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,20 +43,6 @@ pub struct AddProviderResult {
     pub provider: ProviderPayload,
     pub model_count: Option<usize>,
     pub refresh_error: Option<String>,
-}
-
-/// Adds a provider. API-key providers require a supported adapter,
-/// `base_url`, and a non-empty `api_key`; `local` needs neither. For
-/// `api_key` providers the model catalog is refreshed inline; if that call
-/// fails the provider is kept and `refresh_error` is set so the frontend can
-/// toast it.
-#[cfg(test)]
-pub(crate) async fn add(
-    db: &VaultDb,
-    args: AddProviderArgs,
-    now: i64,
-) -> Result<AddProviderResult> {
-    add_with(db, args, now, None, ChildRegistry::default()).await
 }
 
 /// [`add`] with the tools of the open vault, which a delegate's first model refresh needs: a
@@ -211,3 +199,7 @@ fn validate_openai_compatible_base_url(base_url: &str) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "add_test_support.rs"]
+mod test_support;
