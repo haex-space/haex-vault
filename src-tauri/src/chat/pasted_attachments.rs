@@ -7,10 +7,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::chat::attachments::MAX_ANY_BYTES;
 use crate::error::{HaexError, Result};
+use crate::local_data::folders::LocalFolder;
 
 /// Name of the folder inside the app's cache folder that holds the staged files.
 pub const STAGING_FOLDER: &str = "pasted-attachments";
@@ -117,10 +118,9 @@ pub async fn stage_pasted_attachment(
 
 /// The folder the staged files go to.
 pub fn staging_root(app: &AppHandle) -> PathBuf {
-    app.path().app_cache_dir().map_or_else(
-        |_| std::env::temp_dir().join("haex-pasted-attachments"),
-        |cache| cache.join(STAGING_FOLDER),
-    )
+    LocalFolder::PastedAttachments
+        .in_cache(app)
+        .unwrap_or_else(|_| std::env::temp_dir().join("haex-pasted-attachments"))
 }
 
 #[cfg(test)]
