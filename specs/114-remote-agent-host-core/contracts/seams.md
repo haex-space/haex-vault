@@ -57,7 +57,9 @@ pub trait AgentDriver: Send {
     async fn next_line(&mut self) -> Option<String>;     // None when the agent has ended
 }
 
-// Cloneable handle; its writer/control worker is independent of the pending output read.
+// Cloneable handle; its writer/control worker is independent of the pending output read. It MUST take
+// `interrupt` and `stop` while another call on the same handle is still running; the host never runs two
+// `answer`/`instruct` calls of one session at once (contracts/protocol.md, "Delivery to the agent").
 pub trait AgentControl: Send + Sync {
     async fn answer(&self, request_id: &str, text: &str) -> Result<(), AgentError>;
     async fn instruct(&self, text: &str) -> Result<(), AgentError>;

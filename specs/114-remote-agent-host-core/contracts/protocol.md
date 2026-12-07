@@ -69,17 +69,17 @@ store and cannot change during that store's lifetime, even after replay-protecti
 
 ## Commands (controller to host)
 
-| Type            | Body                                                                    | Effect                                                                                                                                                           |
-| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
-| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                      |
-| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                             |
-| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                           |
-| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                         |
-| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`                                                                                              |
-| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`                                                                                                    |
-| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                   |
-| `output`        | `outputId`, `offset`, `length`                                          | One chunk (at most `OUTPUT_CHUNK_BYTES`) of a stored output                                                                                                      |
+| Type            | Body                                                                    | Effect                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted                                |
+| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                                                     |
+| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                                                            |
+| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                          |
+| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                                                        |
+| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                        |
+| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                              |
+| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                  |
+| `output`        | `outputId`, `offset`, `length`                                          | One chunk of a stored output of the session; `length` 1 through `OUTPUT_CHUNK_BYTES`, an `outputId` the session does not have is `malformed`, an offset at or past the end gives an empty chunk |
 
 ## Results (host to controller, control stream)
 
@@ -90,7 +90,7 @@ result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", rea
 ```
 
 `data` carries the new session id for `start`; `sessions` plus `nextCursor` for `list`; `results` plus `nextAfter` for
-`resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; the bytes (base64) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
+`resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; `bytes` (base64) and `size` (the length of the whole output) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
 fewer entries to keep each page within `MAX_EVENT_BYTES`. `list` cursors follow stable `(createdAt, id)` order. A `history` result is a fresh control-stream
 envelope; its event bodies retain their original session sequence numbers, and no expired event envelope is replayed. A
 message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit a result, the host logs the
@@ -100,7 +100,31 @@ never sends an uncommitted sequence number.
 ### Reasons
 
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
-`notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`.
+`notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
+parallel sessions, or a session's full delivery queue).
+
+## Delivery to the agent
+
+An accepted `answer`, `instruction`, `interrupt` or `stop` is logged `accepted-pending` in the transaction that accepts it;
+the intake does not wait for the agent.
+
+- `answer` and `instruction` join a bounded queue of the session and reach the agent one at a time, in the order the host
+  accepted them. The bound, `CONTROL_QUEUE_LEN` (32), counts the commands waiting and the one being delivered; it is checked
+  when a command is accepted, and a command over it is refused `limitReached` with no effect. `interrupt` and `stop` never
+  join that queue and are never refused for it.
+- `interrupt` and `stop` take priority: they reach the agent in their own order of acceptance, at once, also while another
+  control call of the session is still running. Every command of the session still waiting in the queue when one of them is
+  delivered is cancelled. `interrupt` closes the session's open requests with `interrupted` in the transaction that accepts
+  it; commands accepted after it queue as usual. After an accepted `stop`, `answer`, `instruction` and `interrupt` of the
+  session are refused `notOpen`, as they are for a session that has ended.
+- When a control call returns, its log row becomes `accepted`. When it fails, it becomes `delivery-uncertain`, the session
+  ends `error` with reason `agentControlFailed` and nothing is retried, unless an `interrupt` or `stop` was delivered while
+  the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`).
+- When the session ends for any reason, the commands still waiting are cancelled. A cancelled command is logged `cancelled`;
+  a cancelled `answer` also closes its request (`closed` with `interrupted` when an `interrupt` cancelled it, otherwise
+  `sessionEnded`), because the agent never received it.
+- The queue lives in memory. After a restart, recovery treats every `accepted-pending` command as `delivery-uncertain` and
+  delivers none of them again.
 
 ## Events (host to controller, session stream)
 
@@ -121,3 +145,8 @@ The tables of [data-model.md](../data-model.md) ("Events of a session") are the 
 7. A step whose result is longer than the cap carries a shortened text with `truncated: true` and an `outputId`; `output`
    chunks reassemble to the stored bytes.
 8. No event or sealed message exceeds the limits of `protocol/limits.rs`.
+9. A `request` whose prompt or options preview was shortened carries `truncated: true` and the `outputId` of the whole
+   request; `output` chunks of it reassemble to the stored request. A controller does not offer an answer to it before it
+   has fetched the whole request.
+10. Accepted `answer` and `instruction` commands of one session reach the agent in the order they were accepted;
+    `interrupt` and `stop` overtake them and cancel those still waiting.

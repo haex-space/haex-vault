@@ -95,7 +95,7 @@ is still valid be replayed.
 ## R6. Sizes
 
 **Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 16 KiB` (the serialized envelope before
-sealing), `MAX_RECOVERY_ITEM_BYTES = 12 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each),
+sealing), `MAX_RECOVERY_ITEM_BYTES = 12 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
 `OUTPUT_CHUNK_BYTES = 8 KiB`, `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
 the host's own seal must also respect). A step event carries at most 2 KiB of text of a result; the rest is fetched as
 output. S1 may lower the numbers; nothing else in the code names them.
