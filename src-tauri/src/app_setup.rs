@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+#[cfg(target_os = "linux")]
+use crate::camera_gate;
 use crate::chat::session::ChatState;
 #[cfg(feature = "llm-llamacpp")]
 use crate::model_jobs;
@@ -10,7 +12,7 @@ use crate::model_jobs;
 use crate::platform_probe;
 use crate::AppState;
 use crate::{
-    agent_browser, agent_memory, browser_bridge, camera_gate, chat, cli_tools, contacts, deep_link,
+    agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
     notifications, passwords, platform, remote_storage, shared_files, sync, tls,
 };
