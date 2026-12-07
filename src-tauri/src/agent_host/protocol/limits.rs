@@ -13,6 +13,12 @@ pub const OUTPUT_CHUNK_BYTES: usize = 8 * 1024;
 pub const MAX_SEALED_BYTES: usize = 60 * 1024;
 /// The most of a result's text a `step` event carries; the rest is fetched as an output.
 pub const STEP_TEXT_BYTES: usize = 2 * 1024;
+/// The most of a session's title a `created` event carries; a longer one is cut and marked.
+pub const TITLE_MAX_BYTES: usize = 256;
+/// The most of a session's branch name a `created` event carries; a longer one is cut and marked.
+pub const BRANCH_MAX_BYTES: usize = 256;
+/// The most of a request's prompt, and of its options together, a `request` event carries.
+pub const REQUEST_PREVIEW_BYTES: usize = 4 * 1024;
 
 const MINUTE_MS: i64 = 60 * 1000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
@@ -32,6 +38,9 @@ pub const DEFAULT_SKEW_TOLERANCE_MS: i64 = 2 * MINUTE_MS;
 const _: () = {
     assert!(STEP_TEXT_BYTES < OUTPUT_CHUNK_BYTES);
     assert!(MAX_RECOVERY_ITEM_BYTES < MAX_EVENT_BYTES);
+    // A `request` event holds two previews, and a `created` event two short fields, with room left.
+    assert!(2 * REQUEST_PREVIEW_BYTES < MAX_RECOVERY_ITEM_BYTES);
+    assert!(4 * TITLE_MAX_BYTES + 4 * BRANCH_MAX_BYTES < MAX_RECOVERY_ITEM_BYTES);
     assert!(OUTPUT_CHUNK_BYTES < MAX_EVENT_BYTES);
     assert!(MAX_EVENT_BYTES < MAX_SEALED_BYTES);
 };
