@@ -1,0 +1,12 @@
+{
+  "themeFile": "src/assets/css/tailwind.css",
+  "migration": true,
+  "include": ["src/**"],
+  "exceptions": [
+    {
+      "path": "src/**",
+      "rules": ["colour-literal", "palette-class", "arbitrary-colour"],
+      "reason": "The colour literals of the host are decided in a follow-up (spec 115, FR-008); the rule for the old neutral names stays on."
+    }
+  ]
+}

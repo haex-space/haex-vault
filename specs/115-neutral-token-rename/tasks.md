@@ -17,9 +17,9 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
 
 ## Phase 1: Setup
 
-- [ ] T001 In `.worktrees/neutral-rename` run `corepack pnpm install` (own `node_modules`, no link). Confirm
+- [x] T001 In `.worktrees/neutral-rename` run `corepack pnpm install` (own `node_modules`, no link). Confirm
       `pnpm check:appearance` passes on the unchanged tree.
-- [ ] T002 [P] Capture the "before" values on `main`: a scratch scenario (not committed, kept in the scratchpad) that
+- [x] T002 [P] Capture the "before" values on `main`: a scratch scenario (not committed, kept in the scratchpad) that
       reads the painted colour of the neutral tokens (`background`, `card`, `popover`, `sidebar`, `muted`,
       `muted-foreground`, `secondary`, `accent`, `accent-foreground`, `sidebar-accent`, `sidebar-accent-foreground`,
       `input`, `border`, `sidebar-border`, `foreground` and the card, popover, sidebar foregrounds) with
@@ -30,27 +30,27 @@ without `EGL_PLATFORM=wayland` (unset it, `GDK_BACKEND=x11`).
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Spike (research R2): in a scratch copy of the tree add the layer as a pinned development dependency
+- [x] T003 Spike (research R2): in a scratch copy of the tree add the layer as a pinned development dependency
       `github:haex-space/haextension#23b5d551c32220fe6483a838f199af493bea0485&path:/packages/haex-ui`, set
       `extends: ['@haex-space/ui']` in `nuxt.config.ts`, import `@haex-space/ui/assets/css/theme.css` in
       `src/assets/css/tailwind.css`, run `pnpm generate`, and run the check script from it
       against the config of T008. Record the outcome and the decision (A or fallback B) in `research.md` R2. If A fails, T004 to T006 use the fallback:
       keep `extends: github:…` with the new SHA and keep the stylesheet copy, renamed.
-- [ ] T004 Move the layer in `package.json` and `pnpm-lock.yaml`: the dependency of T003 (option A), or only the SHA in
+- [x] T004 Move the layer in `package.json` and `pnpm-lock.yaml`: the dependency of T003 (option A), or only the SHA in
       `nuxt.config.ts` (option B). Full SHA, no branch (constitution IV).
-- [ ] T005 `nuxt.config.ts`: `extends` points at the layer as decided in T003; keep `build.transpile` and `devServer`;
+- [x] T005 `nuxt.config.ts`: `extends` points at the layer as decided in T003; keep `build.transpile` and `devServer`;
       rewrite the comment above `extends` (the history of the old pin's pull requests) to name the new pin and
       the layer release `ui-v0.3.0`.
-- [ ] T006 `src/assets/css/tailwind.css`: import the layer's theme and point `@source` at the package's components;
+- [x] T006 `src/assets/css/tailwind.css`: import the layer's theme and point `@source` at the package's components;
       delete everything the layer provides (the `@theme` blocks, the `:root` and `.dark` colour, radius and type
       values, the base layer rule, the compact-mode block); keep what only the host has (research R3): `--brand-from`,
       `--brand-to` and their `--color-brand-*` entries, `.haex-safe-area`, `.haex-keyboard-room`, `.chat-markdown`
       rules, the dialog scroll gutter rule. First diff the host's compact-mode block against the layer's and keep any
       rule that has no counterpart.
-- [ ] T007 Build check: `pnpm generate`; open `.output/public` and confirm no `Shadcn*` or `Ui*` component appears as an
+- [x] T007 Build check: `pnpm generate`; open `.output/public` and confirm no `Shadcn*` or `Ui*` component appears as an
       unresolved lower-case tag in the generated HTML or script (the symptom seen on 2026-12-07), and the CSS holds
       `--hover` and `--sidebar-hover`.
-- [ ] T008 Create `design-check.config.json` as in `contracts/check-config.md` (themeFile, `migration: true`,
+- [x] T008 Create `design-check.config.json` as in `contracts/check-config.md` (themeFile, `migration: true`,
       `include: ["src/**"]`, the one colour-rule exception with its reason) and the script
       `"check:design": "node node_modules/@haex-space/ui/scripts/check-design.js"` in `package.json` (option B: the
       script `scripts/run-design-check.ts` of research R2 and `"check:design": "node scripts/run-design-check.ts"`). Run it: expect exactly 40

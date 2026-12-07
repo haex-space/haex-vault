@@ -40,7 +40,9 @@ calls the wrapper. Only B has this file.
 **Alternatives rejected**: a git submodule or a vendored copy (a second source of truth); a Nuxt `css` entry pointing at
 the clone (needs the random path).
 
-**To verify in T001**: `pnpm install` of the git subdirectory dependency in CI and on a clean checkout; `pnpm generate`
+**Verified in T003 (2026-12-07)**: option A works. `pnpm add -D "github:haex-space/haextension#23b5d551…&path:/packages/haex-ui"` installs `@haex-space/ui 0.3.0` with `assets`, `components`, `lib`, `plugins` and `scripts`; `extends: ['@haex-space/ui']` and `@import '@haex-space/ui/assets/css/theme.css'` resolve, `pnpm generate` builds, the generated CSS holds `--hover` and `--sidebar-hover`, and the check runs from `node_modules/@haex-space/ui/scripts/check-design.js`. pnpm warns that the layer wants `@vueuse/core ^14.1` and the host has 15.1 (a warning, no failure). Option B is not needed.
+
+**To verify in T003** (done, see above): `pnpm install` of the git subdirectory dependency in CI and on a clean checkout; `pnpm generate`
 produces the layer's components; the stylesheet import resolves; the e2e build is unchanged.
 
 ## R3. What the host's stylesheet keeps
