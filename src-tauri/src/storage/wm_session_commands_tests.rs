@@ -10,7 +10,9 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::*;
-use crate::identity::{haex_migration_source, HaexBootstrap, HAEX_TRIGGER_VERSION};
+use crate::identity::{
+    haex_migration_source, installation_id_path, HaexBootstrap, HAEX_TRIGGER_VERSION,
+};
 use crate::state::{ActiveInstanceHandle, AppState};
 use crate::storage::query;
 
