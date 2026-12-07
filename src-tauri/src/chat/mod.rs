@@ -15,6 +15,8 @@ pub mod events;
 pub mod inject_commands;
 pub mod local_model;
 pub mod model_checks;
+#[cfg(feature = "llm-llamacpp")]
+mod model_integrity;
 pub mod model_loading;
 pub mod model_lock;
 pub mod pasted_attachments;

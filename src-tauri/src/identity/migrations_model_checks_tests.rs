@@ -5,16 +5,42 @@
 // These tests read `pragma_*` directly and seed rows below the CRDT write path.
 #![allow(clippy::disallowed_methods)]
 
+use std::path::Path;
+use std::sync::Arc;
+
 use haex_crdt::rusqlite::params;
-use haex_crdt::Database;
+use haex_crdt::{
+    Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey, StaticMigrationSource,
+};
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{
-    column_names, migration_source_before, open, open_with_trigger_version, table_exists,
-};
+use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
 use crate::chat::model_checks::store::{self, Check, CheckRow, FailureKind, Status, Versions};
-use crate::identity::{haex_migration_source, HAEX_TRIGGER_VERSION};
+use crate::identity::{
+    haex_migration_source, installation_id_path, HaexBootstrap, HAEX_TRIGGER_VERSION,
+};
 use haex_crdt::ScanFilters;
+
+pub(super) fn open_with_trigger_version(
+    dir: &Path,
+    passphrase: &str,
+    create: bool,
+    source: Arc<StaticMigrationSource>,
+    trigger_version: i32,
+) -> Database {
+    Database::open(DatabaseConfig {
+        path: dir.join("vault.db"),
+        key: SqlCipherKey::new(passphrase),
+        create_if_missing: create,
+        bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir))),
+        signature_provider: Arc::new(NoopSignatureProvider),
+        migration_source: source,
+        trigger_version,
+        max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
+        max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+    })
+    .expect("open the test vault")
+}
 
 const MIGRATION: &str = "0074_model_checks";
 const TABLE: &str = "model_checks";

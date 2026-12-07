@@ -9,14 +9,13 @@
 import { toast } from 'vue-sonner'
 import type { ToolNotice } from '~/composables/useToolNotice'
 import { profileLabel } from '~/lib/agents/profiles'
+import { useModelsStore } from '~/stores/models'
 
 const props = defineProps<{
   displayedError: string | null
   canRetrySend: boolean
   loadErrorModelId: string | null
   loadingLabel: string | null
-  /** Whether the checks of a new model run and the person may skip the wait (spec 113 FR-019). */
-  canSkipChecks?: boolean
   /** The tool-use notice to show (spec 032 US4, spec 021 US6), or `null`. */
   toolNotice?: ToolNotice | null
 }>()
@@ -24,13 +23,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   retrySend: []
   retryModelLoad: []
-  skipChecks: []
   dismissError: []
   dismissToolNotice: []
   openProfile: [profileId: string]
 }>()
 
 const { t } = useI18n()
+const models = useModelsStore()
 
 /** The text of the notice: a notice of an agent profile names it ("Standard" translated), the topic
  * or the extension it lacks (spec 083 US5). */
@@ -119,10 +118,10 @@ watch(
   >
     <span class="flex-1">{{ loadingLabel }}</span>
     <button
-      v-if="canSkipChecks"
+      v-if="models.canSkipChecks"
       type="button"
       class="text-xs underline"
-      @click="emit('skipChecks')"
+      @click="models.skipChecks()"
     >
       {{ t('chat.loading.skipChecks') }}
     </button>

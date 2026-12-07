@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
+import { resolveChatStateModelImport } from './chat-state-model-imports'
 
 /** Same shape the page's own `useI18n()` gets — see the bare-globals list below. */
 const useI18nDouble = () => ({ t: (key: string) => key })
@@ -301,7 +302,6 @@ export function createChatState(
       toastMessages.push(message)
     },
   }
-
   const mountHooks: Array<() => unknown> = []
   const unmountHooks: Array<() => unknown> = []
   const vueDouble = {
@@ -309,7 +309,6 @@ export function createChatState(
     onMounted: (hook: () => unknown) => mountHooks.push(hook),
     onBeforeUnmount: (hook: () => unknown) => unmountHooks.push(hook),
   }
-
   /**
    * Resolves imports for the sandbox while sharing overridable chat and
    * preference instances with the model store. This hoisted declaration is
@@ -327,8 +326,15 @@ export function createChatState(
     if (specifier === 'marked') return nodeRequire('marked')
     // The toasts of the page's composables, recorded so a case can read what the person was told.
     if (specifier === 'vue-sonner') return { toast: toastDouble }
-    if (specifier === './useModelLoadEvents')
-      return runComposable(composablePath('useModelLoadEvents'), req)
+    const modelImport = resolveChatStateModelImport(
+      specifier,
+      req,
+      runComposable,
+      composablePath,
+      repoRoot,
+      resolvePath,
+    )
+    if (modelImport !== undefined) return modelImport
     // The message queue's rules (spec 072 US9): pure, runs as it is.
     if (specifier === '~/lib/chat/messageQueue')
       return runComposable(
@@ -402,17 +408,6 @@ export function createChatState(
         resolvePath(repoRoot, 'src/lib/assistant/wire.ts'),
         req,
       )
-    // Which models the chat offers (the kind a server reports for a model): pure, runs as it is.
-    if (specifier === '~/lib/models/servers')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/models/servers.ts'),
-        req,
-      )
-    if (specifier === '~/lib/models/loadPhase')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/models/loadPhase.ts'),
-        req,
-      )
     // Used only inside an action handler (`chat.messages.list`), which these tests never call.
     if (specifier === '~/lib/actions/agentTools')
       return { agentSafeMessages: () => ({ messages: [] }) }
@@ -425,7 +420,6 @@ export function createChatState(
       `check-chat-state harness: unexpected import '${specifier}'`,
     )
   }
-
   // The real subscriber hub behind `onVaultTablesChanged`, so a test can fire a change.
   const vaultData = createVaultDataHub((error) => {
     throw error
@@ -434,7 +428,6 @@ export function createChatState(
     tables: readonly string[],
     handler: () => void | Promise<void>,
   ) => vaultData.subscribe({ tables, handler })
-
   const chat = {
     ...runComposable(composablePath('useChat'), req).useChat(),
     ...overrides,
