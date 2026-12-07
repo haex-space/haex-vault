@@ -218,6 +218,11 @@ impl ControllerRig {
     /// Moves everything until it rests: the host's outbox and commands, then what reached this
     /// controller.
     pub(crate) async fn exchange(&mut self, host: &HostHarness) {
+        self.exchange_raw(host).await;
+        self.tick(host).await;
+    }
+
+    async fn exchange_raw(&mut self, host: &HostHarness) {
         for _ in 0..50 {
             host.deliver().await;
             if self.pump() == 0 && host.outbox_idle() {
@@ -242,7 +247,7 @@ impl ControllerRig {
                     asked += self.ask_history(host, &session, have).await;
                 }
             }
-            self.exchange(host).await;
+            self.exchange_raw(host).await;
             for (session, from, _to) in std::mem::take(&mut self.gaps) {
                 asked += match session {
                     Some(session) => self.ask_history(host, &session, from - 1).await,
@@ -256,7 +261,7 @@ impl ControllerRig {
                     }
                 };
             }
-            self.exchange(host).await;
+            self.exchange_raw(host).await;
             // The `list` commands themselves are not a reason to go on.
             sent += listed + asked;
             if asked == 0 && self.gaps.is_empty() {
@@ -286,7 +291,7 @@ impl ControllerRig {
                 break;
             };
             sent += 1;
-            self.exchange(host).await;
+            self.exchange_raw(host).await;
             let Some(answer) = self.answers.get(&nonce) else {
                 // The command or its result was lost: the next comparison asks again.
                 break;

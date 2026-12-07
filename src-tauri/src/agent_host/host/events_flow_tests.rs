@@ -97,9 +97,10 @@ async fn a_controller_away_for_steps_9_to_15_sees_the_gap_and_gets_exactly_the_m
     rig.exchange(&host).await;
     let listed = rig.answer(&nonce).expect("a list result");
     assert_eq!(listed["data"]["sessions"][0]["latestSeq"], 16);
-    assert!(
-        rig.view.last_applied(&id) < 16,
-        "the comparison shows a gap"
+    assert_eq!(
+        rig.view.last_applied(&id),
+        16,
+        "reconnect repairs the gap from history"
     );
 
     // `history` after its last applied event gives exactly the missing ones.
@@ -154,7 +155,7 @@ async fn duplicates_and_reordering_change_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_dropped_event_is_noticed_at_the_next_one_and_repaired_by_history() {
+async fn a_dropped_event_is_noticed_at_the_next_one_and_repaired_immediately() {
     let host = HostHarness::new([twenty_steps()], 1, 4);
     let mut rig = ControllerRig::new(&host, 0);
     rig.connect(&host, 0).await.expect("connected");
@@ -166,14 +167,7 @@ async fn a_dropped_event_is_noticed_at_the_next_one_and_repaired_by_history() {
         .expect("the row goes");
     rig.exchange(&host).await;
 
-    assert_eq!(rig.view.last_applied(&id), 11);
-    assert!(!rig.gaps().is_empty(), "13 showed the gap");
-    assert!(rig
-        .gaps()
-        .iter()
-        .all(|gap| *gap == (Some(id.clone()), 12, 12)));
-
-    rig.reconcile(&host).await;
+    assert!(rig.gaps().is_empty(), "the detected gap was repaired");
     assert_view_is_transcript(&host, &rig, &id);
     assert_eq!(rig.view.last_applied(&id), 22);
 }
@@ -200,7 +194,7 @@ async fn a_dropped_final_event_is_found_by_the_list_comparison() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_control_result_dropped_before_a_later_one_is_repaired_with_original_numbers() {
+async fn a_control_result_gap_is_repaired_immediately_with_original_numbers() {
     let host = HostHarness::new([], 1, 4);
     let mut rig = ControllerRig::new(&host, 0);
     rig.connect(&host, 0).await.expect("connected");
@@ -218,11 +212,11 @@ async fn a_control_result_dropped_before_a_later_one_is_repaired_with_original_n
         .await
         .expect("sent");
     rig.exchange(&host).await;
-    assert_eq!(rig.view.last_result(), 0);
-    assert!(rig.answer(&first).is_none());
-    assert!(rig.gaps().iter().any(|gap| gap.0.is_none() && gap.1 == 1));
-
-    rig.reconcile(&host).await;
+    assert!(rig.gaps().is_empty(), "the control-stream gap was repaired");
+    assert!(
+        rig.answer(&first).is_some(),
+        "the recovered result is indexed"
+    );
     let results = rig.view.results();
     assert_eq!(results[0].seq, 1);
     assert_eq!(results[0].kind, "list", "from the retained results");
@@ -249,10 +243,6 @@ async fn a_controller_away_longer_than_the_relay_keeps_things_still_gets_everyth
 
     let mut rig = ControllerRig::new(&host, 0);
     rig.connect(&host, 0).await.expect("connected");
-    rig.pump();
-    assert_eq!(rig.view.last_applied(&id), 0, "the relay has forgotten");
-
-    rig.reconcile(&host).await;
     assert_view_is_transcript(&host, &rig, &id);
     assert_eq!(rig.view.last_applied(&id), 22);
 }
