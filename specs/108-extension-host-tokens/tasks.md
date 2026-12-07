@@ -177,12 +177,12 @@ runs it.
 
 ## Phase 6: End to end (stage C, by hand)
 
-- [ ] T027 [US1] [US2] [US5] With step 1 merged and an extension that extends the layer and runs on an SDK with the
+- [x] T027 [US1] [US2] [US5] With step 1 merged and an extension that extends the layer and runs on an SDK with the
       field (haex-notes after step 4, or a scratch extension): quickstart 5. Change the accent: the extension's
       main-action colour changes within a second without a reload; reload the tab: no jump from the default; reset the
       appearance: the extension returns to the defaults; run an extension on an SDK from before the field: it works
       unchanged (US5, SC-005).
-- [ ] T028 Write the result of T027 into this spec (a "Verified" note in `quickstart.md` with date and what was run).
+- [x] T028 Write the result of T027 into this spec (a "Verified" note in `quickstart.md` with date and what was run).
 
 ---
 
