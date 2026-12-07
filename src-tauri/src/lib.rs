@@ -313,7 +313,6 @@ pub fn run() {
     // Spec 085 (research R4): the camera the link sheet reads natively where the webview's is no use.
     let builder = builder.manage(link_camera::LinkCamera::default());
     let builder = builder.manage(models::cancel::DownloadRegistry::default());
-    // Spec 113: the token "Skip" cancels to end the checks of a model that is loading.
     let builder = builder.manage(chat::model_checks::ModelCheckState::default());
     let builder = builder.manage(voice::VoiceState::new());
     let builder = builder.manage(assistant::commands::AssistantDriver::default());
