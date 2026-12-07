@@ -2948,7 +2948,6 @@
       "all": "All entries"
     },
     "loading": "Loading …",
-    "loadFailed": "The entries could not be loaded.",
     "loadRetry": "Try again",
     "noMatches": "No matching entries",
     "noValue": "(empty)",

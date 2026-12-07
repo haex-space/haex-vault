@@ -3,8 +3,9 @@ import { toast } from 'vue-sonner'
 
 /**
  * What a place of the password manager or Wallet shows until the overview has loaded once: a
- * spinner while it loads, and, when the first load failed, a message with a retry (the reason went
- * is toasted here too, under the id the lists use, so it shows once). Without it a failed first load left the spinner running for good.
+ * spinner while it loads, and, when the first load failed, a retry button. The reason is a toast,
+ * under the id the lists use, so it shows once. Without it a failed first load left the spinner
+ * running for good.
  */
 defineProps<{
   /** The test id of the spinner. */
@@ -29,10 +30,8 @@ watch(
   <div
     v-if="failed"
     class="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground"
-    role="alert"
     data-testid="passwords-load-failed"
   >
-    <p>{{ t('passwords.loadFailed') }}</p>
     <UiButton
       variant="outline"
       data-testid="passwords-load-retry"

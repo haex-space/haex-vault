@@ -55,8 +55,8 @@ watch(name, () => {
   nameError.value = null
 })
 
-// The profiles that name either tag, asked once a target is chosen. A failed question is a toast
-// and leaves the merge possible without the line.
+// The profiles that name either tag, asked once a target is chosen. A failed question is a toast;
+// the merge stays disabled until the target is chosen again.
 watch(targetId, async (id) => {
   const generation = ++profileLookupGeneration
   profiles.value = []
@@ -73,7 +73,9 @@ watch(targetId, async (id) => {
   } catch (cause) {
     if (generation === profileLookupGeneration && targetId.value === id) {
       profilesFailed.value = true
-      toast.error(errString(cause))
+      toast.error(t('passwords.tags.mergeAgentsUnavailable'), {
+        description: errString(cause),
+      })
     }
   } finally {
     if (generation === profileLookupGeneration) profilesLoading.value = false
@@ -222,13 +224,6 @@ async function confirmAsync() {
         role="status"
       >
         {{ t('passwords.tags.mergeAgentsLoading') }}
-      </p>
-      <p
-        v-else-if="target && profilesFailed"
-        class="text-sm text-destructive"
-        role="alert"
-      >
-        {{ t('passwords.tags.mergeAgentsUnavailable') }}
       </p>
       <ShadcnAlertDialogFooter>
         <ShadcnAlertDialogCancel>{{
