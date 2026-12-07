@@ -13,7 +13,7 @@ use crate::files::thumbnails::MemoryThumbnails;
 use crate::vault_gate::VaultGate;
 
 use crate::files::local::{known_places, OwnPlaces, Place};
-use crate::files::thumbnails::CACHE_FOLDER;
+use crate::local_data::folders::LocalFolder;
 
 /// What keeps a watch of the window running; dropping it ends the watch.
 enum Watching {
@@ -66,11 +66,9 @@ pub struct FilesState {
 
 impl FilesState {
     pub fn from_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
-        use tauri::Manager;
-        let thumbnails = app.path().app_cache_dir().map_or_else(
-            |_| std::env::temp_dir().join("haex-files-thumbnails"),
-            |dir| dir.join(CACHE_FOLDER),
-        );
+        let thumbnails = LocalFolder::Thumbnails
+            .in_cache(app)
+            .unwrap_or_else(|_| std::env::temp_dir().join("haex-files-thumbnails"));
         let state = Self::new(OwnPlaces::from_app(app), known_places(app), thumbnails);
         // Copies an earlier run left behind (it crashed before its vault closed).
         if let Err(error) = crate::files::encrypted::opened::sweep(&state.opened_encrypted) {
