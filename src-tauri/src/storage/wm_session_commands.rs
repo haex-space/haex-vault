@@ -10,12 +10,13 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
-use crate::identity::{installation_id_path, read_or_mint_installation_uuid};
+use crate::identity::read_or_mint_installation_uuid;
+use crate::local_data::folders::installation_id_file;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::known_devices;
@@ -81,12 +82,7 @@ pub(crate) fn current_device_uuid<R: tauri::Runtime>(
     app: &AppHandle<R>,
     db: &VaultDb,
 ) -> Result<Uuid> {
-    let installation_id_file =
-        installation_id_path(&app.path().app_local_data_dir().map_err(|e| {
-            HaexError::PathResolution {
-                reason: format!("app_local_data_dir: {e}"),
-            }
-        })?);
+    let installation_id_file = installation_id_file(&app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
     db.read_blocking(|r| known_devices::get_vault_device_uuid(r, installation_uuid))?
