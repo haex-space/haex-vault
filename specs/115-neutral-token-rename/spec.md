@@ -121,7 +121,7 @@ it: no finding.
 **Acceptance Scenarios**:
 
 1. **Given** the migration finished, **When** the check runs on `src/`, **Then** it reports no old neutral use and
-   the migration flag in its configuration is off.
+   exits with 0.
 2. **Given** a new use of an old name, **When** the check runs, **Then** it fails with the place and the name.
 
 ---
@@ -160,8 +160,10 @@ it: no finding.
 - **FR-006**: The map sent to extensions (spec 108) MUST keep the same entries and values; the table that renames old
   names on the way out MUST be removed, because the source names are the new ones.
 - **FR-007**: The repository MUST hold a design check configuration for the host, the check MUST run with the
-  other checks of the repository, and it MUST pass with the migration flag off at the end of this change. While the
-  migration is open the flag is on and the check lists the old names.
+  other checks of the repository, and it MUST pass at the end of this change. The check lists old neutral names only
+  while its migration flag is on, so the flag MUST stay on after the rename; it is turned off in the change that first
+  uses the brand `secondary` in the host (step 3b), because until then no legitimate `secondary` exists for the check
+  to confuse with an old one. With the flag off an old name would paint nothing and nobody would be told.
 - **FR-008**: The host's check configuration MUST silence the colour rules (literals, palette classes, arbitrary
   colours) for the host's source with one exception that names those rules and gives the reason (decided in a
   follow-up), and MUST NOT silence the rule for the old neutral names. The 22 literals stay as they are in this
@@ -189,8 +191,8 @@ it: no finding.
 
 - **SC-001**: For the 26 neutral and role values read before (light and dark, default and one tinted appearance), the
   painted colour after the change is equal for all neutral tokens; zero differences.
-- **SC-002**: The design check's migration mode reports zero old neutral uses in `src/` (from 40 in 25 files today),
-  and with the flag off it passes.
+- **SC-002**: The design check in migration mode reports zero old neutral uses in `src/` (from 40 in 25 files today),
+  and the flag stays on (FR-007).
 - **SC-003**: A person opening each of the five screens that used the old names most (chat list, file list, dock,
   launcher, a menu) sees the same hover and selected state as before, in both schemes (checked by eye once and by the
   painted values in the end to end rig).
