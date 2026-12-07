@@ -29,7 +29,7 @@ const props = defineProps<{
   sources: Sources | null
 }>()
 
-const { t, te, d } = useI18n()
+const { t, d } = useI18n()
 const store = useSyncRulesStore()
 const { setEnabledAsync, deleteAsync, runNowAsync } = useSyncRules()
 
@@ -61,14 +61,6 @@ onMounted(() => {
   void store.startListening()
   void store.loadAsync()
 })
-
-/** The reason a file rule's source is invalid, translated; the status carries a key. */
-function invalidReason(reason: string | null): string {
-  const key = `files.syncRules.file.invalidReason.${reason}`
-  return reason && te(key)
-    ? t(key)
-    : t('files.syncRules.file.invalidReason.noFile')
-}
 
 /** The name a place shows: a storage or device by its name, the device by its path. */
 function placeLabel(place: SyncRulePlace): string {
@@ -398,77 +390,13 @@ async function confirmDeleteAsync() {
               />
             </div>
           </div>
-          <div
+          <FilesSyncRuleDetails
             v-if="expanded.has(view.rule.id)"
-            class="flex flex-col gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
-            :data-testid="`files-sync-rule-details-${view.rule.name}`"
-          >
-            <span>{{ lastRun(view) }}</span>
-            <span>
-              {{ t('files.syncRules.direction.label') }}:
-              {{ t(`files.syncRules.direction.${view.rule.direction}`) }}
-              <template v-if="view.rule.sourceKind === 'folder'">
-                · {{ t('files.syncRules.deleteMode.label') }}:
-                {{ t(`files.syncRules.deleteMode.${view.rule.deleteMode}`) }}
-              </template>
-            </span>
-            <span
-              v-if="view.status.state === 'invalidSource'"
-              class="text-warning"
-              :data-testid="`files-sync-rule-invalid-reason-${view.rule.name}`"
-              >{{ invalidReason(view.status.reason) }}</span
-            >
-            <FilesSyncRulePending
-              v-if="view.status.pendingDeletes > 0"
-              :view="view"
-              :labels="labelsOf(view)"
-              @changed="store.loadAsync()"
-            />
-            <div
-              v-if="view.status.conflictCopies.length"
-              class="flex flex-col gap-1"
-              :data-testid="`files-sync-rule-conflicts-${view.rule.name}`"
-            >
-              <span class="text-xs text-muted-foreground">{{
-                t(
-                  'files.syncRules.conflicts',
-                  view.status.conflictCopies.length,
-                )
-              }}</span>
-              <ul class="flex flex-col gap-1">
-                <li
-                  v-for="copy in view.status.conflictCopies"
-                  :key="copy"
-                  class="truncate text-xs"
-                >
-                  {{ copy }}
-                </li>
-              </ul>
-            </div>
-            <span
-              v-if="
-                view.status.reason &&
-                (view.status.state === 'waiting' ||
-                  view.status.state === 'error')
-              "
-              class="text-warning"
-              >{{ view.status.reason }}</span
-            >
-            <span v-if="view.status.deviations > 0">{{
-              t('files.syncRules.deviations', {
-                count: view.status.deviations,
-              })
-            }}</span>
-            <ul v-if="view.status.errors.length" class="flex flex-col gap-1">
-              <li
-                v-for="failure in view.status.errors"
-                :key="failure.path"
-                class="text-destructive"
-              >
-                {{ failure.path }}: {{ failure.reason }}
-              </li>
-            </ul>
-          </div>
+            :view="view"
+            :labels="labelsOf(view)"
+            :last-run="lastRun(view)"
+            @changed="store.loadAsync()"
+          />
         </li>
       </ul>
     </template>
