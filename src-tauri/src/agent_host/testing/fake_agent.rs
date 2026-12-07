@@ -24,7 +24,12 @@ enum Step {
     Text(String),
     ToolCall(String, String),
     ToolResult(String, String),
-    Ask(String, String),
+    Ask {
+        request: String,
+        kind: &'static str,
+        prompt: String,
+        options: Vec<String>,
+    },
     Pause(String),
     Malformed,
     CopyOf(String),
@@ -60,9 +65,25 @@ impl Script {
         self.step(Step::ToolResult(name.to_owned(), text.into()))
     }
 
-    /// Asks a question and waits for an answer to `request`.
+    /// Asks a question and waits for an answer to `request` (or an interrupt or stop).
     pub(crate) fn ask(self, request: &str, prompt: &str) -> Self {
-        self.step(Step::Ask(request.to_owned(), prompt.to_owned()))
+        self.ask_with(request, "question", prompt, &[])
+    }
+
+    /// Asks a question or (`kind` "approval") an approval with options.
+    pub(crate) fn ask_with(
+        self,
+        request: &str,
+        kind: &'static str,
+        prompt: &str,
+        options: &[String],
+    ) -> Self {
+        self.step(Step::Ask {
+            request: request.to_owned(),
+            kind,
+            prompt: prompt.to_owned(),
+            options: options.to_vec(),
+        })
     }
 
     /// Holds here until the test calls [`FakeAgentHandle::release`] with the same point.
@@ -103,6 +124,13 @@ struct Shared {
     answers: HashMap<String, String>,
     released: HashSet<String>,
     stopped: bool,
+    interrupts: u32,
+    /// `answer` and `instruct` wait while this is set.
+    held: bool,
+    /// The next control call fails.
+    fail_next: bool,
+    /// Control calls that have started and not yet returned.
+    in_call: u32,
 }
 
 struct Inner {
@@ -148,6 +176,26 @@ impl FakeAgentHandle {
     pub(crate) fn calls(&self) -> Vec<ControlCall> {
         self.inner.lock().calls.clone()
     }
+
+    /// Holds every `answer` and `instruct` call until [`Self::release_calls`].
+    pub(crate) fn hold_calls(&self) {
+        self.inner.lock().held = true;
+    }
+
+    pub(crate) fn release_calls(&self) {
+        self.inner.lock().held = false;
+        self.inner.wake.notify_waiters();
+    }
+
+    /// The next control call returns an error, as a broken pipe to the agent would.
+    pub(crate) fn fail_next_call(&self) {
+        self.inner.lock().fail_next = true;
+    }
+
+    /// How many control calls are running now (held ones included).
+    pub(crate) fn calls_in_flight(&self) -> u32 {
+        self.inner.lock().in_call
+    }
 }
 
 struct FakeDriver {
@@ -166,9 +214,74 @@ struct FakeControl {
     inner: Arc<Inner>,
 }
 
+impl FakeControl {
+    /// Fails if a failure was injected; otherwise counts the call as running.
+    fn begin(&self) -> Result<(), AgentError> {
+        let mut state = self.inner.lock();
+        if std::mem::take(&mut state.fail_next) {
+            return Err(AgentError::Failed("injected failure".to_owned()));
+        }
+        state.in_call += 1;
+        Ok(())
+    }
+
+    fn end(&self) {
+        self.inner.lock().in_call -= 1;
+    }
+
+    /// Waits while the test holds `answer` and `instruct`.
+    async fn gate(&self) {
+        self.inner.wait_for(|s| !s.held).await;
+    }
+}
+
 #[async_trait]
 impl AgentControl for FakeControl {
     async fn answer(&self, request_id: &str, text: &str) -> Result<(), AgentError> {
+        self.begin()?;
+        self.gate().await;
+        let answered = self.take_answer(request_id, text);
+        self.end();
+        answered
+    }
+
+    async fn instruct(&self, text: &str) -> Result<(), AgentError> {
+        self.begin()?;
+        self.gate().await;
+        self.inner
+            .lock()
+            .calls
+            .push(ControlCall::Instruct(text.to_owned()));
+        self.end();
+        Ok(())
+    }
+
+    async fn interrupt(&self) -> Result<(), AgentError> {
+        self.begin()?;
+        let mut state = self.inner.lock();
+        state.calls.push(ControlCall::Interrupt);
+        state.interrupts += 1;
+        state.in_call -= 1;
+        drop(state);
+        self.inner.wake.notify_waiters();
+        Ok(())
+    }
+
+    /// Ends the agent, which says `finish` as a real adapter does after a stop.
+    async fn stop(&self) -> Result<(), AgentError> {
+        self.begin()?;
+        let mut state = self.inner.lock();
+        state.calls.push(ControlCall::Stop);
+        state.stopped = true;
+        state.in_call -= 1;
+        drop(state);
+        self.inner.wake.notify_waiters();
+        Ok(())
+    }
+}
+
+impl FakeControl {
+    fn take_answer(&self, request_id: &str, text: &str) -> Result<(), AgentError> {
         let mut state = self.inner.lock();
         if state.stopped
             || !state.asked.contains(request_id)
@@ -181,29 +294,6 @@ impl AgentControl for FakeControl {
             text: text.to_owned(),
         });
         state.answers.insert(request_id.to_owned(), text.to_owned());
-        drop(state);
-        self.inner.wake.notify_waiters();
-        Ok(())
-    }
-
-    async fn instruct(&self, text: &str) -> Result<(), AgentError> {
-        self.inner
-            .lock()
-            .calls
-            .push(ControlCall::Instruct(text.to_owned()));
-        Ok(())
-    }
-
-    async fn interrupt(&self) -> Result<(), AgentError> {
-        self.inner.lock().calls.push(ControlCall::Interrupt);
-        Ok(())
-    }
-
-    /// Ends the agent, which says `finish` as a real adapter does after a stop.
-    async fn stop(&self) -> Result<(), AgentError> {
-        let mut state = self.inner.lock();
-        state.calls.push(ControlCall::Stop);
-        state.stopped = true;
         drop(state);
         self.inner.wake.notify_waiters();
         Ok(())
@@ -227,14 +317,26 @@ async fn run(script: Script, inner: Arc<Inner>, out: mpsc::UnboundedSender<Strin
                 let bytes = text.len();
                 send(json!({"t": "toolResult", "name": name, "text": text, "bytes": bytes}));
             }
-            Step::Ask(request, prompt) => {
-                inner.lock().asked.insert(request.clone());
+            Step::Ask {
+                request,
+                kind,
+                prompt,
+                options,
+            } => {
+                let interrupts = {
+                    let mut state = inner.lock();
+                    state.asked.insert(request.clone());
+                    state.interrupts
+                };
                 send(json!({
-                    "t": "question", "request": request, "kind": "question",
-                    "prompt": prompt, "options": []
+                    "t": "question", "request": request, "kind": kind,
+                    "prompt": prompt, "options": options
                 }));
+                // An interrupt drops the question, as a real agent drops its turn.
                 inner
-                    .wait_for(|s| s.answers.contains_key(&request) || s.stopped)
+                    .wait_for(|s| {
+                        s.answers.contains_key(&request) || s.stopped || s.interrupts > interrupts
+                    })
                     .await;
             }
             Step::Pause(point) => {

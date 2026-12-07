@@ -1,7 +1,6 @@
 //! The acceptance scenarios of user story 1: a controller's view of a session is the ordered,
-//! complete list of its events, each once, also after an absence and with a misbehaving relay.
-//! The question of step 8 that the design's scenario answers is added with the answer command
-//! (T035); here the script has none.
+//! complete list of its events, each once, also after an absence and with a misbehaving relay,
+//! and the question of step 8 is answered through the relay.
 
 use std::time::Duration;
 
@@ -10,7 +9,7 @@ use serde_json::json;
 use crate::agent_host::protocol::envelope::MessageType;
 use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
 use crate::agent_host::testing::controller_rig::ControllerRig;
-use crate::agent_host::testing::fake_agent::Script;
+use crate::agent_host::testing::fake_agent::{big_text, ControlCall, Script};
 use crate::agent_host::testing::harness::{HostHarness, START_MS};
 use crate::agent_host::testing::memory_relay::Faults;
 
@@ -278,4 +277,78 @@ async fn after_thirty_days_history_still_returns_the_events_inside_a_fresh_resul
     assert_eq!(issued, host.clock.now(), "the envelope is new");
     assert_eq!(expires, issued + EVENT_VALIDITY_MS);
     assert_eq!(rig.view.last_applied(&id), 22);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_question_of_step_8_is_answered_through_the_relay() {
+    let script = steps(steps(Script::new(), 1, 8).ask("r1", "Which branch?"), 9, 20).finish();
+    let host = HostHarness::new([script], 1, 4);
+    let mut rig = ControllerRig::new(&host, 0);
+    rig.connect(&host, 0).await.expect("connected");
+    let (id, task) = host.start_session("t").await;
+    settle().await;
+    rig.exchange(&host).await;
+    assert!(rig.view.answerable(&id, "r1"), "the question arrived whole");
+
+    let nonce = rig
+        .send(
+            &host,
+            MessageType::Answer,
+            Some(&id),
+            json!({ "requestId": "r1", "text": "main" }),
+        )
+        .await
+        .expect("sent");
+    rig.exchange(&host).await;
+    assert_eq!(rig.answer(&nonce).expect("a result")["outcome"], "accepted");
+    task.await.expect("ends");
+    rig.exchange(&host).await;
+
+    let kinds: Vec<&str> = rig
+        .view
+        .events(&id)
+        .iter()
+        .map(|e| e.kind.as_str())
+        .collect();
+    assert_eq!(&kinds[9..13], ["request", "state", "answered", "state"]);
+    assert_eq!(kinds.last(), Some(&"state"));
+    assert!(rig.gaps().is_empty());
+    assert!(!rig.view.answerable(&id, "r1"));
+    assert_view_is_transcript(&host, &rig, &id);
+    assert_eq!(
+        host.launcher.agent(0).calls(),
+        [ControlCall::Answer {
+            request: "r1".to_owned(),
+            text: "main".to_owned()
+        }]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shortened_request_is_answerable_once_the_controller_fetched_all_of_it() {
+    let prompt = big_text(6 * 1024);
+    let script = Script::new()
+        .ask_with(
+            "r1",
+            "approval",
+            &prompt,
+            &["yes".to_owned(), "no".to_owned()],
+        )
+        .finish();
+    let host = HostHarness::new([script], 1, 4);
+    let mut rig = ControllerRig::new(&host, 0);
+    rig.connect(&host, 0).await.expect("connected");
+    let (id, _task) = host.start_session("t").await;
+    settle().await;
+    rig.exchange(&host).await;
+
+    assert!(!rig.view.answerable(&id, "r1"), "only a preview arrived");
+    assert!(rig.fetch_request(&host, &id, "r1").await);
+    assert!(rig.view.answerable(&id, "r1"));
+    let whole = rig
+        .view
+        .whole_request(&id, "r1")
+        .expect("the whole request");
+    assert_eq!(whole["prompt"], prompt);
+    assert_eq!(whole["options"], json!(["yes", "no"]));
 }

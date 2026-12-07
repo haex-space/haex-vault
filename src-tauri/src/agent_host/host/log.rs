@@ -1,9 +1,10 @@
 //! The command log (FR-010): every command that reaches the intake leaves one row, whatever
 //! became of it.
 
-use super::store::{StoreError, Tx};
+use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::envelope::Reason;
 use crate::agent_host::protocol::seal::PeerKey;
+use haex_crdt::rusqlite::params;
 
 /// What became of a command, as the log names it (data-model.md `command_log`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +16,8 @@ pub enum LogOutcome {
     AcceptedPending,
     Refused,
     DeliveryUncertain,
+    /// Accepted, but `interrupt` or `stop` overtook it before it reached the agent.
+    Cancelled,
     /// A message of a type this version does not know or that is no command: logged, not answered.
     Ignored,
 }
@@ -26,6 +29,7 @@ impl LogOutcome {
             Self::AcceptedPending => "accepted-pending",
             Self::Refused => "refused",
             Self::DeliveryUncertain => "delivery-uncertain",
+            Self::Cancelled => "cancelled",
             Self::Ignored => "ignored",
         }
     }
@@ -49,4 +53,22 @@ pub fn record(
         outcome.as_str(),
         reason.map(Reason::as_str),
     )
+}
+
+/// Sets what became of an `accepted-pending` command once its call to the agent is over.
+pub fn settle(store: &Store, id: i64, outcome: LogOutcome) -> Result<(), StoreError> {
+    store.transaction(|tx| settle_in(tx, id, outcome))
+}
+
+/// The same inside a transaction of the caller.
+pub fn settle_in(tx: &Tx<'_>, id: i64, outcome: LogOutcome) -> Result<(), StoreError> {
+    let changed = tx.tx.execute(
+        "UPDATE command_log SET outcome = ?2 WHERE id = ?1 AND outcome = ?3",
+        params![id, outcome.as_str(), LogOutcome::AcceptedPending.as_str()],
+    )?;
+    if changed == 1 {
+        Ok(())
+    } else {
+        Err(StoreError::Corrupt("no pending log row to settle"))
+    }
 }

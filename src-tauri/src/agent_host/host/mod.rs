@@ -3,9 +3,14 @@
 pub mod agent;
 pub mod commands;
 pub mod config;
+pub mod control_queue;
 pub mod handlers_read;
+pub mod handlers_write;
 pub mod log;
 pub mod outbox;
+pub mod outputs;
+pub mod request_store;
+pub mod requests;
 pub mod session_store;
 pub mod sessions;
 pub mod store;
@@ -14,3 +19,7 @@ pub mod store_schema;
 #[cfg(test)]
 #[path = "events_flow_tests.rs"]
 mod events_flow;
+
+#[cfg(test)]
+#[path = "commands_matrix_tests.rs"]
+mod commands_matrix;
