@@ -197,7 +197,7 @@ async fn a_dropped_final_event_is_found_by_the_list_comparison() {
 async fn a_control_result_gap_is_repaired_immediately_with_original_numbers() {
     let host = HostHarness::new([], 1, 4);
     let mut rig = ControllerRig::new(&host, 0);
-    rig.connect(&host, 0).await.expect("connected");
+    rig.subscribe(&host, 0).await.expect("connected");
 
     let first = rig
         .send(&host, MessageType::List, None, json!({ "limit": 5 }))
