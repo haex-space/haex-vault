@@ -56,7 +56,7 @@ pub struct LocalDataOverview {
     /// The sum of `kinds.bytes`, other files included. Not the size of the vault file.
     #[ts(type = "number")]
     pub total_bytes: u64,
-    /// The vault file and its write-ahead log, shown apart and not part of the total.
+    /// The vault file and its SQLite sidecars, shown apart and not part of the total.
     #[ts(type = "number")]
     pub vault_file_bytes: u64,
     /// Free pages inside the vault file: what a compaction gives back.
@@ -170,8 +170,11 @@ pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
         let database = roots.vaults.database(vault);
         let mut wal = database.clone().into_os_string();
         wal.push("-wal");
-        facts.vault_file_bytes =
-            folder_bytes(&database)?.saturating_add(folder_bytes(Path::new(&wal))?);
+        let mut shm = database.clone().into_os_string();
+        shm.push("-shm");
+        facts.vault_file_bytes = folder_bytes(&database)?
+            .saturating_add(folder_bytes(Path::new(&wal))?)
+            .saturating_add(folder_bytes(Path::new(&shm))?);
     }
     let top_level_files = |path: &Path, is_dir: bool| !is_dir && not_named(path, is_dir);
     facts.other_bytes = facts
