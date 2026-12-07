@@ -26,6 +26,8 @@ async function confirmAsync() {
   if (busy.value || typed.value !== props.name) return
   busy.value = true
   try {
+    // action-exempt: the start page runs before any vault is open, and deleting one is the
+    // person's own decision; no agent action may delete a vault.
     await deleteAsync({ name: props.name })
     open.value = false
   } catch (error) {
