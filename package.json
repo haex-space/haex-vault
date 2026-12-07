@@ -36,6 +36,7 @@
     "check:templates": "node scripts/check-vue-templates.ts",
     "check:android-versions": "node --test scripts/check-android-versions.ts",
     "check:e2e-exclusions": "node --test scripts/check-e2e-exclusions.ts",
+    "setup:git-hooks": "bash scripts/setup-git-hooks.sh",
     "check:files": "node --test scripts/check-files-*.ts",
     "check:file-icons": "node --test scripts/check-file-icons.ts scripts/check-thesvg-icons.ts scripts/check-icon-kinds.ts",
     "check:platform-probe": "node --test scripts/check-platform-probe.ts",
