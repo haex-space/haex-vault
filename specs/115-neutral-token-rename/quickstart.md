@@ -34,5 +34,5 @@ entries as before (`check-extensions-host-tokens`).
 
 ## 6. The repository's checks
 
-`pnpm check:appearance`, `pnpm check:extensions-host-tokens` (names as in `package.json`), `pnpm lint`, and the
+`pnpm check:appearance`, `pnpm check:extensions`, `pnpm lint`, and the
 end to end scenarios `appearance-basic`, `appearance-sync-two-devices`, `extension-context-tokens`.
