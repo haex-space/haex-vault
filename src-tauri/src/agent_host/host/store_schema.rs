@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS outbox (
     seq         INTEGER NOT NULL,
     recipient   BLOB NOT NULL,
     sealed      BLOB NOT NULL,
+    expires_at  INTEGER NOT NULL,
     attempts    INTEGER NOT NULL DEFAULT 0,
     next_try_at INTEGER NOT NULL,
     PRIMARY KEY (session_id, seq, recipient)

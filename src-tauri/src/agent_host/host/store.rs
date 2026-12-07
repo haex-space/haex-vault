@@ -15,6 +15,7 @@ use haex_crdt::rusqlite::{
 use serde_json::Value;
 
 use super::store_schema::{SCHEMA_VERSION, TABLES};
+use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
 use crate::agent_host::protocol::seal::PeerKey;
 
 /// How long a retained result, and a read-only entry of the command log, is kept (the validity of
@@ -269,6 +270,8 @@ pub struct OutboxRow {
     pub seq: u64,
     pub recipient: PeerKey,
     pub sealed: Vec<u8>,
+    /// When the sealed envelope expires; the outbox does not publish it after that.
+    pub expires_at: i64,
     pub attempts: u32,
     pub next_try_at: i64,
 }
@@ -481,12 +484,28 @@ impl Store {
     ) -> Result<(), StoreError> {
         self.transaction(|tx| tx.outbox_done(session_id, seq, recipient))
     }
+
+    /// The relay did not take the message: it is tried again at `next_try_at`.
+    pub fn outbox_retry(
+        &self,
+        session_id: &str,
+        seq: u64,
+        recipient: &PeerKey,
+        next_try_at: i64,
+    ) -> Result<(), StoreError> {
+        self.transaction(|tx| tx.outbox_retry(session_id, seq, recipient, next_try_at))
+    }
+
+    /// When the next message is due, or `None` when the outbox is empty.
+    pub fn outbox_next_try_at(&self) -> Result<Option<i64>, StoreError> {
+        self.transaction(|tx| tx.outbox_next_try_at())
+    }
 }
 
 /// The work of one transaction. Everything the store does is a method here, so that a caller can
 /// put several of them in one [`Store::transaction`].
 pub struct Tx<'a> {
-    tx: Transaction<'a>,
+    pub(super) tx: Transaction<'a>,
 }
 
 impl Tx<'_> {
@@ -735,17 +754,18 @@ impl Tx<'_> {
 
     pub fn outbox_due(&self, now_ms: i64, limit: u32) -> Result<Vec<OutboxRow>, StoreError> {
         let mut statement = self.tx.prepare(
-            "SELECT session_id, seq, recipient, sealed, attempts, next_try_at FROM outbox \
+            "SELECT session_id, seq, recipient, sealed, expires_at, attempts, next_try_at FROM outbox \
              WHERE next_try_at <= ?1 ORDER BY next_try_at, session_id, seq, recipient LIMIT ?2",
         )?;
         let rows = statement.query_map(params![now_ms, limit], outbox_columns)?;
         rows.map(|row| {
-            let (session_id, seq, recipient, sealed, attempts, next_try_at) = row?;
+            let (session_id, seq, recipient, sealed, expires_at, attempts, next_try_at) = row?;
             Ok(OutboxRow {
                 session_id,
                 seq: from_i64(seq)?,
                 recipient: peer_key(recipient)?,
                 sealed,
+                expires_at,
                 attempts: u32::try_from(attempts).map_err(|_| StoreError::Corrupt("attempts"))?,
                 next_try_at,
             })
@@ -766,6 +786,27 @@ impl Tx<'_> {
         Ok(())
     }
 
+    pub fn outbox_retry(
+        &self,
+        session_id: &str,
+        seq: u64,
+        recipient: &PeerKey,
+        next_try_at: i64,
+    ) -> Result<(), StoreError> {
+        self.tx.execute(
+            "UPDATE outbox SET attempts = attempts + 1, next_try_at = ?4 \
+             WHERE session_id = ?1 AND seq = ?2 AND recipient = ?3",
+            params![session_id, to_i64(seq), recipient.0.as_slice(), next_try_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn outbox_next_try_at(&self) -> Result<Option<i64>, StoreError> {
+        Ok(self
+            .tx
+            .query_row("SELECT MIN(next_try_at) FROM outbox", [], |row| row.get(0))?)
+    }
+
     fn insert_outbox(
         &self,
         session_id: &str,
@@ -775,13 +816,14 @@ impl Tx<'_> {
         now_ms: i64,
     ) -> Result<(), StoreError> {
         self.tx.execute(
-            "INSERT INTO outbox (session_id, seq, recipient, sealed, attempts, next_try_at) \
-             VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+            "INSERT INTO outbox (session_id, seq, recipient, sealed, expires_at, attempts, next_try_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)",
             params![
                 session_id,
                 to_i64(seq),
                 recipient.0.as_slice(),
                 sealed,
+                now_ms.saturating_add(EVENT_VALIDITY_MS),
                 now_ms
             ],
         )?;
@@ -825,7 +867,7 @@ impl Tx<'_> {
     }
 }
 
-type OutboxColumns = (String, i64, Vec<u8>, Vec<u8>, i64, i64);
+type OutboxColumns = (String, i64, Vec<u8>, Vec<u8>, i64, i64, i64);
 
 fn outbox_columns(row: &Row<'_>) -> haex_crdt::rusqlite::Result<OutboxColumns> {
     Ok((
@@ -835,6 +877,7 @@ fn outbox_columns(row: &Row<'_>) -> haex_crdt::rusqlite::Result<OutboxColumns> {
         row.get(3)?,
         row.get(4)?,
         row.get(5)?,
+        row.get(6)?,
     ))
 }
 
@@ -883,18 +926,18 @@ fn set_meta(conn: &Connection, key: &str, value: i64) -> Result<(), StoreError> 
     Ok(())
 }
 
-fn peer_key(bytes: Vec<u8>) -> Result<PeerKey, StoreError> {
+pub(super) fn peer_key(bytes: Vec<u8>) -> Result<PeerKey, StoreError> {
     <[u8; 32]>::try_from(bytes)
         .map(PeerKey)
         .map_err(|_| StoreError::Corrupt("a key is not 32 bytes"))
 }
 
 /// Sequence numbers are stored as SQLite integers; a number past `i64::MAX` is never reached.
-fn to_i64(value: u64) -> i64 {
+pub(super) fn to_i64(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
-fn from_i64(value: i64) -> Result<u64, StoreError> {
+pub(super) fn from_i64(value: i64) -> Result<u64, StoreError> {
     u64::try_from(value).map_err(|_| StoreError::Corrupt("a number is negative"))
 }
 
