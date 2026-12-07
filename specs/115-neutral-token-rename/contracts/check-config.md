@@ -36,7 +36,6 @@
 | Before the rename, `migration: true`, no exception            | 62 findings (40 `old-neutral`, 22 `colour-literal`)                   |
 | With the exception, before the rename                         | 40 `old-neutral`, exit 1                                              |
 | After the rename, `migration: true`                           | 0 findings, exit 0                                                    |
-| After the rename, `migration: false`                          | 0 findings, exit 0                                                    |
 | After the rename, `migration: false`                          | 0 findings, exit 0, but a new `hover:bg-accent` is no longer reported |
 | After the rename, `migration: true` (this change's end state) | 0 findings, exit 0; a new `hover:bg-accent` is `old-neutral`, exit 1  |
 
