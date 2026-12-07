@@ -31,6 +31,7 @@ use crate::files::encrypted::device::has_raw_part;
 use crate::files::local::{known_places, OwnPlaces};
 use crate::files::media::MediaServer;
 use crate::files::picked::{Opener, PickedFile};
+use crate::local_data::folders::LocalFolder;
 use crate::vault_gate::VaultDb;
 
 pub use dialogs::FileDialogs;
@@ -83,17 +84,14 @@ pub struct FsEnvironment {
 /// cannot hide them), the SDK's known places that exist are offered, and opened copies go to a
 /// folder in haex-vault's cache, itself protected.
 pub fn environment_for<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> FsEnvironment {
-    use tauri::Manager;
-    let paths = app.path();
     let denied = OwnPlaces::from_app(app);
     let known = known_places(app)
         .into_iter()
         .map(|place| (place.name, place.path))
         .collect();
-    let scratch = paths.app_cache_dir().map_or_else(
-        |_| std::env::temp_dir().join("haex-extension-files"),
-        |dir| dir.join("extension-files"),
-    );
+    let scratch = LocalFolder::ExtensionFileScratch
+        .in_cache(app)
+        .unwrap_or_else(|_| std::env::temp_dir().join("haex-extension-files"));
     dialogs::prune_scratch(&scratch);
     FsEnvironment {
         denied,
