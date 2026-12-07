@@ -7,12 +7,13 @@
 //! the settings-screen entry point and the wizard's final commit step.
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
 use crate::hardware::hostname;
-use crate::identity::{installation_id_path, read_or_mint_installation_uuid, VAULT_SCOPE_UUID};
+use crate::identity::{read_or_mint_installation_uuid, VAULT_SCOPE_UUID};
+use crate::local_data::folders::installation_id_file;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::known_devices;
@@ -48,12 +49,7 @@ pub async fn current_device_info(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<DeviceInfoPayload> {
-    let installation_id_file =
-        installation_id_path(&app.path().app_local_data_dir().map_err(|e| {
-            HaexError::PathResolution {
-                reason: format!("app_local_data_dir: {e}"),
-            }
-        })?);
+    let installation_id_file = installation_id_file(&app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
 
@@ -101,12 +97,7 @@ pub async fn resolve_vault_device_uuid<R: Runtime>(
     app: &AppHandle<R>,
     db: &VaultDb,
 ) -> Result<Uuid> {
-    let installation_id_file =
-        installation_id_path(&app.path().app_local_data_dir().map_err(|e| {
-            HaexError::PathResolution {
-                reason: format!("app_local_data_dir: {e}"),
-            }
-        })?);
+    let installation_id_file = installation_id_file(&app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
 
@@ -159,12 +150,7 @@ pub async fn update_device_alias(
         });
     }
 
-    let installation_id_file =
-        installation_id_path(&app.path().app_local_data_dir().map_err(|e| {
-            HaexError::PathResolution {
-                reason: format!("app_local_data_dir: {e}"),
-            }
-        })?);
+    let installation_id_file = installation_id_file(&app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
 
@@ -186,12 +172,7 @@ pub async fn list_vault_devices(
     state: State<'_, AppState>,
     registry: State<'_, std::sync::Arc<SyncRegistry>>,
 ) -> Result<Vec<VaultDevice>> {
-    let installation_id_file =
-        installation_id_path(&app.path().app_local_data_dir().map_err(|e| {
-            HaexError::PathResolution {
-                reason: format!("app_local_data_dir: {e}"),
-            }
-        })?);
+    let installation_id_file = installation_id_file(&app)?;
     let installation_uuid =
         read_or_mint_installation_uuid(&installation_id_file).map_err(HaexError::from)?;
     let connected: std::collections::HashSet<[u8; 32]> = registry
