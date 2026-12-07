@@ -408,7 +408,8 @@ specify init --here --ai claude --offline
 ```
 
 Install the repository's pre-commit checks with `pnpm setup:git-hooks`. The
-hook checks staged source files before each commit; CI checks the full tree.
+hook checks staged source files before each commit when Python 3 is available;
+otherwise it prints a warning and skips. CI checks the full tree.
 
 ### Local inference build
 
