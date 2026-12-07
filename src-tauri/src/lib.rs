@@ -66,7 +66,6 @@ pub mod vault_gate;
 // the stub commands live in the same file as the real ones.
 pub mod voice;
 pub mod window_texts;
-
 pub use error::{HaexError, Result};
 pub use state::{ActiveInstanceHandle, AppState};
 
@@ -254,7 +253,6 @@ use tts::commands::{
 use voice::{
     cancel_voice_recording, invalidate_stt_model_cache, start_voice_recording, stop_voice_recording,
 };
-
 /// Prevents host WebKit children from inheriting the devShell's Nix libraries.
 /// The bridge selects either the host or Nix interpreter with its matching libc
 /// and runtime paths. Those paths resolve this process's libraries before main;
