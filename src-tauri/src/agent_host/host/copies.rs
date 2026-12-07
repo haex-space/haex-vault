@@ -1,8 +1,9 @@
 //! The copy of a session (contracts/seams.md, "Host line format"): an agent may say with a `copy`
 //! line that its session is a copy of another, for example when a resume started a new session.
-//! The host takes the first such line of a session without a parent if the parent is another
-//! session on this host and the link makes no cycle: it sets `parent_id` and appends `linked` in
-//! one transaction. Any other `copy` line is kept as a `raw` step.
+//! The host takes the first eligible such line of a session without a parent if the parent is
+//! another session on this host and the link makes no cycle: it sets `parent_id` and appends
+//! `linked` in one transaction. An ineligible line stays raw and does not prevent a later eligible
+//! line from linking the session; after a link, every further `copy` line stays raw.
 
 use serde_json::json;
 
