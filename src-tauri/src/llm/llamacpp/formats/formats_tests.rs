@@ -229,11 +229,12 @@ fn the_declared_markers_are_pinned_to_the_output_support_version() {
     assert_eq!(
         (OUTPUT_SUPPORT_VERSION, declared),
         (
-            2,
+            3,
             vec![
                 (LeftoverKind::Tool, "<|tool_call>"),
                 (LeftoverKind::Thinking, "<|channel>"),
                 (LeftoverKind::Thinking, "<channel|>"),
+                (LeftoverKind::Tool, "<tool_call|>"),
                 (LeftoverKind::Thinking, "<|channel>thought"),
                 (LeftoverKind::Tool, "<tool_call>"),
                 (LeftoverKind::Tool, "<function="),
@@ -241,7 +242,6 @@ fn the_declared_markers_are_pinned_to_the_output_support_version() {
                 (LeftoverKind::Tool, "</function>"),
                 (LeftoverKind::Tool, "</parameter>"),
                 (LeftoverKind::Tool, "</tool_call>"),
-                (LeftoverKind::Tool, "<tool_call|>"),
                 (LeftoverKind::Thinking, "<think>"),
                 (LeftoverKind::Thinking, "</think>"),
             ]
