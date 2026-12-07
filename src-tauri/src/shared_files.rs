@@ -20,6 +20,7 @@ use tauri_plugin_haex_android::HaexAndroidExt;
 use ts_rs::TS;
 
 use crate::error::{HaexError, Result};
+use crate::local_data::folders::LocalFolder;
 
 /// The directory below the app's cache directory where the copies are made.
 pub const DIRECTORY: &str = "shared-files";
@@ -223,8 +224,8 @@ fn display_name(name: &str) -> String {
 /// Starts listening to the plugin: a copy it reports waits here and the window is told. On a
 /// desktop nothing ever arrives.
 pub fn watch<R: Runtime>(app: &AppHandle<R>) {
-    let dir = match app.path().app_cache_dir() {
-        Ok(cache) => cache.join(DIRECTORY),
+    let dir = match LocalFolder::SharedFilesScratch.in_cache(app) {
+        Ok(dir) => dir,
         Err(error) => {
             log::warn!("shared files: no cache directory: {error}");
             return;
