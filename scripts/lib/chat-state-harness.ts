@@ -25,9 +25,15 @@ import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
 import { resolveChatStateModelImport } from './chat-state-model-imports.ts'
+import {
+  CJS_OPTIONS,
+  composablePath,
+  runComposable,
+  useI18nDouble,
+} from './composable-sandbox.ts'
 
-/** Same shape the page's own `useI18n()` gets — see the bare-globals list below. */
-const useI18nDouble = () => ({ t: (key: string) => key })
+// The loader itself lives in composable-sandbox.ts; these stay importable from here.
+export { composablePath, runComposable }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolvePath(__dirname, '../..')
@@ -48,63 +54,7 @@ if (!setupBlock) {
   )
 }
 
-const CJS_OPTIONS = {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.CommonJS,
-    esModuleInterop: true,
-  },
-}
-
-const transpiledFileCache = new Map<string, string>()
-
-function transpileFile(absPath: string): string {
-  let cached = transpiledFileCache.get(absPath)
-  if (cached === undefined) {
-    cached = ts.transpileModule(
-      readFileSync(absPath, 'utf8'),
-      CJS_OPTIONS,
-    ).outputText
-    transpiledFileCache.set(absPath, cached)
-  }
-  return cached
-}
-
 const pageCode = ts.transpileModule(setupBlock[1], CJS_OPTIONS).outputText
-
-/** A real composable's absolute path, for `runComposable` below or a case that needs the raw path
- * (e.g. `check-vault-lifecycle.ts` running `useErrorString` on its own, with no chat page around
- * it). */
-export function composablePath(name: string): string {
-  return resolvePath(repoRoot, 'src/composables', `${name}.ts`)
-}
-
-/**
- * Executes one real composable file's transpiled CommonJS output in its own
- * sandbox and returns its exports. `req` is threaded through so a composable
- * that itself imports another `~/composables/*` module (none do today, but
- * a future page split may add one) resolves the same way as the page does.
- *
- * Returns whatever `Function`'s own call signature returns (loosely typed
- * by design, like the rest of this sandbox — see `noImplicitAny` above).
- */
-export function runComposable(
-  absPath: string,
-  req: (specifier: string) => unknown,
-  autoImports: Record<string, unknown> = {},
-) {
-  const autoImportNames = Object.keys(autoImports)
-  return new Function(
-    'exports',
-    'require',
-    // `useModelsStore` (and `useErrorString`, which it depends on) call the
-    // real ambient `useI18n()` — no `import` in their source, same as the
-    // page's own macros — so it's injected here too, not just for the page.
-    'useI18n',
-    ...autoImportNames,
-    `${transpileFile(absPath)}\nreturn exports;`,
-  )({}, req, useI18nDouble, ...autoImportNames.map((name) => autoImports[name]))
-}
 
 type InvokeHandler = (args?: unknown) => unknown
 

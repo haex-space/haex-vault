@@ -17,7 +17,7 @@
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,
       "scripts/cli-tools/lib/entry.ts": 581,
-      "scripts/lib/chat-state-harness.ts": 625,
+      "scripts/lib/chat-state-harness.ts": 575,
       "src/components/apps/ChatApp.vue": 644,
       "src/components/chat/PeerConversation.vue": 533,
       "src/composables/useChatTranscript.ts": 541,
