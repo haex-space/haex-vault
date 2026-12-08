@@ -17,13 +17,17 @@ const store = usePasswordsStore()
 const failed = computed(
   () => !store.hasLoadedOnce && !store.isLoading && store.lastError !== null,
 )
-watch(
-  () => store.lastError,
-  (message) => {
-    if (message) toast.error(message, { id: 'passwords-load-failed' })
-  },
-  { immediate: true },
-)
+function toastFailure(message: string | null) {
+  if (message) toast.error(message, { id: 'passwords-load-failed' })
+}
+watch(() => store.lastError, toastFailure, { immediate: true })
+
+/** A retry that fails with the same reason leaves `lastError` unchanged, so the watcher stays
+ * silent; every failed retry still gets its toast from here (same id, so it shows once). */
+async function retryAsync() {
+  await store.reloadAsync()
+  toastFailure(store.lastError)
+}
 </script>
 
 <template>
@@ -35,7 +39,7 @@ watch(
     <UiButton
       variant="outline"
       data-testid="passwords-load-retry"
-      @click="store.reloadAsync()"
+      @click="retryAsync"
     >
       {{ t('passwords.loadRetry') }}
     </UiButton>

@@ -56,8 +56,10 @@ watch(name, () => {
 })
 
 // The profiles that name either tag, asked once a target is chosen. A failed question is a toast;
-// the merge stays disabled until the target is chosen again.
-watch(targetId, async (id) => {
+// the merge stays disabled until the question is asked again (the retry button or another target).
+watch(targetId, (id) => lookupProfilesAsync(id))
+
+async function lookupProfilesAsync(id: string | null) {
   const generation = ++profileLookupGeneration
   profiles.value = []
   profilesFailed.value = false
@@ -80,7 +82,7 @@ watch(targetId, async (id) => {
   } finally {
     if (generation === profileLookupGeneration) profilesLoading.value = false
   }
-})
+}
 
 async function confirmAsync() {
   const chosen = target.value
@@ -229,6 +231,15 @@ async function confirmAsync() {
         <ShadcnAlertDialogCancel>{{
           t('passwords.cancel')
         }}</ShadcnAlertDialogCancel>
+        <UiButton
+          v-if="target && profilesFailed"
+          type="button"
+          variant="outline"
+          data-testid="passwords-tag-merge-retry"
+          @click="lookupProfilesAsync(target.id)"
+        >
+          {{ t('passwords.loadRetry') }}
+        </UiButton>
         <UiButton
           variant="destructive"
           :disabled="!target || busy || profilesLoading || profilesFailed"
