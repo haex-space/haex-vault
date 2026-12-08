@@ -61,7 +61,7 @@ const session = computed(() =>
       variant="ghost"
       size="sm"
       class="gap-2"
-      :class="{ 'bg-accent': transcript }"
+      :class="{ 'bg-hover': transcript }"
       :aria-pressed="transcript"
       data-testid="chat-agent-transcript"
       :aria-label="t('assistant.transcript.title')"

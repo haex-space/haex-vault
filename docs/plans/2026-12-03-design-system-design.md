@@ -130,7 +130,8 @@ Because of the pins in four steps:
 2. **vault-sdk and host**: `tokens` in the context (Rust context struct and `extension_host_context_set`,
    `ApplicationContext`).
 3. **holzi**: new pin, local overrides of `tailwind.css` removed, rename, seven appearance
-   controls, send the tokens.
+   controls, send the tokens. _Step 3a (pin, stylesheet, neutral rename, `check:design`) is done in spec 115; the
+   seven controls (3b) are open._
 4. **Extensions** (in parallel to 3): fixed `--primary` removed, rename, plugin active, check
    green.
 

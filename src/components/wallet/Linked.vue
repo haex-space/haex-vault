@@ -45,7 +45,7 @@ function expired(header: (typeof passes.value)[number]): boolean {
     <li v-for="header in passes" :key="header.id">
       <button
         type="button"
-        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent"
+        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover"
         :data-testid="`wallet-linked-${header.id}`"
         @click="openEntry(header)"
       >

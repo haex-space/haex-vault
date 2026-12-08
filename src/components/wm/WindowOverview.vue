@@ -51,7 +51,7 @@ function select(windowId: string) {
         <li
           v-for="row in rows"
           :key="row.win.id"
-          class="flex items-center gap-1 rounded-lg hover:bg-accent"
+          class="flex items-center gap-1 rounded-lg hover:bg-hover"
         >
           <button
             type="button"

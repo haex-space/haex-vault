@@ -156,6 +156,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:appearance
 
+      - name: Check design
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:design
+
       - name: Check live vault data
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:vault-data

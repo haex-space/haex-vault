@@ -152,7 +152,7 @@ watch(
         v-for="hit in search.hits.value"
         :key="hit.id"
         type="button"
-        class="flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid="chat-transcript-hit"
         @click="openHit(hit)"
       >
@@ -187,8 +187,8 @@ watch(
       v-for="thread in searchActive ? [] : threads"
       :key="thread.id"
       data-testid="chat-thread"
-      class="group flex w-full min-w-0 items-center gap-1 rounded-lg text-sm transition-colors hover:bg-accent focus-within:bg-accent"
-      :class="{ 'bg-accent font-medium': activeThreadId === thread.id }"
+      class="group flex w-full min-w-0 items-center gap-1 rounded-lg text-sm transition-colors hover:bg-hover focus-within:bg-hover"
+      :class="{ 'bg-hover font-medium': activeThreadId === thread.id }"
     >
       <template v-if="editingThreadId === thread.id">
         <div class="min-w-0 flex-1 px-2 py-1.5">

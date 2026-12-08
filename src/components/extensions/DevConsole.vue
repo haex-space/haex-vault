@@ -25,7 +25,7 @@ watch(
   <section class="border-t border-border bg-muted/40" data-testid="dev-console">
     <button
       type="button"
-      class="flex w-full items-center gap-2 px-3 py-1 text-xs text-muted-foreground hover:bg-accent"
+      class="flex w-full items-center gap-2 px-3 py-1 text-xs text-muted-foreground hover:bg-hover"
       :aria-expanded="open"
       data-testid="dev-console-toggle"
       @click="open = !open"

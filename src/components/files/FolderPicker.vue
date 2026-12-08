@@ -360,7 +360,7 @@ const canGoUp = computed(
         <li v-for="row in rows" :key="row.key">
           <button
             type="button"
-            class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-accent"
+            class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-hover"
             :data-testid="`files-picker-${name}-${row.isFile ? 'file' : 'folder'}-${lastName(row.name)}`"
             @click="row.isFile ? pickFile(row) : enter(row)"
           >

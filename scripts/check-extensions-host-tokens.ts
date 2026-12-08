@@ -50,14 +50,6 @@ const LAYER_NAMES = [
   'sidebar-border',
 ]
 
-/** Which appearance token each name sent is made from (research R2). */
-const SOURCE: Record<string, TokenName> = {
-  hover: 'accent',
-  'hover-foreground': 'accent-foreground',
-  'sidebar-hover': 'sidebar-accent',
-  'sidebar-hover-foreground': 'sidebar-accent-foreground',
-}
-
 const NOT_SENT = [
   '--secondary',
   '--secondary-foreground',
@@ -110,8 +102,11 @@ test('the map holds 23 names of the host list with values equal to what the appe
         assert.ok(key.startsWith('--'), key)
         const name = key.slice(2)
         assert.ok(HOST_TOKEN_NAMES.includes(name), `${name} is not a host name`)
-        const source = SOURCE[name] ?? (name as TokenName)
-        assert.equal(map[key], derived[source], `${label} ${scheme} ${key}`)
+        assert.equal(
+          map[key],
+          derived[name as TokenName],
+          `${label} ${scheme} ${key}`,
+        )
         assert.ok(map[key]!.startsWith('oklch('), `${key}: ${map[key]}`)
       }
     }
@@ -121,7 +116,7 @@ test('the map holds 23 names of the host list with values equal to what the appe
 test('no name of the old neutral meaning and no brand role without a value is sent', () => {
   const map = hostTokensOf(derive(DEFAULT_APPEARANCE, 'light').tokens)
   for (const name of NOT_SENT) assert.ok(!(name in map), name)
-  // The neutral value stays available as `muted` (equal to the old neutral `secondary` in the defaults).
+  // The neutral value is sent as `muted`; the host derives no `secondary` any more (spec 115).
   assert.ok('--muted' in map)
 })
 

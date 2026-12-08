@@ -26,8 +26,8 @@ const time = computed(() =>
   <button
     type="button"
     data-testid="chat-agent"
-    class="flex w-full min-w-0 items-center rounded-lg px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    :class="{ 'bg-accent': active }"
+    class="flex w-full min-w-0 items-center rounded-lg px-3 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    :class="{ 'bg-hover': active }"
     @click="emit('select')"
   >
     <ChatListRowBody
