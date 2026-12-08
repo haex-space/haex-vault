@@ -251,7 +251,8 @@ opens prefilled (quickstart M5, M6).
 
 - [ ] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
       (Linux, macOS, Windows with `\` and `/`, Android app data path) becomes `~`; the user name as a word is removed,
-      not inside other words; host and device name become `<device>`; IPv4 and IPv6 addresses become `<address>`;
+      not inside other words and becomes `<user>`; host and device name become `<host>`; where two values overlap the
+      longer one is replaced first; IPv4 and IPv6 addresses become `<address>`;
       e-mail addresses become `<email>`; MAC addresses (`:` and `-` separated) become `<address>`; each also URL-encoded;
       a user name and a host name of two characters (`ab`, `cd`) are removed from `ab-cd-error.log` but not from inside
       other words, and a name of one character is not searched for;
@@ -265,13 +266,15 @@ opens prefilled (quickstart M5, M6).
       targets `https://github.com/haex-space/haex-vault/issues/new` with `title`, `body`, `labels=bug`, URL-encoded; when
       it "would be longer than 7 000 characters" the link carries environment and entry only, `shortened` is true, and
       the link is at most 7 000 characters after encoding, also for an entry with an 8 KiB description and for text that
-      encodes to many bytes (the entry's text is cut with the mark, the full draft stays in `body`);
+      encodes to many bytes (the entry's text is cut with the mark, the full draft stays in `body`); the link's decoded
+      `title` and `body` parameters equal `title` and `linkBody` (FR-010a), and `linkBody` equals `body` when not shortened;
       `securityLink` is the private vulnerability report URL
 - [ ] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
       `cfg!(debug_assertions)`, `std::env::consts::ARCH`, `sysinfo::System::long_os_version()`; the repository address is
       one constant) until T036 passes; add `message_history_ticket` to `commands.rs` and register it
 - [ ] T038 [US4] Extend `MessageHistorySheet.vue` with "Ticket öffnen": the preview of `message_history_ticket` (what
-      will be shared), "Öffentliches Ticket" (`openUrl(link)`; when `shortened`, copy `body` first and say to paste it),
+      will be shared: `title` and `linkBody` in full, and `body` in full as the text for the clipboard when `shortened`;
+      FR-010a), "Öffentliches Ticket" (`openUrl(link)`; when `shortened`, copy `body` first and say to paste it),
       "Kopieren" (same text as the preview), and the hint that a security finding never goes into a public ticket with
       the link to the private report (spec FR-012, research R10); texts in `de`/`en`
 

@@ -157,7 +157,8 @@ system, and none of the seeded personal strings; choose the public ticket and ch
 
 1. **Given** an entry, **When** the person chooses "Ticket öffnen", **Then** the app shows a preview of what will be
    shared: the entry, the entries of a short time window around it, the app version, the build and the operating system,
-   with the personal details of the device removed as spec 111 FR-021 defines.
+   with the personal details of the device removed as spec 111 FR-021 defines. The preview holds every text that leaves,
+   in full and as it leaves, and nothing leaves before the person chooses a way.
 2. **Given** the preview, **When** the person chooses the public ticket, **Then** the project's ticket form opens in the
    browser with the summary prefilled, and the page says how to attach the full text if it is too long for the form.
 3. **Given** the confidential channel of spec 111 FR-022 exists, **When** the person chooses it in the preview, **Then**
@@ -239,6 +240,10 @@ their own deletion (FR-009); new entries start from the clearing on.
 - **FR-010**: From any entry the person MUST be able to open a bug ticket. The app MUST first show what will be shared:
   the entry, the entries of the time window around it, the app version, the build and the operating system, with the
   personal details of the device removed as spec 111 FR-021 defines. The app MUST NOT submit a ticket by itself.
+- **FR-010a**: The preview MUST show every text that leaves the device in full and exactly as it leaves: the ticket title,
+  the body the link carries and, when the link is shortened, the full text that goes to the clipboard. Nothing is opened
+  or sent before the person has seen it there and chosen a way, so they can check that nothing personal is left
+  that the removal did not find.
 - **FR-011**: The public ticket MUST be the one spec 111 FR-021 defines, and the removal of personal details MUST be the
   same single implementation for both specs, whichever spec is built first. The confidential channel of spec 111 FR-022
   MUST be offered on this page once it exists; it is built with spec 111, not here.
@@ -277,7 +282,8 @@ their own deletion (FR-009); new entries start from the clearing on.
 - **SC-004**: The page opens and filters a full history (500 toasts plus the largest log of spec 098) in under one second
   on the slowest supported device.
 - **SC-005**: A ticket preview holds none of a set of personal strings seeded on the device (user name, home folder in a
-  path, host name, IP or MAC address).
+  path, host name, IP or MAC address), and the title and body the link carries are, character for character, texts the
+  preview shows.
 - **SC-006**: A person can go from an error entry to a prefilled public ticket form in at most three steps.
 - **SC-007**: After "Verlauf leeren" and a restart, the page lists no kept toast and no diagnostic-log line from before
   the clearing; entries of the extension logs are still listed, as FR-009 keeps them.

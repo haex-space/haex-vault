@@ -351,10 +351,13 @@ private channel and check that what reaches the mailbox cannot be read without t
 - **FR-021**: The page MUST offer to share an ordinary report as a public ticket in the project's repository: it opens the
   ticket form with a summary prefilled (environment and failed checks) and tells the person where the saved report file is
   to attach it. What is shared MUST have the personal details of the device removed (home folder and user name in paths,
-  host name, network addresses) and MUST be shown to the person first. The app does not submit the ticket.
+  host name, network addresses) and MUST be shown to the person first: the summary exactly as the link carries it and the
+  file to attach in full, so the person can check that nothing personal is left that the removal did not find. The app
+  does not submit the ticket.
 - **FR-022**: The page MUST offer to send a report over a non-public channel to a mailbox on the project's server, for
   security findings and for reports that must stay confidential. The report MUST be encrypted on the device to the
-  project's published public key before it leaves, the person MUST confirm what is sent, and the page MUST show a receipt.
+  project's published public key before it leaves, the page MUST show the whole report as it will be sent before the
+  person confirms, and the page MUST show a receipt.
   If the device is offline or the mailbox refuses the report, nothing is sent, the report stays saved, and the page says so.
 - **FR-023**: The page MUST say which way fits which report (a security finding is never to be put in a public ticket), and
   MUST NOT use the private channel for anything but the person's report.

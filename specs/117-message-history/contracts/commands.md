@@ -59,7 +59,8 @@ MessageHistoryTicket {
   title: string,
   environment: string,
   body: string,                  // full draft, for "Kopieren" and the preview
-  link: string,                  // new-issue link, possibly shortened
+  linkBody: string,              // the body the link carries; equals `body` unless shortened; shown in the preview
+  link: string,                  // new-issue link (title + linkBody), possibly shortened
   shortened: boolean,
   securityLink: string,          // private vulnerability report (research R10)
 }

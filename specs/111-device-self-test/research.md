@@ -157,10 +157,11 @@ for them (SC-011); the log lines already hold no vault content (spec 098 FR-009)
 
 ## R12. Personal details out of the public report (FR-021, SC-012)
 
-**Decision**: `scrub.rs` replaces, in the summary and in the file offered for a public ticket: the home folder path (from
-`dirs::home_dir()`), the user name, the host name (`hardware/hostname.rs`) and network addresses (IPv4, IPv6, MAC) with
-fixed placeholders (`<home>`, `<user>`, `<host>`, `<ip>`), longest match first and case-insensitive on Windows paths. The
-private report keeps the detail. A test per system seeds the strings and checks they are gone (SC-012).
+**Decision**: `report/scrub.rs` replaces, in the summary and in the file offered for a public ticket, the personal details
+by the one rule of spec 117 research R9 (it is built there first): the home folder becomes `~`, the user name `<user>`,
+the host and device name `<host>`, IPv4, IPv6 and MAC addresses `<address>`, e-mail addresses `<email>`; the longer of two
+overlapping values first, case-insensitive on Windows paths. This spec keeps no rule set of its own. The private report
+keeps the detail. A test per system seeds the strings and checks they are gone (SC-012).
 
 **Rationale**: The values to remove are known on the device, so exact replacement is enough and cheaper than guessing
 patterns; the address patterns cover what the device does not know about itself (peers in log lines).
