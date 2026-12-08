@@ -175,15 +175,15 @@ failing, then made to pass; the rig proves the painted values.
 - [x] T030 [P] Documentation: `specs/035-appearance-and-fields/contracts/appearance-file.md` and `token-map.md` get a short
       note "version 2 and the brand roles since spec 116" with a link; `specs/108-extension-host-tokens/spec.md` notes the
       four brand values now reach the map; `docs/plans/2026-12-03-design-system-design.md` "Rollout" step 3: 3b done.
-- [ ] T031 `git fetch origin main` and rebase the branch (the open refactoring pull requests edit `de.json` and
+- [x] T031 `git fetch origin main` and rebase the branch (the open refactoring pull requests edit `de.json` and
       `en.json`); resolve conflicts keeping both sides; re-run the checks after the rebase.
-- [ ] T032 Run `pnpm lint`, `pnpm check:appearance`, `pnpm check:extensions`, `pnpm check:settings`,
+- [x] T032 Run `pnpm lint`, `pnpm check:appearance`, `pnpm check:extensions`, `pnpm check:settings`,
       `pnpm check:agent-actions`, `pnpm check:design`, `pnpm typecheck`, `pnpm typecheck:scripts`; rebuild the debug app and run
       `appearance-basic`, `appearance-sync-two-devices`, `extension-context-tokens`, `neutral-tokens-equal`; start the full CI
       with `gh workflow run ci.yml --ref feat/appearance-seven-controls` (the rig does not run on pull requests).
 - [ ] T033 By eye (quickstart step 7): the settings page in both languages and both schemes, the three rows with their notes,
       and the start page wordmark. If it is not done, say so in the pull request.
-- [ ] T034 Open the pull request (title in Conventional Commits, body in English, no attribution lines as the operator
+- [x] T034 Open the pull request (title in Conventional Commits, body in English, no attribution lines as the operator
       requires); rebase-merge, never squash. The description names the dark wordmark start (0.02 lighter), the baseline
       and the results of T016, T028 and T032, and what was not done.
 
