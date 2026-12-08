@@ -36,6 +36,13 @@ import type {
   StartInstanceOptions,
 } from './instance-types.ts'
 
+export type {
+  ColorScheme,
+  Instance,
+  PhoneControls,
+  StartInstanceOptions,
+} from './instance-types.ts'
+
 /**
  * What the application must not inherit from the maintainer's session: locations it would write to, the
  * desktop bus, and the display variables that would let it open a window on the real desktop.
