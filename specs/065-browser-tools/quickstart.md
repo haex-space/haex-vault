@@ -17,8 +17,8 @@ einmal je Lieferung durchgeht.
    jede Anfrage steht mit Host und Methode im Terminal.
 3. Das Testzertifikat ist nicht vertrauenswürdig. Beim ersten Aufruf jeder der beiden Websites
    zeigt der Agenten-Browser eine Warnung: mit „Eingreifen“ den Tab übernehmen, „Erweitert → Weiter
-   zu …“ wählen und zurückgeben. Das Zertifikat nicht als Zertifizierungsstelle importieren: sein
-   Schlüssel liegt im Repository.
+   zu …“ wählen und zurückgeben. Der Server macht bei jedem Start ein neues Zertifikat (gültig zwei
+   Tage), die Warnung kommt nach jedem Neustart also wieder.
 4. In KI → Agenten → Claude Code: Rechtegruppe Browser an, „Alle Websites“ auf „Keine“ (M2 braucht
    die Rückfrage, FR-043), `https://127.0.0.1:8443` mit „bedienen“.
 

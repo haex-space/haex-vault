@@ -5,12 +5,16 @@ import type { Control } from './schema.ts'
 export type Scheme = 'light' | 'dark'
 
 export const TOKEN_CONTROL = {
-  primary: 'accent',
-  'primary-foreground': 'accent',
-  ring: 'accent',
-  'sidebar-primary': 'accent',
-  'sidebar-primary-foreground': 'accent',
-  'sidebar-ring': 'accent',
+  primary: 'primary',
+  'primary-foreground': 'primary',
+  ring: 'primary',
+  'sidebar-primary': 'primary',
+  'sidebar-primary-foreground': 'primary',
+  'sidebar-ring': 'primary',
+  secondary: 'secondary',
+  'secondary-foreground': 'secondary',
+  tertiary: 'tertiary',
+  'tertiary-foreground': 'tertiary',
   background: 'window',
   card: 'container',
   popover: 'container',
@@ -36,14 +40,28 @@ export const TOKEN_NAMES = Object.keys(TOKEN_CONTROL) as TokenName[]
 /** The name of the CSS variable of a token. */
 export const cssVar = (name: TokenName) => `--${name}`
 
-/** Tokens the tints set; the accent tokens are derived from the surfaces instead. */
+/** The three brand roles: the colours the person chooses, each derived with a readable text colour. */
+export const BRAND_CONTROLS = ['primary', 'secondary', 'tertiary'] as const
+export type BrandControl = (typeof BRAND_CONTROLS)[number]
+export const isBrandControl = (control: string): control is BrandControl =>
+  (BRAND_CONTROLS as readonly string[]).includes(control)
+
+/** Lightness a brand role starts from per scheme: the primary's own, and the layer's defaults for the
+ * secondary and the tertiary (spec 116, research D3). */
+export const BRAND_START: Record<BrandControl, Record<Scheme, number>> = {
+  primary: { light: 0.65, dark: 0.7 },
+  secondary: { light: 0.62, dark: 0.74 },
+  tertiary: { light: 0.84, dark: 0.86 },
+}
+
+/** Tokens the tints set; the brand tokens are derived from the surfaces instead. */
 export type TintToken = {
-  [Name in TokenName]: (typeof TOKEN_CONTROL)[Name] extends 'accent'
+  [Name in TokenName]: (typeof TOKEN_CONTROL)[Name] extends BrandControl
     ? never
     : Name
 }[TokenName]
 export const TINT_TOKENS = TOKEN_NAMES.filter(
-  (name): name is TintToken => TOKEN_CONTROL[name] !== 'accent',
+  (name): name is TintToken => !isBrandControl(TOKEN_CONTROL[name]),
 )
 
 /** Lightness of each tinted token without a tint (the grey defaults of the UI layer's theme). */
@@ -114,6 +132,8 @@ export const TEXT_PAIRS: readonly (readonly [TokenName, TokenName])[] = [
   ['muted-foreground', 'card'],
   ['muted-foreground', 'muted'],
   ['primary-foreground', 'primary'],
+  ['secondary-foreground', 'secondary'],
+  ['tertiary-foreground', 'tertiary'],
 ]
 
 /** Control pairs (the control, the surface it sits on), at least 3:1. */

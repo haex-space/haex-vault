@@ -16,7 +16,7 @@ import {
   toHex,
 } from '../src/lib/appearance/oklch.ts'
 import {
-  ACCENT_PRESETS,
+  BRAND_PRESETS,
   TINT_PRESETS,
   presetKey,
 } from '../src/lib/appearance/presets.ts'
@@ -91,11 +91,14 @@ test('parseAppearance: lenient (FR-020)', () => {
   assert.deepEqual(parseAppearance('not json'), DEFAULT_APPEARANCE)
   assert.deepEqual(parseAppearance('[]'), DEFAULT_APPEARANCE)
   assert.deepEqual(parseAppearance('{"v":2}'), DEFAULT_APPEARANCE)
+  assert.deepEqual(parseAppearance('{"v":3}'), DEFAULT_APPEARANCE)
   // One invalid field falls back to its own default and the others stay.
   const mixed = parseAppearance(
     JSON.stringify({
-      v: 1,
-      accent: { preset: 'blue' },
+      v: 2,
+      primary: { preset: 'blue' },
+      secondary: { preset: 'sky' },
+      tertiary: { preset: 'rose' },
       window: { preset: 'nope' },
       container: { custom: '#ABCDEF' },
       text: { custom: '#12' },
@@ -105,31 +108,86 @@ test('parseAppearance: lenient (FR-020)', () => {
     }),
   )
   assert.deepEqual(mixed, {
-    v: 1,
-    accent: { preset: 'blue' },
+    v: 2,
+    primary: { preset: 'blue' },
+    secondary: { preset: 'sky' },
+    tertiary: DEFAULT_APPEARANCE.tertiary,
     window: DEFAULT_APPEARANCE.window,
     container: { custom: '#abcdef' },
     text: DEFAULT_APPEARANCE.text,
     component: DEFAULT_APPEARANCE.component,
     windowHint: false,
   })
-  // The accent row and the tint row differ: `rose` is a tint, not an accent.
+  // The brand rows and the tint row differ: `rose` is a tint, not a brand colour.
   assert.deepEqual(
-    parseAppearance('{"v":1,"accent":{"preset":"rose"}}').accent,
-    DEFAULT_APPEARANCE.accent,
+    parseAppearance('{"v":2,"primary":{"preset":"rose"}}').primary,
+    DEFAULT_APPEARANCE.primary,
   )
+})
+
+test('parseAppearance reads version 1: `accent` becomes `primary` (spec 116, FR-005)', () => {
+  // A value as the build before the rename stored it.
+  const stored =
+    '{"v":1,"accent":{"preset":"blue"},"window":{"preset":"warm"},"container":{"preset":"cool"},"text":{"preset":"cool"},"component":{"custom":"#336699"},"windowHint":true}'
+  assert.deepEqual(parseAppearance(stored), {
+    v: 2,
+    primary: { preset: 'blue' },
+    secondary: DEFAULT_APPEARANCE.secondary,
+    tertiary: DEFAULT_APPEARANCE.tertiary,
+    window: { preset: 'warm' },
+    container: { preset: 'cool' },
+    text: { preset: 'cool' },
+    component: { custom: '#336699' },
+    windowHint: true,
+  })
+  // A version 1 value without `accent`, or with an invalid one, has the default primary.
+  assert.deepEqual(
+    parseAppearance('{"v":1}').primary,
+    DEFAULT_APPEARANCE.primary,
+  )
+  assert.deepEqual(
+    parseAppearance('{"v":1,"accent":{"preset":"nope"}}').primary,
+    DEFAULT_APPEARANCE.primary,
+  )
+  // Version 1 does not know the new roles: a stray `secondary` is ignored.
+  assert.deepEqual(
+    parseAppearance('{"v":1,"secondary":{"preset":"teal"}}').secondary,
+    DEFAULT_APPEARANCE.secondary,
+  )
+  // Both names in one version 2 value: the newer name wins.
+  assert.deepEqual(
+    parseAppearance(
+      '{"v":2,"accent":{"preset":"red"},"primary":{"preset":"green"}}',
+    ).primary,
+    { preset: 'green' },
+  )
+  assert.deepEqual(
+    parseAppearance(
+      '{"v":1,"accent":{"preset":"red"},"primary":{"preset":"green"}}',
+    ).primary,
+    { preset: 'green' },
+  )
+  // An old value is written back in the new shape.
+  const again = JSON.parse(serializeAppearance(parseAppearance(stored)))
+  assert.equal(again.v, 2)
+  assert.deepEqual(again.primary, { preset: 'blue' })
+  assert.equal('accent' in again, false)
 })
 
 test('serialize keeps known fields in a fixed order and round-trips', () => {
   const appearance = {
     ...DEFAULT_APPEARANCE,
-    accent: { custom: '#336699' },
+    primary: { custom: '#336699' },
+    secondary: { preset: 'teal' },
+    tertiary: { custom: '#aa8800' },
     windowHint: true,
   }
   assert.deepEqual(parseAppearance(serializeAppearance(appearance)), appearance)
   assert.deepEqual(Object.keys(JSON.parse(serializeAppearance(appearance))), [
     'v',
-    'accent',
+    'primary',
+    'secondary',
+    'tertiary',
     'window',
     'container',
     'text',
@@ -149,10 +207,10 @@ const lookup = (tree: Locale, key: string): unknown =>
   }, tree)
 
 test('every colour field has a name in German and English; ids are unique', () => {
-  for (const row of [ACCENT_PRESETS, TINT_PRESETS]) {
+  for (const row of [BRAND_PRESETS, TINT_PRESETS]) {
     assert.equal(new Set(row.map((preset) => preset.id)).size, row.length)
   }
-  const ids = new Set([...ACCENT_PRESETS, ...TINT_PRESETS].map((p) => p.id))
+  const ids = new Set([...BRAND_PRESETS, ...TINT_PRESETS].map((p) => p.id))
   for (const name of ['de', 'en']) {
     const tree = locale(name)
     for (const id of ids) {
@@ -163,7 +221,14 @@ test('every colour field has a name in German and English; ids are unique', () =
       )
     }
   }
-  assert.equal(ACCENT_PRESETS[0]!.id, 'sky')
+  assert.equal(BRAND_PRESETS[0]!.id, 'sky')
+  // The two presets that reproduce the layer's defaults (spec 116, FR-003).
+  for (const id of ['fuchsia', 'gold']) {
+    assert.ok(
+      BRAND_PRESETS.some((preset) => preset.id === id),
+      id,
+    )
+  }
 })
 
 /** The `--name: oklch(...)` declarations of the first block that starts with `selector`. */
@@ -209,4 +274,62 @@ test("derive(default) is exactly the default tokens of the layer's theme.css, in
       )
     }
   }
+})
+
+// Spec 116 FR-003, FR-004, SC-002, SC-007: the brand roles of the default appearance are the layer's own
+// values, and the primary is what the wordmark gradient starts from.
+test('the default brand roles are the layer values and the gradient ends of the wordmark', () => {
+  const expected: Record<Scheme, Record<string, string>> = {
+    light: {
+      primary: 'oklch(0.628 0.137 237)',
+      secondary: 'oklch(0.62 0.21 322)',
+      'secondary-foreground': 'oklch(0.145 0 0)',
+      tertiary: 'oklch(0.84 0.17 90)',
+      'tertiary-foreground': 'oklch(0.145 0 0)',
+    },
+    dark: {
+      primary: 'oklch(0.7 0.153 237)',
+      secondary: 'oklch(0.74 0.2 322)',
+      'secondary-foreground': 'oklch(0.145 0 0)',
+      tertiary: 'oklch(0.86 0.16 90)',
+      'tertiary-foreground': 'oklch(0.145 0 0)',
+    },
+  }
+  for (const scheme of ['light', 'dark'] as const) {
+    const { tokens } = derive(DEFAULT_APPEARANCE, scheme)
+    for (const [name, value] of Object.entries(expected[scheme])) {
+      assert.equal(
+        tokens[name as keyof typeof tokens],
+        value,
+        `${scheme} ${name}`,
+      )
+    }
+  }
+})
+
+test('a brand role follows its own control and no other', () => {
+  const base = derive(DEFAULT_APPEARANCE, 'light').tokens
+  const changed = (control: 'primary' | 'secondary' | 'tertiary') =>
+    derive({ ...DEFAULT_APPEARANCE, [control]: { preset: 'teal' } }, 'light')
+      .tokens
+  const differs = (a: typeof base, b: typeof base) =>
+    TOKEN_NAMES.filter((name) => a[name] !== b[name])
+  assert.deepEqual(differs(base, changed('secondary')), ['secondary'])
+  assert.deepEqual(differs(base, changed('tertiary')), ['tertiary'])
+  assert.deepEqual(
+    differs(base, changed('primary')).sort(),
+    ['primary', 'ring', 'sidebar-primary', 'sidebar-ring'].sort(),
+  )
+})
+
+test('a readable custom secondary colour stays unchanged', () => {
+  const { tokens, adjustments } = derive(
+    { ...DEFAULT_APPEARANCE, secondary: { custom: '#ffffff' } },
+    'dark',
+  )
+  assert.equal(tokens.secondary, 'oklch(1 0 0)')
+  assert.deepEqual(
+    adjustments.filter((adjustment) => adjustment.control === 'secondary'),
+    [],
+  )
 })

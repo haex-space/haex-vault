@@ -7,13 +7,14 @@
 //! injected instructions (T047).
 //!
 //! [`start`] serves plain HTTP: a website over `http` may be read (research R9). [`start_tls`]
-//! serves HTTPS with the test certificate of `tests/fixtures/agent_browser/tls/`, for the tools
-//! that operate; the test's Chromium has to accept that certificate. [`start_tls_on`] serves the
-//! same on a fixed port, for the manual checks (`pnpm agent-browser:fixtures`, quickstart).
+//! serves HTTPS for the tools that operate, with a self-signed certificate for `127.0.0.1` and
+//! `localhost` that `openssl` makes once per process: no key lies in the repository. The test's
+//! Chromium accepts any certificate. [`start_tls_on`] serves the same on a fixed port, for the
+//! manual checks (`pnpm agent-browser:fixtures`, quickstart).
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -70,20 +71,62 @@ pub async fn start() -> Site {
     serve(None, 0).await
 }
 
-/// Starts the site over HTTPS with the test certificate on a free port.
+/// Starts the site over HTTPS with a self-signed certificate on a free port.
 pub async fn start_tls() -> Site {
     start_tls_on(0).await
 }
 
-/// Starts the site over HTTPS with the test certificate on `port` (0: a free one).
+/// The PEM key and certificate of [`start_tls_on`], made by `openssl` on first use.
+fn certificate() -> &'static (Vec<u8>, Vec<u8>) {
+    static PAIR: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
+    PAIR.get_or_init(|| {
+        let folder = tempfile::tempdir().unwrap();
+        let (key, cert) = (
+            folder.path().join("key.pem"),
+            folder.path().join("cert.pem"),
+        );
+        let args = [
+            "req",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:prime256v1",
+            "-nodes",
+            "-days",
+            "2",
+            "-subj",
+            "/CN=HaexVault agent browser test",
+            "-addext",
+            "subjectAltName=IP:127.0.0.1,DNS:localhost",
+        ];
+        let output = std::process::Command::new("openssl")
+            .args(args)
+            .arg("-keyout")
+            .arg(&key)
+            .arg("-out")
+            .arg(&cert)
+            .output()
+            .unwrap_or_else(|error| panic!("openssl {args:?}: {error} (is openssl on PATH?)"));
+        assert!(
+            output.status.success(),
+            "openssl {args:?} ended with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (std::fs::read(key).unwrap(), std::fs::read(cert).unwrap())
+    })
+}
+
+/// Starts the site over HTTPS with a self-signed certificate on `port` (0: a free one).
 pub async fn start_tls_on(port: u16) -> Site {
     use tokio_rustls::rustls::pki_types::pem::PemObject;
     use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
-    let certs = CertificateDer::pem_file_iter(dir().join("tls/cert.pem"))
-        .unwrap()
+    let (key, cert) = certificate();
+    let certs = CertificateDer::pem_slice_iter(cert)
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    let key = PrivateKeyDer::from_pem_file(dir().join("tls/key.pem")).unwrap();
+    let key = PrivateKeyDer::from_pem_slice(key).unwrap();
     let config = tokio_rustls::rustls::ServerConfig::builder_with_provider(Arc::new(
         tokio_rustls::rustls::crypto::ring::default_provider(),
     ))

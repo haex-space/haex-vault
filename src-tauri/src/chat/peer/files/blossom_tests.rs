@@ -3,6 +3,7 @@
 //! deleting only with the uploading key. Plus the address rules: no plain `http` to other hosts,
 //! no local host from a message.
 
+use base64::Engine;
 use std::time::Instant as StdInstant;
 
 use futures::stream;
@@ -14,6 +15,14 @@ use super::*;
 use crate::chat::peer::files::crypto::{ciphertext_len, MAX_PLAINTEXT};
 use crate::chat::peer::files::test_server::BlossomTestServer;
 use crate::remote_storage::address::SystemResolver;
+use crate::sync::keys::hex;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use sha2::{Digest, Sha256};
+
+#[path = "blossom_raw_servers_tests.rs"]
+mod raw_servers;
+
+use raw_servers::{answers_then_stays_silent, never_answers, trickles, QUICK};
 
 async fn server() -> (BlossomTestServer, Server) {
     let test = BlossomTestServer::start().await;
@@ -42,55 +51,6 @@ async fn fetch(url: &str, hash: &str, max: u64, own: Option<&Server>) -> Result<
     }
     Ok(all)
 }
-
-/// A server on this machine that answers every `GET` with a head that declares `declared` bytes,
-/// sends `body` and then stays silent (or hangs up when `hang_up`). Its own server and the address
-/// of a blob named `hash`.
-async fn answers_then_stays_silent(
-    declared: usize,
-    body: Vec<u8>,
-    hang_up: bool,
-    patience: Patience,
-    hash: &str,
-) -> (Server, String) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let port = listener.local_addr().expect("address").port();
-    tokio::spawn(async move {
-        loop {
-            let Ok((mut socket, _)) = listener.accept().await else {
-                return;
-            };
-            let body = body.clone();
-            tokio::spawn(async move {
-                let mut seen = Vec::new();
-                let mut buf = [0; 1024];
-                while !seen.ends_with(b"\r\n\r\n") {
-                    match socket.read(&mut buf).await {
-                        Ok(0) | Err(_) => return,
-                        Ok(n) => seen.extend_from_slice(&buf[..n]),
-                    }
-                }
-                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {declared}\r\n\r\n");
-                let _ = socket.write_all(head.as_bytes()).await;
-                let _ = socket.write_all(&body).await;
-                if !hang_up {
-                    std::future::pending::<()>().await;
-                }
-            });
-        }
-    });
-    let base = format!("http://127.0.0.1:{port}/");
-    let server = Server::new(&base, &SystemResolver)
-        .await
-        .expect("a local server is allowed")
-        .with_patience(patience);
-    (server, format!("{base}{hash}"))
-}
-
-const QUICK: Patience = Patience {
-    stall: Duration::from_millis(300),
-    answer: Duration::from_secs(2),
-};
 
 #[test]
 fn uploads_respect_the_hxcf_ciphertext_cap() {
@@ -354,86 +314,6 @@ async fn a_blob_that_is_not_the_one_named_ends_in_a_mismatch_after_its_last_byte
     };
     assert_eq!(got, 20, "the bytes arrive before the check can tell");
     assert_eq!(verdict, Err(BlossomError::Mismatch));
-}
-
-/// Runs `handler` for every connection to a server on this machine; answers its port.
-async fn serve_raw<F, Fut>(handler: F) -> u16
-where
-    F: Fn(TcpStream) -> Fut + Send + Sync + 'static,
-    Fut: std::future::Future<Output = ()> + Send + 'static,
-{
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let port = listener.local_addr().expect("address").port();
-    tokio::spawn(async move {
-        loop {
-            let Ok((socket, _)) = listener.accept().await else {
-                return;
-            };
-            tokio::spawn(handler(socket));
-        }
-    });
-    port
-}
-
-/// Reads what the client sends up to the end of its request head.
-async fn read_head(socket: &mut TcpStream) -> bool {
-    let mut seen = Vec::new();
-    let mut buf = [0; 1024];
-    while !seen.windows(4).any(|window| window == b"\r\n\r\n") {
-        match socket.read(&mut buf).await {
-            Ok(0) | Err(_) => return false,
-            Ok(n) => seen.extend_from_slice(&buf[..n]),
-        }
-    }
-    true
-}
-
-/// A server that reads every request head and never answers.
-async fn never_answers(patience: Patience) -> Server {
-    let port = serve_raw(|mut socket| async move {
-        if read_head(&mut socket).await {
-            std::future::pending::<()>().await;
-        }
-    })
-    .await;
-    Server::new(&format!("http://127.0.0.1:{port}/"), &SystemResolver)
-        .await
-        .expect("a local server is allowed")
-        .with_patience(patience)
-}
-
-/// A server that answers at once with a head declaring all `pieces`, sends them `gap` apart and
-/// hangs up. Its own server and the address of a blob named `hash`.
-async fn trickles(
-    pieces: Vec<Vec<u8>>,
-    gap: Duration,
-    patience: Patience,
-    hash: &str,
-) -> (Server, String) {
-    let declared: usize = pieces.iter().map(Vec::len).sum();
-    let port = serve_raw(move |mut socket| {
-        let pieces = pieces.clone();
-        async move {
-            if !read_head(&mut socket).await {
-                return;
-            }
-            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {declared}\r\n\r\n");
-            let _ = socket.write_all(head.as_bytes()).await;
-            for piece in pieces {
-                tokio::time::sleep(gap).await;
-                if socket.write_all(&piece).await.is_err() {
-                    return;
-                }
-            }
-        }
-    })
-    .await;
-    let base = format!("http://127.0.0.1:{port}/");
-    let server = Server::new(&base, &SystemResolver)
-        .await
-        .expect("a local server is allowed")
-        .with_patience(patience);
-    (server, format!("{base}{hash}"))
 }
 
 #[tokio::test]

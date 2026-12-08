@@ -1,7 +1,6 @@
 //! An extension's tool in the turn loop (spec 018, US3): its approval prompt and its rows name the
 //! extension (T033), and a tool the user confirmed with "ask" needs an approval in every mode,
-//! "Plan" included (T035). Kept apart from `chat_tool_loop_permissions.rs`, which is past the
-//! 500-line limit and has a split plan of its own.
+//! "Plan" included (T035).
 
 #[allow(dead_code)]
 #[path = "common/tool_loop_fixture.rs"]

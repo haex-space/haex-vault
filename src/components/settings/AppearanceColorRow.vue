@@ -9,7 +9,7 @@ import type { ColorChoice, Control } from '~/lib/appearance/schema'
 
 const props = defineProps<{
   control: Control
-  /** Language key suffix under `settings.appearance`: `accent`, `window`, `container`, … */
+  /** Language key suffix under `settings.appearance`: `primary`, `window`, `container`, … */
   titleKey: string
   /** Language key of the one line under the title, if the row has one. */
   hintKey?: string

@@ -60,7 +60,7 @@ protected line with "owner" in the reason is protected until its owning spec say
 | `installation`         | P     | `<AppLocalData>/installation id`                                                                                                                                      | It identifies this device to its own vaults                                                                     |
 | `other-files`          | P     | everything in the managed folders that no variant of `LocalFolder` names                                                                                              | Not classified; shown so the sizes add up and nothing unknown is deleted                                        |
 
-The vault file itself (`vault.db`, its `-wal`) is not a kind and not deletable here (spec assumption).
+The vault file itself (`vault.db` and its SQLite `-wal`/`-shm` sidecars) is not a kind and not deletable here (spec assumption).
 
 ## Rules
 

@@ -107,12 +107,19 @@ fn a_cancelled_job_leaves_every_table_as_it_was() {
 /// A log call in the code of model jobs names none of a job's content.
 #[test]
 fn no_log_line_of_model_jobs_names_the_content_of_a_job() {
+    fn sources(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("model_jobs") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                sources(&path, files);
+            } else if !path.to_string_lossy().ends_with("_tests.rs") {
+                files.push(path);
+            }
+        }
+    }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut files: Vec<_> = std::fs::read_dir(root.join("model_jobs"))
-        .expect("model_jobs")
-        .map(|entry| entry.expect("entry").path())
-        .filter(|path| !path.to_string_lossy().ends_with("_tests.rs"))
-        .collect();
+    let mut files = Vec::new();
+    sources(&root.join("model_jobs"), &mut files);
     files.push(root.join("extensions/bridge/model_jobs.rs"));
     let logs = [
         "tracing::",

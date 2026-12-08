@@ -66,6 +66,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'general.licenses': defineAsyncComponent(
     () => import('~/components/settings/LicensesView.vue'),
   ),
+  'general.localData': defineAsyncComponent(
+    () => import('~/components/settings/LocalDataView.vue'),
+  ),
   ai: defineAsyncComponent(
     () => import('~/components/settings/OverviewView.vue'),
   ),

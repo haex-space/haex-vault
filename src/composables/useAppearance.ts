@@ -137,6 +137,16 @@ export function useAppearance() {
   /** Writes the changed choices and applies them at once; a write error leaves the old state. */
   async function setAsync(patch: AppearancePatch): Promise<Appearance> {
     const changes: Partial<Omit<Appearance, 'v'>> = {}
+    // A key that is no control must fail loudly: an agent or script that still sends `accent` (now
+    // `primary`, spec 116) would otherwise be answered as if its choice had been saved.
+    for (const key of Object.keys(patch)) {
+      if (key === 'windowHint' || (CONTROLS as readonly string[]).includes(key))
+        continue
+      throw appearanceError(
+        'settings.appearance.invalid',
+        key === 'accent' ? 'accent (now primary)' : key,
+      )
+    }
     for (const control of CONTROLS) {
       if (!(control in patch)) continue
       const choice = validChoice(control, patch[control])

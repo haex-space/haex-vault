@@ -51,6 +51,7 @@ const LOCATION_PATHS: Record<string, string> = {
   'general.appearance': '/general/appearance',
   'general.dock': '/general/dock',
   'general.licenses': '/general/licenses',
+  'general.localData': '/general/local-data',
   ai: '/ai',
   'ai.profiles': '/ai/profiles',
   'ai.profiles.profile': '/ai/profiles/61705f70-726f-6669-6c65-5f7374640083',
@@ -181,6 +182,7 @@ test('overview rows of general (spec 042) and ai; federation has none', () => {
     'general.appearance',
     'general.dock',
     'general.licenses',
+    'general.localData',
   ])
   assert.deepEqual(rows('federation'), [])
 })
@@ -198,12 +200,7 @@ test('the ai overview groups its rows by task, one heading each', () => {
   // Rows without a group stay one list each, in order.
   assert.deepEqual(
     overviewGroups('general').map((g) => [g.group, g.rows.length]),
-    [
-      [undefined, 1],
-      [undefined, 1],
-      [undefined, 1],
-      [undefined, 1],
-    ],
+    Array.from({ length: 5 }, () => [undefined, 1]),
   )
 })
 

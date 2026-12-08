@@ -23,12 +23,15 @@ scenario('appearance-sync-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     )
   }
   const set = await runAction(laptop, 'settings.appearance.set', {
-    accent: { preset: 'violet' },
+    primary: { preset: 'violet' },
+    secondary: { preset: 'teal' },
   })
   assert.ok(set.ok, JSON.stringify(set))
   await ctx.waitFor(
-    'the accent to reach the phone',
-    async () => (await themeHue(phone, '--primary')) === 300,
+    'the primary and the secondary to reach the phone',
+    async () =>
+      (await themeHue(phone, '--primary')) === 300 &&
+      (await themeHue(phone, '--secondary')) === 180,
     { timeoutMs: 40_000, fixed: true },
   )
   ctx.step('a change on one device shows on the other without a restart')
@@ -36,7 +39,7 @@ scenario('appearance-sync-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
   // Both devices change a different part; afterwards both hold the same, whole appearance.
   await Promise.all([
     runAction(laptop, 'settings.appearance.set', {
-      accent: { preset: 'orange' },
+      primary: { preset: 'orange' },
     }),
     runAction(phone, 'settings.appearance.set', { window: { preset: 'warm' } }),
   ])

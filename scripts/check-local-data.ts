@@ -1,0 +1,118 @@
+// `pnpm check:local-data` (spec 112): what the page of the device-local data does with the list the
+// backend returns.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  confirmationOf,
+  formatKindSize,
+  groupKinds,
+  isExtensionKind,
+  lossKey,
+  offersDeletion,
+  reasonKey,
+  textKey,
+  totalBytes,
+} from '../src/lib/localData.ts'
+import type { LocalDataKind } from '../src/types/bindings/LocalDataKind.ts'
+
+function kind(
+  id: string,
+  overrides: Partial<LocalDataKind> = {},
+): LocalDataKind {
+  return {
+    id,
+    scope: 'vault',
+    class: 'clearable',
+    bytes: 0,
+    canClear: false,
+    busy: false,
+    ...overrides,
+  }
+}
+
+test('vault kinds come above shared kinds, clearable apart from protected', () => {
+  const grouped = groupKinds([
+    kind('models', { scope: 'shared' }),
+    kind('device-keys', { class: 'protected' }),
+    kind('agent-log'),
+    kind('installation', { scope: 'shared', class: 'protected' }),
+    kind('self-test'),
+  ])
+  assert.deepEqual(
+    grouped.vault.clearable.map((k) => k.id),
+    ['agent-log', 'self-test'],
+  )
+  assert.deepEqual(
+    grouped.vault.protected.map((k) => k.id),
+    ['device-keys'],
+  )
+  assert.deepEqual(
+    grouped.shared.clearable.map((k) => k.id),
+    ['models'],
+  )
+  assert.deepEqual(
+    grouped.shared.protected.map((k) => k.id),
+    ['installation'],
+  )
+  assert.deepEqual(Object.keys(grouped), ['vault', 'shared'])
+})
+
+test('sizes use the format of the rest of the app, and the total is their sum', () => {
+  assert.equal(formatKindSize(0), '0 Bytes')
+  assert.equal(formatKindSize(1536), '1.50 KiB')
+  assert.equal(formatKindSize(3 * 1024 * 1024), '3.00 MiB')
+  assert.equal(
+    totalBytes([kind('a', { bytes: 10 }), kind('b', { bytes: 32 })]),
+    42,
+  )
+  assert.equal(totalBytes([]), 0)
+})
+
+test('an empty kind offers no deletion, a protected kind never does', () => {
+  assert.equal(offersDeletion(kind('a', { canClear: true })), true)
+  assert.equal(
+    offersDeletion(kind('a', { canClear: false, bytes: 4096 })),
+    false,
+  )
+  assert.equal(
+    offersDeletion(kind('b', { class: 'protected', canClear: true })),
+    false,
+  )
+})
+
+test('the texts of a kind are keyed by its id, an extension kind shares one set', () => {
+  assert.equal(
+    textKey(kind('agent-log'), 'name'),
+    'settings.localData.kinds.agent-log.name',
+  )
+  assert.equal(lossKey(kind('cache')), 'settings.localData.kinds.cache.loss')
+  assert.equal(
+    reasonKey(kind('device-keys')),
+    'settings.localData.kinds.device-keys.reason',
+  )
+  const extension = kind('extension-data:5b0f1c9e-0000-0000-0000-000000000001')
+  assert.equal(isExtensionKind(extension), true)
+  assert.equal(isExtensionKind(kind('agent-log')), false)
+  assert.equal(textKey(extension, 'name'), 'settings.localData.extensionName')
+  assert.equal(textKey(extension, 'loss'), 'settings.localData.extensionLoss')
+  assert.equal(
+    textKey(extension, 'reason'),
+    'settings.localData.extensionReason',
+  )
+  assert.equal(
+    textKey(extension, 'purpose'),
+    'settings.localData.extensionPurpose',
+  )
+})
+
+test('a shared kind adds the sentence that the other vaults lose it too', () => {
+  assert.deepEqual(confirmationOf(kind('cache', { scope: 'shared' })), {
+    lossKey: 'settings.localData.kinds.cache.loss',
+    sharedWarningKey: 'settings.localData.sharedWarning',
+  })
+  assert.deepEqual(confirmationOf(kind('agent-log')), {
+    lossKey: 'settings.localData.kinds.agent-log.loss',
+    sharedWarningKey: null,
+  })
+})

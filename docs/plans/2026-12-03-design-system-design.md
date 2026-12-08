@@ -131,7 +131,7 @@ Because of the pins in four steps:
    `ApplicationContext`).
 3. **holzi**: new pin, local overrides of `tailwind.css` removed, rename, seven appearance
    controls, send the tokens. _Step 3a (pin, stylesheet, neutral rename, `check:design`) is done in spec 115; the
-   seven controls (3b) are open._
+   seven controls (3b) are done in spec 116: primary, secondary and tertiary, appearance version 2, `migration` off._
 4. **Extensions** (in parallel to 3): fixed `--primary` removed, rename, plugin active, check
    green.
 

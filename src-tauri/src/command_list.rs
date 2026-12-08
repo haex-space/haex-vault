@@ -151,6 +151,7 @@ macro_rules! command_list_with {
         privacy::screen_display::screen_set_keep_on,
         privacy::screen_capture::screen_capture_protection_set,
         diagnostic_log::commands::diagnostic_log_get,
+        local_data::commands::local_data_list,
         diagnostic_log::commands::diagnostic_log_set,
         diagnostic_log::commands::diagnostic_log_ui_message,
         diagnostic_log::commands::diagnostic_log_reveal,

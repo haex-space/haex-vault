@@ -1,15 +1,19 @@
 // The appearance of a vault and its file (spec 035-appearance-and-fields, data-model.md and
-// contracts/appearance-file.md). Pure — `useAppearance` stores and applies it, `derive.ts` turns it
-// into CSS variables, `scripts/check-appearance*.ts` tests it.
+// contracts/appearance-file.md; version 2 and the brand roles: spec 116, contracts/appearance-v2.md).
+// Pure — `useAppearance` stores and applies it, `derive.ts` turns it into CSS variables,
+// `scripts/check-appearance*.ts` tests it.
 import { parseColorScheme, type ColorScheme } from '../settings/colorScheme.ts'
 import { isHexColor } from './oklch.ts'
-import { ACCENT_PRESETS, TINT_PRESETS, type Preset } from './presets.ts'
+import { BRAND_PRESETS, TINT_PRESETS, type Preset } from './presets.ts'
+import { isBrandControl } from './tokens.ts'
 
 /** The vault preference key of the appearance (the colour scheme keeps its own key, 023). */
 export const APPEARANCE_KEY = 'appearance.theme'
 
 export const CONTROLS = [
-  'accent',
+  'primary',
+  'secondary',
+  'tertiary',
   'window',
   'container',
   'text',
@@ -20,8 +24,10 @@ export type Control = (typeof CONTROLS)[number]
 export type ColorChoice = { preset: string } | { custom: string }
 
 export interface Appearance {
-  v: 1
-  accent: ColorChoice
+  v: 2
+  primary: ColorChoice
+  secondary: ColorChoice
+  tertiary: ColorChoice
   window: ColorChoice
   container: ColorChoice
   text: ColorChoice
@@ -30,8 +36,10 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  v: 1,
-  accent: { preset: 'sky' },
+  v: 2,
+  primary: { preset: 'sky' },
+  secondary: { preset: 'fuchsia' },
+  tertiary: { preset: 'gold' },
   window: { preset: 'cool' },
   container: { preset: 'cool' },
   text: { preset: 'cool' },
@@ -41,7 +49,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 /** The row of preset colour fields a control offers. */
 export function presetsFor(control: Control): readonly Preset[] {
-  return control === 'accent' ? ACCENT_PRESETS : TINT_PRESETS
+  return isBrandControl(control) ? BRAND_PRESETS : TINT_PRESETS
 }
 
 /** The choice as stored (custom colours in lower case), or null when it is not a valid one. */
@@ -70,10 +78,35 @@ export function validChoice(
   return null
 }
 
+/** The fields version 1 knew (spec 035): the control now called `primary` was called `accent`. */
+const V1_CONTROLS = [
+  'accent',
+  'window',
+  'container',
+  'text',
+  'component',
+] as const
+
+/** The version 2 appearance of a version 1 record: `accent` is the primary, the new roles are the defaults. */
+function fromVersionOne(
+  record: Record<string, unknown>,
+  choose: (control: Control, value: unknown) => ColorChoice,
+): Appearance {
+  const result: Appearance = { ...DEFAULT_APPEARANCE }
+  result.primary = choose(
+    'primary',
+    Object.hasOwn(record, 'primary') ? record.primary : record.accent,
+  )
+  for (const control of ['window', 'container', 'text', 'component'] as const) {
+    result[control] = choose(control, record[control])
+  }
+  return result
+}
+
 /**
  * The appearance from what the vault holds (FR-020): anything that is not a JSON object with `v: 1`
- * gives the default; a single invalid field falls back to its default and the others stay; unknown
- * fields are ignored.
+ * or `v: 2` gives the default; a single invalid field falls back to its default and the others stay;
+ * unknown fields are ignored. Version 1 (five controls, `accent`) is read as version 2 (spec 116).
  */
 export function parseAppearance(raw: unknown): Appearance {
   let value: unknown = raw
@@ -88,22 +121,29 @@ export function parseAppearance(raw: unknown): Appearance {
     return DEFAULT_APPEARANCE
   }
   const record = value as Record<string, unknown>
-  if (record.v !== 1) return DEFAULT_APPEARANCE
-  const result: Appearance = { ...DEFAULT_APPEARANCE }
-  for (const control of CONTROLS) {
-    result[control] =
-      validChoice(control, record[control]) ?? DEFAULT_APPEARANCE[control]
+  if (record.v !== 1 && record.v !== 2) return DEFAULT_APPEARANCE
+  const choose = (control: Control, field: unknown): ColorChoice =>
+    validChoice(control, field) ?? DEFAULT_APPEARANCE[control]
+  let result: Appearance
+  if (record.v === 1) {
+    result = fromVersionOne(record, choose)
+  } else {
+    result = { ...DEFAULT_APPEARANCE }
+    for (const control of CONTROLS)
+      result[control] = choose(control, record[control])
   }
   result.windowHint =
     typeof record.windowHint === 'boolean' ? record.windowHint : false
   return result
 }
 
-/** The JSON text stored in the vault: only known fields, in a fixed order. */
+/** The JSON text stored in the vault: version 2, only known fields, in a fixed order. */
 export function serializeAppearance(appearance: Appearance): string {
   return JSON.stringify({
-    v: 1,
-    accent: appearance.accent,
+    v: 2,
+    primary: appearance.primary,
+    secondary: appearance.secondary,
+    tertiary: appearance.tertiary,
     window: appearance.window,
     container: appearance.container,
     text: appearance.text,
@@ -149,7 +189,7 @@ export function parseAppearanceFile(text: string): FileResult {
   if (!isObject(file) || file.format !== FILE_FORMAT) {
     return fail('notAppearance')
   }
-  if (file.v !== 1) return fail('version')
+  if (file.v !== 1 && file.v !== 2) return fail('version')
   const extra = unknownKey(file, ['format', 'v', 'colorScheme', 'appearance'])
   if (extra !== undefined) return fail('field', extra)
 
@@ -157,14 +197,18 @@ export function parseAppearanceFile(text: string): FileResult {
   if (colorScheme === null) return fail('field', 'colorScheme')
   const inner = file.appearance
   if (!isObject(inner)) return fail('field', 'appearance')
-  if (inner.v !== 1) return fail('version')
-  const innerExtra = unknownKey(inner, ['v', ...CONTROLS, 'windowHint'])
+  // Both versions must agree: a file of one version holds an appearance of the same version.
+  if (inner.v !== file.v) return fail('version')
+  // Version 1 holds exactly the five fields of spec 035; version 2 the seven of spec 116.
+  const known = file.v === 1 ? V1_CONTROLS : CONTROLS
+  const innerExtra = unknownKey(inner, ['v', ...known, 'windowHint'])
   if (innerExtra !== undefined) return fail('field', `appearance.${innerExtra}`)
 
   const appearance: Appearance = { ...DEFAULT_APPEARANCE }
-  for (const control of CONTROLS) {
-    const choice = validChoice(control, inner[control])
-    if (choice === null) return fail('field', `appearance.${control}`)
+  for (const field of known) {
+    const control: Control = field === 'accent' ? 'primary' : field
+    const choice = validChoice(control, inner[field])
+    if (choice === null) return fail('field', `appearance.${field}`)
     appearance[control] = choice
   }
   if (typeof inner.windowHint !== 'boolean') {
@@ -182,7 +226,7 @@ export function exportFile(
   return `${JSON.stringify(
     {
       format: FILE_FORMAT,
-      v: 1,
+      v: 2,
       colorScheme,
       appearance: JSON.parse(serializeAppearance(appearance)),
     },

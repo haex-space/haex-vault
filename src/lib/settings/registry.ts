@@ -147,7 +147,9 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
       'settings.colorScheme.label',
       'settings.background.label',
       'settings.iconSet.label',
-      'settings.appearance.accent',
+      'settings.appearance.primary',
+      'settings.appearance.secondary',
+      'settings.appearance.tertiary',
       'settings.appearance.window',
       'settings.appearance.container',
       'settings.appearance.text',
@@ -170,6 +172,11 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // Spec 053: the licenses of the bundled icon sets.
   subView('general.licenses', 'general/licenses', 'general', {
     icon: 'lucide:scale',
+    overviewRow: true,
+  }),
+  // Spec 112: what stays on this device, by kind and size.
+  subView('general.localData', 'general/local-data', 'general', {
+    icon: 'lucide:hard-drive',
     overviewRow: true,
   }),
   // "KI" gathers the models and the agents, grouped by task in the overview.

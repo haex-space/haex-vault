@@ -11,6 +11,7 @@ import {
   type Control,
 } from '~/lib/appearance/schema'
 import { isHexColor } from '~/lib/appearance/oklch'
+import { isBrandControl } from '~/lib/appearance/tokens'
 
 const props = defineProps<{
   control: Control
@@ -29,9 +30,9 @@ const custom = computed(() =>
   'custom' in props.modelValue ? props.modelValue.custom : null,
 )
 
-/** The colour a field shows: a sample of the accent, or a light sample of the tint. */
+/** The colour a field shows: a sample of the brand colour, or a light sample of the tint. */
 function swatchColor(preset: { h: number; c: number }): string {
-  return props.control === 'accent'
+  return isBrandControl(props.control)
     ? `oklch(0.65 ${preset.c} ${preset.h})`
     : `oklch(0.85 ${preset.c * 3} ${preset.h})`
 }

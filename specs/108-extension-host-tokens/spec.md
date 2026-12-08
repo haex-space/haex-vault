@@ -183,8 +183,9 @@ extra field is the only difference in its context.
   coalesced context-change event follows that answer and replaces it before the throttle interval elapses.
 - The host's derivation has a value that is not a valid colour: it is never sent (the map holds only valid colours);
   the extension keeps the layer's default for that name.
-- A token the host does not derive yet (the tertiary colour, until step 3 adds its control) is left out; the
-  extension keeps the layer's default for it.
+- A token the host does not derive yet is left out; the extension keeps the layer's default for it. (Since spec 116
+  the host derives all four brand tokens, `secondary` and `tertiary` with their foregrounds, so the map holds 27
+  entries and nothing is left out for that reason.)
 - Many extensions are open: each gets the event; the work of building the map is done once, not per frame.
 - The vault is locked when the colours change: no frame, nothing to send; the colours are remembered for the next frame.
 - An extension tries to send colours itself: it cannot; only the host's own window can set the context.
