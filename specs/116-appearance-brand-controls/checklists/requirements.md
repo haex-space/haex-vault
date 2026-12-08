@@ -32,4 +32,4 @@
 ## Notes
 
 - Version question resolved (2026-12-08): version 2, version 1 still read.
-- FR-011 leaves open how the guard against old neutral names survives the migration flag being off (plan question).
+- Guard question resolved (2026-12-08): small host check next to the layer's check.

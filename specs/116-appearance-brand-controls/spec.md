@@ -44,6 +44,12 @@ of the design check. The wordmark on the start page still takes its gradient fro
   still read: its `accent` becomes `primary` and `secondary` and `tertiary` get their defaults. A file or stored value
   of an unknown version is handled as today (file: refused with the cause `version`; stored: default).
 
+- Q: What guards against the old neutral names once the migration flag is off? → A: Option B. The flag goes off (with
+  it on, the check reports the brand `to-secondary` of the wordmark gradient as an old neutral use, so the host could not
+  use the brand role at all). A small host check, run as part of `pnpm check:design` next to the layer's check, reports
+  the three old class names (`bg-accent`, `text-accent-foreground`, `sidebar-accent` and their variants such as
+  `hover:bg-accent`) in `src/` with file and line and leaves `secondary` alone.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - The person chooses secondary and tertiary (Priority: P1)
@@ -141,14 +147,14 @@ it holds the four new entries with the values painted on the host's own page, an
 ### User Story 5 - The wordmark and the check follow the roles (Priority: P3)
 
 The wordmark gradient on the start page runs from the primary to the secondary colour, so it follows the person's
-choice; by default it looks as it does now. The design check no longer needs its migration mode: it stays at zero
-findings, and a new use of one of the old neutral names is still reported.
+choice; by default it looks as it does now. The design check no longer runs in its migration mode: it stays at zero
+findings, and a new use of one of the old neutral names is still reported by a small check of the host.
 
 **Why this priority**: It completes the step; the host-only gradient variables go and the guard no longer depends on
 a temporary flag.
 
 **Independent Test**: Run the design check with the migration flag off: zero findings. Add `bg-accent` to a file: the
-check still names it (see FR-011). The wordmark's start and end colours equal the primary and the secondary at the
+host's check names it with file and line (FR-011). The wordmark's start and end colours equal the primary and the secondary at the
 default appearance.
 
 **Acceptance Scenarios**:
@@ -157,8 +163,10 @@ default appearance.
    looks as before.
 2. **Given** the person changed the primary colour, **When** the start page is shown, **Then** the gradient starts
    with the new primary.
-3. **Given** the host's check configuration, **When** the check runs, **Then** it reports zero findings and the host
-   no longer sets the migration flag.
+3. **Given** the host's check configuration, **When** `pnpm check:design` runs, **Then** it reports zero findings and the
+   host no longer sets the migration flag.
+4. **Given** a file with `hover:bg-accent`, **When** `pnpm check:design` runs, **Then** it reports that line and fails;
+   a file with `to-secondary` is not reported.
 
 ---
 
@@ -211,10 +219,11 @@ default appearance.
   (spec 108, FR-017). The list of names the host may send is unchanged because it already contains them.
 - **FR-010**: The two host-only gradient variables for the wordmark MUST be removed and the wordmark MUST take its
   gradient from `primary` to `secondary`; at the default appearance it MUST look as before.
-- **FR-011**: The host's design check MUST run with the migration flag off and report zero findings. The guard against
-  the old neutral names MUST NOT disappear with the flag: a new use of `bg-accent`, `text-accent-foreground` or
-  `sidebar-accent` MUST still be reported by a check that runs with the other checks of every change. [How, given that
-  the layer lists old names only in migration mode, is a plan question.]
+- **FR-011**: The host's design check MUST run with the migration flag off and report zero findings. A second, small
+  check of the host MUST report every use of the old neutral class names `bg-accent`, `text-accent-foreground` and
+  `sidebar-accent` (with their `-foreground`, variant and opacity forms) in `src/` with file and line, MUST NOT report
+  the brand `secondary` or `tertiary`, and MUST run with the layer's check as part of `pnpm check:design`, so the CI
+  step of spec 115 covers both.
 - **FR-012**: The 22 colour literals stay under their exception with its reason (spec 115, FR-008) unless the design
   decides them; this change adds no new literal and no new palette class.
 - **FR-013**: The contrast and gamut rules of the appearance code MUST be tested for the two new roles over every
@@ -246,8 +255,8 @@ default appearance.
   frame within one second, without a restart.
 - **SC-005**: The map an extension receives holds exactly the old entries plus the four new ones, with the values the
   host paints.
-- **SC-006**: The design check reports zero findings with the migration flag off, and a deliberately added `bg-accent`
-  is still reported with file and line.
+- **SC-006**: `pnpm check:design` reports zero findings with the migration flag off; a deliberately added `bg-accent`
+  is reported with file and line and a `to-secondary` is not.
 - **SC-007**: The wordmark gradient at the default appearance has the same start and end colour as before, and follows a
   changed primary.
 
