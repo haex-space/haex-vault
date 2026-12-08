@@ -15,7 +15,7 @@ use ts_rs::TS;
 use super::folders::{LocalFolder, Roots};
 use super::registry::{kind_def, kind_of_table, KINDS, NO_SYNC_SUFFIX};
 use super::scan::{
-    children_bytes, folder_bytes, folder_has_data, free_in_file, table_bytes, table_has_data, Read,
+    children_bytes, folder_bytes, free_in_file, table_bytes, table_has_data, Read,
 };
 use super::{Class, KindId, Scope};
 use crate::error::{HaexError, Result};
@@ -146,16 +146,26 @@ pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
         let Some(path) = folder.path(roots) else {
             continue;
         };
+        // One walk: a folder has data when any of its files is not empty, i.e. when its bytes are not 0.
+        let bytes = folder_bytes(&path)?;
         let found = Facts {
-            bytes: folder_bytes(&path)?,
-            has_data: folder_has_data(&path)?,
+            bytes,
+            has_data: bytes > 0,
         };
         facts.kinds.entry(folder.kind()).or_default().add(found);
         named.insert(path);
     }
 
     let not_named = |path: &Path, _is_dir: bool| !named.contains(path);
-    facts.other_bytes = children_bytes(&roots.app_cache, &not_named)?;
+    // On Windows the cache folder and the app data folder are one directory. Then the walk of the
+    // cache folder already reaches the files at the top of the data folder, so the top-level pass
+    // below is skipped, and it must not enter `vaults/`, which only the open vault's pass reads.
+    let one_root = same_dir(&roots.app_cache, roots.vaults.root());
+    let vaults_dir = roots.vaults.vaults_dir();
+    let cache_not_named = |path: &Path, is_dir: bool| {
+        not_named(path, is_dir) && !(one_root && same_dir(path, &vaults_dir))
+    };
+    facts.other_bytes = children_bytes(&roots.app_cache, &cache_not_named)?;
     if let Some(vault) = roots.vault.as_deref() {
         let database_name = DATABASE_FILE;
         let beside_the_database = |path: &Path, is_dir: bool| {
@@ -184,11 +194,22 @@ pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
             .saturating_add(folder_bytes(Path::new(&wal))?)
             .saturating_add(folder_bytes(Path::new(&shm))?);
     }
-    let top_level_files = |path: &Path, is_dir: bool| !is_dir && not_named(path, is_dir);
-    facts.other_bytes = facts
-        .other_bytes
-        .saturating_add(children_bytes(roots.vaults.root(), &top_level_files)?);
+    if !one_root {
+        let top_level_files = |path: &Path, is_dir: bool| !is_dir && not_named(path, is_dir);
+        facts.other_bytes = facts
+            .other_bytes
+            .saturating_add(children_bytes(roots.vaults.root(), &top_level_files)?);
+    }
     Ok(facts)
+}
+
+/// Whether two paths name the same directory: equal as written, or the same after links are resolved.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    a == b
+        || matches!(
+            (a.canonicalize(), b.canonicalize()),
+            (Ok(a), Ok(b)) if a == b
+        )
 }
 
 /// Puts the two readings into the list: every kind of the app (also the empty ones), then the kinds of

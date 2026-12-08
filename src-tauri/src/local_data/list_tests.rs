@@ -357,6 +357,43 @@ fn a_file_in_a_managed_folder_that_no_variant_names_is_other_files() {
     assert_eq!(kind(&overview, "self-test").bytes, 1_000);
 }
 
+// On Windows the cache folder and the app data folder are one directory: every byte under it is
+// counted once, and the vault files do not land in other files.
+#[test]
+fn a_cache_folder_that_is_the_data_folder_counts_each_byte_once() {
+    let mut f = fixture();
+    f.roots.app_cache = f.paths.root().to_path_buf();
+    let before = kind(&list(&f), "other-files").bytes;
+    let file = fs::metadata(f.paths.database(VAULT))
+        .expect("vault file")
+        .len();
+    assert!(
+        before < file,
+        "{before} bytes of other files would include the vault files"
+    );
+
+    write(&f.paths.root().join("unknown-folder").join("blob"), 300);
+    write(
+        &f.paths
+            .folder(VAULT)
+            .join("chat-files")
+            .join("received.bin"),
+        200,
+    );
+    write(&f.paths.database(VAULT).with_extension("db.bak"), 75);
+    write(&f.paths.root().join("vaults-of-the-phone.json"), 50);
+
+    let overview = list(&f);
+
+    assert_eq!(
+        kind(&overview, "other-files").bytes - before,
+        625,
+        "each unnamed file once"
+    );
+    let sum: u64 = overview.kinds.iter().map(|kind| kind.bytes).sum();
+    assert_eq!(sum, overview.total_bytes);
+}
+
 #[test]
 fn the_vault_file_is_shown_apart_and_is_not_other_files() {
     let f = fixture();
