@@ -13,8 +13,10 @@ import {
 } from '../src/lib/appearance/schema.ts'
 
 const custom: Appearance = {
-  v: 1,
-  accent: { custom: '#336699' },
+  v: 2,
+  primary: { custom: '#336699' },
+  secondary: { preset: 'teal' },
+  tertiary: { custom: '#aa8800' },
   window: { preset: 'warm' },
   container: { preset: 'cool' },
   text: { custom: '#102030' },
@@ -54,7 +56,9 @@ test('the file holds only colours, the scheme and the hint', () => {
   ])
   assert.deepEqual(Object.keys(value.appearance), [
     'v',
-    'accent',
+    'primary',
+    'secondary',
+    'tertiary',
     'window',
     'container',
     'text',
@@ -74,8 +78,16 @@ const refused: [string, string, string, string?][] = [
   ['a JSON array', '[]', 'notAppearance'],
   ['another format', file((v) => (v.format = 'other')), 'notAppearance'],
   ['no format', file((v) => delete v.format), 'notAppearance'],
-  ['unknown version', file((v) => (v.v = 2)), 'version'],
-  ['unknown inner version', file((v) => (v.appearance.v = 2)), 'version'],
+  ['unknown version', file((v) => (v.v = 3)), 'version'],
+  ['unknown inner version', file((v) => (v.appearance.v = 3)), 'version'],
+  ['outer 2, inner 1', file((v) => (v.appearance.v = 1)), 'version'],
+  ['outer 1, inner 2', file((v) => (v.v = 1)), 'version'],
+  [
+    'the old field name in a version 2 file',
+    file((v) => (v.appearance.accent = { preset: 'blue' })),
+    'field',
+    'appearance.accent',
+  ],
   [
     'bad colour scheme',
     file((v) => (v.colorScheme = 'auto')),
@@ -102,38 +114,44 @@ const refused: [string, string, string, string?][] = [
     'appearance',
   ],
   [
-    'missing accent',
-    file((v) => delete v.appearance.accent),
+    'missing primary',
+    file((v) => delete v.appearance.primary),
     'field',
-    'appearance.accent',
+    'appearance.primary',
   ],
   [
-    'accent neither preset nor custom',
-    file((v) => (v.appearance.accent = {})),
+    'missing secondary',
+    file((v) => delete v.appearance.secondary),
     'field',
-    'appearance.accent',
+    'appearance.secondary',
   ],
   [
-    'accent with both',
-    file((v) => (v.appearance.accent = { preset: 'teal', custom: '#000000' })),
+    'primary neither preset nor custom',
+    file((v) => (v.appearance.primary = {})),
     'field',
-    'appearance.accent',
+    'appearance.primary',
+  ],
+  [
+    'primary with both',
+    file((v) => (v.appearance.primary = { preset: 'teal', custom: '#000000' })),
+    'field',
+    'appearance.primary',
   ],
   [
     'unknown preset',
-    file((v) => (v.appearance.accent = { preset: 'nope' })),
+    file((v) => (v.appearance.primary = { preset: 'nope' })),
     'field',
-    'appearance.accent',
+    'appearance.primary',
   ],
   [
-    'tint preset in the accent row',
-    file((v) => (v.appearance.accent = { preset: 'rose' })),
+    'tint preset in a brand row',
+    file((v) => (v.appearance.tertiary = { preset: 'rose' })),
     'field',
-    'appearance.accent',
+    'appearance.tertiary',
   ],
   [
-    'accent preset in a tint row',
-    file((v) => (v.appearance.window = { preset: 'teal' })),
+    'brand preset in a tint row',
+    file((v) => (v.appearance.window = { preset: 'fuchsia' })),
     'field',
     'appearance.window',
   ],
@@ -177,7 +195,7 @@ for (const [name, text, reason, field] of refused) {
 test('a file with one valid and one invalid value changes nothing: the result carries no appearance', () => {
   const result = parseAppearanceFile(
     file((v) => {
-      v.appearance.accent = { preset: 'blue' }
+      v.appearance.primary = { preset: 'blue' }
       v.appearance.window = { preset: 'nope' }
     }),
   )
@@ -190,11 +208,94 @@ test('a file with one valid and one invalid value changes nothing: the result ca
 
 test('upper-case hex is accepted and stored in lower case', () => {
   const result = parseAppearanceFile(
-    file((v) => (v.appearance.accent = { custom: '#ABCDEF' })),
+    file((v) => (v.appearance.primary = { custom: '#ABCDEF' })),
   )
   assert.ok(result.ok)
   if (result.ok)
-    assert.deepEqual(result.appearance.accent, { custom: '#abcdef' })
+    assert.deepEqual(result.appearance.primary, { custom: '#abcdef' })
+})
+
+// Spec 116, FR-006: a file as the build before the rename wrote it (version 1, the field `accent`).
+const versionOne = JSON.stringify({
+  format: 'haex-appearance',
+  v: 1,
+  colorScheme: 'dark',
+  appearance: {
+    v: 1,
+    accent: { preset: 'blue' },
+    window: { preset: 'warm' },
+    container: { preset: 'cool' },
+    text: { custom: '#102030' },
+    component: { preset: 'rose' },
+    windowHint: true,
+  },
+})
+
+test('a version 1 file is imported: accent becomes primary, the new roles are the defaults', () => {
+  assert.deepEqual(parseAppearanceFile(versionOne), {
+    ok: true,
+    colorScheme: 'dark',
+    appearance: {
+      v: 2,
+      primary: { preset: 'blue' },
+      secondary: DEFAULT_APPEARANCE.secondary,
+      tertiary: DEFAULT_APPEARANCE.tertiary,
+      window: { preset: 'warm' },
+      container: { preset: 'cool' },
+      text: { custom: '#102030' },
+      component: { preset: 'rose' },
+      windowHint: true,
+    },
+  })
+})
+
+test('a version 1 file is held to the old shape: all or nothing', () => {
+  const edit = (
+    change: (value: { appearance: Record<string, unknown> }) => void,
+  ) => {
+    const value = JSON.parse(versionOne)
+    change(value)
+    return JSON.stringify(value)
+  }
+  const refusedWith = (text: string, reason: string, field?: string) => {
+    const result = parseAppearanceFile(text)
+    assert.equal(result.ok, false)
+    if (!result.ok) {
+      assert.equal(result.reason, reason)
+      assert.equal(result.field, field)
+    }
+  }
+  refusedWith(
+    edit((v) => (v.appearance.primary = { preset: 'blue' })),
+    'field',
+    'appearance.primary',
+  )
+  refusedWith(
+    edit((v) => (v.appearance.secondary = { preset: 'teal' })),
+    'field',
+    'appearance.secondary',
+  )
+  refusedWith(
+    edit((v) => delete v.appearance.accent),
+    'field',
+    'appearance.accent',
+  )
+  refusedWith(
+    edit((v) => (v.appearance.accent = { preset: 'rose' })),
+    'field',
+    'appearance.accent',
+  )
+})
+
+test('the export is version 2, names the new roles and never says accent', () => {
+  for (const appearance of [DEFAULT_APPEARANCE, custom]) {
+    const text = exportFile(appearance, 'light')
+    const value = JSON.parse(text)
+    assert.equal(value.v, 2)
+    assert.equal(value.appearance.v, 2)
+    assert.equal('accent' in value.appearance, false)
+    assert.equal(text.includes('accent'), false)
+  }
 })
 
 // Spec 115, SC-006: a vault stored before the rename opens with the same derived neutrals. The values

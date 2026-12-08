@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * "Allgemein → Erscheinungsbild" (spec 023-settings-app FR-013, spec 035-appearance-and-fields,
- * spec 042): the colour scheme, then the accent colour, the backgrounds, the text and component tints like the COSMIC dialog "Aussehen", with
+ * spec 042): the colour scheme, then the three brand colours, the backgrounds, the text and component tints like the COSMIC dialog "Aussehen", with
  * import, export and reset. Every choice is saved as soon as it is made (no save button) and
  * silently; a failure shows as a toast, and so does the result of an import or an export.
  */
@@ -24,8 +24,18 @@ const failed = (text: string) => toast.error(text)
 
     <SettingsGroup>
       <SettingsAppearanceColorRow
-        control="accent"
-        title-key="accent"
+        control="primary"
+        title-key="primary"
+        @failed="failed"
+      />
+      <SettingsAppearanceColorRow
+        control="secondary"
+        title-key="secondary"
+        @failed="failed"
+      />
+      <SettingsAppearanceColorRow
+        control="tertiary"
+        title-key="tertiary"
         @failed="failed"
       />
       <SettingsAppearanceColorRow

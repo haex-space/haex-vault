@@ -10,22 +10,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The brand gradient of the wordmark: sky into fuchsia, as haex-vault 2.x (Legacy) had it. */
-@theme inline {
-  --color-brand-from: var(--brand-from);
-  --color-brand-to: var(--brand-to);
-}
-
-:root {
-  --brand-from: oklch(0.628 0.137 237);
-  --brand-to: oklch(0.62 0.21 322);
-}
-
-.dark {
-  --brand-from: oklch(0.72 0.16 237);
-  --brand-to: oklch(0.74 0.2 322);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

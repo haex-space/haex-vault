@@ -3,8 +3,9 @@
 // `scripts/check-appearance*.ts`, which measures every pair of the token map for every colour field.
 //
 // Order: the tints give the surfaces and texts at the lightness the scheme has anyway; pairs that
-// would be too faint lose chroma first, then the text moves in lightness; the accent then looks for the
-// lightness nearest to its own at which its label and its role as a control are readable.
+// would be too faint lose chroma first, then the text moves in lightness; each brand role then looks
+// for the lightness nearest to its own at which its label is readable (the primary also as a control
+// against every surface; spec 116, research D4).
 import {
   contrast,
   contrastRgb,
@@ -21,21 +22,24 @@ import {
   rgbToOklch,
   type Oklch,
 } from './oklch.ts'
-import { ACCENT_PRESETS, TINT_PRESETS } from './presets.ts'
+import { BRAND_PRESETS, TINT_PRESETS } from './presets.ts'
 import type { Appearance, ColorChoice, Control } from './schema.ts'
 import {
+  BRAND_START,
   CONTROL_PAIRS,
   DEFAULT_LIGHTNESS,
   SURFACES,
   TEXT_PAIRS,
   TOKEN_CONTROL,
   TOKEN_NAMES,
+  isBrandControl,
+  type BrandControl,
   type Scheme,
   type TintToken,
   type TokenName,
 } from './tokens.ts'
 
-export type AdjustmentReason = 'accent-contrast' | 'text-contrast'
+export type AdjustmentReason = 'brand-contrast' | 'text-contrast'
 export interface Adjustment {
   control: Control
   kind: 'lightness' | 'chroma'
@@ -64,11 +68,10 @@ const MARGIN = 0.02
 
 const WHITE: Oklch = { l: 0.985, c: 0, h: 0 }
 const BLACK: Oklch = { l: 0.145, c: 0, h: 0 }
-const ACCENT_START: Record<Scheme, number> = { light: 0.65, dark: 0.7 }
 
 /** Resolves a tint's hue and capped chroma; an invalid choice falls back to a neutral tint. */
 function tintOf(
-  control: Exclude<Control, 'accent'>,
+  control: Exclude<Control, BrandControl>,
   choice: ColorChoice,
 ): { h: number; c: number } {
   const cap = CHROMA_CAP[control]
@@ -83,20 +86,30 @@ function tintOf(
   return { h, c: Math.min(c, cap) }
 }
 
-/** Resolves the initial accent, using scheme lightness for presets and a teal fallback. */
-function accentStart(choice: ColorChoice, scheme: Scheme): Oklch {
+/** The colour a brand role starts from: a preset at the role's lightness for the scheme (and its own
+ * dark chroma where it has one), a custom colour as it is, a teal fallback for an invalid choice. */
+function brandStart(
+  control: BrandControl,
+  choice: ColorChoice,
+  scheme: Scheme,
+): Oklch {
+  const l = BRAND_START[control][scheme]
   if ('preset' in choice) {
     const preset =
-      ACCENT_PRESETS.find((p) => p.id === choice.preset) ?? ACCENT_PRESETS[0]!
-    return { l: ACCENT_START[scheme], c: preset.c, h: preset.h }
+      BRAND_PRESETS.find((p) => p.id === choice.preset) ?? BRAND_PRESETS[0]!
+    return {
+      l,
+      c: scheme === 'dark' ? (preset.cDark ?? preset.c) : preset.c,
+      h: preset.h,
+    }
   }
   const rgb = parseHex(choice.custom)
-  return rgb ? rgbToOklch(rgb) : { l: ACCENT_START[scheme], c: 0.17, h: 180 }
+  return rgb ? rgbToOklch(rgb) : { l, c: 0.17, h: 180 }
 }
 
 /**
  * Derives CSS tokens for a resolved scheme without changing the stored appearance. Adjusts tints
- * and accent lightness for contrast and returns adjustment notices alongside the token strings.
+ * and the lightness of the brand roles for contrast and returns adjustment notices alongside the token strings.
  */
 export function derive(appearance: Appearance, scheme: Scheme): Derived {
   const adjustments: Adjustment[] = []
@@ -132,7 +145,7 @@ export function derive(appearance: Appearance, scheme: Scheme): Derived {
     })
   }
   const isTint = (name: TokenName): name is TintToken =>
-    TOKEN_CONTROL[name] !== 'accent'
+    !isBrandControl(TOKEN_CONTROL[name])
 
   // Text pairs of tinted tokens: chroma first, then the lightness of the text.
   const textPairs = TEXT_PAIRS.filter(
@@ -165,46 +178,59 @@ export function derive(appearance: Appearance, scheme: Scheme): Derived {
     if (!changed) break
   }
 
-  // The accent: the lightness nearest to its own at which a label on it and the accent as a control
-  // against every surface are readable.
+  // The brand roles: the lightness nearest to the role's own at which a label on it is readable; the
+  // primary is also a control (the ring, the active state), so it must stand out from every surface.
   const surfaceRgb = SURFACES.map((name) => oklchToRgb(tintColor(name)))
   const whiteRgb = oklchToRgb(WHITE)
   const blackRgb = oklchToRgb(BLACK)
-  const start = accentStart(appearance.accent, scheme)
-  const solved = solveLightness(start, (candidate) => {
-    const rgb = oklchToRgb(candidate)
-    return (
-      Math.max(contrastRgb(rgb, whiteRgb), contrastRgb(rgb, blackRgb)) >=
-        TEXT_MIN + MARGIN &&
-      surfaceRgb.every(
-        (surface) => contrastRgb(rgb, surface) >= CONTROL_MIN + MARGIN,
+  const brand = (control: BrandControl) => {
+    const choice = appearance[control]
+    const start = brandStart(control, choice, scheme)
+    const meetsContrast = (candidate: Oklch) => {
+      const rgb = oklchToRgb(candidate)
+      return (
+        Math.max(contrastRgb(rgb, whiteRgb), contrastRgb(rgb, blackRgb)) >=
+          TEXT_MIN + MARGIN &&
+        (control !== 'primary' ||
+          surfaceRgb.every(
+            (surface) => contrastRgb(rgb, surface) >= CONTROL_MIN + MARGIN,
+          ))
       )
-    )
-  })
-  const accent = mapToGamut(solved ?? start)
-  const accentRgb = oklchToRgb(accent)
-  const label =
-    contrastRgb(accentRgb, whiteRgb) >= TEXT_MIN + MARGIN ? WHITE : BLACK
-  if (
-    'custom' in appearance.accent &&
-    solved !== null &&
-    Math.abs(solved.l - start.l) > 0.0015
-  ) {
-    note({ control: 'accent', kind: 'lightness', reason: 'accent-contrast' })
+    }
+    const solved = meetsContrast(start)
+      ? start
+      : solveLightness(start, meetsContrast)
+    const color = mapToGamut(solved ?? start)
+    const label =
+      contrastRgb(oklchToRgb(color), whiteRgb) >= TEXT_MIN + MARGIN
+        ? WHITE
+        : BLACK
+    if (
+      'custom' in choice &&
+      solved !== null &&
+      Math.abs(solved.l - start.l) > 0.0015
+    ) {
+      note({ control, kind: 'lightness', reason: 'brand-contrast' })
+    }
+    return { color: formatOklch(color), label: formatOklch(label) }
   }
 
   const tokens = {} as Record<TokenName, string>
   for (const name of TOKEN_NAMES) {
     if (isTint(name)) tokens[name] = formatOklch(tintColor(name))
   }
-  const accentText = formatOklch(accent)
-  const labelText = formatOklch(label)
-  tokens.primary = accentText
-  tokens.ring = accentText
-  tokens['sidebar-primary'] = accentText
-  tokens['sidebar-ring'] = accentText
-  tokens['primary-foreground'] = labelText
-  tokens['sidebar-primary-foreground'] = labelText
+  const primary = brand('primary')
+  tokens.primary = primary.color
+  tokens.ring = primary.color
+  tokens['sidebar-primary'] = primary.color
+  tokens['sidebar-ring'] = primary.color
+  tokens['primary-foreground'] = primary.label
+  tokens['sidebar-primary-foreground'] = primary.label
+  for (const control of ['secondary', 'tertiary'] as const) {
+    const { color, label } = brand(control)
+    tokens[control] = color
+    tokens[`${control}-foreground`] = label
+  }
   return { tokens, adjustments }
 }
 

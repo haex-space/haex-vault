@@ -11,7 +11,7 @@ import {
 } from '../src/lib/appearance/contrast.ts'
 import { derive } from '../src/lib/appearance/derive.ts'
 import { oklchToRgb, parseOklch, toHex } from '../src/lib/appearance/oklch.ts'
-import { ACCENT_PRESETS, TINT_PRESETS } from '../src/lib/appearance/presets.ts'
+import { BRAND_PRESETS, TINT_PRESETS } from '../src/lib/appearance/presets.ts'
 import {
   DEFAULT_APPEARANCE,
   type Appearance,
@@ -19,9 +19,11 @@ import {
   type Control,
 } from '../src/lib/appearance/schema.ts'
 import {
+  BRAND_CONTROLS,
   CONTROL_PAIRS,
   SURFACES,
   TEXT_PAIRS,
+  isBrandControl,
   type Scheme,
   type TokenName,
 } from '../src/lib/appearance/tokens.ts'
@@ -47,7 +49,7 @@ function extremeHexes(): string[] {
 }
 
 function choicesFor(control: Control): ColorChoice[] {
-  const presets = control === 'accent' ? ACCENT_PRESETS : TINT_PRESETS
+  const presets = isBrandControl(control) ? BRAND_PRESETS : TINT_PRESETS
   return [
     ...presets.map((preset) => ({ preset: preset.id })),
     ...extremeHexes().map((custom) => ({ custom })),
@@ -86,7 +88,9 @@ test('the defaults reach the limits in both schemes', () => {
 })
 
 for (const control of [
-  'accent',
+  'primary',
+  'secondary',
+  'tertiary',
   'window',
   'container',
   'text',
@@ -113,21 +117,23 @@ test('all four tints at the extreme at once, for three hues, keep every pair rea
   const failures: string[] = []
   const stops = ['#ff0000', '#00ff00', '#0000ff']
   const grey = ['#000000', '#ffffff']
-  for (const accent of [...stops, ...grey]) {
+  for (const brand of [...stops, ...grey]) {
     for (const tint of [...stops, ...grey, '#ffff00', '#ff00ff']) {
       for (const scheme of SCHEMES) {
         failures.push(
           ...measure(
             {
               ...DEFAULT_APPEARANCE,
-              accent: { custom: accent },
+              primary: { custom: brand },
+              secondary: { custom: brand },
+              tertiary: { custom: brand },
               window: { custom: tint },
               container: { custom: tint },
               text: { custom: tint },
               component: { custom: tint },
             },
             scheme,
-            `all ${tint} accent ${accent}`,
+            `all ${tint} brand ${brand}`,
           ),
         )
       }
@@ -182,17 +188,33 @@ test('text and component tints change only their own tokens', () => {
   assert.equal(violetComponent.background, base.background)
   assert.equal(violetComponent.card, base.card)
   assert.equal(violetComponent.foreground, base.foreground)
-  // The brand roles are not derived (spec 115): a component tint never reaches them.
-  assert.equal(violetComponent['secondary' as TokenName], undefined)
-  assert.equal(violetComponent['tertiary' as TokenName], undefined)
+  // A component tint never reaches a brand role (spec 115, spec 116).
+  for (const name of BRAND_TOKENS) {
+    assert.equal(violetComponent[name], base[name], name)
+  }
 })
 
-test('no token of the old neutral meaning is derived (spec 115)', () => {
+const BRAND_TOKENS = [
+  'primary',
+  'primary-foreground',
+  'ring',
+  'sidebar-primary',
+  'sidebar-primary-foreground',
+  'sidebar-ring',
+  'secondary',
+  'secondary-foreground',
+  'tertiary',
+  'tertiary-foreground',
+] as const
+
+test('no token of the old neutral meaning is derived, the brand tokens are (spec 115, spec 116)', () => {
   for (const scheme of ['light', 'dark'] as const) {
     const names = Object.keys(derive(DEFAULT_APPEARANCE, scheme).tokens)
+    assert.equal(names.length, 27, `${scheme}: 27 tokens`)
+    for (const name of BRAND_TOKENS) {
+      assert.ok(names.includes(name), `${scheme}: ${name}`)
+    }
     for (const old of [
-      'secondary',
-      'secondary-foreground',
       'accent',
       'accent-foreground',
       'sidebar-accent',
@@ -220,28 +242,37 @@ test('the window hint is not part of the tokens', () => {
   }
 })
 
-test('an accent preset reports no adjustment; a custom one reports its lightness change', () => {
-  for (const preset of ACCENT_PRESETS) {
-    for (const scheme of SCHEMES) {
-      const { adjustments } = derive(
-        { ...DEFAULT_APPEARANCE, accent: { preset: preset.id } },
-        scheme,
-      )
-      assert.deepEqual(adjustments, [], `${preset.id} ${scheme}`)
+test('a brand preset reports no adjustment; a custom primary reports its lightness change', () => {
+  for (const control of BRAND_CONTROLS) {
+    for (const preset of BRAND_PRESETS) {
+      for (const scheme of SCHEMES) {
+        const { adjustments } = derive(
+          { ...DEFAULT_APPEARANCE, [control]: { preset: preset.id } },
+          scheme,
+        )
+        assert.deepEqual(adjustments, [], `${control} ${preset.id} ${scheme}`)
+      }
     }
   }
   const light = derive(
-    { ...DEFAULT_APPEARANCE, accent: { custom: '#ffffaa' } },
+    { ...DEFAULT_APPEARANCE, primary: { custom: '#ffffaa' } },
     'light',
   )
   assert.deepEqual(light.adjustments, [
-    { control: 'accent', kind: 'lightness', reason: 'accent-contrast' },
+    { control: 'primary', kind: 'lightness', reason: 'brand-contrast' },
   ])
   // The stored choice is not touched by the adjustment: the same input gives the same output.
   assert.deepEqual(
-    derive({ ...DEFAULT_APPEARANCE, accent: { custom: '#ffffaa' } }, 'light'),
+    derive({ ...DEFAULT_APPEARANCE, primary: { custom: '#ffffaa' } }, 'light'),
     light,
   )
+  // A light custom secondary is readable with the dark text as it is: no adjustment, and its label is dark.
+  const secondary = derive(
+    { ...DEFAULT_APPEARANCE, secondary: { custom: '#ffe680' } },
+    'light',
+  )
+  assert.deepEqual(secondary.adjustments, [])
+  assert.equal(secondary.tokens['secondary-foreground'], 'oklch(0.145 0 0)')
 })
 
 test('window and container tints change only their own surfaces', () => {
@@ -262,13 +293,18 @@ test('window and container tints change only their own surfaces', () => {
   }
 })
 
-test('the accent keeps its hue in both schemes and is derived in lightness for each', () => {
-  for (const preset of ACCENT_PRESETS.filter((p) => p.c > 0)) {
-    const appearance = { ...DEFAULT_APPEARANCE, accent: { preset: preset.id } }
-    const light = parseOklch(derive(appearance, 'light').tokens.primary)!
-    const dark = parseOklch(derive(appearance, 'dark').tokens.primary)!
-    assert.equal(light.h, dark.h, preset.id)
-    assert.notEqual(light.l, dark.l, preset.id)
+test('a brand role keeps its hue in both schemes and is derived in lightness for each', () => {
+  for (const control of BRAND_CONTROLS) {
+    for (const preset of BRAND_PRESETS.filter((p) => p.c > 0)) {
+      const appearance = {
+        ...DEFAULT_APPEARANCE,
+        [control]: { preset: preset.id },
+      }
+      const light = parseOklch(derive(appearance, 'light').tokens[control])!
+      const dark = parseOklch(derive(appearance, 'dark').tokens[control])!
+      assert.equal(light.h, dark.h, `${control} ${preset.id}`)
+      assert.notEqual(light.l, dark.l, `${control} ${preset.id}`)
+    }
   }
 })
 

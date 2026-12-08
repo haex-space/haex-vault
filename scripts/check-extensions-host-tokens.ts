@@ -5,13 +5,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { derive } from '../src/lib/appearance/derive.ts'
-import { ACCENT_PRESETS, TINT_PRESETS } from '../src/lib/appearance/presets.ts'
+import { BRAND_PRESETS, TINT_PRESETS } from '../src/lib/appearance/presets.ts'
 import {
   CONTROLS,
   DEFAULT_APPEARANCE,
   type Appearance,
 } from '../src/lib/appearance/schema.ts'
-import type { Scheme, TokenName } from '../src/lib/appearance/tokens.ts'
+import {
+  isBrandControl,
+  type Scheme,
+  type TokenName,
+} from '../src/lib/appearance/tokens.ts'
 import {
   HOST_TOKEN_NAMES,
   hostTokensOf,
@@ -51,10 +55,6 @@ const LAYER_NAMES = [
 ]
 
 const NOT_SENT = [
-  '--secondary',
-  '--secondary-foreground',
-  '--tertiary',
-  '--tertiary-foreground',
   '--accent',
   '--accent-foreground',
   '--sidebar-accent',
@@ -66,7 +66,7 @@ const SCHEMES: Scheme[] = ['light', 'dark']
 function appearances(): Array<[string, Appearance]> {
   const out: Array<[string, Appearance]> = [['defaults', DEFAULT_APPEARANCE]]
   for (const control of CONTROLS) {
-    const presets = control === 'accent' ? ACCENT_PRESETS : TINT_PRESETS
+    const presets = isBrandControl(control) ? BRAND_PRESETS : TINT_PRESETS
     for (const preset of presets) {
       out.push([
         `${control} preset ${preset.id}`,
@@ -89,7 +89,7 @@ test('the host list is the 27 names of the layer', () => {
   assert.equal(new Set(HOST_TOKEN_NAMES).size, HOST_TOKEN_NAMES.length)
 })
 
-test('the map holds 23 names of the host list with values equal to what the appearance derived', () => {
+test('the map holds all 27 names of the host list with values equal to what the appearance derived', () => {
   const sets = appearances()
   assert.ok(sets.length > 30)
   for (const [label, appearance] of sets) {
@@ -97,7 +97,7 @@ test('the map holds 23 names of the host list with values equal to what the appe
       const derived = derive(appearance, scheme).tokens
       const map = hostTokensOf(derived)
       const names = Object.keys(map)
-      assert.equal(names.length, 23, `${label} ${scheme}`)
+      assert.equal(names.length, 27, `${label} ${scheme}`)
       for (const key of names) {
         assert.ok(key.startsWith('--'), key)
         const name = key.slice(2)
@@ -113,11 +113,24 @@ test('the map holds 23 names of the host list with values equal to what the appe
   }
 })
 
-test('no name of the old neutral meaning and no brand role without a value is sent', () => {
-  const map = hostTokensOf(derive(DEFAULT_APPEARANCE, 'light').tokens)
-  for (const name of NOT_SENT) assert.ok(!(name in map), name)
-  // The neutral value is sent as `muted`; the host derives no `secondary` any more (spec 115).
-  assert.ok('--muted' in map)
+test('no name of the old neutral meaning is sent, the four brand tokens are (spec 116)', () => {
+  for (const scheme of SCHEMES) {
+    const derived = derive(DEFAULT_APPEARANCE, scheme).tokens
+    const map = hostTokensOf(derived)
+    for (const name of NOT_SENT) assert.ok(!(name in map), name)
+    // The neutral value is sent as `muted`; the brand roles carry their own values, not a grey.
+    assert.ok('--muted' in map)
+    for (const name of [
+      'secondary',
+      'secondary-foreground',
+      'tertiary',
+      'tertiary-foreground',
+    ] as const) {
+      assert.equal(map[`--${name}`], derived[name], `${scheme} ${name}`)
+    }
+    assert.notEqual(map['--secondary'], map['--muted'])
+    assert.notEqual(map['--tertiary'], map['--muted'])
+  }
 })
 
 test('no appearance gives an empty map', () => {

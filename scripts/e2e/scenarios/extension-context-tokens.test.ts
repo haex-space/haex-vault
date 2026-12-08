@@ -14,7 +14,7 @@ import {
 } from '../lib/extensions.ts'
 
 // Spec 108 (host sends the colour tokens to extension frames), T018 and quickstart 1 and 3: an open
-// extension's context carries `tokens`; changing the accent or the colour scheme reaches it as
+// extension's context carries `tokens`; changing a brand colour or the colour scheme reaches it as
 // `haextension:context:changed` with the values haex-vault itself shows (renamed neutral names
 // included); a context asked for afterwards holds the same map; resetting the appearance sends the
 // default values. The probe only records what the host sends, it applies nothing.
@@ -97,7 +97,7 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
   assert.ok(
     (
       await runAction(page, 'settings.appearance.set', {
-        accent: { preset: 'blue' },
+        primary: { preset: 'blue' },
       })
     ).ok,
   )
@@ -123,16 +123,54 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
   for (const old of ['--accent', '--accent-foreground', '--sidebar-accent']) {
     assert.ok(!(old in sent), `${old} is not sent`)
   }
-  assert.ok(
-    !('--secondary' in sent) && !('--tertiary' in sent),
-    'no brand colour the host does not derive is sent',
-  )
+  // The two further brand roles are sent with the values the host shows (spec 116, FR-009).
+  for (const name of [
+    '--secondary',
+    '--secondary-foreground',
+    '--tertiary',
+    '--tertiary-foreground',
+  ]) {
+    assert.equal(
+      sent[name],
+      await theme(page, name),
+      `${name} as the host shows it`,
+    )
+  }
+  assert.equal(Object.keys(sent).length, 27, 'all 27 names of the layer')
   assert.deepEqual(
     (await contextNow(page, probe)).tokens,
     sent,
     'a context asked for afterwards holds the same map',
   )
-  ctx.step('an accent change reaches the probe with the host values')
+  ctx.step('a primary change reaches the probe with the host values')
+
+  // A change of the tertiary reaches the frame within a second and moves no other entry (spec 116, US4).
+  const beforeTertiary = (await lastContext(page, probe))!.tokens!
+  assert.ok(
+    (
+      await runAction(page, 'settings.appearance.set', {
+        tertiary: { preset: 'teal' },
+      })
+    ).ok,
+  )
+  const tertiary = await theme(page, '--tertiary')
+  assert.notEqual(tertiary, beforeTertiary['--tertiary'])
+  await ctx.waitFor(
+    'the probe to hear of the tertiary',
+    async () =>
+      (await lastContext(page, probe))?.tokens?.['--tertiary'] === tertiary,
+    { fixed: true, timeoutMs: 1_000 },
+  )
+  const afterTertiary = (await lastContext(page, probe))!.tokens!
+  for (const name of Object.keys(afterTertiary)) {
+    if (name === '--tertiary' || name === '--tertiary-foreground') continue
+    assert.equal(
+      afterTertiary[name],
+      beforeTertiary[name],
+      `${name} is unchanged`,
+    )
+  }
+  ctx.step('a tertiary change reaches the probe and moves nothing else')
 
   // The dark scheme changes the values; the theme name follows.
   assert.ok(
@@ -170,7 +208,7 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
     assert.ok(
       (
         await runAction(page, 'settings.appearance.set', {
-          accent: { custom: hex },
+          primary: { custom: hex },
         })
       ).ok,
     )
@@ -188,7 +226,7 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
   // gets the default values the host shows.
   assert.ok((await runAction(page, 'settings.appearance.reset')).ok)
   const defaults = await theme(page, '--primary')
-  assert.notEqual(defaults, last, 'the reset changed the accent')
+  assert.notEqual(defaults, last, 'the reset changed the primary')
   await ctx.waitFor(
     'the probe to hear of the reset',
     async () =>
