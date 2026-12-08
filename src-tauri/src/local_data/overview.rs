@@ -14,9 +14,7 @@ use ts_rs::TS;
 
 use super::folders::{LocalFolder, Roots};
 use super::registry::{kind_def, kind_of_table, KINDS, NO_SYNC_SUFFIX};
-use super::scan::{
-    children_bytes, folder_bytes, free_in_file, table_bytes, table_has_data, Read,
-};
+use super::scan::{children_bytes, folder_bytes, free_in_file, table_bytes, table_has_data, Read};
 use super::{Class, KindId, Scope};
 use crate::error::{HaexError, Result};
 use crate::instances::vault_paths::DATABASE_FILE;
