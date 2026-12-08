@@ -176,13 +176,15 @@ The person wants a clean start before reproducing a problem, or does not want ol
 
 **Why this priority**: The history is bounded anyway; clearing by hand is a convenience and a privacy choice.
 
-**Independent Test**: Fill the history, clear it, confirm, and check that the page is empty and stays empty after a
-restart, and that the diagnostic log files of the vault are emptied as well.
+**Independent Test**: Fill the history, clear it, confirm, and check that the page lists no kept toast and no log line
+from before the clearing, and still lists none after a restart; the entries of the extension logs stay, since they have
+their own deletion (FR-009); new entries start from the clearing on.
 
 **Acceptance Scenarios**:
 
 1. **Given** the page, **When** the person chooses "Verlauf leeren" and confirms, **Then** every kept toast and every
-   line of the vault's diagnostic log on this device is deleted, and new entries start from that moment.
+   line of the vault's diagnostic log on this device is deleted, the entries of the extension logs stay, and new entries
+   start from that moment.
 2. **Given** the confirmation, **When** the person cancels, **Then** nothing is deleted.
 
 ### Edge Cases
@@ -212,8 +214,8 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 
 - **FR-001**: The settings MUST offer a page "Meldungen" in the general settings, next to "Protokoll" (spec 098), that is
   found through the settings search. The window manager MUST NOT get an icon, counter or panel for it.
-- **FR-002**: Every toast shown while a vault is unlocked MUST be kept, and a toast shown before the unlock MUST NOT be
-  kept or buffered: errors, warnings, successes and information, including those shown for an extension (spec 017) and
+- **FR-002**: Every toast shown while a vault is unlocked MUST be kept, also when the diagnostic log of that vault could
+  not be attached, and a toast shown before the unlock MUST NOT be kept or buffered: errors, warnings, successes and information, including those shown for an extension (spec 017) and
   those shown when the system did not show a notification (spec 043 FR-023). A toast MUST be kept with the time it was
   shown, its kind, its title and description as shown, and its origin (the part of the app or the extension that raised
   it). The cause behind an error is in the log lines next to it (FR-004, FR-006).
@@ -275,9 +277,10 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - **SC-004**: The page opens and filters a full history (500 toasts plus the largest log of spec 098) in under one second
   on the slowest supported device.
 - **SC-005**: A ticket preview holds none of a set of personal strings seeded on the device (user name, home folder in a
-  path, host name, network address).
+  path, host name, IP or MAC address).
 - **SC-006**: A person can go from an error entry to a prefilled public ticket form in at most three steps.
-- **SC-007**: After "Verlauf leeren" and a restart, the page lists no entry from before the clearing.
+- **SC-007**: After "Verlauf leeren" and a restart, the page lists no kept toast and no diagnostic-log line from before
+  the clearing; entries of the extension logs are still listed, as FR-009 keeps them.
 
 ## Assumptions
 

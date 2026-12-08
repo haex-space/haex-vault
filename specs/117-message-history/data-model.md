@@ -22,8 +22,10 @@ Index on `(vault_device_uuid, last_at)`.
 Validation: an unknown `kind` is refused by the command. Texts longer than the limit are cut with the 098 mark. `repeats`
 and `last_at` only grow.
 
-Bounds (FR-008): after each write and once at the unlock, in one transaction, rows of this device with `last_at` older
-than 30 days and rows beyond the newest 500 of this device are deleted.
+Bounds (FR-008): rows of this device with `last_at` older than 30 days and rows beyond the newest 500 of this device are
+deleted, in one transaction, after each write, once at the unlock, and every hour while the vault is open (a timer of the
+session, ended with the close), so a vault that stays open and quiet does not keep a row past its 30 days. Listing never
+returns a row older than 30 days, pruned yet or not.
 
 Registration: the table is listed in `src-tauri/src/local_data/registry.rs` as kind `message-history` (Vault, Clearable,
 loss: "the kept toasts of this device"), which the migrated-vault test demands.
@@ -36,26 +38,31 @@ loss: "the kept toasts of this device"), which the migrated-vault test demands.
                                      └─ dismissed while loading ──► written as info
  same kind+title+description within 10 s of the last entry ──► repeats + 1, last_at = now
  updated by id (e.g. loading → error) ──► kind, title, description, last_at replaced
- older than 30 days / beyond 500 ──► deleted
+ older than 30 days / beyond 500 ──► deleted (after a write, at the unlock, hourly)
  "Verlauf leeren" (spec 112) ──► all rows of the kind deleted
 ```
 
 ## History entry (not stored; built by `message_history_list`)
 
-| Field     | Meaning                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `source`  | `toast`, `log` (spec 098) or `extension` (spec 017 US5)                                   |
-| `key`     | stable within one read: the toast id, the log line's file offset, the extension entry id  |
-| `at`      | Unix milliseconds (for a toast its `last_at`; for a log line parsed per research R5)      |
-| `firstAt` | toasts only                                                                               |
-| `kind`    | `error`, `warning`, `success`, `info` (mapping in research R6)                            |
-| `level`   | the original level text of a log or extension line (`ERROR`, `warn`, …); none for a toast |
-| `origin`  | app or extension name, backend module path, `ui`, or the extension's name                 |
-| `title`   | the toast title, or the first line of a log record                                        |
-| `text`    | the toast description, or the remaining lines of the record (a stack)                     |
-| `repeats` | toasts only                                                                               |
+| Field     | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `source`  | `toast`, `log` (spec 098) or `extension` (spec 017 US5)                                       |
+| `key`     | stable across reads: the toast id, the log line's content key (below), the extension entry id |
+| `at`      | Unix milliseconds (for a toast its `last_at`; for a log line parsed per research R5)          |
+| `firstAt` | toasts only                                                                                   |
+| `kind`    | `error`, `warning`, `success`, `info` (mapping in research R6)                                |
+| `level`   | the original level text of a log or extension line (`ERROR`, `warn`, …); none for a toast     |
+| `origin`  | app or extension name, backend module path, `ui`, or the extension's name                     |
+| `title`   | the toast title, or the first line of a log record                                            |
+| `text`    | the toast description, or the remaining lines of the record (a stack)                         |
+| `repeats` | toasts only                                                                                   |
 
 Order: `at` descending, then `source`, then `key`. The cursor of a page is the last entry's `(at, source, key)`.
+
+Content key of a log line: a hash of the record's raw text (all its lines), followed by `#n` when `n` earlier records of
+the same millisecond have the same text. It does not depend on the file or the offset, so a rotation or a compaction of
+the log (spec 098 FR-011 renames `haex.log` to `haex.log.1` and moves lines) leaves a key as it was, and a cursor saved
+before the rotation still points at the same place.
 
 ## Ticket draft (not stored; built by `message_history_ticket`)
 
@@ -66,6 +73,7 @@ Order: `at` descending, then `source`, then `key`. The cursor of a page is the l
 | `body`         | environment, the entry, and its neighbours (±10 s, at most 100) in a fenced block, scrubbed     |
 | `link`         | the new-issue link; the short form when the full one would pass 7 000 characters (research R10) |
 | `shortened`    | whether the link holds the short body and the full body is to be pasted                         |
+| (link bound)   | the link is never longer than 7 000 characters, counted after URL encoding                      |
 | `securityLink` | the repository's private vulnerability report form, for a security finding (research R10)       |
 
 Every text field has passed `report::scrub` (research R9) before it reaches the interface.

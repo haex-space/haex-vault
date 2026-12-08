@@ -40,22 +40,28 @@ runs collide); collapsing on the backend (the recorder already has the last entr
 ## R3 Where kept toasts live
 
 **Decision**: A table `haex_message_history_no_sync` in the vault (one migration), written only through an app command
-that carries the session token of the unlocked vault, as `diagnostic_log_ui_message` does (098 FR-007). The backend
-drops a write whose token is not the current one, so a toast queued while a vault closes never lands in the next vault.
+that carries the message history's own session token of the unlocked vault, shaped like the one of
+`diagnostic_log_ui_message` (098 FR-007). The backend creates the token at the unlock (`message_history::session`,
+started with the session services) and clears it at the close, and tells the interface through `message_history_session`
+and the event `haex:message-history-session`. It drops a write whose token is not the current one, so a toast queued while
+a vault closes never lands in the next vault. The token does not come from the diagnostic log: the log's session id is
+null when the log could not be attached (an unwritable folder), and the toasts, among them the one that reports the
+unreadable log (FR-014), must still be kept.
 Each row carries `vault_device_uuid`; the page lists only this device's rows, so a vault file copied to another device
 shows nothing of the first device.
 
 **Rationale**: The vault file is encrypted; a toast text can hold the name of an entry, a contact or a file, and spec 098
-FR-009 forbids vault content in the plain log file. `_no_sync` keeps it on the device (operator decision). The token is
-the one the diagnostic log already hands to the interface at the unlock, so the recorder starts and stops with the same
-signal and keeps nothing before the unlock (clarification of 2026-12-08).
+FR-009 forbids vault content in the plain log file. `_no_sync` keeps it on the device (operator decision). The token
+exists exactly while a vault is unlocked, so the recorder keeps nothing before the unlock (clarification of 2026-12-08).
 
 **Alternatives considered**: writing toasts as lines into the 098 log (vault content in a plain file); a store in the
 interface only (lost at the next start, against "später in Ruhe"); reusing `extension_logs_no_sync` (owned per
 extension, capped and purged with the extension).
 
 **Bounds**: after every insert, rows older than 30 days and rows beyond the newest 500 of this device are deleted in the
-same transaction. At the unlock the same pruning runs once, so a vault opened after a long pause is trimmed at once.
+same transaction. At the unlock the same pruning runs once, so a vault opened after a long pause is trimmed at once, and
+a timer of the session runs it every hour, so an open vault without new toasts does not keep a row past its 30 days.
+Listing leaves out rows older than 30 days in any case.
 
 ## R4 Origin of a toast
 
@@ -75,7 +81,9 @@ records: a line that starts with `[date][time][LEVEL][origin] ` begins a record,
 continues it (spec 098 `contracts/log-format.md`). The sink is flushed first (`SINK.flush_sync`). The local date and time
 of a line are turned into Unix milliseconds with the time zone of the device at reading; a line that cannot be parsed
 becomes a continuation of the record before it, or a record of its own with level information and origin `?` when it is
-the first line of a file. A round-trip test runs every record `format_record` can write through the parser.
+the first line of a file. A round-trip test runs every record `format_record` can write through the parser. The key of a record is a hash of its
+raw text with a counter for equal records of the same millisecond (not the file name and offset, which change when the
+log rotates), so a cursor stays valid across a rotation.
 
 **Rationale**: The log stays as spec 098 defines it, and is read, not copied (FR-004). The largest log ("Ausführlich", 5 ×
 4 MiB) parses in well under a second; one read per page request keeps the code simple (ponytail: no index).
@@ -103,9 +111,15 @@ same. Only toasts are success.
 
 **Decision**: One event `haex:message-history-appended`, at most once a second, fired by (a) the toast command after a
 write, (b) a new hook of the diagnostic sink after an append, next to `on_unwritable`/`on_writable`, and (c)
-`extensions::logs::write`. The page then asks for the entries newer than its newest one.
+`extensions::logs::write`. The page then asks for the entries after a cursor 30 seconds before its newest one, drains the answer page by page until
+`more` is false, and merges it by `(source, key)`.
 
-**Rationale**: No polling while nothing happens, and a flood of lines costs one event a second.
+**Rationale**: No polling while nothing happens, and a flood of lines costs one event a second. The time of an entry is
+not a safe watermark: a toast carries the time of the interface and reaches the backend later, a log line is timed when it
+is formatted and written in the order of the writer, and an extension entry is timed before its insert. The overlap and the
+merge pick up what arrives late; `extensions::logs::write` takes its time inside the insert, so extension entries are in
+the order of their ids. A burst of more than 200 entries is read in several pages of the same refresh; above 1 000 the page
+loads again from the newest.
 
 ## R8 Neighbours and the ticket window
 
@@ -120,25 +134,34 @@ pulling in unrelated work. One window for both keeps the preview equal to what t
 **Decision**: A module `src-tauri/src/report/scrub.rs` replaces, in this order: the home folder (from the platform; on
 Windows also with `\` and in its 8.3 form where it appears) with `~`; the user name of the account (from the
 environment) wherever it stands as a word; the host name and the device name (`hardware::hostname`) with `<device>`;
-IPv4 and IPv6 addresses with `<address>`; e-mail addresses with `<email>`. Each value is also searched URL-encoded. Values
-shorter than three characters are not searched for, as in `agent_browser/redaction.rs`.
+IPv4 and IPv6 addresses and MAC addresses (six pairs of hex digits, separated by `:` or `-`) with `<address>`; e-mail
+addresses with `<email>`. Each value is also searched URL-encoded. The user name, the host name and the device name are
+replaced as whole words (the neighbours are not letters or digits) from two characters on, so `ab-cd-error.log` loses
+both. A value of one character is not searched for, since it would erase every such letter of the text; the home folder
+and the e-mail rules still cover it where it stands in a path or an address. This differs on purpose from
+`agent_browser/redaction.rs`, whose minimum of three characters guards secrets the session itself filled.
 
-**Rationale**: These are the personal details spec 111 FR-021 lists; spec 111 SC-012 and this spec's SC-005 test them
-with seeded strings. One module serves both specs (FR-011).
+**Rationale**: These are the personal details spec 111 FR-021 lists, with the network addresses of its research R12 (IPv4,
+IPv6, MAC); spec 111 SC-012 and this spec's SC-005 test them with seeded strings. This spec owns the module while it is
+built first, and spec 111 takes the same rules. One module serves both specs (FR-011).
 
 **Alternatives considered**: `agent_browser/redaction.rs` (removes values the session itself filled, known in advance;
 here the values come from the device).
 
-**Ceiling**: a user name that is also a common word ("admin") is removed from the text as well; the person sees the
-preview before anything leaves the device.
+**Ceiling**: a user name that is also a common word ("admin") is removed from the text as well, and a two-character name
+removes every standalone token of that spelling; a one-character name is not removed outside paths and addresses. The
+person sees the preview before anything leaves the device.
 
 ## R10 The public ticket and security findings
 
 **Decision**: `src-tauri/src/report/ticket.rs` builds the ticket draft (title from the entry, body with environment,
 entry and neighbours in a fenced block) and the link to the repository's new-issue form
 (`https://github.com/haex-space/haex-vault/issues/new` with `title`, `body` and the label `bug`), opened with `openUrl`.
-When the link would be longer than 7 000 characters, the body in the link holds the environment and the entry only, the
-full draft is copied to the clipboard, and the preview says to paste it into the form. The repository address is one
+When the link would be longer than 7 000 characters, the body in the link holds the environment and the entry only, and
+the entry's text is cut (with a mark that says the full text is on the clipboard) until the whole link, counted after URL
+encoding, is at most 7 000 characters; the cut is by encoded length, so text that encodes to many bytes is cut earlier. The
+title of the ticket is at most 80 characters, so the room is never negative. The full draft stays in `body`, is copied to
+the clipboard, and the preview says to paste it into the form. The repository address is one
 constant in that module.
 
 Until spec 111's confidential channel exists, the preview says that a security finding never goes into a public ticket
@@ -163,7 +186,7 @@ level of the diagnostic log. No device name, no vault name.
 
 **Decision**: "Verlauf leeren" calls spec 112's deletion of device data for the kinds `message-history` (new, registered
 in `local_data/registry.rs`) and `diagnostic-log`. It is built after spec 112 US2 is merged (clarification of
-2026-12-08). The extension logs keep their own deletion per extension.
+2026-12-08). The extension logs keep their own deletion per extension (FR-009), so extension entries stay on the page after clearing.
 
 ## R13 Privacy of chat toasts
 

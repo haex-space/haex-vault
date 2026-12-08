@@ -47,7 +47,7 @@ MemoryMax=10G -p MemorySwapMax=0 cargo test <filter> -j 1`, inside `nix develop`
 
 - [ ] T001 [P] Create `src-tauri/src/message_history/mod.rs` with the doc comment of the feature (spec 117, FR-002 to
       FR-008, research R3) and declare `pub mod message_history;` in `src-tauri/src/lib.rs`; sub-modules `store`, `merge`,
-      `commands`, `notify` are added by the tasks that create them
+      `commands`, `notify`, `session` are added by the tasks that create them
 - [ ] T002 [P] Create `src-tauri/src/report/mod.rs` with the doc comment "personal details out and ticket drafts, shared
       by spec 111 FR-021 and spec 117 FR-010/FR-011" and declare `pub mod report;` in `src-tauri/src/lib.rs`
 - [ ] T003 [P] Write the migration `src-tauri/src/identity/migrations_message_history.rs` with
@@ -75,13 +75,16 @@ before anything depends on them.
 
 - [ ] T005 [P] Write `src-tauri/src/diagnostic_log/lines_tests.rs` first: every record `format_record`
       (`src-tauri/src/diagnostic_log/sink.rs:355`) can write parses back to the same time, level, origin and message
-      (round trip, including a stack of several lines, a cut message with the cut mark, an origin with `::`); a line that
+      (round trip, including a stack of several lines, a cut message with the cut mark, an origin with `::`); the `key` of a
+      record is the same before and after the log rotates (`haex.log` becomes `haex.log.1`) and after a compaction, and
+      two equal records of the same millisecond get different keys (`#n`); a line that
       cannot be parsed continues the record before it; such a line first in a file becomes a record with level `INFO` and
       origin `?`; files are read oldest first; the local time becomes Unix milliseconds with the device's time zone
       (research R5)
 - [ ] T006 Implement `src-tauri/src/diagnostic_log/lines.rs` (`LogRecord { at_ms, level, origin, message, key }`,
       `parse(text)`, `read_folder(folder) -> io::Result<Vec<LogRecord>>` using `rotation::files_oldest_first` and
-      `SINK.flush_sync`; `key` = file name and byte offset) until T005 passes; declare it in
+      `SINK.flush_sync`; `key` = hash of the record's raw text plus `#n` for equal records of the same millisecond, data-model.md) until T005
+      passes; declare it in
       `src-tauri/src/diagnostic_log/mod.rs`
 - [ ] T007 [P] Extend `src-tauri/src/extensions/logs.rs`: `LogEntry` gains `extension_id` (ts: `extensionId`); a new
       `read_all(q, device, since_ms, until_ms, limit)` reads every extension's entries of this device in a time window,
@@ -99,7 +102,9 @@ before anything depends on them.
       wire it to `message_history::notify::appended` where the other hooks are wired; if `sink.rs` would pass 500 lines,
       move the hooks into `src-tauri/src/diagnostic_log/sink/hooks.rs` first
 - [ ] T011 Call `message_history::notify::appended()` after a successful insert in `extensions::logs::write`
-      (`src-tauri/src/extensions/logs.rs:110`) (depends on T007, T009)
+      (`src-tauri/src/extensions/logs.rs:110`), and take `created_at` inside the `write_blocking` closure instead of
+      before it, so the insert order is the time order (research R7); extend the test in `logs_tests.rs` (depends on T007,
+      T009)
 - [ ] T012 [P] Draw `SettingsLogEntry` out of `src/components/settings/extensions/ExtensionLogsView.vue:86-110` into
       `src/components/settings/LogEntry.vue` (props: `kind: 'error'|'warning'|'success'|'info'`, `levelLabel`, `at`,
       `origin?`, `title`, `text?`, `detail?`, `repeats?`, `clickable?`; emits `open`; kind always as text, colour only in
@@ -107,8 +112,9 @@ before anything depends on them.
       `data-testid="extension-log-entry"` by passing it through; add the component line of plan.md "UI Building Blocks"
       to `DESIGN.md` §4
 
-**Checkpoint**: `cargo test diagnostic_log extensions::logs message_history::notify` and `pnpm typecheck` pass; the
-extension log view looks as before.
+**Checkpoint**: `cargo test diagnostic_log`, `cargo test extensions::logs` and `cargo test message_history::notify`
+(each its own invocation, since `cargo test` takes one test filter) and `pnpm typecheck` pass; the extension log view
+looks as before.
 
 ---
 
@@ -123,17 +129,23 @@ are listed with time, kind and text; after a restart and unlock they are still t
       replaces `kind`, `title`, `description`, `last_at`, `repeats`; an unknown `kind` is refused; texts longer than 8 KiB
       are cut with the 098 cut mark; "`repeats` and `last_at` only grow"; pruning deletes rows of this device "with
       `last_at` older than 30 days and rows beyond the newest 500" in one transaction and leaves other devices' rows;
-      listing returns only this device's rows, newest first, with a cursor
+      listing returns only this device's rows, newest first, with a cursor, and never a row older than 30 days even before
+      it is pruned
 - [ ] T014 [US1] Implement `src-tauri/src/message_history/store.rs` (`upsert`, `prune(now)`, `list_window(device,
 since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) until T013 passes
 - [ ] T015 [P] [US1] Write `src-tauri/src/message_history/commands_tests.rs` (record part) first: `message_history_record`
       with the token of the attached vault session writes and prunes; with another or no token it writes nothing and
-      returns `Ok(())`; it calls `notify::appended`; at the unlock pruning runs once
+      returns `Ok(())`; it calls `notify::appended`; at the unlock pruning runs once, and the hourly prune deletes a row
+      that passed 30 days while no toast was written (the timer is driven by a test clock); the token exists while the
+      diagnostic sink is detached (log not attachable), so a record is still written then, and it is cleared at the close
 - [ ] T016 [US1] Implement `message_history_record` and the toast part of `message_history_list` (source `toast` only
       for now) in `src-tauri/src/message_history/commands.rs`, types `MessageHistoryToast`, `MessageHistoryEntry`,
-      `MessageHistoryPage`, `MessageHistoryQuery`, `MessageHistoryCursor` as in contracts/commands.md; the token check
-      reuses the diagnostic sink's session (`SINK.session()`); prune once at the unlock from
-      `src-tauri/src/instances/session_services.rs` right after `diagnostic_log::begin`; register the commands in
+      `MessageHistoryPage`, `MessageHistoryQuery`, `MessageHistoryCursor` as in contracts/commands.md; the token is
+      the message history's own, made in `src-tauri/src/message_history/session.rs` at the unlock and cleared at the close
+      (`src-tauri/src/instances/close.rs`, next to `diagnostic_log::end`), not the diagnostic sink's session, which is null
+      when the log cannot be attached; add the command `message_history_session` and the event
+      `haex:message-history-session` (contracts); prune once at the unlock and start the hourly prune timer from
+      `src-tauri/src/instances/session_services.rs` (tracked session work, ended with the close); register the commands in
       `src-tauri/src/invoke_handler.rs` and `src-tauri/src/lib.rs` (until T015 passes)
 - [ ] T017 [P] [US1] Write `scripts/check-message-history.ts` first (node test, add `check:message-history` to
       `package.json`): type mapping `error`→error, `warning`→warning, `success`→success, `info`/`default`/`normal`/
@@ -147,8 +159,8 @@ since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) unt
       passes
 - [ ] T019 [US1] Implement the plugin `src/plugins/messageHistory.client.ts`: in its own `effectScope`, call
       `useVueSonner()` from `vue-sonner` and watch `activeToasts` (and dismissals) into the recorder; take the session
-      token from the `haex:diagnostic-log-changed` event and `diagnostic_log_get` as `src/plugins/diagnosticLog.client.ts`
-      does; origin = the title of the active tab of the focused window in `src/stores/windowManager.ts`; send with
+      token from `message_history_session` and the event `haex:message-history-session` (not from the diagnostic log's
+      status, which has no session when the log cannot be attached); origin = the title of the active tab of the focused window in `src/stores/windowManager.ts`; send with
       `invoke('message_history_record', …)`, dropping every failure silently (never `console.error`, never a toast:
       it would record itself)
 - [ ] T020 [US1] Give the extension host's in-window toasts an id that names the extension: in
@@ -161,7 +173,9 @@ since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) unt
       `src/components/wm/appRoutes.ts` to `~/components/settings/MessageHistoryView.vue`; run `pnpm check:settings`
 - [ ] T022 [US1] Build `src/components/settings/MessageHistoryView.vue`: `SettingsGroup` with one `SettingsLogEntry` per
       entry (newest first), the shared loading state for the first page, the empty line, "Ältere laden" (`UiButton`),
-      refresh with `newerThan` on `haex:message-history-appended`; a failed `message_history_list` is an error toast with
+      refresh on `haex:message-history-appended`: ask with `newerThan` 30 seconds before the newest entry, repeat with the
+      last returned entry until `more` is false, merge by `(source, key)`, and load the newest page again above 1 000
+      new entries (contracts/commands.md); a failed `message_history_list` is an error toast with
       the id `message-history-load`; `data-testid="message-history"`; texts in `settings.messageHistory` (`de`, `en`)
 - [ ] T023 [US1] Write the e2e scenario `scripts/e2e/scenarios/message-history.test.ts` (quickstart M1, M4): a wrong
       passphrase first (its toast must not be listed), unlock, cause a success, a warning and an error toast, wait until
@@ -181,7 +195,9 @@ without a toast and an extension error are listed (quickstart M2).
 
 - [ ] T024 [P] [US2] Write `src-tauri/src/message_history/merge_tests.rs` first: toasts, log records and extension
       entries merge into one list ordered by `at` descending, then `source`, then `key`; the cursor pages without gaps or
-      doubles; kind mapping `ERROR`→error, `WARN`→warning, `INFO`/`DEBUG`→info, extension levels the same; only toasts
+      doubles; a `newerThan` read of 450 entries returns them in chunks of 200 (nearest first) with `more` until the last,
+      none missing; an entry whose time is older than the page's newest entry but within 30 seconds is returned by the
+      overlapping cursor, and a key that is read twice is merged once; kind mapping `ERROR`→error, `WARN`→warning, `INFO`/`DEBUG`→info, extension levels the same; only toasts
       are success; a log record's first line is `title`, the rest `text`; a log that cannot be read gives
       `logReadable: false` and still the toasts; neighbours are every source "from 10 seconds before to 10 seconds after
       it, at most 100", oldest first
@@ -198,8 +214,9 @@ without a toast and an extension error are listed (quickstart M2).
 - [ ] T028 [US2] Show in `MessageHistoryView.vue` how far back each source reaches (`message_history_reach`) and, while
       "Protokoll" is "Standard", a `SettingsRow` with `to` → `general.basic` saying that "Ausführlich" writes more lines;
       when a page comes back with `logReadable: false`, one error toast with the id `message-history-log` at the change to unreadable, not on every refresh (the toast is itself kept and triggers a refresh)
-- [ ] T029 [US2] Extend `scripts/e2e/scenarios/message-history.test.ts` (quickstart M2): import a refused file, open the
-      error toast's entry, assert a log line with the import module stands among its neighbours; let the test extension
+- [ ] T029 [US2] Extend `scripts/e2e/scenarios/message-history.test.ts` (quickstart M2): import the damaged legacy-format file of spec 098 T016 (a blob in the `title` column, built with the helpers of
+      `src-tauri/tests/common/legacy_haex_vault_fixture.rs`), open the error toast's entry, assert the `WARN` line of
+      `legacy_haex_vault` with its cause stands among its neighbours; let the test extension
       write an error to its log, assert it is listed with source extension and its name
 
 **Checkpoint**: US1 and US2 together answer "what happened".
@@ -235,7 +252,9 @@ opens prefilled (quickstart M5, M6).
 - [ ] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
       (Linux, macOS, Windows with `\` and `/`, Android app data path) becomes `~`; the user name as a word is removed,
       not inside other words; host and device name become `<device>`; IPv4 and IPv6 addresses become `<address>`;
-      e-mail addresses become `<email>`; each also URL-encoded; values shorter than three characters are not searched;
+      e-mail addresses become `<email>`; MAC addresses (`:` and `-` separated) become `<address>`; each also URL-encoded;
+      a user name and a host name of two characters (`ab`, `cd`) are removed from `ab-cd-error.log` but not from inside
+      other words, and a name of one character is not searched for;
       the inputs are arguments (`ScrubValues`), so Windows cases run on Linux
 - [ ] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
       folder, the account's user name, `hardware::hostname::suggested_alias()` and the sysinfo host name; `scrub(text,
@@ -244,7 +263,9 @@ opens prefilled (quickstart M5, M6).
       `[<kind>] <first 80 characters>`, environment (app version, build kind, architecture, OS name and version, log
       level; no device or vault name), the entry and its neighbours in a fenced block; every field is scrubbed; the link
       targets `https://github.com/haex-space/haex-vault/issues/new` with `title`, `body`, `labels=bug`, URL-encoded; when
-      it "would be longer than 7 000 characters" the link carries environment and entry only and `shortened` is true;
+      it "would be longer than 7 000 characters" the link carries environment and entry only, `shortened` is true, and
+      the link is at most 7 000 characters after encoding, also for an entry with an 8 KiB description and for text that
+      encodes to many bytes (the entry's text is cut with the mark, the full draft stays in `body`);
       `securityLink` is the private vulnerability report URL
 - [ ] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
       `cfg!(debug_assertions)`, `std::env::consts::ARCH`, `sysinfo::System::long_os_version()`; the repository address is
@@ -270,8 +291,8 @@ opens prefilled (quickstart M5, M6).
 - [ ] T040 [US5] Add "Verlauf leeren" to `MessageHistoryView.vue`: `ShadcnAlertDialog` naming the scope (kept toasts and
       diagnostic log of this device; extension logs stay) and that it is permanent; the destructive `UiButton` calls spec
       112's deletion for `message-history` and `diagnostic-log`; a failure is an error toast; the list reloads
-- [ ] T041 [US5] Extend the e2e scenario: clear, assert the list is empty, restart, assert still empty, show a toast,
-      assert it is listed
+- [ ] T041 [US5] Extend the e2e scenario: clear, assert no toast and no log line from before the clearing is listed (the
+      extension entry of T029 still is), restart, assert the same, show a toast, assert it is listed
 
 ---
 

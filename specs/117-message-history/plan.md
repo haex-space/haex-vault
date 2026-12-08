@@ -9,7 +9,7 @@
 A settings page "Meldungen" lists, in one list ordered by time, every toast the app showed in the unlocked vault, the
 lines of the vault's diagnostic log (spec 098) and the log entries of the extensions (spec 017 US5), with filters, a
 search, the entries around each one and a bug ticket draft. A client plugin sees every toast through `vue-sonner`'s
-public `useVueSonner()` without touching a call site and writes it, with the vault session token of spec 098, into a new
+public `useVueSonner()` without touching a call site and writes it, with a vault session token of its own, into a new
 `_no_sync` table of the encrypted vault (a toast text may hold vault content, which the plain log must not). The log
 lines and extension entries are read where they are; one backend command merges and filters all three. The ticket draft
 removes personal details through a module shared with spec 111 and opens the repository's issue form. "Verlauf leeren"
@@ -75,9 +75,10 @@ Re-check after Phase 1: unchanged, no violation.
   (`node_modules/vue-sonner/lib/index.js:357`, public export). It subscribes to the one toast state and yields each new
   toast and each update of an existing id (progress → success/error), including bare `toast(...)` calls (10 sites, e.g.
   `src/composables/useExtensionHost.ts:162`, `src/composables/useChatNotifications.ts:48`).
-- **The unlocked vault's session for the interface**: the session state and the `haex:diagnostic-log-changed` event of
-  `src/plugins/diagnosticLog.client.ts:12` / `createLogState` in `src/lib/diagnosticLog.ts`. The toast recorder starts
-  and stops on the same signal, so nothing is kept before the unlock (FR-002).
+- **The shape of the session token for the interface**: `src/plugins/diagnosticLog.client.ts:12` / `createLogState` in
+  `src/lib/diagnosticLog.ts` hand the log's token to the interface and drop writes of an earlier vault. The toast recorder
+  works the same way but with its own token (`message_history::session`), because the log's session id is null when the
+  log cannot be attached, which must not stop the toasts (FR-002, FR-014).
 - **Cutting a long text at the 098 limit**: `MAX_TEXT` and `messageText` (`src/lib/diagnosticLog.ts:8`, `:63`).
 - **Reading the log files in order**: `rotation::files_oldest_first` (`src-tauri/src/diagnostic_log/rotation.rs:18`),
   `SINK.flush_sync` (`src-tauri/src/diagnostic_log/sink.rs:253`), `log_folder` and `active_database` in
@@ -118,8 +119,8 @@ Re-check after Phase 1: unchanged, no violation.
 - **Table `haex_message_history_no_sync`**: `src-tauri/src/identity/migrations_message_history.rs`. Looked at:
   `extension_logs_no_sync` (same shape, but owned per extension with its own cap and purged with the extension) and the
   098 files (no vault content allowed). Neither fits.
-- **Message history backend** (record, list, neighbours, reach, prune by 30 days / 500, the throttled event):
-  `src-tauri/src/message_history/` (`mod.rs`, `store.rs`, `merge.rs`, `commands.rs`, `notify.rs`). No existing store
+- **Message history backend** (record, list, neighbours, reach, prune by 30 days / 500 after a write, at the unlock and hourly, the throttled event):
+  `src-tauri/src/message_history/` (`mod.rs`, `store.rs`, `merge.rs`, `commands.rs`, `session.rs`, `notify.rs`). No existing store
   holds toasts.
 - **Log line parser and window read**: `src-tauri/src/diagnostic_log/lines.rs`, the inverse of `format_record`
   (`sink.rs:355`) with a round-trip test against it. `snapshot_log` (`commands.rs:169`) only copies bytes; `sink.rs` is at
@@ -200,7 +201,8 @@ src-tauri/src/
 │   ├── mod.rs               # module docs, registration of commands
 │   ├── store.rs             # table access: upsert, prune, list toasts in a window   (+ store_tests.rs)
 │   ├── merge.rs             # one list from toasts, log lines, extension entries     (+ merge_tests.rs)
-│   ├── commands.rs          # record, list, around, ticket, reach                    (+ commands_tests.rs)
+│   ├── commands.rs          # session, record, list, around, ticket, reach           (+ commands_tests.rs)
+│   ├── session.rs           # the vault session token, made at the unlock, cleared at the close
 │   └── notify.rs            # the throttled appended event                           (+ notify_tests.rs)
 ├── report/
 │   ├── mod.rs
