@@ -250,7 +250,9 @@ test('a version 1 file is imported: accent becomes primary, the new roles are th
 })
 
 test('a version 1 file is held to the old shape: all or nothing', () => {
-  const edit = (change: (value: Record<string, any>) => void) => {
+  const edit = (
+    change: (value: { appearance: Record<string, unknown> }) => void,
+  ) => {
     const value = JSON.parse(versionOne)
     change(value)
     return JSON.stringify(value)

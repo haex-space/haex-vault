@@ -2,6 +2,10 @@
 
 Dateiendung `.haex-appearance.json`, UTF-8, höchstens 16 KiB.
 
+> Seit Spec 116 schreibt der Export Version 2 (sieben Regler: `primary`, `secondary`, `tertiary`, `window`, `container`,
+> `text`, `component`, dazu `windowHint`); Version 1 (`accent`, fünf Regler) wird weiter gelesen, `accent` gilt dann als
+> `primary`. Das Beispiel unten zeigt Version 1. Vertrag: `specs/116-appearance-brand-controls/contracts/appearance-v2.md`.
+
 ```json
 {
   "format": "haex-appearance",

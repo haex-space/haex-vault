@@ -3,6 +3,11 @@
 Welche CSS-Variablen die Darstellung setzt und welche Paare die Prüfung misst. Die Namen sind die
 Variablen aus `src/assets/css/tailwind.css` (haex-ui-Tokens); nichts kommt neu hinzu.
 
+> Seit Spec 116 heißt der Regler `accent` `primary`, und zwei Regler kommen dazu: `secondary` setzt `--secondary` und
+> `--secondary-foreground`, `tertiary` setzt `--tertiary` und `--tertiary-foreground` (Markenrollen der Schicht). Die
+> Tabellen unten beschreiben den Stand der Spec 035; die aktuelle Zuordnung steht in
+> `specs/116-appearance-brand-controls/contracts/token-map.md`.
+
 ## Welcher Regler setzt was
 
 | Regler      | Variablen (beide Schemata, Helligkeit aus dem Standardwert des Schemas)                                                                                                                   |
