@@ -208,10 +208,40 @@ All tasks in this phase are retained for history only and MUST NOT be implemente
 
 - [ ] **T066** [P] [-] Playwright network-assertion: build the production bundle, load in headless Chromium, assert zero requests to `api.iconify.design`, `fonts.googleapis.com`, `fonts.gstatic.com`, or any host outside the app's own scheme (satisfies SC-006).
 - [ ] **T067** [P] [-] Playwright visual snapshot: landing with 0, 1, 10 instances (satisfies SC-007).
-- [ ] **T068** [P] [-] Trash context menu on `InstancesList` items per FR-023: `<UiDialog>` confirms trash, then assert `instance-list-changed { reason: 'trashed' }` removes the item after the backend move completes. Do not expose list-remove-with-file-retained in v1 because the list is a directory scan without exclusion metadata; document this decision in `research.md`.
+- [x] **T068** [-] _(Superseded 2026-12-06 by Phase 9, User Story 6: the trash context menu on `InstancesList` no longer fits the start page's dropdown, and the operator chose permanent deletion with typed-name confirmation; see FR-023a–f.)_
 - [ ] **T069** [P] [-] Passphrase strength meter component `<OnboardingPassphraseStrength>` for CreateSheet and ConnectSheet — pure UI, drives `WeakPassphrase` prevention client-side to match the backend policy.
 - [ ] **T070** [-] Run [`quickstart.md`](./quickstart.md) end-to-end from a fresh clone; fix any drift; commit updates.
 - [ ] **T071** [P] [-] Add `security-review` skill pass over the passphrase / restore-key / token handling paths. Address findings in a follow-up commit.
+
+---
+
+## Phase 9: User Story 6 — Vault löschen (Priority: P2) _(amendment 2026-12-06)_
+
+**Goal**: delete the selected vault permanently from this device, behind a dialog that requires its exact name (FR-023a–f, SC-008/009).
+
+**Independent Test**: two vaults; delete one through the dialog; it leaves the choice, its folder is gone, the other still opens (quickstart § Vault löschen).
+
+**Design**: [plan.md § Amendment 2026-12-06](./plan.md), [research.md R-D1–R-D5](./research.md), contract [`delete_instance`](./contracts/tauri-commands.md), event reason `deleted` in [events.md](./contracts/events.md).
+
+### Tests first (fail before T074)
+
+- [x] T072 [US6] Write `src-tauri/src/instances/delete_tests.rs` (registered from `delete.rs` via `#[cfg(test)] #[path = "delete_tests.rs"] mod tests;`) against `delete_vault(paths: &VaultPaths, name: &str, active: Option<&str>) -> Result<()>`, using `tempfile` folders as in `cleanup_tests.rs`: (a) the folder `vaults/anna/` with `vault.db`, `-wal`, `-shm`, `.lock`, `.vault-id` and files in `agent-browser/`, `chat-files/`, `logs/` is gone afterwards while `vaults/ben/` is byte-for-byte unchanged; (b) `active = Some("anna")` → `InstanceActive`, nothing removed; (c) a held `haex_crdt::DatabaseLock` on `vaults/anna/vault.db` → `VaultAlreadyOpenElsewhere`, nothing removed; (d) `"../ben"`, `""`, `".moving-anna"` → `InvalidName`; (e) missing folder, a folder with `vault.db.pending`, a folder with `vault.db.paused` → `NotFound`, nothing removed; (f) when a leftover cannot be removed (a directory named `vault.db-wal` holding a file, so `remove_file` fails) the call still returns `Ok`, `vault.db` is gone, `vault.db.pending` remains, `list_instances`' filter would skip it, and, once the test has removed that obstacle again, `startup::cleanup_orphans_in_dir` removes the folder.
+- [x] T073 [P] [US6] Write the end-to-end scenario `scripts/e2e/scenarios/vault-delete.test.ts` modelled on `vault-file-import.test.ts`: create and lock vaults `anna` and `ben`, each in its own `ctx.startInstance()` (locking ends the process, spec 013); start the app; select `anna` in `landing-vault`; press `landing-vault-delete`; assert `landing-delete-confirm` is disabled, type `Anna` (still disabled), type `anna` (enabled); confirm; wait until `anna` is no longer an option; assert `vaultFiles(root)` no longer has the folder `anna` and still has `ben`; unlock `ben` with its passphrase.
+
+### Implementation
+
+- [x] T074 [US6] Implement `src-tauri/src/instances/delete.rs`: `delete_vault` per contract steps 1–6 (reuse `validate_instance_name`, `get_pending_marker_path`, `paused::is_paused`, `vault_lock::probe`, `cleanup::take_back`; on a failure in step 5 remove the marker again and return `Io`), and the command `delete_instance(app, state, args: DeleteInstanceArgs)` that resolves `vault_paths(&app)`, passes `state.active_name()?`, runs the core in `spawn_blocking`, and emits `instance-list-changed` with reason `"deleted"` once the database is gone. `DeleteInstanceArgs { name: String }` derives `Deserialize, TS` with `#[ts(export, export_to = "../../src/types/bindings/")]` like the other args. Add `mod delete;` and `pub use delete::delete_instance;` in `src-tauri/src/instances/mod.rs`, register `delete_instance` in the `use instances::{…}` list and the `generate_handler!` in `src-tauri/src/lib.rs`. Make T072 pass.
+- [x] T075 [P] [US6] Update the reason list in the doc comment of `InstanceListChanged` in `src-tauri/src/instances/events.rs` (`"deleted"` instead of `"trashed"`), and regenerate the ts-rs binding `src/types/bindings/DeleteInstanceArgs.ts` (`cargo test export_bindings` or the repo's binding step).
+- [x] T076 [US6] Add `deleteAsync(args: DeleteInstanceArgs): Promise<void>` (one `invoke('delete_instance', { args })`) to `src/composables/useInstance.ts` and its return object.
+- [x] T077 [P] [US6] Add i18n keys under `landing.delete` in `src/i18n/locales/de.json` and `src/i18n/locales/en.json`: `button` (aria label "Vault löschen"), `title` ("„{name}“ löschen?"), `body` (permanent, only on this device, other devices keep their copy), `onlyCopy` (if no other device holds it, the data is lost), `mainDevice` (if this is its only main device, the others can no longer add or remove devices), `typeName` (label: "Zum Bestätigen den Namen der Vault eingeben"), `confirm` ("Endgültig löschen"), `cancel` ("Abbrechen").
+- [x] T078 [US6] Create `src/components/onboarding/DeleteVaultDialog.vue` (`<OnboardingDeleteVaultDialog>`): props `name: string`, `v-model:open`; `ShadcnAlertDialog` with title, body, the two warnings, a `UiInput` (`data-testid="landing-delete-name"`) whose text resets on every open; a destructive `UiButton` (`data-testid="landing-delete-confirm"`, `:loading="busy"`, disabled unless `typed === name`) that calls `deleteAsync({ name })`, closes on success and shows `toast.error(errString(e))` on failure; no success message. Follow `src/components/extensions/RemoveDialog.vue`.
+- [x] T079 [US6] In `src/components/onboarding/InstancesSelect.vue` put a `UiButtonDelete` (`data-testid="landing-vault-delete"`, `:aria-label="t('landing.delete.button')"`, disabled while nothing is selected) beside `UiSelectAction` in a flex row, opening `<OnboardingDeleteVaultDialog :name="selected">`. Update the component's doc comment. The list refreshes through `src/stores/instances.ts`' existing `instance-list-changed` listener; no further wiring.
+
+### Verification
+
+- [x] T080 [US6] Run inside the devShell: `pnpm exec prettier --write` on touched files, `pnpm lint`, `pnpm typecheck`, `pnpm check:onboarding`, `scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml --lib instances::delete`, `cargo clippy` on the crate, and the e2e scenario `vault-delete`. Walk quickstart § Vault löschen in `pnpm tauri dev`. Report anything not run. — Done 2026-12-07: all checks green locally; `vault-delete` green in CI on the desktop and on Android (run 47772876991; the local WebKitWebDriver 2.54.1 does not match the host WebView 2.52.6). Not run: the walk in `pnpm tauri dev`.
+
+**Checkpoint**: User Story 6 shipped; FR-023a–f and SC-008/009 covered by T072/T073.
 
 ---
 
@@ -231,6 +261,7 @@ All tasks in this phase are retained for history only and MUST NOT be implemente
 - **US2** (P1): Depends on Foundational + US1's `create_instance` skeleton (extends its enum branch). Otherwise independent.
 - **US3** (P2): Depends on Foundational only.
 - **US5** (P3): Depends on US1 (extends CreateSheet + create_instance).
+- **US6** (P2, amendment 2026-12-06): Depends on US4 (the vault choice on the start page) only, which has shipped. Order inside: T072 → T074 → T075/T076 → T078 → T079; T073 and T077 in parallel with the backend.
 
 ### Parallel Opportunities
 

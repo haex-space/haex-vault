@@ -26,6 +26,7 @@
     "check:marketplace": "node --test scripts/check-marketplace-*.ts",
     "check:fields": "node --test scripts/check-fields.ts",
     "check:appearance": "node --test scripts/check-appearance*.ts",
+    "check:design": "node node_modules/@haex-space/ui/scripts/check-design.js",
     "check:extensions": "node --test scripts/check-extensions-*.ts",
     "check:chat-model-search": "node --test scripts/check-chat-model-search.ts",
     "check:model-checks": "node --test scripts/check-model-checks.ts",
@@ -72,6 +73,7 @@
     "generate:ts-types": "scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml export_bindings -- --nocapture && sed -i -E 's/[[:space:]]+$//' src/types/bindings/*.ts"
   },
   "dependencies": {
+    "@haex-space/ui": "^0.3.1",
     "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.84.0",
     "@nuxt/icon": "2.6.4",

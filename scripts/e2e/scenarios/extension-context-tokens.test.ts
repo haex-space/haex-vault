@@ -113,8 +113,8 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
   assert.equal(sent['--primary'], primary, 'the accent as the host shows it')
   assert.equal(
     sent['--hover'],
-    await theme(page, '--accent'),
-    'the old neutral accent is sent as hover',
+    await theme(page, '--hover'),
+    "the host's hover is sent as it is",
   )
   assert.equal(sent['--background'], await theme(page, '--background'))
   for (const name of Object.keys(sent)) {
@@ -125,7 +125,7 @@ scenario('extension-context-tokens', { timeoutMs: 300_000 }, async (ctx) => {
   }
   assert.ok(
     !('--secondary' in sent) && !('--tertiary' in sent),
-    'neutral secondary is not sent as a brand colour',
+    'no brand colour the host does not derive is sent',
   )
   assert.deepEqual(
     (await contextNow(page, probe)).tokens,

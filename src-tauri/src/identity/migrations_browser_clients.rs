@@ -27,7 +27,3 @@ pub const BROWSER_CLIENTS_0038: &str = r#"CREATE TABLE haex_browser_clients (
   decided_at INTEGER NOT NULL,
   last_seen_at INTEGER
 );"#;
-
-/// The tables of [`BROWSER_CLIENTS_0038`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 1] = ["haex_browser_clients"];

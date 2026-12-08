@@ -57,7 +57,7 @@ function launch(appId: string) {
         <button
           v-if="assistant.available"
           type="button"
-          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent"
+          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-hover"
           :class="
             assistant.state.enabled
               ? 'bg-primary/10 text-primary'
@@ -78,7 +78,7 @@ function launch(appId: string) {
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent"
+          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-hover"
           data-testid="lock-instance"
           @click="lock"
         >

@@ -187,7 +187,7 @@ fn an_unknown_type_parses_and_is_left_to_the_intake() {
 }
 
 #[test]
-fn the_message_types_are_the_sixteen_of_the_contract_with_their_classes() {
+fn the_message_types_are_the_seventeen_of_the_contract_with_their_classes() {
     let names: Vec<_> = MessageType::ALL.iter().map(|t| t.as_str()).collect();
     assert_eq!(
         names,
@@ -207,6 +207,7 @@ fn the_message_types_are_the_sixteen_of_the_contract_with_their_classes() {
             "request",
             "answered",
             "closed",
+            "linked",
             "result"
         ]
     );
@@ -222,7 +223,7 @@ fn the_message_types_are_the_sixteen_of_the_contract_with_their_classes() {
         .iter()
         .filter(|t| t.class() == Class::Event)
         .count();
-    assert_eq!((commands, events), (9, 6));
+    assert_eq!((commands, events), (9, 7));
     assert_eq!(MessageType::Result.class(), Class::Result);
 }
 

@@ -61,7 +61,7 @@ watch(
             <li v-for="contact in shown" :key="contact.id">
               <button
                 type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid="chat-new-contact-entry"
                 @click="emit('select', contact.id)"
               >

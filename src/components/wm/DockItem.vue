@@ -172,7 +172,7 @@ function onAuxclick(event: MouseEvent) {
         large ? 'h-16 w-16' : 'h-14 w-14',
         entry.kind === 'control' && entry.id === 'launcher'
           ? 'bg-foreground text-background hover:opacity-90'
-          : 'text-foreground hover:bg-accent',
+          : 'text-foreground hover:bg-hover',
         attention ? 'ring-2 ring-warning' : '',
         isAssistant && assistant.state.enabled
           ? 'bg-primary text-primary-foreground hover:bg-primary/90'
@@ -251,7 +251,7 @@ function onAuxclick(event: MouseEvent) {
           v-for="row in group.rows"
           :key="row.tabId"
           type="button"
-          class="truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+          class="truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
           :data-testid="`dock-instance-${row.tabId}`"
           @click="choose(row.tabId)"
         >
@@ -260,7 +260,7 @@ function onAuxclick(event: MouseEvent) {
       </div>
       <button
         type="button"
-        class="flex items-center gap-2 rounded-md border-t px-2 py-1.5 text-left text-sm hover:bg-accent"
+        class="flex items-center gap-2 rounded-md border-t px-2 py-1.5 text-left text-sm hover:bg-hover"
         data-testid="dock-instances-new"
         @click="chooseNew"
       >

@@ -58,7 +58,7 @@ function parts(snippet: string): [string, string, string] {
       :key="hit.messageId"
       type="button"
       data-testid="chat-search-hit"
-      class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       @click="emit('select', hit)"
     >
       <span

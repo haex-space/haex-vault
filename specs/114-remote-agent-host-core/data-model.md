@@ -26,7 +26,7 @@ version in `meta`. Times are milliseconds since the Unix epoch.
 **Atomic together** (one transaction): giving the next event or result sequence number and appending the event or result
 (and its outbox row); persisting each result body in `results` before publication; recording a sender-scoped nonce and
 applying the effect of its command; advancing `time_high_water_ms` and pruning expired nonces; answering a request and
-appending the `answered` event. `resultHistory` reads retained rows from `results` after the requested sequence, returning only the outcome and cursor for
+appending the `answered` event; setting a copy's `parent_id` and appending `linked`. `resultHistory` reads retained rows from `results` after the requested sequence, returning only the outcome and cursor for
 prior `resultHistory` rows so page data is not recursively embedded. The high-water mark only increases, so a clock rollback
 after nonce pruning cannot make a pruned command valid or executable again. An accepted control call whose driver returns an
 error is recorded as `delivery-uncertain`; the session ends with `agentControlFailed`, and the host publishes that durable
@@ -53,7 +53,9 @@ running | waiting ──agent crashed, stopped by error, host restarted without 
 ```
 
 `done` and `error` are final. A `stop` command ends the agent and the session goes to `done` with reason `stopped`.
-`state_reason` names why for `error` (`crashed`, `hostRestarted`, `startFailed`, `storeUnavailable`, `agentControlFailed`). A copy has `parent_id` set (FR-011).
+`state_reason` names why for `error` (`crashed`, `hostRestarted`, `startFailed`, `storeUnavailable`, `agentControlFailed`). A copy has `parent_id` set (FR-011) by the
+first valid `copy` line of its agent, which also appends `linked` (contracts/seams.md, "Host line format"). No command of
+this spec creates a session with a parent; `NewSession.parent_id` is there for the adapters of later steps.
 
 ## Request
 
@@ -72,12 +74,13 @@ Appended in order, numbered from 1 without a gap, one number per event:
 
 | `type`     | Body                                                                                               | When                                                                         |
 | ---------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `created`  | the session description                                                                            | seq 1, always; `title` and `branch` at most 256 bytes each                   |
+| `created`  | the session description; its `parentId` is the link at creation, a later link comes as `linked`    | seq 1, always; `title` and `branch` at most 256 bytes each                   |
 | `state`    | `state`, `reason`                                                                                  | each change of state                                                         |
 | `step`     | `kind` (`text`, `toolCall`, `toolResult`, `raw`), `text` (shortened), `outputId` null, `truncated` | each step of the agent                                                       |
 | `request`  | `requestId`, `kind`, bounded `prompt`/`options` preview, `truncated`, `outputId` when truncated    | a question or approval opens; prompt and options previews at most 4 KiB each |
 | `answered` | `requestId`, `by` (controller key)                                                                 | the request was answered                                                     |
 | `closed`   | `requestId`, `reason`                                                                              | the request closed without an answer                                         |
+| `linked`   | `parentId`                                                                                         | the agent said the session is a copy, and the host accepted the link         |
 
 A shortened `step` or `request` always says so (`truncated: true`) and names the output it was cut from. Every event body is at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so a recovery page can always carry it; a shortened
 field ends at a UTF-8 boundary and is marked `truncated`. When the prompt or options preview of a question or approval

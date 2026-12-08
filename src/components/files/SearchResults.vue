@@ -77,7 +77,7 @@ const errorText = computed(() => {
       <li
         v-for="hit in hits"
         :key="hit.entry.path"
-        class="group flex items-center gap-3 px-3 py-1.5 text-sm hover:bg-accent"
+        class="group flex items-center gap-3 px-3 py-1.5 text-sm hover:bg-hover"
       >
         <button
           type="button"

@@ -74,7 +74,7 @@ const widthStyle = computed(() =>
 
 /** The menu row a button, toggle or option takes in the overflow menu. */
 const MENU_ROW =
-  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50'
+  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:opacity-50'
 /** A toggle that is on: a light primary background, in the row and in the menu. */
 const PRESSED = 'bg-primary/10 text-primary hover:bg-primary/15'
 

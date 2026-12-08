@@ -2,7 +2,8 @@
 /**
  * The start page's choice of a vault on this device (spec 001 US4, FR-004): a dropdown of the
  * recent vaults with the most recently used one chosen by default, and the button that unlocks it,
- * both inside one field group so the action belongs to the choice. The list hides while there is no
+ * both inside one field group so the action belongs to the choice. Beside it, the delete button
+ * deletes the chosen vault after a confirmation (US6, FR-023). The list hides while there is no
  * vault yet.
  */
 import type { InstanceInfo } from '@bindings/InstanceInfo'
@@ -22,6 +23,16 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const selected = ref<string | null>(null)
+const deleteOpen = ref(false)
+// Taken when the dialog opens: the deletion moves the choice to another vault while the dialog
+// is still closing, and its title must not follow.
+const deleteName = ref('')
+
+function askDelete() {
+  if (selected.value === null) return
+  deleteName.value = selected.value
+  deleteOpen.value = true
+}
 
 // A vault created, linked or closed elsewhere changes the list: the choice stays while it is still
 // there, otherwise it falls back to the most recently used one.
@@ -57,13 +68,23 @@ function open() {
     <h2 class="text-sm font-medium text-muted-foreground">
       {{ t('landing.lastUsed') }}
     </h2>
-    <UiSelectAction
-      v-model="selected"
-      :options="options"
-      :action-label="t('landing.open')"
-      :aria-label="t('landing.lastUsed')"
-      data-testid="landing-vault"
-      @action="open"
-    />
+    <div class="flex items-center gap-2">
+      <UiSelectAction
+        v-model="selected"
+        class="min-w-0 flex-1"
+        :options="options"
+        :action-label="t('landing.open')"
+        :aria-label="t('landing.lastUsed')"
+        data-testid="landing-vault"
+        @action="open"
+      />
+      <UiButtonDelete
+        :label="t('landing.delete.button')"
+        :disabled="selected === null"
+        data-testid="landing-vault-delete"
+        @click="askDelete"
+      />
+    </div>
+    <OnboardingDeleteVaultDialog v-model:open="deleteOpen" :name="deleteName" />
   </section>
 </template>

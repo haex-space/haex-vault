@@ -247,8 +247,9 @@ impl Sessions {
         let mut reader = LineReader::new(agent.driver);
         loop {
             let done = match reader.next().await {
-                // The copy line is metadata, not a step (T043).
-                Next::Line(Line::Copy { .. }) => Ok(false),
+                Next::Line(Line::Copy { parent_session }) => {
+                    self.record_copy(id, &parent_session).map(|()| false)
+                }
                 Next::Line(Line::Question {
                     request,
                     kind,

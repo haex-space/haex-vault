@@ -79,13 +79,3 @@ CREATE TABLE haex_sync_run_items_no_sync (
   trash_path TEXT,
   PRIMARY KEY (run_id, seq)
 );"#;
-
-/// The tables of [`SYNC_RULES_0044`], none of them synced.
-#[cfg(test)]
-pub const TABLES: [&str; 5] = [
-    "haex_sync_rules_no_sync",
-    "haex_sync_rule_files_no_sync",
-    "haex_sync_rule_pending_no_sync",
-    "haex_sync_runs_no_sync",
-    "haex_sync_run_items_no_sync",
-];

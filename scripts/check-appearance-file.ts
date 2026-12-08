@@ -3,6 +3,7 @@
 // own cause — nothing is repaired.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { derive } from '../src/lib/appearance/derive.ts'
 import {
   DEFAULT_APPEARANCE,
   FILE_MAX_BYTES,
@@ -194,4 +195,67 @@ test('upper-case hex is accepted and stored in lower case', () => {
   assert.ok(result.ok)
   if (result.ok)
     assert.deepEqual(result.appearance.accent, { custom: '#abcdef' })
+})
+
+// Spec 115, SC-006: a vault stored before the rename opens with the same derived neutrals. The values
+// were computed with derive() on main (old names `accent`, `sidebar-accent`, `secondary`) and are
+// written here under the new names; they must never be recomputed from the code under test.
+const storedNeutrals: Record<string, Record<string, string>> = {
+  'default/light': {
+    muted: 'oklch(0.97 0.006 240)',
+    'muted-foreground': 'oklch(0.53 0.02 240)',
+    hover: 'oklch(0.97 0.006 240)',
+    'hover-foreground': 'oklch(0.205 0.02 240)',
+    'sidebar-hover': 'oklch(0.97 0.006 240)',
+    'sidebar-hover-foreground': 'oklch(0.205 0.02 240)',
+  },
+  'default/dark': {
+    muted: 'oklch(0.269 0.02 240)',
+    'muted-foreground': 'oklch(0.708 0.02 240)',
+    hover: 'oklch(0.269 0.02 240)',
+    'hover-foreground': 'oklch(0.985 0.003 240)',
+    'sidebar-hover': 'oklch(0.35 0.02 240)',
+    'sidebar-hover-foreground': 'oklch(0.985 0.003 240)',
+  },
+  'tinted/light': {
+    muted: 'oklch(0.97 0.006 150)',
+    'muted-foreground': 'oklch(0.53 0.02 60)',
+    hover: 'oklch(0.97 0.006 150)',
+    'hover-foreground': 'oklch(0.205 0.02 60)',
+    'sidebar-hover': 'oklch(0.97 0.006 150)',
+    'sidebar-hover-foreground': 'oklch(0.205 0.02 60)',
+  },
+  'tinted/dark': {
+    muted: 'oklch(0.269 0.02 150)',
+    'muted-foreground': 'oklch(0.708 0.02 60)',
+    hover: 'oklch(0.269 0.02 150)',
+    'hover-foreground': 'oklch(0.985 0.003 60)',
+    'sidebar-hover': 'oklch(0.35 0.02 150)',
+    'sidebar-hover-foreground': 'oklch(0.985 0.003 60)',
+  },
+}
+
+test('a stored appearance derives the same neutrals as before the rename', () => {
+  const tinted: Appearance = {
+    ...DEFAULT_APPEARANCE,
+    window: { preset: 'cool' },
+    container: { preset: 'violet' },
+    component: { preset: 'green' },
+    text: { preset: 'warm' },
+  }
+  for (const [label, appearance] of [
+    ['default', DEFAULT_APPEARANCE],
+    ['tinted', tinted],
+  ] as const) {
+    const stored = parseAppearanceFile(exportFile(appearance, 'system'))
+    assert.ok(stored.ok)
+    if (!stored.ok) continue
+    for (const scheme of ['light', 'dark'] as const) {
+      const { tokens } = derive(stored.appearance, scheme)
+      for (const [name, value] of Object.entries(
+        storedNeutrals[`${label}/${scheme}`],
+      ))
+        assert.equal(tokens[name], value, `${label}/${scheme} ${name}`)
+    }
+  }
 })

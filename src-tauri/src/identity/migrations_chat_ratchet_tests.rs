@@ -8,10 +8,18 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use super::migrations_chat_ratchet::DEVICE_TABLES;
 use super::migrations_extensions_tests::has_hlc_column;
 use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The tables [`CHAT_RATCHET_0063`] creates; none of them is tracked by haex-crdt.
+const DEVICE_TABLES: [&str; 5] = [
+    "chat_ratchet_account_no_sync",
+    "chat_ratchet_sessions_no_sync",
+    "chat_ratchet_peers_no_sync",
+    "chat_key_records_no_sync",
+    "chat_outbox_sealed_no_sync",
+];
 
 fn assert_schema(db: &Database) {
     for table in DEVICE_TABLES {

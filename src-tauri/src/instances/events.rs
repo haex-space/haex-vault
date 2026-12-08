@@ -12,7 +12,7 @@ pub const INSTANCE_LIST_CHANGED: &str = "instance-list-changed";
 #[serde(rename_all = "camelCase")]
 pub struct InstanceListChanged {
     /// Machine-readable reason string: `"created"`, `"opened"`,
-    /// `"closed"`, `"imported"`, `"trashed"`, `"startup-cleanup"`.
+    /// `"closed"`, `"imported"`, `"deleted"`, `"startup-cleanup"`.
     pub reason: &'static str,
     /// The affected instance name if any (may be `None` for a bulk
     /// startup cleanup).

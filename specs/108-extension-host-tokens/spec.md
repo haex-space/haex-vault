@@ -230,7 +230,8 @@ extra field is the only difference in its context.
   `hover` and `sidebar-accent` to `sidebar-hover`, including their `-foreground` tokens, at the one place the map is
   built. It MUST omit the neutral `secondary` and its foreground because `muted` already carries that value; it MUST
   NOT send either under `secondary` or duplicate it under `muted`. The translations are removed when step 3 renames
-  the tokens in haex-vault.
+  the tokens in haex-vault. _Done in spec 115: the appearance code uses the layer's names and the map is a plain
+  filter._
 - **FR-017**: The map MUST contain colour values only. It MUST NOT carry any other setting, identity or content of
   the person.
 

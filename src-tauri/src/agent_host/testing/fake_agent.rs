@@ -374,6 +374,14 @@ impl FakeLauncher {
         }
     }
 
+    /// Adds a script after those given, for a test that needs an id it learns on the way.
+    pub(crate) fn push(&self, script: Script) {
+        self.scripts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push_back(script);
+    }
+
     /// What each started agent was started with, in order.
     pub(crate) fn specs(&self) -> Vec<StartSpec> {
         self.started

@@ -19,6 +19,12 @@ before any network endpoint starts. No rekey or restore pairing is performed.
 The same notice applies to the shared-type, command, plan, quickstart, and
 task documents in this feature directory.
 
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: Must deleting a vault also require its passphrase, besides the typed name? → A: No, the typed name only. Without unlocking, the app cannot tell whether this device holds the only copy or is the only main device (spec 024), so the dialog warns about both in general terms (FR-023a). A passphrase gate would add no protection a file manager does not bypass and would make a vault with a forgotten passphrase undeletable in the app.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 — Anlegen (Genesis of a new federation) (Priority: P1) 🎯 MVP
@@ -101,6 +107,27 @@ This user story belongs to the superseded paper-seed/federation-root design and 
 
 ---
 
+### User Story 6 — Vault löschen (Delete a vault from this device) (Priority: P2)
+
+_Added 2026-12-06; replaces the trash flow the original FR-023 described._
+
+The operator no longer wants a vault on this device: a test vault, a leftover from an import, or a device that should stop holding the data. On the start page they choose the vault in the "Zuletzt verwendet" choice and press the delete button next to "Öffnen". A confirmation dialog states that the vault and all of its data on this device are deleted permanently and that other devices holding the same vault keep their copy. The dialog's delete button stays disabled until the operator has typed the vault's name exactly. On confirmation the vault and everything stored with it on this device are removed, and the vault disappears from the choice.
+
+**Why this priority**: Without it, a vault can only be removed by hand in the app's data folder, which most operators cannot find and which risks deleting the wrong files. It is not needed for the walking skeleton, so P2.
+
+**Independent Test**: With two vaults on the device, select one, press delete, type its name and confirm; verify (1) the vault is no longer offered, (2) nothing of it remains in the app's data folder, (3) the other vault is unchanged and still opens with its passphrase.
+
+**Acceptance Scenarios**:
+
+1. **Given** a vault selected in the choice, **When** the operator presses the delete button, **Then** a confirmation dialog opens naming the vault, stating the deletion is permanent and limited to this device, and its delete button is disabled.
+2. **Given** the confirmation dialog, **When** the typed text does not match the vault's name exactly, **Then** the delete button stays disabled; **When** it matches, **Then** the button is enabled.
+3. **Given** the confirmation dialog with the matching name, **When** the operator confirms, **Then** the vault's data on this device is removed completely, the dialog closes, the vault no longer appears in the choice, and the choice falls back to the most recently used remaining vault.
+4. **Given** the confirmation dialog, **When** the operator cancels or dismisses it, **Then** nothing is deleted.
+5. **Given** the selected vault is open in another app process on this device, **When** the operator confirms, **Then** nothing is deleted and an error toast says the vault is in use.
+6. **Given** the last remaining vault is deleted, **Then** the "Zuletzt verwendet" section hides (FR-004).
+
+---
+
 ### Edge Cases
 
 - **Passphrase entered incorrectly during Create**: two-field entry with match check; submit disabled until match.
@@ -110,6 +137,10 @@ This user story belongs to the superseded paper-seed/federation-root design and 
 - **App closed during Anlegen**: on next launch, an orphan Genesis file may exist. Startup cleanup deletes any Genesis file whose creation flag `.pending` still exists. Imports use a staged file (`.db.importing`) that is renamed atomically; startup deletes any stray staged file.
 - **Two instances open concurrently**: _(superseded by spec 013 FR-010 and [ADR 0003](../../docs/adr/0003-one-vault-session-per-app-process.md): a second `open_instance`/`create_instance` is refused with `VaultAlreadyActive`, or `VaultClosed` while a close is under way; no in-process switch exists.)_
 - **Mobile foreground/background** for Anlegen: if the app is backgrounded during Genesis, the same pending-flag mechanism applies. No changes to relay-lifetime rules for mobile beyond `v1-scope-design.md §7`.
+- **Deleting a vault that is in use**: a vault open in this process cannot be chosen on the start page, because the start page only shows while no vault is open here (spec 013). A vault held by another app process MUST be refused as in use; the check and the removal MUST NOT leave a window in which that other process opens the vault half-deleted.
+- **Deletion interrupted** (crash, power loss, a file the OS refuses to remove): the vault MUST NOT stay listed as an openable but damaged vault. Whatever remains is no longer offered and is removed by the next startup cleanup; a failure the operator can see is reported as an error toast.
+- **Vault name typed with different case or surrounding spaces**: does not count as a match; the confirmation requires the exact name.
+- **Vault with the same identity on other devices**: deleting removes only this device's copy. Other devices are not contacted and keep working; they continue to list this device until they remove it themselves.
 
 ## Requirements _(mandatory)_
 
@@ -150,11 +181,17 @@ This user story belongs to the superseded paper-seed/federation-root design and 
 - **FR-020**: On correct passphrase, the backend MUST unlock SQLCipher, start the Nostr relay endpoint, start the iroh peer, and mark the instance as active in `AppState`. The frontend MUST navigate to `/federation/<instance-id>`.
 - **FR-021**: On an incorrect passphrase, the sheet MUST show the localized wrong-passphrase error. If the selected vault file is missing, it MUST show a distinct missing-file error; storage, corruption, and compatibility failures MUST likewise retain their typed, localized errors. This intentionally exposes whether the selected vault exists so the operator can diagnose synchronization and file problems.
 - **FR-022**: _(superseded by spec 013 FR-010 and [ADR 0003](../../docs/adr/0003-one-vault-session-per-app-process.md): if an instance is already active, `open_instance` now refuses with `VaultAlreadyActive` instead of switching to the requested one — the atomic switch described here is removed. The frontend still MUST NOT orchestrate a separate close/open sequence, but there is no in-process sequence to orchestrate any more: a different vault is only reachable after the active one is fully closed, in a new process.)_
-- **FR-023**: The list MUST support a per-item context menu with "In Papierkorb verschieben". Removing an item while retaining its file is not supported in v1 because the list is a directory scan and no exclusion metadata is persisted. Silent hard-delete MUST NOT be an option.
+- **FR-023**: _(Revised 2026-12-06, replacing the per-item "In Papierkorb verschieben" context menu, which no longer fits the start page's single-choice dropdown.)_ The vault choice MUST offer a delete button next to "Öffnen" that acts on the selected vault (User Story 6).
+  - **FR-023a**: Pressing it MUST open a confirmation dialog that names the vault, states that its data on this device is deleted permanently and that other devices holding the vault keep their copy, warns that the data is lost for good if this is the only device holding the vault and that the remaining devices can no longer add or remove devices if this is the vault's only main device, asks for the vault's name only (no passphrase), and enables its delete button only once the typed text equals the vault's name exactly.
+  - **FR-023b**: On confirmation the backend MUST remove everything the app stores for that vault on this device: the database with its journal files, the bookkeeping files, and every folder kept with the vault (agent browser profile, chat files, CLI tools, their home folder, logs). The device-wide `contacts-phone-vaults.json` hint is the exception in R-D5: without unlocking, the backend cannot identify this vault's public key to remove its entry. Deletion is permanent; there is no app trash and no move to the OS trash. Removing a vault from the list while keeping its data is not offered, because the list is a scan of the stored vaults.
+  - **FR-023c**: The backend MUST refuse to delete a vault that is open in this or another app process, and MUST hold that guarantee until the removal is done.
+  - **FR-023d**: An interrupted deletion MUST NOT leave a listed or openable vault behind; the remains MUST be removed by the next startup cleanup.
+  - **FR-023e**: The backend MUST accept only a vault name, never a path (FR-025), and MUST reject any name that is not a valid vault name.
+  - **FR-023f**: A failed deletion MUST be reported as an error toast; a deletion that removed the vault's database counts as successful even if leftovers wait for the next startup cleanup (FR-023d). A successful one shows no message, the vault's disappearance from the choice is the confirmation.
 
 **Cross-cutting**
 
-- **FR-024**: All backend mutations to `instances/` (create, open, close, import, trash) MUST emit `instance-list-changed` events; the Pinia store MUST subscribe and re-sync. These producers cover all in-scope mutations, so no filesystem watcher is required.
+- **FR-024**: All backend mutations to `instances/` (create, open, close, import, delete) MUST emit `instance-list-changed` events; the Pinia store MUST subscribe and re-sync. These producers cover all in-scope mutations, so no filesystem watcher is required.
 - **FR-025**: The frontend MUST NEVER pass managed-instance paths to backend commands; all instance-management commands MUST use instance names (basename without `.db`). `import_instance_file` MAY receive the external `source_path` returned by the OS file picker, while destination resolution and source-file validation remain backend authority.
 - **FR-026**: All UI copy MUST be locale-driven via `@nuxtjs/i18n` with `de` and `en` locales at minimum; `de` is the default.
 - **FR-027**: All icons MUST be delivered from the local bundle (`@iconify-json/lucide` package installed offline); no runtime request to any external icon API is permitted.
@@ -177,6 +214,8 @@ This user story belongs to the superseded paper-seed/federation-root design and 
 - **SC-005**: No user-facing UI text is displayed in a language other than the active locale (verified by i18n key coverage ≥100% for `de` and `en`).
 - **SC-006**: No network request originates from the client to any icon or font CDN (verified by Playwright network-log assertion in the E2E suite).
 - **SC-007**: The landing page renders correctly with 0, 1, and 10+ instances in the list (visual regression via Playwright screenshot).
+- **SC-008**: After a confirmed deletion (or, if the OS refused to remove a file, after the next app start), no file or folder of the deleted vault remains in the app's data folder, and every other vault on the device still opens with its passphrase.
+- **SC-009**: A vault can only be deleted after its exact name was typed; a vault open in another app process is never deleted (0 of N attempts in the test suite).
 
 ## Assumptions
 
@@ -186,3 +225,4 @@ This user story belongs to the superseded paper-seed/federation-root design and 
 - Pairing offers QR scanning through the joiner's camera as the primary path, with text-token input as fallback. Both paths carry exactly the same encoded token; the QR is only a transport for that string. The scanner uses `html5-qrcode` on every platform (matching haex-vault 2.x); a mobile-native barcode plugin is documented as a contingency in [`research.md`](./research.md) and is not v1. The QR-rendering surface on the parent device (which produces the token the joiner scans) lives outside this spec's landing scope and is covered by the federation-view spec.
 - shadcn-vue components are copy-in under `src/components/ui/`. The initial component set is: `button`, `card`, `sheet`, `dialog`, `input`, `label`, `radio-group`, `sonner` (toasts), plus a custom `stepper` composed from `progress` + `button`. Later stories may add more.
 - No cross-device blob or stream transfer is required by any onboarding flow. Verbinden's initial `haex-crdt` sync uses whatever transport `haex-crdt` chooses internally — not `blob.offer` (post-v1 per `v1-scope-design.md §2`).
+- Deleting a vault is local to this device. Telling other devices of the same vault that this device left (removing it from their device list) is out of scope; spec 024 owns the device list.

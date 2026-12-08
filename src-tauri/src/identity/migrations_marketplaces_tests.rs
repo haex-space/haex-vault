@@ -9,9 +9,11 @@
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_marketplaces::SYNCED_TABLES;
 use super::migrations_tests::{migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The tables of [`MARKETPLACES_0048`] that haex-crdt tracks and syncs.
+const SYNCED_TABLES: [&str; 1] = ["haex_marketplaces"];
 
 fn assert_schema(db: &Database) {
     for table in SYNCED_TABLES {

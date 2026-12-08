@@ -8,8 +8,8 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use super::migrations_sync_rules::TABLES;
 use super::migrations_sync_rules_tests::fill;
+use super::migrations_sync_rules_tests::TABLES;
 use super::migrations_tests::{column_names, device_of, migration_source_before, open};
 use crate::file_sync::model::SyncRuleSourceKind;
 use crate::file_sync::store;

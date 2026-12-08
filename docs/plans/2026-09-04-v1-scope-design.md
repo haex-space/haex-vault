@@ -161,7 +161,7 @@ The killer v1 use case: an operator confirms from their phone a `require-confirm
 
 Two parallel workstreams gate haex-vault v1's first implementation slice:
 
-- **haex-hive schema migration** (in progress, in `~/Projekte/haex-hive/`). Until the migration lands, haex-vault's declared `com.github.haexmas.atoms.graphify-first-authoring` atom does not take effect. Blocks _tooling_, not code — haex-vault can proceed on design/spec work without it.
+- **haex-hive schema migration** (in progress, in the haex-hive repository). Until the migration lands, haex-vault's declared `com.github.haexmas.atoms.graphify-first-authoring` atom does not take effect. Blocks _tooling_, not code — haex-vault can proceed on design/spec work without it.
 - ~~**`haex-crdt` extraction from `haex-vault 2.x`**~~ — **cleared**. HaexVault consumes the pinned 0.4.0 revision; no local checkout, branch, or future release assumption is part of this dependency.
 
 Both are outside this repository. Neither is a haex-vault task. The haex-hive migration remains a

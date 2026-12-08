@@ -69,7 +69,7 @@ starts anything). `node --test scripts/e2e/lib/*.test.ts` (`pnpm check:e2e-lib`)
 files; only `pnpm test:e2e` does, since a scenario needs the built application and the tools.
 
 `list_instances` above is one _backend command_ among others — a Rust function marked
-`#[tauri::command]` and listed in `invoke_handler(generate_handler![...])` in `src-tauri/src/lib.rs`;
+`#[tauri::command]` and listed in `generate_handler![...]` (`src-tauri/src/command_list.rs` and `src-tauri/src/invoke_handler.rs`);
 that list names every command a scenario can call through `instance.invoke`. A "vault" is called an
 _instance_ everywhere in this API (`ctx.startInstance`, `list_instances`, `createAndUnlock`) — there is
 no separate "vault" type to look for.

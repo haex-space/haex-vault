@@ -10,7 +10,3 @@ pub const AGENT_BROWSER_0047: &str = r#"CREATE TABLE haex_agent_browser_no_sync 
   browser_path TEXT,
   created_at INTEGER NOT NULL
 );"#;
-
-/// The table of [`AGENT_BROWSER_0047`].
-#[cfg(test)]
-pub const TABLE: &str = "haex_agent_browser_no_sync";

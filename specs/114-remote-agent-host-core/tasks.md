@@ -233,16 +233,19 @@ reason, each checked for "no effect" or "effect exactly once".
 **Independent test**: three fake sessions in parallel with interleaved events and questions; each session's view checked on
 its own; cross-session answers refused.
 
-- [ ] T041 [P] [US3] Write the failing `AH/host/multi_session_tests.rs`: three parallel sessions interleave on the relay and the
+- [x] T041 [P] [US3] Write the failing `AH/host/multi_session_tests.rs`: three parallel sessions interleave on the relay and the
       controller reconstructs each separately; an answer with session A and B's request id is refused; a state change of B
       reaches the controller while a long `history` of A is still being served; a copy made by the fake agent has its own
-      id and `parent_id`, and `list` shows the link; the limit of parallel sessions holds.
-- [ ] T042 [US3] Make `AH/host/sessions.rs` and `AH/host/outbox.rs` serve sessions independently: ordering per session only, no
-      head-of-line blocking across sessions in the outbox or in `history`.
-- [ ] T043 [US3] Support the copy: `StartSpec` and the fake agent's `copy_of` emit a `{"t":"copy","parentSession":"<UUID>"}` metadata line; the host verifies it,
-      sets `parent_id`, and the description carries the
-      link (`AH/host/sessions.rs`).
-- [ ] T044 [US3] Checkpoint: `agent_host::host::multi_session` passes.
+      id and `parent_id`, `list` shows the link and its transcript has `linked`; the limit of parallel sessions holds. The
+      copy rules (unknown parent, the session itself, a second line, a cycle) in `AH/host/copies_tests.rs`, the fairness of
+      the outbox in `AH/host/outbox_tests.rs`.
+- [x] T042 [US3] Make `AH/host/sessions.rs` and the outbox (`AH/host/store/outbox.rs`, the `DUE` query) serve sessions
+      independently: ordering per session only, no head-of-line blocking across sessions in the outbox or in `history`.
+- [x] T043 [US3] Support the copy: the fake agent's `copy_of` emits a `{"t":"copy","parentSession":"<UUID>"}` metadata line;
+      the host takes the first one of a session without a parent if the parent is another session on this host and the
+      link makes no cycle, sets `parent_id` and appends `linked` in one transaction; any other `copy` line is a `raw` step
+      (`AH/host/copies.rs`, `AH/host/session_store.rs`, `AH/host/sessions.rs`, `AH/protocol/envelope.rs`).
+- [x] T044 [US3] Checkpoint: `agent_host::host::{multi_session,copies,outbox}` pass.
 
 ## Phase 6: User Story 4 - The transcript survives a restart, and large output comes in pieces (P2)
 

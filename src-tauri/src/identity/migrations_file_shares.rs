@@ -51,11 +51,3 @@ CREATE TABLE haex_file_device_access_no_sync (
   enabled INTEGER NOT NULL,
   updated_at TEXT NOT NULL
 );"#;
-
-/// The tables of [`FILE_SHARES_0039`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 3] = [
-    "haex_file_shares",
-    "haex_file_share_grants",
-    "haex_file_shares_received",
-];

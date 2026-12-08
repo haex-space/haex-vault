@@ -30,6 +30,8 @@ use self::sink::DiagnosticSink;
 use crate::platform::PlatformName;
 use crate::state::AppState;
 use crate::vault_gate::{VaultDb, VaultGate};
+#[cfg(test)]
+pub(crate) use test_support::{expiry_running, TEST_LOCK};
 
 /// The level or the end time changed, or a vault was unlocked (the interface learns its session
 /// token from this); payload [`DiagnosticLogStatus`].
@@ -44,10 +46,6 @@ static CURRENT: Mutex<LevelState> = Mutex::new(LevelState::STANDARD);
 /// The task that ends "Ausführlich", while one runs.
 static EXPIRY: Mutex<Option<(u64, tokio::task::AbortHandle)>> = Mutex::new(None);
 static EXPIRY_GENERATION: AtomicU64 = AtomicU64::new(0);
-
-/// Serializes the tests that touch the statics above and the global max level.
-#[cfg(test)]
-pub(crate) static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// What the setting shows and the interface plugin follows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -341,18 +339,11 @@ fn expiry_is_current(generation: u64) -> bool {
     EXPIRY_GENERATION.load(Ordering::Acquire) == generation
 }
 
-/// Whether the timer of "Ausführlich" runs.
-#[cfg(test)]
-pub(crate) fn expiry_running() -> bool {
-    EXPIRY
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_ref()
-        .is_some_and(|(_, handle)| !handle.is_finished())
-}
-
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
+
+#[cfg(test)]
+mod test_support;

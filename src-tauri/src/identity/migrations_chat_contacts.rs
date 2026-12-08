@@ -143,36 +143,3 @@ CREATE TABLE chat_group_parts_no_sync (
   received_at INTEGER NOT NULL,
   PRIMARY KEY (group_id, part)
 );"#;
-
-/// The tables of [`CHAT_CONTACTS_0049`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 4] = [
-    "chat_members",
-    "chat_peer_messages",
-    "chat_attachments",
-    "chat_deliveries",
-];
-
-/// The device-local tables of [`CHAT_CONTACTS_0049`].
-#[cfg(test)]
-pub const DEVICE_TABLES: [&str; 6] = [
-    "chat_outbox_no_sync",
-    "chat_wraps_seen_no_sync",
-    "chat_relay_cursors_no_sync",
-    "chat_blobs_no_sync",
-    "chat_attachment_files_no_sync",
-    "chat_group_parts_no_sync",
-];
-
-/// The columns 0049 adds to the existing `chat_threads`.
-#[cfg(test)]
-pub const THREAD_COLUMNS: [&str; 8] = [
-    "kind",
-    "state",
-    "peer_vault",
-    "muted",
-    "last_read_at",
-    "picture",
-    "meta_at",
-    "meta_op",
-];

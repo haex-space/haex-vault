@@ -13,7 +13,7 @@ aus haex-vault ist als Vorarbeit mit PR #474 eingebaut.
 
 **Lage am 2026-11-23**: Die Umbenennung ist umgesetzt (S1 bis S11). Das Repo heißt
 `haex-space/haex-vault`, die alte App liegt archiviert in `haex-space/haex-vault-legacy`, alle
-Geschwister-Repos sind umgestellt, und der lokale Ordner heißt `~/Projekte/haex-vault`. Die echte
+Geschwister-Repos sind umgestellt, und der lokale Ordner heißt `haex-vault`. Die echte
 alte Vault-Datei hat der Betreiber in haex-vault 3 geöffnet. Aus dem Umfang genommen: der iOS-Build
 bis zur Apple-Lizenz (SC-002). Offen bleibt T070, das Neuverknüpfen der
 Geräte des Betreibers.

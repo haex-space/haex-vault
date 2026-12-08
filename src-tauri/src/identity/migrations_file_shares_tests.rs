@@ -10,9 +10,15 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_file_shares::SYNCED_TABLES;
 use super::migrations_tests::{migration_source_before, open, table_exists};
 use crate::identity::haex_migration_source;
+
+/// The tables of [`FILE_SHARES_0039`] that haex-crdt tracks and syncs.
+const SYNCED_TABLES: [&str; 3] = [
+    "haex_file_shares",
+    "haex_file_share_grants",
+    "haex_file_shares_received",
+];
 
 const SWITCH: &str = "haex_file_device_access_no_sync";
 

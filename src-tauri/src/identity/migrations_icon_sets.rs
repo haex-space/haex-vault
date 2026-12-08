@@ -24,7 +24,3 @@ pub const FILE_ICON_SETS_0036: &str = r#"CREATE TABLE haex_file_icon_sets (
   pack BLOB NOT NULL,
   created_at TEXT NOT NULL
 );"#;
-
-/// The tables of [`FILE_ICON_SETS_0036`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 1] = ["haex_file_icon_sets"];

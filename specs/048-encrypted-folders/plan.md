@@ -151,7 +151,7 @@ src/
 
 src-tauri/tests/fixtures/encrypted/v1-vectors.json
 scripts/e2e/scenarios/files-encrypted*.test.ts, extension-encrypted-folder.test.ts
-~/Projekte/vault-sdk                 # eigener PR: extension_encrypted_folder_*
+vault-sdk (eigenes Repository)       # eigener PR: extension_encrypted_folder_*
 ```
 
 **Structure Decision**: Die Verschlüsselung liegt unter `files/encrypted/`, weil der Dateibrowser ihr

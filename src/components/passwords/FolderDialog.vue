@@ -115,7 +115,7 @@ async function saveAsync() {
             :key="candidate"
             :value="candidate"
             :aria-label="candidate.replace('lucide:', '')"
-            class="flex size-9 items-center justify-center rounded-lg border border-transparent bg-muted hover:bg-accent data-[state=checked]:border-primary data-[state=checked]:bg-primary/10"
+            class="flex size-9 items-center justify-center rounded-lg border border-transparent bg-muted hover:bg-hover data-[state=checked]:border-primary data-[state=checked]:bg-primary/10"
             @select="
               clearOnReselect($event, icon === candidate, () => (icon = null))
             "

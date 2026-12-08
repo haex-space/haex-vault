@@ -3,12 +3,6 @@
 //! Phase 1 (`begin_close`) is synchronous and cannot fail; phase 2 (`finish_close`) drains the
 //! work, drops the database and asks for the end of the process. The effects that touch the outside
 //! world are recorded instead of performed, so each ordering claim can be checked.
-//!
-//! Maintainability exception (spaex 500-LoC rule): this integration test keeps
-//! the close state machine and its recorded side effects together because the
-//! assertions describe one lifecycle contract. When another close phase is
-//! added, move the IPC harness into `vault_lifecycle_harness.rs` and retain
-//! phase-specific tests here.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,6 +26,11 @@ use haex_lib::storage::providers::ProviderKind;
 use haex_lib::vault_gate::{CloseEffects, ClosePolicy, DrainOutcome, VaultDb, VaultGate};
 use haex_lib::voice::VoiceState;
 use haex_lib::{ActiveInstanceHandle, AppState};
+
+#[path = "vault_lifecycle_close/close_phases.rs"]
+mod close_phases;
+#[path = "vault_lifecycle_close/database_and_gateway.rs"]
+mod database_and_gateway;
 
 const VAULT: &str = "vault-a";
 
@@ -226,209 +225,6 @@ fn hold_on_a_thread<T: Send + 'static>(hold: T) -> (mpsc::Sender<()>, std::threa
     (release, thread)
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn close_returns_at_once_while_work_never_finishes_and_the_operation_slot_is_held() {
-    let session = Session::active();
-    // The old failure: `close_instance` took the operation slot and was refused while a turn held it.
-    let _operation = session.chat.acquire_operation().expect("take the slot");
-    session
-        .gate
-        .spawn(std::future::pending::<()>())
-        .expect("open gate");
-    let context = session.context(ClosePolicy::Exit);
-
-    let started = Instant::now();
-    let first = begin_close(&context);
-
-    assert!(first);
-    assert!(
-        started.elapsed() < Duration::from_millis(100),
-        "phase 1 returned in {:?}",
-        started.elapsed()
-    );
-    // Phase 2 ends the process even though the task never finished.
-    assert_eq!(
-        finish_close(&context).await,
-        DrainOutcome::DrainedAfterAbort
-    );
-    session.recorder.wait_for("end:Exit");
-}
-
-#[tokio::test]
-async fn a_second_close_repeats_no_effect() {
-    let session = Session::active();
-    let context = session.context(ClosePolicy::Exit);
-
-    assert!(begin_close(&context));
-    assert!(
-        !begin_close(&context),
-        "the repeat reports it changed nothing"
-    );
-    assert!(!begin_close(&context));
-
-    assert_eq!(
-        session.recorder.events(),
-        vec!["page".to_string(), format!("announce:{VAULT}")]
-    );
-}
-
-#[tokio::test]
-async fn phase_one_runs_its_effects_once_and_in_order() {
-    let session = Session::active();
-    // A turn is running: its slot holds a live token.
-    let turn = CancellationToken::new();
-    let _permit = session
-        .chat
-        .begin_turn(uuid::Uuid::new_v4(), None, turn.clone())
-        .expect("the turn gets its slot");
-    *session.recorder.turn_token.lock().unwrap() = Some(turn);
-    let context = session.context(ClosePolicy::Exit);
-
-    assert!(begin_close(&context));
-
-    let page = session.recorder.probe("page");
-    assert!(page.gate_closing, "the gate shut before the page changed");
-    assert!(
-        page.gate_token_fired,
-        "the token fired before the page changed"
-    );
-    assert!(
-        page.turn_token_fired,
-        "the turn was cancelled before the page changed"
-    );
-    assert_eq!(
-        session.recorder.events(),
-        vec!["page".to_string(), format!("announce:{VAULT}")],
-        "the page changes first, then the list-changed event"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_end_is_requested_once_and_the_forced_end_follows_once_for_every_outcome() {
-    for (outcome, policy) in [
-        (DrainOutcome::Drained, ClosePolicy::Relaunch),
-        (DrainOutcome::DrainedAfterAbort, ClosePolicy::Exit),
-        (DrainOutcome::Stuck, ClosePolicy::Relaunch),
-    ] {
-        let session = Session::active();
-        let mut held = None;
-        match outcome {
-            DrainOutcome::Drained => {}
-            DrainOutcome::DrainedAfterAbort => {
-                session
-                    .gate
-                    .spawn(async {
-                        loop {
-                            tokio::time::sleep(Duration::from_millis(5)).await;
-                        }
-                    })
-                    .expect("open gate");
-            }
-            DrainOutcome::Stuck => {
-                held = Some(hold_on_a_thread(
-                    session.gate.tracker_token().expect("gate"),
-                ));
-            }
-        }
-        let context = session.context(policy);
-        assert!(begin_close(&context));
-
-        assert_eq!(finish_close(&context).await, outcome, "{outcome:?}");
-
-        let end = format!("end:{policy:?}");
-        let force = format!("force:{policy:?}");
-        session.recorder.wait_for(&force);
-        // Outlast the outer deadline, which shares the forced end and must not run it twice.
-        std::thread::sleep(TIMINGS.total + TIMINGS.grace + Duration::from_millis(150));
-        let events = session.recorder.events();
-        assert_eq!(
-            &events[..2],
-            &["page".to_string(), format!("announce:{VAULT}")],
-            "{outcome:?}: phase-one effects must stay first"
-        );
-        // At the total deadline, the phase-one safety timer and the post-end grace timer can
-        // become runnable together. Their callbacks must each run once, but their order is not
-        // observable or guaranteed under scheduler contention.
-        assert_eq!(events.len(), 4, "{outcome:?}: exactly two end effects");
-        assert_eq!(
-            events[2..].iter().filter(|event| *event == &end).count(),
-            1,
-            "{outcome:?}: one end request"
-        );
-        assert_eq!(
-            events[2..].iter().filter(|event| *event == &force).count(),
-            1,
-            "{outcome:?}: one forced end"
-        );
-        if let Some((release, thread)) = held {
-            release.send(()).expect("release");
-            thread.join().expect("thread ends");
-        }
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_forced_end_also_covers_a_close_whose_second_phase_never_runs() {
-    let session = Session::active();
-    let context = session.context(ClosePolicy::Exit);
-
-    // Only phase 1: as if the runtime were blocked and the background task never got to run.
-    assert!(begin_close(&context));
-
-    session.recorder.wait_for("force:Exit");
-    assert!(
-        !session.recorder.events().contains(&"end:Exit".to_string()),
-        "the normal end was never requested"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_database_is_dropped_after_every_clone_and_before_the_end() {
-    let session = Session::active();
-    let clone = session.app_state.database().expect("a tracked handle");
-    let context = session.context(ClosePolicy::Exit);
-    assert!(begin_close(&context));
-    // The work that holds the clone finishes inside the cooperative window.
-    let finished = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(30));
-        drop(clone);
-    });
-
-    let outcome = finish_close(&context).await;
-    finished.join().expect("work ends");
-
-    assert_eq!(outcome, DrainOutcome::Drained);
-    assert_eq!(
-        session.recorder.probe("end").database_refs,
-        0,
-        "the database was gone when the end was requested"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_clone_that_outlives_the_limit_keeps_the_database_but_not_the_state() {
-    let session = Session::active();
-    let clone = session.app_state.database().expect("a tracked handle");
-    let (release, thread) = hold_on_a_thread(clone);
-    let context = session.context(ClosePolicy::Exit);
-    assert!(begin_close(&context));
-
-    let outcome = finish_close(&context).await;
-
-    assert_eq!(outcome, DrainOutcome::Stuck);
-    assert_eq!(
-        session.recorder.probe("end").database_refs,
-        1,
-        "only the stuck clone still refers to it; the state let go"
-    );
-    assert!(
-        session.app_state.database().is_err(),
-        "nothing can reach the vault any more"
-    );
-    release.send(()).expect("release");
-    thread.join().expect("thread ends");
-}
-
 /// Whether the vault file holds the table `name`, read from a copy of that one file (no log beside it).
 fn table_in_a_lone_copy(file: &std::path::Path, name: &str) -> bool {
     let copy_dir = tempfile::tempdir().expect("temp dir");
@@ -449,36 +245,6 @@ fn table_in_a_lone_copy(file: &std::path::Path, name: &str) -> bool {
     .expect("look the table up")
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_vault_file_alone_holds_everything_even_when_a_clone_keeps_the_database_open() {
-    let session = Session::active();
-    // Written after the open, so it sits in the log until something folds it into the file.
-    #[allow(clippy::disallowed_methods)]
-    session
-        .recorder
-        .database
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(Weak::upgrade)
-        .expect("the database")
-        .with_connection(|conn| Ok(conn.execute_batch("CREATE TABLE written_late (x INTEGER);")?))
-        .expect("write after the open");
-    let clone = session.app_state.database().expect("a tracked handle");
-    let (release, thread) = hold_on_a_thread(clone);
-    let context = session.context(ClosePolicy::Exit);
-    assert!(begin_close(&context));
-
-    assert_eq!(finish_close(&context).await, DrainOutcome::Stuck);
-
-    assert!(
-        table_in_a_lone_copy(&session._dir.path().join("vault.db"), "written_late"),
-        "a copy of the vault file alone is missing what the log still held"
-    );
-    release.send(()).expect("release");
-    thread.join().expect("thread ends");
-}
-
 /// A loaded model whose adapter keeps a database handle, as a delegated CLI does for its tools.
 struct AdapterHoldingTheDatabase {
     _database: VaultDb,
@@ -495,63 +261,6 @@ impl ProviderAdapter for AdapterHoldingTheDatabase {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_database_handle_kept_by_the_loaded_model_does_not_hold_the_close_up() {
-    let session = Session::active();
-    *session.chat.session.lock().unwrap() = Some(ActiveSession {
-        model_id: "delegate".into(),
-        provider_id: None,
-        provider_kind: ProviderKind::Local,
-        adapter: Arc::new(AdapterHoldingTheDatabase {
-            _database: session.app_state.database().expect("a tracked handle"),
-        }),
-        tokenizer_repo: String::new(),
-        context_window: None,
-        engine: None,
-    });
-    let context = session.context(ClosePolicy::Exit);
-    assert!(begin_close(&context));
-
-    // The session is let go before the drain waits, so the handle inside it cannot make the
-    // drain run into its limit.
-    let outcome = finish_close(&context).await;
-
-    assert_eq!(outcome, DrainOutcome::Drained);
-    assert_eq!(session.recorder.probe("end").database_refs, 0);
-}
-
-#[tokio::test]
-async fn closing_before_any_vault_is_open_still_ends_the_process() {
-    let session = Session::idle();
-    let context = session.context(ClosePolicy::Exit);
-
-    assert!(begin_close(&context));
-    assert_eq!(finish_close(&context).await, DrainOutcome::Drained);
-
-    session.recorder.wait_for("end:Exit");
-    assert_eq!(
-        session.recorder.events()[..2],
-        ["page".to_string(), "announce:".to_string()]
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_request_running_when_the_close_starts_ends_with_vault_closed() {
-    let session = Session::active();
-    let gate = session.gate.clone();
-    let running = tokio::spawn(async move { gate.run(std::future::pending::<()>()).await });
-    tokio::time::sleep(Duration::from_millis(20)).await;
-    let context = session.context(ClosePolicy::Exit);
-
-    assert!(begin_close(&context));
-
-    let result = tokio::time::timeout(Duration::from_secs(1), running)
-        .await
-        .expect("the request ended at once")
-        .expect("the task ended");
-    assert!(matches!(result, Err(haex_lib::HaexError::VaultClosed)));
-}
-
 /// Set by the command below; a vault command must never run once the close has started.
 static VAULT_COMMAND_RAN: AtomicBool = AtomicBool::new(false);
 
@@ -559,46 +268,4 @@ static VAULT_COMMAND_RAN: AtomicBool = AtomicBool::new(false);
 async fn list_threads() -> &'static str {
     VAULT_COMMAND_RAN.store(true, Ordering::SeqCst);
     "vault data"
-}
-
-#[test]
-fn after_the_close_the_gateway_rejects_a_vault_command() {
-    let session = Session::active();
-    let app = mock_builder()
-        .manage(session.gate.clone())
-        .invoke_handler(session.gate.wrap(tauri::generate_handler![list_threads]))
-        .build(mock_context(noop_assets()))
-        .expect("mock app");
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-        .build()
-        .expect("mock webview");
-    let invoke = || {
-        get_ipc_response(
-            &webview,
-            InvokeRequest {
-                cmd: "list_threads".into(),
-                callback: CallbackFn(0),
-                error: CallbackFn(1),
-                url: "tauri://localhost".parse().expect("url"),
-                body: InvokeBody::default(),
-                headers: HeaderMap::new(),
-                invoke_key: INVOKE_KEY.to_string(),
-            },
-        )
-        .map(|body| body.deserialize::<serde_json::Value>().expect("json body"))
-    };
-    assert_eq!(
-        invoke(),
-        Ok("vault data".into()),
-        "answered before the close"
-    );
-    VAULT_COMMAND_RAN.store(false, Ordering::SeqCst);
-
-    assert!(begin_close(&session.context(ClosePolicy::Exit)));
-
-    assert_eq!(invoke(), Err(serde_json::json!({ "kind": "VaultClosed" })));
-    assert!(
-        !VAULT_COMMAND_RAN.load(Ordering::SeqCst),
-        "the command body never ran"
-    );
 }
