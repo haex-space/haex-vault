@@ -746,6 +746,11 @@
           "purpose": "Die Zeilen, die die App über ihr Tun mitschreibt, um Probleme zu finden.",
           "loss": "Das Protokoll ist weg; sofort beginnt ein neues."
         },
+        "message-history": {
+          "name": "Meldungen",
+          "purpose": "Die Meldungen, die die App auf diesem Gerät angezeigt hat, damit du sie später nachlesen kannst.",
+          "loss": "Die festgehaltenen Meldungen dieses Geräts sind weg."
+        },
         "self-test": {
           "name": "Selbsttest-Ergebnisse",
           "purpose": "Ergebnisse und gespeicherte Berichte des Selbsttests.",
@@ -2237,6 +2242,11 @@
         "after": "Neu",
         "added": "Wird angefügt",
         "removed": "Wird entfernt"
+      }
+    },
+    "messageHistory": {
+      "entry": {
+        "repeats": "{count}× angezeigt"
       }
     }
   },

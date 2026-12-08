@@ -66,6 +66,7 @@ use super::migrations_icon_sets::FILE_ICON_SETS_0036;
 use super::migrations_link_resume::LINK_RESUME_0073;
 use super::migrations_marketplaces::MARKETPLACES_0048;
 use super::migrations_mcp_agents::MCP_AGENTS_0045;
+use super::migrations_message_history::MESSAGE_HISTORY_0075;
 use super::migrations_model_access::MODEL_ACCESS_0037;
 use super::migrations_model_checks::MODEL_CHECKS_0074;
 use super::migrations_passwords::PASSWORDS_0022;
@@ -432,6 +433,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0074_model_checks"),
         MODEL_CHECKS_0074.to_owned(),
+    );
+    // Spec 117: the toasts this device showed (device-local table only).
+    m.insert(
+        MigrationName::from("0075_message_history"),
+        MESSAGE_HISTORY_0075.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))

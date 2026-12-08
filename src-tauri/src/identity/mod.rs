@@ -103,6 +103,9 @@ mod migrations_marketplaces_tests;
 mod migrations_mcp_agents;
 #[cfg(test)]
 mod migrations_mcp_agents_tests;
+mod migrations_message_history;
+#[cfg(test)]
+mod migrations_message_history_tests;
 mod migrations_model_access;
 #[cfg(test)]
 mod migrations_model_access_tests;

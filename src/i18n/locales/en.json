@@ -746,6 +746,11 @@
           "purpose": "The lines the app writes down about what it does, for finding problems.",
           "loss": "The log is gone; a new one starts at once."
         },
+        "message-history": {
+          "name": "Messages",
+          "purpose": "The messages the app showed on this device, so you can read them again later.",
+          "loss": "The kept messages of this device are gone."
+        },
         "self-test": {
           "name": "Self-test results",
           "purpose": "Results and saved reports of the self-test.",
@@ -2237,6 +2242,11 @@
         "after": "New",
         "added": "Will be added",
         "removed": "Will be removed"
+      }
+    },
+    "messageHistory": {
+      "entry": {
+        "repeats": "shown {count} times"
       }
     }
   },

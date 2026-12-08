@@ -14,7 +14,7 @@ use crate::AppState;
 use crate::{
     agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
-    notifications, passwords, platform, remote_storage, shared_files, sync, tls,
+    message_history, notifications, passwords, platform, remote_storage, shared_files, sync, tls,
 };
 use tauri::{Emitter, Manager};
 
@@ -40,6 +40,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     // Spec 098: the log runs in every build; its sink writes into the open vault's folder.
     app.handle().plugin(diagnostic_log::plugin())?;
     diagnostic_log::level::LogLevel::Standard.apply();
+    // Spec 117 (research R7): the one throttled event of new history entries reaches the window.
+    message_history::notify::install(app.handle());
     let app_local_data = instances::paths::get_app_local_data(app.handle())?;
     // Spec 084: vaults of the old layout move into their folders first, so the clean-up
     // below and every command see the new one only.

@@ -10,6 +10,7 @@
 pub mod commands;
 pub(crate) mod expiry;
 pub mod level;
+pub mod lines;
 pub mod rotation;
 pub mod sink;
 
@@ -182,6 +183,8 @@ pub async fn begin<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     SINK.on_writable(move || {
         let _ = handle.emit(EVENT_WRITABLE, ());
     });
+    // Spec 117 (research R7): the open "Meldungen" page hears of new lines.
+    SINK.on_appended(crate::message_history::notify::appended);
     start(&db, state.gate(), &paths.logs_dir(&name), &emitter(app)).await;
 }
 

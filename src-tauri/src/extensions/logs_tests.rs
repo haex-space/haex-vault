@@ -219,3 +219,113 @@ fn only_the_newest_entries_of_an_extension_stay() {
         .unwrap();
     assert_eq!(oldest_left.as_deref(), Some("old 1"), "the oldest one went");
 }
+
+#[test]
+fn a_write_announces_the_entry_and_ids_follow_the_time() {
+    use std::sync::atomic::Ordering;
+
+    let (_dir, notes, _minimal) = two_extensions();
+    let calls = || crate::message_history::notify::APPENDED_CALLS.load(Ordering::SeqCst);
+    let before = calls();
+    for i in 0..5 {
+        write(&notes, "info", &format!("entry {i}")).unwrap();
+    }
+    assert!(
+        calls() >= before + 5,
+        "each write tells the history: {before} → {}",
+        calls()
+    );
+
+    let ext = notes.session.extension_id.to_string();
+    let times: Vec<i64> = notes
+        .db
+        .read_blocking(move |q| {
+            q.query_map(
+                "SELECT created_at FROM extension_logs_no_sync WHERE extension_id = ?1 ORDER BY id",
+                params![ext],
+                |r| r.get(0),
+            )
+        })
+        .unwrap();
+    assert!(
+        times.windows(2).all(|pair| pair[0] <= pair[1]),
+        "created_at in id order: {times:?}"
+    );
+}
+
+#[test]
+fn read_all_lists_every_extension_of_this_device_in_a_window() {
+    let (_dir, notes, minimal) = two_extensions();
+    let device = notes.device;
+    let rows = [
+        (notes.session.extension_id, device, "notes early", 1_000),
+        (notes.session.extension_id, device, "notes late", 3_000),
+        (
+            minimal.session.extension_id,
+            device,
+            "minimal middle",
+            2_000,
+        ),
+        (
+            minimal.session.extension_id,
+            Uuid::new_v4(),
+            "other device",
+            2_500,
+        ),
+        (
+            minimal.session.extension_id,
+            device,
+            "after the window",
+            9_000,
+        ),
+    ];
+    notes
+        .db
+        .write_blocking(move |tx| {
+            for (ext, dev, message, at) in rows {
+                tx.execute(
+                    "INSERT INTO extension_logs_no_sync \
+                     (extension_id, vault_device_uuid, level, message, created_at) \
+                     VALUES (?1, ?2, 'warn', ?3, ?4)",
+                    params![ext.to_string(), dev.to_string(), message, at],
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+
+    let window = |since: i64, until: i64, limit: i64| {
+        notes
+            .db
+            .read_blocking(move |q| read_all(q, device, since, until, limit))
+            .unwrap()
+    };
+    let found = window(1_000, 3_000, 10);
+    let seen: Vec<(&str, bool)> = found
+        .iter()
+        .map(|e| {
+            (
+                e.message.as_str(),
+                e.extension_id == notes.session.extension_id.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("notes late", true),
+            ("minimal middle", false),
+            ("notes early", true)
+        ],
+        "both bounds included, newest first, other device left out"
+    );
+    let limited: Vec<String> = window(0, 10_000, 2)
+        .into_iter()
+        .map(|e| e.message)
+        .collect();
+    assert_eq!(
+        limited,
+        ["after the window", "notes late"],
+        "the newest within the limit"
+    );
+}

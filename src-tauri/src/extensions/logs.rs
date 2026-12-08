@@ -34,6 +34,8 @@ const LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
 pub struct LogEntry {
     #[ts(type = "number")]
     pub id: i64,
+    /// The extension that wrote it (spec 117: the history lists the entries of every extension).
+    pub extension_id: String,
     /// `debug`, `info`, `warn` or `error`.
     pub level: String,
     pub message: String,
@@ -82,7 +84,7 @@ pub fn read(
     query: &LogQuery,
 ) -> haex_crdt::Result<Vec<LogEntry>> {
     q.query_map(
-        "SELECT id, level, message, metadata, created_at FROM extension_logs_no_sync \
+        "SELECT id, extension_id, level, message, metadata, created_at FROM extension_logs_no_sync \
          WHERE extension_id = ?1 AND vault_device_uuid = ?2 \
          AND (?3 IS NULL OR level = ?3) AND (?4 IS NULL OR id < ?4) \
          ORDER BY id DESC LIMIT ?5 OFFSET ?6",
@@ -94,16 +96,43 @@ pub fn read(
             query.limit.clamp(0, MAX_READ),
             query.offset.max(0)
         ],
-        |r| {
-            Ok(LogEntry {
-                id: r.get(0)?,
-                level: r.get(1)?,
-                message: r.get(2)?,
-                metadata: r.get(3)?,
-                created_at: r.get(4)?,
-            })
-        },
+        entry,
     )
+}
+
+/// The entries of every extension on `device` written from `since_ms` to `until_ms` (both
+/// included), newest first, at most `limit` (spec 117 research R6: the history reads them where
+/// they are kept).
+pub fn read_all(
+    q: &mut impl Query,
+    device: Uuid,
+    since_ms: i64,
+    until_ms: i64,
+    limit: i64,
+) -> haex_crdt::Result<Vec<LogEntry>> {
+    q.query_map(
+        "SELECT id, extension_id, level, message, metadata, created_at FROM extension_logs_no_sync \
+         WHERE vault_device_uuid = ?1 AND created_at >= ?2 AND created_at <= ?3 \
+         ORDER BY created_at DESC, id DESC LIMIT ?4",
+        params![
+            device.to_string(),
+            since_ms,
+            until_ms,
+            limit.clamp(0, MAX_READ)
+        ],
+        entry,
+    )
+}
+
+fn entry(r: &haex_crdt::rusqlite::Row<'_>) -> haex_crdt::rusqlite::Result<LogEntry> {
+    Ok(LogEntry {
+        id: r.get(0)?,
+        extension_id: r.get(1)?,
+        level: r.get(2)?,
+        message: r.get(3)?,
+        metadata: r.get(4)?,
+        created_at: r.get(5)?,
+    })
 }
 
 /// `{level, message, metadata?}`: adds an entry for the caller on this device.
@@ -140,9 +169,11 @@ pub fn write(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     }
     let ext = ctx.session.extension_id.to_string();
     let device = ctx.device.to_string();
-    let now = crate::passwords::clock::unix_millis(std::time::SystemTime::now());
     ctx.db
         .write_blocking(move |tx| {
+            // The time is taken inside the write, so the order of the ids is the order of the times
+            // (spec 117 research R7: the history reads new entries after a time).
+            let now = crate::passwords::clock::unix_millis(std::time::SystemTime::now());
             tx.execute(
                 "INSERT INTO extension_logs_no_sync \
                  (extension_id, vault_device_uuid, level, message, metadata, created_at) \
@@ -162,6 +193,7 @@ pub fn write(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
             Ok(())
         })
         .map_err(|_| unavailable())?;
+    crate::message_history::notify::appended();
     Ok(Value::Null)
 }
 
