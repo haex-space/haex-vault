@@ -142,8 +142,8 @@ fn environment(value: Option<&Value>) -> Result<Vec<(String, String)>, BridgeErr
 pub const TERM: &str = "xterm-256color";
 
 /// Variables of haex-vault's own process that a shell does not inherit: haex-vault's own settings and those
-/// of the wrappers that start it (the Nix devShell and `scripts/with-nix-host-bridge.sh`, Nix's
-/// GTK wrappers, an AppImage), which point the dynamic loader, GTK, GIO, GStreamer, WebKit and the
+/// of the wrappers that start it (the Nix devShell and its GL launcher `haex-nix-gl`, Nix's GTK
+/// wrappers, an AppImage), which point the dynamic loader, GTK, GIO, GStreamer, WebKit and the
 /// graphics drivers at haex-vault's libraries. Everything else the user's session set stays (`HOME`,
 /// `USER`, `PATH`, `LANG`, `LC_*`, `SHELL`, `DISPLAY`, ...); `PATH` too, even when a wrapper
 /// extended it.
@@ -155,6 +155,7 @@ const NOT_INHERITED: &[&str] = &[
     "GBM_BACKENDS_PATH",
     "GSETTINGS_SCHEMA_DIR",
     "LIBCLANG_PATH",
+    "LIBGL_DRIVERS_PATH",
     "OWD",
     "PKG_CONFIG_PATH",
     "RUST_BACKTRACE",

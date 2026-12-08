@@ -94,30 +94,31 @@ function recordingRunner(replies: { pkgConfig: Reply; dpkg?: Reply }) {
   return { run, calls }
 }
 
-/** A PATH with all three tools; the driver's bin directory is a symlink into another package. */
-function toolsWithVersionFile(version: string | null) {
+/**
+ * A PATH with all three tools; the driver on PATH is a link into a package folder named like a Nix
+ * store path (`<hash>-webkitgtk-<version>+abi=4.1`), or into one without a version for `null`.
+ */
+function toolsWithStorePath(version: string | null) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-preflight-'))
   const bin = join(root, 'bin')
   mkdirSync(bin)
   stub(bin, 'tauri-driver')
   stub(bin, 'xvfb-run')
-  const store = join(root, 'webkit-driver-package')
-  const realStore = join(root, 'webkitgtk-package')
-  mkdirSync(join(store, 'bin'), { recursive: true })
-  mkdirSync(join(realStore, 'bin'), { recursive: true })
-  stub(join(realStore, 'bin'), 'WebKitWebDriver')
-  symlinkSync(
-    join(realStore, 'bin', 'WebKitWebDriver'),
-    join(store, 'bin', 'WebKitWebDriver'),
+  const store = join(
+    root,
+    version === null
+      ? 'webkitgtk-package'
+      : `p7h9r90h1vmk4wq1964nhd8vfp0kf27b-webkitgtk-${version}+abi=4.1`,
   )
-  if (version !== null) {
-    mkdirSync(join(store, 'share', 'webkit-webdriver'), { recursive: true })
-    writeFileSync(
-      join(store, 'share', 'webkit-webdriver', 'version'),
-      `${version}\n`,
-    )
-  }
-  return { root, pathEnv: [bin, join(store, 'bin')].join(':') }
+  mkdirSync(join(store, 'bin'), { recursive: true })
+  stub(join(store, 'bin'), 'WebKitWebDriver')
+  const linked = join(root, 'profile', 'bin')
+  mkdirSync(linked, { recursive: true })
+  symlinkSync(
+    join(store, 'bin', 'WebKitWebDriver'),
+    join(linked, 'WebKitWebDriver'),
+  )
+  return { root, pathEnv: [bin, linked].join(':') }
 }
 
 describe('normalizeVersion', () => {
@@ -131,8 +132,8 @@ describe('normalizeVersion', () => {
 })
 
 describe('checkPreflight', () => {
-  it('reads the driver version from the file next to the driver as found, not next to its link target', async () => {
-    const t = toolsWithVersionFile('2.52.6')
+  it('reads the driver version from the Nix store path the driver resolves to', async () => {
+    const t = toolsWithStorePath('2.52.6')
     try {
       const { run, calls } = recordingRunner({
         pkgConfig: { code: 0, stdout: '2.52.6\n' },
@@ -150,8 +151,8 @@ describe('checkPreflight', () => {
     }
   })
 
-  it('falls back to the installed package version of the driver when there is no version file', async () => {
-    const t = toolsWithVersionFile(null)
+  it('falls back to the installed package version of the driver outside a Nix webkitgtk package', async () => {
+    const t = toolsWithStorePath(null)
     try {
       const { run, calls } = recordingRunner({
         pkgConfig: { code: 0, stdout: '2.44.2\n' },
@@ -170,7 +171,7 @@ describe('checkPreflight', () => {
   })
 
   it('fails on a mismatch and shows both versions and the remedy', async () => {
-    const t = toolsWithVersionFile('2.52.6')
+    const t = toolsWithStorePath('2.52.6')
     try {
       const { run } = recordingRunner({
         pkgConfig: { code: 0, stdout: '2.44.2\n' },
@@ -188,7 +189,7 @@ describe('checkPreflight', () => {
   })
 
   it('fails and names the missing source when a version cannot be determined', async () => {
-    const t = toolsWithVersionFile(null)
+    const t = toolsWithStorePath(null)
     try {
       const noDriver = await checkPreflight({
         pathEnv: t.pathEnv,
@@ -199,11 +200,11 @@ describe('checkPreflight', () => {
       })
       assert.equal(noDriver.result, 'failed')
       assert.equal(noDriver.driverVersion, undefined)
-      assert.match(noDriver.messages.join('\n'), /version file/)
+      assert.match(noDriver.messages.join('\n'), /Nix webkitgtk package/)
       assert.match(noDriver.messages.join('\n'), /dpkg-query/)
 
       const noWebview = await checkPreflight({
-        pathEnv: toolsWithVersionFile('2.52.6').pathEnv,
+        pathEnv: toolsWithStorePath('2.52.6').pathEnv,
         run: recordingRunner({ pkgConfig: { code: 1, stdout: '' } }).run,
       })
       assert.equal(noWebview.result, 'failed')

@@ -39,7 +39,6 @@ pub mod message_history;
 pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
-mod nix_env;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;
@@ -259,7 +258,6 @@ include!("invoke_handler.rs");
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Builds and starts the haex-vault Tauri application.
 pub fn run() {
-    nix_env::clear_inherited_nix_library_path();
     let mut args = std::env::args().skip(1);
     let first = args.next();
     // Spec 021: an agent started haex-vault as its MCP server; no window, no vault, no Tauri.
