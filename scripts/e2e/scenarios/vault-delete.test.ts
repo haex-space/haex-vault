@@ -47,7 +47,7 @@ scenario('vault-delete', { needs: { closeBehavior: 'exit' } }, async (ctx) => {
   const start = await ctx.startInstance({ reusesRoot: first.root })
   await start.click('[data-testid="landing-vault"] [role="combobox"]')
   await start.click('[role="option"][data-value="anna"]')
-  await start.click('landing-vault-delete')
+  await start.click('select-start-action')
   await start.waitForDisplayed('landing-delete-name')
   assert.equal(await confirmDisabled(start), true, 'enabled before a name')
   await typeChecked(start, 'landing-delete-name', 'Anna')

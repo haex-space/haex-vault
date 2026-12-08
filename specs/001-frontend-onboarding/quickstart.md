@@ -86,7 +86,7 @@ attestation, no restore-pairing handshake.
 
 ### Vault löschen (amendment 2026-12-06)
 
-1. With two vaults on the device, choose one under "Zuletzt verwendet" and press the delete button beside "Öffnen".
+1. With two vaults on the device, choose one under "Zuletzt verwendet" and press the delete button at the start of the field, opposite "Öffnen".
 2. Check the dialog names the vault and that "Löschen" stays disabled until the exact name is typed.
 3. Confirm: the vault leaves the choice, `<AppLocalData>/vaults/<name>/` is gone, the other vault still opens.
 4. Open a vault in a second app process, then try to delete it from the first: an error toast says it is in use and nothing is deleted.

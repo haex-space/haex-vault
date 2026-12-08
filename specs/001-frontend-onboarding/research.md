@@ -142,8 +142,8 @@ Cost: manual transcription is slower. Acceptable for a one-time genesis step. If
 
 ### R-D4: UI placement
 
-- **Decision**: A `UiButtonDelete` (haex-ui) beside `UiSelectAction` in `OnboardingInstancesSelect`, acting on the selected vault; the dialog is a new `OnboardingDeleteVaultDialog` on `ShadcnAlertDialog`, following `ExtensionsRemoveDialog` and `PasswordsEmptyTrashDialog` (destructive `UiButton` with `loading`, `toast.error(errString(e))` on failure, no success message).
-- **Alternatives considered**: a second action inside `UiSelectAction`'s input group (needs a change to the pinned haex-ui layer); a delete icon per dropdown item (operator chose the button next to "Öffnen").
+- **Decision**: The start button of `UiSelectAction` (haex-ui 0.4.0: `start-icon` `Trash2`, `start-label`, `start-hover="destructive"`) at the start of the field in `OnboardingInstancesSelect`, opposite "Öffnen", acting on the selected vault; the dialog is a new `OnboardingDeleteVaultDialog` on `ShadcnAlertDialog`, following `ExtensionsRemoveDialog` and `PasswordsEmptyTrashDialog` (destructive `UiButton` with `loading`, `toast.error(errString(e))` on failure, no success message).
+- **Alternatives considered**: a separate `UiButtonDelete` beside the field (the first build, 2026-12-06: the pinned haex-ui layer had no second action inside `UiSelectAction`; replaced on 2026-12-08 once haex-ui 0.4.0 added the start button, so both actions belong to the one field); a delete icon per dropdown item (operator chose a button beside the field).
 
 ### R-D5: Known ceiling: Android phone-contacts sync list
 
