@@ -94,6 +94,11 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
     accent: { preset: 'red' },
   })
   assert.equal(old.ok, false, 'the old name is refused')
+  assert.equal(
+    (old.error as { field?: string } | undefined)?.field,
+    'accent (now primary)',
+    'the rejection points to the renamed field',
+  )
   assert.equal(await themeHue(page, '--primary'), 255, 'and changes nothing')
   ctx.step('secondary and tertiary apply at once, the old name is refused')
 
