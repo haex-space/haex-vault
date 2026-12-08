@@ -5,9 +5,9 @@ import type { TokenName } from '../appearance/tokens.ts'
 
 /**
  * The colour token names a host may send: the shared UI layer's list (spec 107, contracts/theme.md),
- * written without `--`. The brand roles `secondary` and `tertiary` are on it although the host
- * derives no value for them yet (their controls come with step 3b); the appearance names its tokens the
- * way the layer does (spec 115), so nothing is renamed on the way out.
+ * written without `--`. The brand roles `secondary` and `tertiary` are on it and carry the values of
+ * their own controls (spec 116); the appearance names its tokens the way the layer does (spec 115),
+ * so nothing is renamed on the way out.
  */
 export const HOST_TOKEN_NAMES: readonly string[] = [
   'primary',

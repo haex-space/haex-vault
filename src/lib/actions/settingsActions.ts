@@ -48,28 +48,28 @@ const LANGUAGE_STATE: JsonSchema = {
 const COLOR_CHOICE: JsonSchema = {
   type: 'object',
   description:
-    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Accent presets: teal, blue, violet, pink, red, orange, yellow, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose.",
+    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Brand presets (primary, secondary, tertiary): sky, teal, blue, violet, pink, fuchsia, red, orange, yellow, gold, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose.",
   properties: {
     preset: { type: 'string' },
     custom: { type: 'string', description: 'A colour as #rrggbb.' },
   },
 }
 const APPEARANCE_PROPERTIES: Record<string, JsonSchema> = {
-  accent: COLOR_CHOICE,
+  primary: COLOR_CHOICE,
+  secondary: COLOR_CHOICE,
+  tertiary: COLOR_CHOICE,
   window: COLOR_CHOICE,
   container: COLOR_CHOICE,
   text: COLOR_CHOICE,
   component: COLOR_CHOICE,
   windowHint: {
     type: 'boolean',
-    description:
-      'Whether the active window of the window manager (wm) carries a border in the accent colour.',
+    description: 'Whether the active wm window has a primary-colour border.',
   },
 }
 const APPEARANCE_STATE: JsonSchema = {
   type: 'object',
-  description:
-    'Appearance of the vault: accent colour, window, container, text and component tints and the window hint.',
+  description: 'Appearance of the vault: colours, tints and the window hint.',
   properties: { v: { type: 'number' }, ...APPEARANCE_PROPERTIES },
   required: ['v', ...Object.keys(APPEARANCE_PROPERTIES)],
 }
@@ -353,7 +353,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
   setting({
     id: 'settings.appearance.set',
     description:
-      'Set one or more parts of the appearance (accent colour, window, container, text and component tints, window hint) for the whole vault. A choice that would make text or controls unreadable is adjusted to the nearest readable value. It applies at once.',
+      'Set one or more parts of the appearance (primary, secondary and tertiary colour, window, container, text and component tints, window hint) for the whole vault. A choice that would make text or controls unreadable is adjusted to the nearest readable value. It applies at once.',
     input: {
       type: 'object',
       properties: APPEARANCE_PROPERTIES,
@@ -365,7 +365,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
   setting({
     id: 'settings.appearance.reset',
     description:
-      'Reset the whole appearance (accent, tints, window hint) of the vault to the defaults. The color scheme stays.',
+      'Reset the whole appearance (primary, secondary and tertiary colour, tints, window hint) of the vault to the defaults. The color scheme stays.',
     result: APPEARANCE_RESULT,
     scope: 'settings.device',
     effect: 'write',

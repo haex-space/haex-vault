@@ -192,7 +192,7 @@ async function onUnlocked(name: string) {
           data-testid="landing-logo"
         />
         <h1
-          class="bg-linear-to-r from-brand-from to-brand-to bg-clip-text text-3xl font-black text-transparent"
+          class="bg-linear-to-r from-primary to-secondary bg-clip-text text-3xl font-black text-transparent"
         >
           {{ t('landing.welcome') }}
         </h1>

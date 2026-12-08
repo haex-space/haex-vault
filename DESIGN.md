@@ -34,6 +34,9 @@ explicit.
 | `destructive`, `error`                        | Irreversible actions and failures            |
 | `success`, `warning`                          | Completion and caution states                |
 
+The three brand roles (`primary`, `secondary`, `tertiary`) are the colours the person chooses in the
+appearance settings; the wordmark gradient on the landing page runs from `primary` to `secondary`.
+
 Use the named theme utilities. Do not add literal colours or Tailwind palette
 colours to app components. Status colours describe status; they are not brand
 accents.

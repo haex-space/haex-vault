@@ -116,7 +116,8 @@ order).
 - `scripts/check-old-neutral-names.ts`: a `node --test` file with the matcher for the three old class names (and their
   variant, opacity and `var(--…)` forms) and a scan of `src/` that must find none. Candidates looked at: the layer's
   `old-neutral` rule (only runs in migration mode, and also flags the brand `to-secondary`, so it cannot stay on) and
-  an ESLint rule (the repository's lint does not parse class strings). Lives next to the other `check-*.ts`.
+  an ESLint rule (the repository's lint does not parse class strings). Lives next to the other `check-*.ts`; the matcher
+  itself is `scripts/old-neutral-names.ts` (the repository's `inline-tests` rule keeps tests out of non-test files).
 - The probe for the default brand colours is a test case inside `check-appearance.ts`, not a new file.
 
 ## UI Building Blocks

@@ -34,29 +34,73 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   await page.click('settings-row-general.appearance')
   await waitForLocation(page, 'general.appearance')
   const sky = await themeHue(page, '--primary')
-  assert.equal(sky, 237, 'the default accent is sky')
+  assert.equal(sky, 237, 'the default primary is sky')
+  assert.equal(await themeHue(page, '--secondary'), 322, 'secondary is fuchsia')
+  assert.equal(await themeHue(page, '--tertiary'), 90, 'tertiary is gold')
 
   // A colour field applies at once and is saved.
-  await page.click('appearance-swatch-accent-blue')
+  await page.click('appearance-swatch-primary-blue')
   await ctx.waitFor(
-    'the accent to turn blue',
+    'the primary to turn blue',
     async () => (await themeHue(page, '--primary')) === 255,
   )
   assert.equal(
     await themeHue(page, '--ring'),
     255,
-    'the ring follows the accent',
+    'the ring follows the primary',
   )
   assert.deepEqual(
-    ((await storedAppearance(page)) as { accent: unknown }).accent,
+    ((await storedAppearance(page)) as { primary: unknown }).primary,
     { preset: 'blue' },
   )
-  ctx.step('accent applies at once and is stored')
+  ctx.step('primary applies at once and is stored')
 
-  // The accent follows the colour scheme: same hue, lightness derived for the scheme (US3, FR-018).
+  // The secondary and the tertiary role are chosen like the primary and change only themselves, within
+  // a second (spec 116, US1, SC-004); a key that is no control is refused, not ignored (research D7).
+  const within = { fixed: true, timeoutMs: 1_000 }
+  for (const [control, preset, hue] of [
+    ['secondary', 'teal', 180],
+    ['tertiary', 'green', 150],
+  ] as const) {
+    const others = (['primary', 'secondary', 'tertiary'] as const).filter(
+      (other) => other !== control,
+    )
+    const unchanged = await Promise.all(
+      others.map((other) => theme(page, `--${other}`)),
+    )
+    await reveal(page, `appearance-swatch-${control}-${preset}`)
+    await page.click(`appearance-swatch-${control}-${preset}`)
+    await ctx.waitFor(
+      `the ${control} to turn ${preset}`,
+      async () => (await themeHue(page, `--${control}`)) === hue,
+      within,
+    )
+    assert.deepEqual(
+      await Promise.all(others.map((other) => theme(page, `--${other}`))),
+      unchanged,
+      `choosing ${control} leaves ${others.join(' and ')} alone`,
+    )
+    assert.deepEqual(
+      ((await storedAppearance(page)) as Record<string, unknown>)[control],
+      { preset },
+    )
+    assert.equal(
+      ((await storedAppearance(page)) as { v: number }).v,
+      2,
+      'stored as version 2',
+    )
+  }
+  const old = await runAction(page, 'settings.appearance.set', {
+    accent: { preset: 'red' },
+  })
+  assert.equal(old.ok, false, 'the old name is refused')
+  assert.equal(await themeHue(page, '--primary'), 255, 'and changes nothing')
+  ctx.step('secondary and tertiary apply at once, the old name is refused')
+
+  // The primary follows the colour scheme: same hue, lightness derived for the scheme (US3, FR-018).
   const lightnessIn = async (scheme: string) => {
     await runAction(page, 'settings.appearance.setColorScheme', { scheme })
-    await ctx.waitFor(`the ${scheme} accent`, async () => {
+    await ctx.waitFor(`the ${scheme} primary`, async () => {
       const dark = await page.exec<boolean>(
         `return document.documentElement.classList.contains('dark')`,
       )
@@ -66,27 +110,27 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   }
   const lightL = await lightnessIn('light')
   const darkL = await lightnessIn('dark')
-  assert.notEqual(lightL, darkL, 'the accent is derived for each scheme')
+  assert.notEqual(lightL, darkL, 'the primary is derived for each scheme')
   assert.equal(await themeHue(page, '--primary'), 255, 'the hue stays')
   await lightnessIn('system')
-  ctx.step('the accent follows the colour scheme')
+  ctx.step('the primary follows the colour scheme')
 
-  // A custom accent that needs another lightness says so; a colour field never does (FR-017).
+  // A custom primary that needs another lightness says so; a colour field never does (FR-017).
   await runAction(page, 'settings.appearance.setColorScheme', {
     scheme: 'light',
   })
   await runAction(page, 'settings.appearance.set', {
-    accent: { custom: '#ffffaa' },
+    primary: { custom: '#ffffaa' },
   })
   await page.waitForDisplayed('appearance-adjusted')
-  await page.click('appearance-swatch-accent-teal')
+  await page.click('appearance-swatch-primary-teal')
   await ctx.waitFor('the note to go', async () =>
     page.exec<boolean>(
       `return !document.querySelector('[data-testid="appearance-adjusted"]')`,
     ),
   )
   await runAction(page, 'settings.appearance.set', {
-    accent: { preset: 'blue' },
+    primary: { preset: 'blue' },
   })
   await runAction(page, 'settings.appearance.setColorScheme', {
     scheme: 'system',
@@ -94,24 +138,24 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   ctx.step('an adjusted custom colour says so')
 
   // A half-typed hex value changes nothing; a whole one applies.
-  await reveal(page, 'appearance-add-accent')
-  await page.click('appearance-add-accent')
-  await page.waitForDisplayed('appearance-hex-accent')
-  await page.type('appearance-hex-accent', KEY.backspace.repeat(7) + '#12')
+  await reveal(page, 'appearance-add-primary')
+  await page.click('appearance-add-primary')
+  await page.waitForDisplayed('appearance-hex-primary')
+  await page.type('appearance-hex-primary', KEY.backspace.repeat(7) + '#12')
   assert.deepEqual(
-    ((await storedAppearance(page)) as { accent: unknown }).accent,
+    ((await storedAppearance(page)) as { primary: unknown }).primary,
     { preset: 'blue' },
   )
   assert.equal(await themeHue(page, '--primary'), 255)
-  await page.type('appearance-hex-accent', '3456')
+  await page.type('appearance-hex-primary', '3456')
   await ctx.waitFor(
-    'the custom accent to apply',
+    'the custom primary to apply',
     async () =>
       JSON.stringify(
-        ((await storedAppearance(page)) as { accent: unknown }).accent,
+        ((await storedAppearance(page)) as { primary: unknown }).primary,
       ) === JSON.stringify({ custom: '#123456' }),
   )
-  await page.type('appearance-hex-accent', KEY.escape)
+  await page.type('appearance-hex-primary', KEY.escape)
   ctx.step('a half value writes nothing, a whole one applies')
 
   // The window tint changes the window background only; the container tint the cards and sidebars.
@@ -162,7 +206,7 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   assert.ok(faint >= 4.5, `the settings title: contrast ${faint.toFixed(2)}`)
   ctx.step('text and component tints change their own tokens and stay readable')
 
-  // The window hint: only the active window carries the accent on its border (FR-024).
+  // The window hint: only the active window carries the primary on its border (FR-024).
   assert.ok(
     (await runAction(page, 'wm.app.open', { appId: 'system.passwords' })).ok,
   )
@@ -182,7 +226,7 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
     async () =>
       ((await storedAppearance(page)) as { windowHint: boolean }).windowHint,
   )
-  await ctx.waitFor('the active window to carry the accent', async () =>
+  await ctx.waitFor('the active window to carry the primary', async () =>
     windowBorderIsAccent(page, settingsWindow.id),
   )
   assert.equal(await windowBorderIsAccent(page, otherWindow.id), false)
@@ -214,19 +258,19 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   )
   assert.ok(
     ratio >= 4.5,
-    `text on the accent: contrast ${ratio.toFixed(2)} < 4.5`,
+    `text on the primary: contrast ${ratio.toFixed(2)} < 4.5`,
   )
   await page.type('appearance-reset-confirm', KEY.escape)
   await ctx.waitFor('the dialog to close', () => dialogClosed(page))
-  ctx.step('text on the accent reaches 4.5:1')
+  ctx.step('text on the primary reaches 4.5:1')
 
   // Export, change, import: the same state; a broken file changes nothing (SC-006).
   const exported = await runAction(page, 'settings.appearance.export')
   assert.ok(exported.ok)
   const file = (exported.result as { file: string }).file
   const state = await storedAppearance(page)
-  await reveal(page, 'appearance-swatch-accent-green')
-  await page.click('appearance-swatch-accent-green')
+  await reveal(page, 'appearance-swatch-primary-green')
+  await page.click('appearance-swatch-primary-green')
   await ctx.waitFor(
     'green',
     async () => (await themeHue(page, '--primary')) === 150,
@@ -255,6 +299,55 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
   )
   ctx.step('persists across a restart')
 
+  // A vault stored before the rename (version 1, the field `accent`) opens with the same primary colour
+  // and is written back as version 2 on the next change (spec 116, FR-005, SC-003).
+  const versionOne = JSON.stringify({
+    v: 1,
+    accent: { preset: 'red' },
+    window: { preset: 'cool' },
+    container: { preset: 'cool' },
+    text: { preset: 'cool' },
+    component: { preset: 'cool' },
+    windowHint: false,
+  })
+  const wrote = (await page.invoke('set_pref', {
+    args: {
+      scope: { kind: 'vault' },
+      key: 'appearance.theme',
+      value: versionOne,
+    },
+  })) as { ok: boolean }
+  assert.ok(wrote.ok, 'the version 1 value is stored')
+  await device.restart()
+  page = device.page
+  await ctx.waitFor(
+    'the stored primary to come back after the restart',
+    async () => (await themeHue(page, '--primary')) === 25,
+    { fixed: true, timeoutMs: 30_000 },
+  )
+  assert.equal(
+    await themeHue(page, '--secondary'),
+    322,
+    'secondary is the default',
+  )
+  assert.equal(
+    await themeHue(page, '--tertiary'),
+    90,
+    'tertiary is the default',
+  )
+  assert.ok(
+    (
+      await runAction(page, 'settings.appearance.set', {
+        window: { preset: 'warm' },
+      })
+    ).ok,
+  )
+  const migrated = (await storedAppearance(page)) as Record<string, unknown>
+  assert.equal(migrated.v, 2, 'written back as version 2')
+  assert.deepEqual(migrated.primary, { preset: 'red' }, 'the colour is kept')
+  assert.equal('accent' in migrated, false, 'the old name is gone')
+  ctx.step('a version 1 value keeps its colour and is rewritten as version 2')
+
   // The reset goes back to the defaults after the confirmation; the colour scheme stays.
   await runAction(page, 'settings.appearance.setColorScheme', {
     scheme: 'light',
@@ -277,5 +370,7 @@ scenario('appearance-basic', { timeoutMs: 300_000 }, async (ctx) => {
     'the colour scheme stays',
   )
   assert.equal(await theme(page, '--background'), 'oklch(0.955 0.009 240)')
+  assert.equal(await themeHue(page, '--secondary'), 322, 'secondary is back')
+  assert.equal(await themeHue(page, '--tertiary'), 90, 'tertiary is back')
   ctx.step('reset restores the defaults and keeps the colour scheme')
 })
