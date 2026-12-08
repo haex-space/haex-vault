@@ -729,6 +729,17 @@
       "extensionLoss": "{name} starts as if new for what it keeps only on this device.",
       "extensionReason": "Protected: this extension has not said that its device data may be cleared.",
       "sharedWarning": "The other vaults of this device lose this too.",
+      "total": "Total on this device",
+      "totalHint": "What the list below adds up to. The vault file is not part of it.",
+      "vaultFile": "Vault file",
+      "vaultFileHint": "The file of this vault and its SQLite side files, shown apart.",
+      "freeInFile": "Free space inside the vault file",
+      "refresh": "Read sizes again",
+      "loadFailed": "The data on this device could not be read",
+      "sectionVault": "This vault on this device",
+      "sectionShared": "Shared by all vaults of this device",
+      "noData": "Nothing stored",
+      "busy": "In use",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnostic log",
@@ -1040,6 +1051,11 @@
           "title": "Licenses",
           "description": "The licences of the bundled icon sets, voices and speech models.",
           "keywords": "license licenses icons icon set author source Material Phosphor Lucide MIT voice voices speech model speech recognition CC BY CC0"
+        },
+        "localData": {
+          "title": "Data on this device",
+          "description": "What stays on this device, how much space it takes, and what you may delete.",
+          "keywords": "storage disk space size delete log logs cache caches models thumbnails temporary files local data device free space clean up"
         }
       },
       "ai": {

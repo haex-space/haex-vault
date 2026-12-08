@@ -729,6 +729,17 @@
       "extensionLoss": "{name} beginnt für das, was nur auf diesem Gerät liegt, wie neu.",
       "extensionReason": "Geschützt: Diese Erweiterung hat nicht erklärt, dass ihre Gerätedaten gelöscht werden dürfen.",
       "sharedWarning": "Die anderen Vaults dieses Geräts verlieren das ebenfalls.",
+      "total": "Insgesamt auf diesem Gerät",
+      "totalHint": "Was die Liste darunter ergibt. Die Vault-Datei gehört nicht dazu.",
+      "vaultFile": "Vault-Datei",
+      "vaultFileHint": "Die Datei dieses Vaults und ihre SQLite-Nebendateien, getrennt angezeigt.",
+      "freeInFile": "Freier Platz in der Vault-Datei",
+      "refresh": "Größen neu lesen",
+      "loadFailed": "Die Daten auf diesem Gerät konnten nicht gelesen werden",
+      "sectionVault": "Dieser Vault auf diesem Gerät",
+      "sectionShared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
+      "noData": "Nichts gespeichert",
+      "busy": "In Benutzung",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnoseprotokoll",
@@ -1040,6 +1051,11 @@
           "title": "Lizenzen",
           "description": "Die Lizenzen der mitgelieferten Icon-Sets, Stimmen und Sprachmodelle.",
           "keywords": "Lizenz Lizenzen Icons Icon-Set Urheber Quelle Material Phosphor Lucide MIT Stimme Stimmen Sprachmodell Spracherkennung CC BY CC0"
+        },
+        "localData": {
+          "title": "Daten auf diesem Gerät",
+          "description": "Was auf diesem Gerät bleibt, wie viel Platz es braucht und was du löschen darfst.",
+          "keywords": "Speicher Speicherplatz Größe löschen Protokoll Log Logs Cache Zwischenspeicher Modelle Vorschaubilder temporäre Dateien lokale Daten Gerät freier Platz aufräumen"
         }
       },
       "ai": {

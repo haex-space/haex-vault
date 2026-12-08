@@ -14,7 +14,7 @@
       "scripts/check-files-clipboard.ts": 589,
       "scripts/check-mcp-actions.ts": 674,
       "scripts/check-passwords-pass-date.ts": 654,
-      "scripts/check-settings.ts": 614,
+      "scripts/check-settings.ts": 611,
       "scripts/check-wm-header.ts": 733,
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,

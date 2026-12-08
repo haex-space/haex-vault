@@ -38,6 +38,7 @@ pub mod mcp_server;
 pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
+mod nix_env;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;
@@ -253,19 +254,10 @@ use voice::{
 include!("command_list.rs");
 include!("invoke_handler.rs");
 
-/// Prevents host WebKit children from inheriting the devShell's Nix libraries.
-/// The bridge selects either the host or Nix interpreter with its matching libc
-/// and runtime paths. Those paths resolve this process's libraries before main;
-/// clearing the environment here protects subsequently spawned host processes.
-fn clear_inherited_nix_library_path() {
-    if option_env!("HAEX_NIX_DEVSHELL_LINKER").is_some() {
-        std::env::remove_var("LD_LIBRARY_PATH");
-    }
-}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Builds and starts the haex-vault Tauri application.
 pub fn run() {
-    clear_inherited_nix_library_path();
+    nix_env::clear_inherited_nix_library_path();
     let mut args = std::env::args().skip(1);
     let first = args.next();
     // Spec 021: an agent started haex-vault as its MCP server; no window, no vault, no Tauri.

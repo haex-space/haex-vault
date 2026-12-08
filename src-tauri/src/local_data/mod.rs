@@ -8,18 +8,26 @@
 //! its loss can be said in one plain sentence (research R3).
 
 pub mod clear;
+pub mod commands;
 pub mod folders;
+pub mod overview;
 pub mod registry;
 pub mod scan;
 
 use std::fmt;
 
 use serde::Serialize;
+use ts_rs::TS;
 use uuid::Uuid;
 
 /// Whether a person may delete a kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(
+    export,
+    export_to = "../../src/types/bindings/",
+    rename = "LocalDataClass"
+)]
 pub enum Class {
     /// The person may delete it; the confirmation names what is lost or redone.
     Clearable,
@@ -28,8 +36,13 @@ pub enum Class {
 }
 
 /// Whose data a kind is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(
+    export,
+    export_to = "../../src/types/bindings/",
+    rename = "LocalDataScope"
+)]
 pub enum Scope {
     /// This vault on this device.
     Vault,
@@ -79,6 +92,9 @@ mod clear_tests;
 #[cfg(test)]
 #[path = "folders_tests.rs"]
 mod folders_tests;
+#[cfg(test)]
+#[path = "list_tests.rs"]
+mod list_tests;
 #[cfg(test)]
 #[path = "scan_tests.rs"]
 mod scan_tests;
