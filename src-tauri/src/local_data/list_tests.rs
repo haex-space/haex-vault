@@ -94,11 +94,13 @@ fn kind<'a>(overview: &'a LocalDataOverview, id: &str) -> &'a LocalDataKind {
         .unwrap_or_else(|| panic!("the list has no kind {id}"))
 }
 
+// Fields drop in order: the vault connection closes before the temporary folder is removed, which
+// Windows refuses while the file is open.
 struct Fixture {
-    _dir: tempfile::TempDir,
     paths: VaultPaths,
     roots: Roots,
     db: Database,
+    _dir: tempfile::TempDir,
 }
 
 fn fixture() -> Fixture {
@@ -113,10 +115,10 @@ fn fixture() -> Fixture {
         vault: Some(VAULT.to_owned()),
     };
     Fixture {
-        _dir: dir,
         paths,
         roots,
         db,
+        _dir: dir,
     }
 }
 
@@ -390,6 +392,26 @@ fn a_cache_folder_that_is_the_data_folder_counts_each_byte_once() {
         625,
         "each unnamed file once"
     );
+    let sum: u64 = overview.kinds.iter().map(|kind| kind.bytes).sum();
+    assert_eq!(sum, overview.total_bytes);
+}
+
+// The same shared folder reached through a link: the models under it are counted as models only.
+#[cfg(unix)]
+#[test]
+fn a_cache_folder_that_is_a_link_to_the_data_folder_counts_each_byte_once() {
+    let mut f = fixture();
+    let alias = f._dir.path().join("alias-of-data");
+    std::os::unix::fs::symlink(f.paths.root(), &alias).expect("link");
+    f.roots.app_cache = alias;
+    let before = kind(&list(&f), "other-files").bytes;
+
+    let models = LocalFolder::Models.path(&f.roots).expect("models folder");
+    write(&models.join("model.gguf"), 400);
+
+    let overview = list(&f);
+
+    assert_eq!(kind(&overview, "other-files").bytes, before);
     let sum: u64 = overview.kinds.iter().map(|kind| kind.bytes).sum();
     assert_eq!(sum, overview.total_bytes);
 }

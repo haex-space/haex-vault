@@ -138,6 +138,21 @@ pub fn table_facts(conn: &impl Read) -> haex_crdt::rusqlite::Result<TableFacts> 
 /// open vault, and the files (not the folders) at the top of the app data folder; what no variant of
 /// [`LocalFolder`] names there is **other files**.
 pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
+    // On Windows the cache folder and the app data folder are one directory. Then the walk of the
+    // cache folder already reaches the files at the top of the data folder, so the top-level pass
+    // below is skipped, and it must not enter `vaults/`, which only the open vault's pass reads.
+    // The shared folder is spelled one way, so the named folders match the paths the walk meets.
+    let one_root = same_dir(&roots.app_cache, roots.vaults.root());
+    let spelled_once;
+    let roots = if one_root && roots.app_cache != roots.vaults.root() {
+        spelled_once = Roots {
+            app_cache: roots.vaults.root().to_path_buf(),
+            ..roots.clone()
+        };
+        &spelled_once
+    } else {
+        roots
+    };
     let mut facts = FolderFacts::default();
     let mut named: HashSet<PathBuf> = HashSet::new();
     for folder in LocalFolder::ALL {
@@ -155,10 +170,6 @@ pub fn folder_facts(roots: &Roots) -> std::io::Result<FolderFacts> {
     }
 
     let not_named = |path: &Path, _is_dir: bool| !named.contains(path);
-    // On Windows the cache folder and the app data folder are one directory. Then the walk of the
-    // cache folder already reaches the files at the top of the data folder, so the top-level pass
-    // below is skipped, and it must not enter `vaults/`, which only the open vault's pass reads.
-    let one_root = same_dir(&roots.app_cache, roots.vaults.root());
     let vaults_dir = roots.vaults.vaults_dir();
     let cache_not_named = |path: &Path, is_dir: bool| {
         not_named(path, is_dir) && !(one_root && same_dir(path, &vaults_dir))
