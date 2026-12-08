@@ -76,6 +76,7 @@ function open() {
       :start-icon="Trash2"
       :start-label="t('landing.delete.button')"
       start-hover="destructive"
+      :start-disabled="selected === null"
       :aria-label="t('landing.lastUsed')"
       data-testid="landing-vault"
       @action="open"
