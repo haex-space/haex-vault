@@ -161,6 +161,12 @@ test('parseAppearance reads version 1: `accent` becomes `primary` (spec 116, FR-
     ).primary,
     { preset: 'green' },
   )
+  assert.deepEqual(
+    parseAppearance(
+      '{"v":1,"accent":{"preset":"red"},"primary":{"preset":"green"}}',
+    ).primary,
+    { preset: 'green' },
+  )
   // An old value is written back in the new shape.
   const again = JSON.parse(serializeAppearance(parseAppearance(stored)))
   assert.equal(again.v, 2)
@@ -313,5 +319,17 @@ test('a brand role follows its own control and no other', () => {
   assert.deepEqual(
     differs(base, changed('primary')).sort(),
     ['primary', 'ring', 'sidebar-primary', 'sidebar-ring'].sort(),
+  )
+})
+
+test('a readable custom secondary colour stays unchanged', () => {
+  const { tokens, adjustments } = derive(
+    { ...DEFAULT_APPEARANCE, secondary: { custom: '#ffffff' } },
+    'dark',
+  )
+  assert.equal(tokens.secondary, 'oklch(1 0 0)')
+  assert.deepEqual(
+    adjustments.filter((adjustment) => adjustment.control === 'secondary'),
+    [],
   )
 })

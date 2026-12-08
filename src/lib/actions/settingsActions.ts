@@ -48,14 +48,14 @@ const LANGUAGE_STATE: JsonSchema = {
 const COLOR_CHOICE: JsonSchema = {
   type: 'object',
   description:
-    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Brand presets (primary, secondary, tertiary): sky, teal, blue, violet, pink, fuchsia, red, orange, yellow, gold, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose.",
+    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Brand presets (primary, secondary, tertiary): sky, teal, blue, violet, pink, fuchsia, red, orange, yellow, gold, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose. The removed appearance field accent should be sent as primary.",
   properties: {
     preset: { type: 'string' },
     custom: { type: 'string', description: 'A colour as #rrggbb.' },
   },
 }
 const APPEARANCE_PROPERTIES: Record<string, JsonSchema> = {
-  primary: COLOR_CHOICE,
+  accent: COLOR_CHOICE, primary: COLOR_CHOICE,
   secondary: COLOR_CHOICE,
   tertiary: COLOR_CHOICE,
   window: COLOR_CHOICE,

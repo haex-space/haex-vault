@@ -365,6 +365,16 @@ test('every catalog schema stays inside the subset', () => {
   }
 })
 
+test('the appearance action routes the removed accent name to its rename guard', () => {
+  const action = ALL_ACTIONS.find((entry) => entry.id === 'settings.appearance.set')
+  assert.ok(action)
+  assert.match(action.input.properties?.accent?.description ?? '', /use primary instead/i)
+  assert.equal(
+    validate(action.input, { accent: { preset: 'blue' } }).ok,
+    true,
+  )
+})
+
 test('every catalog scope exists; guardrails are never agent-callable', () => {
   const scopes = new Set(ACTION_SCOPES.map((s) => s.id))
   for (const a of ALL_ACTIONS) {

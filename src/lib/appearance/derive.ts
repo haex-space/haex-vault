@@ -186,7 +186,7 @@ export function derive(appearance: Appearance, scheme: Scheme): Derived {
   const brand = (control: BrandControl) => {
     const choice = appearance[control]
     const start = brandStart(control, choice, scheme)
-    const solved = solveLightness(start, (candidate) => {
+    const meetsContrast = (candidate: Oklch) => {
       const rgb = oklchToRgb(candidate)
       return (
         Math.max(contrastRgb(rgb, whiteRgb), contrastRgb(rgb, blackRgb)) >=
@@ -196,7 +196,10 @@ export function derive(appearance: Appearance, scheme: Scheme): Derived {
             (surface) => contrastRgb(rgb, surface) >= CONTROL_MIN + MARGIN,
           ))
       )
-    })
+    }
+    const solved = meetsContrast(start)
+      ? start
+      : solveLightness(start, meetsContrast)
     const color = mapToGamut(solved ?? start)
     const label =
       contrastRgb(oklchToRgb(color), whiteRgb) >= TEXT_MIN + MARGIN

@@ -1,7 +1,9 @@
 # Quickstart: verifying spec 116
 
-1. **Baseline** (before the change, on `main`): build the debug app, run `neutral-tokens-equal` with
-   `NEUTRAL_BASELINE_FILE` unset to print the painted values, save them as the baseline (spec 115 quickstart).
+1. **Baseline** (before the source change): build the debug app from `main`, then use an uncommitted scratch copy of
+   `scripts/e2e/scenarios/neutral-tokens-equal.test.ts` from this branch to read every name in `NAMES`, plus `tertiary`,
+   in light and dark modes for both the default appearance and the scenario's tinted appearance. Save the painted values
+   in the scratchpad as JSON keyed `default/light`, `default/dark`, `tinted/light` and `tinted/dark`.
 2. **Model**: `pnpm check:appearance` (derive default equals the layer for 27 names; brand roles over every preset and
    custom colours in both schemes; version 1 and version 2 stored values and files).
 3. **Extensions**: `pnpm check:extensions` (27 entries, the four brand tokens present).

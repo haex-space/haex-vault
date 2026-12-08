@@ -93,7 +93,10 @@ function fromVersionOne(
   choose: (control: Control, value: unknown) => ColorChoice,
 ): Appearance {
   const result: Appearance = { ...DEFAULT_APPEARANCE }
-  result.primary = choose('primary', record.accent)
+  result.primary = choose(
+    'primary',
+    Object.hasOwn(record, 'primary') ? record.primary : record.accent,
+  )
   for (const control of ['window', 'container', 'text', 'component'] as const) {
     result[control] = choose(control, record[control])
   }
