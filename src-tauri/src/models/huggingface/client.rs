@@ -163,7 +163,7 @@ impl HfClient {
     /// Fetches the first `max_bytes` of a file via an HTTP Range request —
     /// used only for the Entscheidung-9 GGUF-header safety fallback, never
     /// for a full model download (that always goes through
-    /// `download::download_to_file` against [`resolve_download_url`]).
+    /// `download::download_to_file` against [`resolve_download_url`](super::resolve_download_url)).
     pub async fn fetch_header_bytes(
         &self,
         repo_id: &str,

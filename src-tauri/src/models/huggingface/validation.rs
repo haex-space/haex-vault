@@ -122,7 +122,7 @@ pub(super) fn validate_public_https_url(url_str: &str) -> Result<()> {
 
 /// Builds and validates the final `resolve/<sha>/<filename>` download URL.
 /// Requires an already-resolved commit SHA — a mutable ref must go through
-/// [`resolve_revision`] first.
+/// [`resolve_revision`](super::resolve_revision) first.
 pub fn resolve_download_url(
     base_url: &str,
     repo_id: &str,
