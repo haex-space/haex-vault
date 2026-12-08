@@ -37,6 +37,18 @@ const title = ref('')
 const passKind = ref('other')
 const existingId = ref<string | null>(null)
 const query = ref('')
+/** A save is running. Kept here, not in the target step: closing and reopening the dialog
+ * unmounts that step while the save goes on, and the guard must outlive it. */
+const saving = ref(false)
+
+async function trackSaveAsync(work: () => Promise<void>) {
+  saving.value = true
+  try {
+    await work()
+  } finally {
+    saving.value = false
+  }
+}
 
 /** The PDF being read and the page the next step starts at. */
 let pdf: PdfSession | null = null
@@ -372,6 +384,8 @@ const chosen = computed(() => found.value.filter((_, i) => picked.value[i]))
           v-model:existing-id="existingId"
           v-model:query="query"
           :chosen="chosen"
+          :saving="saving"
+          :track="trackSaveAsync"
           @back="step = 'pick'"
         />
       </div>

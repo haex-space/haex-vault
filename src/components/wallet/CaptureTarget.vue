@@ -15,6 +15,12 @@ import { newPassCodes, withPicked, type FoundCode } from '~/lib/wallet/capture'
 const props = defineProps<{
   /** What the person confirmed in the step before. */
   chosen: FoundCode[]
+  /** A save is running (the dialog owns it, see `track`). */
+  saving: boolean
+  /** Runs the save with the dialog's `saving` set until it ends. The dialog, not this step, owns
+   * the state: a close and reopen unmounts this step while the save goes on, and an unmounted
+   * component can neither emit nor be heard, so only the dialog can clear it. */
+  track: (work: () => Promise<void>) => Promise<void>
 }>()
 const emit = defineEmits<{ back: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -32,8 +38,6 @@ const fieldLabels = useFieldLabels()
 const router = useTabRouter()
 const store = usePasswordsStore()
 const { createPassAsync, updatePassAsync, codesAsync } = usePasses()
-
-const saving = ref(false)
 
 const KIND_OPTIONS = PASS_KINDS.map((kind) => ({
   value: kind,
@@ -53,7 +57,7 @@ const passes = computed(() => {
 
 const canSave = computed(
   () =>
-    !saving.value &&
+    !props.saving &&
     props.chosen.length > 0 &&
     (target.value === 'new' || existingId.value !== null),
 )
@@ -62,7 +66,10 @@ async function saveAsync() {
   if (!canSave.value) return
   // What the person confirmed, fixed before anything is awaited.
   const confirmed = [...props.chosen]
-  saving.value = true
+  await props.track(() => writeAsync(confirmed))
+}
+
+async function writeAsync(confirmed: FoundCode[]) {
   try {
     let id: string
     if (target.value === 'new') {
@@ -96,8 +103,6 @@ async function saveAsync() {
     void router.push(`/entry/${id}`)
   } catch (cause) {
     toast.error(errString(cause))
-  } finally {
-    saving.value = false
   }
 }
 
