@@ -31,7 +31,7 @@ mod artifact;
 mod start_check;
 
 use artifact::{download_artifact, unpack, verify};
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use start_check::spawn_retrying_busy;
 use start_check::start_check;
 

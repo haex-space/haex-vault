@@ -49,7 +49,7 @@ pub(super) fn legacy_adapter_for_url(base_url: Option<&str>) -> Option<&'static 
 /// `delegate_chat_ctx` is only needed for a `cli_delegate` provider that
 /// will actually run `stream_chat` (real chat use, not just
 /// `list_models`) — pass `None` from a refresh-only call site such as
-/// [`do_refresh`] (spec 007-cli-delegate data-model.md).
+/// [`super::do_refresh_with`] (spec 007-cli-delegate data-model.md).
 pub(crate) fn build_adapter(
     provider: &Provider,
     delegate_chat_ctx: Option<DelegateChatContext>,
