@@ -67,6 +67,7 @@ struct Shared {
     unwritable: AtomicBool,
     on_unwritable: OnceLock<Box<dyn Fn() + Send + Sync>>,
     on_writable: OnceLock<Box<dyn Fn() + Send + Sync>>,
+    on_appended: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 pub struct DiagnosticSink {
@@ -87,6 +88,7 @@ impl DiagnosticSink {
                 unwritable: AtomicBool::new(false),
                 on_unwritable: OnceLock::new(),
                 on_writable: OnceLock::new(),
+                on_appended: OnceLock::new(),
             }),
         }
     }
@@ -100,6 +102,12 @@ impl DiagnosticSink {
     /// Runs when a successful append recovers from an earlier failed write. It must not log.
     pub fn on_writable(&self, hook: impl Fn() + Send + Sync + 'static) {
         let _ = self.shared.on_writable.set(Box::new(hook));
+    }
+
+    /// Runs after every record that reached the file (spec 117 research R7: the message history
+    /// hears of new lines). It runs on the writer thread and must not log.
+    pub fn on_appended(&self, hook: impl Fn() + Send + Sync + 'static) {
+        let _ = self.shared.on_appended.set(Box::new(hook));
     }
 
     /// Starts writing into `folder`, at `level`, from now on; what an earlier folder held is not

@@ -5,6 +5,10 @@
  */
 export type LogEntry = { id: number,
 /**
+ * The extension that wrote it (spec 117: the history lists the entries of every extension).
+ */
+extensionId: string,
+/**
  * `debug`, `info`, `warn` or `error`.
  */
 level: string, message: string,

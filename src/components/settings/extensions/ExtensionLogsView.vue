@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
 import type { LogEntry } from '@bindings/LogEntry'
 import type { SettingsSelectOption } from '~/components/settings/Select.vue'
+import type { SettingsLogEntryKind } from '~/components/settings/LogEntry.vue'
 
 const props = defineProps<{ extensionId: string }>()
 const { t } = useI18n()
@@ -32,6 +33,13 @@ async function readAsync(before: number | null): Promise<LogEntry[]> {
     limit: PAGE,
     before,
   })
+}
+
+/** The kind an extension's level shows as; `debug` reads as information. */
+function kindOf(entryLevel: string): SettingsLogEntryKind {
+  if (entryLevel === 'error') return 'error'
+  if (entryLevel === 'warn') return 'warning'
+  return 'info'
 }
 
 /** Counts reads; an answer to an earlier one (another level meanwhile) is dropped. */
@@ -83,32 +91,16 @@ onMounted(loadAsync)
     >
       {{ t('settings.extensions.logs.none') }}
     </li>
-    <li
+    <SettingsLogEntry
       v-for="entry in entries"
       :key="entry.id"
-      class="flex flex-col gap-1 px-4 py-3"
+      :kind="kindOf(entry.level)"
+      :level-label="entry.level"
+      :at="entry.createdAt"
+      :title="entry.message"
+      :detail="entry.metadata"
       data-testid="extension-log-entry"
-    >
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <span
-          class="font-medium uppercase"
-          :class="{
-            'text-destructive': entry.level === 'error',
-            'text-warning': entry.level === 'warn',
-          }"
-          >{{ entry.level }}</span
-        >
-        <span>{{ new Date(entry.createdAt).toLocaleString() }}</span>
-      </span>
-      <span class="text-sm break-words whitespace-pre-wrap">{{
-        entry.message
-      }}</span>
-      <span
-        v-if="entry.metadata"
-        class="font-mono text-xs break-all text-muted-foreground"
-        >{{ entry.metadata }}</span
-      >
-    </li>
+    />
     <li v-if="more" class="px-4 py-3">
       <UiButton size="sm" variant="outline" @click="loadOlderAsync">
         {{ t('settings.extensions.logs.older') }}

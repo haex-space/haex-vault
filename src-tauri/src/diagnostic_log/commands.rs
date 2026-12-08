@@ -171,7 +171,7 @@ pub(crate) fn snapshot_log(folder: &Path, target: &Path) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let mut out = File::create(target)?;
-    for file in files_oldest_first(folder) {
+    for file in files_oldest_first(folder)? {
         match File::open(&file) {
             Ok(mut source) => {
                 io::copy(&mut source, &mut out)?;

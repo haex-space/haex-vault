@@ -271,3 +271,49 @@ fn an_attachment_that_cannot_open_leaves_the_sink_detached_and_flagged() {
     sink.attach(&folder, LogLevel::Standard).unwrap();
     assert!(!sink.unwritable(), "a good attachment clears the flag");
 }
+
+#[test]
+fn the_appended_hook_runs_after_a_written_record_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let sink = DiagnosticSink::new();
+    let appended = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&appended);
+    sink.on_appended(move || {
+        seen.fetch_add(1, Ordering::SeqCst);
+    });
+
+    sink.write_record(Level::Error, "haex_lib::a", "detached");
+    sink.flush_sync();
+    assert_eq!(appended.load(Ordering::SeqCst), 0, "not while detached");
+
+    sink.attach(dir.path(), LogLevel::Standard).unwrap();
+    sink.write_record(Level::Info, "haex_lib::a", "one");
+    sink.write_record(Level::Info, "haex_lib::a", "two");
+    sink.flush_sync();
+    assert_eq!(
+        appended.load(Ordering::SeqCst),
+        2,
+        "once per written record"
+    );
+
+    // A folder where the oldest archive belongs makes the next rotation fail.
+    fs::create_dir(dir.path().join("haex.log.3")).unwrap();
+    let long = "z".repeat(MAX_RECORD);
+    let mut written = 2;
+    for _ in 0..40 {
+        sink.write_record(Level::Warn, "haex_lib::a", &long);
+        sink.flush_sync();
+        if sink.unwritable() {
+            break;
+        }
+        written += 1;
+    }
+    assert!(sink.unwritable(), "the rotation failed");
+    sink.write_record(Level::Warn, "haex_lib::a", &long);
+    sink.flush_sync();
+    assert_eq!(
+        appended.load(Ordering::SeqCst),
+        written,
+        "a failed write runs no hook"
+    );
+}

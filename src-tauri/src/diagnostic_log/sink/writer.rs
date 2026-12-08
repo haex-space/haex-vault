@@ -98,6 +98,9 @@ pub(super) fn writer_loop(receiver: Receiver<WriterCommand>, shared: Arc<Shared>
                                     hook();
                                 }
                             }
+                            if let Some(hook) = shared.on_appended.get() {
+                                hook();
+                            }
                         } else {
                             failed();
                         }
