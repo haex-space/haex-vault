@@ -92,23 +92,6 @@ impl LinkVault {
         }
     }
 
-    /// A link vault over an open database, for tests of what runs on it.
-    #[cfg(test)]
-    pub(crate) fn from_parts(
-        name: &str,
-        db: Arc<Database>,
-        keys: DeviceKeys,
-        db_path: PathBuf,
-    ) -> Self {
-        Self {
-            name: name.to_string(),
-            db,
-            keys,
-            pending_marker: get_pending_marker_path(&db_path),
-            db_path,
-        }
-    }
-
     /// The link finished: closes the vault and lets it stay. The user opens
     /// it like any other, with the passphrase they chose.
     pub fn keep(self) -> Result<()> {
@@ -226,6 +209,10 @@ fn open_empty(
     let keys = db.write(|tx| keys::ensure_device_keys(tx, installation, now))?;
     Ok((Arc::new(db), keys))
 }
+
+#[cfg(test)]
+#[path = "link_vault_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "link_vault_tests.rs"]

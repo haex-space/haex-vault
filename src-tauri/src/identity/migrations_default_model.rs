@@ -19,7 +19,3 @@ CREATE TABLE extension_default_model (\
   extension_id TEXT NOT NULL REFERENCES extensions(id) ON DELETE CASCADE, \
   model_id TEXT NOT NULL\
 );";
-
-/// The tables of [`DEFAULT_MODEL_0062`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 1] = ["extension_default_model"];

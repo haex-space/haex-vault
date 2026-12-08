@@ -66,13 +66,3 @@ ALTER TABLE chat_outbox_no_sync ADD COLUMN awaiting TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE chat_outbox_no_sync ADD COLUMN accepted_at INTEGER;
 --> statement-breakpoint
 ALTER TABLE chat_outbox_no_sync ADD COLUMN resends INTEGER NOT NULL DEFAULT 0;"#;
-
-/// The tables [`CHAT_RATCHET_0063`] creates; none of them is tracked by haex-crdt.
-#[cfg(test)]
-pub const DEVICE_TABLES: [&str; 5] = [
-    "chat_ratchet_account_no_sync",
-    "chat_ratchet_sessions_no_sync",
-    "chat_ratchet_peers_no_sync",
-    "chat_key_records_no_sync",
-    "chat_outbox_sealed_no_sync",
-];

@@ -21,7 +21,3 @@ pub const MARKETPLACES_0048: &str = r#"CREATE TABLE haex_marketplaces (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );"#;
-
-/// The tables of [`MARKETPLACES_0048`] that haex-crdt tracks and syncs.
-#[cfg(test)]
-pub const SYNCED_TABLES: [&str; 1] = ["haex_marketplaces"];

@@ -9,8 +9,7 @@
 //! SQL. Rows that describe this device follow ADR-0001 (`vault_device_uuid` with a foreign key to
 //! `known_devices`; the nil UUID means vault-wide). The `_no_sync` tables describe the state of this
 //! vault file (migration journal, applied purges, logs, parked sync groups, developer mode) and
-//! never sync. `identity/migrations.rs` is over the 500-line boundary already, so the SQL lives here
-//! and that file only registers it.
+//! never sync. The SQL lives here; `identity/migrations.rs` only registers it.
 
 /// The migration `0023_extensions`; registered in [`super::migrations::haex_migration_source`].
 pub const EXTENSIONS_0023: &str = r#"CREATE TABLE extensions (

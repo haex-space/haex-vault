@@ -10,8 +10,13 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_mcp_agents::{LOG_TABLE, SYNCED_TABLES};
 use super::migrations_tests::{migration_source_before, open, table_exists};
+
+/// The device-only table of [`MCP_AGENTS_0045`].
+const LOG_TABLE: &str = "haex_mcp_agent_log_no_sync";
+
+/// The tables of [`MCP_AGENTS_0045`] that haex-crdt tracks and syncs.
+const SYNCED_TABLES: [&str; 2] = ["haex_mcp_agents", "haex_mcp_agent_grants"];
 
 fn columns(db: &Database, table: &str) -> Vec<String> {
     db.with_connection(|conn| {
