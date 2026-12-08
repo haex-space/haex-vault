@@ -1,10 +1,10 @@
 ---
-description: 'Task list for the message history (spec 116)'
+description: 'Task list for the message history (spec 117)'
 ---
 
 # Tasks: Message history
 
-**Input**: Design documents from `specs/116-message-history/`
+**Input**: Design documents from `specs/117-message-history/`
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md),
 [contracts/](contracts/), [quickstart.md](quickstart.md)
@@ -45,15 +45,15 @@ MemoryMax=10G -p MemorySwapMax=0 cargo test <filter> -j 1`, inside `nix develop`
 
 **Purpose**: module skeletons and the table
 
-- [ ] T001 [P] Create `src-tauri/src/message_history/mod.rs` with the doc comment of the feature (spec 116, FR-002 to
+- [ ] T001 [P] Create `src-tauri/src/message_history/mod.rs` with the doc comment of the feature (spec 117, FR-002 to
       FR-008, research R3) and declare `pub mod message_history;` in `src-tauri/src/lib.rs`; sub-modules `store`, `merge`,
       `commands`, `notify` are added by the tasks that create them
 - [ ] T002 [P] Create `src-tauri/src/report/mod.rs` with the doc comment "personal details out and ticket drafts, shared
-      by spec 111 FR-021 and spec 116 FR-010/FR-011" and declare `pub mod report;` in `src-tauri/src/lib.rs`
+      by spec 111 FR-021 and spec 117 FR-010/FR-011" and declare `pub mod report;` in `src-tauri/src/lib.rs`
 - [ ] T003 [P] Write the migration `src-tauri/src/identity/migrations_message_history.rs` with
       `CREATE TABLE haex_message_history_no_sync (id TEXT PRIMARY KEY NOT NULL, vault_device_uuid TEXT NOT NULL, kind TEXT
-  NOT NULL, title TEXT NOT NULL, description TEXT, origin TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT
-  NULL, repeats INTEGER NOT NULL)` and `CREATE INDEX … ON haex_message_history_no_sync (vault_device_uuid, last_at)`
+NOT NULL, title TEXT NOT NULL, description TEXT, origin TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT
+NULL, repeats INTEGER NOT NULL)` and `CREATE INDEX … ON haex_message_history_no_sync (vault_device_uuid, last_at)`
       (data-model.md); take the next free number after `0074_model_checks` at the time of writing (check
       `git log origin/main -- src-tauri/src/identity` first), register it in `src-tauri/src/identity/migrations.rs`, add
       the table to the table list of `src-tauri/src/identity/migrations_tests.rs`; `HAEX_TRIGGER_VERSION` stays; test in
@@ -125,7 +125,7 @@ are listed with time, kind and text; after a restart and unlock they are still t
       `last_at` older than 30 days and rows beyond the newest 500" in one transaction and leaves other devices' rows;
       listing returns only this device's rows, newest first, with a cursor
 - [ ] T014 [US1] Implement `src-tauri/src/message_history/store.rs` (`upsert`, `prune(now)`, `list_window(device,
-  since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) until T013 passes
+since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) until T013 passes
 - [ ] T015 [P] [US1] Write `src-tauri/src/message_history/commands_tests.rs` (record part) first: `message_history_record`
       with the token of the attached vault session writes and prunes; with another or no token it writes nothing and
       returns `Ok(())`; it calls `notify::appended`; at the unlock pruning runs once
@@ -156,7 +156,7 @@ are listed with time, kind and text; after a restart and unlock they are still t
       `ext:${extensionId}:${crypto.randomUUID()}` otherwise, so the recorder can name it (research R4); the tag-replaces
       behaviour stays
 - [ ] T021 [US1] Add the location in `src/lib/settings/registry.ts`: `subView('general.messages', 'general/messages',
-  'general', { icon: 'lucide:message-square-warning', overviewRow: true, settingKeys: […] })` after `general.basic`,
+'general', { icon: 'lucide:message-square-warning', overviewRow: true, settingKeys: […] })` after `general.basic`,
       with search keywords (Meldungen, Fehler, Toast, Protokoll, Ticket, messages, errors, log); map it in
       `src/components/wm/appRoutes.ts` to `~/components/settings/MessageHistoryView.vue`; run `pnpm check:settings`
 - [ ] T022 [US1] Build `src/components/settings/MessageHistoryView.vue`: `SettingsGroup` with one `SettingsLogEntry` per
@@ -197,7 +197,7 @@ without a toast and an extension error are listed (quickstart M2).
       in the view opens the sheet
 - [ ] T028 [US2] Show in `MessageHistoryView.vue` how far back each source reaches (`message_history_reach`) and, while
       "Protokoll" is "Standard", a `SettingsRow` with `to` → `general.basic` saying that "Ausführlich" writes more lines;
-      when a page comes back with `logReadable: false`, an error toast with the id `message-history-log`
+      when a page comes back with `logReadable: false`, one error toast with the id `message-history-log` at the change to unreadable, not on every refresh (the toast is itself kept and triggers a refresh)
 - [ ] T029 [US2] Extend `scripts/e2e/scenarios/message-history.test.ts` (quickstart M2): import a refused file, open the
       error toast's entry, assert a log line with the import module stands among its neighbours; let the test extension
       write an error to its log, assert it is listed with source extension and its name
@@ -218,7 +218,7 @@ an empty result offers "Filter zurücksetzen" (quickstart M3).
 - [ ] T031 [US3] Implement the filters in `merge.rs` and pass `MessageHistoryQuery` through in `commands.rs` until T030
       passes; `limit` "clamped to 1…200"
 - [ ] T032 [P] [US3] Build `src/components/settings/MessageHistoryFilters.vue`: `SettingsMultiSelect` for kinds,
-      `SettingsSelect` for the source, `UiInput` with `prepend-icon` `Search` for the text (debounced); the filters live
+      `SettingsMultiSelect` for the source (toasts, log lines, extension logs; empty = all), `UiInput` with `prepend-icon` `Search` for the text (debounced); the filters live
       in a session-scoped store or `useState` so they survive leaving the page (US3 scenario 4)
 - [ ] T033 [US3] Wire the filters into `MessageHistoryView.vue`; an empty result shows the empty line with "Filter
       zurücksetzen"; add the filter steps to the e2e scenario
@@ -239,7 +239,7 @@ opens prefilled (quickstart M5, M6).
       the inputs are arguments (`ScrubValues`), so Windows cases run on Linux
 - [ ] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
       folder, the account's user name, `hardware::hostname::suggested_alias()` and the sysinfo host name; `scrub(text,
-  &values)`) until T034 passes
+&values)`) until T034 passes
 - [ ] T036 [P] [US4] Write `src-tauri/src/report/ticket_tests.rs` first: the draft holds title
       `[<kind>] <first 80 characters>`, environment (app version, build kind, architecture, OS name and version, log
       level; no device or vault name), the entry and its neighbours in a fenced block; every field is scrubbed; the link
@@ -285,10 +285,10 @@ opens prefilled (quickstart M5, M6).
 - [ ] T044 Run `pnpm typecheck`, `pnpm lint`, `pnpm check:message-history`, `pnpm check:settings`,
       `pnpm check:diagnostic-log`, the targeted `cargo test` filters and `cargo clippy` for the touched modules; prettier
       over the touched files
-- [ ] T045 Manual quickstart M1–M9 of `specs/116-message-history/quickstart.md` on Linux and on the Android emulator (`holzi-emulator` devShell); M5 on Windows if a
+- [ ] T045 Manual quickstart M1–M9 of `specs/117-message-history/quickstart.md` on Linux and on the Android emulator (`holzi-emulator` devShell); M5 on Windows if a
       machine is at hand, otherwise note it as open; switch on private vulnerability reporting in the repository before M6
       (operator)
-- [ ] T046 Set the status in `specs/116-message-history/spec.md` to "Done" when every task except the manual ones is merged, and list the open manual
+- [ ] T046 Set the status in `specs/117-message-history/spec.md` to "Done" when every task except the manual ones is merged, and list the open manual
       checks in the PR
 
 ---

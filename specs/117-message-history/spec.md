@@ -6,11 +6,10 @@
 
 **Status**: Draft
 
-**Input**: User description: "wir brauchen noch eine möglichkeit für den nutzer, alle fehlermeldungen die zb. in toast
-nachrichten hochgekommen sind, auch später nocheinmal einsehen zu können. toast nachrichten sind flüchtig und schnell wieder
-verschwunden. ein nutzer muss in der lage sein, sowas später in ruhe nochmal nachvollziehen zu können und gegebenenfalls bug
-tickets damit eröffnen zu können" and, in the same session, "generell brauchen wir das für alles. auch für logs die nicht in
-toast nachrichten aufgetaucht sind" (operator, 2026-12-08), with the decisions of the same session below.
+**Input**: User description (operator, 2026-12-08): the person must be able to read again, later, every error message that
+came up, for example in a toast. Toasts are short-lived and gone quickly. A person must be able to follow such a message
+up later in peace and, where needed, open a bug ticket with it. In the same session: "we need this for everything", also
+for logs that never showed up in a toast. The decisions of the same session are below.
 
 ## Background
 
@@ -29,7 +28,7 @@ toast. From any entry they can open a bug ticket the way spec 111 defines it.
 Decided by the operator on 2026-12-08:
 
 - **Every toast is kept**: errors, warnings, successes and information. The page filters them by kind.
-- **Log lines that never were a toast are on the page too** ("generell brauchen wir das für alles"). The page shows the
+- **Log lines that never were a toast are on the page too** ("we need this for everything"). The page shows the
   toasts, the lines of the diagnostic log (spec 098) and the log entries of the extensions (spec 017 US5) in one list,
   ordered by time. The log of the MCP agents is not on the page.
 - **Kept in the vault, on this device only.** Nothing of the history syncs to other devices. It is bounded and the person
@@ -111,7 +110,7 @@ Then trigger a backend warning that shows no toast and check that it is listed a
 3. **Given** "Protokoll" is at "Standard", **When** the person opens "Meldungen", **Then** the list shows the lines that
    level writes, and the page says that "Ausführlich" (spec 098) writes more lines and where to switch it.
 4. **Given** the diagnostic log cannot be read (it is missing, damaged or not writable), **When** the person opens
-   "Meldungen", **Then** the toasts are still listed and an error toast says the log lines cannot be shown.
+   "Meldungen", **Then** the toasts are still listed and one error toast says the log lines cannot be shown.
 
 ---
 
@@ -130,8 +129,8 @@ and the search alone and in combination.
 1. **Given** the list, **When** the person chooses a kind (error, warning, success, information), **Then** only entries
    of that kind are shown; log lines count by their level (`ERROR` as error, `WARN` as warning, `INFO` and `DEBUG` as
    information).
-2. **Given** the list, **When** the person chooses a source (toasts only, log lines only, both), **Then** only entries of
-   that source are shown.
+2. **Given** the list, **When** the person chooses one or more sources (toasts, log lines, extension logs; none chosen
+   means all), **Then** only entries of those sources are shown.
 3. **Given** the list, **When** the person types a text, **Then** only entries whose text or origin contains it are
    shown, without regard to upper and lower case.
 4. **Given** filters are set, **When** the person leaves the page and comes back in the same session, **Then** the
@@ -147,7 +146,7 @@ The person has found the entry that shows the problem and wants it fixed. From t
 prepares the ticket text from the entry and its neighbours, shows exactly what will be shared, and then hands it to the
 way spec 111 defines: a public ticket in the project's repository, or the non-public channel for a security finding.
 
-**Why this priority**: It closes the loop the operator named ("bug tickets damit eröffnen"), but reading the history (US1,
+**Why this priority**: It closes the loop the operator named (opening bug tickets with it), but reading the history (US1,
 US2) is useful without it.
 
 **Independent Test**: Choose an error toast whose text holds a seeded personal string (user name in a path, host name),
@@ -214,11 +213,10 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - **FR-001**: The settings MUST offer a page "Meldungen" in the general settings, next to "Protokoll" (spec 098), that is
   found through the settings search. The window manager MUST NOT get an icon, counter or panel for it.
 - **FR-002**: Every toast shown while a vault is unlocked MUST be kept, and a toast shown before the unlock MUST NOT be
-  kept or buffered: errors, warnings, successes and information,
-  including those shown for an extension (spec 017) and those shown when the system did not show a notification (spec
-  043 FR-023). A toast MUST be kept with the time it was shown, its kind, its title and text as shown, its origin (the
-  part of the app or the extension that raised it) and the description shown with it. The cause behind an error is in
-  the log lines next to it (FR-004, FR-006).
+  kept or buffered: errors, warnings, successes and information, including those shown for an extension (spec 017) and
+  those shown when the system did not show a notification (spec 043 FR-023). A toast MUST be kept with the time it was
+  shown, its kind, its title and description as shown, and its origin (the part of the app or the extension that raised
+  it). The cause behind an error is in the log lines next to it (FR-004, FR-006).
 - **FR-003**: Kept toasts MUST be stored inside the encrypted vault, in data that is not synced (`_no_sync`), so that no
   other device sees them and no toast text lies in a plain file.
 - **FR-004**: The page MUST show the lines of the open vault's diagnostic log (spec 098) and the log entries the
@@ -230,7 +228,7 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - **FR-006**: Opening an entry MUST show its full text (and stack, for a log line that has one), let the person copy it,
   and show the entries of every source within a short window before and after it.
 - **FR-007**: The page MUST filter by kind (error, warning, success, information; a log line counts by its level), by
-  source (toasts, log lines, both) and by a text, alone and together. Filters MUST stay set for the rest of the session.
+  source (toasts, log lines, extension logs; none chosen means all) and by a text, alone and together. Filters MUST stay set for the rest of the session.
 - **FR-008**: The kept toasts MUST be bounded: a toast older than 30 days or beyond the newest 500 MUST be deleted. The
   log lines follow the bounds of spec 098 FR-011. The page MUST say how far back each source reaches.
 - **FR-009**: The page MUST offer "Verlauf leeren", which after a confirmation deletes every kept toast and empties the
@@ -248,7 +246,8 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - **FR-013**: The page and a ticket MUST NOT contain a password, key or passphrase. A toast text MUST be
   kept as shown; a ticket MUST NOT carry vault content unless the person sees it in the preview first.
 - **FR-014**: A failure to keep a toast or to read the log MUST NOT stop the app or the toast itself. A failure to read
-  the log MUST be shown as an error toast while the page is open, and the toasts MUST still be listed.
+  the log MUST be shown as an error toast while the page is open, once when the log turns unreadable and not again with
+  every refresh (a toast is itself kept and would trigger the next refresh), and the toasts MUST still be listed.
 - **FR-015**: Kept toasts MUST be removed with their vault, and closing the vault MUST stop keeping toasts for it.
 - **FR-016**: The page MUST work the same on every platform the app runs on (Linux, Windows, macOS, Android).
 
@@ -286,8 +285,8 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - Spec 111's ticket parts (FR-021 to FR-023) are not built yet. Whichever of the two specs is built first builds the shared
   removal of personal details and the public ticket form; the confidential channel comes with spec 111.
 - Spec 112 US2 (deletion of device data) is built before US5 of this spec.
-- The bound of 30 days and 500 kept toasts follows the option the operator chose on 2026-12-08 ("z. B. 30 Tage / 500
-  Einträge") and may be tuned during planning.
+- The bound of 30 days and 500 kept toasts follows the option the operator chose on 2026-12-08 ("e.g. 30 days / 500
+  entries") and may be tuned during planning.
 - System notifications of the operating system (chat messages, extension notifications the system shows) are not toasts
   and are not kept; only what shows inside haex-vault's window as a toast is.
 - The time window around an entry for its neighbours and for the ticket is a few seconds before and after; the exact

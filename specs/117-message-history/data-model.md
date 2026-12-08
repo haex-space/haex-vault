@@ -59,12 +59,13 @@ Order: `at` descending, then `source`, then `key`. The cursor of a page is the l
 
 ## Ticket draft (not stored; built by `message_history_ticket`)
 
-| Field         | Meaning                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `title`       | `[<kind>] <first 80 characters of the entry's title>`, scrubbed                                 |
-| `environment` | app version, build kind, architecture, operating system and version, log level (research R11)   |
-| `body`        | environment, the entry, and its neighbours (±10 s, at most 100) in a fenced block, scrubbed     |
-| `link`        | the new-issue link; the short form when the full one would pass 7 000 characters (research R10) |
-| `shortened`   | whether the link holds the short body and the full body is to be pasted                         |
+| Field          | Meaning                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `title`        | `[<kind>] <first 80 characters of the entry's title>`, scrubbed                                 |
+| `environment`  | app version, build kind, architecture, operating system and version, log level (research R11)   |
+| `body`         | environment, the entry, and its neighbours (±10 s, at most 100) in a fenced block, scrubbed     |
+| `link`         | the new-issue link; the short form when the full one would pass 7 000 characters (research R10) |
+| `shortened`    | whether the link holds the short body and the full body is to be pasted                         |
+| `securityLink` | the repository's private vulnerability report form, for a security finding (research R10)       |
 
 Every text field has passed `report::scrub` (research R9) before it reaches the interface.

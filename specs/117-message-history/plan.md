@@ -2,7 +2,7 @@
 
 **Branch**: `spec/116-message-history` | **Date**: 2026-12-08 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/116-message-history/spec.md`
+**Input**: Feature specification from `specs/117-message-history/spec.md`
 
 ## Summary
 
@@ -29,7 +29,7 @@ new dependency.
 
 **Testing**: `cargo test` with tests in `*_tests.rs` beside each module (store, merge, lines round-trip against
 `format_record`, scrub with seeded personal strings, ticket link length, notify throttle, migrated-vault registry test);
-`vitest` node tests for the pure `src/lib/messageHistory.ts`; one e2e scenario (`scripts/e2e/scenarios/`) for M1/M2 with
+`node --test` checks (`scripts/check-message-history.ts`, as `check:diagnostic-log`) for the pure `src/lib/messageHistory.ts`; one e2e scenario (`scripts/e2e/scenarios/`) for M1/M2 with
 diagnostics in its output (rule: tests carry diagnostics); manual quickstart for the ticket link and Android.
 
 **Target Platform**: Linux, macOS, Windows, Android. iOS deferred (no Apple licence).
@@ -60,7 +60,7 @@ Spec Kit constitution (`.specify/memory/constitution.md`, v1.4.0) and the spaex 
 | VIII. No concealment instructions                 | Pass.                                                                                                                                   |
 | `haex-vault-ui-feedback`                          | Pass. Load errors are toasts with a fixed id; no inline status lines; only "Kopieren" uses a success toast (clipboard not visible).     |
 | Every device and OS                               | Pass. Same page on desktop and Android; scrubbing knows Windows paths; tested on Linux with Windows path fixtures.                      |
-| Tests in separate files, imports at the top       | Pass. `*_tests.rs` and `*.test.ts` beside the modules.                                                                                  |
+| Tests in separate files, imports at the top       | Pass. `*_tests.rs` beside the modules; interface logic in `scripts/check-*.ts`.                                                         |
 | 500 LoC per file                                  | Pass by design: the parser is its own file (`sink.rs` is at 402), the backend is split into store, merge, commands, notify.             |
 | One implementation per rule                       | Pass. Scrub and ticket shared with spec 111; clearing through spec 112; log format parsed against `format_record` in a round-trip test. |
 | graphify-first                                    | Pass. The reuse match below started from graphify queries.                                                                              |
@@ -106,8 +106,8 @@ Re-check after Phase 1: unchanged, no violation.
   path.
 - **`DiagnosticSink`** (`src-tauri/src/diagnostic_log/sink.rs:72`): gains a throttled "lines were appended" hook, next to
   `on_unwritable`/`on_writable` (`sink.rs:95`, `:101`), so an open page adds new lines without polling. No caller changes.
-- **Settings registry** (`src/lib/settings/registry.ts:126`): a new location "Meldungen" in `general`, next to
-  `settings.diagnosticLog`.
+- **Settings registry** (`src/lib/settings/registry.ts:126`): a new location "Meldungen" (`general.messages`) in `general`, after
+  `general.basic`, whose "Protokoll" section (`settings.diagnosticLog`, spec 098) it sits next to.
 
 ### New
 
@@ -139,7 +139,7 @@ Re-check after Phase 1: unchanged, no violation.
 - **Page frame and list surface**: `SettingsGroup` (`src/components/settings/Group.vue`) and `SettingsRow`
   (`src/components/settings/Row.vue`), the boxed COSMIC/GNOME list every settings page uses.
 - **Kind and source filters**: `SettingsMultiSelect` (`src/components/settings/MultiSelect.vue`) for the kinds (empty =
-  "Alle"), `SettingsSelect` (`src/components/settings/Select.vue`) for the source (toasts, log lines, both).
+  "Alle"), a second `SettingsMultiSelect` for the source (toasts, log lines, extension logs; empty = "Alle").
 - **Text search**: `UiInput` with `prepend-icon` `Search`, as in `src/components/chat/ThreadSidebar.vue:182`.
 - **Entry detail and ticket preview**: `ShadcnSheet*` (`haex-ui/components/shadcn/sheet/`): full text, neighbouring
   entries, then the ticket preview with its choices (a flow, which DESIGN.md gives to the sheet).
@@ -148,7 +148,7 @@ Re-check after Phase 1: unchanged, no violation.
   `UiButton` with the destructive variant.
 - **Actions** ("Ticket öffnen", "Kopieren", "Öffentliches Ticket", "Filter zurücksetzen", "Ältere laden"): `UiButton`
   (`haex-ui/components/ui/button/index.vue`).
-- **Link to "Protokoll" (098)**: a `SettingsRow` with `to`, pointing at `settings.diagnosticLog`.
+- **Link to "Protokoll" (098)**: a `SettingsRow` with `to`, pointing at the location `general.basic`, where the "Protokoll" section (`settings.diagnosticLog`) lives.
 
 ### Extended
 
@@ -165,7 +165,9 @@ Re-check after Phase 1: unchanged, no violation.
 
 ### Feedback (DESIGN.md §6 and constitution `haex-vault-ui-feedback`)
 
-- **Load error** (history or log cannot be read): error toast with a fixed id, the rest of the list stays (FR-014).
+- **Load error** (history or log cannot be read): error toast with a fixed id, the rest of the list stays (FR-014). The
+  toast is itself kept and sends the appended event, so it is shown once when the state turns unreadable, not on every
+  refresh.
 - **Success**: the list itself shows a cleared history; only "Kopieren" uses a success toast, because the clipboard is
   not visible.
 - **Empty**: a short line, with "Filter zurücksetzen" when filters hide everything (US3 scenario 5).
@@ -178,7 +180,7 @@ Re-check after Phase 1: unchanged, no violation.
 ### Documentation (this feature)
 
 ```text
-specs/116-message-history/
+specs/117-message-history/
 ├── plan.md              # this file
 ├── research.md          # Phase 0
 ├── data-model.md        # Phase 1
@@ -212,7 +214,7 @@ src-tauri/src/
 └── local_data/registry.rs   # EXTENDED: kind message-history
 
 src/
-├── lib/messageHistory.ts                    # NEW pure recorder logic                (+ messageHistory.test.ts)
+├── lib/messageHistory.ts                    # NEW pure recorder logic                (+ scripts/check-message-history.ts)
 ├── plugins/messageHistory.client.ts         # NEW recorder wiring
 ├── lib/settings/registry.ts                 # EXTENDED: location "Meldungen"
 ├── components/settings/LogEntry.vue         # NEW shared building block

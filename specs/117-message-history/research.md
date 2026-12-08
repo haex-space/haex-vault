@@ -7,16 +7,18 @@
 including the bare `toast(...)` calls (10 sites) and the toasts the extension host shows. No call site changes.
 
 **Rationale**: `useVueSonner` is a public export that subscribes to the one `ToastState` of the library; the visible
-`Toaster` uses the same state. About 440 call sites import `toast` from `vue-sonner` directly; changing them, or aliasing
+`Toaster` uses the same state. About 440 `toast.*(...)` calls in 202 files import `toast` from `vue-sonner` directly; changing them, or aliasing
 the module, would touch every one of them and need a rule to keep new ones in line.
 
 **Alternatives considered**:
 
-- A wrapper module and a lint rule against importing `vue-sonner`: 440 changes, and an extension of the rule set.
+- A wrapper module and a lint rule against importing `vue-sonner`: about 440 changes, and an extension of the rule set.
 - Patching the methods of the exported `toast` object: does not reach the bare `toast(...)` call, which is a function.
 - Polling `toast.getHistory()`: misses updates between polls and costs work while nothing happens.
 
-**Details**: A toast's title or description may be a function or a component (`titleT`). A string is kept; a function
+**Details**: `activeToasts` holds the toasts on screen: expiry and dismissal both remove a toast from it. The recorder
+therefore writes a toast when it appears and at each update, keeps its own map from the library's id to its entry id,
+and treats the removal of a toast that is still loading as its dismissal (below). A toast's title or description may be a function or a component (`titleT`). A string is kept; a function
 is called once and kept when it returns a string; anything else is kept as `[component]`. The library's types map as:
 `error` → error, `warning` → warning, `success` → success, `info`, `default`, `normal` and `message` → information.
 `loading` is not kept until it ends: the entry is written when the toast with that id turns into another type, or when
