@@ -44,7 +44,7 @@ Try a wrong passphrase on the start screen (a toast shows), then unlock correctl
 3. "Öffentliches Ticket": the browser opens the repository's new-issue form with title and body filled. With a long
    neighbourhood the page says the full text is on the clipboard; pasting it completes the body. Title, prefilled body
    and pasted text are each exactly what the preview showed.
-4. "Kopieren": the clipboard holds the same text as the preview.
+4. "Kopieren": the clipboard holds the full draft (`body`), as the preview shows it.
 
 ## M6 Security finding
 

@@ -138,8 +138,9 @@ the environment) wherever it stands as a word with `<user>`; the host name and t
 e-mail addresses with `<email>`. Where two values overlap, the longer one is replaced first. Each value is also searched
 URL-encoded. These five placeholders are the only ones; spec 111 research R12 uses this rule as it stands here. The user name, the host name and the device name are
 replaced as whole words (the neighbours are not letters or digits) from two characters on, so `ab-cd-error.log` loses
-both. A value of one character is not searched for, since it would erase every such letter of the text; the home folder
-and the e-mail rules still cover it where it stands in a path or an address. This differs on purpose from
+both. A value of one character is not searched for in running text, since it would erase every such letter of the text;
+a whole path segment (between `/` or `\`) equal to the user name becomes `<user>` whatever its length, so `/srv/a/report.txt`
+loses the name `a`, and the home folder and the e-mail rules cover it in the home path and in addresses. This differs on purpose from
 `agent_browser/redaction.rs`, whose minimum of three characters guards secrets the session itself filled.
 
 **Rationale**: These are the personal details spec 111 FR-021 lists, with the network addresses of its research R12 (IPv4,
@@ -150,7 +151,7 @@ built first, and spec 111 takes the same rules. One module serves both specs (FR
 here the values come from the device).
 
 **Ceiling**: a user name that is also a common word ("admin") is removed from the text as well, and a two-character name
-removes every standalone token of that spelling; a one-character name is not removed outside paths and addresses, and
+removes every standalone token of that spelling; a one-character name is not removed outside path segments and addresses, and
 personal details the device does not know (a name typed into a file name, a street) are not found at all. Scrubbing is
 therefore not the last check: the preview shows every text that leaves, in full and exactly as it leaves, so the person
 can see what is left before anything leaves the device (FR-010a).

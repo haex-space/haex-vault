@@ -255,7 +255,8 @@ opens prefilled (quickstart M5, M6).
       longer one is replaced first; IPv4 and IPv6 addresses become `<address>`;
       e-mail addresses become `<email>`; MAC addresses (`:` and `-` separated) become `<address>`; each also URL-encoded;
       a user name and a host name of two characters (`ab`, `cd`) are removed from `ab-cd-error.log` but not from inside
-      other words, and a name of one character is not searched for;
+      other words, and a name of one character is not searched for in running text but a path segment equal to it
+      (`/srv/a/report.txt`, `C:\srv\a\x`) becomes `<user>`;
       the inputs are arguments (`ScrubValues`), so Windows cases run on Linux
 - [ ] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
       folder, the account's user name, `hardware::hostname::suggested_alias()` and the sysinfo host name; `scrub(text,

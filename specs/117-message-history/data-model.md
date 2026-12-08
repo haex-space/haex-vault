@@ -78,4 +78,5 @@ before the rotation still points at the same place.
 | `securityLink` | the repository's private vulnerability report form, for a security finding (research R10)       |
 
 Every text field has passed `report::scrub` (research R9) before it reaches the interface. The preview shows `title`,
-`linkBody` and, when shortened, `body` in full (FR-010a); the link carries nothing else.
+`linkBody` and, when shortened, `body` in full (FR-010a); besides the fixed `labels=bug`, the link carries no text but
+`title` and `linkBody`. "Kopieren" copies `body`, the full draft.
