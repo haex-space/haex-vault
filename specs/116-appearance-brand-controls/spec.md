@@ -211,8 +211,8 @@ default appearance.
   primary colour; an exported file is version 2, uses the new names and MUST NOT contain `accent`. Import stays all or nothing with a named
   cause (spec 035, FR-021).
 - **FR-007**: The appearance settings MUST show a row for each of the three roles with a preset list and a custom
-  colour, labelled in German and English ("Primärfarbe", "Sekundärfarbe", "Tertiärfarbe" and "Primary colour",
-  "Secondary colour", "Tertiary colour" or the nearest wording the page already uses); a change applies at once and is
+  colour, labelled in German ("Primärfarbe", "Sekundärfarbe", "Tertiärfarbe") and English ("Primary colour",
+  "Secondary colour", "Tertiary colour"); a change applies at once and is
   stored.
 - **FR-008**: The window hint and every text that names the old control MUST use the new name.
 - **FR-009**: The token map sent to extensions MUST carry `secondary`, `secondary-foreground`, `tertiary` and
@@ -231,7 +231,9 @@ default appearance.
   decides them; this change adds no new literal and no new palette class.
 - **FR-013**: The contrast and gamut rules of the appearance code MUST be tested for the two new roles over every
   preset and for custom colours in both schemes, as they are for the primary (the existing matrix check).
-- **FR-014**: No change to the Rust side, the extension SDK or the extensions themselves (step 4).
+- **FR-014**: No change to Rust code, the extension SDK or the extensions themselves (step 4). The generated snapshot of the
+  action catalog that the model evaluation reads (`src-tauri/src/chat/eval/tools.json`) is regenerated, because the action
+  `settings.appearance.set` takes the new names.
 
 ### Key Entities
 
@@ -255,7 +257,7 @@ default appearance.
 - **SC-003**: A vault stored before the change opens with the same primary colour, tints and hint; none of the
   person's choices is lost (tested with a stored value and with an exported file of the old shape).
 - **SC-004**: A change of any of the three brand roles in the settings is visible on screen and in an open extension
-  frame within one second, without a restart.
+  frame within one second, without a restart (the end to end rig waits at most one second for it).
 - **SC-005**: The map an extension receives holds exactly the old entries plus the four new ones, with the values the
   host paints.
 - **SC-006**: `pnpm check:design` reports zero findings with the migration flag off; a deliberately added `bg-accent`

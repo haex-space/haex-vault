@@ -46,6 +46,8 @@ failing, then made to pass; the rig proves the painted values.
       `scripts/check-appearance-matrix.ts`: every preset of `BRAND_PRESETS` and custom colours for each of the three brand
       controls, both schemes: the text pair of the role is at least 4.5:1, a custom colour that needs it is adjusted with
       the reason `brand-contrast`, a preset is never adjusted; the control pairs stay for `primary`.
+      `scripts/check-appearance.ts` also pins the dark default primary to `oklch(0.7 0.153 237)` and the light one to
+      `oklch(0.628 0.137 237)` (the two ends the wordmark gradient now takes, SC-007).
       `scripts/check-appearance-file.ts`: stored-value cases (version 2 round trip; version 1 with `accent` Blue gives
       `primary` Blue and the default `secondary`/`tertiary`; `accent` and `primary` both present gives `primary`; one invalid
       field falls back alone; unknown version gives the default) with literals written in the test (research D8).
@@ -56,8 +58,9 @@ failing, then made to pass; the rig proves the painted values.
 - [ ] T008 `src/lib/appearance/derive.ts`: one function for a brand role (start lightness from `BRAND_START`, the preset's
       `cDark` in the dark scheme, the label rule unchanged); `primary` keeps its text-and-control criterion, `secondary` and
       `tertiary` use the text criterion only (research D4); the reason `accent-contrast` becomes `brand-contrast`;
-      `Adjustment.control` and the tokens for all three roles are returned. Run `pnpm check:appearance`; the cases of T006
-      pass (the file cases of US3 may still fail).
+      `Adjustment.control` and the tokens for all three roles are returned. Run `node --test scripts/check-appearance.ts scripts/check-appearance-matrix.ts`; the cases of T006 pass, and the stored-value
+      cases of `check-appearance-file.ts` pass too (its file cases stay red until T020, so the full `pnpm check:appearance`
+      is run in T020).
 
 **Checkpoint**: the pure model derives seven controls; the default equals the layer.
 
@@ -71,20 +74,24 @@ failing, then made to pass; the rig proves the painted values.
 - [ ] T010 [P] [US1] `src/lib/actions/settingsActions.ts`: `APPEARANCE_PROPERTIES` (`primary`, `secondary`, `tertiary`,
       `window`, `container`, `text`, `component`, `windowHint`), the descriptions of `set`, `reset` and the state, the
       `COLOR_CHOICE` text (brand presets now include `fuchsia` and `gold`; add `sky`, which it omitted), the window hint
-      description ("primary colour"); `src/stores/settingsActionHandlers.ts` needs no change beyond types, confirm.
+      description ("primary colour"); `src/stores/settingsActionHandlers.ts` needs no change beyond types, confirm. Then run `pnpm export:eval-tools` and commit
+      the changed `src-tauri/src/chat/eval/tools.json` (a generated snapshot of the catalog; `check:agent-actions` fails
+      when it is stale).
 - [ ] T011 [P] [US1] `src/components/settings/AppearanceView.vue`: rows `primary`, `secondary`, `tertiary`, then `window`,
-      `container`, `text`, `component`; the header comment; `AppearanceColorRow.vue` doc comment (`primary`, …);
+      `container`, `text`, `component`; the header comment; `AppearanceColorRow.vue` doc comment (`primary`, …); the header comment of `AppearanceWindowHint.vue` (it quotes the old
+      German label);
       `ColorSwatches.vue`: `swatchColor` samples every brand control at `oklch(0.65 c h)` (condition from `=== 'accent'` to
-      `BRAND_CONTROLS.includes`); `AppearanceWindowHint.vue` label text.
+      `BRAND_CONTROLS.includes`).
 - [ ] T012 [P] [US1] `src/i18n/locales/de.json` and `en.json`: `settings.appearance.primary` ("Primärfarbe" / "Primary
       colour"), `secondary`, `tertiary`; the old `accent` title removed; presets `fuchsia` ("Fuchsia") and `gold` ("Gold");
       `reasons.brand-contrast` replaces `accent-contrast`; the window hint label; `src/lib/settings/registry.ts`
       `settingKeys` lists the three keys. Keep the appearance keys together (open pull requests edit other sections).
-      Run `pnpm check:settings` and `pnpm check:agent-actions` and fix what they report.
+      Run `pnpm check:settings`, and `pnpm check:agent-actions` after T010's export; fix what they report.
 - [ ] T013 [US1] `scripts/e2e/lib/appearance.ts` and `scripts/e2e/scenarios/appearance-basic.test.ts`: test ids
       `appearance-swatch-primary-…`, `appearance-add-primary`, the stored field `primary`; new steps: choose a preset for
       `secondary` and for `tertiary` and read the painted role and its text colour in both schemes (the other roles do
-      not change); a custom colour that needs adjusting shows the note.
+      not change), each within one second (`waitFor` with a 1000 ms limit, SC-004); a custom colour that needs adjusting shows
+      the note.
 - [ ] T014 [US1] Build the debug app of the branch, run `appearance-basic` and `neutral-tokens-equal` (see US2); fix
       what they find.
 
@@ -102,10 +109,10 @@ failing, then made to pass; the rig proves the painted values.
       choosing `primary` changes `primary` and the ring and not `secondary`.
 - [ ] T016 [US2] Run the scenario of T015 against the baseline of T002 on the branch build. Expected: zero differences.
       Differences are fixed, not tolerated.
-- [ ] T017 [US2] Stored version 1 in the rig: if a scenario can write the vault preference `appearance.theme` as raw text
-      (`scripts/e2e/lib/settings.ts`, `flows.ts`), add a case to `appearance-basic.test.ts` that stores the version 1 text of
-      T006 and checks the painted primary and the selected swatch, then changes a colour and reads the stored text back as
-      version 2. If the rig cannot write raw preferences, say so in the pull request: the unit cases of T006 carry it.
+- [ ] T017 [US2] Stored version 1 in the rig: the rig writes raw preferences (`set_pref` in `scripts/e2e/lib/flows.ts`). Add a
+      case to `appearance-basic.test.ts` that stores the version 1 text of T006 under `appearance.theme`, reopens or
+      refreshes, checks the painted primary and the selected swatch, then changes a colour and reads the stored text back
+      (`storedAppearance`) as version 2.
 - [ ] T018 [US2] `scripts/e2e/scenarios/appearance-sync-two-devices.test.ts`: `accent` to `primary`; add `secondary` to the
       value that must reach the second device.
 
@@ -131,14 +138,15 @@ failing, then made to pass; the rig proves the painted values.
 
 ## Phase 6: User Story 4 - Extensions receive the two brand roles (P2)
 
-- [ ] T022 [US4] `scripts/check-extensions-host-tokens.ts` first: the map has 27 entries for the default and a tinted
+- [ ] T022 [US4] `scripts/check-extensions-host-tokens.ts`: replace `ACCENT_PRESETS` and the `control === 'accent'` test with
+      the brand presets and the three brand controls (lines 8 and 69); the map has 27 entries for the default and a tinted
       appearance in both schemes; the four brand tokens are present and equal the derived values; no name is `accent` or
-      `sidebar-accent`; the old assertion that no `secondary` or `tertiary` is present is reversed. Expected to fail until
-      T008 is in (it is) or to pass at once; either way keep the new cases.
+      `sidebar-accent`. The old assertion that no `secondary` or `tertiary` is present is reversed and fails until it is
+      reversed; the new cases pass at once because T008 already derives the tokens.
 - [ ] T023 [US4] `src/lib/extensions/hostTokens.ts`: update the comment on `HOST_TOKEN_NAMES` (the two roles now have
       values); no code change. Run `pnpm check:extensions`.
 - [ ] T024 [US4] `scripts/e2e/scenarios/extension-context-tokens.test.ts`: the frame's map holds the four new entries equal
-      to the host's painted values; after choosing `tertiary` the frame's `--tertiary` changes and no other entry does.
+      to the host's painted values; after choosing `tertiary` the frame's `--tertiary` changes within one second and no other entry does.
 
 **Checkpoint**: extensions get 27 values.
 
@@ -153,7 +161,7 @@ failing, then made to pass; the rig proves the painted values.
       `accentColor`, a sentence with the word) and the scan of `src/**/*.{vue,ts,css}` that must find none. Seen failing
       on a planted `bg-accent`, then passing.
 - [ ] T027 [US5] `package.json`: `check:design` is `node node_modules/@haex-space/ui/scripts/check-design.js && node --test
-    scripts/check-old-neutral-names.ts`; `design-check.config.json`: `"migration": false` (the colour-rule exception
+  scripts/check-old-neutral-names.ts`; `design-check.config.json`: `"migration": false` (the colour-rule exception
       stays with its reason). Run `pnpm check:design`: zero findings, one exception used.
 - [ ] T028 [US5] Negative checks, recorded for the pull request: add `hover:bg-accent` to `src/components/wm/Launcher.vue`:
       `pnpm check:design` fails with that line; add `to-secondary` to it: no finding; remove both.
