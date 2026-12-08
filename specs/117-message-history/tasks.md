@@ -285,7 +285,7 @@ opens prefilled (quickstart M5, M6).
 - [ ] T044 Run `pnpm typecheck`, `pnpm lint`, `pnpm check:message-history`, `pnpm check:settings`,
       `pnpm check:diagnostic-log`, the targeted `cargo test` filters and `cargo clippy` for the touched modules; prettier
       over the touched files
-- [ ] T045 Manual quickstart M1–M9 of `specs/117-message-history/quickstart.md` on Linux and on the Android emulator (`holzi-emulator` devShell); M5 on Windows if a
+- [ ] T045 Manual quickstart M1–M9 of `specs/117-message-history/quickstart.md` on Linux and on the Android emulator (`haex-emulator` devShell); M5 on Windows if a
       machine is at hand, otherwise note it as open; switch on private vulnerability reporting in the repository before M6
       (operator)
 - [ ] T046 Set the status in `specs/117-message-history/spec.md` to "Done" when every task except the manual ones is merged, and list the open manual
