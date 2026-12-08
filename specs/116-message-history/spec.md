@@ -30,7 +30,8 @@ Decided by the operator on 2026-12-08:
 
 - **Every toast is kept**: errors, warnings, successes and information. The page filters them by kind.
 - **Log lines that never were a toast are on the page too** ("generell brauchen wir das für alles"). The page shows the
-  toasts and the lines of the diagnostic log (spec 098) in one list, ordered by time.
+  toasts, the lines of the diagnostic log (spec 098) and the log entries of the extensions (spec 017 US5) in one list,
+  ordered by time. The log of the MCP agents is not on the page.
 - **Kept in the vault, on this device only.** Nothing of the history syncs to other devices. It is bounded and the person
   can clear it.
 - **Only a settings page.** There is no bell, counter or panel in the window manager.
@@ -54,6 +55,14 @@ Derived from these decisions and from spec 098 (to be confirmed in `/speckit-cla
 
 - Q: Are toasts shown before the unlock kept? → A: No. Nothing is kept before the unlock, in memory or anywhere, as
   spec 098 FR-008 decided for the log.
+- Q: Which other device-local logs are on the page? → A: The logs of the extensions (spec 017 US5, today shown in each
+  extension's settings) are on the page too, read where they are. The log of the MCP agents (spec 021) is a record of
+  actions, not a history of messages, and stays with the agents.
+- Q: How is "Verlauf leeren" done while spec 112's deletion is unbuilt? → A: Through spec 112's one deletion of device
+  data (US2). This spec builds US1 to US4 first; US5 follows once spec 112 US2 is merged.
+- Q: When does the confidential channel of spec 111 FR-022 come? → A: Later, built once together with spec 111. Until
+  then the page offers the public ticket and the copy, and says that a security finding never goes into a public ticket
+  but is copied and reported through the project's private security reporting.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -152,8 +161,9 @@ system, and none of the seeded personal strings; choose the public ticket and ch
    with the personal details of the device removed as spec 111 FR-021 defines.
 2. **Given** the preview, **When** the person chooses the public ticket, **Then** the project's ticket form opens in the
    browser with the summary prefilled, and the page says how to attach the full text if it is too long for the form.
-3. **Given** the preview, **When** the person chooses the confidential way, **Then** the report goes over the non-public
-   channel of spec 111 FR-022.
+3. **Given** the confidential channel of spec 111 FR-022 exists, **When** the person chooses it in the preview, **Then**
+   the report goes over that channel; until it exists, the preview says to copy a security finding and report it through
+   the project's private security reporting.
 4. **Given** the preview, **When** the person reads it, **Then** the page says which way fits which problem, and that a
    security finding never belongs in a public ticket (spec 111 FR-023).
 5. **Given** an entry, **When** the person chooses "Kopieren", **Then** the same text as the preview is copied, so it can
@@ -207,13 +217,14 @@ restart, and that the diagnostic log files of the vault are emptied as well.
   kept or buffered: errors, warnings, successes and information,
   including those shown for an extension (spec 017) and those shown when the system did not show a notification (spec
   043 FR-023). A toast MUST be kept with the time it was shown, its kind, its title and text as shown, its origin (the
-  part of the app or the extension that raised it) and, for an error, the cause the app had when that cause is not
-  secret.
+  part of the app or the extension that raised it) and the description shown with it. The cause behind an error is in
+  the log lines next to it (FR-004, FR-006).
 - **FR-003**: Kept toasts MUST be stored inside the encrypted vault, in data that is not synced (`_no_sync`), so that no
   other device sees them and no toast text lies in a plain file.
-- **FR-004**: The page MUST show the lines of the open vault's diagnostic log (spec 098) in the same list as the toasts,
-  ordered by time, each with its time, level and origin. The page MUST read these lines from the log and MUST NOT keep a
-  second copy of them.
+- **FR-004**: The page MUST show the lines of the open vault's diagnostic log (spec 098) and the log entries the
+  extensions wrote on this device (spec 017 US5) in the same list as the toasts, ordered by time, each with its time,
+  level and origin (for an extension entry, the extension's name). The page MUST read these lines where they are kept and
+  MUST NOT keep a second copy of them. The log of the MCP agents (spec 021) MUST NOT be on the page.
 - **FR-005**: The list MUST show the newest entry first, MUST add new toasts and new log lines while the page is open,
   and MUST stay usable with the full bound of entries.
 - **FR-006**: Opening an entry MUST show its full text (and stack, for a log line that has one), let the person copy it,
@@ -223,14 +234,17 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 - **FR-008**: The kept toasts MUST be bounded: a toast older than 30 days or beyond the newest 500 MUST be deleted. The
   log lines follow the bounds of spec 098 FR-011. The page MUST say how far back each source reaches.
 - **FR-009**: The page MUST offer "Verlauf leeren", which after a confirmation deletes every kept toast and empties the
-  vault's diagnostic log on this device.
+  vault's diagnostic log on this device, through the deletion of device data of spec 112 (one implementation). The
+  extension logs keep their own deletion.
 - **FR-010**: From any entry the person MUST be able to open a bug ticket. The app MUST first show what will be shared:
   the entry, the entries of the time window around it, the app version, the build and the operating system, with the
   personal details of the device removed as spec 111 FR-021 defines. The app MUST NOT submit a ticket by itself.
-- **FR-011**: The public ticket and the confidential channel MUST be the same ones spec 111 FR-021 and FR-022 define, and
-  the removal of personal details MUST be the same single implementation for both specs, whichever spec is built first.
+- **FR-011**: The public ticket MUST be the one spec 111 FR-021 defines, and the removal of personal details MUST be the
+  same single implementation for both specs, whichever spec is built first. The confidential channel of spec 111 FR-022
+  MUST be offered on this page once it exists; it is built with spec 111, not here.
 - **FR-012**: The page MUST say which way fits which problem, and that a security finding never belongs in a public
-  ticket.
+  ticket; until the confidential channel exists, it MUST say to copy such a finding and report it through the project's
+  private security reporting.
 - **FR-013**: The page and a ticket MUST NOT contain a password, key or passphrase. A toast text MUST be
   kept as shown; a ticket MUST NOT carry vault content unless the person sees it in the preview first.
 - **FR-014**: A failure to keep a toast or to read the log MUST NOT stop the app or the toast itself. A failure to read
@@ -241,10 +255,10 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 ### Key Entities
 
 - **Kept toast**: one toast shown in an unlocked vault: when it was shown (and ended, if it was replaced), its kind
-  (error, warning, success, information), its title and text, its origin (app area or extension), an optional cause,
-  and how often it repeated. Lives in the vault, not synced, bounded by age and count.
-- **Log line**: a line of the vault's diagnostic log as spec 098 defines it (time, level, origin, text). Read, not stored
-  again.
+  (error, warning, success, information), its title and description, its origin (app area or extension), and how often
+  it repeated. Lives in the vault, not synced, bounded by age and count.
+- **Log line**: a line of the vault's diagnostic log as spec 098 defines it (time, level, origin, text), or an entry an
+  extension wrote to its log (time, level, extension, text). Read where it is kept, not stored again.
 - **History entry**: what the page lists: either a kept toast or a log line, with one common time, kind and origin, so
   both can be ordered and filtered together.
 - **Ticket draft**: the text prepared from an entry and its neighbours, plus environment, with personal details removed;
@@ -270,7 +284,8 @@ restart, and that the diagnostic log files of the vault are emptied as well.
 
 - Spec 098 is built and its log format (time, level, origin, text per line) is stable; this spec only reads it.
 - Spec 111's ticket parts (FR-021 to FR-023) are not built yet. Whichever of the two specs is built first builds the shared
-  part (removal of personal details, the public ticket form, the confidential channel); the other reuses it.
+  removal of personal details and the public ticket form; the confidential channel comes with spec 111.
+- Spec 112 US2 (deletion of device data) is built before US5 of this spec.
 - The bound of 30 days and 500 kept toasts follows the option the operator chose on 2026-12-08 ("z. B. 30 Tage / 500
   Einträge") and may be tuned during planning.
 - System notifications of the operating system (chat messages, extension notifications the system shows) are not toasts
