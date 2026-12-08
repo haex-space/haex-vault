@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::extensions::bridge::dispatch::{call, CallContext, METHODS};
+use crate::extensions::bridge::dispatch::{all_methods, call, CallContext};
 use crate::extensions::peers::channel::MESSAGE;
 use crate::extensions::peers::lobby::Openness;
 use crate::extensions::peers::test_scene::Scene;
@@ -96,8 +96,7 @@ pub(super) async fn vault_with(status: Option<&str>) -> Vault {
 
 #[test]
 fn the_allowlist_lists_the_eight_methods_of_this_module_and_no_way_to_answer_an_invitation() {
-    let ours: Vec<&str> = METHODS
-        .iter()
+    let ours: Vec<&str> = all_methods()
         .filter(|m| m.module == MODULE)
         .map(|m| m.name)
         .collect();
@@ -115,9 +114,7 @@ fn the_allowlist_lists_the_eight_methods_of_this_module_and_no_way_to_answer_an_
         ]
     );
     assert!(
-        METHODS
-            .iter()
-            .all(|m| !m.name.contains("accept") && !m.name.contains("decline")),
+        all_methods().all(|m| !m.name.contains("accept") && !m.name.contains("decline")),
         "an invitation is answered only in HaexVault's prompt (FR-016)"
     );
 }

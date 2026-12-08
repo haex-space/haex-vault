@@ -1,11 +1,11 @@
 //! Spec 017, FR-009, T074: the allowlist of the bridge is the contract. Every method of
-//! `bridge::dispatch::METHODS` is listed in `contracts/bridge.md` §Methoden, and no handler lives
+//! `bridge::dispatch::all_methods` is listed in `contracts/bridge.md` §Methoden, and no handler lives
 //! under `chat`, `llm`, `adapters` or `providers`: an extension never reaches the model side of
 //! haex-vault (ADR-0004).
 
 use std::path::Path;
 
-use haex_lib::extensions::bridge::dispatch::METHODS;
+use haex_lib::extensions::bridge::dispatch::all_methods;
 
 fn methods_section() -> String {
     let contract = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -20,8 +20,7 @@ fn methods_section() -> String {
 #[test]
 fn every_method_of_the_allowlist_is_in_the_contract() {
     let section = methods_section();
-    let missing: Vec<&str> = METHODS
-        .iter()
+    let missing: Vec<&str> = all_methods()
         .map(|m| m.name)
         .filter(|name| !section.contains(&format!("`{name}`")))
         .collect();
@@ -33,7 +32,7 @@ fn every_method_of_the_allowlist_is_in_the_contract() {
 
 #[test]
 fn no_method_reaches_the_model_side() {
-    for method in METHODS {
+    for method in all_methods() {
         for forbidden in ["::chat", "::llm", "::adapters", "::providers"] {
             assert!(
                 !method.module.contains(forbidden),
@@ -53,7 +52,7 @@ fn no_method_reaches_the_model_side() {
 
 #[test]
 fn each_method_is_listed_once() {
-    let mut names: Vec<&str> = METHODS.iter().map(|m| m.name).collect();
+    let mut names: Vec<&str> = all_methods().map(|m| m.name).collect();
     names.sort_unstable();
     let count = names.len();
     names.dedup();
@@ -71,8 +70,7 @@ fn the_methods_and_events_of_channels_are_in_both_contracts() {
         "peers:message",
         "peers:channel-closed",
     ];
-    let peers: Vec<_> = METHODS
-        .iter()
+    let peers: Vec<_> = all_methods()
         .filter(|m| m.name.starts_with("extension_peers_"))
         .collect();
     assert_eq!(

@@ -1,19 +1,23 @@
 //! The allowlist of bridge methods (contracts/bridge.md §Methoden): every method an extension frame
-//! can call, with its handler. [`super::dispatch::call`] runs nothing else.
-//!
-//! Over 500 lines on purpose: one flat table, one entry per method, read in one place. When it
-//! grows further, split it into one table per area (mail, storage, model jobs) that
-//! `dispatch::call` and the tests look up in turn.
+//! can call, with its handler. [`super::dispatch::call`] runs nothing else. The table is one per
+//! area: the methods of the host and of most areas here, mail and storage in their own files.
 
 use super::dispatch::Method;
 use super::{database, header, methods, model_jobs, openers, permissions};
 use crate::extensions::{
-    backend, contacts, encrypted_folder, fs, kv, logs, mail, notifications, passwords, peers,
-    remote_storage, remote_storage_manage, remote_storage_propose, shell, web,
+    backend, contacts, fs, kv, logs, notifications, passwords, peers, shell, web,
 };
 
-/// The allowlist (contracts/bridge.md §Methoden).
-pub static METHODS: &[Method] = &[
+mod mail;
+mod storage;
+
+/// Every method an extension frame can call, the tables of all areas in turn.
+pub fn all_methods() -> impl Iterator<Item = &'static Method> {
+    CORE.iter().chain(mail::METHODS).chain(storage::METHODS)
+}
+
+/// The methods of the host and of the areas without a table of their own.
+static CORE: &[Method] = &[
     Method {
         name: "extension_backend_call",
         handler: backend::call,
@@ -355,86 +359,6 @@ pub static METHODS: &[Method] = &[
         module: passwords::MODULE,
     },
     Method {
-        name: "extension_mail_list_mailboxes",
-        handler: mail::commands::list_mailboxes,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_fetch_envelopes",
-        handler: mail::commands::fetch_envelopes,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_fetch_message",
-        handler: mail::commands::fetch_message,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_fetch_attachment",
-        handler: mail::commands::fetch_attachment,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_set_flags",
-        handler: mail::commands::set_flags,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_move_messages",
-        handler: mail::commands::move_messages,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_search",
-        handler: mail::commands::search,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_create_mailbox",
-        handler: mail::commands::create_mailbox,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_delete_mailbox",
-        handler: mail::commands::delete_mailbox,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_rename_mailbox",
-        handler: mail::commands::rename_mailbox,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_delete_messages",
-        handler: mail::commands::delete_messages,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_append_message",
-        handler: mail::commands::append_message,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_send_message",
-        handler: mail::commands::send_message,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_build_rfc822",
-        handler: mail::commands::build_rfc822,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_start_watch",
-        handler: mail::commands::start_watch,
-        module: mail::commands::MODULE,
-    },
-    Method {
-        name: "extension_mail_stop_watch",
-        handler: mail::commands::stop_watch,
-        module: mail::commands::MODULE,
-    },
-    Method {
         name: "extension_shell_list_available",
         handler: shell::list_available,
         module: shell::MODULE,
@@ -458,76 +382,6 @@ pub static METHODS: &[Method] = &[
         name: "extension_shell_resize",
         handler: shell::resize,
         module: shell::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_list_backends",
-        handler: remote_storage::list_backends,
-        module: remote_storage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_add_backend",
-        handler: remote_storage_propose::add_backend,
-        module: remote_storage_propose::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_update_backend",
-        handler: remote_storage_manage::update_backend,
-        module: remote_storage_manage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_remove_backend",
-        handler: remote_storage_manage::remove_backend,
-        module: remote_storage_manage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_test_backend",
-        handler: remote_storage_manage::test_backend,
-        module: remote_storage_manage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_upload",
-        handler: remote_storage::upload,
-        module: remote_storage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_download",
-        handler: remote_storage::download,
-        module: remote_storage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_list",
-        handler: remote_storage::list,
-        module: remote_storage::MODULE,
-    },
-    Method {
-        name: "extension_remote_storage_delete",
-        handler: remote_storage::delete,
-        module: remote_storage::MODULE,
-    },
-    Method {
-        name: "extension_encrypted_folder_choose",
-        handler: encrypted_folder::choose,
-        module: encrypted_folder::MODULE,
-    },
-    Method {
-        name: "extension_encrypted_folder_list",
-        handler: encrypted_folder::list,
-        module: encrypted_folder::MODULE,
-    },
-    Method {
-        name: "extension_encrypted_folder_download",
-        handler: encrypted_folder::download,
-        module: encrypted_folder::MODULE,
-    },
-    Method {
-        name: "extension_encrypted_folder_upload",
-        handler: encrypted_folder::upload,
-        module: encrypted_folder::MODULE,
-    },
-    Method {
-        name: "extension_encrypted_folder_delete",
-        handler: encrypted_folder::delete,
-        module: encrypted_folder::MODULE,
     },
     Method {
         name: "extension_shell_close",

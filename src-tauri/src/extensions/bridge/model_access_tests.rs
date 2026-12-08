@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use super::dispatch::call;
 use super::dispatch::tests::{setup, Setup};
 use super::model_jobs_run_tests::{allow, models, prompt_of, refused, scripted, GOOD};
-use crate::extensions::bridge::dispatch::METHODS;
+use crate::extensions::bridge::dispatch::all_methods;
 use crate::extensions::error::BridgeError;
 use crate::model_jobs::access::MODEL_SETTINGS_EVENT;
 use crate::model_jobs::test_support::Script;
@@ -23,7 +23,7 @@ fn both_methods_are_on_the_allowlist() {
         "extension_model_access_request",
         "extension_model_settings_open",
     ] {
-        let method = METHODS.iter().find(|m| m.name == name).expect(name);
+        let method = all_methods().find(|m| m.name == name).expect(name);
         assert!(method.module.ends_with("model_jobs"), "{name}");
     }
 }

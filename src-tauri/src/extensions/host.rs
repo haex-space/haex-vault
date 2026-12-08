@@ -244,12 +244,6 @@ impl ExtensionHost {
         let _ = self.model_local.set(slot);
     }
 
-    /// Sets where model jobs get their adapters; only the first call counts.
-    #[cfg(test)]
-    pub(crate) fn set_model_source(&self, source: Arc<dyn ModelSource>) {
-        let _ = self.model_source.set(source);
-    }
-
     /// Sets what haex-vault does on the desktop; only the first call counts.
     pub fn set_desktop(&self, desktop: Arc<dyn Desktop>) {
         let _ = self.desktop.set(desktop);
@@ -406,3 +400,7 @@ impl ExtensionHost {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "host_test_support.rs"]
+mod test_support;

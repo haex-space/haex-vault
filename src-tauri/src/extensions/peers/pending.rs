@@ -128,18 +128,16 @@ impl PendingOpens {
         }
     }
 
-    /// How many events wait for `channel`.
-    #[cfg(test)]
-    pub(super) fn held(&self, channel: Uuid) -> usize {
-        self.0.get(&channel).map_or(0, |waiting| waiting.held.len())
-    }
-
     pub(super) fn clear(&mut self) {
         for (_, waiting) in self.0.drain() {
             waiting.cancel.cancel();
         }
     }
 }
+
+#[cfg(test)]
+#[path = "pending_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "pending_tests.rs"]

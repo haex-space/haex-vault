@@ -141,17 +141,11 @@ impl Flow {
             let _ = self.changed.wait_timeout(state, RECHECK.min(self.stall));
         }
     }
-
-    /// The events `frame` has open, if it is waited for.
-    #[cfg(test)]
-    pub(super) fn open_of(&self, frame: &str) -> Option<u64> {
-        self.lock()
-            .frames
-            .get(frame)
-            .filter(|c| c.acking)
-            .map(Counter::open)
-    }
 }
+
+#[cfg(test)]
+#[path = "flow_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "flow_tests.rs"]

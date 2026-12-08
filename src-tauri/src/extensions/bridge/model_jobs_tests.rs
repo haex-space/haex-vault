@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use super::allowlist::METHODS;
+use super::allowlist::all_methods;
 use super::dispatch::call;
 use super::dispatch::tests::setup;
 use super::dispatch::CallContext;
@@ -53,11 +53,11 @@ fn the_model_methods_are_on_the_allowlist_and_the_task_methods_are_gone() {
         "extension_model_job_cancel",
         "extension_model_list",
     ] {
-        let method = METHODS.iter().find(|m| m.name == name).expect(name);
+        let method = all_methods().find(|m| m.name == name).expect(name);
         assert!(method.module.ends_with("model_jobs"), "{name}");
     }
     for name in ["extension_ai_task_start", "extension_ai_task_cancel"] {
-        assert!(!METHODS.iter().any(|m| m.name == name), "{name}");
+        assert!(!all_methods().any(|m| m.name == name), "{name}");
     }
 }
 

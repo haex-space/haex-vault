@@ -170,12 +170,6 @@ impl Throttle {
             .is_some_and(|record| record.banned(now))
     }
 
-    /// Endpoint ids remembered now.
-    #[cfg(test)]
-    pub(crate) fn endpoints(&self) -> usize {
-        self.counters().endpoints.len()
-    }
-
     fn slot(&self, kind: Kind) -> Slot {
         Slot {
             counters: Arc::clone(&self.0),
@@ -205,6 +199,10 @@ impl Drop for Slot {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "throttle_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "throttle_tests.rs"]

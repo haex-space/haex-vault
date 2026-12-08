@@ -8,151 +8,21 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use haex_crdt::rusqlite::params;
 use haex_crdt::{CrdtTransaction, Result};
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use ts_rs::TS;
 use uuid::Uuid;
 
 use super::grants::Rights;
-use crate::chat::tools::permission::PermissionMode;
 use crate::storage::query::Query;
+
+mod delegate_registration;
+mod kinds;
+
+pub use delegate_registration::register_delegate;
+pub(crate) use delegate_registration::{register_delegate_for_model, DelegateModelRegistration};
+pub use kinds::{AgentKind, AgentMode, AgentStatus, Transport};
 
 /// The longest reported name haex-vault keeps (data-model.md).
 pub const MAX_CLIENT_NAME_CHARS: usize = 64;
-
-/// What kind of agent a row is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub enum AgentKind {
-    /// Any MCP client that started the helper or connected over HTTP.
-    External,
-    ClaudeCodeDelegate,
-    CodexDelegate,
-    AbacusDelegate,
-}
-
-impl AgentKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::External => "external",
-            Self::ClaudeCodeDelegate => "claude_code_delegate",
-            Self::CodexDelegate => "codex_delegate",
-            Self::AbacusDelegate => "abacus_delegate",
-        }
-    }
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "external" => Some(Self::External),
-            "claude_code_delegate" => Some(Self::ClaudeCodeDelegate),
-            "codex_delegate" => Some(Self::CodexDelegate),
-            "abacus_delegate" => Some(Self::AbacusDelegate),
-            _ => None,
-        }
-    }
-}
-
-/// How the agent reaches haex-vault.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub enum Transport {
-    /// The `--mcp-agent` helper over a Unix socket or a named pipe.
-    Ipc,
-    Http,
-    /// A blocked row saved by a newer build with a transport this one cannot use. Kept visible so
-    /// the user can remove the block; `parse` intentionally still refuses it for active rows.
-    Unknown,
-}
-
-impl Transport {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Ipc => "ipc",
-            Self::Http => "http",
-            Self::Unknown => "unknown",
-        }
-    }
-
-    pub(super) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "ipc" => Some(Self::Ipc),
-            "http" => Some(Self::Http),
-            _ => None,
-        }
-    }
-}
-
-/// The state of a row (data-model.md, "Zustände").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub enum AgentStatus {
-    Registered,
-    Expired,
-    Blocked,
-}
-
-impl AgentStatus {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Registered => "registered",
-            Self::Expired => "expired",
-            Self::Blocked => "blocked",
-        }
-    }
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "registered" => Some(Self::Registered),
-            "expired" => Some(Self::Expired),
-            "blocked" => Some(Self::Blocked),
-            _ => None,
-        }
-    }
-}
-
-/// The approval mode of one agent (FR-021, ADR-0006). An external agent always runs in `Auto`: haex-vault
-/// is an MCP server like any other, the agent profile decides what it may do, and haex-vault asks only
-/// before a destructive call or one that hands out a secret. A model of an Abo-Agent follows the
-/// mode of the chat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub enum AgentMode {
-    #[default]
-    Manual,
-    Auto,
-    Plan,
-}
-
-impl AgentMode {
-    pub(super) fn as_str(self) -> &'static str {
-        match self {
-            Self::Manual => "manual",
-            Self::Auto => "auto",
-            Self::Plan => "plan",
-        }
-    }
-
-    /// The gate's mode (`chat::tools::permission`).
-    pub fn permission_mode(self) -> PermissionMode {
-        match self {
-            Self::Manual => PermissionMode::Manual,
-            Self::Auto => PermissionMode::Auto,
-            Self::Plan => PermissionMode::Plan,
-        }
-    }
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match PermissionMode::parse(value)? {
-            PermissionMode::Manual => Some(Self::Manual),
-            PermissionMode::Auto => Some(Self::Auto),
-            PermissionMode::Plan => Some(Self::Plan),
-        }
-    }
-}
 
 /// A row of `haex_mcp_agents`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -365,126 +235,6 @@ pub fn register(
         profile,
     )?;
     Ok(agent)
-}
-
-/// Registers the legacy per-kind delegate row, used when converting memberships from older vaults.
-pub fn register_delegate(
-    tx: &mut CrdtTransaction<'_>,
-    device: Uuid,
-    kind: AgentKind,
-    client_name: &str,
-    profile: Uuid,
-    mode: AgentMode,
-    now: i64,
-) -> Result<Agent> {
-    let id = super::delegates::delegate_id(device, kind);
-    register_delegate_as(
-        tx,
-        DelegateRegistration {
-            device,
-            id,
-            kind,
-            client_name,
-            profile,
-            mode,
-            now,
-        },
-    )
-}
-
-/// Registers the technical session identity for one Abo-Agent model.
-pub(crate) fn register_delegate_for_model(
-    tx: &mut CrdtTransaction<'_>,
-    registration: DelegateModelRegistration<'_>,
-) -> Result<Agent> {
-    let id = super::delegates::model_delegate_id(
-        registration.device,
-        registration.kind,
-        &registration.model,
-    );
-    register_delegate_as(
-        tx,
-        DelegateRegistration {
-            device: registration.device,
-            id,
-            kind: registration.kind,
-            client_name: registration.client_name,
-            profile: registration.profile,
-            mode: registration.mode,
-            now: registration.now,
-        },
-    )
-}
-
-pub(crate) struct DelegateModelRegistration<'a> {
-    pub(crate) device: Uuid,
-    pub(crate) kind: AgentKind,
-    pub(crate) model: String,
-    pub(crate) client_name: &'a str,
-    pub(crate) profile: Uuid,
-    pub(crate) mode: AgentMode,
-    pub(crate) now: i64,
-}
-
-struct DelegateRegistration<'a> {
-    device: Uuid,
-    id: Uuid,
-    kind: AgentKind,
-    client_name: &'a str,
-    profile: Uuid,
-    mode: AgentMode,
-    now: i64,
-}
-
-fn register_delegate_as(
-    tx: &mut CrdtTransaction<'_>,
-    registration: DelegateRegistration<'_>,
-) -> Result<Agent> {
-    let DelegateRegistration {
-        device,
-        id,
-        kind,
-        client_name,
-        profile,
-        mode,
-        now,
-    } = registration;
-    let slug = super::delegates::slug_of(kind).unwrap_or_default();
-    let renewed = tx.execute(
-        "UPDATE haex_mcp_agents SET status = 'registered', permission_mode = ?3, \
-         client_name = ?4, token_hash = NULL, last_seen_at = ?5 \
-         WHERE id = ?1 AND vault_device_uuid = ?2",
-        params![
-            id.to_string(),
-            device.to_string(),
-            mode.as_str(),
-            client_name,
-            now
-        ],
-    )?;
-    if renewed == 0 {
-        tx.execute(
-            "INSERT INTO haex_mcp_agents (id, vault_device_uuid, kind, slug, client_name, \
-             client_version, transport, oauth_client_id, token_hash, status, permission_mode, \
-             registered_at, last_seen_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, NULL, 'ipc', NULL, NULL, 'registered', ?6, ?7, ?7)",
-            params![
-                id.to_string(),
-                device.to_string(),
-                kind.as_str(),
-                slug,
-                client_name,
-                mode.as_str(),
-                now,
-            ],
-        )?;
-    }
-    crate::agent_profiles::store::add_member(
-        tx,
-        &crate::agent_profiles::Subject::Agent(id),
-        profile,
-    )?;
-    get(tx, device, id)?.ok_or_else(|| haex_crdt::rusqlite::Error::QueryReturnedNoRows.into())
 }
 
 /// Remembers that the user blocked the agent of `slug` (data-model.md: no credential).

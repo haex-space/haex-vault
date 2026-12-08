@@ -1,0 +1,121 @@
+//! Saving and opening files through dialogs, the scratch folder and the routing of pass files to the wallet or the viewer.
+
+use super::*;
+
+#[test]
+fn saving_writes_the_chosen_file_and_lets_the_frame_write_it_again() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let target = s.outside.join("export.txt");
+    *lock(&s.dialogs.choice) = Some(target.clone());
+    let saved = call(
+        &ctx,
+        "extension_filesystem_save_file",
+        &json!({ "data": [104, 105] }),
+    )
+    .unwrap();
+    assert_eq!(saved["success"], true);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "hi");
+    let again = json!({ "path": target.to_string_lossy(), "data": "eA==" });
+    call(&ctx, "extension_filesystem_write_file", &again).unwrap();
+
+    *lock(&s.dialogs.choice) = None;
+    assert_eq!(
+        call(
+            &ctx,
+            "extension_filesystem_save_file",
+            &json!({ "data": [] })
+        )
+        .unwrap(),
+        Value::Null,
+        "cancelled"
+    );
+}
+
+#[test]
+fn opening_a_file_uses_only_its_name_in_haexs_scratch_folder() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let opened = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1, 2], "fileName": "../../escape.txt" }),
+    )
+    .unwrap();
+    assert_eq!(opened["success"], true);
+    let path = lock(&s.dialogs.opened)[0].clone();
+    assert_eq!(path.file_name().unwrap(), "escape.txt");
+    assert_eq!(path.parent().unwrap().parent().unwrap(), s.scratch);
+}
+
+#[test]
+fn a_pass_file_goes_to_wallet_and_not_to_the_system_viewer() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let open = |name: &str, mime: Option<&str>| {
+        call(
+            &ctx,
+            "extension_filesystem_open_file",
+            &json!({ "data": [1, 2], "fileName": name, "mimeType": mime }),
+        )
+    };
+    assert_eq!(open("Ticket.PKPASS", None).unwrap()["success"], true);
+    assert_eq!(
+        open("../ticket", Some("application/vnd.apple.pkpass")).unwrap()["success"],
+        true
+    );
+    assert_eq!(
+        *lock(&s.dialogs.passes),
+        vec![
+            ("Ticket.PKPASS".to_owned(), vec![1, 2]),
+            ("ticket".to_owned(), vec![1, 2]),
+        ]
+    );
+    assert!(
+        lock(&s.dialogs.opened).is_empty(),
+        "no system viewer for a pass"
+    );
+}
+
+#[test]
+fn a_pass_file_wallet_refuses_is_reported_as_not_opened() {
+    let s = setup();
+    *lock(&s.dialogs.pass_refused) = true;
+    let ctx = s.frame("good-notes-like.xt");
+    let opened = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "a.pkpass" }),
+    )
+    .unwrap();
+    assert_eq!(opened["success"], false);
+    assert!(lock(&s.dialogs.opened).is_empty());
+}
+
+#[test]
+fn a_file_that_is_no_pass_goes_to_the_viewer_and_not_to_wallet() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let opened = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "notes.txt", "mimeType": "text/plain" }),
+    )
+    .unwrap();
+    assert_eq!(opened["success"], true);
+    assert_eq!(lock(&s.dialogs.opened).len(), 1);
+    assert!(lock(&s.dialogs.passes).is_empty());
+}
+
+#[test]
+fn a_pass_without_a_file_name_is_refused_and_not_offered() {
+    let s = setup();
+    let ctx = s.frame("good-notes-like.xt");
+    let refused = call(
+        &ctx,
+        "extension_filesystem_open_file",
+        &json!({ "data": [1], "fileName": "..", "mimeType": "application/vnd.apple.pkpass" }),
+    );
+    assert_eq!(code(refused), 3001);
+    assert!(lock(&s.dialogs.passes).is_empty());
+}

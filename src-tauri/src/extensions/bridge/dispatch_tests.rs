@@ -142,8 +142,7 @@ fn context_and_info_describe_haex_and_the_calling_extension_only() {
 fn no_method_lets_a_frame_set_the_context() {
     // Only haex-vault's own window sets scheme, language and the colour tokens, through a Tauri
     // command; a frame can read the context and nothing more (spec 108, FR-011).
-    assert!(!crate::extensions::bridge::allowlist::METHODS
-        .iter()
+    assert!(!crate::extensions::bridge::allowlist::all_methods()
         .any(|m| m.name.contains("context_set")));
     let s = setup();
     assert_eq!(
