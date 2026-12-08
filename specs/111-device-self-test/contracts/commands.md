@@ -17,7 +17,7 @@ All commands need an unlocked vault and return `HaexError` on failure. Types are
 | `selftest_run(runId)`                     | `Report`              | the structured report                                                                                                                                                       |
 | `selftest_report_save(runId)`             | `{ path }`            | writes `.json`, `.txt` and the scrubbed copy; reveals or shares as the platform allows                                                                                      |
 | `selftest_delete_run(runId)`              | `LocalDataReport`     | after the page's confirmation; compaction as spec 112                                                                                                                       |
-| `selftest_share_public(runId)`            | `{ url, text, file }` | builds the scrubbed summary and the link; the page shows `text` and `file` first, then opens `url`                                                                          |
+| `selftest_share_public(runId)`            | `{ url, text, file }` | builds the scrubbed summary and the link; the page shows `text` and the content of `file` in full first; it opens `url` only when the person then chooses to                |
 | `selftest_submit_private(runId, withLog)` | `{ receipt }`         | seals and uploads (R14); `Offline`, `Refused{reason}` and `TooLarge{max}` leave everything as it was                                                                        |
 
 Deleting all results is `local_data_clear("self-test")` of spec 112.

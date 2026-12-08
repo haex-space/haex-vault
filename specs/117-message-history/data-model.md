@@ -71,9 +71,12 @@ before the rotation still points at the same place.
 | `title`        | `[<kind>] <first 80 characters of the entry's title>`, scrubbed                                 |
 | `environment`  | app version, build kind, architecture, operating system and version, log level (research R11)   |
 | `body`         | environment, the entry, and its neighbours (±10 s, at most 100) in a fenced block, scrubbed     |
+| `linkBody`     | the body the link carries: `body`, or its short form when the link is shortened                 |
 | `link`         | the new-issue link; the short form when the full one would pass 7 000 characters (research R10) |
 | `shortened`    | whether the link holds the short body and the full body is to be pasted                         |
 | (link bound)   | the link is never longer than 7 000 characters, counted after URL encoding                      |
 | `securityLink` | the repository's private vulnerability report form, for a security finding (research R10)       |
 
-Every text field has passed `report::scrub` (research R9) before it reaches the interface.
+Every text field has passed `report::scrub` (research R9) before it reaches the interface. The preview shows `title`,
+`linkBody` and, when shortened, `body` in full (FR-010a); besides the fixed `labels=bug`, the link carries no text but
+`title` and `linkBody`. "Kopieren" copies `body`, the full draft.
