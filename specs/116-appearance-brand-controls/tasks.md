@@ -92,7 +92,7 @@ failing, then made to pass; the rig proves the painted values.
       `secondary` and for `tertiary` and read the painted role and its text colour in both schemes (the other roles do
       not change), each within one second (`waitFor` with a 1000 ms limit, SC-004); a custom colour that needs adjusting shows
       the note.
-- [ ] T014 [US1] Build the debug app of the branch, run `appearance-basic` and `neutral-tokens-equal` (see US2); fix
+- [x] T014 [US1] Build the debug app of the branch, run `appearance-basic` and `neutral-tokens-equal` (see US2); fix
       what they find.
 
 **Checkpoint**: the person can choose the three roles.
@@ -107,7 +107,7 @@ failing, then made to pass; the rig proves the painted values.
       the four brand tokens equal the layer's values of T003; add `tertiary` and the foregrounds to `NAMES`; the case "a
       tint leaves the roles alone" covers the four; new case: choosing `secondary` changes only `secondary` and its text,
       choosing `primary` changes `primary` and the ring and not `secondary`.
-- [ ] T016 [US2] Run the scenario of T015 against the baseline of T002 on the branch build. Expected: zero differences.
+- [x] T016 [US2] Run the scenario of T015 against the baseline of T002 on the branch build. Expected: zero differences.
       Differences are fixed, not tolerated.
 - [x] T017 [US2] Stored version 1 in the rig: the rig writes raw preferences (`set_pref` in `scripts/e2e/lib/flows.ts`). Add a
       case to `appearance-basic.test.ts` that stores the version 1 text of T006 under `appearance.theme`, reopens or
@@ -172,7 +172,7 @@ failing, then made to pass; the rig proves the painted values.
 
 ## Phase 8: Polish and landing
 
-- [ ] T030 [P] Documentation: `specs/035-appearance-and-fields/contracts/appearance-file.md` and `token-map.md` get a short
+- [x] T030 [P] Documentation: `specs/035-appearance-and-fields/contracts/appearance-file.md` and `token-map.md` get a short
       note "version 2 and the brand roles since spec 116" with a link; `specs/108-extension-host-tokens/spec.md` notes the
       four brand values now reach the map; `docs/plans/2026-12-03-design-system-design.md` "Rollout" step 3: 3b done.
 - [ ] T031 `git fetch origin main` and rebase the branch (the open refactoring pull requests edit `de.json` and
