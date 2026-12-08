@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@haex-space/ui':
-        specifier: ^0.3.1
-        version: 0.3.1(psiqfnm3kvjwvedvrxsv7p2nde)
+        specifier: ^0.4.0
+        version: 0.4.0(psiqfnm3kvjwvedvrxsv7p2nde)
       '@internationalized/date':
         specifier: ^3.12.4
         version: 3.12.4
@@ -606,8 +606,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@haex-space/ui@0.3.1':
-    resolution: {integrity: sha512-2YS5pUJcG80N4q9DIlj2JLhXcjr0m9g/GedZQftzb9FbxvDoSLD51CZ2pRBvkzKBGsz2hQYFyeEG2SsSl5b7lw==}
+  '@haex-space/ui@0.4.0':
+    resolution: {integrity: sha512-C4c9a1Fns1i2kgOVr6o6hyUNznH3PV8zL/MTxbt4A0bAWVcIkiTqwCyUZO9bV2H8iUaMR8DhkNoxzkxw4oD4dQ==}
     peerDependencies:
       '@internationalized/date': ^3.10.1
       '@lucide/vue': ^1.45.0
@@ -5617,7 +5617,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.46(typescript@6.0.3)
 
-  '@haex-space/ui@0.3.1(psiqfnm3kvjwvedvrxsv7p2nde)':
+  '@haex-space/ui@0.4.0(psiqfnm3kvjwvedvrxsv7p2nde)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@lucide/vue': 1.84.0(vue@3.5.46(typescript@6.0.3))

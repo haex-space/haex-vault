@@ -73,7 +73,7 @@
     "generate:ts-types": "scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml export_bindings -- --nocapture && sed -i -E 's/[[:space:]]+$//' src/types/bindings/*.ts"
   },
   "dependencies": {
-    "@haex-space/ui": "^0.3.1",
+    "@haex-space/ui": "^0.4.0",
     "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.84.0",
     "@nuxt/icon": "2.6.4",
