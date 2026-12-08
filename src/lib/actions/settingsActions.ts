@@ -55,7 +55,7 @@ const COLOR_CHOICE: JsonSchema = {
   },
 }
 const APPEARANCE_PROPERTIES: Record<string, JsonSchema> = {
-  accent: COLOR_CHOICE, primary: COLOR_CHOICE,
+  primary: COLOR_CHOICE,
   secondary: COLOR_CHOICE,
   tertiary: COLOR_CHOICE,
   window: COLOR_CHOICE,
@@ -356,7 +356,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
       'Set one or more parts of the appearance (primary, secondary and tertiary colour, window, container, text and component tints, window hint) for the whole vault. The old field name accent is rejected with a hint to use primary. A choice that would make text or controls unreadable is adjusted to the nearest readable value. It applies at once.',
     input: {
       type: 'object',
-      properties: APPEARANCE_PROPERTIES,
+      properties: { accent: COLOR_CHOICE, ...APPEARANCE_PROPERTIES },
     },
     result: APPEARANCE_RESULT,
     scope: 'settings.device',

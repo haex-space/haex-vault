@@ -373,6 +373,7 @@ test('the appearance action routes the removed accent name to its rename guard',
     validate(action.input, { accent: { preset: 'blue' } }).ok,
     true,
   )
+  assert.equal(action.result.properties?.appearance?.properties?.accent, undefined)
 })
 
 test('every catalog scope exists; guardrails are never agent-callable', () => {
