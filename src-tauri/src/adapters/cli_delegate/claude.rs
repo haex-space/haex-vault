@@ -1,6 +1,6 @@
 //! `claude -p` process driver (tasks.md T013, T015). Drives one
 //! `stream_chat` call to completion as a subprocess and translates its
-//! `--output-format stream-json` events into [`StreamChunk`]s.
+//! `--output-format stream-json` events into [`StreamChunk`](crate::adapters::types::StreamChunk)s.
 //!
 //! The command uses an isolated configuration directory and routes Claude's
 //! live permission-prompt tool through the shared haex-vault approval bridge.

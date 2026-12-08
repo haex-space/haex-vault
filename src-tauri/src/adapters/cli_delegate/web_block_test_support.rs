@@ -34,7 +34,7 @@ pub(in super::super) fn check_catalog(
     }
     Err(format!(
         "the web block was not checked against {}: run specs/102-delegate-web-tools/quickstart.md \
-         §4, then add the version to checked_versions in web_block.rs",
+         §4, then add the version to checked_versions in web_block_test_support.rs",
         gaps.join(", ")
     ))
 }
