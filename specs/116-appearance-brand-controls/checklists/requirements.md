@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (one: version of the stored appearance and of the file)
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are free of implementation detail where possible
@@ -31,5 +31,5 @@
 
 ## Notes
 
-- One open question (Clarifications): `v: 1` with read-through, `v: 2`, or refusal of old files. Resolve with `/speckit.clarify` before planning.
+- Version question resolved (2026-12-08): version 2, version 1 still read.
 - FR-011 leaves open how the guard against old neutral names survives the migration flag being off (plan question).

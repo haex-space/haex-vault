@@ -40,10 +40,9 @@ of the design check. The wordmark on the start page still takes its gradient fro
 ### Session 2026-12-08
 
 - Q: What happens to the version of the stored appearance and of the file when the control is renamed and two are
-  added? → A: [NEEDS CLARIFICATION: Option A keeps `v: 1` and reads old data (a field `accent`, no `secondary`, no
-  `tertiary`) as `primary` plus the defaults, in the stored value and in an imported file; Option B raises the version
-  to 2, writes only the new shape and still reads version 1; Option C refuses old files on import and reads old stored
-  values leniently as today. The description says the format of spec 035 stays readable.]
+  added? → A: Option B. The version is raised to 2; only the new shape is written (stored and exported); version 1 is
+  still read: its `accent` becomes `primary` and `secondary` and `tertiary` get their defaults. A file or stored value
+  of an unknown version is handled as today (file: refused with the cause `version`; stored: default).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -112,8 +111,7 @@ expected appearance; a damaged file is refused completely with its cause, as in 
 **Acceptance Scenarios**:
 
 1. **Given** a file written before this change, **When** it is imported, **Then** its accent becomes the primary
-   colour, the other colours are taken as they are, and secondary and tertiary get their defaults. [Depends on the
-   clarification above.]
+   colour, the other colours are taken as they are, and secondary and tertiary get their defaults.
 2. **Given** an exported file, **When** it is read, **Then** it names the roles `primary`, `secondary` and `tertiary`
    and holds no field called `accent`.
 3. **Given** a file with an invalid value in the new fields, **When** it is imported, **Then** the whole file is
@@ -198,10 +196,10 @@ default appearance.
   `tertiary-foreground` MUST equal the layer's own default values in both schemes, and every other derived token MUST
   equal its value before this change.
 - **FR-005**: A stored appearance in the old shape (the field `accent`, without the new fields) MUST be read as the
-  primary colour plus the defaults of the new roles, and MUST be stored in the new shape the next time it is saved. No
-  chosen colour is lost. [Format version: see Clarifications.]
-- **FR-006**: An appearance file written before this change MUST still be importable and give the same primary colour;
-  an exported file MUST use the new names and MUST NOT contain `accent`. Import stays all or nothing with a named
+  primary colour plus the defaults of the new roles, and MUST be stored in the new shape (version 2) the next time it
+  is saved. No chosen colour is lost.
+- **FR-006**: An appearance file written before this change (version 1) MUST still be importable and give the same
+  primary colour; an exported file is version 2, uses the new names and MUST NOT contain `accent`. Import stays all or nothing with a named
   cause (spec 035, FR-021).
 - **FR-007**: The appearance settings MUST show a row for each of the three roles with a preset list and a custom
   colour, labelled in German and English ("Primärfarbe", "Sekundärfarbe", "Tertiärfarbe" and "Primary colour",
