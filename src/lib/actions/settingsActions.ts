@@ -48,7 +48,7 @@ const LANGUAGE_STATE: JsonSchema = {
 const COLOR_CHOICE: JsonSchema = {
   type: 'object',
   description:
-    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Brand presets (primary, secondary, tertiary): sky, teal, blue, violet, pink, fuchsia, red, orange, yellow, gold, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose. For the removed appearance field accent, use primary instead.",
+    "Either { preset: <id of a colour field> } or { custom: '#rrggbb' }. Brand presets (primary, secondary, tertiary): sky, teal, blue, violet, pink, fuchsia, red, orange, yellow, gold, green, neutral. Tint presets (window, container, text, component): neutral, warm, cool, green, violet, rose.",
   properties: {
     preset: { type: 'string' },
     custom: { type: 'string', description: 'A colour as #rrggbb.' },
@@ -353,7 +353,7 @@ export const SETTINGS_ACTIONS: readonly ActionDefinition[] = [
   setting({
     id: 'settings.appearance.set',
     description:
-      'Set one or more parts of the appearance (primary, secondary and tertiary colour, window, container, text and component tints, window hint) for the whole vault. A choice that would make text or controls unreadable is adjusted to the nearest readable value. It applies at once.',
+      'Set one or more parts of the appearance (primary, secondary and tertiary colour, window, container, text and component tints, window hint) for the whole vault. The old field name accent is rejected with a hint to use primary. A choice that would make text or controls unreadable is adjusted to the nearest readable value. It applies at once.',
     input: {
       type: 'object',
       properties: APPEARANCE_PROPERTIES,
