@@ -9,7 +9,10 @@
 //!
 //! The key of a record is a hash of its raw text and a counter for equal records, not a file name and
 //! offset: those change when the log rotates or is compacted, and the key must stay the same so a
-//! cursor of the history stays valid.
+//! cursor of the history stays valid. One edge cannot hold: when a compaction drops the earlier of
+//! two identical records of the same millisecond and keeps the later, the survivor is read as the
+//! first and loses its `#2`. The history merges by `(source, key)` and the survivor keeps its time,
+//! so at worst a cursor on it is off by one entry.
 
 use std::collections::HashMap;
 use std::fs;
@@ -52,12 +55,13 @@ pub fn parse(text: &str) -> Vec<LogRecord> {
 }
 
 /// Every record of the log in `folder`, the oldest first, after the queued records reached the file.
-/// A missing folder or a file that vanished while reading (a rotation) is no error.
+/// A missing folder or a file that vanished while reading (a rotation) is no error; a folder that
+/// cannot be listed or read is.
 pub fn read_folder(folder: &Path) -> io::Result<Vec<LogRecord>> {
     super::SINK.flush_sync();
     let mut keys = Keys::default();
     let mut records = Vec::new();
-    for file in files_oldest_first(folder) {
+    for file in files_oldest_first(folder)? {
         let bytes = match fs::read(&file) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,

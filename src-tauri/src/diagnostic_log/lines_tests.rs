@@ -254,3 +254,15 @@ fn a_missing_folder_reads_as_no_records() {
     let records = read_folder(&dir.path().join("logs")).expect("a missing folder is no error");
     assert!(records.is_empty());
 }
+
+#[test]
+fn a_folder_that_cannot_be_listed_is_an_error_not_an_empty_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let not_a_folder = dir.path().join("haex.log");
+    fs::write(&not_a_folder, "[2026-11-21][07:02:02.123][WARN][ui] x\n").unwrap();
+    let result = read_folder(&not_a_folder);
+    assert!(
+        result.is_err(),
+        "a path that is no folder read as {result:?}, which hides the failure"
+    );
+}

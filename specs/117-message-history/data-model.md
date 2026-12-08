@@ -62,7 +62,9 @@ Order: `at` descending, then `source`, then `key`. The cursor of a page is the l
 Content key of a log line: a hash of the record's raw text (all its lines), followed by `#n` when `n` earlier records of
 the same millisecond have the same text. It does not depend on the file or the offset, so a rotation or a compaction of
 the log (spec 098 FR-011 renames `haex.log` to `haex.log.1` and moves lines) leaves a key as it was, and a cursor saved
-before the rotation still points at the same place.
+before the rotation still points at the same place. The one exception is a compaction that drops the earlier of two
+identical records of the same millisecond and keeps the later: the survivor is then read as the first and loses its `#2`.
+The page merges by `(source, key)`, so the effect is a cursor off by one entry at worst.
 
 ## Ticket draft (not stored; built by `message_history_ticket`)
 

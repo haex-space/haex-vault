@@ -45,12 +45,12 @@ MemoryMax=10G -p MemorySwapMax=0 cargo test <filter> -j 1`, inside `nix develop`
 
 **Purpose**: module skeletons and the table
 
-- [X] T001 [P] Create `src-tauri/src/message_history/mod.rs` with the doc comment of the feature (spec 117, FR-002 to
+- [x] T001 [P] Create `src-tauri/src/message_history/mod.rs` with the doc comment of the feature (spec 117, FR-002 to
       FR-008, research R3) and declare `pub mod message_history;` in `src-tauri/src/lib.rs`; sub-modules `store`, `merge`,
       `commands`, `notify`, `session` are added by the tasks that create them
-- [X] T002 [P] Create `src-tauri/src/report/mod.rs` with the doc comment "personal details out and ticket drafts, shared
+- [x] T002 [P] Create `src-tauri/src/report/mod.rs` with the doc comment "personal details out and ticket drafts, shared
       by spec 111 FR-021 and spec 117 FR-010/FR-011" and declare `pub mod report;` in `src-tauri/src/lib.rs`
-- [X] T003 [P] Write the migration `src-tauri/src/identity/migrations_message_history.rs` with
+- [x] T003 [P] Write the migration `src-tauri/src/identity/migrations_message_history.rs` with
       `CREATE TABLE haex_message_history_no_sync (id TEXT PRIMARY KEY NOT NULL, vault_device_uuid TEXT NOT NULL, kind TEXT
 NOT NULL, title TEXT NOT NULL, description TEXT, origin TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT
 NULL, repeats INTEGER NOT NULL)` and `CREATE INDEX … ON haex_message_history_no_sync (vault_device_uuid, last_at)`
@@ -59,7 +59,7 @@ NULL, repeats INTEGER NOT NULL)` and `CREATE INDEX … ON haex_message_history_n
       the table to the table list of `src-tauri/src/identity/migrations_tests.rs`; `HAEX_TRIGGER_VERSION` stays; test in
       `src-tauri/src/identity/migrations_message_history_tests.rs` (table exists in a new vault and after migrating an
       older one; a write creates no sync change)
-- [X] T004 Register the table in `src-tauri/src/local_data/registry.rs`: kind `message-history` (Vault, Clearable) with
+- [x] T004 Register the table in `src-tauri/src/local_data/registry.rs`: kind `message-history` (Vault, Clearable) with
       its loss text "the kept toasts of this device" in `de`/`en`, and the line
       `("haex_message_history_no_sync", "message-history")`; run the migrated-vault test
       (`src-tauri/src/identity/migrations_local_data_tests.rs`) until it passes (depends on T003)
@@ -73,7 +73,7 @@ before anything depends on them.
 
 **⚠️ CRITICAL**: no user story starts before this phase is done.
 
-- [X] T005 [P] Write `src-tauri/src/diagnostic_log/lines_tests.rs` first: every record `format_record`
+- [x] T005 [P] Write `src-tauri/src/diagnostic_log/lines_tests.rs` first: every record `format_record`
       (`src-tauri/src/diagnostic_log/sink.rs:355`) can write parses back to the same time, level, origin and message
       (round trip, including a stack of several lines, a cut message with the cut mark, an origin with `::`); the `key` of a
       record is the same before and after the log rotates (`haex.log` becomes `haex.log.1`) and after a compaction, and
@@ -81,31 +81,31 @@ before anything depends on them.
       cannot be parsed continues the record before it; such a line first in a file becomes a record with level `INFO` and
       origin `?`; files are read oldest first; the local time becomes Unix milliseconds with the device's time zone
       (research R5)
-- [X] T006 Implement `src-tauri/src/diagnostic_log/lines.rs` (`LogRecord { at_ms, level, origin, message, key }`,
+- [x] T006 Implement `src-tauri/src/diagnostic_log/lines.rs` (`LogRecord { at_ms, level, origin, message, key }`,
       `parse(text)`, `read_folder(folder) -> io::Result<Vec<LogRecord>>` using `rotation::files_oldest_first` and
       `SINK.flush_sync`; `key` = hash of the record's raw text plus `#n` for equal records of the same millisecond, data-model.md) until T005
       passes; declare it in
       `src-tauri/src/diagnostic_log/mod.rs`
-- [X] T007 [P] Extend `src-tauri/src/extensions/logs.rs`: `LogEntry` gains `extension_id` (ts: `extensionId`); a new
+- [x] T007 [P] Extend `src-tauri/src/extensions/logs.rs`: `LogEntry` gains `extension_id` (ts: `extensionId`); a new
       `read_all(q, device, since_ms, until_ms, limit)` reads every extension's entries of this device in a time window,
       newest first; `read` keeps its per-extension query; tests in the existing `src-tauri/src/extensions/logs_tests.rs` for `read_all` (two extensions, window bounds, other device excluded); update the callers
       `extension_logs_read` (`src-tauri/src/extensions/commands/manage.rs:174`) and `read_own` (`logs.rs:169`) and check
       `src/components/settings/extensions/ExtensionLogsView.vue` still type-checks with the new field
-- [X] T008 [P] Write `src-tauri/src/message_history/notify_tests.rs` first: the first `appended()` after a quiet second
+- [x] T008 [P] Write `src-tauri/src/message_history/notify_tests.rs` first: the first `appended()` after a quiet second
       sends at once; further calls within the second send exactly one event at its end; calls from several threads are
       safe (contracts/events.md)
-- [X] T009 Implement `src-tauri/src/message_history/notify.rs` (one gate, emits `haex:message-history-appended` with no
+- [x] T009 Implement `src-tauri/src/message_history/notify.rs` (one gate, emits `haex:message-history-appended` with no
       payload through an app handle set once at setup; without a handle it does nothing) until T008 passes
-- [X] T010 Extend `DiagnosticSink` (`src-tauri/src/diagnostic_log/sink.rs:72`) with `on_appended(hook)` next to
+- [x] T010 Extend `DiagnosticSink` (`src-tauri/src/diagnostic_log/sink.rs:72`) with `on_appended(hook)` next to
       `on_unwritable`/`on_writable` (the first hook stays, it must not log), called after a successful append; test in
       `src-tauri/src/diagnostic_log/sink_tests.rs` (hook runs after a write, not while detached, not on a failed write);
       wire it to `message_history::notify::appended` where the other hooks are wired; if `sink.rs` would pass 500 lines,
       move the hooks into `src-tauri/src/diagnostic_log/sink/hooks.rs` first
-- [X] T011 Call `message_history::notify::appended()` after a successful insert in `extensions::logs::write`
+- [x] T011 Call `message_history::notify::appended()` after a successful insert in `extensions::logs::write`
       (`src-tauri/src/extensions/logs.rs:110`), and take `created_at` inside the `write_blocking` closure instead of
       before it, so the insert order is the time order (research R7); extend the test in `logs_tests.rs` (depends on T007,
       T009)
-- [X] T012 [P] Draw `SettingsLogEntry` out of `src/components/settings/extensions/ExtensionLogsView.vue:86-110` into
+- [x] T012 [P] Draw `SettingsLogEntry` out of `src/components/settings/extensions/ExtensionLogsView.vue:86-110` into
       `src/components/settings/LogEntry.vue` (props: `kind: 'error'|'warning'|'success'|'info'`, `levelLabel`, `at`,
       `origin?`, `title`, `text?`, `detail?`, `repeats?`, `clickable?`; emits `open`; kind always as text, colour only in
       addition; Enter opens when clickable; `data-testid="log-entry"`); move `ExtensionLogsView` onto it and keep its
