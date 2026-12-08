@@ -16,7 +16,7 @@ pub struct StartTurn {
     pub content: String,
     /// Stored on a thread this turn creates; `None` is a typed conversation (spec 066).
     pub origin: Option<ThreadOrigin>,
-    /// Stable across every retry of the same send; non-empty (see [`resolve_idempotent_send`]).
+    /// Stable across every retry of the same send; non-empty (see [`resolve_idempotent_send`](super::resolve_idempotent_send)).
     pub idempotency_key: String,
     /// System prompt for this generation only; not persisted.
     pub system_prompt: Option<String>,

@@ -184,20 +184,15 @@ async fn a_deletion_that_fails_is_remembered_and_done_when_the_server_is_back() 
     assert_eq!(orphan_rows(&files).await, 1);
     assert!(blossom.has(&descriptor.sha256), "the blob is still there");
 
-    // The same row for the server that is back.
-    let (hash, address, signer, secret) = (
-        descriptor.sha256.clone(),
-        blossom.url.clone(),
-        keys.public_key().to_hex(),
-        keys.secret_key().to_secret_bytes().to_vec(),
-    );
+    // The same row for the server that is back: only the address changes, the signer and secret
+    // stay the ones saved when the deletion failed.
+    let (hash, address) = (descriptor.sha256.clone(), blossom.url.clone());
     files
         .db
         .write(move |tx| {
             tx.execute(
-                "UPDATE chat_blobs_no_sync SET server = ?2, signer = ?3, upload_secret = ?4 \
-                 WHERE blob_sha256 = ?1",
-                params![hash, address, signer, secret],
+                "UPDATE chat_blobs_no_sync SET server = ?2 WHERE blob_sha256 = ?1",
+                params![hash, address],
             )?;
             Ok(())
         })

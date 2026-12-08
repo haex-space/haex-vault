@@ -80,7 +80,7 @@ impl ChatFiles {
     }
 
     /// A decrypted copy of the file of attachment `id` for the system's app, named as the sender
-    /// named it (see [`ChatFileStore::copy_for_app`]); `None` while the notice has to be shown first.
+    /// named it (see [`ChatFileStore::copy_for_app`](super::super::store::ChatFileStore::copy_for_app)); `None` while the notice has to be shown first.
     pub async fn copy_for_app(
         &self,
         id: &str,

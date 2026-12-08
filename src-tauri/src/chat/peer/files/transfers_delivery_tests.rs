@@ -38,12 +38,22 @@ async fn a_file_reaches_an_open_receiver_and_both_keep_a_copy() {
     assert_eq!(attachment_id(&at_ben), id, "both name the same attachment");
     assert_eq!(at_ben[0].attachments[0].size, PLAN.len() as i64);
     assert_eq!(stored(&ben, &id).await.as_deref(), Some(PLAN));
-    let states: Vec<String> = reports
-        .lock()
-        .expect("reports")
-        .iter()
-        .map(|p| p.state.clone())
-        .collect();
+    // The row is committed before the report goes out, so wait for the report too.
+    let states_now = || -> Vec<String> {
+        reports
+            .lock()
+            .expect("reports")
+            .iter()
+            .map(|p| p.state.clone())
+            .collect()
+    };
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while states_now().last().map(String::as_str) != Some("stored")
+        && tokio::time::Instant::now() < deadline
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let states = states_now();
     assert_eq!(
         states.last().map(String::as_str),
         Some("stored"),
