@@ -1,0 +1,16 @@
+# Quickstart: verifying spec 116
+
+1. **Baseline** (before the change, on `main`): build the debug app, run `neutral-tokens-equal` with
+   `NEUTRAL_BASELINE_FILE` unset to print the painted values, save them as the baseline (spec 115 quickstart).
+2. **Model**: `pnpm check:appearance` (derive default equals the layer for 27 names; brand roles over every preset and
+   custom colours in both schemes; version 1 and version 2 stored values and files).
+3. **Extensions**: `pnpm check:extensions` (27 entries, the four brand tokens present).
+4. **Check**: `pnpm check:design` reports zero findings; add `hover:bg-accent` to a component: one finding and exit 1; add
+   `to-secondary`: no finding.
+5. **Rig**: with a debug build of the branch, run `neutral-tokens-equal` against the baseline (every non-brand token equal;
+   the four brand tokens equal the layer's), `appearance-basic` and `appearance-sync-two-devices` (the three brand rows,
+   stored as version 2), `extension-context-tokens` (the frame gets the four new entries and changes with the controls).
+6. **Old data**: store a version 1 value with `accent` Blue (literal in the test) and open the vault: the primary is Blue; import
+   a version 1 file: the same.
+7. **By eye**: the settings page in both languages and both schemes, and the start page wordmark.
+8. **Types and lint**: `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:scripts`; start the CI by `workflow_dispatch`.

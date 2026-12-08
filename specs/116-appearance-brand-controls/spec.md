@@ -159,8 +159,9 @@ default appearance.
 
 **Acceptance Scenarios**:
 
-1. **Given** the default appearance, **When** the start page is shown in either scheme, **Then** the wordmark gradient
-   looks as before.
+1. **Given** the default appearance, **When** the start page is shown in the light scheme, **Then** the wordmark
+   gradient is the same as before; in the dark scheme its end colour is the same and its start colour is the dark
+   primary, a step of 0.02 in lightness.
 2. **Given** the person changed the primary colour, **When** the start page is shown, **Then** the gradient starts
    with the new primary.
 3. **Given** the host's check configuration, **When** `pnpm check:design` runs, **Then** it reports zero findings and the
@@ -218,7 +219,9 @@ default appearance.
   `tertiary-foreground` with the values derived for the scheme on screen, and MUST still hold colour values only
   (spec 108, FR-017). The list of names the host may send is unchanged because it already contains them.
 - **FR-010**: The two host-only gradient variables for the wordmark MUST be removed and the wordmark MUST take its
-  gradient from `primary` to `secondary`; at the default appearance it MUST look as before.
+  gradient from `primary` to `secondary`; at the default appearance it MUST look as before, except that the start colour in the dark scheme becomes the dark
+  primary (`oklch(0.7 0.153 237)`) where the host-only variable held `oklch(0.72 0.16 237)`: a small change the
+  design accepts when it replaces the variables by the roles (decided in the plan, research D6).
 - **FR-011**: The host's design check MUST run with the migration flag off and report zero findings. A second, small
   check of the host MUST report every use of the old neutral class names `bg-accent`, `text-accent-foreground` and
   `sidebar-accent` (with their `-foreground`, variant and opacity forms) in `src/` with file and line, MUST NOT report
@@ -257,8 +260,8 @@ default appearance.
   host paints.
 - **SC-006**: `pnpm check:design` reports zero findings with the migration flag off; a deliberately added `bg-accent`
   is reported with file and line and a `to-secondary` is not.
-- **SC-007**: The wordmark gradient at the default appearance has the same start and end colour as before, and follows a
-  changed primary.
+- **SC-007**: The wordmark gradient at the default appearance is equal to before in the light scheme and in its end
+  colour in the dark scheme (its dark start is the dark primary, which differs by 0.02 in lightness); it follows a changed primary and a changed secondary.
 
 ## Assumptions
 
