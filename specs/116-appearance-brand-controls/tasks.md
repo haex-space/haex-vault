@@ -161,7 +161,7 @@ failing, then made to pass; the rig proves the painted values.
       `accentColor`, a sentence with the word) and the scan of `src/**/*.{vue,ts,css}` that must find none. Seen failing
       on a planted `bg-accent`, then passing.
 - [x] T027 [US5] `package.json`: `check:design` is `node node_modules/@haex-space/ui/scripts/check-design.js && node --test
-  scripts/check-old-neutral-names.ts`; `design-check.config.json`: `"migration": false` (the colour-rule exception
+scripts/check-old-neutral-names.ts`; `design-check.config.json`: `"migration": false` (the colour-rule exception
       stays with its reason). Run `pnpm check:design`: zero findings, one exception used.
 - [x] T028 [US5] Negative checks, recorded for the pull request: add `hover:bg-accent` to `src/components/wm/Launcher.vue`:
       `pnpm check:design` fails with that line; add `to-secondary` to it: no finding; remove both.
