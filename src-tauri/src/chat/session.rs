@@ -9,7 +9,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -26,6 +25,11 @@ use crate::chat::turn_slots::TurnSlots;
 use crate::storage::providers::ProviderKind;
 use crate::vault_gate::ChildRegistry;
 
+mod model_load;
+
+use model_load::ModelLoadRuntime;
+pub use model_load::ModelLoadStatus;
+
 /// The tools that come with the host: `run_command`, where the device can run commands (spec 043
 /// FR-026); the model is never offered a tool that would only answer "not available".
 pub(crate) fn host_tools(children: &ChildRegistry, command_tool: bool) -> ToolRegistry {
@@ -34,63 +38,6 @@ pub(crate) fn host_tools(children: &ChildRegistry, command_tool: bool) -> ToolRe
         registry.register(Arc::new(CliTool::new(children.clone())));
     }
     registry
-}
-
-/// Structured lifecycle state shared by the Workspace and Chat views.
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "status")]
-pub enum ModelLoadStatus {
-    #[serde(rename = "idle")]
-    Idle {
-        #[serde(rename = "vaultGeneration")]
-        vault_generation: u64,
-    },
-    #[serde(rename = "loading")]
-    Loading {
-        #[serde(rename = "vaultGeneration")]
-        vault_generation: u64,
-        #[serde(rename = "loadId")]
-        load_id: u64,
-        #[serde(rename = "modelId")]
-        model_id: String,
-        #[serde(rename = "modelName")]
-        model_name: String,
-        phase: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[serde(rename = "providerName")]
-        provider_name: Option<String>,
-    },
-    #[serde(rename = "ready")]
-    Ready {
-        #[serde(rename = "vaultGeneration")]
-        vault_generation: u64,
-        #[serde(rename = "loadId")]
-        load_id: u64,
-        #[serde(rename = "modelId")]
-        model_id: String,
-        #[serde(rename = "modelName")]
-        model_name: String,
-    },
-    #[serde(rename = "error")]
-    Error {
-        #[serde(rename = "vaultGeneration")]
-        vault_generation: u64,
-        #[serde(rename = "loadId")]
-        load_id: u64,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[serde(rename = "modelId")]
-        model_id: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[serde(rename = "modelName")]
-        model_name: Option<String>,
-        code: String,
-    },
-}
-
-struct ModelLoadRuntime {
-    vault_generation: u64,
-    next_load_id: u64,
-    status: ModelLoadStatus,
 }
 
 /// Metadata about the currently-loaded model. Both the local and
@@ -307,111 +254,6 @@ impl ChatState {
     /// The registry the tools of this state register their child processes in.
     pub fn children(&self) -> &ChildRegistry {
         &self.children
-    }
-
-    /// Returns the current active-Vault generation.
-    pub fn vault_generation(&self) -> u64 {
-        self.model_load
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .vault_generation
-    }
-
-    /// Invalidates loads belonging to the previous Vault and resets status.
-    pub fn bump_vault_generation(&self) -> u64 {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        runtime.vault_generation = runtime.vault_generation.saturating_add(1);
-        runtime.next_load_id = runtime.next_load_id.saturating_add(1);
-        runtime.status = ModelLoadStatus::Idle {
-            vault_generation: runtime.vault_generation,
-        };
-        runtime.vault_generation
-    }
-
-    /// Allocates a load id within the current Vault generation.
-    pub fn begin_model_load(&self) -> (u64, u64) {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        runtime.next_load_id = runtime.next_load_id.saturating_add(1);
-        (runtime.vault_generation, runtime.next_load_id)
-    }
-
-    pub fn set_model_loading(
-        &self,
-        vault_generation: u64,
-        load_id: u64,
-        model_id: String,
-        model_name: String,
-        phase: String,
-        provider_name: Option<String>,
-    ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
-            return false;
-        }
-        runtime.status = ModelLoadStatus::Loading {
-            vault_generation,
-            load_id,
-            model_id,
-            model_name,
-            phase,
-            provider_name,
-        };
-        true
-    }
-
-    pub fn set_model_ready(
-        &self,
-        vault_generation: u64,
-        load_id: u64,
-        model_id: String,
-        model_name: String,
-    ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
-            return false;
-        }
-        runtime.status = ModelLoadStatus::Ready {
-            vault_generation,
-            load_id,
-            model_id,
-            model_name,
-        };
-        true
-    }
-
-    pub fn set_model_error(
-        &self,
-        vault_generation: u64,
-        load_id: u64,
-        model_id: Option<String>,
-        model_name: Option<String>,
-        code: String,
-    ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
-            return false;
-        }
-        runtime.status = ModelLoadStatus::Error {
-            vault_generation,
-            load_id,
-            model_id,
-            model_name,
-            code,
-        };
-        true
-    }
-
-    pub fn model_load_status(&self) -> ModelLoadStatus {
-        self.model_load
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .status
-            .clone()
-    }
-
-    pub fn is_current_load(&self, vault_generation: u64, load_id: u64) -> bool {
-        let runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
-        runtime.vault_generation == vault_generation && runtime.next_load_id == load_id
     }
 
     /// Empties everything a vault session can leave in this state, for the close (spec 013). The
