@@ -146,11 +146,45 @@ async fn opening_a_vault_and_importing_the_old_one_log_no_secret() {
         note.as_str(),
         identity_key.as_str(),
     ] {
-        assert!(
-            !lower.contains(&secret.to_lowercase()),
-            "the log holds a secret ({} bytes long, starting {:?})",
-            secret.len(),
-            secret.chars().take(4).collect::<String>()
-        );
+        if let Some(line) = line_holding(&lower, &secret.to_lowercase()) {
+            panic!(
+                "the log holds a secret ({} bytes long, starting {:?}) in this line: {}",
+                secret.len(),
+                secret.chars().take(4).collect::<String>(),
+                line.replace(&secret.to_lowercase(), "<secret>")
+            );
+        }
     }
+}
+
+/// The first line of `text` that holds `secret`. A secret made of digits only (a PIN) counts only as a
+/// token of its own: inside a longer number or a hash, such as a duration or a process id, it is chance.
+fn line_holding<'a>(text: &'a str, secret: &str) -> Option<&'a str> {
+    let digits_only = secret.bytes().all(|b| b.is_ascii_digit());
+    text.lines().find(|line| {
+        line.match_indices(secret).any(|(at, _)| {
+            if !digits_only {
+                return true;
+            }
+            let before = line[..at].bytes().next_back();
+            let after = line[at + secret.len()..].bytes().next();
+            !before.is_some_and(|b| b.is_ascii_alphanumeric())
+                && !after.is_some_and(|b| b.is_ascii_alphanumeric())
+        })
+    })
+}
+
+#[test]
+fn a_pin_counts_only_as_a_token_of_its_own() {
+    let pin = "4711";
+    assert_eq!(line_holding("took 14711 µs\nhash a4711f", pin), None);
+    assert_eq!(
+        line_holding("a\nthe pin is \"4711\".", pin),
+        Some("the pin is \"4711\".")
+    );
+    assert_eq!(line_holding("4711", pin), Some("4711"));
+    assert_eq!(
+        line_holding("my-secret-word", "secret"),
+        Some("my-secret-word")
+    );
 }
