@@ -1,6 +1,6 @@
 //! The fixture site of the agent browser tests for the manual checks of spec 065
 //! (specs/065-browser-tools/quickstart.md): `pnpm agent-browser:fixtures [port]` serves
-//! `tests/fixtures/agent_browser/site/` over HTTPS with the test certificate, as
+//! `tests/fixtures/agent_browser/site/` over HTTPS with a self-signed certificate made at start, as
 //! `https://127.0.0.1:<port>` and, as a second website, `https://localhost:<port>`, and prints
 //! every request with its host and method. The same server the integration tests start.
 
@@ -17,7 +17,7 @@ async fn main() {
         .map(|port| port.parse().expect("a port number"))
         .unwrap_or(8443);
     let site = agent_browser_fixture::start_tls_on(port).await;
-    println!("agent browser fixtures (test certificate, Ctrl+C ends):");
+    println!("agent browser fixtures (self-signed certificate, Ctrl+C ends):");
     println!("  website  {}", site.url("/"));
     println!("  partner  {}", site.partner("/partner.html"));
     let mut shown = 0;
