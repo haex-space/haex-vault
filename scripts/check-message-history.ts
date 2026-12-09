@@ -11,6 +11,7 @@ import {
 import {
   compareNewestFirst,
   drainNewer,
+  MAX_RETAINED_ENTRIES,
   mergeEntries,
   refreshCursor,
 } from '../src/lib/messageHistoryList.ts'
@@ -141,6 +142,18 @@ test('the same toast id gives the same entry id when it changes', () => {
   assert.equal(sent[1]!.toast.lastAt, 1_020_000)
 })
 
+test('a changed toast becomes the repeat target when it is now the newest', () => {
+  const { recorder, last, advance } = setup()
+  recorder.seen({ id: 'a', type: 'info', title: 'A' })
+  recorder.seen({ id: 'b', type: 'info', title: 'B' })
+  advance(1_000)
+  recorder.seen({ id: 'a', type: 'info', title: 'A updated' })
+  const updatedId = last()!.id
+  recorder.seen({ id: 'c', type: 'info', title: 'A updated' })
+  assert.equal(last()!.id, updatedId)
+  assert.equal(last()!.repeats, 2)
+})
+
 test('the same toast again within 10 seconds raises the repeats; later it is a new entry', () => {
   const { recorder, sent, advance, last } = setup()
   recorder.seen({
@@ -199,6 +212,28 @@ test('an id of the extension host names the extension as the origin', () => {
     last()!.origin,
     'gone-ext',
     'an unknown extension is named by its id',
+  )
+})
+
+test('identical extension toasts from different origins stay separate', () => {
+  const { recorder, sent } = setup()
+  recorder.seen({
+    id: 'ext:mail-ext:first',
+    type: 'info',
+    title: 'New item',
+  })
+  recorder.seen({
+    id: 'ext:calendar-ext:first',
+    type: 'info',
+    title: 'New item',
+  })
+  assert.equal(sent.length, 2)
+  assert.deepEqual(
+    sent.map(({ toast }) => [toast.id, toast.origin, toast.repeats]),
+    [
+      ['entry-1', 'Mail', 1],
+      ['entry-2', 'calendar-ext', 1],
+    ],
   )
 })
 
@@ -278,6 +313,27 @@ test('a merge replaces an entry of the same source and key and keeps the order',
     ['toast/a/50', 'extension/7/40', 'log/x/20'],
   )
   assert.equal(merged[0]!.title, 'changed')
+})
+
+test('a merge keeps the newest 500 toasts and preserves other sources', () => {
+  const toasts = Array.from({ length: MAX_RETAINED_ENTRIES }, (_, at) =>
+    entry('toast', `toast-${at}`, at),
+  )
+  const merged = mergeEntries(toasts, [
+    entry('toast', 'newest', MAX_RETAINED_ENTRIES),
+    entry('log', 'log-entry', MAX_RETAINED_ENTRIES + 1),
+  ])
+  const retainedToasts = merged.filter((item) => item.source === 'toast')
+  assert.equal(retainedToasts.length, MAX_RETAINED_ENTRIES)
+  assert.equal(retainedToasts[0]!.key, 'newest')
+  assert.equal(
+    retainedToasts.some((item) => item.key === 'toast-0'),
+    false,
+  )
+  assert.equal(
+    merged.some((item) => item.key === 'log-entry'),
+    true,
+  )
 })
 
 test('a refresh starts 30 seconds before the newest entry, before every entry of that time', () => {

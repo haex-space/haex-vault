@@ -127,6 +127,7 @@ export function createRecorder(deps: RecorderDeps): Recorder {
         description: toast.description,
         lastAt: now,
       })
+      lastEntry = entry
       send(entry)
       return
     }
@@ -134,6 +135,7 @@ export function createRecorder(deps: RecorderDeps): Recorder {
     if (
       last &&
       last.kind === kind &&
+      last.origin === toast.origin &&
       last.title === toast.title &&
       last.description === toast.description &&
       now - last.lastAt <= REPEAT_WINDOW_MS

@@ -24,6 +24,8 @@ export interface ListPage<E extends ListEntry> {
 
 /** Every refresh asks from this long before the newest entry, for entries that came late (R7). */
 export const OVERLAP_MS = 30_000
+/** The backend keeps at most this many toast entries for the current device. */
+export const MAX_RETAINED_ENTRIES = 500
 /** Above this many new entries the page loads the newest again instead of merging. */
 export const MAX_DRAIN = 1_000
 
@@ -51,7 +53,12 @@ export function mergeEntries<E extends ListEntry>(
   const byId = new Map<string, E>()
   for (const entry of list) byId.set(identity(entry), entry)
   for (const entry of incoming) byId.set(identity(entry), entry)
-  return [...byId.values()].sort(compareNewestFirst)
+  let retainedToasts = 0
+  return [...byId.values()].sort(compareNewestFirst).filter((entry) => {
+    if (entry.source !== 'toast') return true
+    retainedToasts += 1
+    return retainedToasts <= MAX_RETAINED_ENTRIES
+  })
 }
 
 /** The cursor a refresh starts from: `OVERLAP_MS` before the newest entry, before every entry of
