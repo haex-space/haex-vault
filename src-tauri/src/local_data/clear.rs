@@ -4,9 +4,21 @@
 //! route that reaches the data of a protected kind.
 
 use std::fmt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use haex_crdt::rusqlite::{self, Connection};
+use haex_crdt::Database;
+
+use super::clear_folders::{hide, remove, restore};
+use super::clear_tables::{checkpoint_truncate, compact, delete_rows, tables_of};
+use super::folders::{LocalFolder, Roots};
+use super::owner::Owner;
 use super::registry::{class_of, scope_of};
-use super::{Class, KindId, Scope};
+use super::report::{LocalDataLeft, LocalDataReport};
+use super::scan::{folder_bytes, table_bytes};
+use super::{barrier, Class, KindId, Scope};
+use crate::error::{HaexError, Result};
 
 /// Why a deletion was refused. Nothing was changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +48,7 @@ pub struct Clearable {
 }
 
 /// The first line of every deletion: the kind must exist and be clearable.
-pub fn authorize(id: &str) -> Result<Clearable, Refusal> {
+pub fn authorize(id: &str) -> std::result::Result<Clearable, Refusal> {
     let kind = KindId::new(id);
     match class_of(&kind) {
         None => Err(Refusal::NotFound(id.to_owned())),
@@ -46,4 +58,207 @@ pub fn authorize(id: &str) -> Result<Clearable, Refusal> {
             Ok(Clearable { kind, scope })
         }
     }
+}
+
+impl From<Refusal> for HaexError {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::NotFound(kind_id) => Self::LocalDataNotFound { kind_id },
+            Refusal::Protected(kind_id) => Self::LocalDataProtected { kind_id },
+        }
+    }
+}
+
+/// What a deletion needs from its surroundings; a test replaces the parts that touch the disk's free
+/// space, the checkpoint and the clock.
+pub struct ClearEnv<'a> {
+    pub db: &'a Database,
+    pub roots: &'a Roots,
+    /// Free bytes of the volume holding a path, `None` when unknown.
+    pub free_space: &'a dyn Fn(&Path) -> Option<u64>,
+    /// `PRAGMA wal_checkpoint(TRUNCATE)`: whether it was blocked.
+    pub checkpoint: &'a dyn Fn(&Connection) -> rusqlite::Result<bool>,
+    pub wait: &'a dyn Fn(Duration),
+}
+
+fn system_free_space(path: &Path) -> Option<u64> {
+    crate::files::local::drives::space(path).map(|(_, free)| free)
+}
+
+fn sleep(duration: Duration) {
+    std::thread::sleep(duration);
+}
+
+impl<'a> ClearEnv<'a> {
+    /// The real free space, checkpoint and clock.
+    pub fn standard(db: &'a Database, roots: &'a Roots) -> Self {
+        Self {
+            db,
+            roots,
+            free_space: &system_free_space,
+            checkpoint: &checkpoint_truncate,
+            wait: &sleep,
+        }
+    }
+}
+
+/// The raw connection of the vault: `PRAGMA` and `VACUUM` cannot run in a CRDT transaction, which is the
+/// one reason `storage/maintenance.rs` uses it too.
+#[allow(clippy::disallowed_methods)]
+pub(super) fn raw<R>(
+    db: &Database,
+    f: impl FnOnce(&Connection) -> rusqlite::Result<R>,
+) -> Result<R> {
+    Ok(db.with_connection(|conn| Ok(f(conn)?))?)
+}
+
+fn io_error(error: std::io::Error) -> HaexError {
+    HaexError::Io {
+        reason: error.to_string(),
+    }
+}
+
+/// What the folders of a kind take.
+fn folder_total(folders: &[PathBuf]) -> Result<u64> {
+    folders.iter().try_fold(0u64, |total, folder| {
+        folder_bytes(folder)
+            .map(|bytes| total.saturating_add(bytes))
+            .map_err(io_error)
+    })
+}
+
+/// What the tables of a kind take in the vault file.
+fn table_total(db: &Database, tables: &[String]) -> Result<u64> {
+    let names: Vec<&str> = tables.iter().map(String::as_str).collect();
+    raw(db, |conn| table_bytes(conn, &names))
+}
+
+/// Deletes one kind that [`authorize`] let through, and says what it freed.
+///
+/// The order keeps a kind whole or gone: the owner is asked first (busy refuses at once and nothing
+/// changes), the folders are moved aside, the rows go in one transaction (if that fails the folders are
+/// moved back), then the moved folders are removed and the vault file is compacted. An owner that
+/// clears its own files (a writer holds them open) replaces the move aside.
+pub fn clear_kind(
+    env: &ClearEnv<'_>,
+    target: &Clearable,
+    owner: Option<&dyn Owner>,
+) -> Result<LocalDataReport> {
+    let _barrier = barrier::begin(&target.kind)?;
+    if let Some(reason) = owner.and_then(|owner| owner.busy()) {
+        return Err(HaexError::LocalDataBusy {
+            kind_id: target.kind.to_string(),
+            reason,
+        });
+    }
+    let folders: Vec<PathBuf> = LocalFolder::ALL
+        .iter()
+        .filter(|folder| folder.kind() == target.kind)
+        .filter_map(|folder| folder.path(env.roots))
+        .collect();
+    let tables = raw(env.db, |conn| tables_of(conn, &target.kind))?;
+    let before = folder_total(&folders)?.saturating_add(table_total(env.db, &tables)?);
+
+    if let Some(owner) = owner {
+        owner.before()?;
+    }
+    let outcome = run(env, target, owner, &folders, &tables);
+    if let Some(owner) = owner {
+        owner.after();
+    }
+    let outcome = outcome?;
+
+    let after = folder_total(&folders)?.saturating_add(table_total(env.db, &tables)?);
+    Ok(LocalDataReport {
+        kind_id: target.kind.to_string(),
+        scope: target.scope,
+        freed_bytes: before.saturating_sub(after),
+        compacted: outcome.compacted,
+        needs_bytes: outcome.needs_bytes,
+        left: outcome.left,
+    })
+}
+
+struct Outcome {
+    compacted: bool,
+    needs_bytes: Option<u64>,
+    left: Vec<LocalDataLeft>,
+}
+
+impl Outcome {
+    /// Nothing was deleted and nothing in the vault file changed.
+    fn refused(left: LocalDataLeft) -> Self {
+        Self {
+            compacted: true,
+            needs_bytes: None,
+            left: vec![left],
+        }
+    }
+}
+
+fn run(
+    env: &ClearEnv<'_>,
+    target: &Clearable,
+    owner: Option<&dyn Owner>,
+    folders: &[PathBuf],
+    tables: &[String],
+) -> Result<Outcome> {
+    let mut hidden = Vec::new();
+    match owner.and_then(|owner| owner.clear_files(folders)) {
+        Some(Ok(())) => {}
+        Some(Err(error)) => {
+            return Ok(Outcome::refused(LocalDataLeft {
+                what: target.kind.to_string(),
+                why: error.to_string(),
+            }));
+        }
+        None => match hide(folders) {
+            Ok(moved) => hidden = moved,
+            Err(left) => return Ok(Outcome::refused(left)),
+        },
+    }
+
+    if let Err(error) = raw(env.db, |conn| delete_rows(conn, tables)) {
+        let stuck = restore(&hidden);
+        if !stuck.is_empty() {
+            log::warn!(
+                "local data: could not restore {} folder(s) after a failed deletion",
+                stuck.len()
+            );
+        }
+        return Err(error);
+    }
+
+    let mut left = remove(&hidden);
+    if tables.is_empty() {
+        return Ok(Outcome {
+            compacted: true,
+            needs_bytes: None,
+            left,
+        });
+    }
+    let (vault_bytes, room) = vault_file_room(env);
+    let compaction = raw(env.db, |conn| {
+        Ok(compact(conn, vault_bytes, room, env.checkpoint, env.wait))
+    })?;
+    left.extend(compaction.left);
+    Ok(Outcome {
+        compacted: compaction.compacted,
+        needs_bytes: compaction.needs_bytes,
+        left,
+    })
+}
+
+/// The size of the vault file with its write-ahead log, and the free bytes of its volume.
+fn vault_file_room(env: &ClearEnv<'_>) -> (u64, Option<u64>) {
+    let Some(vault) = env.roots.vault.as_deref() else {
+        return (0, None);
+    };
+    let database = env.roots.vaults.database(vault);
+    let mut wal = database.clone().into_os_string();
+    wal.push("-wal");
+    let bytes = folder_bytes(&database)
+        .unwrap_or(0)
+        .saturating_add(folder_bytes(Path::new(&wal)).unwrap_or(0));
+    (bytes, (env.free_space)(&env.roots.vaults.folder(vault)))
 }
