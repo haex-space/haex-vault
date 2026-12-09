@@ -198,7 +198,9 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       (`src-tauri/src/extensions/dev.rs`), then the three tables are cleared; test in `src-tauri/src/extensions/dev_tests.rs`
       or `local_data/clear_tests.rs` that none is loaded afterwards.
 - [x] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
-      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); the folder `models/` is removed; the model rows that point at removed files are handled the way the
+      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); an exclusive
+      registry guard blocks new downloads/imports from starting during removal; the folder `models/` is removed; the model
+      rows that point at removed files are handled the way the
       existing "delete a model" path handles a missing file (check `models/commands.rs`; test that the list of models shows
       them as not installed and does not error). The list is built from a scan of the folder, so a removed file is simply not
       listed; `scan_installed_slug_dirs_on_a_missing_root_is_empty_not_an_error` in `models/commands_tests.rs` covers the empty case.

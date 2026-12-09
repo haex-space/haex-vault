@@ -28,7 +28,7 @@ fn a_running_download_refuses_the_deletion_until_it_ends() {
     let owner = ModelsOwner::new(app.clone());
     let downloads = app.state::<DownloadRegistry>();
 
-    let download = downloads.begin("qwen3-4b");
+    let download = downloads.begin("qwen3-4b").unwrap();
     assert_eq!(
         owner.busy().as_deref(),
         Some("a model download or import is running")
@@ -44,7 +44,7 @@ fn a_running_import_refuses_the_deletion_until_it_ends() {
     let owner = ModelsOwner::new(app.clone());
     let downloads = app.state::<DownloadRegistry>();
 
-    let import = downloads.begin_import();
+    let import = downloads.begin_import().unwrap();
     assert!(owner.busy().is_some());
 
     drop(import);

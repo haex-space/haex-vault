@@ -25,7 +25,12 @@ pub async fn import_model_from_file(
 ) -> Result<InstalledModelPayload> {
     // Like a download, an import holds no chat operation lock (#837); it is counted, so clearing the
     // models (spec 112) can tell that one runs.
-    let _running = downloads.begin_import();
+    let _running = downloads
+        .begin_import()
+        .ok_or_else(|| HaexError::LocalDataBusy {
+            kind_id: "models".into(),
+            reason: "models are being cleared".into(),
+        })?;
     let db = active_database(&state)?;
     let filename = args
         .filename
