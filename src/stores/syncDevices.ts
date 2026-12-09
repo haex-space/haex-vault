@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { SyncStatus } from '@bindings/SyncStatus'
 import type { VaultDevice } from '@bindings/VaultDevice'
-import type { VaultPublicIdentity } from '@bindings/VaultPublicIdentity'
 import { peersLost } from '~/lib/sync/peersLost'
 
 const SYNC_DEVICES_CHANGED = 'sync-devices-changed'
@@ -12,7 +11,7 @@ const CLOCK_TICK_MS = 30_000
 
 /**
  * The vault's devices for the settings view (spec 024, user story 4, FR-033, FR-034): the list,
- * this device's place in the vault and the public identity. One listener for `sync-devices-changed`
+ * this device's place in the vault. One listener for `sync-devices-changed`
  * reloads the list and the status, so a device coming online, a rename, a new or removed device
  * show without reloading. Events that arrive while a load runs are folded into one more load.
  *
@@ -22,12 +21,11 @@ const CLOCK_TICK_MS = 30_000
  */
 export const useSyncDevicesStore = defineStore('syncDevices', () => {
   const { listVaultDevicesAsync } = useDevice()
-  const { syncStatusAsync, vaultPublicIdentityAsync } = useSync()
+  const { syncStatusAsync } = useSync()
   const { errString } = useErrorString()
 
   const devices = ref<VaultDevice[]>([])
   const status = ref<SyncStatus | null>(null)
-  const identity = ref<VaultPublicIdentity | null>(null)
   const loading = ref(true)
   const error = ref<string | null>(null)
 
@@ -67,16 +65,6 @@ export const useSyncDevicesStore = defineStore('syncDevices', () => {
     } finally {
       loadingNow = false
       loading.value = false
-    }
-  }
-
-  /** The identity never changes (FR-046), so it loads once. */
-  async function loadIdentityAsync(): Promise<void> {
-    if (identity.value) return
-    try {
-      identity.value = await vaultPublicIdentityAsync()
-    } catch (e) {
-      error.value = errString(e)
     }
   }
 
@@ -122,12 +110,10 @@ export const useSyncDevicesStore = defineStore('syncDevices', () => {
   return {
     devices,
     status,
-    identity,
     loading,
     error,
     peersLost: lost,
     loadAsync,
-    loadIdentityAsync,
     startListening,
     stopListening,
   }
