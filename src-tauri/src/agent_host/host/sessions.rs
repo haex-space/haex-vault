@@ -219,7 +219,7 @@ impl Sessions {
                 Ok(agent) => {
                     let sessions_for_start = sessions.clone();
                     let started_id = id.clone();
-                    let attached = sessions.queues().attach_with(
+                    let _attached = sessions.queues().attach_with(
                         &id,
                         Arc::clone(&agent.control),
                         move |queue| {
@@ -235,9 +235,6 @@ impl Sessions {
                             sessions_for_start.spawn_attached(started_id, agent, queue)
                         },
                     );
-                    if attached.is_none() {
-                        return;
-                    }
                 }
                 Err(error) => {
                     let settled = sessions.queues().while_open(|| {
