@@ -9,7 +9,6 @@ import {
   realpathSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import {
   BuildError,
@@ -32,7 +31,8 @@ import {
   writeReport,
 } from './lib/report.ts'
 import type { RunFacts } from './lib/report.ts'
-import type { CloseBehavior } from './lib/scenario.ts'
+import { parseCliOptions, selectShard } from './lib/cli-options.ts'
+import type { CliOptions } from './lib/cli-options.ts'
 import { checkAndroidPreflight } from './lib/platform/android-preflight.ts'
 import {
   EMULATOR_HOST,
@@ -40,134 +40,13 @@ import {
   redirectWorks,
 } from './lib/platform/reach.ts'
 import type { AndroidPreflight } from './lib/platform/android-preflight.ts'
-import { PACKAGE } from './lib/platform/android.ts'
+import { PACKAGE } from './lib/platform/android-app.ts'
 import { scenarioEnvWithNeutralBaseline } from './lib/scenario-baseline.ts'
 import { exclusionsFor } from './platform-exclusions.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '..', '..')
 const SCENARIOS_DIR = join(HERE, 'scenarios')
-
-export class UsageError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'UsageError'
-  }
-}
-
-export interface CliOptions {
-  app?: string
-  closeBehavior?: CloseBehavior
-  grep?: string
-  /** Where the app runs: Linux processes (default) or an Android device (spec 043). */
-  platform: 'linux' | 'android'
-  /** Android: a debug APK to install before the run. */
-  apk?: string
-  /** Runs only this part of the scenarios, for parallel CI jobs. */
-  shard?: { index: number; total: number }
-  keep: boolean
-  scenarioTimeoutSec: number
-  runTimeoutSec: number
-  timeScale: number
-}
-
-function positive(name: string, value: string): number {
-  const number = Number(value)
-  if (!Number.isFinite(number) || number <= 0)
-    throw new UsageError(`${name} must be a positive number, got ${value}`)
-  return number
-}
-
-export function parseCliOptions(
-  argv: string[],
-  env: NodeJS.ProcessEnv,
-): CliOptions {
-  let values: {
-    app?: string
-    'close-behavior'?: string
-    grep?: string
-    keep?: boolean
-    'scenario-timeout'?: string
-    'run-timeout'?: string
-    platform?: string
-    apk?: string
-    shard?: string
-  }
-  try {
-    values = parseArgs({
-      args: argv,
-      options: {
-        app: { type: 'string' },
-        'close-behavior': { type: 'string' },
-        grep: { type: 'string' },
-        keep: { type: 'boolean' },
-        'scenario-timeout': { type: 'string' },
-        'run-timeout': { type: 'string' },
-        platform: { type: 'string' },
-        apk: { type: 'string' },
-        shard: { type: 'string' },
-      },
-      strict: true,
-      allowPositionals: false,
-    }).values
-  } catch (error) {
-    throw new UsageError((error as Error).message)
-  }
-  const closeBehavior = values['close-behavior']
-  if (
-    closeBehavior !== undefined &&
-    closeBehavior !== 'exit' &&
-    closeBehavior !== 'relaunch'
-  ) {
-    throw new UsageError(
-      `--close-behavior must be exit or relaunch, got ${closeBehavior}`,
-    )
-  }
-  const platform = values.platform ?? 'linux'
-  if (platform !== 'linux' && platform !== 'android') {
-    throw new UsageError(`--platform must be linux or android, got ${platform}`)
-  }
-  if (values.apk !== undefined && platform !== 'android') {
-    throw new UsageError('--apk needs --platform android')
-  }
-  return {
-    app: values.app ?? (env.E2E_APP === '' ? undefined : env.E2E_APP),
-    closeBehavior,
-    grep: values.grep,
-    platform,
-    apk: values.apk,
-    shard: values.shard === undefined ? undefined : parseShard(values.shard),
-    keep: values.keep === true,
-    scenarioTimeoutSec: positive(
-      '--scenario-timeout',
-      values['scenario-timeout'] ?? '60',
-    ),
-    runTimeoutSec: positive('--run-timeout', values['run-timeout'] ?? '1800'),
-    timeScale: positive('E2E_TIME_SCALE', env.E2E_TIME_SCALE ?? '1'),
-  }
-}
-
-/** `i/n` with 1 ≤ i ≤ n. */
-export function parseShard(value: string): { index: number; total: number } {
-  const match = /^(\d+)\/(\d+)$/.exec(value)
-  const index = Number(match?.[1])
-  const total = Number(match?.[2])
-  if (match === null || index < 1 || total < 1 || index > total) {
-    throw new UsageError(`--shard must be i/n with 1 ≤ i ≤ n, got ${value}`)
-  }
-  return { index, total }
-}
-
-/** Every `total`-th scenario starting at `index`, so the shards split the run evenly. */
-export function selectShard(
-  names: string[],
-  shard: { index: number; total: number } | undefined,
-): string[] {
-  if (shard === undefined) return names
-  return names.filter(
-    (_, position) => position % shard.total === shard.index - 1,
-  )
-}
 
 /** The scenarios, by the base name of their files, in the order they run. */
 export function listScenarioNames(dir: string = SCENARIOS_DIR): string[] {

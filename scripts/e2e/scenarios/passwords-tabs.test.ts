@@ -3,14 +3,12 @@ import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import { KEY, runAction } from '../lib/settings.ts'
 import {
-  activeTab,
   createEntry,
   historyIds,
   openPasswords,
-  selectTab,
-  slideShows,
   updateEntry,
 } from '../lib/passwords.ts'
+import { activeTab, selectTab, slideShows } from '../lib/passwords-tabs.ts'
 
 // Spec 036, quickstart M1 and M2 (US1, US2): an entry shows Details and Extra as tabs. A tap or an arrow key
 // changes the tab and the slide follows; the tab belongs to the place, so back and forward find it;

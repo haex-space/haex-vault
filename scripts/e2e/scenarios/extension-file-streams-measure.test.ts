@@ -13,7 +13,7 @@ import { deviceFiles } from '../lib/extension-files.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import { findByMarker } from '../lib/processes.ts'
 import { scenario } from '../lib/scenario.ts'
-import type { Instance } from '../lib/instance.ts'
+import type { Instance } from '../lib/instance-types.ts'
 import {
   fixture,
   inFrame,

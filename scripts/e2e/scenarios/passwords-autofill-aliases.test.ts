@@ -2,12 +2,8 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { exists } from '../lib/sync-ui.ts'
-import {
-  activeTab,
-  openPasswords,
-  overview,
-  selectTab,
-} from '../lib/passwords.ts'
+import { openPasswords, overview } from '../lib/passwords.ts'
+import { activeTab, selectTab } from '../lib/passwords-tabs.ts'
 import { KEY } from '../lib/settings.ts'
 import type { FlowInstance } from '../lib/flows.ts'
 

@@ -4,16 +4,15 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { openSettings, waitForLocation } from '../lib/settings.ts'
 import { openVault } from '../lib/sync-flows.ts'
 import { fixture } from '../lib/extensions.ts'
+import { pointPresetAt, startMarketplace } from '../lib/marketplace.ts'
 import {
   PRESET_ID,
   catalogPage,
   marketplaces,
   openMarketplace,
-  pointPresetAt,
   repointPreset,
-  startMarketplace,
   tileSlugs,
-} from '../lib/marketplace.ts'
+} from '../lib/marketplace-flows.ts'
 
 const catalog = (instance: Parameters<typeof marketplaces>[0]) =>
   catalogPage(instance)

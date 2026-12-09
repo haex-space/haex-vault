@@ -4,13 +4,8 @@ import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import { freePort } from '../lib/ports.ts'
 import { KEY, openSettings, waitForLocation } from '../lib/settings.ts'
-import {
-  entryTitles,
-  openPasswords,
-  overview,
-  selectTab,
-  slideSettled,
-} from '../lib/passwords.ts'
+import { entryTitles, openPasswords, overview } from '../lib/passwords.ts'
+import { selectTab, slideSettled } from '../lib/passwords-tabs.ts'
 import {
   startBridgeClient,
   type BridgeClient,

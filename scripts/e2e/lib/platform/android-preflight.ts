@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { createAdb, deviceSerial, realAdbRunner } from './adb.ts'
 import type { AdbRunner } from './adb.ts'
-import { PACKAGE } from './android.ts'
+import { PACKAGE } from './android-app.ts'
 import { prepareRedirect, REDIRECT_ENV } from './reach.ts'
 
 export interface AndroidPreflight {

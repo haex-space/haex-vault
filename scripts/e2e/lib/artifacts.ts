@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CaptureDevice } from './group.ts'
-import type { Instance } from './instance.ts'
+import type { Instance } from './instance-types.ts'
 import { formatPageState, readPageState } from './page-state.ts'
 import type { Provider } from './provider.ts'
 import type { Step } from './scenario.ts'

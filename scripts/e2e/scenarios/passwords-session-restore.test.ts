@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
-import {
-  activeTab,
-  createEntry,
-  openPasswords,
-  selectTab,
-} from '../lib/passwords.ts'
+import { createEntry, openPasswords } from '../lib/passwords.ts'
+import { activeTab, selectTab } from '../lib/passwords-tabs.ts'
 import { KEY, setSessionRestore } from '../lib/settings.ts'
 
 const MARKER = 'SECRET-MARKER-E2E-RESTORE'

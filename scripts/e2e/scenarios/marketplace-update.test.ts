@@ -2,18 +2,17 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { fixture } from '../lib/extensions.ts'
+import { pointPresetAt, startMarketplace } from '../lib/marketplace.ts'
 import {
   PRESET_ID,
   enabled,
   installFromCatalog,
   installedVersions,
   openMarketplace,
-  pointPresetAt,
   repointPreset,
-  startMarketplace,
   textOf,
   tileSlugs,
-} from '../lib/marketplace.ts'
+} from '../lib/marketplace-flows.ts'
 import { openSettings } from '../lib/settings.ts'
 import { typeInHeaderSearch } from '../lib/header.ts'
 

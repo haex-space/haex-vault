@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 
 import { deviceFiles } from '../lib/extension-files.ts'
-import { createAndUnlock, unwrap, type FlowInstance } from '../lib/flows.ts'
+import { createAndUnlock, unwrap } from '../lib/flows.ts'
+import { driveRow, gone, pageClick, toastText } from '../lib/files-drives.ts'
 import {
   contextMenu,
   doubleClick,
@@ -35,36 +36,6 @@ const LABEL = 'E2EFOTOS'
 /** SC-001: a plugged-in drive shows in the sidebar within this time. */
 const APPEAR_LIMIT_MS = 3_000
 const HARD_FACTOR = 2
-
-/** The test id of the sidebar row labelled `label` (`files-drive-<id>-<label>`), or `null`. */
-const driveRow = (instance: FlowInstance, label: string) =>
-  instance.exec<string | null>(
-    `const row = [...document.querySelectorAll('[data-testid^="files-drive-"]')]
-       .find((el) => el.getAttribute('data-testid').endsWith('-' + arguments[0]))
-     return row ? row.getAttribute('data-testid') : null`,
-    [label],
-  )
-
-const gone = (instance: FlowInstance, hook: string) =>
-  instance.exec<boolean>(
-    `return !document.querySelector('[data-testid="' + arguments[0] + '"]')`,
-    [hook],
-  )
-
-/** Clicks in the page itself: an open dialog of a waiting transfer keeps pointer clicks out. */
-const pageClick = (instance: FlowInstance, hook: string) =>
-  instance.exec<boolean>(
-    `const el = document.querySelector('[data-testid="' + arguments[0] + '"]')
-     if (el) el.click()
-     return Boolean(el)`,
-    [hook],
-  )
-
-const toastText = (instance: FlowInstance) =>
-  instance.exec<string>(
-    `return [...document.querySelectorAll('[data-sonner-toast]')]
-       .map((el) => el.textContent).join('\\n')`,
-  )
 
 scenario(
   'files-drives',

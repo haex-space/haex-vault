@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
-import {
-  activeTab,
-  createEntry,
-  horizontalOverflow,
-  openPasswords,
-  overview,
-  selectTab,
-} from '../lib/passwords.ts'
+import { createEntry, openPasswords, overview } from '../lib/passwords.ts'
+import { horizontalOverflow } from '../lib/passwords-overflow.ts'
+import { activeTab, selectTab } from '../lib/passwords-tabs.ts'
 import { isShown, resizeAppWindow } from '../lib/settings.ts'
 
 const APP = 'system.passwords'

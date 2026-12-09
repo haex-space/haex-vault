@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap } from '../lib/flows.ts'
-import { PRESET_ID, marketplaces } from '../lib/marketplace.ts'
+import { PRESET_ID, marketplaces } from '../lib/marketplace-flows.ts'
 
 type Device = Parameters<typeof marketplaces>[0]
 
