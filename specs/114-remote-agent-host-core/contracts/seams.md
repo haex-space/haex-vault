@@ -58,9 +58,11 @@ url; deleting a file the server does not have is not an error. `put` and `delete
 (`contracts/blossom.md`, "HTTP client"); a call that does not is an error. The host core encrypts (HXCF v1) before `put`;
 the seam sees only ciphertext and never the file key. Test: `testing::InMemoryBlobStore`, which records every `put` and
 `delete`, serves the bytes for a url, and can be told to fail the next calls or hold a `put` until the test releases it.
-Production: a Blossom adapter (spec 072, `contracts/blossom.md`), out of this spec; it should sign each file's upload and
-delete with a key of that file alone (derived from a host secret and the hash), as the chat's per-blob keys do, so that
-the server cannot link the files of one host by their signer.
+Production: a Blossom adapter (spec 072, `contracts/blossom.md`), out of this spec. Its signing key is the adapter's
+decision: many servers accept only a known key, which favours a key of the agent host's own (never the chat's, whose files
+a sweep must not touch); a key per file keeps the server from linking a host's files. With a key of its own, and where the
+server offers `GET /list/<pubkey>`, the adapter may also delete every file of that key older than 24 hours, as a safety net
+beside the deletion by place and hash.
 
 ## Agent
 

@@ -437,8 +437,8 @@ without repeating the spike.
 - Uploading goes through a seam (`BlobStore`) that is replaced by an in-memory fake in this spec. The Blossom adapter, the
   server it uses and the key that signs its uploads and deletes are a later step; the file format is the chat's HXCF v1,
   so a controller decrypts it with the chat's code. The server cannot read a file (its key travels only inside the sealed
-  result), but it learns its size, the time and the host's network address; the adapter should sign each file with a key
-  of its own so that the server cannot link a host's files.
+  result), but it learns its size, the time and the host's network address; which key signs the uploads (one of the agent
+  host's own, or one per file) is decided with the adapter (contracts/seams.md).
 - A whole request over `OUTPUT_INLINE_BYTES` now needs the blob server before it can be answered (FR-012): while the
   server is down, such a request stays open until it is fetched or closed. Shorter requests do not depend on it.
 - Only control level 1 (led, see the design) is simulated; the fake agent behaves like an agent the host started itself.
