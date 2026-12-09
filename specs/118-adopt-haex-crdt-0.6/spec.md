@@ -1,0 +1,252 @@
+# Feature Specification: Adopt haex-crdt 0.6
+
+**Feature Branch**: `feat/118-adopt-haex-crdt-0.6`
+
+**Created**: 2026-12-09
+
+**Status**: Draft
+
+**Input**: User description (operator, 2026-12-09): update haex-vault to haex-crdt 0.6.0. Give every synced table a
+primary key of one id column, replace haex-vault's own parking of remote changes with the holds of the crate, and sign
+every change with a real signature provider that uses the device key. The decisions of the same session are below.
+
+## Background
+
+haex-vault pins haex-crdt to a commit from before its first tagged releases (v0.1.0 plus 131 commits). Release 0.6.0
+(tag `v0.6.0`, published 2026-12-09) changes three things haex-vault has to adapt to. Its upgrade notes are in the
+crate's README, section "Upgrading to 0.6".
+
+1. **One key column per synced table.** A synced table needs a primary key of exactly one column. That column is
+   `NOT NULL` and is not a foreign key. The crate refuses to open a store that breaks this rule. The rule exists because
+   primary keys travel unencrypted, also to a future sync server, so they hold an id and never user data. Natural keys
+   move to `UNIQUE` indexes, whose collisions the crate resolves by last-writer-wins.
+2. **The crate holds what cannot apply yet.** The crate keeps remote change groups that cannot apply yet and retries them
+   by itself. Examples are a missing table or column, a row whose `NOT NULL` cells arrive in different batches, a
+   constraint that is still violated, and a signer that is not known yet. It also records the pull progress per origin.
+   haex-vault does all of this today with its own code. The extension sync of spec 017 (R10, R11) parks groups per
+   extension, replays and refetches them, keeps rows split across batches in memory, and stores progress per origin.
+3. **Every change is signed.** A store signs each column when it writes it and refuses every remote change that has no
+   valid signature. haex-vault configures a no-op provider today. 0.6.0 offers that provider only to tests.
+
+Five synced tables of haex-vault break the key rule: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`,
+`haex_passwords_group_items` and `haex_contacts_phone_runs`. The shell layout tables of migration 0019 (`workspaces`,
+`shell_windows`, `shell_window_tabs`) also broke it, but migration 0020 dropped them. They exist in no vault and are not
+part of this spec.
+
+## Decisions
+
+Decided by the operator on 2026-12-09:
+
+- **One spec, three parts, in this order:** re-key the tables, replace the parking with the crate's holds, then add a
+  real signature provider.
+- **The new key is a name-based UUID (version 5).** It is derived from the old key columns wherever those hold only
+  internal ids, and is random otherwise. In all five tables the old key consists of internal ids: device UUIDs, item
+  UUIDs, the random `key_id` and a device public key, and preference names defined in code. So all five use the derived
+  form. The same logical row then gets the same key on every device. Two devices that write it concurrently merge
+  column by column, instead of colliding on the `UNIQUE` index of the old key.
+- **Pin the tag `v0.6.0`**, not a commit.
+
+Decided earlier, for the crate (haex-crdt session of 2026-12-09):
+
+- **No compatibility handling for other users' data.** haex-vault has no users and no extensions of other authors yet,
+  so nothing written by an older version has to be accepted from another person's device.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - The re-keyed tables keep every value and merge across devices (Priority: P1)
+
+After the update, a person opens a vault that already holds preferences, key envelopes, password entries in groups,
+and phone sync state. Everything is still there and behaves as before. When two of their devices change the same
+vault-wide preference at the same time, both devices end up with the same single value.
+
+**Why this priority**: 0.6.0 refuses to open a vault whose synced tables break the key rule. Without this story no
+vault opens after the update.
+
+**Independent Test**: Open a vault created by the current version, with rows in all five tables, under the new
+migrations, and compare every row before and after. Then let two devices write the same preference concurrently and
+sync. This story runs on the current crate pin, before the update.
+
+**Acceptance Scenarios**:
+
+1. **Given** a vault with rows in the five tables, **When** it is opened after the update, **Then** every row is still
+   there with all its values, and every read and write of the app finds it by the same natural key as before.
+2. **Given** the same row in the same vault on two devices, **When** both devices have migrated, **Then** both give
+   the row the same new key.
+3. **Given** two devices, **When** both set the same vault-wide preference while offline and then sync, **Then** both
+   hold one row with the newer value, and no change group stays held.
+4. **Given** the migrated vault, **When** the crate checks the key rule, **Then** every synced table passes.
+
+---
+
+### User Story 2 - Extension data that cannot apply yet waits as before, kept by the crate (Priority: P1)
+
+A person syncs two devices on which an extension is installed at different versions, or only on one device. Changes to
+the extension's tables wait on the device that cannot apply them yet. They apply once the extension is installed or
+migrated there, as they do today. A person who deletes an extension's data does not get the waiting changes back. An
+extension whose waiting changes grow too large shows the same status as today.
+
+**Why this priority**: The crate now does this work. Two hold systems side by side would disagree about which group
+waits and how far the progress of an origin may advance.
+
+**Independent Test**: Every behaviour that today's park tests check (missing table or column, waiting behind an earlier
+group of the same extension, waiting for a data deletion that has not been cleared up yet, dev extensions, refetch, the
+limit, and discarding on "delete data") gives the same outcome with the crate's holds.
+
+**Acceptance Scenarios**:
+
+1. **Given** a device without an extension, **When** changes to that extension's tables arrive, **Then** they wait, and
+   they apply in their original order once the extension is installed.
+2. **Given** an extension that has waiting changes, **When** later changes to that extension arrive, **Then** they wait
+   behind the earlier ones, and changes to other extensions and to the core tables still apply.
+3. **Given** the waiting changes of one extension reach 256 MiB, **When** more arrive, **Then** the extension shows the
+   status "parked limit" as it does today, and the origin's progress does not move past what was not kept.
+4. **Given** waiting changes of an extension, **When** the person deletes that extension's data, **Then** the waiting
+   changes up to the deletion are dropped and never apply.
+5. **Given** a vault that has parked groups and stored progress from before the update, **When** it is opened after the
+   update, **Then** the crate holds every parked group and knows the progress, and nothing has to be fetched again.
+
+---
+
+### User Story 3 - Only changes signed by a device of the vault apply (Priority: P1)
+
+Every change a device writes carries a signature made with that device's key. A device applies a change only if a
+device on the vault's device list signed it. A forged or stripped change is refused and recorded as a security event,
+and sync goes on with everything else. A device that was removed from the vault can no longer change anything after its
+removal. A newly linked device can check the changes it receives from its first sync on.
+
+**Why this priority**: 0.6.0 refuses every unsigned change and offers the no-op provider only to tests. Without a real
+provider, no change syncs after the update.
+
+**Independent Test**: Two linked devices sync both ways, and every change they exchange verifies. A third party sends a
+change with a wrong, missing or foreign signature: it is refused and logged, and the valid changes of the same batch
+apply. A removed device's change from after its removal is refused.
+
+**Acceptance Scenarios**:
+
+1. **Given** two linked devices, **When** either writes, **Then** the other applies the change, and the change's
+   signature belongs to the writing device.
+2. **Given** a change whose signature is wrong, missing, or made by a key that is on no device list, **When** it
+   arrives, **Then** it is refused, a security event naming the sending device is written to the diagnostic log, and
+   the other changes of the batch apply.
+3. **Given** a device removed from the vault, **When** a change of it arrives that was written after its removal,
+   **Then** it is refused. Its changes from before the removal still apply.
+4. **Given** a change signed by a device this device does not know yet, **When** it arrives, **Then** it waits, and it
+   applies as soon as a device list naming that device arrives.
+5. **Given** a device that has just been linked, **When** it syncs for the first time, **Then** it can check every
+   change it receives, and nothing waits forever for want of a device list.
+6. **Given** a vault from before the update, **When** it is opened for the first time after the update, **Then** every
+   value it holds is signed once under its existing timestamp, and the next sync ships its whole content once.
+
+---
+
+### Edge Cases
+
+- **A fresh vault, or the first open after the update.** The crate signs while it opens: the upgrade pass signs
+  every value, and migrations write rows. The device key must exist by then. Today the key is created only after the
+  vault has opened.
+- **Device lists themselves.** They are rows of a synced table and are signed with the vault's identity key. A new
+  device must be able to check them before it knows any device's key. Otherwise its first changes wait forever.
+- **A device of the same vault that still runs an older haex-vault** sends unsigned changes. They are refused until
+  that device is updated. No compatibility is kept (see Decisions).
+- **Imported password entries** may reuse the id of the source. The derived key of their details and group rows is
+  still unique, because it derives from that item id.
+- **Preference names that embed data** (for example `models.context.{model_id}`) go into the derived key only through
+  the hash. The key never holds them as plain text.
+- **Frozen migrations.** A migration that has already run cannot change by one byte (the crate reports
+  `MigrationContentDrift`). The re-keying therefore happens in new migrations that rebuild the tables.
+- **A rebuild drops tables.** Dropping a table fires no triggers and writes no delete markers. The rebuild must neither
+  lose the values nor make other devices delete rows.
+- **An interrupted upgrade pass** resumes on the next open (0.6.0 signs in committed batches).
+- **A group dropped as older than an extension's data deletion** (`purge_hlc`) is dropped as today, not held.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+**Re-keying (User Story 1)**
+
+- **FR-001**: Every synced table MUST have a primary key of exactly one column. That column MUST be `NOT NULL` and MUST
+  NOT be a foreign key, so that a vault opens under the key rule of haex-crdt 0.6.0.
+- **FR-002**: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`, `haex_passwords_group_items` and
+  `haex_contacts_phone_runs` MUST get a new key column. Its value MUST be a name-based UUID (version 5), derived from
+  the row's old key values under one namespace that belongs to haex-vault.
+- **FR-003**: The old key columns MUST stay `NOT NULL` and become `UNIQUE` together. Their foreign keys MUST stay in
+  place as foreign keys of ordinary columns.
+- **FR-004**: The migration MUST keep every row and every value of the five tables, including their sync metadata. The
+  rebuild MUST NOT make other devices delete rows.
+- **FR-005**: Every read, write and delete of the five tables MUST keep finding rows by their natural key. Every insert
+  MUST set the derived key.
+
+**Holds (User Story 2)**
+
+- **FR-006**: haex-vault MUST hand every remote change to the crate's apply. The crate holds, retries and counts
+  progress. haex-vault's own parking, replay, refetch, in-memory hold of split rows and per-origin progress MUST be
+  removed, together with their tables.
+- **FR-007**: Each extension MUST be its own hold scope, so that changes to one extension wait behind its earlier held
+  changes without stopping other extensions or the core tables.
+- **FR-008**: haex-vault MUST hold, in the crate, a change group that today's park rules would park for a reason of its
+  own: waiting for an extension's data deletion to be cleared up, a dev extension owning the prefix here, or a group
+  that needs a fresh copy. It MUST drop a group older than an extension's data deletion, as today.
+- **FR-009**: The limit MUST be 256 MiB per extension. Reaching it MUST show the existing "parked limit" status of the
+  extension.
+- **FR-010**: Deleting an extension's data MUST discard that extension's held groups up to the deletion.
+- **FR-011**: On the first open after the update, every parked group and the stored progress MUST move into the crate
+  once. The old tables MUST then be dropped.
+- **FR-012**: Pulls MUST request from the crate's progress and report what the peer served. Sending, paging and
+  filtering changes MUST order by their delivery stamp, not by their write timestamp.
+
+**Signatures (User Story 3)**
+
+- **FR-013**: Every build except tests MUST configure a signature provider that signs every column a device writes
+  with that device's key.
+- **FR-014**: A remote change MUST count as valid only when its signature verifies against the key of a device on the
+  vault's effective device list. A removed device's changes MUST count as valid up to its removal limit and as invalid
+  after it. A key on no device list known so far MUST make the change wait. Learning a new device list MUST retry the
+  waiting changes.
+- **FR-015**: The device key MUST exist before the crate first signs anything. This includes a new vault's first open
+  and the first open after the update.
+- **FR-016**: A newly linked device MUST be able to check every change of its first sync, including the device lists.
+- **FR-017**: A refused change MUST be written to the diagnostic log as a security event, naming the sending device.
+  Sync MUST go on with the other changes.
+- **FR-018**: haex-vault MUST depend on haex-crdt by the tag `v0.6.0`. The error variants of the removed signature
+  errors of the crate MUST go with them.
+
+### Key Entities
+
+- **Device key**: the key pair of one device of a vault. Its public half is on the device list, its secret half never
+  leaves the device. It signs every change the device writes.
+- **Device list**: the signed, generational list of a vault's devices. It holds each device's public key and, for a
+  removed device, the timestamp after which its changes no longer count.
+- **Held group**: a group of remote changes, with one origin and one timestamp, that the crate keeps until it can apply
+  it. It has a scope (an extension or none) and a reason.
+- **Progress**: the newest timestamp per origin that a device has received completely. It is what a pull asks the peer
+  to continue from.
+- **Derived key**: the new one-column key of a re-keyed row, a name-based UUID of the row's old key values.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: A vault created by the current version, with rows in all five tables, opens after the update with all
+  of its rows and values unchanged.
+- **SC-002**: In every scenario of the sync tests, including concurrent writes of the same preference on two devices,
+  the devices converge, and no change group is still held at the end.
+- **SC-003**: No change without a valid signature of a device on the vault's device list is ever applied. In every test,
+  the valid changes of a batch that also carries a forged change apply.
+- **SC-004**: Every outcome that today's park tests check is reached with the crate's holds.
+- **SC-005**: haex-vault no longer contains its own code for parking, replaying, refetching or holding remote changes,
+  or for storing sync progress.
+
+## Assumptions
+
+- **Every device of a vault is updated together.** There are no users yet, so the wire keeps no compatibility with
+  older haex-vault versions.
+- **Existing vaults survive.** The operator's own devices hold real vaults, so the update migrates them without losing
+  data, even though no other users exist.
+- **The trust model of haex-crdt spec 003 applies.** Every device of a vault may write any value. A valid signature
+  proves that a device of the vault made or forwarded the change.
+- **The device key stays the key it is today.** It is the device's secp256k1 key (BIP-340), which already signs device
+  lists and handshakes. The crate does not care which algorithm signs.
+- **The first sync after the update ships each vault's whole content once.** This is how 0.6.0 works and is accepted.
+- **Out of scope**: encrypting values or keys for a sync server, changes to the extension SDK, and the chat outbox and
+  prompt parking, which have nothing to do with sync.
