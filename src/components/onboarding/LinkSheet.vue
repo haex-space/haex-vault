@@ -18,12 +18,7 @@
  * they are what a person without a camera, or with servers of their own, needs.
  */
 import { toast } from 'vue-sonner'
-import {
-  isLinkTextInput,
-  serversTakenOver,
-  withLinkText,
-  type LinkFormFields,
-} from '~/lib/sync/linkForm'
+import { isLinkTextInput, serversTakenOver } from '~/lib/sync/linkForm'
 import type { LinkJoinState } from '@bindings/LinkJoinState'
 
 interface Props {
@@ -47,10 +42,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const fieldLabels = useFieldLabels()
-const { errString } = useErrorString()
 const { joinStartAsync, joinCancelAsync, onJoinState, parseTextAsync } =
   useDeviceLink()
-const { usesPreview, scanAsync } = useQrScan()
 
 const code = ref('')
 const vaultName = ref('')
@@ -69,102 +62,39 @@ const serversOpen = ref(false)
 const moreOpen = ref(false)
 /** The camera preview of a desktop is showing. */
 const scannerOpen = ref(false)
-/** `null` while the form is shown. */
-const state = ref<LinkJoinState | null>(null)
-let pendingResumeState: LinkJoinState | null = null
-// A link that goes on from the start page shows from its state on, as one started here does.
-watch(
-  () => props.resumed,
-  (next) => {
-    if (next !== null) {
-      state.value = pendingResumeState ?? next
-      pendingResumeState = null
-    }
+const {
+  state,
+  running,
+  stateKind,
+  transferProgress,
+  paused,
+  reconnecting,
+  remoteId,
+} = useLinkJoinState(props, onJoinState)
+const {
+  fields,
+  discardPendingRead,
+  readLinkText,
+  onFocusOut,
+  onScan,
+  acceptScanned,
+} = useLinkFormText(
+  {
+    code,
+    vaultName,
+    nostrRelays,
+    irohRelays,
+    disabledRelays,
+    serversFromLink,
+    serversOpen,
+    moreOpen,
+    scannerOpen,
   },
-  { immediate: true },
+  parseTextAsync,
 )
-watch(
-  () => props.resuming,
-  (next) => {
-    if (next) {
-      pendingResumeState = null
-      state.value = null
-    } else if (props.resumed === null) {
-      pendingResumeState = null
-    }
-  },
-)
-let parseRun = 0
-let parsePending: Promise<boolean> | null = null
-/** The code `applyLinkTextAsync` put into the field itself; the watcher of the field must not read
- * that change as the user editing the code, or it drops the servers the text just brought. */
-let codeFromLinkText: string | null = null
-
-const running = computed(
-  () =>
-    state.value !== null &&
-    state.value.state !== 'done' &&
-    state.value.state !== 'failed',
-)
-
-// Keep template expressions narrowed when vue-tsc checks the ref across branches.
-const stateKind = computed(() => state.value?.state ?? '')
-const doneVaultName = computed(() => {
-  const current = state.value
-  return current?.state === 'done' ? current.vaultName : ''
-})
-/** While the vault goes over, or the link waits to go on: how far it has come; otherwise `null`. */
-const transferProgress = computed(() => {
-  const current = state.value
-  return current?.state === 'transferring' || current?.state === 'paused'
-    ? current.progress
-    : null
-})
-/** The link broke off and waits to be continued (spec 106). */
-const paused = computed(() => state.value?.state === 'paused')
-// Back from standby, the first try need not wait out the rest of a pause.
-useLinkResumeOnReturn(() => paused.value)
-/** A try to continue runs now. */
-const reconnecting = computed(() => {
-  const current = state.value
-  return current?.state === 'paused' && current.reconnecting
-})
-/** The main device's endpoint id once connected, for the connection info. */
-const remoteId = computed(() => {
-  const current = state.value
-  return current?.state === 'transferring' ||
-    current?.state === 'paused' ||
-    current?.state === 'waiting_for_confirmation'
-    ? current.remoteId
-    : null
-})
-const failureReason = computed(() => {
-  const current = state.value
-  return current?.state === 'failed' ? current.reason : 'openFailed'
-})
-
-// The end of a link shows as a toast; the sheet keeps the button that goes on from there.
-watch(stateKind, (kind) => {
-  // A link that cannot be continued is not an error of this device: one fixed toast, and the
-  // button to start again with a new code stays (spec 106, FR-013).
-  if (kind === 'failed' && failureReason.value === 'cannot_continue')
-    toast.error(t('link.cannotContinue'), {
-      id: 'link-cannot-continue',
-      description: t('onboarding.link.failedHint'),
-    })
-  else if (kind === 'failed')
-    toast.error(t(`onboarding.link.failed.${failureReason.value}`), {
-      description: t('onboarding.link.failedHint'),
-    })
-  else if (kind === 'done')
-    toast.success(t('onboarding.link.done', { name: doneVaultName.value }), {
-      description: t('onboarding.link.doneHint'),
-    })
-})
 
 function reset() {
-  parseRun += 1
-  parsePending = null
+  discardPendingRead()
   code.value = ''
   vaultName.value = ''
   deviceName.value = t('onboarding.firstOpen.device.defaultName')
@@ -179,132 +109,6 @@ function reset() {
   scannerOpen.value = false
   state.value = null
 }
-
-function fields(): LinkFormFields {
-  return {
-    code: code.value,
-    vaultName: vaultName.value,
-    nostrRelays: nostrRelays.value,
-    irohRelays: irohRelays.value,
-    disabledRelays: disabledRelays.value,
-    serversFromLink: serversFromLink.value,
-  }
-}
-
-/** The error of reading a text: its own words for the two kinds the backend names. */
-function readError(e: unknown): string {
-  const kind = (e as { kind?: string })?.kind
-  if (kind === 'NotALinkCode') return t('onboarding.import.errors.notALinkCode')
-  if (kind === 'UnsupportedVersion')
-    return t('onboarding.import.errors.unsupportedVersion')
-  return errString(e)
-}
-
-/**
- * Reads a link text or code the backend, and fills the form with it. Device name and passphrases
- * stay as they are; a text that is no link code fills nothing and says so in a toast.
- */
-async function applyLinkTextAsync(raw: string): Promise<boolean> {
-  const run = ++parseRun
-  try {
-    const parsed = await parseTextAsync(raw)
-    if (run !== parseRun) return false
-    const next = withLinkText(fields(), parsed)
-    // An unchanged code runs no watcher, so nothing would clear the mark.
-    codeFromLinkText = next.code === code.value ? null : next.code
-    code.value = next.code
-    vaultName.value = next.vaultName
-    nostrRelays.value = next.nostrRelays
-    irohRelays.value = next.irohRelays
-    disabledRelays.value = next.disabledRelays
-    serversFromLink.value = next.serversFromLink
-    serversOpen.value = false
-    if (parsed.droppedServers > 0) {
-      // The message sends the person to the servers, which sit in the closed accordion: show them
-      // instead of the one-line summary.
-      moreOpen.value = true
-      serversOpen.value = true
-      toast.error(t('onboarding.link.serversDropped'), {
-        id: 'link-servers-dropped',
-      })
-    }
-    return true
-  } catch (e: unknown) {
-    if (run !== parseRun) return false
-    toast.error(readError(e), { id: 'link-text-read' })
-    return false
-  }
-}
-
-function queueLinkText(raw: string): Promise<boolean> {
-  const pending = applyLinkTextAsync(raw)
-  parsePending = pending
-  void pending.finally(() => {
-    if (parsePending === pending) parsePending = null
-  })
-  return pending
-}
-
-// A pasted link (or anything longer than a code) is read as soon as it is in the field: a paste
-// changes the text by more than one character, typing does not and is read when the field is left.
-watch(code, (value, before) => {
-  const setByLinkText = value === codeFromLinkText
-  codeFromLinkText = null
-  if (setByLinkText) return
-  parseRun += 1
-  parsePending = null
-  if (serversFromLink.value && !isLinkTextInput(value)) {
-    nostrRelays.value = []
-    irohRelays.value = []
-    disabledRelays.value = []
-    serversFromLink.value = false
-  }
-  if (isLinkTextInput(value) && Math.abs(value.length - before.length) > 1)
-    void queueLinkText(value)
-})
-
-function onFocusOut() {
-  if (isLinkTextInput(code.value)) void queueLinkText(code.value)
-}
-
-// Closing the preview puts the focus back on the button that opened it.
-watch(scannerOpen, async (open, wasOpen) => {
-  if (!wasOpen || open) return
-  await nextTick()
-  document.querySelector<HTMLElement>('[data-testid="link-scan"]')?.focus()
-})
-
-async function onScan() {
-  if (usesPreview.value) {
-    scannerOpen.value = true
-    return
-  }
-  try {
-    await applyLinkTextAsync(await scanAsync())
-  } catch (e: unknown) {
-    if (isScanCancelled(e)) return
-    toast.error(errString(e), { id: 'link-scan' })
-  }
-}
-
-/**
- * A text the preview read: only a link code ends the scan, so a QR code of something else does
- * not close the camera the user is still holding a code in front of.
- */
-async function acceptScanned(raw: string): Promise<boolean> {
-  const taken = await applyLinkTextAsync(raw)
-  if (taken) scannerOpen.value = false
-  return taken
-}
-
-let stopListening: (() => void) | undefined
-onMounted(async () => {
-  stopListening = await onJoinState((next) => {
-    if (state.value !== null) state.value = next
-    else if (props.resuming) pendingResumeState = next
-  })
-})
-onBeforeUnmount(() => stopListening?.())
 
 // Closing the sheet ends a link in progress; its vault is removed (FR-025).
 let closeRequested = false
@@ -345,10 +149,7 @@ const canSubmit = computed(
 async function onSubmit() {
   if (!canSubmit.value) return
   if (isLinkTextInput(code.value)) {
-    const parsed = parsePending
-      ? await parsePending
-      : await queueLinkText(code.value)
-    if (!parsed) return
+    if (!(await readLinkText())) return
   }
   submitting.value = true
   // Shown from the first moment, so an event that arrives before `joinStartAsync` returns is not lost.

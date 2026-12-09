@@ -55,9 +55,11 @@ watch(name, () => {
   nameError.value = null
 })
 
-// The profiles that name either tag, asked once a target is chosen. A failed question is a toast
-// and leaves the merge possible without the line.
-watch(targetId, async (id) => {
+// The profiles that name either tag, asked once a target is chosen. A failed question is a toast;
+// the merge stays disabled until the question is asked again (the retry button or another target).
+watch(targetId, (id) => lookupProfilesAsync(id))
+
+async function lookupProfilesAsync(id: string | null) {
   const generation = ++profileLookupGeneration
   profiles.value = []
   profilesFailed.value = false
@@ -73,12 +75,14 @@ watch(targetId, async (id) => {
   } catch (cause) {
     if (generation === profileLookupGeneration && targetId.value === id) {
       profilesFailed.value = true
-      toast.error(errString(cause))
+      toast.error(t('passwords.tags.mergeAgentsUnavailable'), {
+        description: errString(cause),
+      })
     }
   } finally {
     if (generation === profileLookupGeneration) profilesLoading.value = false
   }
-})
+}
 
 async function confirmAsync() {
   const chosen = target.value
@@ -234,6 +238,15 @@ async function confirmAsync() {
         <ShadcnAlertDialogCancel>{{
           t('passwords.cancel')
         }}</ShadcnAlertDialogCancel>
+        <UiButton
+          v-if="target && profilesFailed"
+          type="button"
+          variant="outline"
+          data-testid="passwords-tag-merge-retry"
+          @click="lookupProfilesAsync(target.id)"
+        >
+          {{ t('passwords.loadRetry') }}
+        </UiButton>
         <UiButton
           variant="destructive"
           :disabled="!target || busy || profilesLoading || profilesFailed"

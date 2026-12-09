@@ -2958,7 +2958,6 @@
       "all": "Alle Einträge"
     },
     "loading": "Lädt …",
-    "loadFailed": "Die Einträge konnten nicht geladen werden.",
     "loadRetry": "Erneut versuchen",
     "noMatches": "Keine passenden Einträge",
     "noValue": "(leer)",
