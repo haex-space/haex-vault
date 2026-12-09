@@ -267,7 +267,7 @@ impl Sessions {
     }
 
     /// The worker of one lane of session `id`; it ends when the session ends.
-    async fn work(&self, id: &str, queue: &Queue, priority: bool) {
+    pub(super) async fn work(&self, id: &str, queue: &Queue, priority: bool) {
         loop {
             let next = {
                 let mut lanes = queue.lanes();
