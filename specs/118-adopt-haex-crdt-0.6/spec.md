@@ -143,9 +143,13 @@ apply. A removed device's change from after its removal is refused.
 
 - **A fresh vault, or the first open after the update.** The crate signs while it opens: the upgrade pass signs
   every value, and migrations write rows. The device key must exist by then. Today the key is created only after the
-  vault has opened.
+  vault has opened. It can only be stored once the database exists (see FR-015).
+- **A first open that breaks off before the new key is stored.** Whatever was signed with the lost key until then
+  must not stay in the vault under that signature. This matters only if a migration writes rows into a synced table
+  of a new, empty vault.
 - **Device lists themselves.** They are rows of a synced table and are signed with the vault's identity key. A new
-  device must be able to check them before it knows any device's key. Otherwise its first changes wait forever.
+  device must be able to check them before it knows any device's key. Otherwise every page of its first snapshot
+  waits, and a large vault overflows the hold limit (see FR-016).
 - **A device of the same vault that still runs an older haex-vault** sends unsigned changes. They are refused until
   that device is updated. No compatibility is kept (see Decisions).
 - **Imported password entries** may reuse the id of the source. The derived key of their details and group rows is
@@ -203,9 +207,15 @@ apply. A removed device's change from after its removal is refused.
   vault's effective device list. A removed device's changes MUST count as valid up to its removal limit and as invalid
   after it. A key on no device list known so far MUST make the change wait. Learning a new device list MUST retry the
   waiting changes.
-- **FR-015**: The device key MUST exist before the crate first signs anything. This includes a new vault's first open
-  and the first open after the update.
-- **FR-016**: A newly linked device MUST be able to check every change of its first sync, including the device lists.
+- **FR-015**: The device key MUST be known to the provider before the crate first signs anything:
+  - **An existing vault** stores its key already. haex-vault MUST read it from the vault before the crate opens it.
+  - **A new vault** MUST create its key in memory before the crate opens it, and MUST store it as the first write
+    after the open, before any other write. A first open that breaks off before the key is stored MUST NOT leave
+    values in the vault that are signed with the lost key.
+- **FR-016**: A newly linked device MUST be able to check every change of its first sync. The link code is the anchor
+  of trust. Right after both sides have proved the code, before the first snapshot page, the host MUST send the vault's
+  public identity key and every valid device list. The new device MUST check the lists against that key and give
+  their device keys to its provider. The same MUST hold for resuming a link and for admitting a copy.
 - **FR-017**: A refused change MUST be written to the diagnostic log as a security event, naming the sending device.
   Sync MUST go on with the other changes.
 - **FR-018**: haex-vault MUST depend on haex-crdt by the tag `v0.6.0`. The error variants of the removed signature
@@ -247,6 +257,9 @@ apply. A removed device's change from after its removal is refused.
   proves that a device of the vault made or forwarded the change.
 - **The device key stays the key it is today.** It is the device's secp256k1 key (BIP-340), which already signs device
   lists and handshakes. The crate does not care which algorithm signs.
+- **A device learns new members through device lists that a known main device signed.** In the sync between devices
+  that are already linked, a new list therefore always applies. Changes of the new device that arrive before it wait
+  until the list has applied.
 - **The first sync after the update ships each vault's whole content once.** This is how 0.6.0 works and is accepted.
 - **Out of scope**: encrypting values or keys for a sync server, changes to the extension SDK, and the chat outbox and
   prompt parking, which have nothing to do with sync.
