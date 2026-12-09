@@ -37,7 +37,7 @@ pub use command::approvals_verified;
 pub(super) use command::{
     build_command, permission_mode, write_run_settings, READ_ONLY_TOOLS_REACH_APPROVAL_BRIDGE,
 };
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(super) use command::{chosen_model, APPROVAL_SETTINGS_FILE};
 use drive::{drive, Outcome};
 use failures::approvals_unverified;
@@ -45,14 +45,14 @@ pub(super) use failures::{
     credential_refused, fatal_reason, not_connected, read_stderr_tail, startup_error,
     CREDENTIAL_REFUSED,
 };
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(super) use failures::{APPROVALS_UNVERIFIED, NOT_CONNECTED};
 use protocol::unsupported_answer;
 pub(super) use protocol::{approval_answer, parse_line, user_line, Line};
 use run_files::write_attachments;
 pub(super) use run_files::{read_credential, write_line};
 pub(super) use spawn::spawn_abacus_invocation;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use spawn::spawn_abacus_invocation_with_coverage;
 
 /// The event that tells the chat Abacus used its own web access (spec 102 FR-013).
