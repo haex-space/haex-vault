@@ -51,6 +51,15 @@ export type ShareSelection = {
   haex: HaexChoice
 }
 
+/** Older callers may omit irohRelays; keep the dialog's internal choice complete. */
+export type ShareSelectionInput = Omit<ShareSelection, 'haex'> & {
+  haex:
+    | Exclude<HaexChoice, { kind: 'own' }>
+    | (Omit<Extract<HaexChoice, { kind: 'own' }>, 'irohRelays'> & {
+        irohRelays?: string[]
+      })
+}
+
 function hasHead(options: ShareOptions, row: HeadRow): boolean {
   return Boolean(options.head[row])
 }
@@ -199,5 +208,62 @@ export function toArgs(selection: ShareSelection): ShareSelection {
             irohRelays: [...selection.haex.irohRelays],
           }
         : { kind: selection.haex.kind },
+  }
+}
+
+/** Normalize the serde-defaulted field of an incoming selection before using it internally. */
+export function fromArgs(selection: ShareSelectionInput): ShareSelection {
+  return {
+    ...selection,
+    values: [...selection.values],
+    haex:
+      selection.haex.kind === 'own'
+        ? {
+            kind: 'own',
+            devices: [...selection.haex.devices],
+            relays: [...selection.haex.relays],
+            irohRelays: [...(selection.haex.irohRelays ?? [])],
+          }
+        : { kind: selection.haex.kind },
+  }
+}
+
+/** Keep only the selected addresses that remain available after refreshing share options. */
+export function reconcileOwnSelection(
+  selection: ShareSelection,
+  options: ShareOptions,
+): ShareSelection {
+  if (selection.haex.kind !== 'own' || options.haex.kind !== 'own') {
+    return selection
+  }
+  const availableDevices = new Set(
+    options.haex.devices.map((device) => device.devicePubkey),
+  )
+  const availableRelays = new Set(options.haex.relays)
+  const availableIrohRelays = new Set(options.haex.irohRelays)
+  const devices = selection.haex.devices.filter((item) =>
+    availableDevices.has(item),
+  )
+  const relays = selection.haex.relays.filter((item) =>
+    availableRelays.has(item),
+  )
+  const irohRelays = selection.haex.irohRelays.filter((item) =>
+    availableIrohRelays.has(item),
+  )
+  if (
+    devices.length === selection.haex.devices.length &&
+    relays.length === selection.haex.relays.length &&
+    irohRelays.length === selection.haex.irohRelays.length
+  ) {
+    return selection
+  }
+  return {
+    ...selection,
+    haex: {
+      ...selection.haex,
+      devices,
+      relays,
+      irohRelays,
+    },
   }
 }

@@ -3,4 +3,4 @@
 /**
  * What the person chose about the haex-vault addresses.
  */
-export type ContactShareHaexChoice = { "kind": "none" } | { "kind": "card" } | { "kind": "own", devices: Array<string>, relays: Array<string>, irohRelays: Array<string>, };
+export type ContactShareHaexChoice = { "kind": "none" } | { "kind": "card" } | { "kind": "own", devices: Array<string>, relays: Array<string>, irohRelays?: Array<string>, };
