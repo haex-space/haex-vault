@@ -87,12 +87,25 @@ impl Queue {
 
 /// The queues of the running sessions, by session id.
 #[derive(Default)]
+struct QueueMap {
+    by_session: HashMap<String, Arc<Queue>>,
+    closed: bool,
+}
+
 pub struct ControlQueues {
-    by_session: Mutex<HashMap<String, Arc<Queue>>>,
+    by_session: Mutex<QueueMap>,
+}
+
+impl Default for ControlQueues {
+    fn default() -> Self {
+        Self {
+            by_session: Mutex::new(QueueMap::default()),
+        }
+    }
 }
 
 impl ControlQueues {
-    fn map(&self) -> MutexGuard<'_, HashMap<String, Arc<Queue>>> {
+    fn map(&self) -> MutexGuard<'_, QueueMap> {
         self.by_session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -100,34 +113,69 @@ impl ControlQueues {
 
     /// The queue of a session whose agent runs on this host.
     pub fn get(&self, id: &str) -> Option<Arc<Queue>> {
-        self.map().get(id).cloned()
+        self.map().by_session.get(id).cloned()
     }
 
-    fn attach(&self, id: &str, control: Arc<dyn AgentControl>) -> Arc<Queue> {
+    /// Attaches and starts a session while shutdown is excluded by the same lock.
+    pub(super) fn attach_with<T>(
+        &self,
+        id: &str,
+        control: Arc<dyn AgentControl>,
+        start: impl FnOnce(Arc<Queue>) -> T,
+    ) -> Option<T> {
+        let mut map = self.map();
+        if map.closed {
+            return None;
+        }
         let queue = Arc::new(Queue {
             control,
             lanes: Mutex::new(Lanes::default()),
             waiting_ready: Notify::new(),
             priority_ready: Notify::new(),
         });
-        self.map().insert(id.to_owned(), Arc::clone(&queue));
-        queue
+        map.by_session.insert(id.to_owned(), Arc::clone(&queue));
+        Some(start(queue))
+    }
+
+    /// Runs a final launch failure update only while the host is still open.
+    pub(super) fn while_open<T>(&self, action: impl FnOnce() -> T) -> Option<T> {
+        let map = self.map();
+        if map.closed {
+            return None;
+        }
+        Some(action())
+    }
+
+    /// Whether a launch task reached shutdown before it called its launcher.
+    pub(super) fn is_closed(&self) -> bool {
+        self.map().closed
     }
 
     /// Closes every queue and drops what waits in them, without a record: the host shuts down,
     /// and recovery settles those commands when it opens again.
     fn close_all(&self) {
-        let ids: Vec<String> = self.map().keys().cloned().collect();
-        for id in ids {
-            self.detach(&id);
+        let queues = {
+            let mut map = self.map();
+            map.closed = true;
+            map.by_session
+                .drain()
+                .map(|(_, queue)| queue)
+                .collect::<Vec<_>>()
+        };
+        for queue in queues {
+            Self::close_queue(&queue);
         }
     }
 
     /// Closes the queue of a session and takes what still waits in it.
     fn detach(&self, id: &str) -> Vec<Job> {
-        let Some(queue) = self.map().remove(id) else {
+        let Some(queue) = self.map().by_session.remove(id) else {
             return Vec::new();
         };
+        Self::close_queue(&queue)
+    }
+
+    fn close_queue(queue: &Queue) -> Vec<Job> {
         let mut lanes = queue.lanes();
         lanes.closed = true;
         let mut left: Vec<Job> = lanes.waiting.drain(..).collect();
@@ -157,17 +205,6 @@ fn cancel_in(
 }
 
 impl Sessions {
-    /// Gives the agent of session `id` its control lanes and starts their workers.
-    pub(crate) fn attach_control(&self, id: &str, control: Arc<dyn AgentControl>) {
-        let queue = self.queues().attach(id, control);
-        for priority in [false, true] {
-            let sessions = self.clone();
-            let id = id.to_owned();
-            let queue = Arc::clone(&queue);
-            tokio::spawn(async move { sessions.work(&id, &queue, priority).await });
-        }
-    }
-
     /// Shuts the host down: no command reaches an agent any more and nothing is written after
     /// this; what was on its way is `accepted-pending` and recovery makes it `delivery-uncertain`.
     pub fn shutdown(&self) {

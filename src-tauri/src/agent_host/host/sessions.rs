@@ -209,20 +209,48 @@ impl Sessions {
     ) {
         let sessions = self.clone();
         tokio::spawn(async move {
-            let started = launcher.start(spec).await;
-            let outcome = if started.is_ok() {
-                LogOutcome::Accepted
-            } else {
-                LogOutcome::DeliveryUncertain
-            };
-            if let Err(error) = log::settle(&sessions.store, log_id, outcome) {
-                ::log::error!("agent host: session {id}: the log could not be settled: {error}");
+            // A launch task can be scheduled after shutdown. Leave its command row pending so
+            // recovery settles it as delivery-uncertain; do not invoke the launcher.
+            if sessions.queues().is_closed() {
+                return;
             }
+            let started = launcher.start(spec).await;
             match started {
                 Ok(agent) => {
-                    sessions.spawn(id, agent);
+                    let sessions_for_start = sessions.clone();
+                    let started_id = id.clone();
+                    let attached = sessions.queues().attach_with(
+                        &id,
+                        Arc::clone(&agent.control),
+                        move |queue| {
+                            if let Err(error) = log::settle(
+                                &sessions_for_start.store,
+                                log_id,
+                                LogOutcome::Accepted,
+                            ) {
+                                ::log::error!(
+                                    "agent host: session {started_id}: the log could not be settled: {error}"
+                                );
+                            }
+                            sessions_for_start.spawn_attached(started_id, agent, queue)
+                        },
+                    );
+                    if attached.is_none() {
+                        return;
+                    }
                 }
                 Err(error) => {
+                    let settled = sessions.queues().while_open(|| {
+                        log::settle(&sessions.store, log_id, LogOutcome::DeliveryUncertain)
+                    });
+                    let Some(settled) = settled else {
+                        return;
+                    };
+                    if let Err(error) = settled {
+                        ::log::error!(
+                            "agent host: session {id}: the log could not be settled: {error}"
+                        );
+                    }
                     ::log::error!("agent host: session {id} could not start: {error}");
                     if let Err(error) = sessions.end(&id, "error", Some("startFailed")) {
                         ::log::error!(
@@ -238,7 +266,28 @@ impl Sessions {
     /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
     /// written.
     pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
-        self.attach_control(&id, Arc::clone(&agent.control));
+        let sessions = self.clone();
+        let start_id = id.clone();
+        let attached = self
+            .queues()
+            .attach_with(&id, Arc::clone(&agent.control), move |queue| {
+                sessions.spawn_attached(start_id, agent, queue)
+            });
+        attached.unwrap_or_else(|| tokio::spawn(async {}))
+    }
+
+    fn spawn_attached(
+        &self,
+        id: String,
+        agent: AgentSession,
+        queue: Arc<super::control_queue::Queue>,
+    ) -> JoinHandle<()> {
+        for priority in [false, true] {
+            let sessions = self.clone();
+            let worker_id = id.clone();
+            let queue = Arc::clone(&queue);
+            tokio::spawn(async move { sessions.work(&worker_id, &queue, priority).await });
+        }
         let sessions = self.clone();
         tokio::spawn(async move { sessions.run(&id, agent).await })
     }

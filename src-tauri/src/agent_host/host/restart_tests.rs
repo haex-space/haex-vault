@@ -67,6 +67,8 @@ async fn open_requests_close_and_a_returning_controller_learns_it_through_histor
     rig.disconnect();
 
     let host = host.restart([]);
+    host.deliver().await;
+    host.advance(1).await;
     rig.connect(&host, host.clock.now()).await.expect("back");
 
     let kinds: Vec<&str> = rig
