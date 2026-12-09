@@ -230,7 +230,8 @@ impl Sessions {
         });
         if !queued {
             // The session ended between the commit and now.
-            self.cancel(id, vec![job], "sessionEnded");
+            self.queues()
+                .while_open(|| self.cancel(id, vec![job], "sessionEnded"));
         }
     }
 
