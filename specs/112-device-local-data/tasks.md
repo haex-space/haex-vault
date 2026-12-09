@@ -149,41 +149,41 @@ and reports what it freed.
 **Independent Test**: Delete the diagnostic log and the core `self-test` kind: the confirmation names the
 loss, the kinds are empty afterwards, the freed space is reported, the app works, the other kinds are unchanged.
 
-- [X] T023 [US2] Write the failing test `src-tauri/src/local_data/clear_tests.rs` (tables): the rows of a kind are deleted in
+- [x] T023 [US2] Write the failing test `src-tauri/src/local_data/clear_tests.rs` (tables): the rows of a kind are deleted in
       one transaction; a forced failure on the second table leaves the first table's rows in place; other kinds are
       unchanged; the vault file is smaller after `VACUUM`; `PRAGMA secure_delete` reads 1 on the connection (R4); the total of
       `local_data_list` falls by the size of the kind (SC-005); and a marker string written into a table of the kind is
       found by no byte search of the vault file and its `-wal` after the deletion, read through the key (a plaintext export
       of the file, or an unencrypted fixture of the same code path) while the same search finds it before (FR-004, SC-003);
       a busy WAL checkpoint after the retry limit reports `compacted: false` and does not claim old pages were removed.
-- [X] T024 [US2] Implement the table path in `src-tauri/src/local_data/clear.rs`: `BEGIN IMMEDIATE`, `DELETE FROM` each table of
+- [x] T024 [US2] Implement the table path in `src-tauri/src/local_data/clear.rs`: `BEGIN IMMEDIATE`, `DELETE FROM` each table of
       the kind, `COMMIT`, then `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` on the raw connection
       (`Database::with_connection`, as `storage/maintenance.rs`); read and retry the checkpoint busy result, and report
       compaction as incomplete if it remains busy (old pages may remain in `-wal`). Include the report with `freedBytes`.
-- [X] T025 [P] [US2] Write the failing test for the free-space rule in `src-tauri/src/local_data/clear_tests.rs`: with too
+- [x] T025 [P] [US2] Write the failing test for the free-space rule in `src-tauri/src/local_data/clear_tests.rs`: with too
       little free space (an injected `free_space`, as `files/transfer/local.rs` takes one) the rows are deleted, `compacted`
       is false and `needsBytes` is set; the file opens afterwards.
-- [X] T026 [US2] Implement the free-space step using the `free_space` helper of `files/transfer/sync_copy.rs` (move it to a
+- [x] T026 [US2] Implement the free-space step using the `free_space` helper of `files/transfer/sync_copy.rs` (move it to a
       shared place if it is private there).
-- [X] T027 [US2] Write the failing test for folders and interruption in `src-tauri/src/local_data/clear_tests.rs`: a folder
+- [x] T027 [US2] Write the failing test for folders and interruption in `src-tauri/src/local_data/clear_tests.rs`: a folder
       kind is renamed to `<name>.deleting`, then removed; a failure of the table step renames it back; a leftover
       `.deleting` folder is finished or restored by `local_data::recover(app, db)` according to whether the kind still has
       rows (SC-006); a file that cannot be removed leaves `left` filled and the kind not reported as deleted (US2 scenario 6); on Windows a
       folder with an open file cannot be renamed, so the test holds a file open and expects `left` with that reason and the
       kind whole; a concurrent kind writer is blocked from before the rename until recovery finishes, and recovery never
       restores the folder when it finds rows after a committed deletion.
-- [X] T028 [US2] Implement the folder path and `recover` in `src-tauri/src/local_data/clear.rs`; call `recover` once in the
+- [x] T028 [US2] Implement the folder path and `recover` in `src-tauri/src/local_data/clear.rs`; call `recover` once in the
       session start next to `storage::maintenance` (find the call in `instances/open.rs`), before enabling kind writers;
       never fail the open (log only), but block writers and report incomplete recovery if rows exist after a committed delete.
-- [X] T029 [US2] Write the failing test for `busy` in `src-tauri/src/local_data/clear_tests.rs`: a kind whose owner says
+- [x] T029 [US2] Write the failing test for `busy` in `src-tauri/src/local_data/clear_tests.rs`: a kind whose owner says
       busy returns `Busy{kind}` and changes nothing; the command does not wait.
-- [X] T030 [US2] Implement the owners' hook in `src-tauri/src/local_data/mod.rs`: `trait Owner { fn busy(&self) -> Option<String>; fn
+- [x] T030 [US2] Implement the owners' hook in `src-tauri/src/local_data/mod.rs`: `trait Owner { fn busy(&self) -> Option<String>; fn
 before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry.rs`; acquire a per-kind write barrier before
       folder rename and hold it through deletion, compaction, checkpoint and recovery; every kind writer uses that barrier.
       Kinds without an owner use the default (not busy, nothing before or after).
       Done in `owner.rs` (the registry stays data-only) and `barrier.rs`. Only the barrier infrastructure exists: no kind has
       both tables and folders yet, so no writer checks it; the first such kind (spec 111's self-test) must.
-- [X] T031 [P] [US2] Diagnostic log owner: `src-tauri/src/diagnostic_log/` gets `clear()` that flushes the sink, truncates the
+- [x] T031 [P] [US2] Diagnostic log owner: `src-tauri/src/diagnostic_log/` gets `clear()` that flushes the sink, truncates the
       current file through the sink's own writer and removes the archives (`haex.log.1` …); test in
       `src-tauri/src/diagnostic_log/clear_tests.rs`: after the call the sink writes the next line to a fresh file and no
       old line is in any file.
@@ -198,7 +198,7 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); the folder `models/` is removed; the model rows that point at removed files are handled the way the
       existing "delete a model" path handles a missing file (check `models/commands.rs`; test that the list of models shows
       them as not installed and does not error).
-- [X] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
+- [x] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
       `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).
 - [ ] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
