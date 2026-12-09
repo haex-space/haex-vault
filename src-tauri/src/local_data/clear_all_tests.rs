@@ -42,7 +42,7 @@ fn rows_of(f: &Fixture, table: &str) -> String {
     .expect("rows")
 }
 
-/// Fills two clearable vault kinds, one protected kind and the shared models folder.
+/// Fills two clearable vault kinds, one protected kind and the shared thumbnails cache.
 fn filled() -> Fixture {
     let f = fixture();
     f.db.with_connection(|conn| {
@@ -53,10 +53,10 @@ fn filled() -> Fixture {
     })
     .expect("fill");
     write(
-        &LocalFolder::Models
+        &LocalFolder::Thumbnails
             .path(&f.roots)
-            .expect("models")
-            .join("m.gguf"),
+            .expect("thumbnails")
+            .join("t.png"),
         4096,
     );
     f
@@ -93,10 +93,10 @@ fn every_clearable_vault_kind_with_data_goes_and_the_rest_stays() {
         "a protected kind is not touched"
     );
     assert!(
-        LocalFolder::Models
+        LocalFolder::Thumbnails
             .path(&f.roots)
-            .expect("models")
-            .join("m.gguf")
+            .expect("thumbnails")
+            .join("t.png")
             .exists(),
         "a shared kind stays unless the call says so"
     );
@@ -116,14 +116,14 @@ fn shared_kinds_go_only_when_the_call_includes_them() {
     let reports = run_all(&f, true);
 
     assert!(
-        !LocalFolder::Models
+        !LocalFolder::Thumbnails
             .path(&f.roots)
-            .expect("models")
-            .join("m.gguf")
+            .expect("thumbnails")
+            .join("t.png")
             .exists(),
-        "the models are gone"
+        "the shared cache is gone"
     );
-    assert!(ids(&reports).contains(&"models"), "{reports:?}");
+    assert!(ids(&reports).contains(&"cache"), "{reports:?}");
     assert_eq!(count(&f, "haex_mcp_agent_log_no_sync"), 0);
     assert_eq!(rows_of(&f, "storage_tests_no_sync"), protected);
 }
