@@ -103,7 +103,7 @@ pub enum ContactShareHaexChoice {
     Own {
         devices: Vec<String>,
         relays: Vec<String>,
-        #[ts(optional)]
+        #[ts(optional, as = "Option<_>")]
         #[serde(default)]
         iroh_relays: Vec<String>,
     },
