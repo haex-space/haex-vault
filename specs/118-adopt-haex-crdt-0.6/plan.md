@@ -84,8 +84,7 @@ Spec Kit constitution (`.specify/memory/constitution.md`) and the spaex constitu
 | spaex: no squash merge, Conventional Commits      | Pass. One PR, merged with a merge commit. The commits keep the order of the parts.                                      |
 
 **Note on IV.** The rule governs harness content. The crate is a build dependency, pinned by a release tag as the
-operator decided. `Cargo.lock` records the full commit SHA of that tag. Until `v0.6.1` is released, the branch pins
-the full SHA of the crate's merge commit. It moves to the tag before this PR merges.
+operator decided. `Cargo.lock` records the full commit SHA of that tag.
 
 ## Reuse
 

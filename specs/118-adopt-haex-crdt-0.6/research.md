@@ -4,8 +4,7 @@ Decisions behind [plan.md](plan.md). The crate's upgrade notes are in its README
 
 ## R1. Pin and order of the work
 
-**Decision.** Pin `haex-crdt` by `tag = "v0.6.1"`. Until that tag exists, pin the full SHA of the crate's merge commit
-of spec 005 and switch to the tag before this PR merges.
+**Decision.** Pin `haex-crdt` by `tag = "v0.6.1"`.
 
 The first commit that builds against 0.6.1 has to carry three things together:
 
