@@ -140,6 +140,23 @@ impl RotatingFile {
         self.compact()
     }
 
+    /// Removes every old line: the archives go and the current file is emptied. The file stays open for
+    /// the next record, which is the first line of a new log. A compaction that was interrupted is
+    /// finished first, so no staged copy of old lines is left behind.
+    pub fn clear(&mut self) -> io::Result<()> {
+        self.recover_compaction()?;
+        // A file that is open cannot be renamed or removed on Windows; the handle is made again below.
+        self.file = None;
+        for index in self.archive_indices() {
+            remove_if_exists(&self.archive(index))?;
+        }
+        truncate_file(&self.current(), 0)?;
+        self.size = 0;
+        self.repair_to = None;
+        self.needs_compact = false;
+        self.reopen()
+    }
+
     pub fn flush(&mut self) -> io::Result<()> {
         match self.file.as_mut() {
             Some(file) => file.flush(),
