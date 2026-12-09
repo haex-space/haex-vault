@@ -1,0 +1,16 @@
+# Spike 114 S1 (throwaway, never merged): measures the operator's relays for research.md S1.
+[package]
+name = "spike-114-relays"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+nostr-sdk = { version = "0.45", features = ["local-relay"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+futures = "0.3"
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rand = "0.8"
+base64 = "0.22"

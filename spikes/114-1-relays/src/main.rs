@@ -1,0 +1,220 @@
+//! Spike 114 S1 (throwaway): what the operator's relays do with the host's traffic.
+//!
+//! Reads the relays from `AH_SPIKE_RELAYS` (comma separated) and prints results per relay *number*,
+//! never the address. `--local` measures an in-process relay instead, to check the probe itself.
+//!
+//! Per relay: the round-trip time of a sealed-sized event (publish by A until B's live subscription
+//! delivers it), the largest event accepted, the publish rate before the relay refuses, whether an
+//! expiration mark (NIP-40) is honoured, and whether an ephemeral (non-stored) event passes live and
+//! is not stored.
+
+use std::time::{Duration, Instant};
+
+use base64::Engine;
+use futures::StreamExt;
+use nostr_sdk::client::{Client, ClientNotification};
+use nostr_sdk::local_relay::LocalRelayBuilder;
+use nostr_sdk::prelude::*;
+use rand::RngCore;
+
+const WAIT: Duration = Duration::from_secs(10);
+/// The kind of a sealed host message (a gift wrap).
+const SEALED: u16 = 1059;
+/// An ephemeral kind (NIP-01: 20000 to 29999 are not stored).
+const EPHEMERAL: u16 = 21059;
+
+fn content(bytes: usize) -> String {
+    // Random base64, as a sealed message is: incompressible, the length the relay sees.
+    let mut raw = vec![0u8; bytes * 3 / 4];
+    rand::thread_rng().fill_bytes(&mut raw);
+    base64::engine::general_purpose::STANDARD.encode(raw)
+}
+
+fn event(keys: &Keys, kind: u16, to: PublicKey, bytes: usize, expires: Option<u64>) -> Event {
+    let mut builder = EventBuilder::new(Kind::Custom(kind), content(bytes)).tag(Tag::public_key(to));
+    if let Some(at) = expires {
+        builder = builder.tag(Tag::expiration(Timestamp::from_secs(at)));
+    }
+    builder.finalize(keys).expect("signed")
+}
+
+async fn client(url: &str) -> Client {
+    let client = Client::builder().build();
+    client.add_relay(url).await.expect("relay url");
+    client.connect().and_wait(WAIT).await;
+    client
+}
+
+/// Publishes `event` through `a`; `Ok` when the relay accepted it, else its message.
+async fn publish(a: &Client, event: &Event) -> Result<(), String> {
+    match a.send_event(event).await {
+        Ok(output) if !output.success.is_empty() => Ok(()),
+        Ok(output) => Err(output.failed.into_values().next().unwrap_or_default()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// Waits until `b` delivers the event `id` live; how long it took from `since`.
+async fn arrival(
+    notifications: &mut (impl futures::Stream<Item = ClientNotification> + Unpin),
+    id: EventId,
+    since: Instant,
+) -> Option<Duration> {
+    tokio::time::timeout(WAIT, async {
+        while let Some(note) = notifications.next().await {
+            if let ClientNotification::Event { event, .. } = note {
+                if event.id == id {
+                    return Some(since.elapsed());
+                }
+            }
+        }
+        None
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+async fn stored(c: &Client, id: EventId) -> bool {
+    c.fetch_events(Filter::new().id(id))
+        .timeout(WAIT)
+        .await
+        .map(|events| events.into_iter().any(|e| e.id == id))
+        .unwrap_or(false)
+}
+
+fn ms(d: Duration) -> String {
+    format!("{} ms", d.as_millis())
+}
+
+async fn measure(number: usize, url: &str) {
+    println!("## relay {number}");
+    let (ka, kb) = (Keys::generate(), Keys::generate());
+    let (a, b) = (client(url).await, client(url).await);
+    let mut notifications = b.notifications();
+    let filter = Filter::new()
+        .kinds([Kind::Custom(SEALED), Kind::Custom(EPHEMERAL)])
+        .pubkey(kb.public_key())
+        .limit(0);
+    if let Err(error) = b.subscribe(filter).await {
+        println!("subscribe failed: {error}");
+        return;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    // 1. Round trip of a 4 KiB sealed event, 20 times one after the other.
+    let mut times = Vec::new();
+    for _ in 0..20 {
+        let e = event(&ka, SEALED, kb.public_key(), 4096, None);
+        let start = Instant::now();
+        if let Err(error) = publish(&a, &e).await {
+            println!("rtt: publish refused: {error}");
+            break;
+        }
+        match arrival(&mut notifications, e.id, start).await {
+            Some(d) => times.push(d),
+            None => println!("rtt: an event did not arrive within {WAIT:?}"),
+        }
+    }
+    times.sort();
+    if !times.is_empty() {
+        let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize];
+        println!(
+            "rtt 4 KiB: n={} min {} median {} p95 {} max {}",
+            times.len(),
+            ms(times[0]),
+            ms(at(0.5)),
+            ms(at(0.95)),
+            ms(*times.last().unwrap())
+        );
+    }
+
+    // 2. The largest event accepted (content bytes; the event adds about 300 bytes).
+    for kib in [16, 32, 48, 60, 64, 96, 128, 256, 512, 1024] {
+        let e = event(&ka, SEALED, kb.public_key(), kib * 1024, None);
+        let size = e.as_json().len();
+        let start = Instant::now();
+        match publish(&a, &e).await {
+            Ok(()) => {
+                let live = arrival(&mut notifications, e.id, start).await;
+                println!(
+                    "size {kib} KiB (event {size} B): accepted, live {}",
+                    live.map_or("no".to_owned(), ms)
+                );
+            }
+            Err(error) => println!("size {kib} KiB (event {size} B): refused: {error}"),
+        }
+    }
+
+    // 3. Publish rate: bursts of 1 KiB events at a rising rate for 5 s each.
+    for per_second in [5u64, 10, 20, 50, 100] {
+        let total = per_second * 5;
+        let (mut ok, mut refused, mut first_refusal) = (0, 0, None);
+        let start = Instant::now();
+        for n in 0..total {
+            let due = start + Duration::from_millis(n * 1000 / per_second);
+            tokio::time::sleep_until(due.into()).await;
+            let e = event(&ka, SEALED, kb.public_key(), 1024, None);
+            match publish(&a, &e).await {
+                Ok(()) => ok += 1,
+                Err(error) => {
+                    refused += 1;
+                    first_refusal.get_or_insert(error);
+                }
+            }
+        }
+        println!(
+            "rate {per_second}/s for 5 s: accepted {ok}, refused {refused}{}",
+            first_refusal.map(|e| format!(" (first: {e})")).unwrap_or_default()
+        );
+        if refused > 0 {
+            break;
+        }
+    }
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    // 4. Expiration (NIP-40): one that expires in 5 s, and one already expired.
+    let now = Timestamp::now().as_secs();
+    let soon = event(&ka, SEALED, kb.public_key(), 1024, Some(now + 5));
+    let past = event(&ka, SEALED, kb.public_key(), 1024, Some(now - 60));
+    println!("expiring in 5 s: publish {:?}", publish(&a, &soon).await.map(|()| "accepted"));
+    println!("already expired: publish {:?}", publish(&a, &past).await.map(|()| "accepted"));
+    println!("expiring in 5 s: stored right after: {}", stored(&b, soon.id).await);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    println!("expiring in 5 s: stored 10 s later: {}", stored(&b, soon.id).await);
+    println!("already expired: stored: {}", stored(&b, past.id).await);
+
+    // 5. An ephemeral event: delivered live, not stored.
+    let e = event(&ka, EPHEMERAL, kb.public_key(), 4096, None);
+    let start = Instant::now();
+    match publish(&a, &e).await {
+        Ok(()) => {
+            let live = arrival(&mut notifications, e.id, start).await;
+            println!(
+                "ephemeral kind {EPHEMERAL}: accepted, live {}, stored {}",
+                live.map_or("no".to_owned(), ms),
+                stored(&b, e.id).await
+            );
+        }
+        Err(error) => println!("ephemeral kind {EPHEMERAL}: refused: {error}"),
+    }
+    a.shutdown().await;
+    b.shutdown().await;
+}
+
+#[tokio::main]
+async fn main() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    if std::env::args().any(|a| a == "--local") {
+        let relay = LocalRelayBuilder::default().build();
+        relay.run().await.expect("local relay");
+        let url = relay.url().await.to_string();
+        measure(0, &url).await;
+        return;
+    }
+    let relays = std::env::var("AH_SPIKE_RELAYS").expect("AH_SPIKE_RELAYS is not set");
+    for (n, url) in relays.split(',').map(str::trim).filter(|u| !u.is_empty()).enumerate() {
+        measure(n + 1, url).await;
+    }
+}
