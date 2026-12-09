@@ -2,7 +2,7 @@
 //! after its step succeeded (FR-015), a failing file noted and the rest going on (FR-023), and the
 //! cancel token checked between steps and handed to every copy (FR-026).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tokio_util::sync::CancellationToken;
 
@@ -148,10 +148,18 @@ pub async fn execute(target: &Target<'_>, steps: &[Step]) -> Executed {
     target.progress.planned(files, bytes);
     let mut in_a_row = 0u32;
     let implied = implied_folders(target, steps);
+    // Paths whose version at the target could not be set aside: the copy that follows would
+    // replace the version that has to stay (FR-012), so it waits for the next run.
+    let mut aside_failed: BTreeSet<&str> = BTreeSet::new();
     for step in steps {
         if target.cancel.is_cancelled() {
             done.cancelled = true;
             break;
+        }
+        if let Step::Copy { path, .. } = step {
+            if aside_failed.contains(path.as_str()) {
+                continue;
+            }
         }
         if let Step::Folder { side, path } = step {
             if implied.contains(&(*side, path.clone())) {
@@ -165,6 +173,9 @@ pub async fn execute(target: &Target<'_>, steps: &[Step]) -> Executed {
                 break;
             }
             Err(StepError::Failed(error)) => {
+                if let Step::Aside { path, .. } = step {
+                    aside_failed.insert(path.as_str());
+                }
                 done.counts.errors += 1;
                 done.items.push(
                     RunItem::new(SyncRuleRunAction::Error, side_of(step), path_of(step))

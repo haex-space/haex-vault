@@ -160,8 +160,12 @@ export function useExtensionHost() {
     }>('extension-notification-in-app', (event) => {
       const { extensionId, title, body, tag } = event.payload
       toast(title, {
-        // Like on the system, a tagged message replaces the extension's earlier one.
-        id: tag === null ? undefined : `${extensionId}:${tag}`,
+        // Like on the system, a tagged message replaces the extension's earlier one. The id names
+        // the extension, so the message history keeps it under the extension's name (spec 117 R4).
+        id:
+          tag === null
+            ? `ext:${extensionId}:${crypto.randomUUID()}`
+            : `ext:${extensionId}:${tag}`,
         description: body ?? undefined,
         action: {
           label: t('extensions.notification.open'),

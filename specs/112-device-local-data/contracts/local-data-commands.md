@@ -37,7 +37,8 @@ called, so a caller other than the page can only be the catalog action (guardrai
 LocalDataReport {
   kindId: string,
   scope: "vault" | "shared",
-  freedBytes: number,
+  freedBytes: number,               // known bytes freed; partial if measurementError is set
+  measurementError?: string,       // deletion completed, but a post-delete size could not be read
   compacted: boolean,
   needsBytes?: number,           // only when VACUUM was skipped for lack of space
   left: { what: string, why: string }[],   // empty on success

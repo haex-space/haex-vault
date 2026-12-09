@@ -7,6 +7,7 @@
 //! "Standard" or "Ausführlich", lives in a table of the vault that does not sync ([`expiry`]) and
 //! falls back to "Standard" after 24 hours or at the next start of the app.
 
+pub mod clear;
 pub mod commands;
 pub(crate) mod expiry;
 pub mod level;

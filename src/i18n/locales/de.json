@@ -1042,6 +1042,11 @@
             "keywords": "Passwort Passphrase Kennwort Vault entsperren ändern"
           }
         },
+        "messages": {
+          "title": "Meldungen",
+          "description": "Jede Meldung, die die App gezeigt hat, zum Nachlesen, auch die verpassten.",
+          "keywords": "Meldungen Fehler Fehlermeldung Warnung Toast Hinweis Protokoll Log Verlauf Ticket Fehlerbericht verpasst nachlesen"
+        },
         "appearance": {
           "title": "Erscheinungsbild",
           "description": "Farbschema, Hintergrund und Farben.",
@@ -2242,6 +2247,16 @@
     "messageHistory": {
       "entry": {
         "repeats": "{count}× angezeigt"
+      },
+      "title": "Meldungen",
+      "loading": "Meldungen werden geladen …",
+      "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
+      "older": "Ältere laden",
+      "kinds": {
+        "error": "Fehler",
+        "warning": "Warnung",
+        "success": "Erledigt",
+        "info": "Hinweis"
       }
     }
   },

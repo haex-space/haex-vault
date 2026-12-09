@@ -1042,6 +1042,11 @@
             "keywords": "password passphrase vault unlock change"
           }
         },
+        "messages": {
+          "title": "Messages",
+          "description": "Every message the app showed, to read again, also the ones you missed.",
+          "keywords": "messages errors error message warning toast notice log history ticket bug report missed read again"
+        },
         "appearance": {
           "title": "Appearance",
           "description": "Color scheme, background and colors.",
@@ -2242,6 +2247,16 @@
     "messageHistory": {
       "entry": {
         "repeats": "shown {count} times"
+      },
+      "title": "Messages",
+      "loading": "Loading messages …",
+      "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
+      "older": "Load older",
+      "kinds": {
+        "error": "Error",
+        "warning": "Warning",
+        "success": "Done",
+        "info": "Notice"
       }
     }
   },

@@ -135,6 +135,11 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
       'settings.diagnosticLog.title',
     ],
   }),
+  // Spec 117: every toast shown in this vault, to read again later.
+  subView('general.messages', 'general/messages', 'general', {
+    icon: 'lucide:message-square-warning',
+    overviewRow: true,
+  }),
   // Reached from its row in "Grundeinstellung"; an agent opens it with `wm.app.open` (FR-014).
   subView('general.basic.password', 'general/basic/password', 'general.basic', {
     icon: 'lucide:key-round',
