@@ -10,7 +10,8 @@
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
-//! sender's result stream, and a row in the command log. The nonce, the effect of the handler,
+//! sender's result stream, and a row in the command log; an `output` that needs an upload gets its
+//! result when the upload ends (contracts/protocol.md, "Outputs"). The nonce, the effect of the handler,
 //! the result and the log row are written in one transaction. What has to reach the agent is
 //! handed on after that commit, in the order of the commits (contracts/protocol.md, "Delivery to
 //! the agent").
@@ -19,16 +20,16 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::config::HostConfig;
 use super::log::{self, LogOutcome};
+use super::results::{self, Answer};
 use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{
     Class, Command, Envelope, MessageType, Outcome, ParseError, Reason,
 };
-use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 use crate::agent_host::protocol::validity;
 
@@ -38,6 +39,8 @@ pub struct Call<'a> {
     /// The session the envelope names; `None` on the control stream.
     pub session: Option<&'a str>,
     pub command: &'a Command,
+    /// The nonce of the command: what its result names in `of`.
+    pub nonce: &'a str,
     /// The effective time of the intake: `max(clock, high-water mark)`.
     pub now_ms: i64,
 }
@@ -66,6 +69,9 @@ pub enum Reply {
     /// The command is accepted and its effect on the host is written; what still has to reach
     /// the agent runs after the commit. The result says `accepted`, the log `accepted-pending`.
     Pending(Option<Value>, AfterCommit),
+    /// The command is accepted, but its result comes later: the work after the commit appends it
+    /// and settles the log row, which stays `accepted-pending` with the nonce until then.
+    Deferred(AfterCommit),
     Refused(Reason),
 }
 
@@ -101,6 +107,8 @@ pub enum Received {
         outcome: Outcome,
         reason: Option<Reason>,
     },
+    /// The command was accepted; its result follows when the work it started ends.
+    Deferred,
 }
 
 pub struct Intake {
@@ -231,6 +239,7 @@ impl Intake {
                                         sender,
                                         session,
                                         command: &command,
+                                        nonce: &envelope.nonce,
                                         now_ms: effective,
                                     },
                                 )
@@ -249,37 +258,43 @@ impl Intake {
                     "nonce appeared during command transaction",
                 ));
             }
-            let (outcome, reason, data, after) = match reply {
-                Reply::Accepted(data) => (Outcome::Accepted, None, data, None),
-                Reply::Pending(data, after) => (Outcome::Accepted, None, data, Some(after)),
-                Reply::Refused(reason) => (Outcome::Refused, Some(reason), None, None),
+            let (answer, after) = match reply {
+                Reply::Accepted(data) => (Some((Outcome::Accepted, None, data)), None),
+                Reply::Pending(data, after) => (Some((Outcome::Accepted, None, data)), Some(after)),
+                Reply::Deferred(after) => (None, Some(after)),
+                Reply::Refused(reason) => (Some((Outcome::Refused, Some(reason), None)), None),
             };
-            let mut body = json!({ "of": envelope.nonce, "outcome": outcome });
-            if let Some(reason) = reason {
-                body["reason"] = json!(reason);
-            }
-            if let Some(data) = data {
-                body["data"] = data;
-            }
-            let result_seq =
-                tx.append_result(&sender, kind.as_str(), &body, effective, &mut |seq| {
-                    let result = Envelope::new(
-                        None,
-                        seq,
-                        MessageType::Result,
+            let received = match answer {
+                None => Received::Deferred,
+                Some((outcome, reason, data)) => {
+                    let result_seq = results::append(
+                        tx,
+                        self.seal.as_ref(),
+                        &sender,
+                        kind.as_str(),
+                        Answer {
+                            of: &envelope.nonce,
+                            outcome,
+                            reason,
+                            data,
+                        },
                         effective,
-                        effective.saturating_add(EVENT_VALIDITY_MS),
-                        body.clone(),
-                    );
-                    let bytes = result.to_bytes().map_err(|e| e.to_string())?;
-                    self.seal
-                        .seal(&sender, &bytes, effective)
-                        .map_err(|e| e.to_string())
-                })?;
-            let logged = match (outcome, &after) {
-                (Outcome::Refused, _) => LogOutcome::Refused,
-                (_, Some(_)) => LogOutcome::AcceptedPending,
-                (_, None) => LogOutcome::Accepted,
+                    )?;
+                    Received::Answered {
+                        result_seq,
+                        outcome,
+                        reason,
+                    }
+                }
+            };
+            let (logged, reason) = match &received {
+                Received::Answered {
+                    outcome: Outcome::Refused,
+                    reason,
+                    ..
+                } => (LogOutcome::Refused, *reason),
+                _ if after.is_some() => (LogOutcome::AcceptedPending, None),
+                _ => (LogOutcome::Accepted, None),
             };
             let log_id = log::record(
                 tx,
@@ -290,11 +305,9 @@ impl Intake {
                 logged,
                 reason,
             )?;
-            let received = Received::Answered {
-                result_seq,
-                outcome,
-                reason,
-            };
+            if received == Received::Deferred {
+                log::remember_nonce(tx, log_id, &envelope.nonce)?;
+            }
             Ok((received, after.map(|after| (after, log_id))))
         })?;
         if let Some((AfterCommit(work), log_id)) = after {

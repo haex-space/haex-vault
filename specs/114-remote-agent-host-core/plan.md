@@ -60,7 +60,8 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
 Against `.specify/memory/constitution.md` (version 1.4.0):
 
-- **I. No secrets in git**: Pass. Nothing in the spec, plan or notes holds a key, token or address. The spikes read relay
+- **I. No secrets in git**: Pass. An output fetched as a file leaves the host encrypted, with its key only inside the sealed
+  result, and is deleted after 24 hours (research R13); recorded in the ADR of T063. Nothing in the spec, plan or notes holds a key, token or address. The spikes read relay
   addresses from the environment and write none down (research R12). The host's transcripts may hold source code and secrets;
   they live on the machine and are never synced or committed.
 - **II. No local absolute paths in versioned config**: Pass. Every path in the plan is repository-relative or an
@@ -71,7 +72,9 @@ Against `.specify/memory/constitution.md` (version 1.4.0):
 - **VI. Self-modifying instructions are review-gated**: Not touched here. Step 5 installs hooks into the agents' settings;
   that change MUST be proposed for review, never written silently. Recorded for that step.
 - **VII. Relay unavailability never blocks local work**: Applies. Store first, publish from an outbox, the agent never waits;
-  a test runs a whole session with the relay offline (research R10).
+  a test runs a whole session with the relay offline (research R10). A blob server that is down refuses only the fetch of a
+  large output (`blobUnavailable`); the session and its events go on (research R13). A request whose whole body is over
+  `OUTPUT_INLINE_BYTES` cannot be answered until the server is back, because a controller must fetch it first (rule 9).
 - **VIII. No concealment instructions**: Pass. The host passes agent output on as it is; a shortened result is always marked
   (`truncated`) and names the output it was cut from, so nothing is hidden by shortening.
 - **Development Workflow**: Pull requests from topic branches, rebase-merge or merge-commit, never squash; Conventional
@@ -120,7 +123,9 @@ src-tauri/src/agent_host/
 │   ├── handlers_read.rs         # list, resultHistory, history
 │   ├── handlers_write.rs        # start, answer, instruction, interrupt, stop
 │   ├── control_queue.rs         # per-session delivery to the agent, interrupt and stop first
-│   ├── outputs.rs               # large outputs stored whole, read in chunks
+│   ├── outputs.rs               # large outputs stored whole, fetched inline or as a file
+│   ├── hxcf.rs                  # HXCF v1 writer (the chat's file format, own code)
+│   ├── blobs.rs                 # the BlobStore seam, uploads and their deletion
 │   ├── outbox.rs                # publish from the outbox, retry, back-off
 │   ├── log.rs                   # the command log
 │   ├── agent.rs                 # AgentLauncher, AgentSession, the line format
@@ -128,7 +133,7 @@ src-tauri/src/agent_host/
 ├── controller/                  # pure
 │   └── view.rs                  # per-session view: duplicates, gaps, catch-up
 ├── testing/                     # #[cfg(test)]
-│   ├── fake_agent.rs  memory_relay.rs  manual_clock.rs  test_seal.rs  rng.rs  harness.rs
+│   ├── fake_agent.rs  memory_relay.rs  manual_clock.rs  test_seal.rs  rng.rs  harness.rs  memory_blobs.rs
 └── *_tests.rs                   # next to each module, plus commands_matrix, randomised, purity and the quickstart scenario
 ```
 

@@ -12,9 +12,11 @@ use tokio::sync::{Mutex as AsyncMutex, Notify};
 
 use super::fake_agent::{FakeLauncher, Script};
 use super::manual_clock::ManualClock;
+use super::memory_blobs::InMemoryBlobStore;
 use super::memory_relay::InMemoryRelay;
 use super::test_seal::TestSeal;
 use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
+use crate::agent_host::host::blobs::{BlobStore, Blobs};
 use crate::agent_host::host::commands::{Intake, Received};
 use crate::agent_host::host::config::HostConfig;
 use crate::agent_host::host::outbox::{Outbox, Pass};
@@ -49,6 +51,9 @@ pub(crate) struct HostHarness {
     pub(crate) intake: Intake,
     pub(crate) sessions: Sessions,
     pub(crate) outbox: Arc<Outbox>,
+    /// The blob server, which outlives a restart of the host, and the host's uploads to it.
+    pub(crate) blob_server: Arc<InMemoryBlobStore>,
+    pub(crate) blobs: Arc<Blobs>,
     /// What the host reads from the relay: the commands of its controllers.
     host_subscription: AsyncMutex<Option<Subscription>>,
     pub(crate) host_key: PeerKey,
@@ -95,6 +100,7 @@ impl HostHarness {
             dir,
             clock,
             relay,
+            InMemoryBlobStore::new(),
             &controllers,
             config,
             skew_tolerance_ms,
@@ -103,10 +109,12 @@ impl HostHarness {
     }
 
     /// The host as it opens its store: it recovers what an earlier run left (T049).
+    #[allow(clippy::too_many_arguments)]
     fn open(
         dir: TempDir,
         clock: ManualClock,
         relay: Arc<InMemoryRelay>,
+        blob_server: Arc<InMemoryBlobStore>,
         controllers: &[PeerKey],
         config: HostConfig,
         skew_tolerance_ms: i64,
@@ -133,6 +141,12 @@ impl HostHarness {
         )
         .expect("the intake starts");
         let wake = Arc::new(Notify::new());
+        let blobs = Blobs::new(
+            Arc::clone(&store),
+            Arc::clone(&seal),
+            Arc::clone(&blob_server) as Arc<dyn BlobStore>,
+            Arc::clone(&wake),
+        );
         let sessions = Sessions::new(
             Arc::clone(&store),
             seal,
@@ -143,7 +157,7 @@ impl HostHarness {
         sessions.recover().expect("the host recovers");
         let launcher = Arc::new(FakeLauncher::new(scripts));
         handlers_read::register(&mut intake);
-        outputs::register(&mut intake);
+        outputs::register(&mut intake, Arc::clone(&blobs));
         handlers_write::register(
             &mut intake,
             sessions.clone(),
@@ -157,6 +171,8 @@ impl HostHarness {
         ));
         Self {
             relay,
+            blob_server,
+            blobs,
             sessions,
             outbox,
             host_subscription: AsyncMutex::new(None),
@@ -185,6 +201,7 @@ impl HostHarness {
             self._dir,
             self.clock,
             self.relay,
+            self.blob_server,
             &keys,
             config,
             self.skew_tolerance_ms,
@@ -246,6 +263,11 @@ impl HostHarness {
             u64::try_from(ms).expect("time moves forward"),
         ))
         .await;
+    }
+
+    /// Deletes the output files that are due, as the host's tick does; how many.
+    pub(crate) async fn sweep_blobs(&self) -> usize {
+        self.blobs.sweep().await.expect("the store works")
     }
 
     /// Reads what the relay holds for the host and gives every message to the intake; the number of

@@ -7,8 +7,12 @@ pub const MAX_EVENT_BYTES: usize = 16 * 1024;
 pub const MAX_RECOVERY_ITEM_BYTES: usize = 12 * 1024;
 /// Maximum page size for list, history and result-history commands.
 pub const MAX_PAGE_ITEMS: u32 = 32;
-/// The largest chunk of a stored output a `result` carries.
-pub const OUTPUT_CHUNK_BYTES: usize = 8 * 1024;
+/// The largest output a `result` carries whole; a larger one is fetched as an encrypted file
+/// (contracts/protocol.md, "Outputs").
+pub const OUTPUT_INLINE_BYTES: usize = 8 * 1024;
+/// The largest output the host stores: the chat's limit of a file (`chat/peer/files/crypto.rs`,
+/// `MAX_PLAINTEXT`), so that its reader takes every file the host writes.
+pub const OUTPUT_MAX_BYTES: usize = 200 * 1024 * 1024;
 /// The largest sealed message: the chat's own limit for a wrap (`chat/peer/wrap.rs`).
 pub const MAX_SEALED_BYTES: usize = 60 * 1024;
 /// The most of a result's text a `step` event carries; the rest is fetched as an output.
@@ -33,19 +37,23 @@ pub const EVENT_VALIDITY_MS: i64 = 30 * DAY_MS;
 pub const COMMAND_VALIDITY_MS: i64 = DAY_MS;
 /// The default validity of a `start` command; the person can change it at the host.
 pub const DEFAULT_START_VALIDITY_MS: i64 = 10 * MINUTE_MS;
+/// How long an output's file stays on the blob server after its first upload attempt
+/// (contracts/protocol.md, "Outputs").
+pub const FILE_LIFETIME_MS: i64 = DAY_MS;
 /// The default tolerance for a difference between two devices' clocks.
 pub const DEFAULT_SKEW_TOLERANCE_MS: i64 = 2 * MINUTE_MS;
 
-// A step's text fits in a chunk, a chunk in an event, an event in a sealed message: checked when
-// the constants are compiled, so that changing one cannot break the order.
+// A step's text fits in an inline output, an inline output in an event, an event in a sealed
+// message: checked when the constants are compiled, so that changing one cannot break the order.
 const _: () = {
-    assert!(STEP_TEXT_BYTES < OUTPUT_CHUNK_BYTES);
+    assert!(STEP_TEXT_BYTES < OUTPUT_INLINE_BYTES);
     assert!(MAX_RECOVERY_ITEM_BYTES < MAX_EVENT_BYTES);
     // A `request` event holds two previews, and a `created` event two short fields, with room left.
     assert!(2 * REQUEST_PREVIEW_BYTES < MAX_RECOVERY_ITEM_BYTES);
     assert!(4 * TITLE_MAX_BYTES + 4 * BRANCH_MAX_BYTES < MAX_RECOVERY_ITEM_BYTES);
-    assert!(OUTPUT_CHUNK_BYTES < MAX_EVENT_BYTES);
-    // An `output` result carries one chunk in base64.
-    assert!(OUTPUT_CHUNK_BYTES.div_ceil(3) * 4 < MAX_RECOVERY_ITEM_BYTES);
+    assert!(OUTPUT_INLINE_BYTES < MAX_EVENT_BYTES);
+    // An `output` result carries an inline output in base64.
+    assert!(OUTPUT_INLINE_BYTES.div_ceil(3) * 4 < MAX_RECOVERY_ITEM_BYTES);
+    assert!(OUTPUT_INLINE_BYTES < OUTPUT_MAX_BYTES);
     assert!(MAX_EVENT_BYTES < MAX_SEALED_BYTES);
 };

@@ -1,10 +1,9 @@
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
 use serde_json::{json, Value};
 
 use crate::agent_host::host::store::StoredEvent;
 use crate::agent_host::protocol::envelope::MessageType;
-use crate::agent_host::protocol::limits::{OUTPUT_CHUNK_BYTES, REQUEST_PREVIEW_BYTES};
+use crate::agent_host::protocol::limits::REQUEST_PREVIEW_BYTES;
+use crate::agent_host::testing::controller_rig::open_output;
 use crate::agent_host::testing::fake_agent::{big_text, ControlCall, Script};
 use crate::agent_host::testing::harness::HostHarness;
 
@@ -191,13 +190,15 @@ async fn big_request() -> (HostHarness, String, String, Vec<String>) {
     (host, id, prompt, options)
 }
 
-fn fetch(host: &HostHarness, id: &str, output_id: &str, offset: u64, length: usize) -> Value {
+/// Fetches an output with one `output` and waits for its result, also one that follows an upload.
+async fn fetch(host: &HostHarness, id: &str, output_id: &str) -> Value {
     host.send_command(
         0,
         MessageType::Output,
         Some(id),
-        json!({ "outputId": output_id, "offset": offset, "length": length }),
+        json!({ "outputId": output_id }),
     );
+    host.settle().await;
     host.last_result(0)
 }
 
@@ -219,27 +220,10 @@ async fn a_shortened_request_is_marked_and_names_the_whole_request() {
     assert_eq!(shown_options, REQUEST_PREVIEW_BYTES);
     let output_id = request["outputId"].as_str().expect("an output id");
 
-    // Fetched in chunks, the output is the whole request.
-    let mut bytes = Vec::new();
-    loop {
-        let result = fetch(
-            &host,
-            &id,
-            output_id,
-            bytes.len() as u64,
-            OUTPUT_CHUNK_BYTES,
-        );
-        assert_eq!(result["outcome"], "accepted", "{result}");
-        let chunk = STANDARD
-            .decode(result["data"]["bytes"].as_str().expect("bytes"))
-            .expect("base64");
-        let size = result["data"]["size"].as_u64().expect("a size");
-        assert!(chunk.len() <= OUTPUT_CHUNK_BYTES);
-        bytes.extend(chunk);
-        if bytes.len() as u64 >= size {
-            break;
-        }
-    }
+    // Fetched with one command, the output is the whole request.
+    let result = fetch(&host, &id, output_id).await;
+    assert_eq!(result["outcome"], "accepted", "{result}");
+    let bytes = open_output(&host, &result["data"]).expect("the output opens");
     let whole: Value = serde_json::from_slice(&bytes).expect("the request as JSON");
     assert_eq!(
         whole,
@@ -248,24 +232,14 @@ async fn a_shortened_request_is_marked_and_names_the_whole_request() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn output_refuses_a_bad_length_and_an_output_the_session_does_not_have() {
+async fn output_refuses_an_output_the_session_does_not_have() {
     let (host, id, _, _) = big_request().await;
     let output_id = events(&host, &id)[1].body["outputId"]
         .as_str()
         .expect("an output id")
         .to_owned();
 
-    for length in [0, OUTPUT_CHUNK_BYTES + 1] {
-        assert_eq!(
-            fetch(&host, &id, &output_id, 0, length)["reason"],
-            "malformed"
-        );
-    }
-    assert_eq!(fetch(&host, &id, "nothing", 0, 16)["reason"], "malformed");
-    // Past the end there is nothing more.
-    let past = fetch(&host, &id, &output_id, 1 << 30, 16);
-    assert_eq!(past["outcome"], "accepted");
-    assert_eq!(past["data"]["bytes"], "");
+    assert_eq!(fetch(&host, &id, "nothing").await["reason"], "malformed");
 
     // Another session does not have this output.
     let other = host
@@ -281,7 +255,7 @@ async fn output_refuses_a_bad_length_and_an_output_the_session_does_not_have() {
         })
         .expect("created");
     assert_eq!(
-        fetch(&host, &other, &output_id, 0, 16)["reason"],
+        fetch(&host, &other, &output_id).await["reason"],
         "malformed"
     );
 }

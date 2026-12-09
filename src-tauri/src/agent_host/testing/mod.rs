@@ -9,6 +9,7 @@ pub(crate) mod controller_rig;
 pub(crate) mod fake_agent;
 pub(crate) mod harness;
 pub(crate) mod manual_clock;
+pub(crate) mod memory_blobs;
 pub(crate) mod memory_relay;
 pub(crate) mod rng;
 pub(crate) mod test_seal;
