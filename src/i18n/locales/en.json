@@ -797,7 +797,7 @@
         "chat-files-cache": {
           "name": "Chat files",
           "purpose": "Files of chat messages kept on this device.",
-          "reason": "These may be the only copy of received files on this device."
+          "reason": "Holds the keys that delete the files you sent from the server; without them those files stay there for good."
         },
         "models": {
           "name": "Downloaded models",
@@ -837,7 +837,7 @@
         "chat-gate": {
           "name": "Chat contact requests",
           "purpose": "Requests and answers of the contact gate.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "These rows guard against old or repeated answers to contact requests; without them an old answer could undo a newer decision."
         },
         "migration-journals": {
           "name": "Journals of updates",
@@ -852,7 +852,7 @@
         "sync-rules": {
           "name": "Sync rules",
           "purpose": "The rules that copy files between places.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "These are your own rules for copying files; deleting them removes every rule and you would have to set them up again."
         },
         "device-settings": {
           "name": "Settings of this device",
@@ -862,7 +862,7 @@
         "contacts-link": {
           "name": "Link to the phone's contacts",
           "purpose": "Which contact of the phone belongs to which contact here.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "Without this link, contacts you removed could come back from the phone, and a device link in progress could not be finished."
         },
         "encrypted-folders": {
           "name": "Keys of encrypted folders",
