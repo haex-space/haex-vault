@@ -5,6 +5,8 @@ import { test } from 'node:test'
 
 import {
   canBuild,
+  fromArgs,
+  reconcileOwnSelection,
   selectAll,
   selectNone,
   toArgs,
@@ -116,6 +118,39 @@ test('deselecting a device or a relay removes it from the arguments', () => {
     devices: ['d2'],
     relays: ['wss://one'],
     irohRelays: ['https://i2', 'https://i1'],
+  })
+})
+
+test('an omitted iroh relay list defaults to no relays', () => {
+  const selection = fromArgs({
+    ...selectAll(own),
+    haex: { kind: 'own', devices: ['d1'], relays: ['wss://one'] },
+  })
+  assert.deepEqual(selection.haex, {
+    kind: 'own',
+    devices: ['d1'],
+    relays: ['wss://one'],
+    irohRelays: [],
+  })
+})
+
+test('refreshing relay options does not select newly available relays', () => {
+  const refreshed: ShareOptions = {
+    ...own,
+    haex: {
+      kind: 'own',
+      canSign: true,
+      devices: [{ devicePubkey: 'd1' }],
+      relays: ['wss://one'],
+      irohRelays: ['https://i3'],
+    },
+  }
+  const selection = reconcileOwnSelection(selectAll(own), refreshed)
+  assert.deepEqual(selection.haex, {
+    kind: 'own',
+    devices: ['d1'],
+    relays: ['wss://one'],
+    irohRelays: [],
   })
 })
 
