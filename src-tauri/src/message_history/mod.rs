@@ -10,4 +10,8 @@
 //! are read where they are kept, never copied (FR-004). The rows are bounded to 30 days and the newest
 //! 500 of this device (FR-008).
 
+pub mod commands;
 pub mod notify;
+pub mod session;
+pub mod store;
+pub mod types;

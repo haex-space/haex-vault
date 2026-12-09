@@ -211,6 +211,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:diagnostic-log
 
+      - name: Check the message history
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:message-history
+
       - name: Check the voice assistant
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:assistant
