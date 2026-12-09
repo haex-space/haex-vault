@@ -28,7 +28,5 @@
     },
     "inline-tests": []
   },
-  "test_files": [
-    "scripts/check-local-data-folders.ts"
-  ]
+  "test_files": ["scripts/check-local-data-folders.ts"]
 }
