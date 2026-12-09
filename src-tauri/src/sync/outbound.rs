@@ -4,8 +4,9 @@
 //! The sender scans every synced table and the delete log once from the
 //! smallest cursor the receiver named and keeps, per cell, what lies beyond
 //! the receiver's cursor for the cell's origin. It serves nothing beyond
-//! its own progress read before the scan (see [`crate::sync::replica`]), so
-//! the receiver can take that progress over once it applied every page.
+//! its own progress read before the scan (see [`crate::sync::replica`]), held
+//! below every group it parked ([`Replica::served`]), so the receiver can take
+//! that progress over once it applied every page.
 //! Cells are sorted by HLC across all origins and packed into pages that
 //! never share a transaction group.
 
@@ -44,7 +45,7 @@ pub fn serve(replica: &Replica, theirs: &Vector, replace: bool) -> haex_crdt::Re
     if replace {
         return Ok(Served::Pages(serve_pull(replica, &Vector::new())?));
     }
-    let served = replica.progress()?;
+    let served = replica.served()?;
     if crate::sync::resync::is_stale(theirs, &served, std::time::SystemTime::now()) {
         return Ok(Served::Resync);
     }
@@ -67,7 +68,7 @@ pub fn serve_pull_with_budget(
     let db = replica.db();
     let (served, changes) = {
         let _exchange = replica.exchange();
-        let served = replica.progress()?;
+        let served = replica.served()?;
         let tables = query::read(db, |r| synced_tables(r))?;
         let after = scan_cursor(theirs, &served);
         let mut changes = Vec::new();

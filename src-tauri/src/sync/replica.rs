@@ -71,6 +71,17 @@ impl Replica {
         Ok(vector)
     }
 
+    /// What this device serves to a pull: [`Self::progress`], held below every parked group
+    /// ([`crate::sync::inbound::park::cap_below_parked`]). Parked groups are not in the tables a
+    /// pull reads, so progress past one would have the puller count it as received.
+    pub fn served(&self) -> haex_crdt::Result<Vector> {
+        let mut vector = self.progress()?;
+        query::read(&self.db, |r| {
+            crate::sync::inbound::park::cap_below_parked(r, &mut vector)
+        })?;
+        Ok(vector)
+    }
+
     /// What a pull asks for: [`Self::progress`], lowered to right before every parked group to
     /// fetch again, and those groups ([`crate::sync::inbound::park::refetch`]). The stored
     /// progress stays; serving and presence use that.
