@@ -60,6 +60,18 @@ pub fn settle(store: &Store, id: i64, outcome: LogOutcome) -> Result<(), StoreEr
     store.transaction(|tx| settle_in(tx, id, outcome))
 }
 
+/// Sets every `accepted-pending` command to `delivery-uncertain`: after a restart nobody knows
+/// whether it reached the agent, and it is never delivered again. Returns how many.
+pub fn settle_all_pending(tx: &Tx<'_>) -> Result<usize, StoreError> {
+    Ok(tx.tx.execute(
+        "UPDATE command_log SET outcome = ?1 WHERE outcome = ?2",
+        params![
+            LogOutcome::DeliveryUncertain.as_str(),
+            LogOutcome::AcceptedPending.as_str()
+        ],
+    )?)
+}
+
 /// The same inside a transaction of the caller.
 pub fn settle_in(tx: &Tx<'_>, id: i64, outcome: LogOutcome) -> Result<(), StoreError> {
     let changed = tx.tx.execute(

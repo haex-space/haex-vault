@@ -366,26 +366,38 @@ impl Sessions {
         reason: Option<&str>,
     ) -> Result<(), StoreError> {
         let now = (self.clock)();
-        self.store.transaction(|tx| {
-            let Some(session) = tx.session(id)? else {
-                return Err(StoreError::Corrupt("a session to end does not exist"));
-            };
-            if session.state == "done" || session.state == "error" {
-                return Ok(());
-            }
-            self.cancel_queue_in(tx, id, now)?;
-            self.close_requests(tx, id, "sessionEnded", now)?;
-            tx.set_session_state(id, state, reason, Some(now))?;
-            self.append(
-                tx,
-                id,
-                MessageType::State,
-                &json!({ "state": state, "reason": reason }),
-                now,
-            )?;
-            Ok(())
-        })?;
+        self.store
+            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", now))?;
         self.wake.notify_one();
+        Ok(())
+    }
+
+    /// The same inside a transaction of the caller; open requests close with `closed_reason`.
+    pub(crate) fn end_in(
+        &self,
+        tx: &Tx<'_>,
+        id: &str,
+        state: &str,
+        reason: Option<&str>,
+        closed_reason: &str,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        let Some(session) = tx.session(id)? else {
+            return Err(StoreError::Corrupt("a session to end does not exist"));
+        };
+        if session.state == "done" || session.state == "error" {
+            return Ok(());
+        }
+        self.cancel_queue_in(tx, id, now)?;
+        self.close_requests(tx, id, closed_reason, now)?;
+        tx.set_session_state(id, state, reason, Some(now))?;
+        self.append(
+            tx,
+            id,
+            MessageType::State,
+            &json!({ "state": state, "reason": reason }),
+            now,
+        )?;
         Ok(())
     }
 

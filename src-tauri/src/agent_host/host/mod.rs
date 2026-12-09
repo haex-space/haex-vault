@@ -10,6 +10,7 @@ pub mod handlers_write;
 pub mod log;
 pub mod outbox;
 pub mod outputs;
+pub mod recovery;
 pub mod request_store;
 pub mod requests;
 pub mod session_store;
@@ -28,3 +29,11 @@ mod commands_matrix;
 #[cfg(test)]
 #[path = "multi_session_tests.rs"]
 mod multi_session;
+
+#[cfg(test)]
+#[path = "restart_tests.rs"]
+mod restart;
+
+#[cfg(test)]
+#[path = "nonce_tests.rs"]
+mod nonce;

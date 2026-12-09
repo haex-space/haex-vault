@@ -114,6 +114,15 @@ impl ControlQueues {
         queue
     }
 
+    /// Closes every queue and drops what waits in them, without a record: the host shuts down,
+    /// and recovery settles those commands when it opens again.
+    fn close_all(&self) {
+        let ids: Vec<String> = self.map().keys().cloned().collect();
+        for id in ids {
+            self.detach(&id);
+        }
+    }
+
     /// Closes the queue of a session and takes what still waits in it.
     fn detach(&self, id: &str) -> Vec<Job> {
         let Some(queue) = self.map().remove(id) else {
@@ -157,6 +166,13 @@ impl Sessions {
             let queue = Arc::clone(&queue);
             tokio::spawn(async move { sessions.work(&id, &queue, priority).await });
         }
+    }
+
+    /// Shuts the host down: no command reaches an agent any more and nothing is written after
+    /// this; what was on its way is `accepted-pending` and recovery makes it `delivery-uncertain`.
+    pub fn shutdown(&self) {
+        self.queues().close_all();
+        self.store().close();
     }
 
     /// Hands an accepted command, now committed, to the lanes of its session. Runs while the

@@ -255,7 +255,7 @@ cannot be written is never silent (FR-014 to FR-018).
 **Independent test**: restart the host at random points of a scripted session; fetch a large output in chunks and compare
 bytes.
 
-- [ ] T045 [P] [US4] Write the failing `AH/host/restart_tests.rs`: after reopening the store every earlier event is there and
+- [x] T045 [P] [US4] Write the failing `AH/host/restart_tests.rs`: after reopening the store every earlier event is there and
       the next event continues the sequence; a session whose agent cannot be reattached ends `error` with reason
       `hostRestarted`; its open requests are closed with `hostRestarted` and the `closed` events are appended; a controller
       that returns learns it through `history`; a used `(sender, nonce)` is still refused after the restart; a restart while
@@ -271,11 +271,11 @@ bytes.
       before its body and sequence are committed. After a probe write succeeds, the `state(error, storeUnavailable)` event
       and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
       reusing a sequence number; starts are accepted again after the probe succeeds.
-- [ ] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
+- [x] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
       from another sender is a different command; a clock set back does not purge a nonce early; `results` older than 30 days and read-only `command_log` rows older than 30 days are removed while mutating and refused rows stay.
-- [ ] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
+- [x] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. Recovery sets every `accepted-pending` command (logged by T038, whether it was running or still queued) to `delivery-uncertain` and never delivers it again; the outcomes `accepted-pending`, `accepted`, `refused`, `delivery-uncertain` and `cancelled` are those of `command_log` in `specs/114-remote-agent-host-core/data-model.md`.
 - [ ] T050 [US4] Extend `AH/host/outputs.rs` (T037) to step output: the result stored whole and the shortened `step` with its
       `outputId`; apply `MAX_RECOVERY_ITEM_BYTES` to every event body and `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` to the envelope when an event is built.

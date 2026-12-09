@@ -110,6 +110,15 @@ impl Tx<'_> {
         Ok(changed == 1)
     }
 
+    /// The ids of the sessions that have not ended, in the order `(created_at, id)`.
+    pub fn unfinished_sessions(&self) -> Result<Vec<String>, StoreError> {
+        let mut statement = self.tx.prepare(
+            "SELECT id FROM sessions WHERE state NOT IN ('done', 'error') ORDER BY created_at, id",
+        )?;
+        let ids = statement.query_map([], |row| row.get(0))?;
+        Ok(ids.collect::<Result<_, _>>()?)
+    }
+
     /// Up to `limit` sessions after the cursor in the stable order `(created_at, id)`.
     pub fn sessions_after(
         &self,

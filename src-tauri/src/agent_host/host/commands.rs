@@ -141,10 +141,13 @@ impl Intake {
         self.handlers.insert(kind, handler);
     }
 
-    /// Advances the durable clock high-water mark from the host's periodic 60-second tick.
-    /// The caller owns the timer so tests can drive it with their manual clock.
+    /// Advances the durable clock high-water mark from the host's periodic 60-second tick, and
+    /// removes the results and read-only log rows older than 30 days. The caller owns the timer
+    /// so tests can drive it with their manual clock.
     pub fn tick(&self) -> Result<i64, StoreError> {
-        self.store.raise_time((self.clock)())
+        let mark = self.store.raise_time((self.clock)())?;
+        self.store.prune()?;
+        Ok(mark)
     }
 
     /// Takes one sealed message from the relay.
