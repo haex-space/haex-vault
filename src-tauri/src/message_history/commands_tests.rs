@@ -91,6 +91,14 @@ impl Fixture {
     }
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        // The timer runs on Tauri's shared runtime, which outlives this test's Tokio runtime.
+        // Stop it before the temporary vault is removed.
+        self.sessions.end();
+    }
+}
+
 fn toast(id: &str, at: i64) -> MessageHistoryToast {
     MessageHistoryToast {
         id: id.to_owned(),
