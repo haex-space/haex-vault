@@ -1287,14 +1287,13 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   HaexVault, dass Geräte nur auf einem Hauptgerät verknüpft, aufgenommen und
   entfernt werden. Das Entfernen dieses Geräts selbst DARF NICHT angeboten
   werden.
-- **FR-046** („öffentliche Vault-Identität“): Die Unteransicht „Geräte“ MUSS auf
-  jedem Gerät der Vault den öffentlichen Schlüssel der Vault-Identität im
-  Nostr-Format zeigen, als den Namen der Vault in Mitgliederlisten und Rechten
-  von Spaces und Datenfreigaben (Specs 027, 028). Er ist keine Adresse zum
-  Einladen: Eingeladen wird nur über einen Einladungslink des Admins (Spec 027
-  FR-008). Er MUSS sich kopieren, aber
-  nicht ändern lassen (D26). Den privaten Schlüssel DARF die Oberfläche nie
-  zeigen (FR-002).
+- **FR-046** („öffentliche Vault-Identität“): Der öffentliche Schlüssel der Vault-Identität im
+  Nostr-Format MUSS auf jedem Gerät der Vault im Ich-Kontakt stehen (Spec 060 FR-005), mit einem
+  Knopf zum Kopieren; die Unteransicht „Geräte“ zeigt ihn nicht mehr. Er ist der Name der Vault in
+  Mitgliederlisten und Rechten von Spaces und Datenfreigaben (Specs 027, 028) und geht mit jeder
+  Freigabe des Ich-Kontakts mit (Spec 060). Er ist keine Adresse zum Einladen: Eingeladen wird nur
+  über einen Einladungslink des Admins (Spec 027 FR-008). Er lässt sich kopieren, aber nicht
+  ändern (D26). Den privaten Schlüssel DARF die Oberfläche nie zeigen (FR-002).
 - **FR-036**: Agenten mit Leserecht auf die Einstellungen DÜRFEN die Geräteliste
   samt Rollen und Online-Stand und den öffentlichen Schlüssel der
   Vault-Identität abrufen. Verknüpfen, die Wahl der Rolle, Aufnehmen, Ablehnen
