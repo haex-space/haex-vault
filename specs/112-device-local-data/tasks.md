@@ -229,15 +229,15 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
 **Independent Test**: With data in several kinds, delete all: every clearable kind is empty, every protected kind's hash is
 unchanged, a busy kind is reported as left.
 
-- [ ] T039 [US4] Write the failing test in `src-tauri/src/local_data/commands_tests.rs`: `local_data_clear_all(false)` clears every
+- [x] T039 [US4] Write the failing test in `src-tauri/src/local_data/commands_tests.rs`: `local_data_clear_all(false)` clears every
       clearable vault kind with data, leaves shared kinds, leaves protected kinds with an unchanged hash (SC-007); with
       `true` it also clears shared kinds; a busy kind is left with its reason and the others are cleared (US4 scenario 2).
-- [ ] T040 [US4] Implement `local_data_clear_all(includeShared)` in `src-tauri/src/local_data/commands.rs` by calling the single
+- [x] T040 [US4] Implement `local_data_clear_all(includeShared)` in `src-tauri/src/local_data/commands.rs` by calling the single
       deletion per kind in the registry's order; one report per kind.
-- [ ] T041 [US4] The "Delete everything that may be deleted" button in `src/components/settings/LocalDataView.vue`: one
+- [x] T041 [US4] The "Delete everything that may be deleted" button in `src/components/settings/LocalDataView.vue`: one
       confirmation that lists each loss, a separate switch for shared kinds that names the other vaults, the per-kind result
       list after it.
-- [ ] T042 [P] [US4] Tests in `src/lib/localData.test.ts` for the combined confirmation text (every loss listed once, the
+- [x] T042 [P] [US4] Tests in `scripts/check-local-data.ts` for the combined confirmation text (every loss listed once, the
       shared sentence only with the switch).
 
 ## Phase 7: Polish and close-out - PR E
