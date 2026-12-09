@@ -331,7 +331,7 @@ pub(crate) fn combine(agent: Decision, chat: Option<Decision>) -> Decision {
 
 /// The mode a native executor runs a call in: the agent's own mode, tightened by the chat's when
 /// the chat binds the agent. Manual wins because only an executor that sees it asks the user;
-/// Plan is refused by the gate before the call gets here.
+/// Plan blocks changing calls before this point, while safe calls may reach the executor in Plan.
 pub(crate) fn stricter_mode(own: PermissionMode, chat: Option<PermissionMode>) -> PermissionMode {
     match (own, chat) {
         (PermissionMode::Manual, _) | (_, Some(PermissionMode::Manual)) => PermissionMode::Manual,
