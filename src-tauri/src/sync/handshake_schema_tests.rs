@@ -1,6 +1,8 @@
 //! Both sides know the other's version state before either decides (spec 059 FR-005, SC-005),
 //! and a device of another protocol version ends with a refusal, not a decode error (research R2).
 
+use crate::sync::wire::expect_frame;
+use crate::sync::wire::Signature;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 

@@ -1,3 +1,4 @@
+use crate::sync::content_keys::envelope::from_hex;
 use std::collections::BTreeMap;
 
 use haex_crdt::rusqlite;
@@ -9,6 +10,7 @@ use crate::sync::device_list::{sign_list, DeviceList, ListedDevice, Role};
 use crate::sync::keys::random_secret_key;
 use crate::sync::signing::xonly_public_key;
 use crate::sync::test_support::open_vault;
+use nostr::nips::nip44;
 
 fn listed(keys: &DeviceKeys, role: Role, tag: u8) -> ListedDevice {
     ListedDevice {

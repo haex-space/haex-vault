@@ -44,12 +44,6 @@ impl AuthHeader {
         Self(Zeroizing::new(format!("Basic {encoded}")))
     }
 
-    /// The header value, for the tests of other modules that check what an entry makes of itself.
-    #[cfg(test)]
-    pub(crate) fn expose(&self) -> &str {
-        &self.0
-    }
-
     fn header_value(&self) -> Option<HeaderValue> {
         let mut value = HeaderValue::from_str(&self.0).ok()?;
         value.set_sensitive(true);
@@ -249,6 +243,10 @@ impl Http {
             .map_err(|_| SourceFailure::new(SourceErrorKind::BadResponse, "invalid answer"))
     }
 }
+
+#[cfg(test)]
+#[path = "client_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "client_tests.rs"]

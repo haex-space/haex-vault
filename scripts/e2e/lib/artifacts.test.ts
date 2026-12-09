@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { captureFailure } from './artifacts.ts'
 import type { CaptureDevice } from './group.ts'
-import type { Instance } from './instance.ts'
+import type { Instance } from './instance-types.ts'
 import type { Provider } from './provider.ts'
 
 function withRunDir<T>(fn: (runDir: string) => Promise<T>): Promise<T> {

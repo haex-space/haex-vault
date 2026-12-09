@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { createAdb } from './platform/adb.ts'
-import { PACKAGE } from './platform/android.ts'
+import { PACKAGE } from './platform/android-app.ts'
 import { DATABASE_FILE, VAULT_DIR } from './platform/linux.ts'
 
 const ANDROID_PREFIX = 'android:'

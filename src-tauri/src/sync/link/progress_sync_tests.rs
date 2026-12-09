@@ -1,5 +1,6 @@
 //! Both devices show the same progress while the snapshot goes over (spec 106 FR-019, SC-007).
 
+use crate::sync::link::applied;
 use tokio::io::{duplex, split, AsyncWriteExt};
 
 use super::tests::{link, newcomer, Newcomer, Run};

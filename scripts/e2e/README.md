@@ -272,7 +272,7 @@ control's own data — never its displayed text).
 
 `pnpm test:e2e` sets the environment before it spawns `node --test` over the scenario files:
 `E2E_RUN_DIR`, `E2E_APP`, `E2E_CLOSE_BEHAVIOR`, `E2E_TOOLS` (JSON), `E2E_SCENARIO_TIMEOUT_MS`,
-`E2E_TIME_SCALE`, `E2E_KEEP`, `HAEX_E2E_RUN` (the run's process marker). `scripts/e2e/lib/scenario.ts`
+`E2E_TIME_SCALE`, `E2E_KEEP`, `HAEX_E2E_RUN` (the run's process marker). `scripts/e2e/lib/scenario-env.ts`
 reads it once, in `readEnv()`. A scenario file is not meant to be run any other way.
 
 `local-model-answer` runs a real model (Qwen3 0.6B, about 480 MB): `lib/local-model.ts` fetches it once,

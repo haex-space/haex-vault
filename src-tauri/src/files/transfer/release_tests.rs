@@ -1,3 +1,6 @@
+use crate::files::transfer::remote_plan::Side;
+use crate::files::transfer::work::local_touches;
+use crate::files::transfer::work::remote_touches;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;

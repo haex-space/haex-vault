@@ -1,8 +1,7 @@
 //! Tests for passkeys shown by a link (spec 036, T059, T065, research R6): no link to an entry's
 //! own passkey or to one without an entry, one row per pair, the link goes with its passkey and
 //! with either entry deleted for good, "Verweis lösen" drops only the link, and a copy shows the
-//! passkeys by a link, never by value. (The deletes and the copy live here and not in
-//! `trash_tests.rs` and `copy_tests.rs`, which are at the 500-line boundary.)
+//! passkeys by a link, never by value.
 
 // The tests read raw rows that the CRDT write path does not expose.
 #![allow(clippy::disallowed_methods, clippy::redundant_closure)]

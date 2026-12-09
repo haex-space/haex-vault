@@ -55,6 +55,32 @@ fn whole_log(folder: &std::path::Path) -> String {
         .collect()
 }
 
+/// A short numeric fixture secret such as a PIN must be a complete value, not just digits that
+/// happen to occur inside an unrelated identifier in a diagnostic message.
+fn contains_secret(text: &str, secret: &str) -> bool {
+    let short_numeric =
+        !secret.is_empty() && secret.len() <= 4 && secret.bytes().all(|byte| byte.is_ascii_digit());
+    if !short_numeric {
+        return text.contains(secret);
+    }
+
+    text.match_indices(secret).any(|(start, matched)| {
+        let end = start + matched.len();
+        let before = text[..start].chars().next_back();
+        let after = text[end..].chars().next();
+        !before.is_some_and(|character| character.is_ascii_alphanumeric())
+            && !after.is_some_and(|character| character.is_ascii_alphanumeric())
+    })
+}
+
+#[test]
+fn a_short_numeric_secret_matches_a_complete_value() {
+    assert!(contains_secret("PIN=4711", "4711"));
+    assert!(contains_secret("\"4711\"", "4711"));
+    assert!(!contains_secret("request-id=a4711b", "4711"));
+    assert!(!contains_secret("account=147110", "4711"));
+}
+
 #[tokio::test]
 async fn opening_a_vault_and_importing_the_old_one_log_no_secret() {
     let log_dir = tempfile::tempdir().expect("tempdir");
@@ -147,7 +173,7 @@ async fn opening_a_vault_and_importing_the_old_one_log_no_secret() {
         identity_key.as_str(),
     ] {
         assert!(
-            !lower.contains(&secret.to_lowercase()),
+            !contains_secret(&lower, &secret.to_lowercase()),
             "the log holds a secret ({} bytes long, starting {:?})",
             secret.len(),
             secret.chars().take(4).collect::<String>()

@@ -256,12 +256,6 @@ impl Pack {
             .insert(path.to_owned(), Arc::clone(&served));
         Ok(served)
     }
-
-    /// The files of the pack by name, for the tests of the bundled packs.
-    #[cfg(test)]
-    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
-        &self.files
-    }
 }
 
 /// Packs a directory into a ZIP, the same way for every caller: entries sorted by path, fixed
@@ -318,6 +312,10 @@ pub fn pack_files(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, PackErro
     }
     Ok(writer.finish().map_err(archive_error)?.into_inner())
 }
+
+#[cfg(test)]
+#[path = "pack_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "pack_tests.rs"]

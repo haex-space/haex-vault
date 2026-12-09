@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
-import { activeTab, createPass, selectTab } from '../lib/passwords.ts'
+import { createPass } from '../lib/passwords.ts'
+import { activeTab, selectTab } from '../lib/passwords-tabs.ts'
 import { setSessionRestore } from '../lib/settings.ts'
 import { openWallet } from '../lib/wallet.ts'
 

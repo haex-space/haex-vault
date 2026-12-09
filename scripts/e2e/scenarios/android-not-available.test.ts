@@ -9,7 +9,7 @@ import {
   probeRequest,
 } from '../lib/extensions.ts'
 import { deviceFiles } from '../lib/extension-files.ts'
-import { openMarketplace } from '../lib/marketplace.ts'
+import { openMarketplace } from '../lib/marketplace-flows.ts'
 import { runAction, waitForLocation } from '../lib/settings.ts'
 
 /** The bridge's answer for what this device does not have (spec 017, FR-066). */

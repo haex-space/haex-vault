@@ -4,7 +4,7 @@ import { createAndUnlock } from '../lib/flows.ts'
 import { deviceFiles } from '../lib/extension-files.ts'
 import { overview } from '../lib/passwords.ts'
 import { createAdb } from '../lib/platform/adb.ts'
-import { PACKAGE } from '../lib/platform/android.ts'
+import { PACKAGE } from '../lib/platform/android-app.ts'
 import { storeCard, trainPass } from '../lib/pkpass.ts'
 
 const TRAIN_SECRET = 'SECRET-MARKER-E2E-SHARE-TRAIN'

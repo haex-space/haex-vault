@@ -114,11 +114,6 @@ impl DriveMonitor {
         state.sinks.clear();
         self.inner.stop_if_idle(&mut state);
     }
-
-    #[cfg(test)]
-    fn is_running(&self) -> bool {
-        self.inner.lock().running
-    }
 }
 
 impl Inner {
@@ -166,6 +161,10 @@ impl Inner {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "monitor_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "monitor_tests.rs"]

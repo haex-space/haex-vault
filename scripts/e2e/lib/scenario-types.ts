@@ -2,7 +2,7 @@
 // what a run produces. Kept apart from `scenario.ts` (the logic) so that file stays under the 500-line
 // boundary; `scenario.ts` re-exports every name, so importers do not change.
 import type { CaptureDevice, Group, GroupSpec } from './group.ts'
-import type { ColorScheme, Instance } from './instance.ts'
+import type { ColorScheme, Instance } from './instance-types.ts'
 import type { Tools } from './preflight.ts'
 import type { NostrRelay } from './nostr-relay.ts'
 import type { BlossomServer } from './blossom.ts'

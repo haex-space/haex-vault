@@ -17,7 +17,7 @@ import { pidAlive } from '../processes.ts'
 import type { DataHandle } from './host.ts'
 import { LinuxData, createLinuxHost } from './linux.ts'
 import type { E2EEnv } from '../scenario-types.ts'
-import type { Instance } from '../instance.ts'
+import type { Instance } from '../instance-types.ts'
 
 const VAULT_DIR = ['data', 'space.haex.vault', 'vaults']
 /** The folder of the vault `v` the tests copy. */

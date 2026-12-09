@@ -7,6 +7,8 @@ use std::sync::{Arc, LazyLock};
 
 use super::pack::open_pack;
 use super::{BuiltinSet, IconSetInfo, IconSetLicense, IconSetRef, IconSetState, Pack};
+#[cfg(test)]
+pub use test_support::zip_bytes;
 
 static PHOSPHOR_ZIP: &[u8] = include_bytes!("../../../icon-sets/phosphor.zip");
 static MATERIAL_ZIP: &[u8] = include_bytes!("../../../icon-sets/material.zip");
@@ -36,17 +38,6 @@ pub fn pack(name: BuiltinSet) -> Option<Arc<Pack>> {
         BuiltinSet::Phosphor => PHOSPHOR.clone(),
         BuiltinSet::Material => MATERIAL.clone(),
         BuiltinSet::Thesvg => THESVG.clone(),
-    }
-}
-
-/// The raw bytes of a bundled pack, for the tests.
-#[cfg(test)]
-pub fn zip_bytes(name: BuiltinSet) -> &'static [u8] {
-    match name {
-        BuiltinSet::Lucide => &[],
-        BuiltinSet::Phosphor => PHOSPHOR_ZIP,
-        BuiltinSet::Material => MATERIAL_ZIP,
-        BuiltinSet::Thesvg => THESVG_ZIP,
     }
 }
 
@@ -130,6 +121,10 @@ pub fn licenses() -> Vec<IconSetLicense> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "builtin_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "builtin_tests.rs"]

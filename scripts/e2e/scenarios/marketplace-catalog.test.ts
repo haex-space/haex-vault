@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
+import { pointPresetAt, startMarketplace } from '../lib/marketplace.ts'
 import {
   catalogPage,
   openMarketplace,
-  pointPresetAt,
   repointPreset,
-  startMarketplace,
   textOf,
   tileCount,
   tileSlugs,
-} from '../lib/marketplace.ts'
+} from '../lib/marketplace-flows.ts'
 import {
   headerControlReachable,
   headerRowWidth,

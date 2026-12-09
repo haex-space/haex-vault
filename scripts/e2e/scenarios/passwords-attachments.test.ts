@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
 import { scenario, type ScenarioContext } from '../lib/scenario.ts'
 import { createAndUnlock, type FlowInstance, unwrap } from '../lib/flows.ts'
+import { addAttachments, createEntry, openPasswords } from '../lib/passwords.ts'
+import { horizontalOverflow } from '../lib/passwords-overflow.ts'
 import {
-  addAttachments,
-  createEntry,
-  horizontalOverflow,
   inEditorExtra,
-  openPasswords,
   selectTab,
   slideSettled,
-} from '../lib/passwords.ts'
+} from '../lib/passwords-tabs.ts'
 import { fileFixture } from '../lib/file-fixtures.ts'
 import { solidPng } from '../lib/png.ts'
 import { KEY, resizeAppWindow } from '../lib/settings.ts'

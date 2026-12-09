@@ -16,7 +16,13 @@ use super::error::Result;
 use super::read;
 use super::tab::Tab;
 
-const SCRIPT: &str = include_str!("consent.js");
+const SCRIPT: &str = concat!(
+    "(() => {\n",
+    include_str!("consent_words.js"),
+    "\n",
+    include_str!("consent.js"),
+    "\n})()"
+);
 
 fn yes() -> bool {
     true

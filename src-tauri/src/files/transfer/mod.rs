@@ -13,9 +13,9 @@ pub mod sync_copy;
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -25,9 +25,16 @@ use ts_rs::TS;
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::vault_gate::VaultGate;
-use local::{Hooks, Job, Outcome, Removal, Totals};
+use local::{Job, Outcome, Removal, Totals};
 use pause::Pause;
-use remote::{Plan, RemoteJob, Side};
+use remote::{Plan, RemoteJob};
+
+mod execution;
+mod work;
+
+use execution::{confirm_leaving, delete_on_storage, with_hooks, work_local};
+pub use execution::{platform_removal, same_device};
+use work::Work;
 
 /// What a transfer does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -128,57 +135,6 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 /// How often a transfer waiting for an answer looks whether it was cancelled.
 const ANSWER_POLL: Duration = Duration::from_millis(100);
-
-/// What a transfer does.
-#[derive(Clone)]
-enum Work {
-    /// Copy, move or delete on this device (blocking).
-    Local {
-        job: Job,
-        totals: Totals,
-        removal: Removal,
-    },
-    /// Delete entries of a storage for good (spec 044 US5, FR-023; asked for in the window).
-    StorageDelete {
-        files: Arc<StorageFiles>,
-        paths: Vec<String>,
-    },
-    /// Copy or move between sources (spec 044 US5): up, down, within or between storages.
-    Remote { job: RemoteJob, plan: Arc<Plan> },
-}
-
-impl Work {
-    fn op(&self) -> TransferOp {
-        match self {
-            Self::Local { job, .. } => job.op,
-            Self::StorageDelete { .. } => TransferOp::Delete,
-            Self::Remote { job, .. } => job.op,
-        }
-    }
-
-    /// Whether it reads or writes this device at or below `prefix` (spec 064 FR-010).
-    fn touches(&self, prefix: &Path) -> bool {
-        match self {
-            Self::Local { job, .. } => local_touches(job, prefix),
-            Self::StorageDelete { .. } => false,
-            Self::Remote { job, .. } => remote_touches(job, prefix),
-        }
-    }
-}
-
-fn local_touches(job: &Job, prefix: &Path) -> bool {
-    job.sources
-        .iter()
-        .chain(&job.target)
-        .any(|path| path.starts_with(prefix))
-}
-
-/// Only the device ends count: a storage's window paths are not paths of this device.
-fn remote_touches(job: &RemoteJob, prefix: &Path) -> bool {
-    let under = |path: &str| Path::new(path).starts_with(prefix);
-    (matches!(job.from, Side::Device) && job.sources.iter().any(|path| under(path)))
-        || (matches!(job.to, Side::Device) && under(&job.target))
-}
 
 /// A transfer the manager knows: running, or failed and able to start again.
 struct Known {
@@ -421,150 +377,6 @@ impl TransferManager {
             ));
         };
         self.launch(gate, id, known.work, known.channel)
-    }
-}
-
-/// Deletes `paths` of a storage one after the other; the progress counts the entries.
-async fn delete_on_storage(
-    files: &StorageFiles,
-    paths: &[String],
-    cancel: &CancellationToken,
-    channel: &Channel<TransferEvent>,
-) -> Outcome {
-    let total = paths.len() as u64;
-    for (done, path) in paths.iter().enumerate() {
-        if cancel.is_cancelled() {
-            return Outcome::Cancelled;
-        }
-        if let Err(error) = files.delete(path, cancel, &mut |_| {}).await {
-            return if cancel.is_cancelled() {
-                Outcome::Cancelled
-            } else {
-                Outcome::Failed(error)
-            };
-        }
-        let _ = channel.send(TransferEvent::Progress {
-            progress: TransferProgress {
-                items_done: done as u64 + 1,
-                items_total: total,
-                bytes_done: 0,
-                bytes_total: 0,
-            },
-        });
-    }
-    Outcome::Done
-}
-
-/// Asks the window once whether files may leave an encrypted folder for an ordinary folder of a
-/// storage (spec 048 FR-019); true to go on. A retry after a yes does not ask again.
-fn confirm_leaving(
-    plan: &Plan,
-    cancel: &CancellationToken,
-    send: &dyn Fn(TransferEvent),
-    answered: &Receiver<(TransferAnswer, bool)>,
-) -> bool {
-    let count = plan.leaving();
-    if count == 0 {
-        return true;
-    }
-    send(TransferEvent::LeavesEncryption {
-        leaves_encryption: Leaving { count },
-    });
-    loop {
-        match answered.recv_timeout(ANSWER_POLL) {
-            Ok((TransferAnswer::Leave(choice), _)) => {
-                let go = choice == LeaveChoice::Proceed;
-                if go {
-                    plan.confirm_leaving();
-                }
-                return go;
-            }
-            Ok(_) => {}
-            Err(RecvTimeoutError::Timeout) if !cancel.is_cancelled() => {}
-            Err(_) => return false,
-        }
-    }
-}
-
-/// The blocking part of a local job.
-fn work_local(
-    job: &Job,
-    totals: &Totals,
-    removal: Removal,
-    cancel: &CancellationToken,
-    pause: &Pause,
-    channel: &Channel<TransferEvent>,
-    answered: &Receiver<(TransferAnswer, bool)>,
-) -> Outcome {
-    with_hooks(removal, cancel, pause, channel, answered, |hooks| {
-        local::run(job, totals, hooks)
-    })
-}
-
-/// Runs `work` with the hooks of a running transfer: progress at most every [`PROGRESS_EVERY`],
-/// and the window asked about conflicts. The copy loops report after every chunk, so a pause waits
-/// in the progress hook.
-fn with_hooks(
-    removal: Removal,
-    cancel: &CancellationToken,
-    pause: &Pause,
-    channel: &Channel<TransferEvent>,
-    answered: &Receiver<(TransferAnswer, bool)>,
-    work: impl FnOnce(Hooks<'_>) -> Outcome,
-) -> Outcome {
-    let mut last = Instant::now() - PROGRESS_EVERY;
-    let mut progress = |progress: TransferProgress| {
-        pause.wait(cancel);
-        let finished = progress.items_done == progress.items_total;
-        if finished || last.elapsed() >= PROGRESS_EVERY {
-            last = Instant::now();
-            let _ = channel.send(TransferEvent::Progress { progress });
-        }
-    };
-    let mut ask = |name: &str| {
-        let _ = channel.send(TransferEvent::Conflict {
-            name: name.to_owned(),
-        });
-        loop {
-            match answered.recv_timeout(ANSWER_POLL) {
-                Ok((TransferAnswer::Name(choice), for_all)) => return Some((choice, for_all)),
-                Ok(_) => {}
-                Err(RecvTimeoutError::Timeout) if !cancel.is_cancelled() => {}
-                Err(_) => return None,
-            }
-        }
-    };
-    work(Hooks {
-        cancel,
-        ask: &mut ask,
-        progress: &mut progress,
-        removal,
-        rename: &|from, to| std::fs::rename(from, to),
-    })
-}
-
-/// How a delete removes on this platform: the trash on desktops, for good on mobiles (FR-023).
-pub fn platform_removal() -> Removal {
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        Removal::Permanent
-    } else {
-        Removal::Trash
-    }
-}
-
-/// Whether two paths are on one file system (a move between them is a rename).
-pub fn same_device(a: &std::path::Path, b: &std::path::Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        match (std::fs::symlink_metadata(a), std::fs::metadata(b)) {
-            (Ok(a), Ok(b)) => a.dev() == b.dev(),
-            _ => true,
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        a.components().next() == b.components().next()
     }
 }
 

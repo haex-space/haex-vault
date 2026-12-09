@@ -5,15 +5,14 @@ import { typeChecked } from '../lib/fields.ts'
 import { createEntry, overview, trashEntry } from '../lib/passwords.ts'
 import { choose, settingsLocation } from '../lib/settings.ts'
 import { fixture } from '../lib/extensions.ts'
+import { pointPresetAt, startMarketplace } from '../lib/marketplace.ts'
 import {
   PRESET_ID,
   catalogPage,
   marketplaces,
   openMarketplace,
-  pointPresetAt,
   repointPreset,
-  startMarketplace,
-} from '../lib/marketplace.ts'
+} from '../lib/marketplace-flows.ts'
 import type { FlowInstance } from '../lib/flows.ts'
 
 const catalog = (instance: FlowInstance) => catalogPage(instance)

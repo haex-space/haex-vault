@@ -12,6 +12,8 @@ use crate::cli_tools::runtime::DelegateTools;
 use crate::error::{HaexError, Result};
 use crate::storage::providers::{self as storage, Provider, ProviderCapability, ProviderKind};
 use crate::vault_gate::{ChildRegistry, VaultDb};
+#[cfg(test)]
+pub(crate) use test_support::add;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,20 +45,6 @@ pub struct AddProviderResult {
     pub refresh_error: Option<String>,
 }
 
-/// Adds a provider. API-key providers require a supported adapter,
-/// `base_url`, and a non-empty `api_key`; `local` needs neither. For
-/// `api_key` providers the model catalog is refreshed inline; if that call
-/// fails the provider is kept and `refresh_error` is set so the frontend can
-/// toast it.
-#[cfg(test)]
-pub(crate) async fn add(
-    db: &VaultDb,
-    args: AddProviderArgs,
-    now: i64,
-) -> Result<AddProviderResult> {
-    add_with(db, args, now, None, ChildRegistry::default()).await
-}
-
 /// [`add`] with the tools of the open vault, which a delegate's first model refresh needs: a
 /// Codex account's models are asked of the installed program.
 pub(crate) async fn add_with(
@@ -79,13 +67,13 @@ pub(crate) async fn add_with(
     match args.kind {
         ProviderKind::ApiKey => {
             validate_adapter(args.adapter.as_deref())?;
-            if args.base_url.as_deref().unwrap_or("").is_empty() {
+            let Some(base_url) = args.base_url.as_deref().filter(|url| !url.is_empty()) else {
                 return Err(HaexError::InvalidInput {
                     reason: "api_key provider requires base_url".into(),
                 });
-            }
+            };
             if args.adapter.as_deref() == Some(super::OPENAI_COMPATIBLE) {
-                validate_openai_compatible_base_url(args.base_url.as_deref().unwrap())?;
+                validate_openai_compatible_base_url(base_url)?;
             }
             // A server in the own network (Ollama, a school server) often wants no key.
             if !key_is_optional(args.adapter.as_deref())
@@ -211,3 +199,7 @@ fn validate_openai_compatible_base_url(base_url: &str) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "add_test_support.rs"]
+mod test_support;

@@ -48,7 +48,7 @@ onMounted(async () => {
   // Refreshes the "last online" ages now and then.
   ticker = setInterval(() => (now.value = Date.now()), 30_000)
   await store.startListening()
-  await Promise.all([store.loadAsync(), store.loadIdentityAsync()])
+  await store.loadAsync()
 })
 
 onBeforeUnmount(() => {
@@ -71,11 +71,6 @@ onBeforeUnmount(() => {
     >
       {{ t(`settings.federation.notice.${notice}`) }}
     </p>
-
-    <SettingsVaultIdentityRow
-      v-if="store.identity"
-      :identity="store.identity"
-    />
 
     <SettingsAdmissionRequests v-if="manages" />
 

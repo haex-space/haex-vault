@@ -8,13 +8,8 @@ use crate::cli_tools::runtime::DelegateTools;
 use crate::state::AppState;
 use crate::storage::providers::{ProviderCapability, ProviderKind};
 use crate::vault_gate::{ChildRegistry, VaultDb};
-
-/// Reads the models of every chat provider but the local ones, one after the other; returns how
-/// many providers answered.
 #[cfg(test)]
-pub(crate) async fn refresh_all(db: &VaultDb) -> usize {
-    refresh_all_with(db, None, ChildRegistry::default()).await
-}
+pub(crate) use test_support::refresh_all;
 
 /// [`refresh_all`] with the tools of the open vault, so a Codex account's models can be asked of
 /// the installed program.
@@ -61,3 +56,7 @@ pub fn start_after_open(app: &tauri::AppHandle, state: &AppState) {
         log::warn!("providers: the models could not be refreshed: {error}");
     }
 }
+
+#[cfg(test)]
+#[path = "refresh_all_test_support.rs"]
+mod test_support;

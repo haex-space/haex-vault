@@ -11,9 +11,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use iroh::endpoint::{presets, Connection};
-use iroh::{Endpoint, RelayMode, SecretKey};
-use nostr_sdk::client::Client;
+use iroh::{Endpoint, RelayMode};
 use tauri::{AppHandle, Runtime};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -22,17 +20,19 @@ use crate::error::HaexError;
 use crate::instances::link_vault::LinkVault;
 use crate::instances::passphrase::Passphrase;
 use crate::sync::connections::ConnectionRegistry;
-use crate::sync::handshake::local_schema;
 use crate::sync::link::code::{CodeError, LinkCode};
 use crate::sync::link::error::LinkError;
-use crate::sync::link::join::{self, Join, Stage};
-use crate::sync::link::meeting::{self, LinkMeeting};
+use crate::sync::link::join::Stage;
 use crate::sync::link::path_log::{LinkTimings, Outcome as PathOutcome};
-use crate::sync::link::path_watch::{relay_mode_name, DirectContext, PathWatch};
 use crate::sync::link::status::{LinkFailure, LinkJoinState};
 use crate::sync::link::wire::AbortReason;
 use crate::sync::replica::Replica;
-use crate::sync::wire::LINK_ALPN;
+
+mod exchange;
+mod session;
+
+use exchange::{exchange, wait_for_close};
+use session::{drive, drive_resume, failure_of, is_over};
 
 /// How long to wait for a main device to answer the meeting.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(90);
@@ -375,307 +375,6 @@ impl LinkJoin {
 
 #[path = "join_resume.rs"]
 mod resume;
-
-fn is_over(state: &LinkJoinState) -> bool {
-    matches!(
-        state,
-        LinkJoinState::Done { .. } | LinkJoinState::Failed { .. }
-    )
-}
-
-/// Search, exchange and the wait for the host's close; the error says why
-/// the link did not finish.
-async fn drive(
-    this: &LinkJoin,
-    emit: &Emit,
-    cancel: &CancellationToken,
-    vault: &LinkVault,
-    code: &LinkCode,
-    config: &JoinConfig,
-) -> Result<(), LinkFailure> {
-    let endpoint = bind(vault, config, &this.connections)
-        .await
-        .map_err(|error| {
-            log::warn!("sync: the link endpoint did not bind: {error}");
-            LinkFailure::ConnectionLost
-        })?;
-    let result = exchange(this, emit, cancel, vault, code, config, &endpoint).await;
-    endpoint.close().await;
-    result
-}
-
-/// The link of a vault that was paused when the app closed: bind, then wait for the main device
-/// and continue, as a link that broke off while the app ran.
-async fn drive_resume(
-    this: &LinkJoin,
-    emit: &Emit,
-    cancel: &CancellationToken,
-    vault: &LinkVault,
-    config: &JoinConfig,
-    record: crate::sync::link::resume_record::ResumeRecord,
-) -> (Result<(), LinkFailure>, bool) {
-    let endpoint = bind(vault, config, &this.connections)
-        .await
-        .map_err(|error| {
-            log::warn!("sync: the link endpoint did not bind: {error}");
-            LinkFailure::ConnectionLost
-        });
-    let endpoint = match endpoint {
-        Ok(endpoint) => endpoint,
-        Err(failure) => return (Err(failure), true),
-    };
-    let replica = Arc::new(Replica::new(Arc::clone(&vault.db)));
-    let result = resume::continue_link(
-        this,
-        emit,
-        cancel,
-        &replica,
-        &vault.keys,
-        config,
-        &endpoint,
-        record,
-    )
-    .await;
-    endpoint.close().await;
-    (result, false)
-}
-
-async fn exchange(
-    this: &LinkJoin,
-    emit: &Emit,
-    cancel: &CancellationToken,
-    vault: &LinkVault,
-    code: &LinkCode,
-    config: &JoinConfig,
-    endpoint: &Endpoint,
-) -> Result<(), LinkFailure> {
-    let (_, rv_pk) = code.rendezvous_keys().map_err(|_| LinkFailure::WrongCode)?;
-    crate::sync::presence::ensure_crypto_provider();
-    let client = Client::new();
-    for url in &config.nostr_relays {
-        if let Err(error) = client.add_relay(url.as_str()).await {
-            log::warn!("sync: link relay {url} is not a valid URL: {error}");
-        }
-    }
-    client.connect().and_wait(RELAY_CONNECT_TIMEOUT).await;
-    // The host dials the first meeting it sees. A phone on mobile data, or the emulator of the e2e
-    // suite (spec 043), is reachable only through its relay, so the meeting waits a moment for it;
-    // without a reachable relay it goes out with the direct addresses alone.
-    if !matches!(config.relay_mode, RelayMode::Disabled) {
-        let _ = tokio::time::timeout(ONLINE_TIMEOUT, endpoint.online()).await;
-    }
-
-    let announce = async {
-        loop {
-            match meeting::build(&vault.keys, &LinkMeeting::new(&endpoint.addr()), &rv_pk) {
-                Ok(event) => {
-                    if let Err(error) = client.send_event(&event).await {
-                        log::debug!("sync: the link meeting was not sent yet: {error}");
-                    }
-                }
-                Err(error) => log::warn!("sync: the link meeting could not be built: {error}"),
-            }
-            tokio::time::sleep(MEETING_INTERVAL).await;
-        }
-    };
-    let accept = async {
-        loop {
-            let incoming = endpoint.accept().await?;
-            // The endpoint only speaks the link protocol, so nothing else
-            // can arrive.
-            if let Ok(connection) = incoming.await {
-                return Some(connection);
-            }
-        }
-    };
-    let connection = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => None,
-        _ = tokio::time::sleep(config.search_timeout) => {
-            client.shutdown().await;
-            return Err(LinkFailure::Expired);
-        }
-        _ = announce => None,
-        connection = accept => connection,
-    };
-    client.shutdown().await;
-    let connection = connection.ok_or(LinkFailure::ConnectionLost)?;
-
-    let replica = Arc::new(Replica::new(Arc::clone(&vault.db)));
-    let host_addr = crate::sync::connections::remote_addr_bytes(&connection);
-    let joining = Join {
-        replica: &replica,
-        keys: &vault.keys,
-        vault_device_uuid: vault.db.device_id(),
-        code,
-        name: &device_name(&replica, vault),
-        schema: local_schema(),
-        now_ms: now_ms(),
-        host_addr: &host_addr,
-    };
-    let remote = *connection.remote_id().as_bytes();
-    let remote_id = crate::sync::keys::hex(&remote);
-    let on_stage = |stage: Stage| {
-        let state = match stage {
-            Stage::WaitingForConfirmation => LinkJoinState::WaitingForConfirmation {
-                remote_id: remote_id.clone(),
-            },
-            Stage::Planned { .. } => return,
-            Stage::Transferring { progress } => LinkJoinState::Transferring {
-                progress,
-                remote_id: remote_id.clone(),
-            },
-        };
-        this.update(emit, state);
-    };
-    let started = std::time::Instant::now();
-    let watch = PathWatch::start(
-        Arc::clone(&this.connections),
-        remote,
-        DirectContext {
-            direct_offered: endpoint.addr().ip_addrs().count(),
-            bound_to_one_address: crate::sync::endpoint::app_bind_addr().is_some(),
-            relays: relay_mode_name(&config.relay_mode).to_string(),
-        },
-    );
-    let mut timings = LinkTimings::default();
-    let run = async {
-        let (mut send, mut recv) = tokio::time::timeout(STREAM_TIMEOUT, connection.accept_bi())
-            .await
-            .map_err(|_| LinkError::TimedOut)?
-            .map_err(|_| LinkError::TimedOut)?;
-        join::run(
-            &mut send,
-            &mut recv,
-            remote,
-            &joining,
-            on_stage,
-            |started_at_ms| {
-                // Do not continue transferring unless the vault is durable across an app exit.
-                vault
-                    .mark_paused(started_at_ms)
-                    .map_err(|error| LinkError::PauseMarker(error.to_string()))
-            },
-            &mut timings,
-        )
-        .await
-    };
-    let result = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => Err(LinkError::Aborted(AbortReason::Cancelled)),
-        result = run => result,
-    };
-    let ended = match &result {
-        Ok(_) => PathOutcome::Linked,
-        Err(LinkError::Declined) => PathOutcome::Declined,
-        Err(_) => PathOutcome::Failed,
-    };
-    log::info!(
-        "{}",
-        timings.line("joining", ended, started.elapsed(), &watch.finish())
-    );
-    match result {
-        Ok(_) => {
-            wait_for_close(&connection, cancel).await;
-            Ok(())
-        }
-        Err(error) => {
-            log::info!("sync: joining ended without a link: {error}");
-            connection.close(0u32.into(), b"ended");
-            // A break after the plan keeps the vault: the link is paused and continued, not lost
-            // (spec 106). Anything else ends it as before.
-            if resume::is_a_break(&error) && !cancel.is_cancelled() {
-                match resume::record_of(&vault.db) {
-                    Ok(Some(record)) => {
-                        // The vault stays over a restart of the app while the link waits.
-                        if let Err(error) = vault.mark_paused(record.started_at) {
-                            log::warn!("sync: the paused link could not be marked: {error}");
-                            return Err(LinkFailure::ConnectionLost);
-                        }
-                        return resume::continue_link(
-                            this,
-                            emit,
-                            cancel,
-                            &replica,
-                            &vault.keys,
-                            config,
-                            endpoint,
-                            record,
-                        )
-                        .await;
-                    }
-                    Ok(None) => {}
-                    Err(error) => {
-                        log::warn!("sync: could not read the paused link record: {error}");
-                        return Err(LinkFailure::CannotContinue);
-                    }
-                }
-            }
-            Err(failure_of(&error))
-        }
-    }
-}
-
-/// The name this installation gave itself, read back from its alias.
-fn device_name(replica: &Replica, vault: &LinkVault) -> String {
-    let installation = vault.keys.device_pubkey;
-    let _ = installation;
-    crate::storage::query::read(replica.db(), |r| {
-        use crate::storage::query::Query;
-        let alias: Option<Option<String>> = r.query_row(
-            "SELECT alias FROM known_devices WHERE vault_device_uuid = ?1",
-            haex_crdt::rusqlite::params![vault.db.device_id().to_string()],
-            |row| row.get(0),
-        )?;
-        Ok(alias.flatten())
-    })
-    .ok()
-    .flatten()
-    .filter(|alias| !alias.trim().is_empty())
-    .unwrap_or_else(|| "HaexVault".to_string())
-}
-
-/// Gives the host the chance to finish: it closes after publishing.
-async fn wait_for_close(connection: &Connection, cancel: &CancellationToken) {
-    tokio::select! {
-        _ = cancel.cancelled() => connection.close(0u32.into(), b"cancelled"),
-        _ = tokio::time::timeout(CLOSE_TIMEOUT, connection.closed()) => {}
-    }
-}
-
-/// What the user is told for a failed link.
-fn failure_of(error: &LinkError) -> LinkFailure {
-    match error {
-        LinkError::BadProof => LinkFailure::WrongCode,
-        LinkError::Declined | LinkError::Aborted(AbortReason::Rejected) => LinkFailure::Rejected,
-        LinkError::Incompatible | LinkError::Aborted(AbortReason::Incompatible) => {
-            LinkFailure::Incompatible
-        }
-        _ => LinkFailure::ConnectionLost,
-    }
-}
-
-async fn bind(
-    vault: &LinkVault,
-    config: &JoinConfig,
-    connections: &Arc<ConnectionRegistry>,
-) -> Result<Endpoint, String> {
-    let mut builder = Endpoint::builder(presets::Minimal)
-        .secret_key(SecretKey::from_bytes(&vault.keys.endpoint_secret))
-        .alpns(vec![LINK_ALPN.to_vec()])
-        .relay_mode(config.relay_mode.clone())
-        .hooks(connections.hooks());
-    if let Some(addr) = config.bind_addr {
-        builder = builder
-            .clear_ip_transports()
-            .bind_addr(addr)
-            .map_err(|e| e.to_string())?;
-    }
-    tokio::time::timeout(BIND_TIMEOUT, builder.bind())
-        .await
-        .map_err(|_| "binding timed out".to_string())?
-        .map_err(|e| e.to_string())
-}
 
 fn now_ms() -> u64 {
     SystemTime::now()

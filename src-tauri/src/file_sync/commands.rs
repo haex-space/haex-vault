@@ -5,28 +5,49 @@
 
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
-use super::manage::{self, SyncRuleIgnore, SyncRulePlan};
-use super::model::{SyncRule, SyncRuleDraft, SyncRuleOutcome, SyncRuleSide};
-use super::pending::{self, SyncRulePending, SyncRulePendingChoice};
+use super::model::{SyncRule, SyncRuleDraft, SyncRuleOutcome};
+use super::pending::{self, SyncRulePending};
 use super::rules::{validate, SyncRuleError, SyncRuleErrorCode};
 use super::run_log::{self, SyncRuleRun, SyncRuleRunItem, MAX_LOG_DEPTH};
 use super::scan::ScanError;
-use super::schedule::{Command, Shared};
-use super::service::{
-    device_name, open_rule_place, open_rule_place_for, FileSyncState, SyncRulesChanged,
-    SYNC_RULES_CHANGED,
-};
-use super::status::{status_of, SyncRuleFileError, SyncRuleView};
+use super::schedule::Shared;
+use super::service::FileSyncState;
+use super::status::{status_of, SyncRuleView};
 use super::store;
-use crate::files::access::Want;
 use crate::files::local::OwnPlaces;
-use crate::files::state::FilesState;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::passwords::clock;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
+
+mod ignore;
+mod ipc;
+
+pub use ignore::{
+    __cmd__sync_rules_ignore_get, __cmd__sync_rules_ignore_set,
+    __tauri_command_name_sync_rules_ignore_get, __tauri_command_name_sync_rules_ignore_set,
+    sync_rules_ignore_get, sync_rules_ignore_set,
+};
+pub use ipc::{
+    __cmd__sync_rules_cancel, __cmd__sync_rules_create, __cmd__sync_rules_delete,
+    __cmd__sync_rules_list, __cmd__sync_rules_log_depth_get, __cmd__sync_rules_log_depth_set,
+    __cmd__sync_rules_pending_list, __cmd__sync_rules_pending_resolve, __cmd__sync_rules_preview,
+    __cmd__sync_rules_run_items, __cmd__sync_rules_run_now, __cmd__sync_rules_runs,
+    __cmd__sync_rules_set_enabled, __cmd__sync_rules_update,
+    __tauri_command_name_sync_rules_cancel, __tauri_command_name_sync_rules_create,
+    __tauri_command_name_sync_rules_delete, __tauri_command_name_sync_rules_list,
+    __tauri_command_name_sync_rules_log_depth_get, __tauri_command_name_sync_rules_log_depth_set,
+    __tauri_command_name_sync_rules_pending_list, __tauri_command_name_sync_rules_pending_resolve,
+    __tauri_command_name_sync_rules_preview, __tauri_command_name_sync_rules_run_items,
+    __tauri_command_name_sync_rules_run_now, __tauri_command_name_sync_rules_runs,
+    __tauri_command_name_sync_rules_set_enabled, __tauri_command_name_sync_rules_update,
+    sync_rules_cancel, sync_rules_create, sync_rules_delete, sync_rules_list,
+    sync_rules_log_depth_get, sync_rules_log_depth_set, sync_rules_pending_list,
+    sync_rules_pending_resolve, sync_rules_preview, sync_rules_run_items, sync_rules_run_now,
+    sync_rules_runs, sync_rules_set_enabled, sync_rules_update,
+};
 
 fn unavailable(error: impl std::fmt::Display) -> SyncRuleError {
     log::warn!("file_sync: the vault could not be used: {error}");
@@ -359,310 +380,6 @@ pub(super) fn here(app: &AppHandle) -> Result<(VaultDb, String), SyncRuleError> 
         .map_err(unavailable)?
         .to_string();
     Ok((db, device))
-}
-
-fn view_one(app: &AppHandle, rule: SyncRule) -> SyncRuleView {
-    let session = app.state::<FileSyncState>().session();
-    view(rule, 0, session.as_ref().map(|session| &*session.shared))
-}
-
-#[tauri::command]
-pub async fn sync_rules_list(app: AppHandle) -> Result<Vec<SyncRuleView>, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let session = app.state::<FileSyncState>().session();
-    list(
-        &db,
-        &device,
-        session.as_ref().map(|session| &*session.shared),
-    )
-    .await
-}
-
-#[tauri::command]
-pub async fn sync_rules_create(
-    app: AppHandle,
-    draft: SyncRuleDraft,
-) -> Result<SyncRuleView, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let own = app.state::<FilesState>().own.clone();
-    let rule = create(&db, &device, &own, draft).await?;
-    app.state::<FileSyncState>().send(Command::Reload);
-    Ok(view_one(&app, rule))
-}
-
-#[tauri::command]
-pub async fn sync_rules_update(
-    app: AppHandle,
-    id: String,
-    draft: SyncRuleDraft,
-) -> Result<SyncRuleView, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let own = app.state::<FilesState>().own.clone();
-    let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
-    let result = update(&db, &device, &own, &id, draft).await;
-    sync.send(Command::Reload);
-    sync.release_cancel(id);
-    let rule = result?;
-    Ok(view_one(&app, rule))
-}
-
-#[tauri::command]
-pub async fn sync_rules_set_enabled(
-    app: AppHandle,
-    id: String,
-    enabled: bool,
-) -> Result<SyncRuleView, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let sync = app.state::<FileSyncState>();
-    if !enabled {
-        sync.cancel_and_wait(id.clone()).await;
-    }
-    let result = set_enabled(&db, &device, &id, enabled).await;
-    sync.send(Command::Reload);
-    if !enabled {
-        sync.release_cancel(id.clone());
-    }
-    let rule = result?;
-    Ok(view_one(&app, rule))
-}
-
-#[tauri::command]
-pub async fn sync_rules_delete(app: AppHandle, id: String) -> Result<(), SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
-    let result = delete(&db, &device, &id).await;
-    sync.send(Command::Reload);
-    sync.release_cancel(id);
-    result?;
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn sync_rules_run_now(app: AppHandle, id: String) -> Result<(), SyncRuleError> {
-    let (db, device) = here(&app)?;
-    rule_of(&db, &device, &id).await?;
-    app.state::<FileSyncState>().send(Command::Run(id));
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn sync_rules_cancel(app: AppHandle, id: String) -> Result<(), SyncRuleError> {
-    let sync = app.state::<FileSyncState>();
-    sync.cancel_and_wait(id.clone()).await;
-    sync.release_cancel(id);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn sync_rules_pending_list(
-    app: AppHandle,
-    id: String,
-) -> Result<Vec<SyncRulePending>, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    pending_list(&db, &device, &id).await
-}
-
-/// Applies the user's choice at once; a run of the rule stops meanwhile and goes on after. Returns
-/// the files whose step failed; they stay in the list.
-#[tauri::command]
-pub async fn sync_rules_pending_resolve(
-    app: AppHandle,
-    id: String,
-    paths: Vec<String>,
-    choice: SyncRulePendingChoice,
-) -> Result<Vec<SyncRuleFileError>, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let rule = rule_of(&db, &device, &id).await?;
-    let sync = app.state::<FileSyncState>();
-    let was_running = sync.session().is_some_and(|session| {
-        session
-            .shared
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .running
-            .contains(&id)
-    });
-    sync.cancel_and_wait(id.clone()).await;
-    let result = async {
-        let source = open_rule_place(&app, &rule, SyncRuleSide::Source)
-            .await
-            .map_err(place_error)?;
-        let target = open_rule_place(&app, &rule, SyncRuleSide::Target)
-            .await
-            .map_err(place_error)?;
-        let run_id = uuid::Uuid::new_v4().to_string();
-        pending::resolve(
-            &db,
-            &device,
-            &rule,
-            &run_id,
-            source.as_ref(),
-            target.as_ref(),
-            &paths,
-            choice,
-        )
-        .await
-        .map_err(place_error)
-    }
-    .await;
-    sync.release_cancel(id.clone());
-    if was_running {
-        sync.send(Command::Run(id.clone()));
-    }
-    if let Err(error) = app.emit(SYNC_RULES_CHANGED, SyncRulesChanged { rule_id: Some(id) }) {
-        log::warn!("file_sync: emit {SYNC_RULES_CHANGED} failed: {error}");
-    }
-    Ok(result?
-        .failures
-        .into_iter()
-        .map(|(path, reason)| SyncRuleFileError { path, reason })
-        .collect())
-}
-
-#[tauri::command]
-pub async fn sync_rules_runs(
-    app: AppHandle,
-    id: String,
-) -> Result<Vec<SyncRuleRun>, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    runs(&db, &device, &id).await
-}
-
-#[tauri::command]
-pub async fn sync_rules_run_items(
-    app: AppHandle,
-    run_id: String,
-    offset: u32,
-    limit: u32,
-) -> Result<Vec<SyncRuleRunItem>, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    run_items(&db, &device, &run_id, offset, limit).await
-}
-
-#[tauri::command]
-pub async fn sync_rules_log_depth_get(app: AppHandle) -> Result<u32, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    log_depth(&db, &device).await
-}
-
-#[tauri::command]
-pub async fn sync_rules_log_depth_set(app: AppHandle, depth: u32) -> Result<(), SyncRuleError> {
-    let (db, device) = here(&app)?;
-    set_log_depth(&db, &device, depth).await
-}
-
-/// What a run would do now; changes nothing. `id` alone previews a stored rule, `draft` a new one,
-/// both a change of a stored one.
-#[tauri::command]
-pub async fn sync_rules_preview(
-    app: AppHandle,
-    id: Option<String>,
-    draft: Option<SyncRuleDraft>,
-) -> Result<SyncRulePlan, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let own = app.state::<FilesState>().own.clone();
-    let (rule, state) = preview_rule(&db, &device, &own, id.as_deref(), draft).await?;
-    let source = open_rule_place(&app, &rule, SyncRuleSide::Source)
-        .await
-        .map_err(place_error)?;
-    let target = open_rule_place(&app, &rule, SyncRuleSide::Target)
-        .await
-        .map_err(place_error)?;
-    let name = device_name(&db, &device).await;
-    let today: String = clock::now().chars().take(10).collect();
-    manage::preview(
-        &rule,
-        source.as_ref(),
-        target.as_ref(),
-        &state,
-        &name,
-        &today,
-    )
-    .await
-    .map_err(scan_error)
-}
-
-/// Opens the source to write, or to read with the reason it cannot be written.
-async fn open_source(
-    app: &AppHandle,
-    rule: &SyncRule,
-) -> Result<(Box<dyn super::place::Place>, Option<String>), SyncRuleError> {
-    match open_rule_place(app, rule, SyncRuleSide::Source).await {
-        Ok(place) => Ok((place, None)),
-        Err(error)
-            if matches!(
-                error.code,
-                FilesErrorCode::ReadOnly | FilesErrorCode::NoAccess
-            ) =>
-        {
-            let place = open_rule_place_for(app, rule, SyncRuleSide::Source, Want::Read)
-                .await
-                .map_err(place_error)?;
-            Ok((place, Some(error.message)))
-        }
-        Err(error) => Err(place_error(error)),
-    }
-}
-
-/// The exclusions do not apply to a file rule, so its editor is refused (spec 074 FR-010).
-fn not_for_a_file_rule(rule: &SyncRule) -> Result<(), SyncRuleError> {
-    if rule.is_file_rule() {
-        return Err(SyncRuleError::new(
-            SyncRuleErrorCode::FileRule,
-            "exclusions apply to folders, not to a rule for one file",
-        ));
-    }
-    Ok(())
-}
-
-async fn ignore_of(app: &AppHandle, rule: &SyncRule) -> Result<SyncRuleIgnore, SyncRuleError> {
-    let (source, read_only) = open_source(app, rule).await?;
-    let target = open_rule_place_for(app, rule, SyncRuleSide::Target, Want::Read)
-        .await
-        .map_err(place_error)?;
-    manage::ignore_get(source.as_ref(), target.as_ref(), read_only)
-        .await
-        .map_err(scan_error)
-}
-
-#[tauri::command]
-pub async fn sync_rules_ignore_get(
-    app: AppHandle,
-    id: String,
-) -> Result<SyncRuleIgnore, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let rule = rule_of(&db, &device, &id).await?;
-    not_for_a_file_rule(&rule)?;
-    ignore_of(&app, &rule).await
-}
-
-/// Writes the exclusion file of the source; the rule runs with it after.
-#[tauri::command]
-pub async fn sync_rules_ignore_set(
-    app: AppHandle,
-    id: String,
-    content: String,
-) -> Result<SyncRuleIgnore, SyncRuleError> {
-    let (db, device) = here(&app)?;
-    let rule = rule_of(&db, &device, &id).await?;
-    not_for_a_file_rule(&rule)?;
-    let (source, read_only) = open_source(&app, &rule).await?;
-    if let Some(reason) = read_only {
-        return Err(SyncRuleError::new(SyncRuleErrorCode::ReadOnly, reason));
-    }
-    manage::ignore_set(source.as_ref(), &content)
-        .await
-        .map_err(|error| {
-            if error.code == FilesErrorCode::NoAccess {
-                SyncRuleError::new(SyncRuleErrorCode::ReadOnly, error.message)
-            } else {
-                place_error(error)
-            }
-        })?;
-    app.state::<FileSyncState>().send(Command::Run(id));
-    ignore_of(&app, &rule).await
 }
 
 #[cfg(test)]

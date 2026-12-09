@@ -1325,11 +1325,6 @@
         "unverifiable": "Diese Vault-Datei stammt aus einer früheren Version der App. Ihre Geräteliste lässt sich nicht prüfen, deshalb synchronisiert sie nicht mit anderen Geräten. Deine Daten bleiben lesbar."
       },
       "mainOnly": "Geräte werden nur auf einem Hauptgerät verknüpft, aufgenommen und entfernt.",
-      "identityLabel": "Vault-Identität",
-      "identityTitle": "Öffentlicher Schlüssel",
-      "identityDescription": "Benennt diese Vault in Mitgliederlisten und Rechten von Spaces und Datenfreigaben. Sie lässt sich kopieren, nicht ändern.",
-      "identityCopy": "Kopieren",
-      "identityCopied": "Kopiert",
       "servers": {
         "nostr": "Nostr-Relays",
         "nostrDescription": "Darüber melden sich deine Geräte beieinander. Gilt sofort. Die Standardserver lassen sich abschalten, eigene auch löschen.",
@@ -4703,6 +4698,12 @@
     "haexAddresses": {
       "title": "haex-Adressen",
       "unconfirmed": "unbestätigt"
+    },
+    "ownAddresses": {
+      "devices": "Geräteadressen",
+      "deviceKey": "öffentlicher Geräteschlüssel",
+      "deviceEndpoint": "Geräte-Endpunkt",
+      "relays": "Nostr-Relays der Vault"
     },
     "fields": {
       "namePrefix": "Titel",
