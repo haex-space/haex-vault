@@ -8,6 +8,7 @@ use super::{
 use crate::chat::local_model::{chosen_local_model, deactivate};
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
+use crate::models::cancel::DownloadRegistry;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models::{self as models_store, SourceKind};
@@ -19,9 +20,12 @@ use tauri::{AppHandle, State};
 pub async fn import_model_from_file(
     app: AppHandle,
     state: State<'_, AppState>,
+    downloads: State<'_, DownloadRegistry>,
     args: ImportModelArgs,
 ) -> Result<InstalledModelPayload> {
-    // Like a download, an import holds no chat operation lock (#837).
+    // Like a download, an import holds no chat operation lock (#837); it is counted, so clearing the
+    // models (spec 112) can tell that one runs.
+    let _running = downloads.begin_import();
     let db = active_database(&state)?;
     let filename = args
         .filename

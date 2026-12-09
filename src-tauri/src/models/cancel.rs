@@ -5,6 +5,7 @@
 //! runs at a time and the id is only a name for the settings view to cancel by.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use tokio_util::sync::CancellationToken;
@@ -12,6 +13,17 @@ use tokio_util::sync::CancellationToken;
 #[derive(Default)]
 pub struct DownloadRegistry {
     running: Mutex<HashMap<String, CancellationToken>>,
+    /// Imports from a file that run; they cannot be cancelled, only counted.
+    imports: AtomicUsize,
+}
+
+/// A running import; dropping it ends the count, however the import ends.
+pub struct ImportGuard<'a>(&'a DownloadRegistry);
+
+impl Drop for ImportGuard<'_> {
+    fn drop(&mut self) {
+        self.0.imports.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// A registered download; dropping it removes the registration, however the download ends.
@@ -62,6 +74,17 @@ impl DownloadRegistry {
     /// Whether a download registered under `model_id` runs.
     pub fn is_running(&self, model_id: &str) -> bool {
         self.lock().contains_key(model_id)
+    }
+
+    /// Counts an import from a file, so a deletion of the models can tell that one runs.
+    pub fn begin_import(&self) -> ImportGuard<'_> {
+        self.imports.fetch_add(1, Ordering::SeqCst);
+        ImportGuard(self)
+    }
+
+    /// Whether any download or import runs.
+    pub fn any_running(&self) -> bool {
+        !self.lock().is_empty() || self.imports.load(Ordering::SeqCst) > 0
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, CancellationToken>> {
