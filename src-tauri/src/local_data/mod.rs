@@ -7,11 +7,17 @@
 //! protected kind before anything else runs. The default is protected: a kind is clearable only when
 //! its loss can be said in one plain sentence (research R3).
 
+pub mod barrier;
 pub mod clear;
+pub mod clear_folders;
+pub mod clear_tables;
 pub mod commands;
 pub mod folders;
 pub mod overview;
+pub mod owner;
+pub mod recover;
 pub mod registry;
+pub mod report;
 pub mod scan;
 
 use std::fmt;
@@ -86,6 +92,12 @@ impl fmt::Display for KindId {
     }
 }
 
+#[cfg(test)]
+#[path = "clear_flow_tests.rs"]
+mod clear_flow_tests;
+#[cfg(test)]
+#[path = "clear_folders_tests.rs"]
+mod clear_folders_tests;
 #[cfg(test)]
 #[path = "clear_tests.rs"]
 mod clear_tests;

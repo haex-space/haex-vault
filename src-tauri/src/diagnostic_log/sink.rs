@@ -164,6 +164,22 @@ impl DiagnosticSink {
         }
     }
 
+    /// Empties the attached log through its own writer: the lines queued so far are written and then
+    /// all of them go, and the next record starts a new file. `Ok(false)` when no log is attached, so
+    /// the caller clears the folder itself.
+    pub fn clear(&self) -> std::io::Result<bool> {
+        if !self.is_attached() {
+            return Ok(false);
+        }
+        let sender = self.sender()?;
+        let (reply, result) = mpsc::sync_channel(1);
+        sender
+            .send(WriterCommand::Clear(reply))
+            .map_err(|_| channel_error(mpsc::RecvError))?;
+        result.recv().map_err(channel_error)??;
+        Ok(true)
+    }
+
     /// Changes the level of the attached log at once, and the size it may take with it.
     pub fn set_level(&self, level: LogLevel) -> std::io::Result<()> {
         let mut guard = self.lock();
