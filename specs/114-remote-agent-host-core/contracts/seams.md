@@ -1,8 +1,8 @@
 # Contract: the seams of the host core
 
-The four places where the host core meets something that is replaced in tests and, in later steps, in production. Written as
+The five places where the host core meets something that is replaced in tests and, in later steps, in production. Written as
 Rust signatures for precision; the final shape (boxed futures or an attribute for object safety) is the implementation's
-business. All four live in `agent_host::protocol` or `agent_host::host` and use no Tauri or vault type (research R1).
+business. All five live in `agent_host::protocol` or `agent_host::host` and use no Tauri or vault type (research R1).
 
 ## Clock
 
@@ -40,6 +40,27 @@ pub trait Relay: Send + Sync {
 `publish` returning `Ok` means the relay took the message, not that the controller has it. Test: `testing::InMemoryRelay`,
 with `Faults { delay_ms, drop_per_mille, duplicate_per_mille, reorder_per_mille, retention_ms }`, `add_offline_window`, a seed, and no enforcement of expiry
 (FR-020). Production: an adapter over `nostr-sdk`, out of this spec.
+
+## Blob store
+
+```rust
+pub trait BlobStore: Send + Sync {
+    fn place(&self) -> String;                                   // where the next file goes, e.g. a server
+    async fn put(&self, place: &str, sha256: &str, ciphertext: Vec<u8>) -> Result<String, BlobError>; // its url
+    async fn delete(&self, place: &str, sha256: &str) -> Result<(), BlobError>;
+}
+```
+
+`sha256` is the lower-case hex SHA-256 of `ciphertext`, computed by the host core; the adapter refuses a server whose
+answer names another hash. The host stores `place` with the output before the first `put`, so a file is deleted where it
+was put even after the setting changed or the host restarted. Putting the same bytes again is allowed and gives a working
+url; deleting a file the server does not have is not an error. `put` and `delete` end within the chat's transfer bounds
+(`contracts/blossom.md`, "HTTP client"); a call that does not is an error. The host core encrypts (HXCF v1) before `put`;
+the seam sees only ciphertext and never the file key. Test: `testing::InMemoryBlobStore`, which records every `put` and
+`delete`, serves the bytes for a url, and can be told to fail the next calls or hold a `put` until the test releases it.
+Production: a Blossom adapter (spec 072, `contracts/blossom.md`), out of this spec; it should sign each file's upload and
+delete with a key of that file alone (derived from a host secret and the hash), as the chat's per-blob keys do, so that
+the server cannot link the files of one host by their signer.
 
 ## Agent
 
