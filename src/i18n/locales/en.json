@@ -750,7 +750,7 @@
       "resultTitle": "{name} deleted",
       "resultFreed": "{size} freed.",
       "resultAttentionTitle": "{name}: deletion needs attention",
-      "resultNeedsRoom": "The vault file has not shrunk: compacting it needs {size} more free disk space. The data itself is deleted.",
+      "resultNeedsRoom": "The vault file has not shrunk: compacting requires {size} of free disk space in total. The data itself is deleted.",
       "resultLeft": "Left: {what}",
       "resultMeasurement": "The freed space could not be measured in full, so the number above may be too low.",
       "kinds": {

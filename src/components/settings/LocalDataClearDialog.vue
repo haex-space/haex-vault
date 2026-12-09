@@ -38,17 +38,19 @@ const confirmation = computed(() =>
         <ShadcnAlertDialogTitle>
           {{ t('settings.localData.confirmTitle', { name: title }) }}
         </ShadcnAlertDialogTitle>
-        <ShadcnAlertDialogDescription v-if="confirmation">
-          {{ t(confirmation.lossKey, params) }}
-        </ShadcnAlertDialogDescription>
-        <ShadcnAlertDialogDescription>
-          {{ t('settings.localData.confirmPermanent') }}
-        </ShadcnAlertDialogDescription>
-        <ShadcnAlertDialogDescription
-          v-if="confirmation?.sharedWarningKey"
-          data-testid="local-data-clear-shared-warning"
-        >
-          {{ t(confirmation.sharedWarningKey) }}
+        <ShadcnAlertDialogDescription as-child>
+          <div class="space-y-2">
+            <p v-if="confirmation">
+              {{ t(confirmation.lossKey, params) }}
+            </p>
+            <p>{{ t('settings.localData.confirmPermanent') }}</p>
+            <p
+              v-if="confirmation?.sharedWarningKey"
+              data-testid="local-data-clear-shared-warning"
+            >
+              {{ t(confirmation.sharedWarningKey) }}
+            </p>
+          </div>
         </ShadcnAlertDialogDescription>
       </ShadcnAlertDialogHeader>
       <ShadcnAlertDialogFooter>
