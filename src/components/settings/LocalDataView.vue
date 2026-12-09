@@ -22,7 +22,6 @@ import {
   groupKinds,
   isExtensionKind,
   textKey,
-  type DeletionResult,
   type KindGroup,
 } from '~/lib/localData'
 
@@ -38,7 +37,6 @@ let request = 0
 /** The kind the person is asked to confirm, and the one being deleted. */
 const pending = ref<LocalDataKind | null>(null)
 const clearing = ref(false)
-const result = ref<{ title: string; value: DeletionResult } | null>(null)
 const clearKind = useActionOrThrow('settings.localData.clear')
 let unlisten: UnlistenFn | null = null
 
@@ -104,11 +102,41 @@ async function clearAsync() {
   // A second press while one deletion runs does nothing.
   if (!kind || clearing.value) return
   clearing.value = true
-  result.value = null
   try {
     const report = (await clearKind({ kindId: kind.id })) as LocalDataReport
     if (disposed) return
-    result.value = { title: titleOf(kind), value: deletionResultOf(report) }
+    const outcome = deletionResultOf(report)
+    const freed = t('settings.localData.resultFreed', {
+      size: formatKindSize(outcome.freedBytes),
+    })
+    if (outcome.complete && outcome.measurementError === null) {
+      toast.success(
+        t('settings.localData.resultTitle', { name: titleOf(kind) }),
+        { description: freed },
+      )
+    } else {
+      const details = [
+        freed,
+        ...(outcome.needsBytes === null
+          ? []
+          : [
+              t('settings.localData.resultNeedsRoom', {
+                size: formatKindSize(outcome.needsBytes),
+              }),
+            ]),
+        ...outcome.left.map(
+          (item) =>
+            `${t('settings.localData.resultLeft', { what: item.what })}: ${item.why}`,
+        ),
+        ...(outcome.measurementError === null
+          ? []
+          : [t('settings.localData.resultMeasurement')]),
+      ].join('\n')
+      toast.error(
+        t('settings.localData.resultAttentionTitle', { name: titleOf(kind) }),
+        { description: details },
+      )
+    }
   } catch (error: unknown) {
     if (disposed) return
     const failure = deletionFailureOf(error)
@@ -174,12 +202,6 @@ onBeforeUnmount(() => {
         {{ t('settings.localData.refresh') }}
       </UiButton>
     </div>
-
-    <SettingsLocalDataResult
-      v-if="result !== null"
-      :title="result.title"
-      :result="result.value"
-    />
 
     <SettingsLocalDataClearDialog
       :kind="pending"
