@@ -12,7 +12,7 @@
       "scripts/check-chat-state.ts": 1532,
       "scripts/check-cli-tools.ts": 773,
       "scripts/check-mcp-actions.ts": 674,
-      "scripts/check-settings.ts": 614,
+      "scripts/check-settings.ts": 611,
       "scripts/check-wm-header.ts": 733,
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,
@@ -28,5 +28,7 @@
     },
     "inline-tests": []
   },
-  "test_files": ["scripts/check-local-data-folders.ts"]
+  "test_files": [
+    "scripts/check-local-data-folders.ts"
+  ]
 }
