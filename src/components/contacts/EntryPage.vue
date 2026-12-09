@@ -334,6 +334,8 @@ async function removePhotoAsync() {
         </SettingsRow>
       </SettingsGroup>
 
+      <ContactsOwnVaultAddress v-if="contact.isSelf" />
+
       <SettingsGroup
         v-if="haexAddresses.length"
         :label="t('contacts.haexAddresses.title')"
