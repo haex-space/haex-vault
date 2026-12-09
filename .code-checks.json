@@ -31,19 +31,6 @@
       "scripts/e2e/scenarios/files-drives.test.ts": 509,
       "scripts/e2e/scenarios/passwords-tags.test.ts": 556,
       "scripts/lib/chat-state-harness.ts": 625,
-      "src-tauri/src/contacts/agent_tests.rs": 519,
-      "src-tauri/src/contacts/service/contacts_tests.rs": 694,
-      "src-tauri/src/contacts/share/build_tests.rs": 668,
-      "src-tauri/src/contacts/share/merge_tests.rs": 823,
-      "src-tauri/src/contacts/share/preview.rs": 501,
-      "src-tauri/src/files/encrypted/transfer.rs": 540,
-      "src-tauri/src/files/open_with.rs": 877,
-      "src-tauri/src/files/storage_source.rs": 560,
-      "src-tauri/src/files/transfer/mod.rs": 577,
-      "src-tauri/src/marketplace/credentials_tests.rs": 532,
-      "src-tauri/src/marketplace/download_tests.rs": 729,
-      "src-tauri/src/marketplace/icons_tests.rs": 533,
-      "src-tauri/src/remote_storage/service.rs": 623,
       "src/components/apps/ChatApp.vue": 644,
       "src/components/chat/PeerConversation.vue": 533,
       "src/components/files/FolderView.vue": 647,
@@ -61,9 +48,7 @@
     },
     "inline-tests": [
       "scripts/check-e2e-exclusions.ts",
-      "scripts/check-fields.ts",
-      "src-tauri/src/files/local/drives/backend.rs",
-      "src-tauri/src/files/open_with.rs"
+      "scripts/check-fields.ts"
     ]
   },
   "test_files": ["scripts/check-local-data-folders.ts"]

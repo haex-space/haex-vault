@@ -19,6 +19,8 @@ use crate::error::{HaexError, Result};
 use crate::passwords::clock;
 use crate::storage::query::Query;
 use crate::sync::{device_list, keys, presence, servers};
+#[cfg(test)]
+pub(crate) use test_support::stored_text;
 
 fn unix_seconds() -> u64 {
     SystemTime::now()
@@ -35,12 +37,6 @@ pub(crate) fn stored(q: &mut impl Query) -> Result<Option<format::SignedCard>> {
         |r| r.get(0),
     )?;
     Ok(bytes.and_then(|bytes| format::from_bytes(bytes).ok()))
-}
-
-/// The stored own card as `haex:card:` text, for tests that hand it to another vault.
-#[cfg(test)]
-pub(crate) fn stored_text(q: &mut impl Query) -> Result<Option<String>> {
-    Ok(stored(q)?.map(|card| card.text()))
 }
 
 /// What a card of this vault can name: the identity, the effective device list's generation, the
@@ -228,6 +224,10 @@ pub fn refresh_quietly(tx: &mut CrdtTransaction<'_>) {
         log::warn!("contacts: the own business card was not renewed: {error}");
     }
 }
+
+#[cfg(test)]
+#[path = "own_card_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "own_card_tests.rs"]

@@ -118,14 +118,6 @@ impl Pool {
         Ok(session)
     }
 
-    /// How many sessions are open (tests).
-    #[cfg(test)]
-    pub fn open_sessions(&self) -> usize {
-        let mut lanes = self.lanes.lock().expect("pool");
-        Self::sweep(&mut lanes);
-        lanes.values().map(|lane| lane.sessions.len()).sum()
-    }
-
     /// Drops closed sessions and those idle for [`IDLE`] that no call holds.
     fn sweep(lanes: &mut HashMap<String, Lane>) {
         for lane in lanes.values_mut() {
@@ -153,3 +145,7 @@ impl Pool {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "pool_test_support.rs"]
+mod test_support;
