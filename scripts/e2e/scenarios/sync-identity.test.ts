@@ -45,6 +45,19 @@ scenario('sync-identity', { timeoutMs: 240_000 }, async (ctx) => {
   )
   ctx.step('own contact shows the address and copies it')
 
+  // The editor of the own contact shows it too, read-only (spec 060 FR-005).
+  await laptop.page.click('contacts-edit')
+  await laptop.page.waitForDisplayed('contacts-editor-save', 15_000)
+  assert.ok(
+    (
+      await laptop.page.exec<string>(
+        `return document.querySelector('[data-testid="contacts-own-vault-npub"]')?.textContent ?? ''`,
+      )
+    ).includes(onLaptop),
+    'the editor of the own contact shows the vault address',
+  )
+  ctx.step('own contact editor shows the address')
+
   await openFederation(laptop.page)
   await openFederation(phone.page)
   assert.equal(await exists(laptop.page, 'settings-link-device'), true)
