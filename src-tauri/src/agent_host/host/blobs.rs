@@ -127,13 +127,19 @@ impl Blobs {
         let mut running = self.running();
         let waiting = running.remove(&key).unwrap_or_default();
         let result_fits = match &uploaded {
-            Ok((_, _, data)) => waiting.iter().try_fold(true, |fits, waiter| {
+            Ok((_, _, data)) => match waiting.iter().try_fold(true, |fits, waiter| {
                 if fits {
                     results::output_fits(&waiter.nonce, data)
                 } else {
                     Ok(false)
                 }
-            })?,
+            }) {
+                Ok(fits) => fits,
+                Err(error) => {
+                    ::log::warn!("agent host: an output result did not fit: {error}");
+                    false
+                }
+            },
             Err(_) => false,
         };
         let answered = self.store.transaction(|tx| {
