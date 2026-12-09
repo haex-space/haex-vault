@@ -9,6 +9,7 @@
 
 pub mod barrier;
 pub mod clear;
+pub mod clear_all;
 pub mod clear_folders;
 pub mod clear_tables;
 pub mod commands;
@@ -92,6 +93,9 @@ impl fmt::Display for KindId {
     }
 }
 
+#[cfg(test)]
+#[path = "clear_all_tests.rs"]
+mod clear_all_tests;
 #[cfg(test)]
 #[path = "clear_flow_tests.rs"]
 mod clear_flow_tests;

@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, State};
 
-use super::clear::{authorize, clear_kind, ClearEnv};
+use super::clear::{authorize, clear_kind, ClearEnv, Clearable};
+use super::clear_all::{clear_all, kinds_to_clear};
 use super::folders::Roots;
 use super::overview::{overview, LocalDataOverview};
 use super::owner::{owner_of, Owner};
@@ -72,21 +73,19 @@ async fn owner_with_app(
     }
 }
 
-/// Deletes one clearable kind for good and says what it freed. The first thing it does is look the id
-/// up in the registry: a protected or unknown id is refused before any code of a deletion runs. It
-/// never waits: a kind that is in use is refused with the reason (spec 112 R5, R7).
-#[tauri::command]
-pub async fn local_data_clear(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    chat: State<'_, ChatState>,
-    kind_id: String,
+/// Deletes one kind that [`authorize`] let through, then tells an open page. Shared by the deletion of one
+/// kind and of everything.
+async fn clear_one(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    chat: &State<'_, ChatState>,
+    db: &VaultDb,
+    roots: &Roots,
+    target: Clearable,
 ) -> Result<LocalDataReport> {
-    let target = authorize(&kind_id)?;
-    let db = active_database(&state)?;
-    let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
-    let roots = Roots::from_app(&app, Some(&vault))?;
-    let special = owner_with_app(&app, &state, &chat, &db, target.kind.as_str()).await?;
+    let special = owner_with_app(app, state, chat, db, target.kind.as_str()).await?;
+    let db = db.clone();
+    let roots = roots.clone();
     let report = tauri::async_runtime::spawn_blocking(move || {
         let owner: Option<&dyn Owner> = match &special {
             Some(owner) => Some(owner.as_ref()),
@@ -102,4 +101,41 @@ pub async fn local_data_clear(
         log::warn!("local data: could not announce the deletion: {error}");
     }
     Ok(report)
+}
+
+/// Deletes one clearable kind for good and says what it freed. The first thing it does is look the id
+/// up in the registry: a protected or unknown id is refused before any code of a deletion runs. It
+/// never waits: a kind that is in use is refused with the reason (spec 112 R5, R7).
+#[tauri::command]
+pub async fn local_data_clear(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    chat: State<'_, ChatState>,
+    kind_id: String,
+) -> Result<LocalDataReport> {
+    let target = authorize(&kind_id)?;
+    let db = active_database(&state)?;
+    let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
+    let roots = Roots::from_app(&app, Some(&vault))?;
+    clear_one(&app, &state, &chat, &db, &roots, target).await
+}
+
+/// Deletes every clearable kind that has data, one after the other, and gives one report per kind in the
+/// order of the registry. Kinds that are shared with other vaults only when `include_shared` says so;
+/// protected kinds never. A kind in use is reported in `left` and the others still go (spec 112 US4).
+#[tauri::command]
+pub async fn local_data_clear_all(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    chat: State<'_, ChatState>,
+    include_shared: bool,
+) -> Result<Vec<LocalDataReport>> {
+    let db = active_database(&state)?;
+    let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
+    let roots = Roots::from_app(&app, Some(&vault))?;
+    let targets = kinds_to_clear(&overview(&app, &db, &vault).await?, include_shared);
+    Ok(clear_all(targets, |target| {
+        clear_one(&app, &state, &chat, &db, &roots, target)
+    })
+    .await)
 }
