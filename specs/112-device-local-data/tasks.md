@@ -242,17 +242,19 @@ unchanged, a busy kind is reported as left.
 
 ## Phase 7: Polish and close-out - PR E
 
-- [ ] T043 Settle the five "owner" lines of data-model.md: for chat files, chat gate, sync rules, contacts link and agent
+- [x] T043 Settle the five "owner" lines of data-model.md: for chat files, chat gate, sync rules, contacts link and agent
       browser (and storage tests), read the owner's spec, write what a person loses, and either keep the kind protected with
       the real reason or move it to clearable with its loss text and the owner hook; each change is a one-line registry
       change plus its text keys. Record the answers in `research.md` ("Open points").
+      Done in PR E for the reasons: four kinds stay protected with their real reason; `agent-browser` and `storage-tests`
+      are judged safe and move to clearable in a follow-up.
 - [ ] T044 [P] End-to-end scenario `scripts/e2e/scenarios/local-data-clear.test.ts`: open the page, delete the diagnostic log,
       check the size, lock and unlock, check that the log writes again; try the delete button of a protected kind (there is
       none); run it in CI through `workflow_dispatch` `e2e_scenario`.
-- [ ] T045 [P] The vault copy case (spec edge case): a test in `src-tauri/tests/` that copies a vault file, opens it as another
+- [x] T045 [P] The vault copy case (spec edge case): a test in `src-tauri/src/local_data/copy_tests.rs` (the fixture is crate-internal) that copies a vault file, opens it as another
       device, and shows its device-local data as data of this device that can be deleted, while the first copy is unchanged
       (ADR 0001).
-- [ ] T046 [P] Add a short section "Device-local data" to the developer documentation that says how to add a table or folder
+- [x] T046 [P] Add a short section "Device-local data" to the developer documentation that says how to add a table or folder
       (the test names the line to edit) and links ADR 0001; add a row to `plans/README.md`.
 - [ ] T047 Run `quickstart.md` on a desktop vault and on the Pixel; record sizes and the freed space in `spec.md` ("Results")
       and tick SC-002 by a person finding the page unaided (a named check, not a claim); measure the list on a vault of about 1 GB (under 1 s) and a
