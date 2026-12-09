@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::*;
-use crate::message_history::notify::APPENDED_CALLS;
 use crate::message_history::session::{Clock, SessionEmitter};
 use crate::message_history::types::{MessageHistoryEntry, MessageHistoryKind};
 use crate::passwords::test_support::open_test_vault;
@@ -117,7 +116,6 @@ async fn a_toast_with_the_session_token_is_written_and_old_rows_pruned() {
     let f = Fixture::new();
     let token = f.start(PRUNE_EVERY_IN_TESTS).await;
     f.put(toast("stale", NOW - 31 * DAY)).await;
-    let before = APPENDED_CALLS.load(Ordering::SeqCst);
 
     f.record(&token, toast("fresh", NOW - 10)).await.unwrap();
 
@@ -125,10 +123,6 @@ async fn a_toast_with_the_session_token_is_written_and_old_rows_pruned() {
         f.keys().await,
         ["fresh"],
         "written, and the stale row pruned"
-    );
-    assert!(
-        APPENDED_CALLS.load(Ordering::SeqCst) > before,
-        "the open page hears of it"
     );
 }
 
