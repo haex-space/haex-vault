@@ -69,28 +69,29 @@ store and cannot change during that store's lifetime, even after replay-protecti
 
 ## Commands (controller to host)
 
-| Type            | Body                                                                    | Effect                                                                                                                                                                                          |
-| --------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted                                |
-| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                                                     |
-| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                                                            |
-| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                          |
-| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                                                        |
-| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                        |
-| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                              |
-| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                  |
-| `output`        | `outputId`, `offset`, `length`                                          | One chunk of a stored output of the session; `length` 1 through `OUTPUT_CHUNK_BYTES`, an `outputId` the session does not have is `malformed`, an offset at or past the end gives an empty chunk |
+| Type            | Body                                                                    | Effect                                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
+| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                      |
+| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                             |
+| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                           |
+| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                         |
+| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it         |
+| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it               |
+| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                   |
+| `output`        | `outputId`                                                              | The whole of a stored output of the session (see "Outputs"); an `outputId` the session does not have is `malformed`                                              |
 
 ## Results (host to controller, control stream)
 
-Every command gets one `result` (sent on the control stream even for a session command):
+Every command gets exactly one `result` (sent on the control stream even for a session command); the result of an `output`
+that needs an upload may follow results of later commands:
 
 ```text
 result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", reason?: Reason, data?: object }
 ```
 
 `data` carries the new session id for `start`; `sessions` plus `nextCursor` for `list`; `results` plus `nextAfter` for
-`resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; `bytes` (base64) and `size` (the length of the whole output) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
+`resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; `size` (the length of the stored output), `truncated` when it was cut at `OUTPUT_MAX_BYTES`, and either `bytes` (base64, the whole output) or `sha256` (of the plaintext) and `file` (`url`, `sha256`, `key`) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
 fewer entries to keep each page within `MAX_EVENT_BYTES`. `list` cursors follow stable `(createdAt, id)` order. A `history` result is a fresh control-stream
 envelope; its event bodies retain their original session sequence numbers, and no expired event envelope is replayed. A
 message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit a result, the host logs the
@@ -101,7 +102,48 @@ never sends an uncommitted sequence number.
 
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
 `notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
-parallel sessions, or a session's full delivery queue).
+parallel sessions, or a session's full delivery queue), `blobUnavailable` (the upload of an output failed), `hostRestarted`
+(the host restarted before the upload of an output ended).
+
+### Outputs
+
+An output is stored with at most `OUTPUT_MAX_BYTES` (200 MiB, the chat's `MAX_PLAINTEXT`); a longer one is stored cut at
+that size, and its result says `truncated: true`. Times are the durable high-water mark, as for every other time rule.
+
+- **Inline.** An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes whole in the result as `bytes`.
+- **File.** A larger output is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded through the
+  `BlobStore` seam (contracts/seams.md) only when it is fetched. The result carries `size` and `sha256` (of the plaintext)
+  and `file` with `url`, `sha256` (of the ciphertext) and `key` (the AES key), all hex in lower case, as the chat's
+  attachment carries `size`, `sha256` and `blossom`; a controller decrypts it with the chat's HXCF reader, which checks the
+  plaintext `sha256`. A returned `url` is kept only when each waiting fetch's complete result fits the recovery item size;
+  otherwise those fetches are refused `blobUnavailable` and the oversized URL is not stored for reuse.
+- **Before the upload.** The file key (32 bytes of AES key and the 8-byte nonce prefix), the ciphertext and plaintext hashes,
+  the blob store's place for the file (`BlobStore::place`) and the time are stored with the output before the first upload
+  attempt begins. An attempt that did not end (a failure or a restart) is redone with the same key, place and hash, so the
+  server never holds a file the host does not know about.
+- **Waiting fetches.** An `output` that needs an upload is accepted and logged `accepted-pending` with its nonce when it
+  arrives, with no result yet. Every fetch of the same output that arrives while its upload runs waits for that upload; the
+  host keeps the waiting fetches in memory. When the upload ends, one transaction stores the `url`, appends one result
+  (`accepted` with `file`) for every waiting fetch and sets their log rows `accepted`; a failed upload appends one result
+  refused `blobUnavailable` for each and sets their rows `refused`; this also applies when the returned URL cannot fit
+  the bounded result. A `put` that does not end within the chat's transfer
+  bounds (`contracts/blossom.md`, "HTTP client") has failed.
+- **Reuse.** A fetch within 24 hours after the first upload attempt gets the stored reference at once when `url` is set, and
+  otherwise redoes the upload with the stored key.
+- **Deletion.** Every 60 seconds the host deletes, by place and hash, each file whose first upload attempt began more than
+  24 hours ago and whose upload is not running, and then clears the reference in one transaction that checks the hash is
+  unchanged; a failed delete keeps the reference and is retried at the next tick. Deleting runs apart from the clock and
+  prune work of the tick, so a slow server does not delay them. A fetch after the 24 hours first deletes the old file in
+  the same way and then uploads anew with a new key; if that delete fails, the fetch is refused `blobUnavailable`. A
+  controller that finds the file gone fetches the output again.
+- **Restart.** The recovery appends, in its transaction, a result refused `hostRestarted` for every `output` still logged
+  `accepted-pending` and sets its row `refused`, before it sets the other `accepted-pending` rows `delivery-uncertain`.
+- **Store.** If the transaction that ends an upload cannot commit, its results follow the rule for a result the store cannot
+  commit (above); the file stays known by its stored hash and the tick deletes it.
+- **Retention.** The `results` row of an `output` holds only its outcome, never `bytes` or `file`. A controller that lost
+  the result fetches again with a fresh nonce and, within the 24 hours, gets the same reference. Log rows of `output` are
+  removed after 30 days whatever their outcome. A refused `output` may leave the file key stored: that refusal is about
+  the delivery, not about the command, which was accepted.
 
 ## Delivery to the agent
 
@@ -123,8 +165,9 @@ the intake does not wait for the agent.
 - When the session ends for any reason, the commands still waiting are cancelled. A cancelled command is logged `cancelled`;
   a cancelled `answer` also closes its request (`closed` with `interrupted` when an `interrupt` cancelled it, otherwise
   `sessionEnded`), because the agent never received it.
-- The queue lives in memory. After a restart, recovery treats every `accepted-pending` command as `delivery-uncertain` and
-  delivers none of them again.
+- The queue lives in memory. After a restart, recovery treats every `accepted-pending` `answer`, `instruction`,
+  `interrupt` and `stop` as `delivery-uncertain` and delivers none of them again (an `output` waiting for its upload is
+  refused, see "Outputs").
 
 ## Events (host to controller, session stream)
 
@@ -149,10 +192,14 @@ retry changes, as for every event.
 6. A `history` after N returns exactly the events above N, in order, however long the controller was away; if N is greater
    than the latest sequence, it is refused as `rangeBeyondLatest`.
 7. A step whose result is longer than the cap carries a shortened text with `truncated: true` and an `outputId`; `output`
-   chunks reassemble to the stored bytes.
+   gives the stored bytes whole: inline up to `OUTPUT_INLINE_BYTES`, above as a file whose decrypted bytes equal them.
 8. No event or sealed message exceeds the limits of `protocol/limits.rs`.
 9. A `request` whose prompt or options preview was shortened carries `truncated: true` and the `outputId` of the whole
-   request; `output` chunks of it reassemble to the stored request. A controller does not offer an answer to it before it
+   request; `output` gives the stored request whole. A controller does not offer an answer to it before it
    has fetched the whole request.
 10. Accepted `answer` and `instruction` commands of one session reach the agent in the order they were accepted;
     `interrupt` and `stop` overtake them and cancel those still waiting.
+11. A large output is uploaded once when it is first fetched; fetches during the upload and within 24 hours after its first
+    upload attempt get the same reference, and the file is deleted after those 24 hours. A failed upload gives
+    `blobUnavailable` to every waiting fetch, a restart during the upload `hostRestarted`; either way every `output` gets
+    exactly one result.

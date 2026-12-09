@@ -121,6 +121,10 @@ impl Sessions {
         &self.store
     }
 
+    pub(crate) fn seal(&self) -> &dyn Seal {
+        self.seal.as_ref()
+    }
+
     pub(crate) fn now(&self) -> i64 {
         (self.clock)()
     }
@@ -209,20 +213,45 @@ impl Sessions {
     ) {
         let sessions = self.clone();
         tokio::spawn(async move {
-            let started = launcher.start(spec).await;
-            let outcome = if started.is_ok() {
-                LogOutcome::Accepted
-            } else {
-                LogOutcome::DeliveryUncertain
+            // Invoke the launcher under the shutdown gate. A task scheduled after shutdown leaves
+            // its command row pending so recovery settles it as delivery-uncertain.
+            let Some(starting) = sessions.queues().while_open(|| launcher.start(spec)) else {
+                return;
             };
-            if let Err(error) = log::settle(&sessions.store, log_id, outcome) {
-                ::log::error!("agent host: session {id}: the log could not be settled: {error}");
-            }
+            let started = starting.await;
             match started {
                 Ok(agent) => {
-                    sessions.spawn(id, agent);
+                    let sessions_for_start = sessions.clone();
+                    let started_id = id.clone();
+                    let _attached = sessions.queues().attach_with(
+                        &id,
+                        Arc::clone(&agent.control),
+                        move |queue| {
+                            if let Err(error) = log::settle(
+                                &sessions_for_start.store,
+                                log_id,
+                                LogOutcome::Accepted,
+                            ) {
+                                ::log::error!(
+                                    "agent host: session {started_id}: the log could not be settled: {error}"
+                                );
+                            }
+                            sessions_for_start.spawn_attached(started_id, agent, queue)
+                        },
+                    );
                 }
                 Err(error) => {
+                    let settled = sessions.queues().while_open(|| {
+                        log::settle(&sessions.store, log_id, LogOutcome::DeliveryUncertain)
+                    });
+                    let Some(settled) = settled else {
+                        return;
+                    };
+                    if let Err(error) = settled {
+                        ::log::error!(
+                            "agent host: session {id}: the log could not be settled: {error}"
+                        );
+                    }
                     ::log::error!("agent host: session {id} could not start: {error}");
                     if let Err(error) = sessions.end(&id, "error", Some("startFailed")) {
                         ::log::error!(
@@ -238,7 +267,28 @@ impl Sessions {
     /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
     /// written.
     pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
-        self.attach_control(&id, Arc::clone(&agent.control));
+        let sessions = self.clone();
+        let start_id = id.clone();
+        let attached = self
+            .queues()
+            .attach_with(&id, Arc::clone(&agent.control), move |queue| {
+                sessions.spawn_attached(start_id, agent, queue)
+            });
+        attached.unwrap_or_else(|| tokio::spawn(async {}))
+    }
+
+    fn spawn_attached(
+        &self,
+        id: String,
+        agent: AgentSession,
+        queue: Arc<super::control_queue::Queue>,
+    ) -> JoinHandle<()> {
+        for priority in [false, true] {
+            let sessions = self.clone();
+            let worker_id = id.clone();
+            let queue = Arc::clone(&queue);
+            tokio::spawn(async move { sessions.work(&worker_id, &queue, priority).await });
+        }
         let sessions = self.clone();
         tokio::spawn(async move { sessions.run(&id, agent).await })
     }
@@ -329,10 +379,12 @@ impl Sessions {
             Line::Finish | Line::Copy { .. } => return Ok(()),
         };
         let (shown, cut) = shorten(&text, STEP_TEXT_BYTES);
+        // What the host cuts is stored whole and named; what the agent cut before is only marked.
+        let output_id = cut.then(|| uuid::Uuid::new_v4().to_string());
         let mut body = json!({
             "kind": kind,
             "text": shown,
-            "outputId": Value::Null,
+            "outputId": output_id,
             "truncated": cut || cut_before,
         });
         loop {
@@ -349,6 +401,9 @@ impl Sessions {
         }
         let now = (self.clock)();
         self.store.transaction(|tx| {
+            if let Some(output_id) = &output_id {
+                tx.insert_output(id, output_id, "step", text.as_bytes())?;
+            }
             self.append(tx, id, MessageType::Step, &body, now)?;
             Ok(())
         })?;
@@ -366,26 +421,38 @@ impl Sessions {
         reason: Option<&str>,
     ) -> Result<(), StoreError> {
         let now = (self.clock)();
-        self.store.transaction(|tx| {
-            let Some(session) = tx.session(id)? else {
-                return Err(StoreError::Corrupt("a session to end does not exist"));
-            };
-            if session.state == "done" || session.state == "error" {
-                return Ok(());
-            }
-            self.cancel_queue_in(tx, id, now)?;
-            self.close_requests(tx, id, "sessionEnded", now)?;
-            tx.set_session_state(id, state, reason, Some(now))?;
-            self.append(
-                tx,
-                id,
-                MessageType::State,
-                &json!({ "state": state, "reason": reason }),
-                now,
-            )?;
-            Ok(())
-        })?;
+        self.store
+            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", now))?;
         self.wake.notify_one();
+        Ok(())
+    }
+
+    /// The same inside a transaction of the caller; open requests close with `closed_reason`.
+    pub(crate) fn end_in(
+        &self,
+        tx: &Tx<'_>,
+        id: &str,
+        state: &str,
+        reason: Option<&str>,
+        closed_reason: &str,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        let Some(session) = tx.session(id)? else {
+            return Err(StoreError::Corrupt("a session to end does not exist"));
+        };
+        if session.state == "done" || session.state == "error" {
+            return Ok(());
+        }
+        self.cancel_queue_in(tx, id, now)?;
+        self.close_requests(tx, id, closed_reason, now)?;
+        tx.set_session_state(id, state, reason, Some(now))?;
+        self.append(
+            tx,
+            id,
+            MessageType::State,
+            &json!({ "state": state, "reason": reason }),
+            now,
+        )?;
         Ok(())
     }
 

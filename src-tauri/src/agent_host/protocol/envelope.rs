@@ -144,10 +144,12 @@ pub enum Reason {
     StartFieldNotAllowed,
     StoreUnavailable,
     LimitReached,
+    BlobUnavailable,
+    HostRestarted,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 14] = [
+    pub const ALL: [Reason; 16] = [
         Self::Malformed,
         Self::ClockSkew,
         Self::Expired,
@@ -162,6 +164,8 @@ impl Reason {
         Self::StartFieldNotAllowed,
         Self::StoreUnavailable,
         Self::LimitReached,
+        Self::BlobUnavailable,
+        Self::HostRestarted,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -180,6 +184,8 @@ impl Reason {
             Self::StoreUnavailable => "storeUnavailable",
             Self::LimitReached => "limitReached",
             Self::StartFieldNotAllowed => "startFieldNotAllowed",
+            Self::BlobUnavailable => "blobUnavailable",
+            Self::HostRestarted => "hostRestarted",
         }
     }
 }
@@ -383,8 +389,6 @@ pub struct HistoryBody {
 #[serde(rename_all = "camelCase")]
 pub struct OutputBody {
     pub output_id: String,
-    pub offset: u64,
-    pub length: u32,
 }
 
 /// A command with its body checked. A field the contract does not name is ignored, not passed on.

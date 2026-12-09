@@ -65,9 +65,3 @@ pub fn writers_allowed(kind: &KindId) -> bool {
 pub fn block(kind: &KindId) {
     with(&BLOCKED, |set| set.insert(kind.to_string()));
 }
-
-/// Lifts a block; only a test needs it, the app restarts.
-#[cfg(test)]
-pub fn unblock(kind: &KindId) {
-    with(&BLOCKED, |set| set.remove(kind.as_str()));
-}

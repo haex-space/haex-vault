@@ -13,7 +13,7 @@ use super::harness::HostHarness;
 use super::test_seal::TestSeal;
 use crate::agent_host::controller::view::{Apply, Item, View};
 use crate::agent_host::protocol::envelope::{Class, Envelope, MessageType};
-use crate::agent_host::protocol::limits::{MAX_PAGE_ITEMS, OUTPUT_CHUNK_BYTES};
+use crate::agent_host::protocol::limits::MAX_PAGE_ITEMS;
 use crate::agent_host::protocol::relay::{Relay, RelayError, Subscription};
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
@@ -228,8 +228,8 @@ impl ControllerRig {
         self.answers.get(nonce)
     }
 
-    /// Fetches the whole of a shortened request with `output`, chunk by chunk, and gives it to
-    /// the view; whether the view has all of the request afterwards.
+    /// Fetches the whole of a shortened request with one `output`, opens it inline or as a file,
+    /// and gives it to the view; whether the view has all of the request afterwards.
     pub(crate) async fn fetch_request(
         &mut self,
         host: &HostHarness,
@@ -242,40 +242,28 @@ impl ControllerRig {
         let Some(output_id) = event.body["outputId"].as_str().map(str::to_owned) else {
             return self.view.whole_request(session, request_id).is_some();
         };
-        let mut bytes = Vec::new();
-        loop {
-            let body = json!({
-                "outputId": output_id, "offset": bytes.len(), "length": OUTPUT_CHUNK_BYTES,
-            });
-            let Ok(nonce) = self
-                .send(host, MessageType::Output, Some(session), body)
-                .await
-            else {
-                return false;
-            };
+        let body = json!({ "outputId": output_id });
+        let Ok(nonce) = self
+            .send(host, MessageType::Output, Some(session), body)
+            .await
+        else {
+            return false;
+        };
+        // A file is uploaded first: its result follows when the upload ended.
+        for _ in 0..3 {
             self.exchange(host).await;
-            let Some(data) = self
-                .answers
-                .get(&nonce)
-                .map(|answer| answer["data"].clone())
-            else {
-                return false;
-            };
-            let Some(chunk) = data["bytes"]
-                .as_str()
-                .and_then(|text| STANDARD.decode(text).ok())
-            else {
-                return false;
-            };
-            let size = data["size"].as_u64().unwrap_or(0);
-            if chunk.is_empty() && (bytes.len() as u64) < size {
-                return false;
-            }
-            bytes.extend(chunk);
-            if bytes.len() as u64 >= size {
+            if self.answers.contains_key(&nonce) {
                 break;
             }
+            host.settle().await;
         }
+        let Some(bytes) = self
+            .answers
+            .get(&nonce)
+            .and_then(|answer| open_output(host, &answer["data"]))
+        else {
+            return false;
+        };
         match serde_json::from_slice(&bytes) {
             Ok(whole) => self.view.take_whole_request(session, whole),
             Err(_) => false,
@@ -396,4 +384,29 @@ impl ControllerRig {
             self.reconcile(host).await;
         }
     }
+}
+
+/// The bytes of an `output` result's `data`: inline, or the file from the rig's blob server,
+/// decrypted and checked with the chat's own reader (contracts/protocol.md, "Outputs").
+pub(crate) fn open_output(host: &HostHarness, data: &Value) -> Option<Vec<u8>> {
+    if let Some(text) = data["bytes"].as_str() {
+        return STANDARD.decode(text).ok();
+    }
+    let file = &data["file"];
+    let ciphertext = host.blob_server.download(file["url"].as_str()?)?;
+    if crate::chat::peer::files::crypto::sha256_hex(&ciphertext) != file["sha256"].as_str()? {
+        return None;
+    }
+    let key: [u8; 32] = from_hex(file["key"].as_str()?)?.try_into().ok()?;
+    crate::chat::peer::files::crypto::decrypt(&key, &ciphertext, data["sha256"].as_str()?).ok()
+}
+
+fn from_hex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
 }

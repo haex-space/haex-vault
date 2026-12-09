@@ -55,6 +55,8 @@ pub enum StoreError {
     SkewTolerance { stored: i64, requested: i64 },
     #[error("the store holds a value that does not fit: {0}")]
     Corrupt(&'static str),
+    #[error("the transcript store is closed")]
+    Closed,
     #[error("a message could not be sealed: {0}")]
     Seal(String),
 }
@@ -111,7 +113,8 @@ pub struct Pruned {
 }
 
 pub struct Store {
-    conn: Mutex<Connection>,
+    /// `None` once the store was closed.
+    conn: Mutex<Option<Connection>>,
 }
 
 impl Store {
@@ -153,7 +156,7 @@ impl Store {
         }
         tx.commit()?;
         Ok(Self {
-            conn: Mutex::new(conn),
+            conn: Mutex::new(Some(conn)),
         })
     }
 
@@ -167,11 +170,21 @@ impl Store {
             .conn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let conn = conn.as_mut().ok_or(StoreError::Closed)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let tx = Tx { tx };
         let result = work(&tx)?;
         tx.tx.commit()?;
         Ok(result)
+    }
+
+    /// Closes the connection when the host shuts down: every later transaction fails with
+    /// [`StoreError::Closed`], so nothing of this process writes after it.
+    pub fn close(&self) {
+        self.conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
     }
 
     /// The tolerance this store was created with.

@@ -26,7 +26,8 @@ interface yet.
 - Version 1 sends one event per step. Partial live text is a later option and not part of this spec.
 - Validity of messages as in the design: events and questions 30 days, an answer to a question and an instruction,
   interrupt or stop on an existing session 24 h, **starting a session** 10 min by default.
-- Transcripts stay on the host. They are not vault data and are never synced.
+- Transcripts stay on the host. They are not vault data and are never synced. (Amended 2026-12-09: an output fetched as
+  a file leaves the host encrypted, for 24 hours; see FR-016.)
 - The expiry lives inside the sealed envelope and is checked by the host. Neither the relay nor the outer time of a
   message is trusted for it.
 
@@ -73,6 +74,26 @@ interface yet.
   events to one controller, or one controller's results): first the oldest of every stream, then the second, and so on,
   each stream in sequence order. While the relay takes messages, a backlog of one session therefore does not delay a new
   event of another; when it refuses one, the rest of the pass is put off for all streams, as before.
+
+### Session 2026-12-09 (operator, before PR F2)
+
+- Q: Why is a large output fetched in chunks, when the chat sends too-long text as a file? → A: It is not any more. An
+  output is fetched whole with one `output` command, as the chat does: the host encrypts it as an HXCF v1 file (contract of
+  spec 072, `contracts/blossom.md`), uploads it only when it is fetched, and the result carries `url`, `sha256`, `key` and
+  `size`. The `offset`/`length` chunking is removed; this applies to the whole of a shortened request too.
+- Q: Does a small output also go through a file? → A: No. An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes whole
+  in the result (`bytes`, base64); only a larger one is uploaded as a file.
+- Q: What happens when the same output is fetched again? → A: It is uploaded once and the reference is reused. The host
+  keeps the reference (`url`, `sha256`, `key`, upload time) with the stored output, so that it survives a restart;
+  fetches that arrive while the upload runs wait for the same upload. No new table: the reference lives in columns of
+  `outputs`.
+- Q: How long does an uploaded output stay on the server? → A: 24 hours. The 60-second tick deletes each file 24 hours
+  after its upload and clears the reference; a failed delete is retried at the next tick. A later fetch uploads anew.
+  Blossom has no lifetime for a blob (the `expiration` tag bounds only the authorisation), so the host deletes, as the
+  chat does.
+- Q: What does a controller get when the host restarts while the upload for its fetch runs? → A: A result `refused` with
+  reason `hostRestarted`, appended by the recovery for every fetch still waiting, so every command keeps exactly one
+  result. A failed upload is refused `blobUnavailable`.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -166,16 +187,16 @@ separately and try cross-session answers.
 
 ---
 
-### User Story 4 - The transcript survives a restart, and large output comes in pieces (Priority: P2)
+### User Story 4 - The transcript survives a restart, and large output comes as a file (Priority: P2)
 
 The host keeps every event of every session on its machine. After a restart nothing is lost and no number is used twice.
-A large output does not travel inside one event.
+A large output does not travel inside one event; it is fetched as an encrypted file, as the chat sends too-long text.
 
 **Why this priority**: History on demand is the substitute for syncing transcripts to the phone; it must be dependable
 before a real agent writes into it.
 
-**Independent Test**: Restart the host at random points of a scripted session; fetch a large output in chunks and compare
-bytes.
+**Independent Test**: Restart the host at random points of a scripted session; fetch a large output as a file, decrypt it
+and compare bytes.
 
 **Acceptance Scenarios**:
 
@@ -185,7 +206,8 @@ bytes.
    **Then** the session ends with state "error" and a reason, its open questions are closed, and a controller learns this
    when it returns.
 3. **Given** a step with a very large output, **When** the event is sent, **Then** it carries a shortened result with a
-   mark that more exists, and fetching the output in chunks gives back exactly the original bytes.
+   mark that more exists, and fetching the output gives a file reference whose decrypted bytes are exactly the original;
+   a second fetch within 24 hours gives the same reference without a second upload.
 4. **Given** an ended session, **When** the controller asks for its history from event N, **Then** it receives all events
    from N.
 
@@ -267,16 +289,17 @@ without repeating the spike.
   when no later event arrives. A controller MUST repair a result gap with
   `resultHistory`; the host retains result bodies per recipient after relay acceptance, for 30 days (the validity of a
   result), and returns bounded pages inside a fresh result envelope. For `list`, `resultHistory`, `history` and `output` it
-  retains only the outcome and the cursor, never the page or the chunk. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
+  retains only the outcome and the cursor, never the page, the bytes or the file reference. A gap in events or results is a fault to repair; a gap in commands is normal (a command can expire unsent),
   and commands are told apart from replays by the sender and nonce. This lets two controllers send commands to the same
   session without their sequence numbers colliding.
 - **FR-006**: A controller MUST be able to ask for a session "after event N" and receive exactly the missing events in
   order, for as long as the host's transcript holds them, however long it was away. The host MUST return those events inside a fresh `result` envelope with current delivery validity while preserving each event's original sequence number; it MUST NOT replay an expired event envelope as if it were current.
 - **FR-007**: The command set MUST be: start a session (project id, agent, prompt, worktree choice), list the sessions in
   bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
-  from N, and fetch a large output in chunks. Every supported command MUST be answered with "accepted" or a refusal with a
-  reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
-  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`). A driver error after acceptance is
+  from N, and fetch a stored output whole. Every supported command MUST be answered with exactly one result, "accepted" or
+  a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
+  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
+  `hostRestarted`). The result of an `output` that needs an upload is appended when the upload ends (FR-016). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
   host MUST NOT retry that uncertain control call. Accepted `answer` and `instruction` commands reach the agent in the order
   they were accepted, through a bounded queue per session; `interrupt` and `stop` are delivered ahead of it and cancel the
@@ -290,7 +313,8 @@ without repeating the spike.
 - **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome. Log rows of
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
-  periodic polling cannot grow the log without limit.
+  periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
+  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first.
 
 **Sessions and questions**
 
@@ -309,15 +333,27 @@ without repeating the spike.
 
 - **FR-015**: The host MUST keep every event of every session in a transcript store on its own machine, in order, across
   restarts. The store is not vault data and is never synced.
-- **FR-016**: Large outputs MUST be stored whole. The event carries a shortened result with a mark that more exists, and the
-  output can be fetched in chunks that reassemble to the original bytes.
+- **FR-016**: Large outputs MUST be stored whole, up to `OUTPUT_MAX_BYTES` (200 MiB, the chat's file limit); a longer one
+  is stored cut and its result says so. The event carries a shortened result with a mark that more exists, and `output`
+  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes in the result. A
+  larger one is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded only when it is fetched; the
+  result carries `size`, the plaintext `sha256` and a file reference (`url`, ciphertext `sha256`, `key`), so that a
+  controller decrypts and checks it with the chat's reader. The file key, hashes and place are stored before the first
+  upload attempt, so an interrupted upload is redone into the same file and the host never loses track of a file. Every
+  fetch within 24 hours after the first upload attempt reuses that file; fetches during the upload wait for it. After the
+  24 hours the host deletes the file and clears the reference, retrying a failed delete at the next tick; a later fetch
+  uploads anew with a new key. Such an `output` is logged `accepted-pending` when it arrives; when the upload ends, one
+  result is appended for every fetch that waited: `accepted` with the reference, or refused `blobUnavailable` when the
+  upload failed. When the host restarts before the upload ended, the recovery appends a result refused `hostRestarted` for
+  each. The details are in contracts/protocol.md, "Outputs".
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
   and marked. The body of every event, result and list entry MUST be at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so
   that a recovery page can always carry it. The variable fields have caps: `title` and `branch` 256 bytes, a request's prompt
   preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
   still over the limit is reduced to a preview plus its `outputId`. Whenever a request's prompt or options preview is
-  shortened, the complete request (prompt and options) MUST be stored and fetchable in chunks through its marked `outputId`
-  reference.
+  shortened, the complete request (prompt and options) MUST be stored and fetchable with `output` (FR-016) through its
+  marked `outputId` reference. A complete serialized request larger than `OUTPUT_MAX_BYTES` cannot be fetched whole;
+  the host MUST NOT open it as an answerable request and MUST retain its prompt only as a raw step.
 - **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
   NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
   locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
@@ -331,7 +367,7 @@ without repeating the spike.
 - **FR-020**: The project MUST provide an in-memory relay that stores and forwards messages and can be told to delay, drop,
   duplicate, reorder, go offline, and forget messages after a retention time. It MUST NOT enforce message expiry, so that
   the host's own enforcement is what is tested.
-- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal) MUST run on a clock that tests control;
+- **FR-021**: All time-dependent behaviour (expiry, skew, retention, nonce removal, deleting uploaded output files) MUST run on a clock that tests control;
   the host MUST persist a nondecreasing clock high-water mark, raised at every incoming command and by a 60-second tick, and use it for validity and nonce pruning, so a clock rollback
   cannot revive a pruned nonce; tests control this clock, so no test waits in real time.
 
@@ -376,8 +412,9 @@ without repeating the spike.
   tolerance of zero in that test), and the same holds for the other validity rows at their limits.
 - **SC-005**: Over 100 restarts of the host at random points of scripted sessions, no sequence number is reused, no stored
   event is lost, and no nonce accepted before the restart is accepted again.
-- **SC-006**: A large output of 10 MB fetched in chunks is byte-identical to the original, and no event exceeds the size
-  limit.
+- **SC-006**: A large output of 10 MB fetched as a file is, decrypted with its key, byte-identical to the original; a second
+  fetch within 24 hours reuses the upload, the file is deleted 24 hours after its first upload attempt; and no event exceeds
+  the size limit.
 - **SC-007**: The whole suite runs without a network, without a real CLI and without waiting in real time, and finishes in
   under one minute on a developer machine. Persistence and restart tests use the production SQLite store on a temporary
   file; restart cases close and reopen that same database. Relay and clock behavior use deterministic in-process fakes.
@@ -396,8 +433,15 @@ without repeating the spike.
 - The host keeps a transcript until the person deletes it. It is stored with the same user-only protection as the
   transcripts the vendors' own tools keep on that machine; encryption at rest is a later decision. A transcript may hold
   source code and secrets, which is why it is never synced.
-- Until the relay spike gives the real limit, events stay below a conservative size set in the plan; chunk size is set
-  there too.
+- Until the relay spike gives the real limit, events stay below a conservative size set in the plan; the largest output
+  that comes inside a result is set there too.
+- Uploading goes through a seam (`BlobStore`) that is replaced by an in-memory fake in this spec. The Blossom adapter, the
+  server it uses and the key that signs its uploads and deletes are a later step; the file format is the chat's HXCF v1,
+  so a controller decrypts it with the chat's code. The server cannot read a file (its key travels only inside the sealed
+  result), but it learns its size, the time and the host's network address; which key signs the uploads (one of the agent
+  host's own, or one per file) is decided with the adapter (contracts/seams.md).
+- A whole request over `OUTPUT_INLINE_BYTES` now needs the blob server before it can be answered (FR-012): while the
+  server is down, such a request stays open until it is fetched or closed. Shorter requests do not depend on it.
 - Only control level 1 (led, see the design) is simulated; the fake agent behaves like an agent the host started itself.
   Levels 2 and 3 come with step 5.
 - The spikes need the operator's own setup (relays, Claude Code, Codex, VS Code, an Android phone) and produce notes, not

@@ -1,9 +1,10 @@
-//! The `requests` and `outputs` tables (data-model.md): the state of each question or approval,
-//! and content stored whole because an event carries only a bounded preview of it.
+//! The `requests` table (data-model.md): the state of each question or approval. The `outputs`
+//! table, content stored whole because an event carries only a bounded preview of it, is in
+//! `output_store.rs`.
 
 use haex_crdt::rusqlite::{params, OptionalExtension};
 
-use super::store::{to_i64, StoreError, Tx};
+use super::store::{StoreError, Tx};
 use crate::agent_host::protocol::seal::PeerKey;
 
 /// The state of a request (data-model.md, "Request").
@@ -123,43 +124,6 @@ impl Tx<'_> {
             |row| row.get(0),
         )?;
         Ok(u64::try_from(count).unwrap_or(0))
-    }
-
-    /// Stores content whole under an id of the session.
-    pub fn insert_output(
-        &self,
-        session_id: &str,
-        output_id: &str,
-        kind: &str,
-        data: &[u8],
-    ) -> Result<(), StoreError> {
-        self.tx.execute(
-            "INSERT INTO outputs (session_id, output_id, kind, data) VALUES (?1, ?2, ?3, ?4)",
-            params![session_id, output_id, kind, data],
-        )?;
-        Ok(())
-    }
-
-    /// Up to `length` bytes of a stored output from `offset`, and its whole size; `None` when the
-    /// session has no output with this id. Only the asked part of the blob is read.
-    pub fn output_chunk(
-        &self,
-        session_id: &str,
-        output_id: &str,
-        offset: u64,
-        length: u32,
-    ) -> Result<Option<(Vec<u8>, u64)>, StoreError> {
-        let found: Option<(Vec<u8>, i64)> = self
-            .tx
-            .query_row(
-                // `substr` counts from 1; past the end it gives an empty blob.
-                "SELECT substr(data, ?3 + 1, ?4), length(data) FROM outputs \
-                 WHERE session_id = ?1 AND output_id = ?2",
-                params![session_id, output_id, to_i64(offset), i64::from(length)],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-        Ok(found.map(|(bytes, size)| (bytes, u64::try_from(size).unwrap_or(0))))
     }
 
     /// How many sessions are not in a final state.
