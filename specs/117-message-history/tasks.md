@@ -125,20 +125,20 @@ looks as before.
 **Independent Test**: show a success, a warning and an error toast, wait until they are gone, open "Meldungen": all three
 are listed with time, kind and text; after a restart and unlock they are still there (quickstart M1, M4).
 
-- [ ] T013 [P] [US1] Write `src-tauri/src/message_history/store_tests.rs` first: upsert by `id` inserts and then
+- [x] T013 [P] [US1] Write `src-tauri/src/message_history/store_tests.rs` first: upsert by `id` inserts and then
       replaces `kind`, `title`, `description`, `last_at`, `repeats`; an unknown `kind` is refused; texts longer than 8 KiB
       are cut with the 098 cut mark; "`repeats` and `last_at` only grow"; pruning deletes rows of this device "with
       `last_at` older than 30 days and rows beyond the newest 500" in one transaction and leaves other devices' rows;
       listing returns only this device's rows, newest first, with a cursor, and never a row older than 30 days even before
       it is pruned
-- [ ] T014 [US1] Implement `src-tauri/src/message_history/store.rs` (`upsert`, `prune(now)`, `list_window(device,
+- [x] T014 [US1] Implement `src-tauri/src/message_history/store.rs` (`upsert`, `prune(now)`, `list_window(device,
 since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) until T013 passes
-- [ ] T015 [P] [US1] Write `src-tauri/src/message_history/commands_tests.rs` (record part) first: `message_history_record`
+- [x] T015 [P] [US1] Write `src-tauri/src/message_history/commands_tests.rs` (record part) first: `message_history_record`
       with the token of the attached vault session writes and prunes; with another or no token it writes nothing and
       returns `Ok(())`; it calls `notify::appended`; at the unlock pruning runs once, and the hourly prune deletes a row
       that passed 30 days while no toast was written (the timer is driven by a test clock); the token exists while the
       diagnostic sink is detached (log not attachable), so a record is still written then, and it is cleared at the close
-- [ ] T016 [US1] Implement `message_history_record` and the toast part of `message_history_list` (source `toast` only
+- [x] T016 [US1] Implement `message_history_record` and the toast part of `message_history_list` (source `toast` only
       for now) in `src-tauri/src/message_history/commands.rs`, types `MessageHistoryToast`, `MessageHistoryEntry`,
       `MessageHistoryPage`, `MessageHistoryQuery`, `MessageHistoryCursor` as in contracts/commands.md; the token is
       the message history's own, made in `src-tauri/src/message_history/session.rs` at the unlock and cleared at the close
@@ -147,7 +147,7 @@ since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) unt
       `haex:message-history-session` (contracts); prune once at the unlock and start the hourly prune timer from
       `src-tauri/src/instances/session_services.rs` (tracked session work, ended with the close); register the commands in
       `src-tauri/src/invoke_handler.rs` and `src-tauri/src/lib.rs` (until T015 passes)
-- [ ] T017 [P] [US1] Write `scripts/check-message-history.ts` first (node test, add `check:message-history` to
+- [x] T017 [P] [US1] Write `scripts/check-message-history.ts` first (node test, add `check:message-history` to
       `package.json`): type mapping `error`→error, `warning`→warning, `success`→success, `info`/`default`/`normal`/
       `message`→info; `loading` is not written until it turns into another type, and is written as info when dismissed
       while loading; a string title is kept, a function returning a string is called once, anything else is
@@ -155,29 +155,29 @@ since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) unt
       `repeats` and `lastAt`; after 10 s it is a new entry; an `ext:<extensionId>:…` id takes the extension's name as
       origin; texts are cut with `messageText`/`MAX_TEXT` of `src/lib/diagnosticLog.ts`; nothing is produced while the
       session token is null
-- [ ] T018 [US1] Implement the pure recorder in `src/lib/messageHistory.ts` (no DOM global, no Tauri import) until T017
+- [x] T018 [US1] Implement the pure recorder in `src/lib/messageHistory.ts` (no DOM global, no Tauri import) until T017
       passes
-- [ ] T019 [US1] Implement the plugin `src/plugins/messageHistory.client.ts`: in its own `effectScope`, call
+- [x] T019 [US1] Implement the plugin `src/plugins/messageHistory.client.ts`: in its own `effectScope`, call
       `useVueSonner()` from `vue-sonner` and watch `activeToasts` (and dismissals) into the recorder; take the session
       token from `message_history_session` and the event `haex:message-history-session` (not from the diagnostic log's
       status, which has no session when the log cannot be attached); origin = the title of the active tab of the focused window in `src/stores/windowManager.ts`; send with
       `invoke('message_history_record', …)`, dropping every failure silently (never `console.error`, never a toast:
       it would record itself)
-- [ ] T020 [US1] Give the extension host's in-window toasts an id that names the extension: in
+- [x] T020 [US1] Give the extension host's in-window toasts an id that names the extension: in
       `src/composables/useExtensionHost.ts:162` use `ext:${extensionId}:${tag}` when tagged and
       `ext:${extensionId}:${crypto.randomUUID()}` otherwise, so the recorder can name it (research R4); the tag-replaces
       behaviour stays
-- [ ] T021 [US1] Add the location in `src/lib/settings/registry.ts`: `subView('general.messages', 'general/messages',
+- [x] T021 [US1] Add the location in `src/lib/settings/registry.ts`: `subView('general.messages', 'general/messages',
 'general', { icon: 'lucide:message-square-warning', overviewRow: true, settingKeys: […] })` after `general.basic`,
       with search keywords (Meldungen, Fehler, Toast, Protokoll, Ticket, messages, errors, log); map it in
       `src/components/wm/appRoutes.ts` to `~/components/settings/MessageHistoryView.vue`; run `pnpm check:settings`
-- [ ] T022 [US1] Build `src/components/settings/MessageHistoryView.vue`: `SettingsGroup` with one `SettingsLogEntry` per
+- [x] T022 [US1] Build `src/components/settings/MessageHistoryView.vue`: `SettingsGroup` with one `SettingsLogEntry` per
       entry (newest first), the shared loading state for the first page, the empty line, "Ältere laden" (`UiButton`),
       refresh on `haex:message-history-appended`: ask with `newerThan` 30 seconds before the newest entry, repeat with the
       last returned entry until `more` is false, merge by `(source, key)`, and load the newest page again above 1 000
       new entries (contracts/commands.md); a failed `message_history_list` is an error toast with
       the id `message-history-load`; `data-testid="message-history"`; texts in `settings.messageHistory` (`de`, `en`)
-- [ ] T023 [US1] Write the e2e scenario `scripts/e2e/scenarios/message-history.test.ts` (quickstart M1, M4): a wrong
+- [x] T023 [US1] Write the e2e scenario `scripts/e2e/scenarios/message-history.test.ts` (quickstart M1, M4): a wrong
       passphrase first (its toast must not be listed), unlock, cause a success, a warning and an error toast, wait until
       `errorToasts`/`successToasts` (`scripts/e2e/lib/toasts.ts`) are gone, open Settings → "Meldungen", assert all three
       with kind and text; restart the instance, unlock, assert they are still there; print the listed entries on failure
