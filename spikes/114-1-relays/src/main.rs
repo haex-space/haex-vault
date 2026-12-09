@@ -206,7 +206,57 @@ async fn measure(number: usize, url: &str) {
 async fn main() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
-    if std::env::args().any(|a| a == "--local") {
+    let args: Vec<String> = std::env::args().collect();
+    // S5: `--serve <port>` runs a local relay on that port until killed.
+    if let Some(i) = args.iter().position(|a| a == "--serve") {
+        let port: u16 = args[i + 1].parse().expect("port");
+        let relay = LocalRelayBuilder::default().port(port).build();
+        relay.run().await.expect("local relay");
+        println!("serving on port {port}");
+        std::future::pending::<()>().await;
+    }
+    // S5: `--keys` prints a fresh public key (hex) for the phone's subscription tag.
+    if args.iter().any(|a| a == "--keys") {
+        println!("{}", Keys::generate().public_key().to_hex());
+        return;
+    }
+    // S5: `--publish <hex> <every secs> <count> [url]` sends one event per period, with its send time
+    // in milliseconds in the content, to `url` or the relays of AH_SPIKE_RELAYS.
+    if let Some(i) = args.iter().position(|a| a == "--publish") {
+        let to = PublicKey::from_hex(&args[i + 1]).expect("hex key");
+        let every: u64 = args[i + 2].parse().expect("seconds");
+        let count: u64 = args[i + 3].parse().expect("count");
+        let urls: Vec<String> = match args.get(i + 4) {
+            Some(url) => vec![url.clone()],
+            None => std::env::var("AH_SPIKE_RELAYS")
+                .expect("AH_SPIKE_RELAYS is not set")
+                .split(',')
+                .map(|u| u.trim().to_owned())
+                .filter(|u| !u.is_empty())
+                .collect(),
+        };
+        let keys = Keys::generate();
+        let a = Client::builder().build();
+        for url in &urls {
+            a.add_relay(url.as_str()).await.expect("relay url");
+        }
+        a.connect().and_wait(WAIT).await;
+        for n in 0..count {
+            let sent = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("time")
+                .as_millis();
+            let e = EventBuilder::new(Kind::Custom(SEALED), format!("sent={sent} n={n}"))
+                .tag(Tag::public_key(to))
+                .finalize(&keys)
+                .expect("signed");
+            let accepted = a.send_event(&e).await.map(|o| o.success.len()).unwrap_or(0);
+            println!("{sent} published n={n} accepted by {accepted} of {}", urls.len());
+            tokio::time::sleep(Duration::from_secs(every)).await;
+        }
+        return;
+    }
+    if args.iter().any(|a| a == "--local") {
         let relay = LocalRelayBuilder::default().build();
         relay.run().await.expect("local relay");
         let url = relay.url().await.to_string();
