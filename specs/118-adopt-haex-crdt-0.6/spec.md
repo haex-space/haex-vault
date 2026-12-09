@@ -77,7 +77,8 @@ vault opens after the update.
 
 **Independent Test**: Open a vault created by the current version, with rows in all seven tables, under the new
 migrations, and compare every row before and after. Then let two devices write the same preference concurrently and
-sync. This story runs on the current crate pin, before the update.
+sync. The migration needs the crate's function for derived keys, so this story runs on the new pin, together with
+the update (see plan, "Order of the work").
 
 **Acceptance Scenarios**:
 
