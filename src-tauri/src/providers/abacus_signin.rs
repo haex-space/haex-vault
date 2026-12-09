@@ -19,6 +19,10 @@ use tokio_util::sync::CancellationToken;
 use zeroize::Zeroizing;
 
 #[cfg(test)]
+#[path = "abacus_signin_test_support.rs"]
+mod test_support;
+
+#[cfg(test)]
 #[path = "abacus_signin_tests.rs"]
 mod tests;
 
@@ -207,13 +211,6 @@ impl Client {
             base: base.trim_end_matches('/').to_string(),
             wait_limit: WAIT_LIMIT,
         })
-    }
-
-    /// A shorter wait than the ten minutes, so a test need not wait that long.
-    #[cfg(test)]
-    pub(crate) fn with_wait_limit(mut self, limit: Duration) -> Self {
-        self.wait_limit = limit;
-        self
     }
 
     /// One `POST` with a JSON body. The error says what went wrong in fixed words only: a

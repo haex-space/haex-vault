@@ -11,6 +11,8 @@ use std::ptr::NonNull;
 use llama_cpp_sys_2 as sys;
 
 use super::super::TtsError;
+#[cfg(test)]
+use test_support::release;
 
 fn unavailable(reason: impl Into<String>) -> TtsError {
     TtsError::Unavailable {
@@ -290,42 +292,14 @@ fn release(_name: &'static str, free: impl FnOnce()) {
     free();
 }
 
-/// Frees the handle named `name` with `free`, unless a test records the order instead
-/// (`ffi_tests`); then `free` is not called, so a test can drop owners of dangling pointers.
 #[cfg(test)]
-fn release(name: &'static str, free: impl FnOnce()) {
-    if !freed::note(name) {
-        free();
-    }
-}
+#[path = "ffi_test_support.rs"]
+mod test_support;
 
 /// The names [`release`] saw while a test records them.
 #[cfg(test)]
-mod freed {
-    use std::cell::RefCell;
-
-    thread_local! {
-        static NAMES: RefCell<Option<Vec<&'static str>>> = const { RefCell::new(None) };
-    }
-
-    /// Notes `name` and returns `true` while recording.
-    pub(super) fn note(name: &'static str) -> bool {
-        NAMES.with(|names| match &mut *names.borrow_mut() {
-            Some(names) => {
-                names.push(name);
-                true
-            }
-            None => false,
-        })
-    }
-
-    /// Runs `f` with recording on and returns what was freed, in order.
-    pub(super) fn recorded(f: impl FnOnce()) -> Vec<&'static str> {
-        NAMES.with(|names| *names.borrow_mut() = Some(Vec::new()));
-        f();
-        NAMES.with(|names| names.borrow_mut().take().unwrap_or_default())
-    }
-}
+#[path = "ffi_freed_tests.rs"]
+mod freed;
 
 #[cfg(test)]
 #[path = "ffi_tests.rs"]

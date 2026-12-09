@@ -188,14 +188,6 @@ impl Meter {
             .push(sentence);
     }
 
-    #[cfg(test)]
-    pub fn pending_sentences(&self) -> usize {
-        self.answer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .len()
-    }
-
     /// Takes the sentences noted since the last answer ended; the answer they belong to is over.
     pub fn take_answer(&self) -> Vec<SentenceSpeed> {
         std::mem::take(&mut *self.answer.lock().unwrap_or_else(PoisonError::into_inner))
@@ -234,3 +226,7 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
 }
+
+#[cfg(test)]
+#[path = "speed_test_support.rs"]
+mod test_support;

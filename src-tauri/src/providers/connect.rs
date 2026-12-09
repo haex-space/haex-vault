@@ -14,26 +14,34 @@
 //! some other `claude` CLI version/build.
 
 use std::fmt;
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::sync::{Mutex as AsyncMutex, Notify};
+use tokio::sync::Mutex as AsyncMutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::adapters::cli_delegate::connect_claude::{
-    start_claude_connect, submit_claude_code, ClaudeConnectSession, TerminalOutcome,
+    start_claude_connect, submit_claude_code, ClaudeConnectSession,
 };
 use crate::adapters::cli_delegate::connect_codex::run_device_auth;
 use crate::adapters::cli_delegate::DelegateVendor;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
-use crate::state_utils::active_database;
-use crate::storage::providers::{self as storage, Provider, ProviderCapability, ProviderKind};
-use crate::vault_gate::{VaultDb, VaultGate};
+use crate::vault_gate::VaultGate;
 
 use super::{map_adapter_error, ProviderPayload};
+
+mod abacus_command;
+mod claude_completion;
+mod provider_row;
+
+use abacus_command::connect_abacus_command;
+use claude_completion::spawn_claude_auto_completion;
+#[cfg(test)]
+pub(super) use claude_completion::{watch_claude_auto_completion, ClaudeAutoCompleteOutcome};
+use provider_row::upsert_delegate_provider;
+pub(super) use provider_row::write_delegate_provider;
 
 pub const DELEGATE_CONNECT_PROGRESS_EVENT: &str = "delegate-connect-progress";
 
@@ -289,107 +297,6 @@ pub async fn connect_cli_delegate(
     }
 }
 
-/// The Abacus branch of [`connect_cli_delegate`]: the device sign-in, run to its end (spec 096).
-async fn connect_abacus_command(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    gate: &State<'_, VaultGate>,
-    connect_state: &State<'_, DelegateConnectState>,
-    args: ConnectCliDelegateArgs,
-) -> Result<ConnectCliDelegateResult> {
-    let email = args
-        .email
-        .as_deref()
-        .map(str::trim)
-        .filter(|email| !email.is_empty())
-        .ok_or_else(|| HaexError::InvalidInput {
-            reason: "abacusai needs the e-mail address of the account".into(),
-        })?;
-    let email = super::abacus_signin::Secret::new(email.to_owned());
-    // The tool must be in this vault first: without it the flow ends here with the install action
-    // (spec 094 FR-004), before any request goes out.
-    let runtime = delegate_runtime(app, state, "abacusai")?;
-    let db = active_database(state)?;
-    // An e2e run points the sign-in at a server on this device (debug builds only).
-    let client = match super::abacus_stand_in::active() {
-        Some(base) => super::abacus_signin::Client::with_base(&base),
-        None => super::abacus_signin::Client::new(),
-    }
-    .map_err(|e| super::connect_abacus::failure(&e))?;
-    let (connect_id, cancel) = connect_state.begin_abacus();
-    let app_for_prompt = app.clone();
-    let result = gate
-        .run(super::connect_abacus::connect(
-            &client,
-            &db,
-            &runtime.record,
-            args.name,
-            &email,
-            &cancel,
-            |prompt| {
-                emit_progress(
-                    &app_for_prompt,
-                    DelegateConnectProgress {
-                        vendor: "abacusai",
-                        status: "awaiting_browser",
-                        url: Some(prompt.uri.clone()),
-                        code: Some(prompt.code.expose().to_owned()),
-                        message: None,
-                    },
-                );
-            },
-        ))
-        .await;
-    connect_state.finish_abacus(connect_id);
-    let provider = match result {
-        Ok(Ok(provider)) => provider,
-        Ok(Err(error)) => {
-            emit_progress(
-                app,
-                DelegateConnectProgress {
-                    vendor: "abacusai",
-                    status: "error",
-                    url: None,
-                    code: None,
-                    message: connect_failure_code(&error),
-                },
-            );
-            return Err(error);
-        }
-        Err(error) => return Err(error),
-    };
-    // Best effort, as for the other vendors: the model list is the account's default.
-    let tools = crate::cli_tools::tools_of_open_vault(app, state).ok();
-    if super::do_refresh_with(&db, &provider, tools, gate.children())
-        .await
-        .is_err()
-    {
-        log::warn!("cli_delegate model refresh after connect failed");
-    }
-    emit_progress(
-        app,
-        DelegateConnectProgress {
-            vendor: "abacusai",
-            status: "success",
-            url: None,
-            code: None,
-            message: None,
-        },
-    );
-    Ok(ConnectCliDelegateResult::Connected {
-        provider: provider.into(),
-    })
-}
-
-/// The short code the progress event of a failed sign-in carries: what the dialog words.
-fn connect_failure_code(error: &HaexError) -> Option<String> {
-    let HaexError::InvalidInput { reason } = error else {
-        return None;
-    };
-    let code = reason.strip_prefix("delegate.")?.split(':').next()?;
-    Some(code.to_owned())
-}
-
 /// Stops the sign-in of `vendor` that is waiting for the person (the dialog was closed). Idempotent;
 /// the flows of Claude Code and Codex end with their processes and need nothing.
 #[tauri::command]
@@ -442,134 +349,6 @@ fn delegate_runtime(
                 reason: error.reason(),
             })
         })
-}
-
-/// Outcome of [`watch_claude_auto_completion`].
-pub(super) enum ClaudeAutoCompleteOutcome {
-    /// The token arrived; `Vec<u8>` is the credential blob to persist.
-    Completed(Vec<u8>),
-    /// The flow ended (PTY EOF or a reader error) before ever producing a
-    /// token — the underlying process is gone, so no code submission could
-    /// complete it either.
-    Failed(String),
-    /// Another caller already claimed the session (a manual
-    /// `submit_cli_delegate_code` call finished first), or a later
-    /// `connect_cli_delegate(claude)` call replaced it — nothing to do.
-    Superseded,
-}
-
-/// Waits for a Claude connect session to reach a terminal state without a
-/// manual `submit_cli_delegate_code` call — the fix for the deadlock where
-/// nothing ever read the session's event channel again once
-/// `connect_cli_delegate` returned `AwaitingCode`, so a token produced by
-/// the browser round-trip completing on its own sat unread forever.
-///
-/// Never awaits `events.recv()` directly while holding `connect_state`'s
-/// mutex — that would block a concurrent manual `submit_cli_delegate_code`
-/// call from ever acquiring the same lock to submit a pasted code,
-/// recreating the deadlock this exists to fix, just on the other caller.
-/// Instead it waits on `token_ready` (no lock held) and only takes the
-/// lock for a brief non-blocking check. `submit_cli_delegate_code` already
-/// holds the lock for its whole attempt, so whichever side gets there
-/// first "wins": this watcher simply finds `pending_claude` empty (or
-/// holding a session from a later, superseding connect attempt) and
-/// reports `Superseded`.
-pub(super) async fn watch_claude_auto_completion(
-    connect_state: &DelegateConnectState,
-    session_id: Uuid,
-    token_ready: Arc<Notify>,
-) -> ClaudeAutoCompleteOutcome {
-    loop {
-        token_ready.notified().await;
-        let mut guard = connect_state.pending_claude.lock().await;
-        let Some(session) = guard.as_mut() else {
-            return ClaudeAutoCompleteOutcome::Superseded;
-        };
-        if session.id() != session_id {
-            return ClaudeAutoCompleteOutcome::Superseded;
-        }
-        match session.try_recv_terminal() {
-            Some(TerminalOutcome::Token(token)) => {
-                session.runtime().confirm_run().await;
-                guard.take();
-                return ClaudeAutoCompleteOutcome::Completed(token.into_bytes());
-            }
-            Some(TerminalOutcome::Ended) => {
-                guard.take();
-                return ClaudeAutoCompleteOutcome::Failed(
-                    "claude setup-token ended before producing a token".into(),
-                );
-            }
-            Some(TerminalOutcome::Errored(error)) => {
-                guard.take();
-                return ClaudeAutoCompleteOutcome::Failed(error);
-            }
-            None => continue,
-        }
-    }
-}
-
-/// Spawns [`watch_claude_auto_completion`] and, once it resolves, does
-/// whatever `connect_cli_delegate`/`submit_cli_delegate_code` would have
-/// done on success or failure: upsert the credential and emit the same
-/// `success`/`error` `delegate-connect-progress` the frontend already
-/// listens for. A `Superseded` outcome emits nothing — the flow that
-/// superseded this one owns reporting its own result.
-fn spawn_claude_auto_completion(
-    app: AppHandle,
-    name: String,
-    session_id: Uuid,
-    token_ready: Arc<Notify>,
-) {
-    // A closing gate refuses the watcher; the flow is over with the vault then.
-    let gate = app.state::<VaultGate>().inner().clone();
-    let _ = gate.spawn(async move {
-        let connect_state = app.state::<DelegateConnectState>();
-        let outcome = watch_claude_auto_completion(&connect_state, session_id, token_ready).await;
-        match outcome {
-            ClaudeAutoCompleteOutcome::Completed(token) => {
-                let state = app.state::<AppState>();
-                let progress =
-                    match upsert_delegate_provider(&app, &state, "claude", name, token).await {
-                        Ok(_provider) => DelegateConnectProgress {
-                            vendor: "claude",
-                            status: "success",
-                            url: None,
-                            code: None,
-                            message: None,
-                        },
-                        Err(error) => DelegateConnectProgress {
-                            vendor: "claude",
-                            status: "error",
-                            url: None,
-                            code: None,
-                            message: Some(super::format_haex_error(&error)),
-                        },
-                    };
-                let event = if progress.status == "success" {
-                    "connect_finished"
-                } else {
-                    "connect_failed"
-                };
-                record_connect(&app, event, "claude");
-                emit_progress(&app, progress);
-            }
-            ClaudeAutoCompleteOutcome::Failed(message) => {
-                record_connect(&app, "connect_failed", "claude");
-                emit_progress(
-                    &app,
-                    DelegateConnectProgress {
-                        vendor: "claude",
-                        status: "error",
-                        url: None,
-                        code: None,
-                        message: Some(message),
-                    },
-                );
-            }
-            ClaudeAutoCompleteOutcome::Superseded => {}
-        }
-    });
 }
 
 /// The code of the error a submitted sign-in code that was not accepted ends with; the settings
@@ -639,82 +418,4 @@ pub async fn submit_cli_delegate_code(
         },
     );
     Ok(provider.into())
-}
-
-/// Inserts or, if a `cli_delegate` row already exists for `vendor`, updates
-/// its credentials in place (upsert semantics, contracts/tauri-commands.md —
-/// FR-014 reconnect is the same command pair, not a separate route). Refresh
-/// failures are logged, not surfaced — matches `add_provider`'s existing
-/// "insert always succeeds, refresh is best-effort" behavior.
-async fn upsert_delegate_provider(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    vendor: &str,
-    name: String,
-    credentials: Vec<u8>,
-) -> Result<Provider> {
-    let db = active_database(state)?;
-    let provider = write_delegate_provider(&db, vendor, name, credentials).await?;
-
-    // Fixed text only: the error may carry what the tool printed.
-    let tools = crate::cli_tools::tools_of_open_vault(app, state).ok();
-    if super::do_refresh_with(&db, &provider, tools, state.gate().children())
-        .await
-        .is_err()
-    {
-        log::warn!("cli_delegate model refresh after connect failed");
-    }
-
-    Ok(provider)
-}
-
-/// Writes the `cli_delegate` row of `vendor`: a new one, or the credentials of the existing one.
-/// The row names no program and no address: the tool is the vault's own installation (spec 094).
-pub(super) async fn write_delegate_provider(
-    db: &VaultDb,
-    vendor: &str,
-    name: String,
-    credentials: Vec<u8>,
-) -> Result<Provider> {
-    let vendor_owned = vendor.to_string();
-    db.write(move |tx| {
-        // A vendor whose credential is in the password manager has one row per vault: rows that
-        // a sync of two devices left side by side are reduced to the one with the smallest id.
-        let existing = if super::delegate_credential::lives_in_password_manager(&vendor_owned) {
-            storage::reduce_cli_delegate_duplicates(tx, &vendor_owned)?
-        } else {
-            storage::find_cli_delegate_provider(tx, &vendor_owned)?
-        };
-        match existing {
-            Some(id) => {
-                let mut provider =
-                    storage::get_provider(tx, id)?.ok_or_else(|| HaexError::CrdtInit {
-                        reason: "cli_delegate provider vanished during reconnect".into(),
-                    })?;
-                provider.base_url = None;
-                provider.credentials = Some(credentials);
-                storage::update_provider(tx, &provider)?;
-                Ok(Some(provider))
-            }
-            None => {
-                let provider = Provider {
-                    id: Uuid::new_v4(),
-                    kind: ProviderKind::CliDelegate,
-                    adapter: Some(vendor_owned.clone()),
-                    name,
-                    // The tool is the vault's own installation (spec 094): no binary name.
-                    base_url: None,
-                    credentials: Some(credentials),
-                    created_at: super::now_ms(),
-                    capability: ProviderCapability::Chat,
-                };
-                storage::insert_provider(tx, &provider)?;
-                Ok(Some(provider))
-            }
-        }
-    })
-    .await?
-    .ok_or_else(|| HaexError::CrdtInit {
-        reason: "cli_delegate provider vanished immediately after being written".into(),
-    })
 }
