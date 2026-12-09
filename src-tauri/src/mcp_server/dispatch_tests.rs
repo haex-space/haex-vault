@@ -142,3 +142,20 @@ fn an_external_agent_reading_runs_without_a_question_in_a_chat_set_to_manual() {
     );
     assert_eq!(super::dispatch::combine(Decision::Ask, None), Decision::Ask);
 }
+
+#[test]
+fn a_native_executor_gets_the_stricter_of_the_agent_s_and_the_chat_s_mode() {
+    use super::dispatch::stricter_mode;
+    use crate::chat::tools::permission::PermissionMode::{Auto, Manual, Plan};
+    // An external agent is not bound by the chat.
+    assert_eq!(stricter_mode(Auto, None), Auto);
+    assert_eq!(stricter_mode(Manual, None), Manual);
+    assert_eq!(stricter_mode(Plan, None), Plan);
+    // A delegate keeps the tighter one, whichever side tightened it.
+    assert_eq!(stricter_mode(Auto, Some(Manual)), Manual);
+    assert_eq!(stricter_mode(Manual, Some(Auto)), Manual);
+    assert_eq!(stricter_mode(Auto, Some(Plan)), Plan);
+    assert_eq!(stricter_mode(Plan, Some(Auto)), Plan);
+    assert_eq!(stricter_mode(Plan, Some(Manual)), Manual);
+    assert_eq!(stricter_mode(Auto, Some(Auto)), Auto);
+}

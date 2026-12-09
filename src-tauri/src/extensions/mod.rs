@@ -12,6 +12,7 @@ pub mod commands;
 pub mod contacts;
 pub mod desktop;
 pub mod dev;
+pub mod dev_clear;
 pub mod dev_csp;
 pub mod encrypted_folder;
 pub mod encrypted_folder_choose;

@@ -24,6 +24,8 @@ pub(super) enum WriterCommand {
         line: String,
     },
     Flush(Option<SyncSender<std::io::Result<()>>>),
+    /// Empties the log: every record queued before this one is written first, then all go.
+    Clear(SyncSender<std::io::Result<()>>),
     Detach(SyncSender<std::io::Result<()>>),
     Shutdown,
 }
@@ -115,6 +117,13 @@ pub(super) fn writer_loop(receiver: Receiver<WriterCommand>, shared: Arc<Shared>
                 if let Some(reply) = reply {
                     let _ = reply.send(result);
                 }
+            }
+            WriterCommand::Clear(reply) => {
+                let result = attached.as_mut().map_or(Ok(()), |(file, _)| file.clear());
+                if result.is_err() {
+                    failed();
+                }
+                let _ = reply.send(result);
             }
             WriterCommand::Detach(reply) => {
                 let result = attached.take().map_or(Ok(()), |(mut file, _)| file.flush());

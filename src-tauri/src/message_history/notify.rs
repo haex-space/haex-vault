@@ -37,15 +37,8 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
 /// Says that an entry was added to one of the sources of the history. Without [`install`] it
 /// does nothing.
 pub fn appended() {
-    #[cfg(test)]
-    APPENDED_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     GATE.appended();
 }
-
-/// How often [`appended`] was called in this test process, so the callers' tests can see it.
-#[cfg(test)]
-pub(crate) static APPENDED_CALLS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
 
 #[derive(Default)]
 struct State {

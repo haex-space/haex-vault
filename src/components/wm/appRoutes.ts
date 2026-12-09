@@ -54,6 +54,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'general.basic': defineAsyncComponent(
     () => import('~/components/settings/BasicView.vue'),
   ),
+  'general.messages': defineAsyncComponent(
+    () => import('~/components/settings/MessageHistoryView.vue'),
+  ),
   'general.basic.password': defineAsyncComponent(
     () => import('~/components/settings/PasswordChangeView.vue'),
   ),

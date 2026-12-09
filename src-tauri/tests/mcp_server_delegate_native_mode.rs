@@ -1,0 +1,128 @@
+//! SEC-1 of the 2026-12-08 review: a native action called by a delegate runs in the mode that
+//! holds when the call is made. An action that confirms itself is let through by the outer gate
+//! because its executor asks the user in Manual, so the executor has to see a mode the user has
+//! tightened since the delegate started.
+
+#[path = "common/mcp_fixture.rs"]
+mod mcp_fixture;
+
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use haex_lib::adapters::cli_delegate::haex_mcp::HaexAccess;
+use haex_lib::adapters::cli_delegate::DelegateVendor;
+use haex_lib::agent_profiles::{store, Subject};
+use haex_lib::chat::tools::action_tool::AgentActionDef;
+use haex_lib::chat::tools::native_action::{NativeCall, NativeError, NativeExecutor, NativeReply};
+use haex_lib::chat::tools::permission::PermissionMode;
+use haex_lib::mcp_server::grants::{OperateLevel, Rights};
+use haex_lib::mcp_server::hello::CloseReason;
+use haex_lib::storage::preferences::{insert_or_update, PrefScope};
+use mcp_fixture::*;
+
+const THREAD: Uuid = Uuid::from_u128(0x7e57_0121);
+const MODEL: &str = "6f3c0a52-0a47-4c0a-9a61-5d2d1a5b7e01:claude-sonnet";
+
+/// Keeps the mode of every call it got.
+#[derive(Default)]
+struct Recorder {
+    modes: Mutex<Vec<PermissionMode>>,
+}
+
+#[async_trait]
+impl NativeExecutor for Recorder {
+    fn action_ids(&self) -> &'static [&'static str] {
+        &["native.change"]
+    }
+
+    fn confirming_action_ids(&self) -> &'static [&'static str] {
+        &["native.change"]
+    }
+
+    fn serves_external_agents(&self) -> bool {
+        true
+    }
+
+    async fn run(
+        &self,
+        _action_id: &str,
+        _input: Value,
+        call: &NativeCall,
+        _cancel: &CancellationToken,
+    ) -> Result<NativeReply, NativeError> {
+        self.modes.lock().expect("modes").push(call.mode);
+        Ok(json!({ "native": "done" }).into())
+    }
+}
+
+fn change_action() -> AgentActionDef {
+    serde_json::from_value(json!({
+        "toolName": "native_change",
+        "actionId": "native.change",
+        "description": "A native action that asks the user itself.",
+        "inputSchema": { "type": "object" },
+        "effect": "destructive",
+        "scope": "settings.device",
+        "runner": "native",
+        "confirmsItself": true,
+    }))
+    .expect("definition")
+}
+
+async fn set_chat_mode(fx: &Fixture, mode: &'static str) {
+    fx.db
+        .write(move |tx| {
+            insert_or_update(tx, PrefScope::Vault, "chat.permission_mode", mode)?;
+            Ok(())
+        })
+        .await
+        .expect("set the chat permission mode");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_start() {
+    let fx = fixture();
+    let recorder = Arc::new(Recorder::default());
+    fx.native.add(recorder.clone());
+    let mut catalog = test_catalog();
+    catalog.push(change_action());
+    fx.catalog.replace(catalog);
+    set_chat_mode(&fx, "auto").await;
+    let server = fx.server().await;
+    let profile = fx
+        .profile(Rights {
+            operate: [("settings.device".to_owned(), OperateLevel::Write)]
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        })
+        .await;
+    let model = Subject::Model(MODEL.to_owned());
+    fx.db
+        .write(move |tx| store::add_member(tx, &model, profile))
+        .await
+        .expect("the model joins");
+    let haex = fx
+        .delegates
+        .server_for(DelegateVendor::Claude, Some(THREAD), MODEL)
+        .await
+        .expect("a model of the active profile gets HaexVault");
+    let (agent, _helper) = fx.delegate(&haex.args).await.expect("connected");
+    wait_for_tools(&agent).await;
+
+    assert_eq!(error_code(&call(agent.peer(), "native_change").await), None);
+    // The user tightens the chat while the delegate runs.
+    set_chat_mode(&fx, "manual").await;
+    assert_eq!(error_code(&call(agent.peer(), "native_change").await), None);
+
+    assert_eq!(
+        *recorder.modes.lock().expect("modes"),
+        [PermissionMode::Auto, PermissionMode::Manual],
+        "the second call runs in the mode the user set meanwhile"
+    );
+    server.stop(CloseReason::Disabled).await;
+}

@@ -11,7 +11,6 @@ use uuid::Uuid;
 use crate::error::{HaexError, Result};
 use crate::extensions::dev;
 use crate::extensions::registry::install::{InstallPreview, PermissionChoice};
-use crate::extensions::registry::lifecycle::reconcile;
 use crate::passwords::clock::unix_millis;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -138,21 +137,7 @@ pub async fn extension_dev_unload(
     let device = current_device_uuid(&app, &db)?;
     let host = state.extensions();
     tauri::async_runtime::spawn_blocking(move || {
-        dev::unload(&db, id)?;
-        // The id is the same when the project loads again: no decision of this session carries over.
-        host.permissions.forget_extension(id);
-        host.fs.watches.end_all(id);
-        host.notifications.close_all(id);
-        host.mail_watches.end_all(id);
-        host.shells.end_all(id);
-        host.peers.end_all(id);
-        reconcile(
-            &db,
-            &host,
-            device,
-            unix_millis(std::time::SystemTime::now()),
-        )
-        .map(drop)
+        crate::extensions::dev_clear::unload_and_release(&db, &host, device, id)
     })
     .await
     .map_err(task_error)??;

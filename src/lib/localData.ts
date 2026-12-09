@@ -3,6 +3,7 @@
 // `settings.localData.kinds.<id>.name|purpose|loss|reason`, and for the kind of one extension the
 // shared keys `settings.localData.extension*` with the extension's name filled in.
 import type { LocalDataKind } from '../types/bindings/LocalDataKind.ts'
+import type { LocalDataReport } from '../types/bindings/LocalDataReport.ts'
 import { formatFileSize } from './passwords/format.ts'
 
 const EXTENSION_PREFIX = 'extension-data:'
@@ -87,4 +88,52 @@ export function offersDeletion(
   kind: Pick<LocalDataKind, 'canClear' | 'class'>,
 ): boolean {
   return kind.class === 'clearable' && kind.canClear
+}
+
+/** What the page tells a person after a deletion (FR-012): the freed space, and why the file did not
+ * shrink or what was left. `left` carries the backend's own words for what stayed and why. */
+export type DeletionResult = {
+  freedBytes: number
+  /** More free disk space the compaction needed, when it was skipped for want of it. */
+  needsBytes: number | null
+  /** The deletion is whole: compacted and nothing left. */
+  complete: boolean
+  left: { what: string; why: string }[]
+  /** A size after the deletion could not be read; `freedBytes` is a lower bound then. */
+  measurementError: string | null
+}
+
+export function deletionResultOf(
+  report: Pick<
+    LocalDataReport,
+    'freedBytes' | 'compacted' | 'needsBytes' | 'left' | 'measurementError'
+  >,
+): DeletionResult {
+  return {
+    freedBytes: report.freedBytes,
+    needsBytes: report.needsBytes ?? null,
+    complete: report.compacted && report.left.length === 0,
+    left: report.left,
+    measurementError: report.measurementError ?? null,
+  }
+}
+
+/** Why a deletion did not start or did not run: a kind in use gives its reason, anything else is a
+ * failure whose text the page shows next to a fixed sentence. */
+export type DeletionFailure =
+  { kind: 'busy'; reason: string } | { kind: 'refused' } | { kind: 'failed' }
+
+export function deletionFailureOf(error: unknown): DeletionFailure {
+  const code =
+    typeof error === 'object' && error !== null
+      ? (error as { kind?: unknown }).kind
+      : undefined
+  if (code === 'LocalDataBusy') {
+    const reason = (error as { reason?: unknown }).reason
+    return { kind: 'busy', reason: typeof reason === 'string' ? reason : '' }
+  }
+  if (code === 'LocalDataProtected' || code === 'LocalDataNotFound') {
+    return { kind: 'refused' }
+  }
+  return { kind: 'failed' }
 }

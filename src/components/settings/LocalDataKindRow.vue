@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
  * One kind of device-local data (spec 112): its name, what it is for, its size and class. A protected
- * kind shows why it cannot be deleted. Deletion is not on this row yet.
+ * kind shows why it cannot be deleted; a clearable kind that holds data offers the deletion, which the
+ * page confirms and runs.
  */
 import type { LocalDataKind } from '@bindings/LocalDataKind'
 import {
   formatKindSize,
+  offersDeletion,
   reasonKey,
   textKey,
   isExtensionKind,
@@ -15,6 +17,12 @@ const props = defineProps<{
   kind: LocalDataKind
   /** The extension's name for the kind of an extension; its id when the extension was removed. */
   extensionName?: string
+  /** A deletion runs: no second one starts. */
+  disabled?: boolean
+}>()
+
+const emit = defineEmits<{
+  clear: [kind: LocalDataKind]
 }>()
 
 const { t } = useI18n()
@@ -57,5 +65,16 @@ const size = computed(() =>
     <ShadcnBadge variant="secondary" class="whitespace-nowrap tabular-nums">
       {{ size }}
     </ShadcnBadge>
+    <UiButton
+      v-if="offersDeletion(kind)"
+      variant="outline"
+      size="sm"
+      :disabled="disabled || kind.busy"
+      :data-testid="`local-data-clear-${isExtensionKind(kind) ? 'extension' : kind.id}`"
+      @click="emit('clear', kind)"
+    >
+      <Icon name="lucide:trash-2" class="size-4" />
+      {{ t('settings.localData.clear') }}
+    </UiButton>
   </SettingsRow>
 </template>

@@ -107,6 +107,54 @@ impl S3Store {
     }
 }
 
+impl S3Store {
+    /// [`Self::send`] for `CopyObject` and `CompleteMultipartUpload`: S3 may answer these with
+    /// `200 OK` and an `<Error>` document as the body once it has started to stream the answer,
+    /// so the body is read and a root `<Error>` is a failure like any other error answer.
+    pub(super) async fn send_confirmed(
+        &self,
+        access: &Access,
+        method: Method,
+        url: Url,
+        body: Option<Vec<u8>>,
+        headers: &[(&str, String)],
+        deadline: Instant,
+    ) -> Result<(), StorageError> {
+        let response = self
+            .send(access, method.clone(), url, body, headers, deadline)
+            .await?;
+        let status = response.status();
+        let answer = read_body(response, MAX_ERROR_BODY, deadline).await?;
+        if !has_error_root(&answer) {
+            return Ok(());
+        }
+        let code = error_code(&answer);
+        log::warn!(
+            "remote storage: {method} answered {status} with an error body ({})",
+            code.as_deref().unwrap_or("no code")
+        );
+        // A 2xx status maps to `Network` on its own; only a known code says more.
+        Err(classify(status, code.as_deref()))
+    }
+}
+
+/// Whether the root element of an XML answer is `<Error>` (after an XML declaration and
+/// whitespace).
+fn has_error_root(body: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(body) else {
+        return false;
+    };
+    let mut rest = text.trim_start();
+    if rest.starts_with("<?") {
+        let Some(end) = rest.find("?>") else {
+            return false;
+        };
+        rest = rest[end + 2..].trim_start();
+    }
+    rest.strip_prefix("<Error")
+        .is_some_and(|after| after.starts_with(['>', ' ', '/', '\t', '\r', '\n']))
+}
+
 /// Builds the signing bucket from the validated endpoint, region and addressing style.
 /// Invalid endpoint or bucket configuration becomes a network error.
 pub(super) fn bucket(access: &Access) -> Result<Bucket, StorageError> {

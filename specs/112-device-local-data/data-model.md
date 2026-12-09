@@ -19,7 +19,9 @@ is interpolated from the extension's display name, or its id when the extension 
 
 ## Deletion report
 
-`{ kindId, freedBytes, compacted: bool, left: [{ what, why }], needsBytes?: number }`. `left` is empty on success.
+`{ kindId, freedBytes, compacted: bool, left: [{ what, why }], needsBytes?: number, measurementError?: string }`.
+`freedBytes` counts measured bytes actually released; `measurementError` says when a post-delete size could not be
+read, without changing the completed deletion into a command error. `left` is empty on success.
 `compacted` is true only when `VACUUM` and the WAL checkpoint finish. If `VACUUM` is skipped for want of space,
 `needsBytes` says how much; if checkpoint retries remain busy, `left` explains that old pages may remain in `-wal` and
 that the person should close other readers and retry compaction.

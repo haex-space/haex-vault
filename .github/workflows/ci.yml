@@ -82,6 +82,14 @@ jobs:
       - name: Check code rules
         run: python3 .code-checks/check.py
 
+      # The commits the pull request adds: Conventional Commits headers, merge commits included,
+      # and no agent named as co-author. Not `HEAD`: that is the merge commit GitHub made for the run.
+      - name: Check commit messages
+        if: github.event_name == 'pull_request'
+        run: >-
+          python3 .code-checks/check.py --commits
+          "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -210,6 +218,10 @@ jobs:
       - name: Check the diagnostic log
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:diagnostic-log
+
+      - name: Check the message history
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:message-history
 
       - name: Check the voice assistant
         if: needs.changes.outputs.non_docs == 'true'

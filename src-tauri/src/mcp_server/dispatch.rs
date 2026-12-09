@@ -39,7 +39,7 @@ use crate::caller::Caller;
 use crate::chat::tools::action_bridge::ActionCaller;
 use crate::chat::tools::action_tool::{ActionEffect, ActionRunner, AgentActionDef};
 use crate::chat::tools::native_action::{NativeCall, NativeExecutor};
-use crate::chat::tools::permission::Decision;
+use crate::chat::tools::permission::{Decision, PermissionMode};
 use crate::prompt_park::PromptEnd;
 
 /// The tool an agent sees for an action: the same name, description and schema as the built-in
@@ -209,16 +209,16 @@ pub async fn call(
             false,
         ),
     };
-    let chat_decision = if chat_mode_binds(kind) {
-        let chat_mode = crate::chat::tools::permission::read_from_vault(&core.db).await;
-        Some(crate::chat::tools::permission::decide_for_tool(
-            chat_mode,
-            risk,
-            confirms_itself,
-        ))
+    let chat_mode = if chat_mode_binds(kind) {
+        Some(crate::chat::tools::permission::read_from_vault(&core.db).await)
     } else {
         None
     };
+    let chat_decision = chat_mode
+        .map(|mode| crate::chat::tools::permission::decide_for_tool(mode, risk, confirms_itself));
+    // The mode a native executor decides by (it asks the user itself in Manual): the one that
+    // holds now, not the one the session started with.
+    let native_mode = stricter_mode(current_mode.permission_mode(), chat_mode);
     let mut decision = combine(agent_decision, chat_decision);
     // Spec 097 FR-018, FR-019: a delegate's write of the memory follows the rule of the built-in
     // agent; an agent outside haex-vault has no right to it and never gets here.
@@ -237,7 +237,16 @@ pub async fn call(
             (result, false)
         }
         Decision::Allow => {
-            memory_calls::tracing_shares(run(core, agent, callee, input, cancel, &mut entry)).await
+            memory_calls::tracing_shares(run(
+                core,
+                agent,
+                callee,
+                input,
+                native_mode,
+                cancel,
+                &mut entry,
+            ))
+            .await
         }
         Decision::Ask => {
             // The page as stored now: the question shows it and the answer is bound to it.
@@ -258,7 +267,7 @@ pub async fn call(
             match ask(core, &question, cancel).await {
                 Ok(CallDecision::Allow) => {
                     entry.asked = true;
-                    let work = run(core, agent, callee, input, cancel, &mut entry);
+                    let work = run(core, agent, callee, input, native_mode, cancel, &mut entry);
                     memory_calls::tracing_shares(memory_calls::bound(approved, work)).await
                 }
                 Ok(CallDecision::Deny) => {
@@ -320,6 +329,17 @@ pub(crate) fn combine(agent: Decision, chat: Option<Decision>) -> Decision {
     }
 }
 
+/// The mode a native executor runs a call in: the agent's own mode, tightened by the chat's when
+/// the chat binds the agent. Manual wins because only an executor that sees it asks the user;
+/// Plan blocks changing calls before this point, while safe calls may reach the executor in Plan.
+pub(crate) fn stricter_mode(own: PermissionMode, chat: Option<PermissionMode>) -> PermissionMode {
+    match (own, chat) {
+        (PermissionMode::Manual, _) | (_, Some(PermissionMode::Manual)) => PermissionMode::Manual,
+        (PermissionMode::Plan, _) | (_, Some(PermissionMode::Plan)) => PermissionMode::Plan,
+        _ => PermissionMode::Auto,
+    }
+}
+
 /// Asks the window and closes the prompt there when it ends without an answer.
 async fn ask(
     core: &Core,
@@ -367,6 +387,7 @@ async fn run(
     agent: &SessionAgent,
     callee: Callee<'_>,
     input: Value,
+    mode: PermissionMode,
     cancel: &CancellationToken,
     entry: &mut NewEntry,
 ) -> CallToolResult {
@@ -390,7 +411,7 @@ async fn run(
             caller: Caller::ExternalAgent {
                 id: agent.id.to_string(),
             },
-            mode: agent.mode.permission_mode(),
+            mode,
         };
         let (result, outcome) = tokio::select! {
             biased;

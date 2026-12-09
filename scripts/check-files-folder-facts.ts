@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { computed, effectScope, ref, watch } from 'vue'
-import {
-  composablePath,
-  flush,
-  runComposable,
-} from './lib/chat-state-harness.ts'
+import { flush } from './lib/chat-state-harness.ts'
+import { composablePath, runComposable } from './lib/composable-sandbox.ts'
 import * as clipboard from '../src/lib/files/clipboard.ts'
 import * as encrypted from '../src/lib/files/encrypted.ts'
 import * as menus from '../src/lib/files/menus.ts'
@@ -58,12 +55,18 @@ test('open-folder sync rules require current, successful and eligible folder fac
     requireModule,
     globals,
   )
+  const { useFilesPlacement } = runComposable(
+    composablePath('useFilesPlacement'),
+    requireModule,
+    globals,
+  )
   const { useFilesManage } = runComposable(
     composablePath('useFilesManage'),
     requireModule,
     {
       ...globals,
       useFilesFolderFacts,
+      useFilesPlacement,
       useFilesTransfersStore: () => ({ clipboard: null }),
       useDeviceCapabilities: () => ({ isAndroid: ref(false) }),
       useFilesOpenSystem: () => ({}),
