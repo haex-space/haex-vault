@@ -5,7 +5,7 @@
  * of values of every known kind, the groups, and for a new one the phones it goes to (FR-018c,
  * "only in haex-vault" unless chosen). Saving sends only what changed (`toPatch`), so values of kinds
  * this version does not know stay as they are; the backend checks every value and says what it
- * refuses.
+ * refuses. The own contact also shows its vault address, read-only (spec 060 FR-005).
  */
 import { toast } from 'vue-sonner'
 import type { TargetInput } from '@bindings/TargetInput'
@@ -284,6 +284,8 @@ function cancel() {
           </ShadcnDropdownMenu>
         </li>
       </SettingsGroup>
+
+      <ContactsOwnVaultAddress v-if="isSelf" />
 
       <SettingsGroup :label="t('contacts.fields.note')">
         <li class="px-4 py-3">

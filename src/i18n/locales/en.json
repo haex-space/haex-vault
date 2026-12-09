@@ -1320,11 +1320,6 @@
         "unverifiable": "This vault file comes from an earlier version of the app. Its device list cannot be verified, so it does not sync with other devices. Your data stays readable."
       },
       "mainOnly": "Devices are only linked, admitted and removed on a main device.",
-      "identityLabel": "Vault identity",
-      "identityTitle": "Public key",
-      "identityDescription": "Names this vault in member lists and rights of spaces and shares. It can be copied, not changed.",
-      "identityCopy": "Copy",
-      "identityCopied": "Copied",
       "servers": {
         "nostr": "Nostr relays",
         "nostrDescription": "Your devices announce themselves to each other through these. Applies at once. The default servers can be switched off, your own also deleted.",
@@ -4687,6 +4682,12 @@
     "haexAddresses": {
       "title": "HaexVault addresses",
       "unconfirmed": "unconfirmed"
+    },
+    "ownAddresses": {
+      "devices": "Vault device addresses",
+      "deviceKey": "public device key",
+      "deviceEndpoint": "device endpoint",
+      "relays": "Vault Nostr relays"
     },
     "fields": {
       "namePrefix": "Title",

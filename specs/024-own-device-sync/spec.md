@@ -457,14 +457,13 @@ oder ist doppelt, und jede nennt ihr Ursprungsgerät.
 
 ---
 
-### User Story 4 - Föderation, Geräte: Rollen, Identität und wer online ist (Priority: P2)
+### User Story 4 - Föderation, Geräte: Rollen und wer online ist (Priority: P2)
 
 In den Einstellungen, Kategorie „Föderation“, Unteransicht „Geräte“, sieht die
 Nutzerin ihre Geräte. Bei jedem steht, ob es ein Hauptgerät oder ein
 verknüpftes Gerät ist, ob es gerade verbunden ist oder wann es zuletzt online
-war. Oben steht die öffentliche Vault-Identität, die die Vault in Mitgliederlisten
-und Rechten von Spaces und Datenfreigaben benennt; sie kann sie kopieren, aber
-nicht ändern. Schaltet sie ein Gerät ein, springt es in der Liste auf „online“;
+war. Die öffentliche Vault-Identität steht im Ich-Kontakt (Spec 060 FR-005),
+nicht mehr in dieser Unteransicht. Schaltet sie ein Gerät ein, springt es in der Liste auf „online“;
 benennt sie ein Gerät auf diesem um, steht der neue Name gleich darauf auch auf
 den anderen. Ein neu hinzugekommenes Gerät erscheint, sobald es auf der
 Geräteliste steht.
@@ -477,8 +476,9 @@ arbeitet und welche Geräte Geräte verwalten dürfen.
 Unteransicht „Geräte“ offen lassen. B einschalten, umbenennen, beenden: A zeigt
 B nacheinander als online, mit neuem Namen und dann mit „zuletzt online“ und
 passender Zeit, ohne neu zu laden, und durchgehend mit der Rolle „verknüpftes
-Gerät“. Auf beiden Geräten steht dieselbe öffentliche Vault-Identität, nicht
-änderbar.
+Gerät“. Im Ich-Kontakt auf beiden Geräten stehen dieselbe öffentliche
+Vault-Identität, die eigenen Geräteadressen und die verwendeten Nostr-Relays
+schreibgeschützt.
 
 **Acceptance Scenarios**:
 
@@ -496,10 +496,11 @@ Gerät“. Auf beiden Geräten steht dieselbe öffentliche Vault-Identität, nic
 5. **Given** die Liste, **When** sie ein Gerät zeigt, **Then** steht dabei seine
    Rolle „Hauptgerät“ oder „verknüpftes Gerät“, und dieses Gerät ist als
    solches markiert.
-6. **Given** die Unteransicht auf einem beliebigen Gerät der Vault, **When** die
-   Nutzerin sie öffnet, **Then** sieht sie den öffentlichen Schlüssel der
-   Vault-Identität, kann ihn kopieren, aber nicht ändern; den privaten Schlüssel
-   zeigt HaexVault nirgends.
+6. **Given** der Ich-Kontakt auf einem beliebigen Gerät der Vault, **When** die
+   Nutzerin ihn öffnet oder bearbeitet, **Then** sieht sie die öffentliche
+   Vault-Identität, die Geräteadressen und die verwendeten Nostr-Relays
+   schreibgeschützt; die Werte lassen sich kopieren, aber nicht ändern. Den
+   privaten Schlüssel zeigt HaexVault nirgends.
 7. **Given** ein verknüpftes Gerät, **When** die Nutzerin dort die Unteransicht
    öffnet, **Then** fehlen „Gerät verknüpfen“ und „Gerät entfernen“, und HaexVault
    sagt, dass das nur auf einem Hauptgerät geht.
@@ -1287,14 +1288,13 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   HaexVault, dass Geräte nur auf einem Hauptgerät verknüpft, aufgenommen und
   entfernt werden. Das Entfernen dieses Geräts selbst DARF NICHT angeboten
   werden.
-- **FR-046** („öffentliche Vault-Identität“): Die Unteransicht „Geräte“ MUSS auf
-  jedem Gerät der Vault den öffentlichen Schlüssel der Vault-Identität im
-  Nostr-Format zeigen, als den Namen der Vault in Mitgliederlisten und Rechten
-  von Spaces und Datenfreigaben (Specs 027, 028). Er ist keine Adresse zum
-  Einladen: Eingeladen wird nur über einen Einladungslink des Admins (Spec 027
-  FR-008). Er MUSS sich kopieren, aber
-  nicht ändern lassen (D26). Den privaten Schlüssel DARF die Oberfläche nie
-  zeigen (FR-002).
+- **FR-046** („öffentliche Vault-Identität“): Der öffentliche Schlüssel der Vault-Identität im
+  Nostr-Format MUSS auf jedem Gerät der Vault im Ich-Kontakt stehen (Spec 060 FR-005), mit einem
+  Knopf zum Kopieren; die Unteransicht „Geräte“ zeigt ihn nicht mehr. Er ist der Name der Vault in
+  Mitgliederlisten und Rechten von Spaces und Datenfreigaben (Specs 027, 028) und geht mit jeder
+  Freigabe des Ich-Kontakts mit (Spec 060). Er ist keine Adresse zum Einladen: Eingeladen wird nur
+  über einen Einladungslink des Admins (Spec 027 FR-008). Er lässt sich kopieren, aber nicht
+  ändern (D26). Den privaten Schlüssel DARF die Oberfläche nie zeigen (FR-002).
 - **FR-036**: Agenten mit Leserecht auf die Einstellungen DÜRFEN die Geräteliste
   samt Rollen und Online-Stand und den öffentlichen Schlüssel der
   Vault-Identität abrufen. Verknüpfen, die Wahl der Rolle, Aufnehmen, Ablehnen
