@@ -4684,6 +4684,12 @@
       "title": "haex-Adressen",
       "unconfirmed": "unbestätigt"
     },
+    "ownAddresses": {
+      "devices": "Geräteadressen",
+      "deviceKey": "öffentlicher Geräteschlüssel",
+      "deviceEndpoint": "Geräte-Endpunkt",
+      "relays": "Nostr-Relays der Vault"
+    },
     "fields": {
       "namePrefix": "Titel",
       "givenName": "Vorname",

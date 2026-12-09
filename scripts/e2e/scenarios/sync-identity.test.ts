@@ -33,6 +33,8 @@ scenario('sync-identity', { timeoutMs: 240_000 }, async (ctx) => {
     ).includes(onLaptop),
     'the own contact shows the vault address',
   )
+  await laptop.page.waitForDisplayed('contacts-own-devices', 15_000)
+  await laptop.page.waitForDisplayed('contacts-own-nostr-relays', 15_000)
   await laptop.page.click(
     '[data-testid="contacts-own-vault-npub"] [data-testid="contacts-copy"]',
   )
@@ -56,7 +58,9 @@ scenario('sync-identity', { timeoutMs: 240_000 }, async (ctx) => {
     ).includes(onLaptop),
     'the editor of the own contact shows the vault address',
   )
-  ctx.step('own contact editor shows the address')
+  await laptop.page.waitForDisplayed('contacts-own-devices', 15_000)
+  await laptop.page.waitForDisplayed('contacts-own-nostr-relays', 15_000)
+  ctx.step('own contact editor shows the vault, device and relay addresses')
 
   await openFederation(laptop.page)
   await openFederation(phone.page)

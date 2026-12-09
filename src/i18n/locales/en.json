@@ -4684,6 +4684,12 @@
       "title": "HaexVault addresses",
       "unconfirmed": "unconfirmed"
     },
+    "ownAddresses": {
+      "devices": "Vault device addresses",
+      "deviceKey": "public device key",
+      "deviceEndpoint": "device endpoint",
+      "relays": "Vault Nostr relays"
+    },
     "fields": {
       "namePrefix": "Title",
       "givenName": "First name",
