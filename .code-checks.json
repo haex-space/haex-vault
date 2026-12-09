@@ -5,27 +5,7 @@
     "src-tauri/tests/fixtures/extension_e2e/*/app.js"
   ],
   "baseline": {
-    "max-lines": {
-      "scripts/check-agent-actions.ts": 670,
-      "scripts/check-assistant-ui.ts": 711,
-      "scripts/check-chat-queue-flow.ts": 777,
-      "scripts/check-chat-state.ts": 1532,
-      "scripts/check-cli-tools.ts": 773,
-      "scripts/check-mcp-actions.ts": 674,
-      "scripts/check-settings.ts": 611,
-      "scripts/check-wm-header.ts": 733,
-      "scripts/check-wm-state.ts": 507,
-      "scripts/cli-tools/add-version.ts": 539,
-      "scripts/cli-tools/lib/entry.ts": 581,
-      "scripts/lib/chat-state-harness.ts": 575,
-      "src/components/apps/ChatApp.vue": 644,
-      "src/components/chat/PeerConversation.vue": 533,
-      "src/composables/useChatTranscript.ts": 541,
-      "src/lib/actions/browserActions.ts": 647,
-      "src/lib/actions/settingsActions.ts": 598,
-      "src/stores/models.ts": 592,
-      "src/stores/windowManager.ts": 509
-    },
+    "max-lines": {},
     "inline-tests": []
   },
   "test_files": ["scripts/check-local-data-folders.ts"]
