@@ -894,7 +894,16 @@
           "purpose": "Files that lie in the folders of the app and are not classified.",
           "reason": "Not classified, so nothing unknown is deleted."
         }
-      }
+      },
+      "clearAll": "Delete everything that may be deleted",
+      "clearAllTitle": "Delete everything that may be deleted?",
+      "clearAllIntro": "These kinds of data are deleted:",
+      "clearAllShared": "Also delete what all vaults of this device share",
+      "clearAllResultTitle": "Everything that may be deleted is gone",
+      "clearAllResultAttentionTitle": "Deleting needs attention",
+      "clearAllResultKind": "{name}: {size} freed.",
+      "clearAllResultKindLeft": "{name}: {what} was left: {why}",
+      "clearAllNothing": "Nothing that may be deleted holds data."
     },
     "diagnosticLog": {
       "title": "Log",
@@ -2837,7 +2846,8 @@
         "remove": "Remove a page from the memory"
       },
       "localData": {
-        "clear": "Delete a kind of data on this device"
+        "clear": "Delete a kind of data on this device",
+        "clearAll": "Delete everything that may be deleted on this device"
       }
     },
     "scopes": {

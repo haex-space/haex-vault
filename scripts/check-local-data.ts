@@ -6,6 +6,9 @@ import { test } from 'node:test'
 import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
 import { listAgentActions } from '../src/lib/actions/agentTools.ts'
 import {
+  clearAllConfirmation,
+  clearAllPlan,
+  clearAllResultOf,
   confirmationOf,
   deletionFailureOf,
   deletionResultOf,
@@ -14,6 +17,7 @@ import {
   isExtensionKind,
   lossKey,
   offersDeletion,
+  offersSharedSwitch,
   reasonKey,
   textKey,
   totalBytes,
@@ -203,4 +207,109 @@ test('deleting a kind is a guardrail: no agent is offered it (FR-009)', () => {
     (o) => o.actionId,
   )
   assert.ok(!offered.includes('settings.localData.clear'))
+})
+
+test('delete everything plans the clearable kinds with data and no shared kind without the switch', () => {
+  const kinds = [
+    kind('agent-log', { canClear: true }),
+    kind('window-session'),
+    kind('storage-tests', { class: 'protected', canClear: true }),
+    kind('models', { scope: 'shared', canClear: true }),
+  ]
+  assert.deepEqual(
+    clearAllPlan(kinds, false).map((k) => k.id),
+    ['agent-log'],
+  )
+  assert.deepEqual(
+    clearAllPlan(kinds, true).map((k) => k.id),
+    ['agent-log', 'models'],
+  )
+})
+
+test('the switch for shared kinds is offered only when a shared kind has data to delete', () => {
+  assert.equal(
+    offersSharedSwitch([kind('agent-log', { canClear: true })]),
+    false,
+  )
+  assert.equal(
+    offersSharedSwitch([kind('models', { scope: 'shared' })]),
+    false,
+    'a shared kind without data',
+  )
+  assert.equal(
+    offersSharedSwitch([kind('models', { scope: 'shared', canClear: true })]),
+    true,
+  )
+})
+
+test('the combined confirmation lists every loss once and the shared sentence only with the switch', () => {
+  const kinds = [
+    kind('agent-log', { canClear: true }),
+    kind('agent-log', { canClear: true }),
+    kind('models', { scope: 'shared', canClear: true }),
+  ]
+  const without = clearAllConfirmation(kinds, false)
+  assert.deepEqual(
+    without.losses.map((l) => l.lossKey),
+    ['settings.localData.kinds.agent-log.loss'],
+    'one entry for a loss, however often it is planned',
+  )
+  assert.equal(without.sharedWarningKey, null)
+  const withShared = clearAllConfirmation(kinds, true)
+  assert.deepEqual(
+    withShared.losses.map((l) => l.lossKey),
+    [
+      'settings.localData.kinds.agent-log.loss',
+      'settings.localData.kinds.models.loss',
+    ],
+  )
+  assert.equal(withShared.sharedWarningKey, 'settings.localData.sharedWarning')
+  assert.equal(
+    clearAllConfirmation([kind('agent-log', { canClear: true })], true)
+      .sharedWarningKey,
+    null,
+    'no shared kind in the plan, no sentence about other vaults',
+  )
+})
+
+test('the result of deleting everything keeps one entry per kind and adds up what was freed', () => {
+  const result = clearAllResultOf([
+    {
+      kindId: 'agent-log',
+      freedBytes: 100,
+      compacted: true,
+      left: [],
+    },
+    {
+      kindId: 'window-session',
+      freedBytes: 0,
+      compacted: true,
+      left: [{ what: 'window-session', why: 'it is being deleted' }],
+    },
+  ])
+  assert.equal(result.freedBytes, 100)
+  assert.deepEqual(
+    result.kinds.map((k) => [k.kindId, k.complete]),
+    [
+      ['agent-log', true],
+      ['window-session', false],
+    ],
+  )
+  assert.equal(result.kinds[1]!.left[0]!.why, 'it is being deleted')
+})
+
+test('the action that deletes everything is a guardrail no agent calls', () => {
+  const action = ALL_ACTIONS.find(
+    (candidate) => candidate.id === 'settings.localData.clearAll',
+  )
+  assert.ok(action, 'listed in the catalog')
+  assert.equal(action.scope, 'guardrails')
+  assert.equal(action.effect, 'destructive')
+  assert.equal(action.agentCallable, false)
+  assert.ok(
+    !listAgentActions(ALL_ACTIONS, (key) => key).some(
+      (candidate) => candidate.actionId === action.id,
+    ),
+    'not in the actions an agent may call',
+  )
 })
