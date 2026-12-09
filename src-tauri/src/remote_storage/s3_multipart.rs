@@ -82,9 +82,8 @@ pub(super) async fn complete(
     let url = action.sign(SIGNED_FOR);
     let body = action.body().into_bytes();
     store
-        .send(access, Method::POST, url, Some(body), &[], deadline)
+        .send_confirmed(access, Method::POST, url, Some(body), &[], deadline)
         .await
-        .map(drop)
 }
 
 pub(super) async fn abort(

@@ -356,3 +356,59 @@ async fn a_part_without_an_etag_fails() {
         .await;
     assert_eq!(result, Err(StorageError::Network));
 }
+
+const ERROR_BODY: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+    <Error><Code>InternalError</Code><Message>try again</Message></Error>";
+
+#[tokio::test]
+async fn a_copy_answered_200_with_an_error_body_fails() {
+    let server = MockServer::start().await;
+    Mock::given(method("PUT"))
+        .and(path(format!("/{BUCKET}/neu/b.txt")))
+        .respond_with(ResponseTemplate::new(200).set_body_string(ERROR_BODY))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = store()
+        .copy(&access(&server), "alt/a.txt", "neu/b.txt", soon())
+        .await;
+    assert_eq!(result, Err(StorageError::Network));
+}
+
+#[tokio::test]
+async fn a_copy_error_body_with_a_known_code_keeps_its_kind() {
+    let server = MockServer::start().await;
+    Mock::given(method("PUT"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_string("<Error><Code>NoSuchKey</Code><Message>gone</Message></Error>"),
+        )
+        .mount(&server)
+        .await;
+    let result = store()
+        .copy(&access(&server), "alt/a.txt", "neu/b.txt", soon())
+        .await;
+    assert_eq!(result, Err(StorageError::NotFound));
+}
+
+#[tokio::test]
+async fn a_completed_upload_answered_200_with_an_error_body_fails() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(format!("/{BUCKET}/gross.bin")))
+        .and(query_param("uploadId", "upload-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(ERROR_BODY))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = store()
+        .finish_upload(
+            &access(&server),
+            "gross.bin",
+            "upload-1",
+            &["\"teil-1\"".to_owned()],
+            soon(),
+        )
+        .await;
+    assert_eq!(result, Err(StorageError::Network));
+}
