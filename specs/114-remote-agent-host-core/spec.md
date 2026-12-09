@@ -352,7 +352,8 @@ without repeating the spike.
   preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
   still over the limit is reduced to a preview plus its `outputId`. Whenever a request's prompt or options preview is
   shortened, the complete request (prompt and options) MUST be stored and fetchable with `output` (FR-016) through its
-  marked `outputId` reference.
+  marked `outputId` reference. A complete serialized request larger than `OUTPUT_MAX_BYTES` cannot be fetched whole;
+  the host MUST NOT open it as an answerable request and MUST retain its prompt only as a raw step.
 - **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
   NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
   locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report

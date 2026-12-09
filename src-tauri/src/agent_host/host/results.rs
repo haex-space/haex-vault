@@ -4,10 +4,21 @@
 
 use serde_json::{json, Value};
 
+use super::sessions::fits_recovery_item;
 use super::store::{StoreError, Tx};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType, Outcome, Reason};
 use crate::agent_host::protocol::limits::EVENT_VALIDITY_MS;
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
+
+/// Whether an accepted output result fits a recovery item for the command nonce.
+pub fn output_fits(nonce: &str, data: &Value) -> Result<bool, StoreError> {
+    let body = json!({
+        "of": nonce,
+        "outcome": Outcome::Accepted,
+        "data": data,
+    });
+    fits_recovery_item(MessageType::Result, &body)
+}
 
 /// What a result says about the command with the nonce `of`.
 pub struct Answer<'a> {

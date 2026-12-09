@@ -126,9 +126,21 @@ impl Blobs {
         // results were already appended.
         let mut running = self.running();
         let waiting = running.remove(&key).unwrap_or_default();
+        let result_fits = match &uploaded {
+            Ok((_, _, data)) => waiting.iter().try_fold(true, |fits, waiter| {
+                if fits {
+                    results::output_fits(&waiter.nonce, data)
+                } else {
+                    Ok(false)
+                }
+            })?,
+            Err(_) => false,
+        };
         let answered = self.store.transaction(|tx| {
             let (outcome, reason, data) = match &uploaded {
-                Ok((sha256, url, data)) if tx.set_output_url(&key.0, &key.1, sha256, url)? => {
+                Ok((sha256, url, data))
+                    if result_fits && tx.set_output_url(&key.0, &key.1, sha256, url)? =>
+                {
                     (Outcome::Accepted, None, Some(data.clone()))
                 }
                 _ => (Outcome::Refused, Some(Reason::BlobUnavailable), None),
@@ -187,6 +199,8 @@ impl Blobs {
                 tx.time_high_water_ms()?,
             ))
         })?;
+        let mut data = Some(data);
+        let mut ciphertext = None;
         let file = match file {
             Some(file) if is_current(file.since, now) => file,
             stale => {
@@ -197,9 +211,15 @@ impl Blobs {
                     })?;
                 }
                 let key = FileKey::generate()?;
+                let (encrypted, sha256, plain_sha256) = encrypt_output(
+                    key.clone(),
+                    data.take().expect("output data is present"),
+                    true,
+                )
+                .await?;
                 let file = OutputFile {
-                    sha256: hxcf::sha256_hex(&hxcf::encrypt(&key, &data)?),
-                    plain_sha256: hxcf::sha256_hex(&data),
+                    sha256,
+                    plain_sha256: plain_sha256.expect("requested plaintext hash"),
                     key,
                     place: self.server.place(),
                     url: None,
@@ -207,16 +227,30 @@ impl Blobs {
                 };
                 self.store
                     .transaction(|tx| tx.set_output_file(session_id, output_id, &file))?;
+                ciphertext = Some(encrypted);
                 file
             }
         };
         let url = match &file.url {
             Some(url) => url.clone(),
             None => {
-                let ciphertext = hxcf::encrypt(&file.key, &data)?;
-                if hxcf::sha256_hex(&ciphertext) != file.sha256 {
-                    return Err(StoreError::Corrupt("a redone upload gives another file").into());
-                }
+                let ciphertext = match ciphertext {
+                    Some(ciphertext) => ciphertext,
+                    None => {
+                        let (ciphertext, sha256, _) = encrypt_output(
+                            file.key.clone(),
+                            data.take().expect("output data is present"),
+                            false,
+                        )
+                        .await?;
+                        if sha256 != file.sha256 {
+                            return Err(
+                                StoreError::Corrupt("a redone upload gives another file").into()
+                            );
+                        }
+                        ciphertext
+                    }
+                };
                 self.server
                     .put(&file.place, &file.sha256, ciphertext)
                     .await?
@@ -262,10 +296,27 @@ impl Blobs {
     }
 }
 
+/// Encrypts and hashes an output off the async executor; a fresh file also needs its plaintext hash.
+async fn encrypt_output(
+    file: FileKey,
+    plaintext: Vec<u8>,
+    hash_plaintext: bool,
+) -> Result<(Vec<u8>, String, Option<String>), UploadError> {
+    tokio::task::spawn_blocking(move || {
+        let ciphertext = hxcf::encrypt(&file, &plaintext)?;
+        let sha256 = hxcf::sha256_hex(&ciphertext);
+        let plain_sha256 = hash_plaintext.then(|| hxcf::sha256_hex(&plaintext));
+        Ok((ciphertext, sha256, plain_sha256))
+    })
+    .await?
+}
+
 #[derive(Debug, thiserror::Error)]
 enum UploadError {
     #[error(transparent)]
     Blob(#[from] BlobError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Join(#[from] tokio::task::JoinError),
 }

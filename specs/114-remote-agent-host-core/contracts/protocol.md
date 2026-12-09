@@ -115,7 +115,8 @@ that size, and its result says `truncated: true`. Times are the durable high-wat
   `BlobStore` seam (contracts/seams.md) only when it is fetched. The result carries `size` and `sha256` (of the plaintext)
   and `file` with `url`, `sha256` (of the ciphertext) and `key` (the AES key), all hex in lower case, as the chat's
   attachment carries `size`, `sha256` and `blossom`; a controller decrypts it with the chat's HXCF reader, which checks the
-  plaintext `sha256`.
+  plaintext `sha256`. A returned `url` is kept only when each waiting fetch's complete result fits the recovery item size;
+  otherwise those fetches are refused `blobUnavailable` and the oversized URL is not stored for reuse.
 - **Before the upload.** The file key (32 bytes of AES key and the 8-byte nonce prefix), the ciphertext and plaintext hashes,
   the blob store's place for the file (`BlobStore::place`) and the time are stored with the output before the first upload
   attempt begins. An attempt that did not end (a failure or a restart) is redone with the same key, place and hash, so the
@@ -124,7 +125,8 @@ that size, and its result says `truncated: true`. Times are the durable high-wat
   arrives, with no result yet. Every fetch of the same output that arrives while its upload runs waits for that upload; the
   host keeps the waiting fetches in memory. When the upload ends, one transaction stores the `url`, appends one result
   (`accepted` with `file`) for every waiting fetch and sets their log rows `accepted`; a failed upload appends one result
-  refused `blobUnavailable` for each and sets their rows `refused`. A `put` that does not end within the chat's transfer
+  refused `blobUnavailable` for each and sets their rows `refused`; this also applies when the returned URL cannot fit
+  the bounded result. A `put` that does not end within the chat's transfer
   bounds (`contracts/blossom.md`, "HTTP client") has failed.
 - **Reuse.** A fetch within 24 hours after the first upload attempt gets the stored reference at once when `url` is set, and
   otherwise redoes the upload with the stored key.
