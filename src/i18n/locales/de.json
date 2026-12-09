@@ -797,7 +797,7 @@
         "chat-files-cache": {
           "name": "Chat-Dateien",
           "purpose": "Dateien von Chat-Nachrichten, die auf diesem Gerät liegen.",
-          "reason": "Das kann die einzige Kopie empfangener Dateien auf diesem Gerät sein."
+          "reason": "Hier liegen die Schlüssel, mit denen von dir gesendete Dateien vom Server gelöscht werden; ohne sie bleiben diese Dateien dort für immer."
         },
         "models": {
           "name": "Heruntergeladene Modelle",
@@ -837,7 +837,7 @@
         "chat-gate": {
           "name": "Kontaktanfragen im Chat",
           "purpose": "Anfragen und Antworten des Kontakt-Tors.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Diese Einträge schützen vor alten oder wiederholten Antworten auf Kontaktanfragen; ohne sie könnte eine alte Antwort eine neuere Entscheidung aufheben."
         },
         "migration-journals": {
           "name": "Update-Journale",
@@ -852,7 +852,7 @@
         "sync-rules": {
           "name": "Sync-Regeln",
           "purpose": "Die Regeln, die Dateien zwischen Orten kopieren.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Das sind deine eigenen Regeln zum Kopieren von Dateien; beim Löschen verschwindet jede Regel und du müsstest sie neu einrichten."
         },
         "device-settings": {
           "name": "Einstellungen dieses Geräts",
@@ -862,7 +862,7 @@
         "contacts-link": {
           "name": "Verbindung zu den Telefon-Kontakten",
           "purpose": "Welcher Kontakt des Telefons zu welchem Kontakt hier gehört.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Ohne diese Zuordnung könnten von dir entfernte Kontakte vom Telefon zurückkommen, und eine begonnene Geräteverbindung ließe sich nicht beenden."
         },
         "encrypted-folders": {
           "name": "Schlüssel verschlüsselter Ordner",
