@@ -145,6 +145,7 @@ scenario(
           (text) => text.trim() !== wrong.trim(),
         ),
     )
+    assert.ok(error, 'password-change error toast was not found')
     await typeChecked(second, 'password-change-current', passphrase)
     await typeChecked(second, 'password-change-new', changed)
     await typeChecked(second, 'password-change-repeat', changed)
