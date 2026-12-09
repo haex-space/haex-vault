@@ -252,12 +252,12 @@ fn lookup(table: &[(&str, &'static str)], key: &str) -> Option<&'static str> {
         .map(|(_, to)| *to)
 }
 
-/// Every picture [`map_icon`] can return, for the test against the interface list.
 #[cfg(test)]
-fn target_names() -> impl Iterator<Item = &'static str> {
-    TARGETS.iter().copied()
-}
+#[path = "icons_test_support.rs"]
+mod test_support;
 
 #[cfg(test)]
 #[path = "icons_tests.rs"]
 mod tests;
+#[cfg(test)]
+use test_support::target_names;
