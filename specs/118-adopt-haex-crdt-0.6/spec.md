@@ -28,10 +28,15 @@ crate's README, section "Upgrading to 0.6".
 3. **Every change is signed.** A store signs each column when it writes it and refuses every remote change that has no
    valid signature. haex-vault configures a no-op provider today. 0.6.0 offers that provider only to tests.
 
-Five synced tables of haex-vault break the key rule: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`,
-`haex_passwords_group_items` and `haex_contacts_phone_runs`. The shell layout tables of migration 0019 (`workspaces`,
+Seven synced tables of haex-vault break the key rule: `preferences`, `vault_key_envelopes`,
+`haex_passwords_pass_details`, `haex_passwords_group_items`, `haex_contacts_phone_runs`, `extension_kv` and
+`model_checks`. The last two were found while planning. The shell layout tables of migration 0019 (`workspaces`,
 `shell_windows`, `shell_window_tabs`) also broke it, but migration 0020 dropped them. They exist in no vault and are not
 part of this spec.
+
+Extensions create synced tables of their own through their migrations. haex-vault does not check their keys today, so
+one extension migration could stop the whole vault from opening under 0.6.0. The first-party extensions of
+`haextension` already keep the rule.
 
 ## Decisions
 
@@ -40,9 +45,9 @@ Decided by the operator on 2026-12-09:
 - **One spec, three parts, in this order:** re-key the tables, replace the parking with the crate's holds, then add a
   real signature provider.
 - **The new key is a name-based UUID (version 5).** It is derived from the old key columns wherever those hold only
-  internal ids, and is random otherwise. In all five tables the old key consists of internal ids: device UUIDs, item
-  UUIDs, the random `key_id` and a device public key, and preference names defined in code. So all five use the derived
-  form. The same logical row then gets the same key on every device. Two devices that write it concurrently merge
+  internal ids, and is random otherwise. In all seven tables the old key consists of internal ids: device UUIDs, item
+  UUIDs, extension ids, model ids, the random `key_id` and a device public key, and names defined in code (preference
+  names, check names) or by an extension (its key-value keys). So all seven use the derived form. The same logical row then gets the same key on every device. Two devices that write it concurrently merge
   column by column, instead of colliding on the `UNIQUE` index of the old key.
 - **Pin a release tag**, not a commit: the first release that has the function for derived keys (see below),
   expected `v0.6.1`.
@@ -70,13 +75,13 @@ vault-wide preference at the same time, both devices end up with the same single
 **Why this priority**: 0.6.0 refuses to open a vault whose synced tables break the key rule. Without this story no
 vault opens after the update.
 
-**Independent Test**: Open a vault created by the current version, with rows in all five tables, under the new
+**Independent Test**: Open a vault created by the current version, with rows in all seven tables, under the new
 migrations, and compare every row before and after. Then let two devices write the same preference concurrently and
 sync. This story runs on the current crate pin, before the update.
 
 **Acceptance Scenarios**:
 
-1. **Given** a vault with rows in the five tables, **When** it is opened after the update, **Then** every row is still
+1. **Given** a vault with rows in the seven tables, **When** it is opened after the update, **Then** every row is still
    there with all its values, and every read and write of the app finds it by the same natural key as before.
 2. **Given** the same row in the same vault on two devices, **When** both devices have migrated, **Then** both give
    the row the same new key.
@@ -166,6 +171,8 @@ apply. A removed device's change from after its removal is refused.
 - **A rebuild drops tables.** Dropping a table fires no triggers and writes no delete markers. The rebuild must neither
   lose the values nor make other devices delete rows.
 - **An interrupted upgrade pass** resumes on the next open (0.6.0 signs in committed batches).
+- **An extension table with a key that breaks the rule** would stop the vault from opening. Its migration is refused
+  instead (FR-005a); the extension then fails to install or update, as with any other refused migration.
 - **A group dropped as older than an extension's data deletion** (`purge_hlc`) is dropped as today, not held.
 
 ## Requirements _(mandatory)_
@@ -176,16 +183,19 @@ apply. A removed device's change from after its removal is refused.
 
 - **FR-001**: Every synced table MUST have a primary key of exactly one column. That column MUST be `NOT NULL` and MUST
   NOT be a foreign key, so that a vault opens under the key rule of haex-crdt 0.6.0.
-- **FR-002**: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`, `haex_passwords_group_items` and
-  `haex_contacts_phone_runs` MUST get a new key column. Its value MUST be a name-based UUID (version 5), derived from
+- **FR-002**: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`, `haex_passwords_group_items`,
+  `haex_contacts_phone_runs`, `extension_kv` and `model_checks` MUST get a new key column. Its value MUST be a name-based UUID (version 5), derived from
   the row's old key values under one namespace that belongs to haex-vault, with haex-crdt's function for derived
   keys, in the migration and at run time alike.
 - **FR-003**: The old key columns MUST stay `NOT NULL` and become `UNIQUE` together. Their foreign keys MUST stay in
   place as foreign keys of ordinary columns.
-- **FR-004**: The migration MUST keep every row and every value of the five tables, including their sync metadata. The
+- **FR-004**: The migration MUST keep every row and every value of the seven tables, including their sync metadata. The
   rebuild MUST NOT make other devices delete rows.
-- **FR-005**: Every read, write and delete of the five tables MUST keep finding rows by their natural key. Every insert
+- **FR-005**: Every read, write and delete of the seven tables MUST keep finding rows by their natural key. Every insert
   MUST set the derived key.
+- **FR-005a**: An extension migration that creates or changes a synced table whose primary key breaks the rule of
+  FR-001 MUST be refused with an error that names the table, before it changes anything. Extension SQL MUST be allowed
+  to call haex-crdt's SQL function for derived keys, so that an extension can derive the keys of its own rows.
 
 **Holds (User Story 2)**
 
@@ -241,7 +251,7 @@ apply. A removed device's change from after its removal is refused.
 
 ### Measurable Outcomes
 
-- **SC-001**: A vault created by the current version, with rows in all five tables, opens after the update with all
+- **SC-001**: A vault created by the current version, with rows in all seven tables, opens after the update with all
   of its rows and values unchanged.
 - **SC-002**: In every scenario of the sync tests, including concurrent writes of the same preference on two devices,
   the devices converge, and no change group is still held at the end.
