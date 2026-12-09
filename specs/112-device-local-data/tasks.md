@@ -201,15 +201,17 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
 - [x] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
       `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).
-- [ ] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
+- [x] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
       to `src/lib/actions/settingsActions.ts` and their handlers to `src/stores/settingsActionHandlers.ts`; add T012's route
       tests proving the actions are not in `set_agent_actions` and page commands refuse a protected id; `check:agent-actions`
       stays green.
-- [ ] T037 [US2] The confirmation and the result in `src/components/settings/LocalDataView.vue`: the confirmation shows the loss
+      Only `settings.localData.clear` is added here; `clearAll` comes with PR D (T039+). The tests are in
+      `scripts/check-local-data.ts`, which the page checks already use, not in `src/lib/localData.test.ts`.
+- [x] T037 [US2] The confirmation and the result in `src/components/settings/LocalDataView.vue`: the confirmation shows the loss
       text (and the fixed sentence for a shared kind, FR-013) and nothing is invoked before the person confirms; the result
       shows the freed space, and when `compacted` is false or `left` is not empty, why (FR-012). A test in
       `src/lib/localData.test.ts` covers the texts for a shared kind, a busy kind and a partial result.
-- [ ] T038 [US2] Refresh the page on `local-data://changed` and after a deletion; guard against overlapping deletions (a second
+- [x] T038 [US2] Refresh the page on `local-data://changed` and after a deletion; guard against overlapping deletions (a second
       click while one runs does nothing).
 
 **Checkpoint (PR C)**: `cargo test --lib local_data` and the page flow of quickstart steps 3 and 4 work.

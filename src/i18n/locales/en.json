@@ -740,6 +740,19 @@
       "sectionShared": "Shared by all vaults of this device",
       "noData": "Nothing stored",
       "busy": "In use",
+      "clear": "Delete",
+      "cancel": "Cancel",
+      "confirm": "Delete for good",
+      "confirmTitle": "Delete {name}?",
+      "confirmPermanent": "This cannot be undone. The data is removed from this device, not only hidden.",
+      "busyNow": "This cannot be deleted right now",
+      "clearFailed": "The data could not be deleted",
+      "resultTitle": "{name} deleted",
+      "resultFreed": "{size} freed.",
+      "resultAttentionTitle": "{name}: deletion needs attention",
+      "resultNeedsRoom": "The vault file has not shrunk: compacting requires {size} of free disk space in total. The data itself is deleted.",
+      "resultLeft": "Left: {what}",
+      "resultMeasurement": "The freed space could not be measured in full, so the number above may be too low.",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnostic log",
@@ -2822,6 +2835,9 @@
         "add": "Add a page to the memory",
         "change": "Change a page of the memory",
         "remove": "Remove a page from the memory"
+      },
+      "localData": {
+        "clear": "Delete a kind of data on this device"
       }
     },
     "scopes": {

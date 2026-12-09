@@ -3,8 +3,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
+import { listAgentActions } from '../src/lib/actions/agentTools.ts'
 import {
   confirmationOf,
+  deletionFailureOf,
+  deletionResultOf,
   formatKindSize,
   groupKinds,
   isExtensionKind,
@@ -115,4 +119,88 @@ test('a shared kind adds the sentence that the other vaults lose it too', () => 
     lossKey: 'settings.localData.kinds.agent-log.loss',
     sharedWarningKey: null,
   })
+})
+
+test('a complete deletion reports the freed space and nothing else', () => {
+  assert.deepEqual(
+    deletionResultOf({
+      freedBytes: 4096,
+      compacted: true,
+      left: [],
+    }),
+    {
+      freedBytes: 4096,
+      needsBytes: null,
+      complete: true,
+      left: [],
+      measurementError: null,
+    },
+  )
+})
+
+test('a deletion that skipped the compaction is not complete and says how much room it needs', () => {
+  const result = deletionResultOf({
+    freedBytes: 0,
+    compacted: false,
+    needsBytes: 9000,
+    left: [],
+  })
+  assert.equal(result.complete, false)
+  assert.equal(result.needsBytes, 9000)
+})
+
+test('a deletion that left something is not complete and names it', () => {
+  const left = [{ what: 'write-ahead log', why: 'old pages may remain' }]
+  const result = deletionResultOf({
+    freedBytes: 10,
+    compacted: true,
+    left,
+  })
+  assert.equal(result.complete, false)
+  assert.deepEqual(result.left, left)
+})
+
+test('a size that could not be read is passed on, so the number is not shown as exact', () => {
+  assert.equal(
+    deletionResultOf({
+      freedBytes: 5,
+      compacted: true,
+      left: [],
+      measurementError: 'permission denied',
+    }).measurementError,
+    'permission denied',
+  )
+})
+
+test('a kind in use gives its reason, a refused id and any other error are told apart', () => {
+  assert.deepEqual(
+    deletionFailureOf({
+      kind: 'LocalDataBusy',
+      kindId: 'models',
+      reason: 'a download runs',
+    }),
+    { kind: 'busy', reason: 'a download runs' },
+  )
+  assert.deepEqual(
+    deletionFailureOf({ kind: 'LocalDataProtected', kindId: 'device-keys' }),
+    { kind: 'refused' },
+  )
+  assert.deepEqual(
+    deletionFailureOf({ kind: 'LocalDataNotFound', kindId: 'nothing' }),
+    { kind: 'refused' },
+  )
+  assert.deepEqual(deletionFailureOf(new Error('disk')), { kind: 'failed' })
+  assert.deepEqual(deletionFailureOf(null), { kind: 'failed' })
+})
+
+test('deleting a kind is a guardrail: no agent is offered it (FR-009)', () => {
+  const action = ALL_ACTIONS.find((a) => a.id === 'settings.localData.clear')
+  assert.ok(action, 'the action is in the catalog')
+  assert.equal(action.scope, 'guardrails')
+  assert.equal(action.agentCallable, false)
+  assert.equal(action.effect, 'destructive')
+  const offered = listAgentActions(ALL_ACTIONS, (key) => key).map(
+    (o) => o.actionId,
+  )
+  assert.ok(!offered.includes('settings.localData.clear'))
 })

@@ -740,6 +740,19 @@
       "sectionShared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
       "noData": "Nichts gespeichert",
       "busy": "In Benutzung",
+      "clear": "Löschen",
+      "cancel": "Abbrechen",
+      "confirm": "Endgültig löschen",
+      "confirmTitle": "{name} löschen?",
+      "confirmPermanent": "Das lässt sich nicht rückgängig machen. Die Daten werden von diesem Gerät entfernt, nicht nur ausgeblendet.",
+      "busyNow": "Das lässt sich gerade nicht löschen",
+      "clearFailed": "Die Daten konnten nicht gelöscht werden",
+      "resultTitle": "{name} gelöscht",
+      "resultFreed": "{size} freigegeben.",
+      "resultAttentionTitle": "{name}: Beim Löschen ist etwas übrig geblieben",
+      "resultNeedsRoom": "Die Vault-Datei ist nicht kleiner geworden: Zum Verdichten sind insgesamt {size} freier Speicherplatz erforderlich. Die Daten selbst sind gelöscht.",
+      "resultLeft": "Übrig: {what}",
+      "resultMeasurement": "Der freigegebene Platz ließ sich nicht vollständig messen, die Zahl oben kann zu niedrig sein.",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnoseprotokoll",
@@ -2822,6 +2835,9 @@
         "add": "Seite im Gedächtnis hinzufügen",
         "change": "Seite im Gedächtnis ändern",
         "remove": "Seite aus dem Gedächtnis entfernen"
+      },
+      "localData": {
+        "clear": "Eine Art von Daten auf diesem Gerät löschen"
       }
     },
     "scopes": {
