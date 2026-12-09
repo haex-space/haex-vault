@@ -96,7 +96,8 @@ is still valid be replayed.
 
 **Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 16 KiB` (the serialized envelope before
 sealing), `MAX_RECOVERY_ITEM_BYTES = 12 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
-`OUTPUT_CHUNK_BYTES = 8 KiB`, `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
+`OUTPUT_INLINE_BYTES = 8 KiB` (the largest output a result carries whole; a larger one is fetched as a file, see R13), `OUTPUT_MAX_BYTES = 200 MiB` (the
+largest stored output, the chat's `MAX_PLAINTEXT`), `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
 the host's own seal must also respect). A step event carries at most 2 KiB of text of a result; the rest is fetched as
 output. S1 may lower the numbers; nothing else in the code names them.
 
@@ -184,6 +185,30 @@ secrets (constitution I); the operator's relay addresses are read from the envir
 down.
 
 ---
+
+## R13. Large outputs as files
+
+**Decision**: An output over `OUTPUT_INLINE_BYTES` is fetched whole as an encrypted file, as the chat sends too-long text
+(spec 072): the host core encrypts it in the chat's HXCF v1 format (its own writer in `host/`, so the pure subtree imports
+nothing of `chat`; the tests, exempt from the purity rule, decrypt it with the chat's reader and compare the writer's bytes
+with the chat's `Encryptor` for the same key and prefix), uploads it through the `BlobStore` seam only
+when it is first fetched, reuses the reference for 24 hours and then deletes the file. The result of such an `output`
+follows when the upload ends (contracts/protocol.md, "Outputs"). It carries the plaintext `sha256` next to the file
+reference, because the chat's reader checks the plaintext against it. An output is stored up to 200 MiB, the chat's file
+limit (`OUTPUT_MAX_BYTES`).
+
+**Rationale**: One command instead of 1,280 `output` commands for 10 MB at 8 KiB each, each with its own envelope, nonce,
+result and relay round trip. Uploading only on demand keeps code off a third-party server unless someone asked for it; the
+24-hour deletion and the key that travels only inside the sealed result keep its exposure short and unreadable to the
+server. Storing the key before the upload lets an interrupted upload be redone into the same file, so no file is left that
+the host cannot delete.
+
+**Alternatives**: Chunks over the relay (the previous design: many round trips and a result per chunk); uploading every
+large output when it is written (puts code on a server nobody asked for); relying on the server to expire files (Blossom
+has no lifetime for a blob; the `expiration` tag bounds only the authorisation).
+
+**Cost**: A whole request over `OUTPUT_INLINE_BYTES` now depends on the blob server before it can be answered; with chunks
+it depended only on the relay. Accepted: such requests are rare, and the person still sees the preview.
 
 ## Spike notes
 

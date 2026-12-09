@@ -2,7 +2,7 @@
 
 /// The version written to `meta` when the store is created. A store of another version is not
 /// opened: nothing here migrates yet.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// Creates every table that does not exist. Times are milliseconds since the Unix epoch; keys are
 /// the 32 raw bytes of a device public key.
@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS outputs (
     output_id  TEXT NOT NULL,
     kind       TEXT NOT NULL,
     data       BLOB NOT NULL,
+    cut        INTEGER NOT NULL DEFAULT 0,
+    file_key     BLOB,
+    file_sha256  TEXT,
+    plain_sha256 TEXT,
+    file_place   TEXT,
+    file_url     TEXT,
+    file_since   INTEGER,
     PRIMARY KEY (session_id, output_id)
 );
 CREATE TABLE IF NOT EXISTS requests (
@@ -97,6 +104,7 @@ CREATE TABLE IF NOT EXISTS command_log (
     sender     BLOB NOT NULL,
     session_id TEXT,
     type       TEXT NOT NULL,
+    nonce      TEXT,
     outcome    TEXT NOT NULL,
     reason     TEXT
 );

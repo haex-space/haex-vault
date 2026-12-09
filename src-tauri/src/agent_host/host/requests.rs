@@ -13,7 +13,7 @@ use super::request_store::RequestState;
 use super::sessions::{fits_recovery_item, shorten, Sessions};
 use super::store::{StoreError, Tx};
 use crate::agent_host::protocol::envelope::{MessageType, Reason};
-use crate::agent_host::protocol::limits::REQUEST_PREVIEW_BYTES;
+use crate::agent_host::protocol::limits::{OUTPUT_MAX_BYTES, REQUEST_PREVIEW_BYTES};
 use crate::agent_host::protocol::seal::PeerKey;
 
 /// The longest request id the host takes from an agent; a longer one is no request.
@@ -102,8 +102,14 @@ impl Sessions {
                 "prompt": asked.prompt,
                 "options": asked.options,
             });
+            let whole = serde_json::to_vec(&whole)?;
+            if whole.len() > OUTPUT_MAX_BYTES {
+                // A request larger than the file limit cannot be fetched whole. Keep its prompt
+                // as a raw step instead so the controller never sees an answerable, incomplete request.
+                return Ok(false);
+            }
             let output_id = uuid::Uuid::new_v4().to_string();
-            tx.insert_output(id, &output_id, "request", &serde_json::to_vec(&whole)?)?;
+            tx.insert_output(id, &output_id, "request", &whole)?;
             body["truncated"] = Value::Bool(true);
             body["outputId"] = Value::String(output_id);
         }

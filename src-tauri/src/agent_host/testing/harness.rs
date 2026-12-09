@@ -12,9 +12,11 @@ use tokio::sync::{Mutex as AsyncMutex, Notify};
 
 use super::fake_agent::{FakeLauncher, Script};
 use super::manual_clock::ManualClock;
+use super::memory_blobs::InMemoryBlobStore;
 use super::memory_relay::InMemoryRelay;
 use super::test_seal::TestSeal;
 use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
+use crate::agent_host::host::blobs::{BlobStore, Blobs};
 use crate::agent_host::host::commands::{Intake, Received};
 use crate::agent_host::host::config::HostConfig;
 use crate::agent_host::host::outbox::{Outbox, Pass};
@@ -49,11 +51,17 @@ pub(crate) struct HostHarness {
     pub(crate) intake: Intake,
     pub(crate) sessions: Sessions,
     pub(crate) outbox: Arc<Outbox>,
+    /// The blob server, which outlives a restart of the host, and the host's uploads to it.
+    pub(crate) blob_server: Arc<InMemoryBlobStore>,
+    pub(crate) blobs: Arc<Blobs>,
     /// What the host reads from the relay: the commands of its controllers.
     host_subscription: AsyncMutex<Option<Subscription>>,
     pub(crate) host_key: PeerKey,
     pub(crate) controllers: Vec<Controller>,
     pub(crate) project_dir: PathBuf,
+    skew_tolerance_ms: i64,
+    /// Where the host's subscription to the relay starts: 0, or the time of a restart.
+    subscribe_since_ms: i64,
 }
 
 impl HostHarness {
@@ -82,20 +90,48 @@ impl HostHarness {
         let dir = TempDir::new().expect("a temporary directory");
         let project_dir = dir.path().join("project");
         let clock = ManualClock::new(START_MS);
+        let controllers: Vec<PeerKey> = (1..=controllers).map(|n| PeerKey([n; 32])).collect();
+        let config = controllers.iter().fold(
+            HostConfig::new(max_sessions).with_project(PROJECT, project_dir),
+            |config, key| config.accept_controller(*key),
+        );
+        let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
+        Self::open(
+            dir,
+            clock,
+            relay,
+            InMemoryBlobStore::new(),
+            &controllers,
+            config,
+            skew_tolerance_ms,
+            scripts,
+        )
+    }
+
+    /// The host as it opens its store: it recovers what an earlier run left (T049).
+    #[allow(clippy::too_many_arguments)]
+    fn open(
+        dir: TempDir,
+        clock: ManualClock,
+        relay: Arc<InMemoryRelay>,
+        blob_server: Arc<InMemoryBlobStore>,
+        controllers: &[PeerKey],
+        config: HostConfig,
+        skew_tolerance_ms: i64,
+        scripts: impl IntoIterator<Item = Script>,
+    ) -> Self {
+        let project_dir = dir.path().join("project");
         let store = Arc::new(
             Store::open(&dir.path().join("host.db"), skew_tolerance_ms).expect("the store opens"),
         );
         let host_key = PeerKey([0xA0; 32]);
-        let controllers: Vec<Controller> = (1..=controllers)
-            .map(|n| Controller {
-                key: PeerKey([n; 32]),
-                seal: TestSeal::new(PeerKey([n; 32])),
+        let controllers: Vec<Controller> = controllers
+            .iter()
+            .map(|key| Controller {
+                key: *key,
+                seal: TestSeal::new(*key),
             })
             .collect();
-        let config = controllers.iter().fold(
-            HostConfig::new(max_sessions).with_project(PROJECT, project_dir.clone()),
-            |config, controller| config.accept_controller(controller.key),
-        );
         let seal: Arc<dyn Seal> = Arc::new(TestSeal::new(host_key));
         let mut intake = Intake::new(
             Arc::clone(&store),
@@ -105,6 +141,12 @@ impl HostHarness {
         )
         .expect("the intake starts");
         let wake = Arc::new(Notify::new());
+        let blobs = Blobs::new(
+            Arc::clone(&store),
+            Arc::clone(&seal),
+            Arc::clone(&blob_server) as Arc<dyn BlobStore>,
+            Arc::clone(&wake),
+        );
         let sessions = Sessions::new(
             Arc::clone(&store),
             seal,
@@ -112,15 +154,15 @@ impl HostHarness {
             config,
             Arc::clone(&wake),
         );
+        sessions.recover().expect("the host recovers");
         let launcher = Arc::new(FakeLauncher::new(scripts));
         handlers_read::register(&mut intake);
-        outputs::register(&mut intake);
+        outputs::register(&mut intake, Arc::clone(&blobs));
         handlers_write::register(
             &mut intake,
             sessions.clone(),
             Arc::clone(&launcher) as Arc<dyn AgentLauncher>,
         );
-        let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
         let outbox = Arc::new(Outbox::new(
             Arc::clone(&store),
             Arc::clone(&relay) as Arc<dyn Relay>,
@@ -129,9 +171,12 @@ impl HostHarness {
         ));
         Self {
             relay,
+            blob_server,
+            blobs,
             sessions,
             outbox,
             host_subscription: AsyncMutex::new(None),
+            subscribe_since_ms: 0,
             launcher,
             _dir: dir,
             store,
@@ -140,7 +185,30 @@ impl HostHarness {
             host_key,
             controllers,
             project_dir,
+            skew_tolerance_ms,
         }
+    }
+
+    /// The host process dies and a new one opens the same store, with the same relay, clock and
+    /// controllers, and agents that start from `scripts`. Nothing of the old process delivers or
+    /// writes after this (it shuts down), and its agents cannot be reattached. The new host reads the relay
+    /// from the time of the restart.
+    pub(crate) fn restart(self, scripts: impl IntoIterator<Item = Script>) -> Self {
+        self.sessions.shutdown();
+        let keys: Vec<PeerKey> = self.controllers.iter().map(|c| c.key).collect();
+        let config = self.sessions.config().clone();
+        let mut host = Self::open(
+            self._dir,
+            self.clock,
+            self.relay,
+            self.blob_server,
+            &keys,
+            config,
+            self.skew_tolerance_ms,
+            scripts,
+        );
+        host.subscribe_since_ms = host.clock.now();
+        host
     }
 
     /// Starts the next scripted fake agent as a session titled `title` and returns its id and the
@@ -197,6 +265,11 @@ impl HostHarness {
         .await;
     }
 
+    /// Deletes the output files that are due, as the host's tick does; how many.
+    pub(crate) async fn sweep_blobs(&self) -> usize {
+        self.blobs.sweep().await.expect("the store works")
+    }
+
     /// Reads what the relay holds for the host and gives every message to the intake; the number of
     /// messages it took.
     pub(crate) async fn pump_host(&self) -> usize {
@@ -204,7 +277,7 @@ impl HostHarness {
         if guard.is_none() {
             *guard = Some(
                 self.relay
-                    .subscribe(&self.host_key, 0)
+                    .subscribe(&self.host_key, self.subscribe_since_ms)
                     .await
                     .expect("the relay is up"),
             );

@@ -3,7 +3,7 @@ use super::DownloadRegistry;
 #[test]
 fn cancelling_a_running_download_fires_its_token() {
     let registry = DownloadRegistry::default();
-    let download = registry.begin("qwen3-4b");
+    let download = registry.begin("qwen3-4b").unwrap();
     assert!(!download.token().is_cancelled());
 
     assert!(registry.cancel("qwen3-4b"));
@@ -20,8 +20,8 @@ fn cancelling_a_download_that_does_not_run_does_nothing() {
 #[test]
 fn only_the_named_download_is_cancelled() {
     let registry = DownloadRegistry::default();
-    let wanted = registry.begin("a");
-    let other = registry.begin("b");
+    let wanted = registry.begin("a").unwrap();
+    let other = registry.begin("b").unwrap();
 
     assert!(registry.cancel("a"));
 
@@ -32,7 +32,7 @@ fn only_the_named_download_is_cancelled() {
 #[test]
 fn a_finished_download_can_no_longer_be_cancelled() {
     let registry = DownloadRegistry::default();
-    drop(registry.begin("qwen3-4b"));
+    drop(registry.begin("qwen3-4b").unwrap());
     assert!(!registry.cancel("qwen3-4b"));
 }
 

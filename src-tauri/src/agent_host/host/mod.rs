@@ -1,17 +1,22 @@
 //! The host side: sessions, the transcript store, the command intake (spec 114, later slices).
 
 pub mod agent;
+pub mod blobs;
 pub mod commands;
 pub mod config;
 pub mod control_queue;
 pub mod copies;
 pub mod handlers_read;
 pub mod handlers_write;
+pub mod hxcf;
 pub mod log;
 pub mod outbox;
+pub mod output_store;
 pub mod outputs;
+pub mod recovery;
 pub mod request_store;
 pub mod requests;
+pub mod results;
 pub mod session_store;
 pub mod sessions;
 pub mod store;
@@ -28,3 +33,15 @@ mod commands_matrix;
 #[cfg(test)]
 #[path = "multi_session_tests.rs"]
 mod multi_session;
+
+#[cfg(test)]
+#[path = "restart_tests.rs"]
+mod restart;
+
+#[cfg(test)]
+#[path = "nonce_tests.rs"]
+mod nonce;
+
+#[cfg(test)]
+#[path = "output_tests.rs"]
+mod output;

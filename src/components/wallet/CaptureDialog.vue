@@ -9,35 +9,21 @@
  */
 import { toast } from 'vue-sonner'
 import type { PickedFile } from '@bindings/PickedFile'
-import { displayTitle } from '~/lib/passwords/format'
-import { whenText } from '~/lib/passwords/passDate'
-import { PASS_KINDS, entryTypeOf } from '~/lib/passwords/passType'
-import { filterHeaders } from '~/lib/passwords/search'
-import { isInTrash, trashGroupIds } from '~/lib/passwords/tree'
-import {
-  addFound,
-  newPassCodes,
-  pageStep,
-  withPicked,
-  type FoundCode,
-} from '~/lib/wallet/capture'
+import { addFound, pageStep, type FoundCode } from '~/lib/wallet/capture'
 import type { PdfSession } from '~/lib/wallet/capturePdf'
 import { walletNewPassLocation } from '~/lib/wallet/registry'
 import { releaseSharedFile } from '~/lib/wallet/sharedFiles'
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const { errString } = useErrorString()
-const fieldLabels = useFieldLabels()
 const router = useTabRouter()
-const store = usePasswordsStore()
 const { pickOneAsync } = usePickedFile()
 const { canScan, scanCodeAsync } = useQrScan()
 const { tabId, windowId } = useWmTab()
 const wm = useWindowManagerStore()
 const { scanFileAsync, scanImageAsync, pdfBytesAsync } = usePassCapture()
-const { createPassAsync, updatePassAsync, codesAsync } = usePasses()
 const shared = useWalletCaptureStore()
 
 type Step = 'choose' | 'camera' | 'scanning' | 'pick' | 'target'
@@ -45,13 +31,24 @@ const step = ref<Step>('choose')
 const found = ref<FoundCode[]>([])
 const picked = ref<boolean[]>([])
 const nothingFound = ref(false)
-const saving = ref(false)
 
 const target = ref<'new' | 'existing'>('new')
 const title = ref('')
 const passKind = ref('other')
 const existingId = ref<string | null>(null)
 const query = ref('')
+/** A save is running. Kept here, not in the target step: closing and reopening the dialog
+ * unmounts that step while the save goes on, and the guard must outlive it. */
+const saving = ref(false)
+
+async function trackSaveAsync(work: () => Promise<void>) {
+  saving.value = true
+  try {
+    await work()
+  } finally {
+    saving.value = false
+  }
+}
 
 /** The PDF being read and the page the next step starts at. */
 let pdf: PdfSession | null = null
@@ -59,12 +56,6 @@ const nextPage = ref(0)
 const morePages = ref(false)
 /** A new run (or a close) makes a slow read of an older one stop. */
 let run = 0
-
-const KIND_OPTIONS = PASS_KINDS.map((kind) => ({
-  value: kind,
-  label: t(`passwords.kinds.${kind}`),
-}))
-const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 function reset() {
   run += 1
@@ -253,70 +244,6 @@ function typeByHand() {
 }
 
 const chosen = computed(() => found.value.filter((_, i) => picked.value[i]))
-
-/** The passes the vault has, searched like the list. */
-const passes = computed(() => {
-  const trash = trashGroupIds(store.groups)
-  const live = store.headers.filter(
-    (header) =>
-      entryTypeOf(header) === 'pass' && !isInTrash(header.groupId, trash),
-  )
-  return filterHeaders(live, { query: query.value }).slice(0, 50)
-})
-
-const canSave = computed(
-  () =>
-    !saving.value &&
-    chosen.value.length > 0 &&
-    (target.value === 'new' || existingId.value !== null),
-)
-
-async function saveAsync() {
-  if (!canSave.value) return
-  // What the person confirmed, fixed before anything is awaited.
-  const confirmed = [...chosen.value]
-  saving.value = true
-  try {
-    let id: string
-    if (target.value === 'new') {
-      const created = await createPassAsync({
-        title: title.value.trim() || undefined,
-        passKind: passKind.value,
-        codes: newPassCodes(confirmed),
-        keyValues: [],
-        tagNames: [],
-      })
-      id = created.id
-    } else {
-      id = existingId.value as string
-      const header = store.headersById.get(id)
-      const stored = await codesAsync(id)
-      await updatePassAsync(id, header?.updatedAt ?? '', {
-        codes: withPicked(
-          stored.map((code) => ({
-            id: code.id,
-            format: code.format,
-            value: code.value,
-            label: code.label ?? undefined,
-            position: code.position,
-          })),
-          confirmed,
-        ),
-      })
-    }
-    await store.quietReloadAsync()
-    open.value = false
-    void router.push(`/entry/${id}`)
-  } catch (cause) {
-    toast.error(errString(cause))
-  } finally {
-    saving.value = false
-  }
-}
-
-function describe(header: (typeof passes.value)[number]): string | undefined {
-  return whenText(header, deviceZone, locale.value) ?? undefined
-}
 </script>
 
 <template>
@@ -448,102 +375,19 @@ function describe(header: (typeof passes.value)[number]): string | undefined {
           </div>
         </template>
 
-        <template v-else>
-          <ShadcnRadioGroup v-model="target" class="flex flex-col gap-3">
-            <label class="flex items-center gap-2 text-sm">
-              <ShadcnRadioGroupItem
-                id="wallet-capture-target-new"
-                value="new"
-                data-testid="wallet-capture-target-new"
-              />
-              {{ t('wallet.capture.toNew') }}
-            </label>
-            <label class="flex items-center gap-2 text-sm">
-              <ShadcnRadioGroupItem
-                id="wallet-capture-target-existing"
-                value="existing"
-                data-testid="wallet-capture-target-existing"
-              />
-              {{ t('wallet.capture.toExisting') }}
-            </label>
-          </ShadcnRadioGroup>
-
-          <SettingsGroup v-if="target === 'new'">
-            <li class="px-4 py-3">
-              <UiInput
-                id="wallet-capture-title"
-                v-model="title"
-                :label="t('passwords.fields.title')"
-                :labels="fieldLabels.input.value"
-                label-bg="var(--muted)"
-                data-testid="wallet-capture-title"
-              />
-            </li>
-            <li class="px-4 py-3">
-              <UiSelect
-                id="wallet-capture-kind"
-                v-model="passKind"
-                :options="KIND_OPTIONS"
-                :label="t('wallet.capture.kindAsk')"
-                label-bg="var(--muted)"
-                data-testid="wallet-capture-kind"
-              />
-              <p class="px-1 pt-1 text-xs text-muted-foreground">
-                {{ t('wallet.capture.placeHint') }}
-              </p>
-            </li>
-          </SettingsGroup>
-          <template v-else>
-            <UiInput
-              v-model="query"
-              type="search"
-              :label="t('passwords.references.searchEntry')"
-              :labels="fieldLabels.input.value"
-              data-testid="wallet-capture-search"
-            />
-            <p
-              v-if="passes.length === 0"
-              class="py-2 text-center text-sm text-muted-foreground"
-            >
-              {{ t('passwords.noMatches') }}
-            </p>
-            <SettingsGroup v-else>
-              <SettingsRow
-                v-for="header in passes"
-                :key="header.id"
-                :title="displayTitle(header.title) ?? t('passwords.untitled')"
-                :description="
-                  existingId === header.id
-                    ? t('wallet.capture.chosen')
-                    : describe(header)
-                "
-                navigates
-                :data-testid="`wallet-capture-existing-${header.id}`"
-                @click="existingId = header.id"
-              />
-            </SettingsGroup>
-          </template>
-
-          <div class="flex flex-wrap justify-end gap-2">
-            <UiButton
-              type="button"
-              variant="outline"
-              :disabled="saving"
-              @click="step = 'pick'"
-            >
-              {{ t('wallet.back') }}
-            </UiButton>
-            <UiButton
-              type="button"
-              :loading="saving"
-              :disabled="!canSave"
-              data-testid="wallet-capture-save"
-              @click="saveAsync"
-            >
-              {{ t('passwords.save') }}
-            </UiButton>
-          </div>
-        </template>
+        <WalletCaptureTarget
+          v-else
+          v-model:open="open"
+          v-model:target="target"
+          v-model:title="title"
+          v-model:pass-kind="passKind"
+          v-model:existing-id="existingId"
+          v-model:query="query"
+          :chosen="chosen"
+          :saving="saving"
+          :track="trackSaveAsync"
+          @back="step = 'pick'"
+        />
       </div>
     </template>
   </UiDrawerModal>

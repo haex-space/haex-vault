@@ -11,31 +11,23 @@
       "scripts/check-chat-queue-flow.ts": 777,
       "scripts/check-chat-state.ts": 1532,
       "scripts/check-cli-tools.ts": 773,
-      "scripts/check-files-clipboard.ts": 589,
       "scripts/check-mcp-actions.ts": 674,
-      "scripts/check-passwords-pass-date.ts": 654,
       "scripts/check-settings.ts": 572,
       "scripts/check-wm-header.ts": 733,
       "scripts/check-wm-state.ts": 507,
       "scripts/cli-tools/add-version.ts": 539,
       "scripts/cli-tools/lib/entry.ts": 581,
-      "scripts/lib/chat-state-harness.ts": 625,
+      "scripts/lib/chat-state-harness.ts": 575,
       "src/components/apps/ChatApp.vue": 644,
       "src/components/chat/PeerConversation.vue": 533,
-      "src/components/files/FolderView.vue": 647,
-      "src/components/files/Panel.vue": 628,
-      "src/components/files/SyncRulesList.vue": 522,
-      "src/components/onboarding/LinkSheet.vue": 600,
-      "src/components/passwords/ImportWizard.vue": 524,
-      "src/components/wallet/CaptureDialog.vue": 550,
       "src/composables/useChatTranscript.ts": 541,
-      "src/composables/useFilesManage.ts": 610,
       "src/lib/actions/browserActions.ts": 647,
       "src/lib/actions/settingsActions.ts": 598,
       "src/stores/models.ts": 592,
       "src/stores/windowManager.ts": 509
     },
-    "inline-tests": ["scripts/check-fields.ts"]
+    "inline-tests": []
   },
-  "test_files": ["scripts/check-local-data-folders.ts"]
+  "test_files": ["scripts/check-local-data-folders.ts"],
+  "conventional_commits": true
 }

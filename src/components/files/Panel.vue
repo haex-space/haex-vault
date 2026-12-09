@@ -5,26 +5,14 @@
  * sources, the sidebar) comes through the panel context (`composables/useFilesSplit.ts`); the panel
  * never writes the location itself. Managing files (US3) lives in `composables/useFilesManage.ts`.
  */
-import type { Drive } from '@bindings/Drive'
-import type { DriveOpened } from '@bindings/DriveOpened'
 import type { Entry } from '@bindings/Entry'
 import type { SourceRef } from '@bindings/SourceRef'
 import { toast } from 'vue-sonner'
 import type { PickedFolder } from '~/components/files/FolderPicker.vue'
-import type { FolderKeys } from '~/composables/useFilesKeyboard'
 import { useFilesPanel } from '~/composables/useFilesSplit'
-import {
-  admits,
-  type FilesFilter,
-  formatFilter,
-  isFiltering,
-  parseFilter,
-} from '~/lib/files/filters'
 import { sameSource } from '~/lib/files/clipboard'
-import { shownNameKey } from '~/lib/files/encrypted'
-import { isRemoteStorage } from '~/lib/files/registry'
 import type { SplitSide } from '~/lib/files/split'
-import { childPath, parentPath, visibleEntries } from '~/lib/files/state'
+import { childPath, parentPath } from '~/lib/files/state'
 import { walletOpens } from '~/lib/files/walletOffer'
 import { useSyncRulesStore } from '~/stores/syncRules'
 
@@ -64,32 +52,8 @@ const title = computed(() =>
 useFilesPanelStart(context, source, path)
 
 const folder = useFilesFolder(source, path)
-// A folder on a drive that is plugged in but not open waits for it (spec 064 FR-025); any other
-// vanished folder of this device moves the panel up to one that exists (R10).
-const {
-  notice: driveNotice,
-  open: openOnDrive,
-  claimAsync,
-} = useFilesDriveRestore(context, folder.error, () => folder.reload())
-useFilesNearestFolder(context, source, path, folder.error, claimAsync)
-/** The drive of the notice waiting for its password; the dialog stays once the notice is gone. */
-const unlocking = ref<{
-  drive: Drive
-  answer: Extract<DriveOpened, { kind: 'needsPassword' }>
-} | null>(null)
-const unlockOpen = computed({
-  get: () => unlocking.value !== null,
-  set: (open: boolean) => {
-    if (!open) unlocking.value = null
-  },
-})
-
-function onNeedsPassword(
-  answer: Extract<DriveOpened, { kind: 'needsPassword' }>,
-) {
-  const drive = driveNotice.value
-  if (drive) unlocking.value = { drive, answer }
-}
+const { driveNotice, openOnDrive, unlocking, unlockOpen, onNeedsPassword } =
+  useFilesPanelDrive({ context, source, path, folder })
 // Shares (spec 056 US2).
 const { sharing, sharingEntry, receivedShare, readOnlySource, share } =
   useFilesTabShares({ state: context.sources }, source)
@@ -118,66 +82,23 @@ const allAccess = useFilesAllAccess(() => {
 })
 // --- Search and filter (US4): both live in the tab's location ---
 
-const searchQuery = computed(() => place.value.q ?? '')
-const filter = computed(() =>
-  parseFilter({ t: place.value.t, s: place.value.s, d: place.value.d }),
-)
-const search = useFilesSearch(
-  source,
-  path,
+const {
   searchQuery,
   filter,
-  prefs.showHidden,
-)
-
-function onSearch(query: string) {
-  context.setQuery({ q: query.trim() || null })
-}
-
-function onFilter(next: FilesFilter) {
-  context.setQuery(formatFilter(next))
-}
-
-const shown = computed(() => {
-  const visible = visibleEntries(
-    folder.entries.value,
-    panelView.sort.value,
-    prefs.showHidden.value,
-  )
-  if (!isFiltering(filter.value)) return visible
-  const now = Date.now()
-  return visible.filter((entry) => admits(entry, filter.value, now))
+  search,
+  onSearch,
+  onFilter,
+  shown,
+  go,
+  openHit,
+  goUp,
+} = useFilesPanelBrowse({
+  context,
+  source,
+  path,
+  entries: folder.entries,
+  sort: panelView.sort,
 })
-
-/** Opens a folder, with the filter kept and the search ended. */
-function go(target: string, open?: string) {
-  const { t: types, s: size, d: date, vw, so } = place.value
-  context.go({
-    source: source.value,
-    path: target,
-    open,
-    t: types,
-    s: size,
-    d: date,
-    vw,
-    so,
-  })
-}
-
-/** A search hit: a folder opens, a file opens in its folder's viewer. */
-function openHit(entry: Entry) {
-  if (entry.kind === 'dir') {
-    go(entry.path)
-    return
-  }
-  const parent = parentPath(entry.path)
-  if (parent) go(parent, entry.name)
-}
-
-function goUp() {
-  const parent = path.value ? parentPath(path.value) : null
-  if (parent) go(parent)
-}
 
 // --- Managing files (US3) ---
 
@@ -285,100 +206,32 @@ function showSibling(entry: Entry) {
   context.setQuery({ open: entry.name })
 }
 
-const root = useTemplateRef<HTMLElement>('root')
-const folderView = useTemplateRef<FolderKeys>('folderView')
-
-// --- Keyboard (FR-017b) ---
-
-const { onKeydown } = useFilesKeyboard({
-  root,
-  folderView,
+const { root, folderView, onKeydown } = useFilesPanelFocus({
+  side: props.side,
+  context,
+  source,
+  path,
   shown,
   selection,
-  grid: computed(() => panelView.view.value === 'grid'),
-  nameOf: (entry) => {
-    const key = shownNameKey(entry)
-    return key ? t(key) : entry.name
-  },
+  view: panelView.view,
   runKey,
   clearSelection,
-  split: context.split,
-  switchPanel: context.switchPanel,
-  up: goUp,
-  reload: () => void folder.reload(),
-  toggleHidden: () => prefs.setShowHidden(!prefs.showHidden.value),
-})
-
-/** The last entry the keyboard or the pointer reached, else the first. */
-function focus() {
-  // The anchor may be an entry of a folder this panel has left: then the first entry, or the empty
-  // list itself, takes the focus.
-  const anchor = selection.value.anchor
-  const entry =
-    shown.value.find((candidate) => candidate.path === anchor)?.path ??
-    shown.value[0]?.path
-  if (entry) void folderView.value?.focusEntry(entry)
-  else folderView.value?.focus()
-}
-
-/**
- * Waits until the closed dialog is gone from the page. Reka puts the focus back where it was when
- * the dialog opened only after the dialog's leave animation, in a timeout of its own, so a focus
- * set earlier is taken away again (the empty area's menu left the focus on the row of the step
- * before). The wait is bounded: another dialog that stays open must not hold it forever.
- */
-async function dialogGone() {
-  await nextTick()
-  for (let waited = 0; waited < 1500; waited += 25) {
-    if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) break
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0))
-}
-
-// Return to the menu's row (which need not be the selection anchor), or its empty area.
-watch(syncRuleOpen, async (isOpen) => {
-  if (isOpen) return
-  await dialogGone()
-  if (syncRuleOpen.value) return
-  if (
-    syncRuleFocusPath.value &&
-    shown.value.some((entry) => entry.path === syncRuleFocusPath.value)
-  )
-    void folderView.value?.focusEntry(syncRuleFocusPath.value)
-  else folderView.value?.focus()
-})
-
-const unregister = context.register({
-  side: props.side,
-  target: () => ({
-    source: source.value,
-    path: path.value,
-    lock: folderLock.value,
-  }),
+  folderLock,
+  goUp,
   reload: () => folder.reload(),
-  clearSelection: () => clearSelection(),
-  focus,
-  keydown: onKeydown,
+  syncRuleOpen,
+  syncRuleFocusPath,
 })
-onBeforeUnmount(unregister)
 
 // --- Storages (US5) ---
 
-const storageId = computed(() =>
-  source.value.kind === 'storage' ? source.value.storageId : null,
-)
-const storageName = computed(
-  () =>
-    context.sources.value?.storages.find(
-      (storage) => storage.id === storageId.value,
-    )?.name ??
-    context.sources.value?.devices.find(
-      (device) => device.id === storageId.value,
-    )?.name ??
-    receivedShare.value?.name ??
-    undefined,
-)
+const { storageName, settingsLink } = useFilesPanelStorage({
+  context,
+  source,
+  receivedShareName: () => receivedShare.value?.name,
+  error: folder.error,
+  reload: (force) => folder.reload(force),
+})
 
 // One panel: its bar is in the window's header (spec 090 US4).
 useFilesPanelHeader({
@@ -393,22 +246,6 @@ useFilesPanelHeader({
   goUp,
   reload: () => folder.reload(),
   runMenu,
-})
-
-/** A storage's credentials or host key failed: its settings can fix them (spec 038, 050). Another
- * own device has no storage settings. */
-const settingsLink = computed(
-  () =>
-    storageId.value !== null &&
-    !isRemoteStorage(storageId.value) &&
-    (folder.error.value?.code === 'credentials' ||
-      folder.error.value?.code === 'noAccess' ||
-      folder.error.value?.code === 'hostKey'),
-)
-
-// A storage is not watched: it loads again when its tab comes to the front.
-watch(context.tabActive, (active) => {
-  if (active && storageId.value !== null) void folder.reload(true)
 })
 </script>
 

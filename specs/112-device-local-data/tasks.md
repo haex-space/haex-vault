@@ -191,25 +191,33 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       data of removed extensions until `purge_kept_data` runs. Protect `_no_sync` tables by default; only clear them when
       the last verified signed manifest explicitly opts in. `clear` removes rows of one extension only and keeps its synced
       tables; a test proves a second extension and the core tables are unchanged (R6).
-- [ ] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
+      Not done in PR C2b: no manifest field lets an extension declare its device data clearable yet, so every
+      extension's data stays protected, which is the default this task asks for. The opt-in needs a manifest field
+      and a signature check of its own.
+- [x] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
       (`src-tauri/src/extensions/dev.rs`), then the three tables are cleared; test in `src-tauri/src/extensions/dev_tests.rs`
       or `local_data/clear_tests.rs` that none is loaded afterwards.
-- [ ] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
-      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); the folder `models/` is removed; the model rows that point at removed files are handled the way the
+- [x] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
+      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); an exclusive
+      registry guard blocks new downloads/imports from starting during removal; the folder `models/` is removed; the model
+      rows that point at removed files are handled the way the
       existing "delete a model" path handles a missing file (check `models/commands.rs`; test that the list of models shows
-      them as not installed and does not error).
+      them as not installed and does not error). The list is built from a scan of the folder, so a removed file is simply not
+      listed; `scan_installed_slug_dirs_on_a_missing_root_is_empty_not_an_error` in `models/commands_tests.rs` covers the empty case.
 - [x] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
       `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).
-- [ ] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
+- [x] T036 [US2] Add the catalog actions `settings.localData.clear` and `settings.localData.clearAll` with scope `guardrails`
       to `src/lib/actions/settingsActions.ts` and their handlers to `src/stores/settingsActionHandlers.ts`; add T012's route
       tests proving the actions are not in `set_agent_actions` and page commands refuse a protected id; `check:agent-actions`
       stays green.
-- [ ] T037 [US2] The confirmation and the result in `src/components/settings/LocalDataView.vue`: the confirmation shows the loss
+      Only `settings.localData.clear` is added here; `clearAll` comes with PR D (T039+). The tests are in
+      `scripts/check-local-data.ts`, which the page checks already use, not in `src/lib/localData.test.ts`.
+- [x] T037 [US2] The confirmation and the result in `src/components/settings/LocalDataView.vue`: the confirmation shows the loss
       text (and the fixed sentence for a shared kind, FR-013) and nothing is invoked before the person confirms; the result
       shows the freed space, and when `compacted` is false or `left` is not empty, why (FR-012). A test in
       `src/lib/localData.test.ts` covers the texts for a shared kind, a busy kind and a partial result.
-- [ ] T038 [US2] Refresh the page on `local-data://changed` and after a deletion; guard against overlapping deletions (a second
+- [x] T038 [US2] Refresh the page on `local-data://changed` and after a deletion; guard against overlapping deletions (a second
       click while one runs does nothing).
 
 **Checkpoint (PR C)**: `cargo test --lib local_data` and the page flow of quickstart steps 3 and 4 work.
