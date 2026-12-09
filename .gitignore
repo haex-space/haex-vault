@@ -23,6 +23,9 @@ Thumbs.db
 .spaex/install.lock
 .spaex/composer.log
 
+# Python bytecode, e.g. of `.code-checks/check.py` importing `commit_msg.py`
+__pycache__/
+
 # Node
 node_modules/
 

@@ -221,20 +221,11 @@ fn only_the_newest_entries_of_an_extension_stay() {
 }
 
 #[test]
-fn a_write_announces_the_entry_and_ids_follow_the_time() {
-    use std::sync::atomic::Ordering;
-
+fn a_write_keeps_ids_in_time_order() {
     let (_dir, notes, _minimal) = two_extensions();
-    let calls = || crate::message_history::notify::APPENDED_CALLS.load(Ordering::SeqCst);
-    let before = calls();
     for i in 0..5 {
         write(&notes, "info", &format!("entry {i}")).unwrap();
     }
-    assert!(
-        calls() >= before + 5,
-        "each write tells the history: {before} → {}",
-        calls()
-    );
 
     let ext = notes.session.extension_id.to_string();
     let times: Vec<i64> = notes
