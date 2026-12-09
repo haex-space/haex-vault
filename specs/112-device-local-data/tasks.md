@@ -191,13 +191,19 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       data of removed extensions until `purge_kept_data` runs. Protect `_no_sync` tables by default; only clear them when
       the last verified signed manifest explicitly opts in. `clear` removes rows of one extension only and keeps its synced
       tables; a test proves a second extension and the core tables are unchanged (R6).
-- [ ] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
+      Not done in PR C2b: no manifest field lets an extension declare its device data clearable yet, so every
+      extension's data stays protected, which is the default this task asks for. The opt-in needs a manifest field
+      and a signature check of its own.
+- [x] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
       (`src-tauri/src/extensions/dev.rs`), then the three tables are cleared; test in `src-tauri/src/extensions/dev_tests.rs`
       or `local_data/clear_tests.rs` that none is loaded afterwards.
-- [ ] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
-      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); the folder `models/` is removed; the model rows that point at removed files are handled the way the
+- [x] T034 [P] [US2] Models owner (shared): `busy` is true while a download or an import runs (`src-tauri/src/models/cancel.rs`,
+      `download.rs`) or a model is active in a chat session (keep the refusal until that session releases it); an exclusive
+      registry guard blocks new downloads/imports from starting during removal; the folder `models/` is removed; the model
+      rows that point at removed files are handled the way the
       existing "delete a model" path handles a missing file (check `models/commands.rs`; test that the list of models shows
-      them as not installed and does not error).
+      them as not installed and does not error). The list is built from a scan of the folder, so a removed file is simply not
+      listed; `scan_installed_slug_dirs_on_a_missing_root_is_empty_not_an_error` in `models/commands_tests.rs` covers the empty case.
 - [x] T035 [US2] Implement `local_data_clear` in `src-tauri/src/local_data/commands.rs` (authorize, owner busy, owner before,
       tables, folders, owner after, event `local-data://changed`), register it in `src-tauri/src/lib.rs`; the report carries
       `scope`; a test asserts the sizes of `local_data_list` before and after (SC-005).

@@ -428,3 +428,57 @@ fn with_developer_mode_off_a_loaded_version_stays_listed_for_unloading_but_not_e
     unload(&s.vault, id).unwrap();
     assert_eq!(listed(&s), None);
 }
+
+#[test]
+fn clearing_the_kind_unloads_every_development_version_and_announces_them() {
+    use std::sync::Mutex;
+
+    use crate::extensions::dev_clear::DevExtensionsOwner;
+    use crate::local_data::owner::Owner;
+
+    let s = setup();
+    s.mode(true);
+    let mut ids = Vec::new();
+    for name in ["draft", "second"] {
+        let dir = project(&manifest(&key(), name), "localhost");
+        ids.push(
+            confirm(&s.vault, dir.path(), Vec::new(), s.device, 1)
+                .unwrap()
+                .to_string(),
+        );
+    }
+    assert_eq!(s.count("SELECT COUNT(*) FROM dev_extensions_no_sync"), 2);
+
+    let announced = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&announced);
+    let owner = DevExtensionsOwner::new(
+        s.vault.clone(),
+        Arc::new(ExtensionHost::default()),
+        s.device,
+        Arc::new(move |ids| sink.lock().unwrap().extend(ids)),
+    );
+    assert_eq!(owner.busy(), None);
+
+    owner.before().unwrap();
+    for table in [
+        "dev_extensions_no_sync",
+        "dev_extension_permissions_no_sync",
+        "dev_extension_kv_no_sync",
+    ] {
+        assert_eq!(
+            s.count(&format!("SELECT COUNT(*) FROM {table}")),
+            0,
+            "{table}"
+        );
+    }
+    assert!(
+        announced.lock().unwrap().is_empty(),
+        "announced after, not before"
+    );
+
+    owner.after();
+    let mut told = announced.lock().unwrap().clone();
+    told.sort();
+    ids.sort();
+    assert_eq!(told, ids);
+}

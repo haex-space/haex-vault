@@ -6,6 +6,7 @@
 //! callers do not embed the sandboxing rules of the host OS.
 
 pub mod cancel;
+pub mod clear;
 pub mod commands;
 #[cfg(feature = "llm-llamacpp")]
 pub mod context_commands;
