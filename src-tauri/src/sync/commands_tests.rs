@@ -1,6 +1,8 @@
 use super::*;
 use crate::storage::query;
 use crate::sync::device_list::RemovedDevice;
+use crate::sync::keys;
+use crate::sync::servers;
 use crate::sync::test_support::Member;
 
 fn status_of(member: &Member) -> ThisDevice {
