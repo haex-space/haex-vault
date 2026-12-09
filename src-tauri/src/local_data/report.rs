@@ -24,6 +24,10 @@ pub struct LocalDataReport {
     /// What the kind took before minus what it takes now; 0 when nothing shrank.
     #[ts(type = "number")]
     pub freed_bytes: u64,
+    /// Why the reported byte count is partial or unavailable. The deletion still completed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "string", optional)]
+    pub measurement_error: Option<String>,
     /// `true` when the vault file was compacted and its write-ahead log folded in, or when nothing in the
     /// vault file changed. `false`: old pages may remain in the file or the `-wal`.
     pub compacted: bool,

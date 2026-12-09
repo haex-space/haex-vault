@@ -1,7 +1,7 @@
 //! What the owner of a kind says about its deletion (spec 112 R5, T030). A kind without an owner uses
 //! the defaults: it is never busy, nothing runs before or after, and its folders are removed by the
-//! generic path of [`super::clear`]. An owner exists when something holds the files open or has to be
-//! told first: the diagnostic log's writer keeps its file open, a download keeps the models busy.
+//! generic path of [`super::clear`]. Kinds that still need an unload or download-coordination owner are
+//! refused until that owner is connected.
 
 use std::io;
 use std::path::PathBuf;
@@ -32,10 +32,27 @@ pub trait Owner: Send + Sync {
     }
 }
 
+struct DeferredOwner(&'static str);
+
+impl Owner for DeferredOwner {
+    fn busy(&self) -> Option<String> {
+        Some(self.0.to_owned())
+    }
+}
+
+static DEV_EXTENSIONS_OWNER: DeferredOwner = DeferredOwner(
+    "clearing development extensions is unavailable until their unload owner is connected",
+);
+static MODELS_OWNER: DeferredOwner = DeferredOwner(
+    "clearing models is unavailable until downloads and active model use are coordinated",
+);
+
 /// The owner of the kind `id`, `None` for a kind that needs none.
 pub fn owner_of(id: &str) -> Option<&'static dyn Owner> {
     match id {
         "diagnostic-log" => Some(&crate::diagnostic_log::clear::DiagnosticLogOwner),
+        "dev-extensions" => Some(&DEV_EXTENSIONS_OWNER),
+        "models" => Some(&MODELS_OWNER),
         _ => None,
     }
 }

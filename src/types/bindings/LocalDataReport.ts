@@ -11,6 +11,10 @@ export type LocalDataReport = { kindId: string, scope: LocalDataScope,
  */
 freedBytes: number,
 /**
+ * Why the reported byte count is partial or unavailable. The deletion still completed.
+ */
+measurementError?: string,
+/**
  * `true` when the vault file was compacted and its write-ahead log folded in, or when nothing in the
  * vault file changed. `false`: old pages may remain in the file or the `-wal`.
  */

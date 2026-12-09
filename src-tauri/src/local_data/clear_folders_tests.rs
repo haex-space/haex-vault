@@ -62,6 +62,21 @@ fn a_leftover_from_an_earlier_deletion_does_not_block_the_next() {
 }
 
 #[test]
+fn a_staged_only_folder_is_reused_by_a_retry() {
+    let dir = tempfile::tempdir().expect("dir");
+    let folder = dir.path().join("cache");
+    let staged = folder_with_file(dir.path(), "cache");
+    fs::rename(&staged, hidden_name(&folder)).expect("stage from an earlier attempt");
+
+    let hidden = hide(std::slice::from_ref(&folder)).expect("retry");
+
+    assert_eq!(hidden.len(), 1);
+    assert_eq!(hidden[0].original, folder);
+    assert!(remove(&hidden).is_empty());
+    assert!(!hidden_name(&folder).exists());
+}
+
+#[test]
 fn start_removes_a_folder_that_was_aside_when_no_rows_remain() {
     let dir = tempfile::tempdir().expect("dir");
     let folder = folder_with_file(dir.path(), "reports");
@@ -73,6 +88,23 @@ fn start_removes_a_folder_that_was_aside_when_no_rows_remain() {
     assert!(outcome.restored.is_empty() && outcome.failed.is_empty());
     assert!(!folder.exists());
     assert!(!hidden_name(&folder).exists());
+}
+
+#[test]
+fn recovery_finishes_every_folder_of_a_kind_after_partial_staging() {
+    let dir = tempfile::tempdir().expect("dir");
+    let first = folder_with_file(dir.path(), "first");
+    let second = folder_with_file(dir.path(), "second");
+    hide(std::slice::from_ref(&first)).expect("the first folder was staged");
+
+    let outcome = recover(&[first.clone(), second.clone()], false);
+
+    assert!(outcome.failed.is_empty(), "{outcome:?}");
+    assert!(!first.exists() && !hidden_name(&first).exists());
+    assert!(
+        !second.exists(),
+        "the folder not staged before the crash is removed"
+    );
 }
 
 #[test]

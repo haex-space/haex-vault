@@ -40,10 +40,28 @@ pub struct Hidden {
 pub fn hide(paths: &[PathBuf]) -> Result<Vec<Hidden>, LocalDataLeft> {
     let mut done: Vec<Hidden> = Vec::new();
     for path in paths {
-        if fs::symlink_metadata(path).is_err() {
-            continue;
-        }
         let hidden = hidden_name(path);
+        match fs::symlink_metadata(path) {
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                match fs::symlink_metadata(&hidden) {
+                    Ok(_) => done.push(Hidden {
+                        original: path.clone(),
+                        hidden,
+                    }),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => {
+                        restore(&done);
+                        return Err(left(&hidden, &error));
+                    }
+                }
+                continue;
+            }
+            Err(error) => {
+                restore(&done);
+                return Err(left(path, &error));
+            }
+        }
         // A leftover of an earlier deletion is removed first, so the rename has a free name.
         if let Err(error) = remove_any(&hidden) {
             restore(&done);
@@ -110,10 +128,10 @@ pub fn recover(paths: &[PathBuf], has_rows: bool) -> Recovery {
     let mut out = Recovery::default();
     for path in paths {
         let hidden = hidden_name(path);
-        if fs::symlink_metadata(&hidden).is_err() {
-            continue;
-        }
         if has_rows {
+            if fs::symlink_metadata(&hidden).is_err() {
+                continue;
+            }
             if fs::symlink_metadata(path).is_ok() {
                 // Both exist: the kind wrote again after the restore began. Keep the hidden one for a
                 // person to look at rather than overwrite live data.
@@ -128,9 +146,16 @@ pub fn recover(paths: &[PathBuf], has_rows: bool) -> Recovery {
                 Err(error) => out.failed.push(left(&hidden, &error)),
             }
         } else {
-            match remove_any(&hidden) {
-                Ok(()) => out.removed.push(hidden),
-                Err(error) => out.failed.push(left(&hidden, &error)),
+            // A staged folder is durable evidence that the whole kind's deletion had started. Finish
+            // every folder of that kind, including ones not yet renamed when the app stopped.
+            for candidate in [path, hidden.as_path()] {
+                if fs::symlink_metadata(candidate).is_err() {
+                    continue;
+                }
+                match remove_any(candidate) {
+                    Ok(()) => out.removed.push(candidate.to_path_buf()),
+                    Err(error) => out.failed.push(left(candidate, &error)),
+                }
             }
         }
     }

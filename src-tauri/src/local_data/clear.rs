@@ -10,7 +10,7 @@ use std::time::Duration;
 use haex_crdt::rusqlite::{self, Connection};
 use haex_crdt::Database;
 
-use super::clear_folders::{hide, remove, restore};
+use super::clear_folders::{hidden_name, hide, remove, restore};
 use super::clear_tables::{checkpoint_truncate, compact, delete_rows, tables_of};
 use super::folders::{LocalFolder, Roots};
 use super::owner::Owner;
@@ -74,6 +74,8 @@ impl From<Refusal> for HaexError {
 pub struct ClearEnv<'a> {
     pub db: &'a Database,
     pub roots: &'a Roots,
+    /// What the tables of a kind take in the vault file.
+    pub table_bytes: &'a dyn Fn(&Database, &[String]) -> Result<u64>,
     /// Free bytes of the volume holding a path, `None` when unknown.
     pub free_space: &'a dyn Fn(&Path) -> Option<u64>,
     /// `PRAGMA wal_checkpoint(TRUNCATE)`: whether it was blocked.
@@ -95,6 +97,7 @@ impl<'a> ClearEnv<'a> {
         Self {
             db,
             roots,
+            table_bytes: &table_total,
             free_space: &system_free_space,
             checkpoint: &checkpoint_truncate,
             wait: &sleep,
@@ -127,6 +130,14 @@ fn folder_total(folders: &[PathBuf]) -> Result<u64> {
     })
 }
 
+/// Both names count while a folder is staged, so bytes left under `.deleting` are not reported freed.
+fn accounted_folders(folders: &[PathBuf]) -> Vec<PathBuf> {
+    folders
+        .iter()
+        .flat_map(|folder| [folder.clone(), hidden_name(folder)])
+        .collect()
+}
+
 /// What the tables of a kind take in the vault file.
 fn table_total(db: &Database, tables: &[String]) -> Result<u64> {
     let names: Vec<&str> = tables.iter().map(String::as_str).collect();
@@ -157,7 +168,8 @@ pub fn clear_kind(
         .filter_map(|folder| folder.path(env.roots))
         .collect();
     let tables = raw(env.db, |conn| tables_of(conn, &target.kind))?;
-    let before = folder_total(&folders)?.saturating_add(table_total(env.db, &tables)?);
+    let before_folders = folder_total(&accounted_folders(&folders))?;
+    let before_tables = (env.table_bytes)(env.db, &tables)?;
 
     if let Some(owner) = owner {
         owner.before()?;
@@ -168,14 +180,32 @@ pub fn clear_kind(
     }
     let outcome = outcome?;
 
-    let after = folder_total(&folders)?.saturating_add(table_total(env.db, &tables)?);
+    let mut measurement_errors = Vec::new();
+    let after_folders = match folder_total(&accounted_folders(&folders)) {
+        Ok(bytes) => Some(bytes),
+        Err(error) => {
+            measurement_errors.push(error.to_string());
+            None
+        }
+    };
+    let after_tables = match (env.table_bytes)(env.db, &tables) {
+        Ok(bytes) => Some(bytes),
+        Err(error) => {
+            measurement_errors.push(error.to_string());
+            None
+        }
+    };
+    let freed_bytes = after_folders
+        .map_or(0, |after| before_folders.saturating_sub(after))
+        .saturating_add(after_tables.map_or(0, |after| before_tables.saturating_sub(after)));
     Ok(LocalDataReport {
         kind_id: target.kind.to_string(),
         scope: target.scope,
-        freed_bytes: before.saturating_sub(after),
+        freed_bytes,
         compacted: outcome.compacted,
         needs_bytes: outcome.needs_bytes,
         left: outcome.left,
+        measurement_error: (!measurement_errors.is_empty()).then(|| measurement_errors.join("; ")),
     })
 }
 
@@ -238,9 +268,22 @@ fn run(
         });
     }
     let (vault_bytes, room) = vault_file_room(env);
-    let compaction = raw(env.db, |conn| {
+    let compaction = match raw(env.db, |conn| {
         Ok(compact(conn, vault_bytes, room, env.checkpoint, env.wait))
-    })?;
+    }) {
+        Ok(compaction) => compaction,
+        Err(error) => {
+            left.push(LocalDataLeft {
+                what: "vault file".to_owned(),
+                why: format!("compaction could not start: {error}"),
+            });
+            return Ok(Outcome {
+                compacted: false,
+                needs_bytes: None,
+                left,
+            });
+        }
+    };
     left.extend(compaction.left);
     Ok(Outcome {
         compacted: compaction.compacted,

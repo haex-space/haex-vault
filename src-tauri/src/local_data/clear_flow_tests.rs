@@ -7,6 +7,8 @@
 
 use std::cell::Cell;
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
 use haex_crdt::rusqlite::Connection;
@@ -15,7 +17,7 @@ use super::barrier;
 use super::clear::{authorize, clear_kind, ClearEnv};
 use super::clear_tables::{compact, delete_rows, tables_of};
 use super::list_tests::{fixture, insert_rows, kind, list, write, Fixture};
-use super::owner::Owner;
+use super::owner::{owner_of, Owner};
 use super::{KindId, Scope};
 use crate::error::HaexError;
 
@@ -41,7 +43,7 @@ fn file_bytes(f: &Fixture) -> u64 {
 
 fn clear(f: &Fixture, id: &str) -> Result<super::report::LocalDataReport, HaexError> {
     let target = authorize(id).expect("clearable");
-    clear_kind(&ClearEnv::standard(&f.db, &f.roots), &target, None)
+    clear_kind(&ClearEnv::standard(&f.db, &f.roots), &target, owner_of(id))
 }
 
 #[test]
@@ -276,7 +278,7 @@ fn a_kind_that_is_already_being_deleted_is_busy() {
 }
 
 #[test]
-fn a_folder_kind_is_removed_and_its_size_is_freed() {
+fn models_are_refused_until_downloads_have_an_owner() {
     let f = fixture();
     let models = super::folders::LocalFolder::Models
         .path(&f.roots)
@@ -284,15 +286,93 @@ fn a_folder_kind_is_removed_and_its_size_is_freed() {
     write(&models.join("a.gguf"), 5_000);
     write(&models.join("sub").join("b.gguf"), 2_000);
 
-    let report = clear(&f, "models").expect("clear");
+    let result = clear(&f, "models");
 
-    assert!(!models.exists());
     assert!(
-        !super::clear_folders::hidden_name(&models).exists(),
-        "no .deleting is left"
+        matches!(result, Err(HaexError::LocalDataBusy { .. })),
+        "{result:?}"
     );
-    assert_eq!(report.scope, Scope::Shared);
-    assert_eq!(report.freed_bytes, 7_000);
-    assert!(report.compacted, "nothing in the vault file changed");
-    assert!(report.left.is_empty());
+    assert!(models.join("a.gguf").exists());
+    assert!(!super::clear_folders::hidden_name(&models).exists());
+}
+
+#[test]
+fn development_extensions_are_refused_until_their_unload_owner_is_connected() {
+    let f = fixture();
+
+    let result = clear(&f, "dev-extensions");
+
+    assert!(
+        matches!(result, Err(HaexError::LocalDataBusy { .. })),
+        "{result:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_folder_removal_does_not_count_staged_bytes_as_freed() {
+    struct Unlock(std::path::PathBuf);
+    impl Drop for Unlock {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+
+    let f = fixture();
+    let folder = super::folders::LocalFolder::Thumbnails
+        .path(&f.roots)
+        .expect("cache folder");
+    let nested = folder.join("locked");
+    write(&nested.join("file.bin"), 7_000);
+    fs::set_permissions(&nested, fs::Permissions::from_mode(0o555)).expect("lock");
+    let _unlock = Unlock(nested.clone());
+    if fs::write(nested.join("probe"), b"x").is_ok() {
+        return;
+    }
+
+    let report = clear(&f, "cache").expect("clear attempt is reported");
+
+    assert_eq!(report.freed_bytes, 0, "staged bytes remain: {report:?}");
+    assert!(!report.left.is_empty(), "the failed removal is explained");
+    assert!(
+        super::clear_folders::hidden_name(&folder)
+            .join("locked/file.bin")
+            .exists(),
+        "the undeleted bytes remain staged"
+    );
+}
+
+#[test]
+fn a_post_delete_size_error_returns_a_partial_report() {
+    let f = fixture();
+    f.db.with_connection(|conn| {
+        insert_rows(conn, "haex_mcp_agent_log_no_sync", 3, "agent");
+        Ok(())
+    })
+    .expect("fill");
+    let target = authorize("agent-log").expect("clearable");
+    let calls = Cell::new(0);
+    let table_bytes = |db: &haex_crdt::Database, tables: &[String]| {
+        calls.set(calls.get() + 1);
+        if calls.get() == 2 {
+            Err(HaexError::Io {
+                reason: "injected after-delete sizing failure".to_owned(),
+            })
+        } else {
+            let _ = (db, tables);
+            Ok(1_000)
+        }
+    };
+    let env = ClearEnv {
+        table_bytes: &table_bytes,
+        ..ClearEnv::standard(&f.db, &f.roots)
+    };
+
+    let report = clear_kind(&env, &target, None).expect("deletion completed");
+
+    assert_eq!(count(&f, "haex_mcp_agent_log_no_sync"), 0);
+    assert!(report
+        .measurement_error
+        .as_deref()
+        .is_some_and(|error| error.contains("injected after-delete sizing failure")));
 }

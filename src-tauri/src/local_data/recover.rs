@@ -2,7 +2,7 @@
 //! vault opens, before the vault is published, so no writer of a kind can add rows or files between the
 //! commit of a deletion and this step.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use haex_crdt::Database;
@@ -32,15 +32,19 @@ pub fn recover_on_open<R: Runtime>(app: &AppHandle<R>, db: &Database, vault: &st
 /// [`recover_on_open`] for given roots.
 pub fn recover_with(roots: &Roots, db: &Database) {
     let mut by_kind: BTreeMap<KindId, Vec<PathBuf>> = BTreeMap::new();
+    let mut interrupted = BTreeSet::new();
     for folder in LocalFolder::ALL {
         let Some(path) = folder.path(roots) else {
             continue;
         };
+        let kind = folder.kind();
         if hidden_name(&path).symlink_metadata().is_ok() {
-            by_kind.entry(folder.kind()).or_default().push(path);
+            interrupted.insert(kind.clone());
         }
+        by_kind.entry(kind).or_default().push(path);
     }
-    for (kind, paths) in by_kind {
+    for kind in interrupted {
+        let paths = by_kind.remove(&kind).unwrap_or_default();
         let has_rows = raw(db, |conn| {
             for table in tables_of(conn, &kind)? {
                 if table_has_data(conn, &table)? {
