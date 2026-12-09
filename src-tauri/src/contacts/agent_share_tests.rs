@@ -290,6 +290,7 @@ async fn an_answer_with_more_than_the_dialog_offers_adds_nothing() {
             chosen.haex = ContactShareHaexChoice::Own {
                 devices: vec!["a-device-nobody-offered".to_owned()],
                 relays: vec!["wss://nobody-offered.example".to_owned()],
+                iroh_relays: vec!["https://nobody-offered.example".to_owned()],
             };
             Some(chosen)
         }),

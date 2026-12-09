@@ -136,6 +136,7 @@ async fn a_value_of_another_contact_or_a_foreign_device_is_refused() {
         haex: ContactShareHaexChoice::Own {
             devices: vec![hex(&[9; 32])],
             relays: vec![],
+            iroh_relays: vec![],
         },
         ..nothing()
     };
@@ -147,6 +148,7 @@ async fn a_value_of_another_contact_or_a_foreign_device_is_refused() {
         haex: ContactShareHaexChoice::Own {
             devices: vec!["zz".to_owned()],
             relays: vec![],
+            iroh_relays: vec![],
         },
         ..nothing()
     };

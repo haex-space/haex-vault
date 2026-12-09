@@ -11,6 +11,7 @@ import {
   toggleCard,
   toggleDevice,
   toggleHead,
+  toggleIrohRelay,
   toggleRelay,
   toggleValue,
   type ShareOptions,
@@ -33,6 +34,7 @@ const own: ShareOptions = {
     canSign: true,
     devices: [{ devicePubkey: 'd1' }, { devicePubkey: 'd2' }],
     relays: ['wss://one', 'wss://two'],
+    irohRelays: ['https://i1', 'https://i2'],
   },
   name: 'Ben',
   canShare: true,
@@ -72,6 +74,7 @@ test('everything is chosen when the dialog opens', () => {
     kind: 'own',
     devices: ['d1', 'd2'],
     relays: ['wss://one', 'wss://two'],
+    irohRelays: ['https://i1', 'https://i2'],
   })
 })
 
@@ -79,7 +82,12 @@ test('none clears the rows and keeps the own identity', () => {
   const selection = selectNone(own)
   assert.deepEqual(selection.values, [])
   assert.equal(selection.note, false)
-  assert.deepEqual(selection.haex, { kind: 'own', devices: [], relays: [] })
+  assert.deepEqual(selection.haex, {
+    kind: 'own',
+    devices: [],
+    relays: [],
+    irohRelays: [],
+  })
   assert.deepEqual(selectNone(foreign).haex, { kind: 'none' })
 })
 
@@ -95,10 +103,19 @@ test('a row toggles on its own and back', () => {
 test('deselecting a device or a relay removes it from the arguments', () => {
   let selection = toggleDevice(selectAll(own), 'd1')
   selection = toggleRelay(selection, 'wss://two')
+  selection = toggleIrohRelay(selection, 'https://i1')
   assert.deepEqual(toArgs(selection).haex, {
     kind: 'own',
     devices: ['d2'],
     relays: ['wss://one'],
+    irohRelays: ['https://i2'],
+  })
+  selection = toggleIrohRelay(selection, 'https://i1')
+  assert.deepEqual(toArgs(selection).haex, {
+    kind: 'own',
+    devices: ['d2'],
+    relays: ['wss://one'],
+    irohRelays: ['https://i2', 'https://i1'],
   })
 })
 
@@ -111,6 +128,7 @@ test('the confirmed addresses of a foreign contact are one choice', () => {
   assert.deepEqual(selection.haex, { kind: 'card' })
   assert.deepEqual(toggleDevice(selection, 'd1').haex, { kind: 'card' })
   assert.deepEqual(toggleRelay(selection, 'x').haex, { kind: 'card' })
+  assert.deepEqual(toggleIrohRelay(selection, 'x').haex, { kind: 'card' })
 })
 
 test('the arguments of a foreign share never carry device or relay lists', () => {
@@ -145,7 +163,13 @@ test('the own card counts only where this device can sign it', () => {
     name: '',
     rows: [],
     head: {},
-    haex: { kind: 'own', canSign: false, devices: [], relays: [] },
+    haex: {
+      kind: 'own',
+      canSign: false,
+      devices: [],
+      relays: [],
+      irohRelays: [],
+    },
   }
   assert.equal(canBuild(linked, selectAll(linked)), false)
   const main: ShareOptions = { ...linked, haex: { ...own.haex } as never }

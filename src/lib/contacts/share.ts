@@ -20,7 +20,13 @@ export type ShareDevice = { devicePubkey: string }
 export type ShareHaex =
   | { kind: 'none' }
   | { kind: 'card' }
-  | { kind: 'own'; canSign: boolean; devices: ShareDevice[]; relays: string[] }
+  | {
+      kind: 'own'
+      canSign: boolean
+      devices: ShareDevice[]
+      relays: string[]
+      irohRelays: string[]
+    }
 
 export type ShareOptions = {
   rows: ShareRow[]
@@ -33,7 +39,7 @@ export type ShareOptions = {
 export type HaexChoice =
   | { kind: 'none' }
   | { kind: 'card' }
-  | { kind: 'own'; devices: string[]; relays: string[] }
+  | { kind: 'own'; devices: string[]; relays: string[]; irohRelays: string[] }
 
 export type ShareSelection = {
   values: string[]
@@ -66,6 +72,7 @@ export function selectAll(options: ShareOptions): ShareSelection {
             kind: 'own',
             devices: haex.devices.map((device) => device.devicePubkey),
             relays: [...haex.relays],
+            irohRelays: [...haex.irohRelays],
           }
         : haex.kind === 'card'
           ? { kind: 'card' }
@@ -84,7 +91,7 @@ export function selectNone(options: ShareOptions): ShareSelection {
     note: false,
     haex:
       options.haex.kind === 'own'
-        ? { kind: 'own', devices: [], relays: [] }
+        ? { kind: 'own', devices: [], relays: [], irohRelays: [] }
         : { kind: 'none' },
   }
 }
@@ -147,6 +154,21 @@ export function toggleRelay(
   }
 }
 
+/** One iroh relay of the devices on or off; a device whose relay is off goes without it. */
+export function toggleIrohRelay(
+  selection: ShareSelection,
+  relay: string,
+): ShareSelection {
+  if (selection.haex.kind !== 'own') return selection
+  return {
+    ...selection,
+    haex: {
+      ...selection.haex,
+      irohRelays: toggled(selection.haex.irohRelays, relay),
+    },
+  }
+}
+
 /** Whether the choice gives anything to share (FR-017): a name, a detail, a head field or a card
  * that can go (the own one only where this device can sign it, FR-016). */
 export function canBuild(
@@ -174,6 +196,7 @@ export function toArgs(selection: ShareSelection): ShareSelection {
             kind: 'own',
             devices: [...selection.haex.devices],
             relays: [...selection.haex.relays],
+            irohRelays: [...selection.haex.irohRelays],
           }
         : { kind: selection.haex.kind },
   }

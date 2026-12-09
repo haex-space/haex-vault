@@ -121,7 +121,7 @@ async fn a_broken_card_the_own_vault_and_a_blocked_vault_stop_the_whole_share() 
     let own = vault
         .db
         .read_blocking(|q| {
-            crate::contacts::card::own_card::build_for_share(q, &[], &[])
+            crate::contacts::card::own_card::build_for_share(q, &[], &[], &[])
                 .map_err(haex_crdt::Error::from)
         })
         .expect("build")

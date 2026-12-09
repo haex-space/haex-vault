@@ -54,7 +54,7 @@ fn a_linked_device_holds_the_synced_card_and_cannot_sign() {
     assert_eq!(text_of(linked.device.db()), text);
 
     let built = crate::storage::query::read(linked.device.db(), |r| {
-        build_for_share(r, &[], &[]).map_err(haex_crdt::Error::from)
+        build_for_share(r, &[], &[], &[]).map_err(haex_crdt::Error::from)
     })
     .expect("build");
     assert!(built.is_none(), "no vault secret, no card");
@@ -106,7 +106,7 @@ fn a_card_without_a_filter_is_what_refresh_stores() {
     let stored = decoded(read_text(&vault.db));
     let built = vault
         .db
-        .read_blocking(|q| build_card(q, None, None).map_err(haex_crdt::Error::from))
+        .read_blocking(|q| build_card(q, None, None, None).map_err(haex_crdt::Error::from))
         .expect("build")
         .expect("a card");
     assert_eq!(built.vault, stored.vault);
@@ -140,7 +140,7 @@ fn a_card_for_a_share_carries_only_the_chosen_devices_and_relays_and_no_values()
     let (one, relay) = (all.devices[1].device_pubkey, all.nostr_relays[0].clone());
 
     let signed = crate::storage::query::read(main.device.db(), |r| {
-        build_for_share(r, &[one], &[]).map_err(haex_crdt::Error::from)
+        build_for_share(r, &[one], &[], &[]).map_err(haex_crdt::Error::from)
     })
     .expect("build")
     .expect("a main device signs");
@@ -151,7 +151,7 @@ fn a_card_for_a_share_carries_only_the_chosen_devices_and_relays_and_no_values()
     assert_eq!(card.vault, all.vault, "the identity always goes along");
 
     let signed = crate::storage::query::read(main.device.db(), |r| {
-        build_for_share(r, &[], std::slice::from_ref(&relay)).map_err(haex_crdt::Error::from)
+        build_for_share(r, &[], std::slice::from_ref(&relay), &[]).map_err(haex_crdt::Error::from)
     })
     .expect("build")
     .expect("a main device signs");
@@ -167,7 +167,7 @@ fn a_card_for_a_share_is_never_older_than_the_stored_one() {
     let stored = decoded(read_text(&vault.db));
     let signed = vault
         .db
-        .read_blocking(|q| build_for_share(q, &[], &[]).map_err(haex_crdt::Error::from))
+        .read_blocking(|q| build_for_share(q, &[], &[], &[]).map_err(haex_crdt::Error::from))
         .expect("build")
         .expect("a card");
     assert!(signed.card.issued_at > stored.issued_at);
@@ -176,12 +176,60 @@ fn a_card_for_a_share_is_never_older_than_the_stored_one() {
 #[test]
 fn a_device_or_relay_the_vault_does_not_have_is_refused() {
     let vault = card_vault();
-    let stranger = vault
-        .db
-        .read_blocking(|q| build_for_share(q, &[[9; 32]], &[]).map_err(haex_crdt::Error::from));
+    let stranger = vault.db.read_blocking(|q| {
+        build_for_share(q, &[[9; 32]], &[], &[]).map_err(haex_crdt::Error::from)
+    });
     assert!(stranger.is_err());
     let relay = vault.db.read_blocking(|q| {
-        build_for_share(q, &[], &["wss://nope.example.org".to_owned()])
+        build_for_share(q, &[], &["wss://nope.example.org".to_owned()], &[])
+            .map_err(haex_crdt::Error::from)
+    });
+    assert!(relay.is_err());
+}
+
+fn device_on(relay: Option<&str>) -> CardDevice {
+    CardDevice {
+        device_pubkey: [1; 32],
+        endpoint_id: [2; 32],
+        iroh_relay: relay.map(str::to_owned),
+    }
+}
+
+#[test]
+fn the_iroh_relays_of_the_devices_are_listed_once_each() {
+    let devices = [
+        device_on(Some("https://a.example/")),
+        device_on(None),
+        device_on(Some("https://b.example/")),
+        device_on(Some("https://a.example/")),
+    ];
+    assert_eq!(
+        distinct_iroh_relays(&devices),
+        ["https://a.example/", "https://b.example/"]
+    );
+    assert!(distinct_iroh_relays(&[device_on(None)]).is_empty());
+}
+
+#[test]
+fn a_device_goes_without_an_iroh_relay_that_was_not_chosen() {
+    let mut devices = [
+        device_on(Some("https://a.example/")),
+        device_on(Some("https://b.example/")),
+        device_on(None),
+    ];
+    keep_iroh_relays(&mut devices, &["https://b.example/".to_owned()]);
+    assert_eq!(devices[0].iroh_relay, None);
+    assert_eq!(devices[1].iroh_relay.as_deref(), Some("https://b.example/"));
+    assert_eq!(devices[2].iroh_relay, None);
+    keep_iroh_relays(&mut devices, &[]);
+    assert!(devices.iter().all(|device| device.iroh_relay.is_none()));
+}
+
+#[test]
+fn an_iroh_relay_no_device_has_is_refused() {
+    let vault = card_vault();
+    let relay = vault.db.read_blocking(|q| {
+        build_for_share(q, &[], &[], &["https://nope.example.org/".to_owned()])
             .map_err(haex_crdt::Error::from)
     });
     assert!(relay.is_err());

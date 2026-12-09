@@ -4874,6 +4874,7 @@
       "none": "None",
       "ownAddresses": "My HaexVault addresses",
       "identity": "Vault identity, always goes along",
+      "irohRelay": "iroh relay",
       "linkedDevice": "This device cannot pass on HaexVault addresses because only a main device signs them. Share from a main device if they should go along.",
       "confirmedRow": "{devices} devices, {relays} relays · confirmed {at}",
       "confirmedHint": "The contact's original proof goes along unchanged. It also holds what the contact released for it; devices and relays go together only.",

@@ -4874,6 +4874,7 @@
       "none": "Keine",
       "ownAddresses": "Meine haex-Adressen",
       "identity": "Vault-Identität, geht immer mit",
+      "irohRelay": "iroh-Relay",
       "linkedDevice": "Auf diesem Gerät können keine haex-Adressen mitgehen, weil nur ein Hauptgerät sie unterschreiben kann. Teile von einem Hauptgerät aus, wenn sie mitgehen sollen.",
       "confirmedRow": "{devices} Geräte, {relays} Relays · bestätigt am {at}",
       "confirmedHint": "Der ursprüngliche Nachweis des Kontakts geht unverändert mit. Er enthält auch Angaben, die der Kontakt selbst dafür freigegeben hat; Geräte und Relays gehen nur gemeinsam mit.",

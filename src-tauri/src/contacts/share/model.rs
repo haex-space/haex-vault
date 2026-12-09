@@ -65,7 +65,10 @@ pub enum ContactShareHaex {
         can_sign: bool,
         npub: String,
         devices: Vec<ContactShareDevice>,
+        /// The Nostr-Relays of the vault.
         relays: Vec<String>,
+        /// The iroh relays the devices are reached through, each once.
+        iroh_relays: Vec<String>,
     },
 }
 
@@ -95,10 +98,13 @@ pub enum ContactShareHaexChoice {
     None,
     /// The stored original card of a foreign contact.
     Card,
-    /// A fresh card of the own vault with these devices (keys, hex) and Nostr-Relays.
+    /// A fresh card of the own vault with these devices (keys, hex), Nostr-Relays and iroh relays.
+    /// A device whose iroh relay is not among `iroh_relays` goes without it.
     Own {
         devices: Vec<String>,
         relays: Vec<String>,
+        #[serde(default)]
+        iroh_relays: Vec<String>,
     },
 }
 

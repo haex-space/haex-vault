@@ -122,6 +122,7 @@ export async function shareLink(
           kind: 'own'
           devices: Array<{ devicePubkey: string }>
           relays: string[]
+          irohRelays: string[]
         }
   }>(
     'contacts_share_options',
@@ -141,6 +142,7 @@ export async function shareLink(
             kind: 'own',
             devices: options.haex.devices.map((device) => device.devicePubkey),
             relays: options.haex.relays,
+            irohRelays: options.haex.irohRelays,
           }
         : { kind: options.haex.kind },
   }

@@ -109,7 +109,8 @@ fn haex_of(q: &mut impl Query, subject: &Subject) -> Result<ContactShareHaex> {
         } else {
             None
         };
-        let (devices, relays) = known.map_or_else(Default::default, |known| {
+        let (devices, relays, iroh_relays) = known.map_or_else(Default::default, |known| {
+            let iroh_relays = own_card::distinct_iroh_relays(&known.devices);
             let devices = known
                 .devices
                 .into_iter()
@@ -120,13 +121,14 @@ fn haex_of(q: &mut impl Query, subject: &Subject) -> Result<ContactShareHaex> {
                     iroh_relay: device.iroh_relay,
                 })
                 .collect();
-            (devices, known.nostr_relays)
+            (devices, known.nostr_relays, iroh_relays)
         });
         return Ok(ContactShareHaex::Own {
             can_sign,
             npub: received::npub(&vault),
             devices,
             relays,
+            iroh_relays,
         });
     }
     Ok(match &subject.card {
@@ -186,11 +188,15 @@ fn card_of(
             .as_ref()
             .map(|card| (Some(card.bytes.clone()), None))
             .ok_or_else(|| invalid("the contact has no confirmed HaexVault addresses")),
-        ContactShareHaexChoice::Own { devices, relays } => {
+        ContactShareHaexChoice::Own {
+            devices,
+            relays,
+            iroh_relays,
+        } => {
             if !subject.contact.is_self {
                 return Err(invalid("only the own contact shares the own addresses"));
             }
-            let card = own_card::build_for_share(q, &keys_of(devices)?, relays)?;
+            let card = own_card::build_for_share(q, &keys_of(devices)?, relays, iroh_relays)?;
             Ok(card.map_or((None, None), |card| {
                 (Some(card.bytes), Some(card.card.issued_at))
             }))
