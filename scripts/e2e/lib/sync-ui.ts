@@ -79,21 +79,6 @@ export function exists(page: FlowInstance, hook: string): Promise<boolean> {
   )
 }
 
-/** The npub the device view shows. */
-export function shownNpub(page: FlowInstance): Promise<string> {
-  return page.exec<string>(
-    `return document.querySelector('[data-testid="settings-identity-npub"]').textContent.trim()`,
-  )
-}
-
-/** Whether the npub can be typed into: it or an ancestor is an input, a text area or editable. */
-export function npubIsEditable(page: FlowInstance): Promise<boolean> {
-  return page.exec<boolean>(
-    `const el = document.querySelector('[data-testid="settings-identity-npub"]')
-     return el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName) || el.closest('input, textarea, [contenteditable="true"]') !== null`,
-  )
-}
-
 /**
  * Clicks the toggle of every server of one kind (`default` for the built-in ones, `added`) in a list
  * whose test id prefix is `testId` (`link-servers-nostr`, `settings-servers-nostrRelays`) and that is

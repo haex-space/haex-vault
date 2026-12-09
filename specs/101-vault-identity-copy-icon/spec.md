@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Superseded: the identity row in the devices view was removed; the own contact shows the vault address with a copy button (spec 024 FR-046).
 
 **Input**: User request: Replace the “Kopieren” button in the Vault identity section with an icon button, consistent with other app controls.
 
