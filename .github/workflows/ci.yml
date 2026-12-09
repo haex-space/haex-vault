@@ -239,6 +239,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:e2e-exclusions
 
+      - name: Check the markdown of models and agents
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:markdown
+
       # Neither `typecheck` nor `lint` parses template expressions, so an
       # SFC the build cannot compile passes both — one did, and broke
       # `pnpm generate` on main unnoticed. This compiles every template

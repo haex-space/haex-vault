@@ -8,14 +8,14 @@
  * that state is also cleared from outside the transcript (new chat, thread
  * delete).
  */
-import DOMPurify from 'dompurify'
-import { marked } from 'marked'
 import type { Message } from '~/composables/useChat'
+import { openMarkdownLink } from '~/composables/useMarkdownLinks'
 import { fromToolName } from '~/lib/actions/agentTools'
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import { dayLabel, dayStarts, messageDateTime } from '~/lib/chat/messageTime'
 import { originLabel } from '~/lib/chat/toolOrigin'
 import { prettyToolText } from '~/lib/chat/toolText'
+import { renderMarkdown } from '~/lib/markdown/render'
 import type { Provider } from '~/composables/useProviders'
 
 const props = defineProps<{
@@ -101,12 +101,6 @@ function toolResultContentLabel(m: Message): string {
     return t(`chat.autonomy.audit.${m.content}`)
   }
   return m.content || (props.streamingMessageId === m.id ? '…' : '')
-}
-
-function renderMarkdown(content: string): string {
-  return DOMPurify.sanitize(
-    marked.parse(content, { async: false, breaks: true }),
-  )
 }
 </script>
 
@@ -299,6 +293,7 @@ function renderMarkdown(content: string): string {
               <div
                 v-else-if="m.role === 'assistant' || m.role === 'system'"
                 class="chat-markdown"
+                @click="openMarkdownLink"
                 v-html="
                   renderMarkdown(
                     m.content || (streamingMessageId === m.id ? '…' : ''),

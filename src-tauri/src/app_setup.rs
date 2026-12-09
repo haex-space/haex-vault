@@ -8,6 +8,7 @@ use crate::camera_gate;
 use crate::chat::session::ChatState;
 #[cfg(feature = "llm-llamacpp")]
 use crate::model_jobs;
+use crate::navigation_guard;
 #[cfg(feature = "platform-probe")]
 use crate::platform_probe;
 use crate::AppState;
@@ -162,6 +163,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     app.manage(media);
     #[cfg(feature = "platform-probe")]
     let probing = probe.is_some();
+    #[cfg(not(feature = "platform-probe"))]
+    let probing = false;
     let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &window)?
         // The frame shim for development pages, which haex-vault does not serve (R16).
         .initialization_script_for_all_frames(extensions::protocol::shim::dev_init_script())
@@ -183,6 +186,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 }
             }
         })
+        // #1336 SEC-2: a link or form in text of a model must not take the window to a remote
+        // page; links open in the system.
+        .on_navigation(move |target| navigation_guard::allowed(target, probing))
         .on_web_resource_request(move |request, response| {
             extensions::dev_csp::adjust(&host, request, response);
             #[cfg(feature = "platform-probe")]

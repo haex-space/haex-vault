@@ -39,6 +39,8 @@ pub mod message_history;
 pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
+mod navigation_guard;
+mod nix_env;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;

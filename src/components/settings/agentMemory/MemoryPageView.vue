@@ -7,9 +7,8 @@
  * limits and the check of the backend, which names why it refused. `new` as the page id is an
  * empty page (a `title` in the query fills its title).
  */
-import DOMPurify from 'dompurify'
-import { marked } from 'marked'
 import { toast } from 'vue-sonner'
+import { openMarkdownLink } from '~/composables/useMarkdownLinks'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
 import {
   AGENT_MEMORY_TABLES,
@@ -19,6 +18,7 @@ import {
   withPointerLinks,
   type MemoryField,
 } from '~/lib/agentMemory/pages'
+import { renderMarkdown } from '~/lib/markdown/render'
 import type { AgentMemoryPage } from '~/types/bindings/AgentMemoryPage'
 
 const { t, d } = useI18n()
@@ -92,12 +92,7 @@ function counter(field: MemoryField): string {
 
 const rendered = computed(() =>
   page.value
-    ? DOMPurify.sanitize(
-        marked.parse(withPointerLinks(page.value.body, page.value.pointsTo), {
-          async: false,
-          breaks: true,
-        }),
-      )
+    ? renderMarkdown(withPointerLinks(page.value.body, page.value.pointsTo))
     : '',
 )
 
@@ -149,7 +144,11 @@ function onTextClick(event: MouseEvent) {
     return
   }
   const missing = target?.closest<HTMLElement>('[data-memory-missing]')
-  if (missing?.dataset.memoryMissing) createPage(missing.dataset.memoryMissing)
+  if (missing?.dataset.memoryMissing) {
+    createPage(missing.dataset.memoryMissing)
+    return
+  }
+  openMarkdownLink(event)
 }
 
 async function saveAsync() {
@@ -403,7 +402,7 @@ onVaultTablesChanged(AGENT_MEMORY_TABLES, () => {
 </template>
 
 <style scoped>
-.memory-text :deep(.memory-missing) {
+.memory-text :deep([data-memory-missing]) {
   color: var(--muted-foreground);
   text-decoration: underline dotted;
   cursor: pointer;
