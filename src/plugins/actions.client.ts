@@ -5,6 +5,7 @@ import { registerChatActionHandlers } from '~/stores/chatActionHandlers'
 import { registerContactsActionHandlers } from '~/stores/contactsActionHandlers'
 import { registerFileShareActionHandlers } from '~/stores/fileShareActionHandlers'
 import { registerFilesActionHandlers } from '~/stores/filesActionHandlers'
+import { registerLocalDataActionHandlers } from '~/stores/localDataActionHandlers'
 import { registerSettingsActionHandlers } from '~/stores/settingsActionHandlers'
 import type { Translate } from '~/composables/useModelInventory'
 import { registerWmActionHandlers } from '~/stores/wmActionHandlers'
@@ -32,6 +33,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   registerFilesActionHandlers(wm)
   registerFileShareActionHandlers(wm)
   registerAgentMemoryActionHandlers(wm)
+  registerLocalDataActionHandlers(wm)
   registerAssistantActionHandlers(
     wm,
     () => String(nuxtApp.$i18n.locale.value),

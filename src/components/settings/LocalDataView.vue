@@ -4,15 +4,25 @@
  * with its size, what it is for and whether a person may delete it. The sizes add up to the total;
  * the vault file is shown apart. The backend returns ids and numbers; the texts are keyed by the
  * kind's id (`lib/localData.ts`). Opening or pressing the button reads the sizes again, and an answer
- * that arrives after a newer request was sent is ignored.
+ * that arrives after a newer request was sent is ignored. A deletion (US2) is confirmed first and runs
+ * one at a time; the page reads the sizes again when it ends and whenever the backend says the data
+ * changed (`local-data://changed`).
  */
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { toast } from 'vue-sonner'
+import type { LocalDataKind } from '@bindings/LocalDataKind'
 import type { LocalDataOverview } from '@bindings/LocalDataOverview'
+import type { LocalDataReport } from '@bindings/LocalDataReport'
+import { useActionOrThrow } from '~/composables/useActionOrThrow'
 import {
+  deletionFailureOf,
+  deletionResultOf,
   formatKindSize,
   groupKinds,
   isExtensionKind,
+  textKey,
+  type DeletionResult,
   type KindGroup,
 } from '~/lib/localData'
 
@@ -24,6 +34,13 @@ const overview = ref<LocalDataOverview | null>(null)
 const loading = ref(false)
 let disposed = false
 let request = 0
+
+/** The kind the person is asked to confirm, and the one being deleted. */
+const pending = ref<LocalDataKind | null>(null)
+const clearing = ref(false)
+const result = ref<{ title: string; value: DeletionResult } | null>(null)
+const clearKind = useActionOrThrow('settings.localData.clear')
+let unlisten: UnlistenFn | null = null
 
 const grouped = computed(() =>
   overview.value ? groupKinds(overview.value.kinds) : null,
@@ -67,6 +84,46 @@ function extensionNameOf(extensionId: string | undefined): string | undefined {
     ?.title
 }
 
+function paramsOf(kind: LocalDataKind): Record<string, string> {
+  return {
+    name: extensionNameOf(kind.extensionId) ?? kind.extensionId ?? '',
+  }
+}
+
+function titleOf(kind: LocalDataKind): string {
+  return t(textKey(kind, 'name'), paramsOf(kind))
+}
+
+function ask(kind: LocalDataKind) {
+  if (clearing.value) return
+  pending.value = kind
+}
+
+async function clearAsync() {
+  const kind = pending.value
+  // A second press while one deletion runs does nothing.
+  if (!kind || clearing.value) return
+  clearing.value = true
+  result.value = null
+  try {
+    const report = (await clearKind({ kindId: kind.id })) as LocalDataReport
+    if (disposed) return
+    result.value = { title: titleOf(kind), value: deletionResultOf(report) }
+  } catch (error: unknown) {
+    if (disposed) return
+    const failure = deletionFailureOf(error)
+    toast.error(
+      failure.kind === 'busy'
+        ? `${t('settings.localData.busyNow')}: ${failure.reason}`
+        : `${t('settings.localData.clearFailed')}: ${errString(error)}`,
+    )
+  } finally {
+    clearing.value = false
+    pending.value = null
+  }
+  await reloadAsync()
+}
+
 async function reloadAsync() {
   const current = ++request
   loading.value = true
@@ -85,10 +142,17 @@ async function reloadAsync() {
 onMounted(() => {
   void extensions.loadAsync().catch(() => undefined)
   void reloadAsync()
+  void listen('local-data://changed', () => void reloadAsync())
+    .then((stop) => {
+      if (disposed) stop()
+      else unlisten = stop
+    })
+    .catch(() => undefined)
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  unlisten?.()
 })
 </script>
 
@@ -110,6 +174,21 @@ onBeforeUnmount(() => {
         {{ t('settings.localData.refresh') }}
       </UiButton>
     </div>
+
+    <SettingsLocalDataResult
+      v-if="result !== null"
+      :title="result.title"
+      :result="result.value"
+    />
+
+    <SettingsLocalDataClearDialog
+      :kind="pending"
+      :title="pending ? titleOf(pending) : ''"
+      :params="pending ? paramsOf(pending) : {}"
+      :busy="clearing"
+      @confirm="clearAsync"
+      @cancel="pending = null"
+    />
 
     <template v-if="overview !== null">
       <SettingsGroup>
@@ -137,11 +216,13 @@ onBeforeUnmount(() => {
               v-for="kind in group.kinds"
               :key="kind.id"
               :kind="kind"
+              :disabled="clearing"
               :extension-name="
                 isExtensionKind(kind)
                   ? extensionNameOf(kind.extensionId)
                   : undefined
               "
+              @clear="ask"
             />
           </SettingsGroup>
         </template>

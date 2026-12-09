@@ -20,6 +20,7 @@ pub struct LocalDataLeft {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct LocalDataReport {
     pub kind_id: String,
+    #[ts(type = "import(\"./LocalDataScope.js\").LocalDataScope")]
     pub scope: Scope,
     /// What the kind took before minus what it takes now; 0 when nothing shrank.
     #[ts(type = "number")]
@@ -36,5 +37,6 @@ pub struct LocalDataReport {
     #[ts(type = "number", optional)]
     pub needs_bytes: Option<u64>,
     /// What stayed; empty on success.
+    #[ts(type = "Array<import(\"./LocalDataLeft.js\").LocalDataLeft>")]
     pub left: Vec<LocalDataLeft>,
 }

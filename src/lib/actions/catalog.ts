@@ -17,6 +17,7 @@ import { SETTINGS_ACTIONS } from './settingsActions.ts'
 import { SYNC_RULE_ACTIONS } from './syncRuleActions.ts'
 import { AGENT_PROFILE_ACTIONS } from './settingsAgentProfileActions.ts'
 import { MCP_AGENT_ACTIONS } from './settingsMcpAgentActions.ts'
+import { LOCAL_DATA_ACTIONS } from './localDataActions.ts'
 import type { ActionDefinition } from './types.ts'
 
 export const ALL_ACTIONS: readonly ActionDefinition[] = [
@@ -31,6 +32,7 @@ export const ALL_ACTIONS: readonly ActionDefinition[] = [
   ...AGENT_PROFILE_ACTIONS,
   ...AGENT_BROWSER_ACTIONS,
   ...AGENT_MEMORY_ACTIONS,
+  ...LOCAL_DATA_ACTIONS,
   ...PASSWORDS_ACTIONS,
   ...FILES_ACTIONS,
   ...FILE_SHARE_ACTIONS,
