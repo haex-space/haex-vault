@@ -4,6 +4,9 @@
 //! its upload is refused `hostRestarted`, and every other command still `accepted-pending` becomes
 //! `delivery-uncertain` and is never delivered again. One transaction: a host that dies during
 //! recovery recovers again from the same state.
+//!
+//! While the host runs, a session whose agent was stopped because the store could not be written
+//! ends `error`, `storeUnavailable` once the tick's probe commits (FR-018, data-model.md).
 
 use super::log::{self, LogOutcome};
 use super::results::{self, Answer};
@@ -51,5 +54,43 @@ impl Sessions {
             self.wake();
         }
         Ok(recovered)
+    }
+
+    /// Holds the error transition of a session whose write failed until [`Self::retry_held`].
+    pub(crate) fn hold_error(&self, id: &str) {
+        let mut held = self.held_errors();
+        if !held.iter().any(|held| held == id) {
+            held.push(id.to_owned());
+        }
+    }
+
+    /// Ends every held session `error`, `storeUnavailable`, oldest first, each in its own
+    /// transaction; how many. Run by the tick after its probe committed. The first that the store
+    /// still cannot write stays held with the rest, and its error is returned.
+    pub fn retry_held(&self) -> Result<usize, StoreError> {
+        let mut held = self.held_errors();
+        let now = self.now();
+        let mut ended = 0;
+        let mut failed = None;
+        while let Some(id) = held.first().cloned() {
+            let reason = Some("storeUnavailable");
+            match self
+                .store()
+                .transaction(|tx| self.end_in(tx, &id, "error", reason, "sessionEnded", now))
+            {
+                Ok(()) => ended += 1,
+                Err(error) if error.is_unavailable() => {
+                    failed = Some(error);
+                    break;
+                }
+                Err(error) => ::log::error!("agent host: session {id} could not end: {error}"),
+            }
+            held.remove(0);
+        }
+        drop(held);
+        if ended > 0 {
+            self.wake();
+        }
+        failed.map_or(Ok(ended), Err)
     }
 }

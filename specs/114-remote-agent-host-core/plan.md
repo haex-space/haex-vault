@@ -126,6 +126,7 @@ src-tauri/src/agent_host/
 │   ├── outputs.rs               # large outputs stored whole, fetched inline or as a file
 │   ├── hxcf.rs                  # HXCF v1 writer (the chat's file format, own code)
 │   ├── blobs.rs                 # the BlobStore seam, uploads and their deletion
+│   ├── held.rs                  # refusals held in memory while the store cannot be written
 │   ├── outbox.rs                # publish from the outbox, retry, back-off
 │   ├── log.rs                   # the command log
 │   ├── agent.rs                 # AgentLauncher, AgentSession, the line format

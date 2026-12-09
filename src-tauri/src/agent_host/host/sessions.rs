@@ -4,7 +4,7 @@
 //! one sealed outbox row per accepted controller in one transaction; the outbox publishes it later
 //! (`outbox.rs`), so neither the agent nor the store waits for the relay.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use tokio::sync::Notify;
@@ -93,6 +93,9 @@ pub struct Sessions {
     wake: Arc<Notify>,
     /// The control lanes of the sessions whose agent runs here.
     queues: Arc<ControlQueues>,
+    /// The sessions whose agent was stopped because the store could not be written; each ends
+    /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
+    held_errors: Arc<Mutex<Vec<String>>>,
 }
 
 impl Sessions {
@@ -110,6 +113,7 @@ impl Sessions {
             config,
             wake,
             queues: Arc::new(ControlQueues::default()),
+            held_errors: Arc::default(),
         }
     }
 
@@ -136,6 +140,12 @@ impl Sessions {
 
     pub(crate) fn config(&self) -> &HostConfig {
         &self.config
+    }
+
+    pub(crate) fn held_errors(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        self.held_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Creates a session: its row, and `created` as event 1, in one transaction. Returns its id.
@@ -257,6 +267,9 @@ impl Sessions {
                         ::log::error!(
                             "agent host: session {id}: the end could not be written: {error}"
                         );
+                        if error.is_unavailable() {
+                            sessions.hold_error(&id);
+                        }
                     }
                 }
             }
@@ -329,9 +342,12 @@ impl Sessions {
                 Ok(false) => {}
                 Ok(true) => return,
                 Err(error) => {
-                    // The held error transition of FR-018 is a later slice (T051): for now the
-                    // agent is stopped and the session task ends with the error in the log.
+                    // No event of a write that failed is published; a store that cannot be
+                    // written ends the session once the tick's probe commits (FR-018).
                     ::log::error!("agent host: session {id} stopped, the store failed: {error}");
+                    if error.is_unavailable() {
+                        self.hold_error(id);
+                    }
                     if let Err(error) = agent.control.stop().await {
                         ::log::error!("agent host: session {id} could not be stopped: {error}");
                     }
