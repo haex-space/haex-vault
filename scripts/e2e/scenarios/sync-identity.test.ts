@@ -21,7 +21,7 @@ scenario('sync-identity', { timeoutMs: 240_000 }, async (ctx) => {
   ctx.step('both have the same npub', onLaptop)
 
   await openContacts(laptop.page)
-  const own = (await contactHeaders(laptop.page)).find((c) => c.isSelf)
+  const own = (await contactHeaders(laptop.page, true)).find((c) => c.isSelf)
   assert.ok(own, 'the own contact exists')
   await laptop.page.click(`contacts-row-${own.id}`)
   await laptop.page.waitForDisplayed('contacts-own-vault-npub', 15_000)
