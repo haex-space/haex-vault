@@ -264,7 +264,7 @@ and compare bytes.
       an accepted command is being delivered to the agent (the control call has not returned) ends the session `error` with
       reason `hostRestarted` and the command is not delivered again; with one call running and two commands queued at the restart, all three are logged
       `delivery-uncertain`.
-- [ ] T046 [P] [US4] Write the failing `AH/host/output_tests.rs`: a 10 MB result is stored whole in `outputs`; the `step` event
+- [x] T046 [P] [US4] Write the failing `AH/host/output_tests.rs`: a 10 MB result is stored whole in `outputs`; the `step` event
       carries at most `STEP_TEXT_BYTES` of text, `truncated: true` and the `outputId`; `output` of an output of at most
       `OUTPUT_INLINE_BYTES` gives `bytes` and uploads nothing; `output` of the 10 MB output gives `size`, the plaintext
       `sha256` and `file`, and the file from `testing::InMemoryBlobStore`, decrypted with the chat's reader
@@ -295,7 +295,7 @@ and compare bytes.
       from another sender is a different command; a clock set back does not purge a nonce early; `results` older than 30 days and read-only `command_log` rows older than 30 days are removed while mutating and refused rows stay.
 - [x] T049 [US4] Implement the recovery in `AH/host/sessions.rs` (`recover` when the host opens): sessions that are not final end
       `error` with `hostRestarted`, their open requests close, the events are appended. Recovery sets every `accepted-pending` command (logged by T038, whether it was running or still queued) to `delivery-uncertain` and never delivers it again; the outcomes `accepted-pending`, `accepted`, `refused`, `delivery-uncertain` and `cancelled` are those of `command_log` in `specs/114-remote-agent-host-core/data-model.md`.
-- [ ] T050 [US4] Extend `AH/host/outputs.rs` (T037) to step output: the result stored whole and the shortened `step` with its
+- [x] T050 [US4] Extend `AH/host/outputs.rs` (T037) to step output: the result stored whole and the shortened `step` with its
       `outputId`; apply `MAX_RECOVERY_ITEM_BYTES` to every event body and `MAX_EVENT_BYTES` and `MAX_SEALED_BYTES` to the envelope when an event is built.
       Replace the chunked `output` by the whole fetch of contracts/protocol.md, "Outputs":
       `OUTPUT_INLINE_BYTES` and `OUTPUT_MAX_BYTES` replace `OUTPUT_CHUNK_BYTES` and its compile-time checks in

@@ -44,7 +44,8 @@ impl Tx<'_> {
             .tx
             .execute("DELETE FROM results WHERE created_at < ?1", params![cutoff])?;
         let log_rows = self.tx.execute(
-            "DELETE FROM command_log WHERE at < ?1 AND outcome = 'accepted' AND type IN (?2, ?3, ?4, ?5)",
+            "DELETE FROM command_log WHERE at < ?1 AND type IN (?2, ?3, ?4, ?5) \
+             AND (outcome = 'accepted' OR (type = 'output' AND outcome = 'refused'))",
             params![
                 cutoff,
                 READ_ONLY_COMMANDS[0],

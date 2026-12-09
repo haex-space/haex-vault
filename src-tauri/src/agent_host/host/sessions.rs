@@ -121,6 +121,10 @@ impl Sessions {
         &self.store
     }
 
+    pub(crate) fn seal(&self) -> &dyn Seal {
+        self.seal.as_ref()
+    }
+
     pub(crate) fn now(&self) -> i64 {
         (self.clock)()
     }
@@ -329,10 +333,12 @@ impl Sessions {
             Line::Finish | Line::Copy { .. } => return Ok(()),
         };
         let (shown, cut) = shorten(&text, STEP_TEXT_BYTES);
+        // What the host cuts is stored whole and named; what the agent cut before is only marked.
+        let output_id = cut.then(|| uuid::Uuid::new_v4().to_string());
         let mut body = json!({
             "kind": kind,
             "text": shown,
-            "outputId": Value::Null,
+            "outputId": output_id,
             "truncated": cut || cut_before,
         });
         loop {
@@ -349,6 +355,9 @@ impl Sessions {
         }
         let now = (self.clock)();
         self.store.transaction(|tx| {
+            if let Some(output_id) = &output_id {
+                tx.insert_output(id, output_id, "step", text.as_bytes())?;
+            }
             self.append(tx, id, MessageType::Step, &body, now)?;
             Ok(())
         })?;
