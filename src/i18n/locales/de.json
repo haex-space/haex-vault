@@ -2270,6 +2270,23 @@
         "warning": "Warnung",
         "success": "Erledigt",
         "info": "Hinweis"
+      },
+      "logUnreadable": "Das Protokoll kann nicht gelesen werden. Es stehen nur die Meldungen der App und der Erweiterungen hier.",
+      "verbose": {
+        "title": "Protokoll: Standard",
+        "description": "Mit „Ausführlich“ schreibt die App mehr Zeilen – hilfreich, wenn du einem Fehler nachgehst."
+      },
+      "reach": {
+        "title": "So weit reicht der Verlauf zurück",
+        "toasts": "Meldungen der App",
+        "log": "Protokoll",
+        "extensions": "Erweiterungen",
+        "none": "Noch nichts"
+      },
+      "sheet": {
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "around": "Was rundherum geschah"
       }
     }
   },

@@ -193,7 +193,7 @@ since, until, limit)`, `list_page(device, cursor, limit)`, `oldest(device)`) unt
 **Independent Test**: a failed import shows the toast and, next to it, the log line with the cause; a backend warning
 without a toast and an extension error are listed (quickstart M2).
 
-- [ ] T024 [P] [US2] Write `src-tauri/src/message_history/merge_tests.rs` first: toasts, log records and extension
+- [x] T024 [P] [US2] Write `src-tauri/src/message_history/merge_tests.rs` first: toasts, log records and extension
       entries merge into one list ordered by `at` descending, then `source`, then `key`; the cursor pages without gaps or
       doubles; a `newerThan` read of 450 entries returns them in chunks of 200 (nearest first) with `more` until the last,
       none missing; an entry whose time is older than the page's newest entry but within 30 seconds is returned by the
@@ -201,23 +201,26 @@ without a toast and an extension error are listed (quickstart M2).
       are success; a log record's first line is `title`, the rest `text`; a log that cannot be read gives
       `logReadable: false` and still the toasts; neighbours are every source "from 10 seconds before to 10 seconds after
       it, at most 100", oldest first
-- [ ] T025 [US2] Implement `src-tauri/src/message_history/merge.rs` (pure over three iterators, no database) until T024
+- [x] T025 [US2] Implement `src-tauri/src/message_history/merge.rs` (pure over three iterators, no database) until T024
       passes
-- [ ] T026 [US2] Extend `message_history_list` to all three sources (log via `diagnostic_log::lines::read_folder` of the
+- [x] T026 [US2] Extend `message_history_list` to all three sources (log via `diagnostic_log::lines::read_folder` of the
       vault's log folder, extension entries via `extensions::logs::read_all` with extension names from the registry) and
       add `message_history_around` and `message_history_reach` in `src-tauri/src/message_history/commands.rs`; tests in
       `commands_tests.rs` with a temporary log folder and seeded rows; register both commands
-- [ ] T027 [P] [US2] Build `src/components/settings/MessageHistorySheet.vue` (`ShadcnSheet`): the entry's full text and
+- [x] T027 [P] [US2] Build `src/components/settings/MessageHistorySheet.vue` (`ShadcnSheet`): the entry's full text and
       stack (monospace for technical detail), "Kopieren" (`useClipboard({ legacy: true })`, success toast), and its
       neighbours from `message_history_around` as `SettingsLogEntry` rows with the entry itself marked; opening an entry
       in the view opens the sheet
-- [ ] T028 [US2] Show in `MessageHistoryView.vue` how far back each source reaches (`message_history_reach`) and, while
+- [x] T028 [US2] Show in `MessageHistoryView.vue` how far back each source reaches (`message_history_reach`) and, while
       "Protokoll" is "Standard", a `SettingsRow` with `to` → `general.basic` saying that "Ausführlich" writes more lines;
       when a page comes back with `logReadable: false`, one error toast with the id `message-history-log` at the change to unreadable, not on every refresh (the toast is itself kept and triggers a refresh)
-- [ ] T029 [US2] Extend `scripts/e2e/scenarios/message-history.test.ts` (quickstart M2): import the damaged legacy-format file of spec 098 T016 (a blob in the `title` column, built with the helpers of
+- [x] T029 [US2] Extend `scripts/e2e/scenarios/message-history.test.ts` (quickstart M2): import the damaged legacy-format file of spec 098 T016 (a blob in the `title` column, built with the helpers of
       `src-tauri/tests/common/legacy_haex_vault_fixture.rs`), open the error toast's entry, assert the `WARN` line of
       `legacy_haex_vault` with its cause stands among its neighbours; let the test extension
-      write an error to its log, assert it is listed with source extension and its name
+      write an error to its log, assert it is listed with source extension and its name. Done with one deviation (operator decision
+      2026-12-09): the e2e cannot pick a file in the system's dialog, so the log line next to the error toast is a
+      `console.warn` of the window (a real `WARN` line with the origin `ui`); the damaged legacy import stays with the
+      manual check M2
 
 **Checkpoint**: US1 and US2 together answer "what happened".
 

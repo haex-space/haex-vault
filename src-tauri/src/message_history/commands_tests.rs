@@ -79,7 +79,7 @@ impl Fixture {
             limit: MAX_LIMIT,
             ..MessageHistoryQuery::default()
         };
-        list(&self.db, self.device, query, NOW - 40 * DAY)
+        list(&self.db, self.device, None, query, NOW - 40 * DAY)
             .await
             .unwrap()
             .entries
@@ -247,11 +247,11 @@ async fn a_page_is_clamped_and_says_whether_more_remain() {
         limit,
         ..MessageHistoryQuery::default()
     };
-    let page = list(&f.db, f.device, query(0), NOW).await.unwrap();
+    let page = list(&f.db, f.device, None, query(0), NOW).await.unwrap();
     assert_eq!(page.entries.len(), 1, "a limit of 0 is 1");
     assert!(page.more);
     assert!(page.log_readable);
-    let page = list(&f.db, f.device, query(5), NOW).await.unwrap();
+    let page = list(&f.db, f.device, None, query(5), NOW).await.unwrap();
     assert_eq!(page.entries.len(), 5);
     assert!(!page.more);
     let newer = MessageHistoryQuery {
@@ -259,7 +259,7 @@ async fn a_page_is_clamped_and_says_whether_more_remain() {
         limit: 1,
         ..MessageHistoryQuery::default()
     };
-    let page = list(&f.db, f.device, newer, NOW).await.unwrap();
+    let page = list(&f.db, f.device, None, newer, NOW).await.unwrap();
     let keys: Vec<&str> = page.entries.iter().map(|e| e.key.as_str()).collect();
     assert_eq!(keys, ["t2"], "nearest first");
     assert!(page.more, "t3 and t4 remain");
@@ -268,7 +268,7 @@ async fn a_page_is_clamped_and_says_whether_more_remain() {
         limit: 10,
         ..MessageHistoryQuery::default()
     };
-    assert!(list(&f.db, f.device, logs_only, NOW)
+    assert!(list(&f.db, f.device, None, logs_only, NOW)
         .await
         .unwrap()
         .entries

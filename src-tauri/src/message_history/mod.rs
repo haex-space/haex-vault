@@ -11,7 +11,9 @@
 //! 500 of this device (FR-008).
 
 pub mod commands;
+pub mod merge;
 pub mod notify;
 pub mod session;
+pub mod sources;
 pub mod store;
 pub mod types;

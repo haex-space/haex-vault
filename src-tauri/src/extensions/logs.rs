@@ -4,6 +4,8 @@
 //! (`extension_logs_no_sync`), at most [`MAX_ENTRIES`] per extension and device: the oldest go
 //! first.
 
+use std::collections::HashMap;
+
 use haex_crdt::rusqlite::params;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -122,6 +124,53 @@ pub fn read_all(
         ],
         entry,
     )
+}
+
+/// The entries of every extension on `device` beyond the position `(created_at, id)`: before it,
+/// newest first, or after it, oldest first, at most `limit` (spec 117: the history pages through
+/// them in its own order).
+pub fn read_beyond(
+    q: &mut impl Query,
+    device: Uuid,
+    from: (i64, i64),
+    newest_first: bool,
+    limit: i64,
+) -> haex_crdt::Result<Vec<LogEntry>> {
+    let sql = if newest_first {
+        "SELECT id, extension_id, level, message, metadata, created_at FROM extension_logs_no_sync \
+         WHERE vault_device_uuid = ?1 AND (created_at, id) < (?2, ?3) \
+         ORDER BY created_at DESC, id DESC LIMIT ?4"
+    } else {
+        "SELECT id, extension_id, level, message, metadata, created_at FROM extension_logs_no_sync \
+         WHERE vault_device_uuid = ?1 AND (created_at, id) > (?2, ?3) \
+         ORDER BY created_at ASC, id ASC LIMIT ?4"
+    };
+    q.query_map(
+        sql,
+        params![device.to_string(), from.0, from.1, limit.clamp(0, MAX_READ)],
+        entry,
+    )
+}
+
+/// The time of the oldest entry of any extension on `device`.
+pub fn oldest(q: &mut impl Query, device: Uuid) -> haex_crdt::Result<Option<i64>> {
+    Ok(q.query_row(
+        "SELECT MIN(created_at) FROM extension_logs_no_sync WHERE vault_device_uuid = ?1",
+        params![device.to_string()],
+        |r| r.get::<_, Option<i64>>(0),
+    )?
+    .flatten())
+}
+
+/// The name haex-vault shows for every extension, installed or in development, by id.
+pub fn names(q: &mut impl Query) -> haex_crdt::Result<HashMap<String, String>> {
+    let rows = q.query_map(
+        "SELECT id, COALESCE(display_name, name) FROM extensions \
+         UNION ALL SELECT id, COALESCE(display_name, name) FROM dev_extensions_no_sync",
+        params![],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    )?;
+    Ok(rows.into_iter().collect())
 }
 
 fn entry(r: &haex_crdt::rusqlite::Row<'_>) -> haex_crdt::rusqlite::Result<LogEntry> {
