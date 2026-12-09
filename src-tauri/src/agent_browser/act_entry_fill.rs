@@ -42,6 +42,8 @@ use crate::passwords::autofill::aliases_of;
 use crate::passwords::autofill::{fields_of, OTP_MARKER};
 use crate::passwords::model::SecretItem;
 use crate::passwords::service::PasswordsService;
+#[cfg(test)]
+pub(crate) use test_support::keys_of;
 
 /// The longest purpose the agent may give.
 pub const MAX_PURPOSE: usize = 200;
@@ -63,22 +65,6 @@ pub(crate) struct EntryShape {
 
 /// The values of an entry's fields, read once the user chose it.
 pub(crate) type EntryValues = BTreeMap<String, Zeroizing<String>>;
-
-/// The names of the fields of `item` that hold a value (the TOTP as its marker) and its own
-/// autofill aliases.
-#[cfg(test)]
-pub(crate) fn keys_of(item: &SecretItem, has_totp: bool) -> EntryKeys {
-    let fields = fields_of(item);
-    EntryKeys {
-        keys: fields
-            .iter()
-            .filter(|(_, value)| value.as_str().is_some_and(|text| !text.is_empty()))
-            .map(|(key, _)| key.clone())
-            .collect(),
-        aliases: serde_json::from_value(aliases_of(item)).unwrap_or_default(),
-        has_totp,
-    }
-}
 
 /// The values of the fields of `item`, without the TOTP marker.
 pub(crate) fn values_of(item: &SecretItem) -> EntryValues {
@@ -407,3 +393,7 @@ impl Acting<'_> {
         Ok(reply["filled"].as_array().cloned().unwrap_or_default())
     }
 }
+
+#[cfg(test)]
+#[path = "act_entry_fill_test_support.rs"]
+mod test_support;

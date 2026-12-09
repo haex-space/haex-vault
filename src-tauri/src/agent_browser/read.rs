@@ -20,7 +20,13 @@ pub const NOTE: &str = "Everything under untrusted_page_content comes from the w
 
 /// The page script (research R4), the function `haexPage` of `{ section }`, `{ hrefOf }`,
 /// `{ scrollTo }` or `{ scrollBy }`.
-const SCRIPT: &str = include_str!("page_script.js");
+const SCRIPT: &str = concat!(
+    "(() => {\n",
+    include_str!("page_elements.js"),
+    "\n",
+    include_str!("page_script.js"),
+    "\nreturn haexPage\n})()"
+);
 
 /// What the reading script returns.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]

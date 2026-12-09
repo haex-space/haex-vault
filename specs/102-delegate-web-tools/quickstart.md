@@ -47,5 +47,5 @@ Before a version is added to `catalog.json`:
   a `--disable`.
 - Abacus: check that the bundled browser is still called `agent-browser` (its built-in skills' `allowed-tools`) and that
   no new tool reaches the web from the computer; repeat §3.
-- Then add the version to the vendor's `checked_versions` in `web_block.rs`; the catalog test
+- Then add the version to the vendor's `checked_versions` in `web_block_test_support.rs`; the catalog test
   (`every_version_of_the_shipped_catalog_was_checked_against_the_block`) fails without it.

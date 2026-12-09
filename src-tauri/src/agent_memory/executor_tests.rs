@@ -3,6 +3,7 @@
 // The full memory is seeded below the store, as a sync would leave it.
 #![allow(clippy::disallowed_methods)]
 
+use crate::agent_memory::toc::NOTICE;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
