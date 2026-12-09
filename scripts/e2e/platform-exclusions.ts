@@ -83,6 +83,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'chat-model-search',
   },
   {
+    scenario: 'model-checks-first-load',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'local models are no target on a phone (operator, 2026-11-10): the x86_64 emulator CPU lacks the AVX2, FMA and BMI2 the llama.cpp engine needs; the chat of a phone talks to a provider (spec 070 T040, FR-016)',
+    counterCase: 'chat-model-search',
+  },
+  {
     scenario: 'chat-files',
     platform: 'android',
     kind: 'harness-limited',
