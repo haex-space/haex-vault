@@ -44,7 +44,15 @@ Decided by the operator on 2026-12-09:
   UUIDs, the random `key_id` and a device public key, and preference names defined in code. So all five use the derived
   form. The same logical row then gets the same key on every device. Two devices that write it concurrently merge
   column by column, instead of colliding on the `UNIQUE` index of the old key.
-- **Pin the tag `v0.6.0`**, not a commit.
+- **Pin a release tag**, not a commit: the first release that has the function for derived keys (see below),
+  expected `v0.6.1`.
+- **The derived key comes from haex-crdt.** A migration is plain SQL, and SQLite cannot compute a UUID version 5.
+  haex-crdt therefore offers one function for derived keys, as a SQL function that migrations can use and as a Rust
+  function for inserts at run time. Both give the same key for the same values. That the same logical row gets the
+  same key on every device is a sync concern, so it belongs in the crate (decided 2026-12-09).
+- **The device key is loaded or created in the bootstrap hook.** The crate runs that hook after the migrations and
+  before it signs anything, in one transaction. Creating the key and storing it therefore commit together or not at
+  all (decided 2026-12-09).
 
 Decided earlier, for the crate (haex-crdt session of 2026-12-09):
 
@@ -144,9 +152,6 @@ apply. A removed device's change from after its removal is refused.
 - **A fresh vault, or the first open after the update.** The crate signs while it opens: the upgrade pass signs
   every value, and migrations write rows. The device key must exist by then. Today the key is created only after the
   vault has opened. It can only be stored once the database exists (see FR-015).
-- **A first open that breaks off before the new key is stored.** Whatever was signed with the lost key until then
-  must not stay in the vault under that signature. This matters only if a migration writes rows into a synced table
-  of a new, empty vault.
 - **Device lists themselves.** They are rows of a synced table and are signed with the vault's identity key. A new
   device must be able to check them before it knows any device's key. Otherwise every page of its first snapshot
   waits, and a large vault overflows the hold limit (see FR-016).
@@ -173,7 +178,8 @@ apply. A removed device's change from after its removal is refused.
   NOT be a foreign key, so that a vault opens under the key rule of haex-crdt 0.6.0.
 - **FR-002**: `preferences`, `vault_key_envelopes`, `haex_passwords_pass_details`, `haex_passwords_group_items` and
   `haex_contacts_phone_runs` MUST get a new key column. Its value MUST be a name-based UUID (version 5), derived from
-  the row's old key values under one namespace that belongs to haex-vault.
+  the row's old key values under one namespace that belongs to haex-vault, with haex-crdt's function for derived
+  keys, in the migration and at run time alike.
 - **FR-003**: The old key columns MUST stay `NOT NULL` and become `UNIQUE` together. Their foreign keys MUST stay in
   place as foreign keys of ordinary columns.
 - **FR-004**: The migration MUST keep every row and every value of the five tables, including their sync metadata. The
@@ -207,18 +213,16 @@ apply. A removed device's change from after its removal is refused.
   vault's effective device list. A removed device's changes MUST count as valid up to its removal limit and as invalid
   after it. A key on no device list known so far MUST make the change wait. Learning a new device list MUST retry the
   waiting changes.
-- **FR-015**: The device key MUST be known to the provider before the crate first signs anything:
-  - **An existing vault** stores its key already. haex-vault MUST read it from the vault before the crate opens it.
-  - **A new vault** MUST create its key in memory before the crate opens it, and MUST store it as the first write
-    after the open, before any other write. A first open that breaks off before the key is stored MUST NOT leave
-    values in the vault that are signed with the lost key.
+- **FR-015**: The device key MUST be known to the provider before the crate first signs anything. haex-vault MUST
+  load it, or create and store it, in the bootstrap hook, in the transaction of that hook. A first open that breaks
+  off MUST leave either no key, and then nothing signed, or a stored key.
 - **FR-016**: A newly linked device MUST be able to check every change of its first sync. The link code is the anchor
   of trust. Right after both sides have proved the code, before the first snapshot page, the host MUST send the vault's
   public identity key and every valid device list. The new device MUST check the lists against that key and give
   their device keys to its provider. The same MUST hold for resuming a link and for admitting a copy.
 - **FR-017**: A refused change MUST be written to the diagnostic log as a security event, naming the sending device.
   Sync MUST go on with the other changes.
-- **FR-018**: haex-vault MUST depend on haex-crdt by the tag `v0.6.0`. The error variants of the removed signature
+- **FR-018**: haex-vault MUST depend on haex-crdt by a release tag, the first one with the function for derived keys. The error variants of the removed signature
   errors of the crate MUST go with them.
 
 ### Key Entities
