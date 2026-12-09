@@ -209,12 +209,12 @@ impl Sessions {
     ) {
         let sessions = self.clone();
         tokio::spawn(async move {
-            // A launch task can be scheduled after shutdown. Leave its command row pending so
-            // recovery settles it as delivery-uncertain; do not invoke the launcher.
-            if sessions.queues().is_closed() {
+            // Invoke the launcher under the shutdown gate. A task scheduled after shutdown leaves
+            // its command row pending so recovery settles it as delivery-uncertain.
+            let Some(starting) = sessions.queues().while_open(|| launcher.start(spec)) else {
                 return;
-            }
-            let started = launcher.start(spec).await;
+            };
+            let started = starting.await;
             match started {
                 Ok(agent) => {
                     let sessions_for_start = sessions.clone();

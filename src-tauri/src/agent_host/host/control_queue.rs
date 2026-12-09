@@ -146,11 +146,6 @@ impl ControlQueues {
         Some(action())
     }
 
-    /// Whether a launch task reached shutdown before it called its launcher.
-    pub(super) fn is_closed(&self) -> bool {
-        self.map().closed
-    }
-
     /// Closes every queue and drops what waits in them, without a record: the host shuts down,
     /// and recovery settles those commands when it opens again.
     fn close_all(&self) {
