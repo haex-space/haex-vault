@@ -1,6 +1,7 @@
 // `pnpm check:local-data` (spec 112): what the page of the device-local data does with the list the
 // backend returns.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
@@ -296,6 +297,18 @@ test('the result of deleting everything keeps one entry per kind and adds up wha
     ],
   )
   assert.equal(result.kinds[1]!.left[0]!.why, 'it is being deleted')
+})
+
+test('the clear-all result explains skipped compaction and incomplete measurement', () => {
+  const view = readFileSync('src/components/settings/LocalDataView.vue', 'utf8')
+  assert.match(
+    view,
+    /outcome\.needsBytes === null[\s\S]*?resultNeedsRoom[\s\S]*?formatKindSize\(outcome\.needsBytes\)/,
+  )
+  assert.match(
+    view,
+    /outcome\.measurementError === null[\s\S]*?resultMeasurement/,
+  )
 })
 
 test('the action that deletes everything is a guardrail no agent calls', () => {

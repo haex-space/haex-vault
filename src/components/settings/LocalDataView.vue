@@ -133,6 +133,13 @@ async function clearAllAsync() {
         name: nameOfKind(outcome.kindId),
         size: formatKindSize(outcome.freedBytes),
       }),
+      ...(outcome.needsBytes === null
+        ? []
+        : [
+            t('settings.localData.resultNeedsRoom', {
+              size: formatKindSize(outcome.needsBytes),
+            }),
+          ]),
       ...outcome.left.map((item) =>
         t('settings.localData.clearAllResultKindLeft', {
           name: nameOfKind(outcome.kindId),
@@ -140,6 +147,9 @@ async function clearAllAsync() {
           why: item.why,
         }),
       ),
+      ...(outcome.measurementError === null
+        ? []
+        : [t('settings.localData.resultMeasurement')]),
     ])
     const description = [
       t('settings.localData.resultFreed', {
