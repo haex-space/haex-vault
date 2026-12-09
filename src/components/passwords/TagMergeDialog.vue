@@ -227,6 +227,13 @@ async function confirmAsync() {
       >
         {{ t('passwords.tags.mergeAgentsLoading') }}
       </p>
+      <p
+        v-else-if="target && profilesFailed"
+        class="text-sm text-destructive"
+        role="alert"
+      >
+        {{ t('passwords.tags.mergeAgentsUnavailable') }}
+      </p>
       <ShadcnAlertDialogFooter>
         <ShadcnAlertDialogCancel>{{
           t('passwords.cancel')
