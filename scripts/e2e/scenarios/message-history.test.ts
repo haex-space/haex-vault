@@ -140,7 +140,10 @@ scenario(
     await second.click('password-change-submit')
     const error = await ctx.waitFor(
       'the error toast of a wrong current passphrase',
-      async () => (await errorToasts(second))[0],
+      async () =>
+        (await errorToasts(second)).find(
+          (text) => text.trim() !== wrong.trim(),
+        ),
     )
     await typeChecked(second, 'password-change-current', passphrase)
     await typeChecked(second, 'password-change-new', changed)

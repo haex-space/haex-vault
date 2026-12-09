@@ -37,6 +37,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
   }
 
+  // An older write must finish before the same toast's newer content is sent.
+  const pendingById = new Map<string, Promise<void>>()
   const recorder = createRecorder({
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
@@ -51,11 +53,15 @@ export default defineNuxtPlugin((nuxtApp) => {
       }
     },
     send: (sessionId: string, toast: KeptToast) => {
-      try {
-        invoke('message_history_record', { sessionId, toast }).catch(() => {})
-      } catch {
-        // No IPC (a plain browser): nothing to keep.
-      }
+      const previous = pendingById.get(toast.id) ?? Promise.resolve()
+      const current = previous
+        .then(() => invoke('message_history_record', { sessionId, toast }))
+        .then(() => undefined)
+        .catch(() => {})
+      pendingById.set(toast.id, current)
+      void current.then(() => {
+        if (pendingById.get(toast.id) === current) pendingById.delete(toast.id)
+      })
     },
   })
 
