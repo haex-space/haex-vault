@@ -185,6 +185,11 @@ let
   cuda-env = pkgs.makeSetupHook { name = "haex-cuda-env"; } (
     pkgs.writeText "haex-cuda-env.sh" ''
       export CUDA_LIBRARY_PATH=${cudaStatic}
+      # The host's /etc/profile.d/cuda.sh sets NVCC_CCBIN to the host g++ and CUDA_PATH to /opt/cuda. nvcc
+      # then preprocesses with a compiler that cannot see the Nix headers ("cuda_runtime.h: No such
+      # file"). A devShell cannot unset an inherited variable, so it overrides both.
+      export NVCC_CCBIN=${pkgs.cudaPackages.backendStdenv.cc}/bin/g++
+      export CUDA_PATH=${pkgs.cudatoolkit}
     ''
   );
 in
