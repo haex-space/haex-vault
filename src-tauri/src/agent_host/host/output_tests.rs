@@ -108,13 +108,13 @@ async fn a_large_step_result_is_stored_whole_and_fetched_as_one_file() {
 
 #[tokio::test(start_paused = true)]
 async fn a_small_output_comes_inline_and_uploads_nothing() {
-    let (host, id, output) = with_output(5 * 1024).await;
-    assert!(whole(5 * 1024).len() <= OUTPUT_INLINE_BYTES);
+    let (host, id, output) = with_output(2 * 1024).await;
+    assert!(whole(2 * 1024).len() <= OUTPUT_INLINE_BYTES);
 
     let (nonce, received) = fetch(&host, 0, &id, &output);
     assert!(matches!(received, Received::Answered { .. }));
     let result = result_of(&host, 0, &nonce);
-    assert_eq!(open_output(&host, &result["data"]), Some(whole(5 * 1024)));
+    assert_eq!(open_output(&host, &result["data"]), Some(whole(2 * 1024)));
     assert!(result["data"]["file"].is_null());
     assert!(host.blob_server.puts().is_empty());
 }

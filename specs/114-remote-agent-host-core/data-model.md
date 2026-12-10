@@ -79,7 +79,7 @@ Appended in order, numbered from 1 without a gap, one number per event:
 | `created`  | the session description; its `parentId` is the link at creation, a later link comes as `linked`    | seq 1, always; `title` and `branch` at most 256 bytes each                   |
 | `state`    | `state`, `reason`                                                                                  | each change of state                                                         |
 | `step`     | `kind` (`text`, `toolCall`, `toolResult`, `raw`), `text` (shortened), `outputId` null, `truncated` | each step of the agent                                                       |
-| `request`  | `requestId`, `kind`, bounded `prompt`/`options` preview, `truncated`, `outputId` when truncated    | a question or approval opens; prompt and options previews at most 4 KiB each |
+| `request`  | `requestId`, `kind`, bounded `prompt`/`options` preview, `truncated`, `outputId` when truncated    | a question or approval opens; prompt and options previews at most 2 KiB each |
 | `answered` | `requestId`, `by` (controller key)                                                                 | the request was answered                                                     |
 | `closed`   | `requestId`, `reason`                                                                              | the request closed without an answer                                         |
 | `linked`   | `parentId`                                                                                         | the agent said the session is a copy, and the host accepted the link         |

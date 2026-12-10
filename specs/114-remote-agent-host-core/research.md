@@ -94,19 +94,20 @@ is still valid be replayed.
 
 ## R6. Sizes
 
-**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 12 KiB` (the serialized envelope before
-sealing), `MAX_RECOVERY_ITEM_BYTES = 9 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
-`OUTPUT_INLINE_BYTES = 6 KiB` (the largest output a result carries whole; a larger one is fetched as a file, see R13), `OUTPUT_MAX_BYTES = 200 MiB` (the
+**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 6 KiB` (the serialized envelope before
+sealing), `MAX_RECOVERY_ITEM_BYTES = 5 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 2 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
+`OUTPUT_INLINE_BYTES = 3 KiB` (the largest output a result carries whole; a larger one is fetched as a file, see R13), `OUTPUT_MAX_BYTES = 200 MiB` (the
 largest stored output, the chat's `MAX_PLAINTEXT`), `MAX_SEALED_BYTES = 32 KiB` (the smallest gift wrap a measured relay
 accepts, S1; below the chat's `MAX_WRAP_BYTES` of 60 KiB, `chat/peer/wrap.rs:20`). A step event carries at most 2 KiB of
 text of a result; the rest is fetched as output. Nothing else in the code names the numbers.
 
 **Rationale**: S1 measured one of the default relays refusing every gift wrap over 32,768 bytes, and a 16 KiB envelope
-wraps to 38,765 bytes. A 12 KiB envelope of plain text wraps to 27,841 bytes, which leaves about 5 KiB for JSON escaping;
-the seal still refuses anything over `MAX_SEALED_BYTES` at build time. The 9 KiB body and the 6 KiB inline output follow
-from the 12 KiB envelope with the orders checked when the constants are compiled (two 4 KiB previews in one body, an
-inline output in base64 in one body). The planned ratchet (R4) adds a base64 layer; with it the envelope has to come down
-to about 9 KiB, which is checked again when the ratchet is built.
+wraps to 38,765 bytes. A 12 KiB gift-wrap input wraps to 27,841 bytes. Since the envelope is embedded as JSON text in
+the rumor, its serialized form can double when it contains backslashes; a 6 KiB serialized envelope therefore stays
+within that measured 12 KiB input even in the worst case. The 5 KiB recovery item and 3 KiB inline output satisfy the
+same compile-time ordering checks (two 2 KiB previews in one body, an inline output in base64 in one body). The planned
+ratchet (R4) adds another base64 layer; with it the envelope has to come down to about 4 KiB, which must be checked
+again when the ratchet is built.
 
 **Before S1** (2026-12-05): 16 KiB, 12 KiB, 8 KiB and 60 KiB, taken from the chat's wrap limit.
 
@@ -301,8 +302,8 @@ after" is not a store.
 NIP-40, and pass ephemeral events, so a later live-text step is possible. But one default relay refuses any gift wrap over
 32 KiB, below the chat's 60 KiB, and relays throttle at very different rates.
 
-**Effect on later steps.** R6: `MAX_SEALED_BYTES` 32 KiB, `MAX_EVENT_BYTES` 12 KiB, `MAX_RECOVERY_ITEM_BYTES` 9 KiB,
-`OUTPUT_INLINE_BYTES` 6 KiB (T059); the size tests pass with them. The `Relay` trait of R3 fits: the later adapter sends to
+**Effect on later steps.** R6: `MAX_SEALED_BYTES` 32 KiB, `MAX_EVENT_BYTES` 6 KiB, `MAX_RECOVERY_ITEM_BYTES` 5 KiB,
+`OUTPUT_INLINE_BYTES` 3 KiB (T059); the size tests pass with them. The `Relay` trait of R3 fits: the later adapter sends to
 every relay of the list and reports `Offline` only when none accepted; it paces its own publishing (well under 20 events a
 second per relay) so a burst of steps does not get the host banned; and it subscribes with authentication where a relay
 asks for it. Outside this spec: the chat's own wraps of up to 60 KiB are refused by relay 3 above about 14 KiB of plaintext.
