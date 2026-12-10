@@ -176,10 +176,22 @@ impl Blobs {
         uploaded: Option<&(String, String, Value)>,
     ) -> Result<(), StoreError> {
         self.store.transaction(|tx| {
-            let (outcome, reason, data) = match uploaded {
-                Some((sha256, url, data)) if tx.set_output_url(&key.0, &key.1, sha256, url)? => {
-                    (Outcome::Accepted, None, Some(data.clone()))
+            let fits = match uploaded {
+                Some((_, _, data)) => {
+                    let mut fits = true;
+                    for waiter in waiting {
+                        fits &= results::output_fits(&waiter.nonce, data)?;
+                    }
+                    fits
                 }
+                None => false,
+            };
+            let stored = match uploaded {
+                Some((sha256, url, _)) if fits => tx.set_output_url(&key.0, &key.1, sha256, url)?,
+                _ => false,
+            };
+            let (outcome, reason, data) = match (uploaded, stored) {
+                (Some((_, _, data)), true) => (Outcome::Accepted, None, Some(data.clone())),
                 _ => (Outcome::Refused, Some(Reason::BlobUnavailable), None),
             };
             let now = tx.time_high_water_ms()?;

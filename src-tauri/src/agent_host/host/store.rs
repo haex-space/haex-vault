@@ -247,18 +247,6 @@ impl Store {
         })
     }
 
-    /// Makes every later write fail as a full disk would (`PRAGMA query_only`), or lifts that.
-    #[cfg(test)]
-    pub(crate) fn refuse_writes(&self, refuse: bool) {
-        let conn = self
-            .conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let conn = conn.as_ref().expect("the store is open");
-        conn.pragma_update(None, "query_only", refuse)
-            .expect("the pragma is set");
-    }
-
     /// Removes retained results and read-only log entries older than 30 days.
     pub fn prune(&self) -> Result<Pruned, StoreError> {
         self.transaction(|tx| tx.prune())

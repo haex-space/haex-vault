@@ -20,67 +20,15 @@ use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{
-    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, MAX_RECOVERY_ITEM_BYTES, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
+    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
 };
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
-/// Where a session was started.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// By a `start` command at this host.
-    Host,
-    Vscode,
-    Cli,
-}
+#[path = "sessions_types.rs"]
+mod sessions_types;
 
-impl Origin {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Host => "host",
-            Self::Vscode => "vscode",
-            Self::Cli => "cli",
-        }
-    }
-}
-
-/// What the host knows when it creates a session; the id and the time are given by the host.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewSession {
-    pub title: String,
-    pub agent: String,
-    pub project: String,
-    pub branch: Option<String>,
-    pub origin: Origin,
-    /// 1 to 3 (FR-011).
-    pub level: u8,
-    /// Set for a copy of another session.
-    pub parent_id: Option<String>,
-}
-
-/// The longest prefix of `text` of at most `max` bytes that ends at a character boundary, and
-/// whether something was cut off.
-pub fn shorten(text: &str, max: usize) -> (&str, bool) {
-    if text.len() <= max {
-        return (text, false);
-    }
-    let mut end = max;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    (&text[..end], true)
-}
-
-/// Whether an event of `kind` with `body` stays within `MAX_RECOVERY_ITEM_BYTES` as an item of a
-/// recovery page, with the largest number and time it could carry.
-pub(crate) fn fits_recovery_item(kind: MessageType, body: &Value) -> Result<bool, StoreError> {
-    let item = json!({
-        "seq": u64::MAX,
-        "type": kind.as_str(),
-        "body": body,
-        "createdAt": i64::MAX,
-    });
-    Ok(serde_json::to_vec(&item)?.len() <= MAX_RECOVERY_ITEM_BYTES)
-}
+pub(crate) use sessions_types::fits_recovery_item;
+pub use sessions_types::{shorten, NewSession, Origin};
 
 /// The sessions of one host. Cheap to clone: everything in it is shared.
 #[derive(Clone)]
