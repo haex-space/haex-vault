@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 nostr-sdk = { version = "0.45", features = ["local-relay"] }
+nostr = { version = "0.45", features = ["nip44"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 futures = "0.3"
 rustls = { version = "0.23", default-features = false, features = ["ring"] }

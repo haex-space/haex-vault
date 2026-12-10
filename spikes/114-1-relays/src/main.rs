@@ -75,7 +75,9 @@ async fn arrival(
     .flatten()
 }
 
-async fn stored(c: &Client, id: EventId) -> bool {
+/// Asks the relay through a fresh connection, so no client-side cache answers.
+async fn stored(url: &str, id: EventId) -> bool {
+    let c = client(url).await;
     c.fetch_events(Filter::new().id(id))
         .timeout(WAIT)
         .await
@@ -167,7 +169,7 @@ async fn measure(number: usize, url: &str) {
             "rate {per_second}/s for 5 s: accepted {ok}, refused {refused}{}",
             first_refusal.map(|e| format!(" (first: {e})")).unwrap_or_default()
         );
-        if refused > 0 {
+        if refused * 5 > total {
             break;
         }
     }
@@ -179,10 +181,10 @@ async fn measure(number: usize, url: &str) {
     let past = event(&ka, SEALED, kb.public_key(), 1024, Some(now - 60));
     println!("expiring in 5 s: publish {:?}", publish(&a, &soon).await.map(|()| "accepted"));
     println!("already expired: publish {:?}", publish(&a, &past).await.map(|()| "accepted"));
-    println!("expiring in 5 s: stored right after: {}", stored(&b, soon.id).await);
+    println!("expiring in 5 s: stored right after: {}", stored(url, soon.id).await);
     tokio::time::sleep(Duration::from_secs(10)).await;
-    println!("expiring in 5 s: stored 10 s later: {}", stored(&b, soon.id).await);
-    println!("already expired: stored: {}", stored(&b, past.id).await);
+    println!("expiring in 5 s: stored 10 s later: {}", stored(url, soon.id).await);
+    println!("already expired: stored: {}", stored(url, past.id).await);
 
     // 5. An ephemeral event: delivered live, not stored.
     let e = event(&ka, EPHEMERAL, kb.public_key(), 4096, None);
@@ -193,7 +195,7 @@ async fn measure(number: usize, url: &str) {
             println!(
                 "ephemeral kind {EPHEMERAL}: accepted, live {}, stored {}",
                 live.map_or("no".to_owned(), ms),
-                stored(&b, e.id).await
+                stored(url, e.id).await
             );
         }
         Err(error) => println!("ephemeral kind {EPHEMERAL}: refused: {error}"),
@@ -214,6 +216,28 @@ async fn main() {
         relay.run().await.expect("local relay");
         println!("serving on port {port}");
         std::future::pending::<()>().await;
+    }
+    // `--wrapsize`: the size of a NIP-59 gift wrap (rumor, seal, wrap, as `sync::gift_wrap` builds
+    // it) for a JSON plaintext of growing size, to compare with the relays' limits.
+    if args.iter().any(|a| a == "--wrapsize") {
+        let (sender, recipient) = (Keys::generate(), Keys::generate());
+        for bytes in (12 * 1024..=14 * 1024).step_by(128).chain([16 * 1024, 20 * 1024, 24 * 1024]) {
+            let text: String = (0..bytes - 40).map(|i| (b'a' + (i % 26) as u8) as char).collect();
+            let plain = format!("{{\"v\":1,\"t\":\"step\",\"text\":\"{text}\"}}");
+            let rumor = EventBuilder::new(Kind::Custom(24200), plain.clone()).finalize_unsigned(sender.public_key());
+            let rumor_json = rumor.as_json();
+            let sealed = nostr::nips::nip44::encrypt(sender.secret_key(), &recipient.public_key(), rumor_json, nostr::nips::nip44::Version::V2).unwrap();
+            let seal = EventBuilder::new(Kind::Seal, sealed).finalize(&sender).unwrap();
+            let onetime = Keys::generate();
+            let wrapped = nostr::nips::nip44::encrypt(onetime.secret_key(), &recipient.public_key(), seal.as_json(), nostr::nips::nip44::Version::V2).unwrap();
+            let wrap = EventBuilder::new(Kind::GiftWrap, wrapped)
+                .tag(Tag::public_key(recipient.public_key()))
+                .tag(Tag::expiration(Timestamp::now()))
+                .finalize(&onetime)
+                .unwrap();
+            println!("plaintext {} B -> wrap {} B", plain.len(), wrap.as_json().len());
+        }
+        return;
     }
     // S5: `--keys` prints a fresh public key (hex) for the phone's subscription tag.
     if args.iter().any(|a| a == "--keys") {
@@ -265,6 +289,10 @@ async fn main() {
     }
     let relays = std::env::var("AH_SPIKE_RELAYS").expect("AH_SPIKE_RELAYS is not set");
     for (n, url) in relays.split(',').map(str::trim).filter(|u| !u.is_empty()).enumerate() {
+        let skip = std::env::var("AH_SPIKE_SKIP").unwrap_or_default();
+        if skip.split(',').any(|s| s.trim() == (n + 1).to_string()) {
+            continue;
+        }
         measure(n + 1, url).await;
     }
 }
