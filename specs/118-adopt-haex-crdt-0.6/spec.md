@@ -50,7 +50,8 @@ Decided by the operator on 2026-12-09:
   names, check names) or by an extension (its key-value keys). So all seven use the derived form. The same logical row then gets the same key on every device. Two devices that write it concurrently merge
   column by column, instead of colliding on the `UNIQUE` index of the old key.
 - **Pin a release tag**, not a commit: the first release that has the function for derived keys (see below),
-  `v0.6.1`; `v0.6.2` follows, because 0.6.1 made a large write transaction quadratic (haex-crdt spec 006).
+  `v0.6.1`; `v0.6.2` follows, because 0.6.1 made a large write transaction quadratic (haex-crdt spec 006), and
+  `v0.6.3`, because 0.6.2 left a renamed column's values under the old name (haex-crdt spec 007).
 - **The derived key comes from haex-crdt.** A migration is plain SQL, and SQLite cannot compute a UUID version 5.
   haex-crdt therefore offers one function for derived keys, as a SQL function that migrations can use and as a Rust
   function for inserts at run time. Both give the same key for the same values. That the same logical row gets the

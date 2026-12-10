@@ -322,24 +322,21 @@ fn a_pull_from_a_device_not_past_the_group_keeps_the_mark() {
 }
 
 /// What a device wrote before a rename reaches the others under the new name, without being
-/// written again. haex-crdt 0.6.2 keeps the cell's HLC and signature under the old column name, so
-/// the value stays behind; its crate spec 007 moves them to the new name.
-const RENAMED_VALUE_STAYS: &str =
-    "haex-crdt 0.6.2 does not carry a renamed column's earlier values (crate spec 007)";
+/// written again: haex-crdt 0.6.3 moves the cell's HLC and signature to the new column name.
+const RENAMED_VALUE_ARRIVES: &str =
+    "the value written before the rename arrives under the new name";
 
 #[test]
-#[ignore = "haex-crdt 0.6.2 does not carry a renamed column's earlier values (crate spec 007)"]
 fn a_value_written_before_a_rename_arrives_under_the_new_name() {
     let (_, b) = old_write_pulled(RENAME);
     assert_eq!(
         count(&b, "SELECT COUNT(*) FROM t:pages WHERE label = 'red'"),
         1,
-        "{RENAMED_VALUE_STAYS}"
+        "{RENAMED_VALUE_ARRIVES}"
     );
 }
 
 #[test]
-#[ignore = "haex-crdt 0.6.2 does not carry a renamed column's earlier values (crate spec 007)"]
 fn a_value_held_before_a_rename_arrives_under_the_new_name_once_fetched_again() {
     let (a, b) = held_then_overtaken();
     ddl(&a, RENAME);
@@ -347,6 +344,6 @@ fn a_value_held_before_a_rename_arrives_under_the_new_name_once_fetched_again() 
     assert_eq!(
         count(&b, "SELECT COUNT(*) FROM t:pages WHERE label = 'red'"),
         1,
-        "{RENAMED_VALUE_STAYS}"
+        "{RENAMED_VALUE_ARRIVES}"
     );
 }

@@ -45,7 +45,8 @@ US1, US2, US3.
       `cargo update -p haex-crdt` so `src-tauri/Cargo.lock` records the tag's SHA
       `782826fe27474d867c9d9afdbea1b6c95013a1f1`. Moved to `v0.6.2` (SHA `d6429bc3d8029c6221c18335a3e239f1d37ae008`):
       0.6.1 copied the pending signatures before every statement, so the first contacts run of 2000 contacts took 189 s
-      instead of under 60 s (haex-crdt spec 006)
+      instead of under 60 s (haex-crdt spec 006). Moved to `v0.6.3` (SHA `fac8918dffcd87518f53f5e40e3402995838ee7e`):
+      0.6.2 left a renamed column's values under the old name (haex-crdt spec 007)
 - [X] T002 Remove the mappings of `Error::SignatureVerificationFailed` and `UnexpectedSignatureUnderNoop` in
       `src-tauri/src/error.rs` and `src-tauri/src/error/conversions.rs`, and their two `case` lines in
       `src/components/onboarding/UnlockSheet.vue` (FR-018)
@@ -238,9 +239,10 @@ migration runner.
   (`LEGACY_PARK_TABLES`), as `legacy_park_import` drops them right after the vault opens.
 - `inbound_steps_and_closing_tests.rs`: after a close between steps the crate keeps the progress of the steps already
   applied (it raises progress in the transaction that keeps the data); the old test expected the progress unchanged.
-- Crate behaviour found while porting: after `ALTER TABLE ... RENAME COLUMN` the crate does not re-stamp the cells of
-  the renamed column, so a value written before the rename reaches a peer only once it is written again. The ported
-  rename tests assert the row arrives and that a rewritten value travels under the new name.
+- Crate behaviour found while porting: after `ALTER TABLE ... RENAME COLUMN` haex-crdt 0.6.2 left each cell's HLC and
+  signature under the old column name, so a value written before the rename reached a peer only once it was written
+  again. Fixed in haex-crdt 0.6.3 (its spec 007), now pinned: the two strict rename tests in
+  `sync/hold_policy_outdated_tests.rs` run without `#[ignore]`.
 - T033: the commit is left to the lead.
 
 **Checkpoint**: US2 acceptance scenarios 1–5 hold; no park code is left.
