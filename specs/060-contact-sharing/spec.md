@@ -76,8 +76,8 @@ seinem Adressbuch teilt.“
   selbst prüfen kann. Sie lässt sich nur als Ganzes mitschicken oder weglassen (eine Checkbox), denn jede
   Änderung bräche die Unterschrift. Alle anderen Angaben sind einzeln abwählbar.
 - Q: Gilt dieselbe Auswahl für den eigenen Kontakt? → A: Ja, derselbe Teilen-Dialog. Beim Ich-Kontakt
-  unterschreibt HaexVault pro Teilen eine frische Karte; dadurch sind Geräte (iroh) und Nostr-Relays einzeln
-  abwählbar.
+  unterschreibt HaexVault pro Teilen eine frische Karte; dadurch sind Geräte (iroh), iroh-Relays und
+  Nostr-Relays einzeln abwählbar.
 - Q: Was ist vorgewählt, und wird die Auswahl gemerkt? → A: Alles ist vorgewählt, jede Zeile lässt sich
   abwählen. Die Auswahl wird nicht gespeichert; beim nächsten Teilen ist wieder alles gewählt.
 - Q: Wie wird der Ich-Kontakt angelegt, und wie heißt er? → A: Er ist ein fester Kontakt mit bekannter
@@ -193,9 +193,9 @@ ankommen.
 2. **Given** der Dialog, **When** der Nutzer eine Telefonnummer und den Geburtstag abwählt, **Then**
    enthält die Weitergabe diese beiden Angaben nicht, und der Link und der QR-Code ändern sich mit der
    Auswahl.
-3. **Given** ein Gerät der Vault mit iroh-Adresse und zwei Nostr-Relays, **When** der Dialog für „Ich“
-   offen ist, **Then** stehen unter „HaexVault-Adressen“ das Gerät und jedes Relay als eigene Zeilen, jede
-   einzeln abwählbar; die Vault-Identität ist immer dabei und nicht abwählbar.
+3. **Given** ein Gerät der Vault mit iroh-Adresse, einem iroh-Relay und zwei Nostr-Relays, **When** der
+   Dialog für „Ich“ offen ist, **Then** stehen unter „HaexVault-Adressen“ das Gerät und jedes Relay als
+   eigene Zeilen, jede einzeln abwählbar; die Vault-Identität ist immer dabei und nicht abwählbar.
 4. **Given** der Nutzer hat im Dialog etwas abgewählt und ihn geschlossen, **When** er ihn wieder öffnet,
    **Then** ist wieder alles angehakt.
 5. **Given** der Ich-Kontakt ohne Vorname und ohne Nachname, **When** der Nutzer teilt, **Then** zeigt
@@ -486,7 +486,9 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
   Organisation, Telefonnummer und E-Mail-Adresse DÜRFEN nicht als Namens-Ersatz dienen; Anzeigename und
   Spitzname MÜSSEN aber als eigene, abwählbare Angaben teilbar sein.
 - **FR-012**: Beim Ich-Kontakt MUSS der Dialog die HaexVault-Adressen der eigenen Vault zeigen: jedes Gerät
-  mit seiner iroh-Adresse und jedes Nostr-Relay als eigene, abwählbare Zeile. Wenn eine Karte mitgeht,
+  mit seiner iroh-Adresse, jedes Nostr-Relay und jedes iroh-Relay, über das ein Gerät erreichbar ist, als
+  eigene, abwählbare Zeile. Ein abgewähltes iroh-Relay MUSS von allen Geräten der Karte entfallen; das
+  Gerät selbst geht weiter mit, wenn es gewählt ist. Wenn eine Karte mitgeht,
   MUSS die Vault-Identität darin immer mitgehen. HaexVault MUSS dafür bei jedem Teilen eine frisch unterschriebene
   Karte erzeugen, die nur die gewählten Geräte und Relays enthält und keine Angaben des Kontakts. Kann das
   Gerät nicht unterschreiben, MUSS die Karte mitsamt Identität entfallen und FR-016 den Nutzer informieren.

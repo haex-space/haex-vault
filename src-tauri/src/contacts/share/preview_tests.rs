@@ -455,7 +455,7 @@ async fn a_blocked_vault_is_marked_and_a_card_of_the_own_vault_is_refused() {
     let own_card = vault
         .db
         .read_blocking(|q| {
-            crate::contacts::card::own_card::build_for_share(q, &[], &[])
+            crate::contacts::card::own_card::build_for_share(q, &[], &[], &[])
                 .map_err(haex_crdt::Error::from)
         })
         .expect("build")

@@ -105,13 +105,17 @@ fn everything(options: &ContactShareOptions) -> ContactShareSelection {
             } => ContactShareHaexChoice::None,
             ContactShareHaex::Card { .. } => ContactShareHaexChoice::Card,
             ContactShareHaex::Own {
-                devices, relays, ..
+                devices,
+                relays,
+                iroh_relays,
+                ..
             } => ContactShareHaexChoice::Own {
                 devices: devices
                     .iter()
                     .map(|device| device.device_pubkey.clone())
                     .collect(),
                 relays: relays.clone(),
+                iroh_relays: iroh_relays.clone(),
             },
         },
     }
@@ -134,10 +138,15 @@ fn restrict(
             ContactShareHaexChoice::Card
         }
         (
-            ContactShareHaexChoice::Own { devices, relays },
+            ContactShareHaexChoice::Own {
+                devices,
+                relays,
+                iroh_relays,
+            },
             ContactShareHaexChoice::Own {
                 devices: offered_devices,
                 relays: offered_relays,
+                iroh_relays: offered_iroh_relays,
             },
         ) => ContactShareHaexChoice::Own {
             devices: devices
@@ -148,6 +157,11 @@ fn restrict(
             relays: relays
                 .iter()
                 .filter(|relay| offered_relays.contains(relay))
+                .cloned()
+                .collect(),
+            iroh_relays: iroh_relays
+                .iter()
+                .filter(|relay| offered_iroh_relays.contains(relay))
                 .cloned()
                 .collect(),
         },
