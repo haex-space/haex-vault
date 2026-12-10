@@ -114,7 +114,7 @@ src/lib/settings/registry.ts                      # category `developer`, shown 
 src/lib/selftest.ts                               # pure: grouping, summary, the confirmation texts
 extensions/selftest/                              # the test extension's sources (manifest, frame page, checks)
 scripts/merge-selftest-reports.ts                 # the merge of several devices
-docs/adr/0030-public-test-vault-passphrase.md     # follows ADR 0012
+docs/adr/0031-public-test-vault-passphrase.md     # follows ADR 0012
 scripts/e2e/scenarios/selftest-*.test.ts
 ```
 
