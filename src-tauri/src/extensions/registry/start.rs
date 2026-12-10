@@ -140,7 +140,7 @@ fn effective_in(q: &mut impl Query, extension_id: Uuid) -> Result<Effective> {
         .collect();
     // A device that applied a higher bundle keeps its migrations after a downgrade (US7-3) and
     // syncs rows with their columns; every other device runs them too, so those rows do not wait
-    // parked for a column that never comes. A retired bundle that does not verify (yet) adds none.
+    // held for a column that never comes. A retired bundle that does not verify (yet) adds none.
     let retired = retired_above(q, extension_id, &chosen)?;
     for higher in &retired {
         let Checked::Ready(higher_bundle, _) = check(q, extension_id, higher)? else {

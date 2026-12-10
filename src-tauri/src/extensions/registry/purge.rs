@@ -3,12 +3,12 @@
 //! The removing device sets `purge_hlc` (and `purge_data` for "delete data") on the extension's
 //! row. Every device, the removing one included, clears up once per new `purge_hlc` in one local
 //! write: always this device's key-value rows and the logs; with `purge_data` also the prefixed
-//! tables, the migration journal and the parked sync groups older than the removal. Newer groups
-//! were parked by the sync receiver while this clear-up was due and apply after the migrations of
-//! a reinstall. The trigger is `purge_hlc`, not `state`: a device that was offline while the
+//! tables, the migration journal and the held sync groups older than the removal. Newer groups
+//! were held by haex-crdt while this clear-up was due (`sync::hold_policy`) and apply after the
+//! migrations of a reinstall. The trigger is `purge_hlc`, not `state`: a device that was offline while the
 //! extension was removed and installed again only sees `state = installed`, yet must clear up.
 //! Changes older than `purge_hlc` that arrive later are dropped by the sync receiver
-//! (`sync::inbound::park`).
+//! (`sync::inbound`).
 
 use std::sync::{Arc, PoisonError};
 
@@ -21,7 +21,6 @@ use crate::extensions::ids::{ExtensionTable, TablePrefix};
 use crate::extensions::sql::authorizer::MIGRATION_JOURNAL;
 use crate::extensions::sql::migrate::applying;
 use crate::storage::query::Query;
-use crate::sync::inbound::park;
 use crate::vault_gate::VaultDb;
 
 /// The last `purge_hlc` this device cleared up for, per extension.
@@ -81,6 +80,13 @@ pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
         max_value_bytes: None,
     };
     let removal = removal.clone();
+    if removal.purge_data {
+        // The held groups up to the removal never apply (FR-010). Before the write, which
+        // retries what is held once its tables are gone: a failure leaves the clear-up due, and
+        // discarding twice changes nothing. Newer groups belong to a reinstall and stay.
+        db.database()
+            .discard_held(Some(&removal.prefix.to_string()), &removal.purge_hlc)?;
+    }
     db.write_guarded_blocking(
         &guard,
         GuardedWriteOptions {
@@ -106,7 +112,6 @@ pub fn run(db: &VaultDb, removal: &Removal, device: Uuid) -> Result<()> {
                     &format!("DELETE FROM {MIGRATION_JOURNAL} WHERE extension_id = ?1"),
                     params![ext],
                 )?;
-                park::discard(tx, &removal.prefix, &removal.purge_hlc)?;
             }
             // A purge only runs for a newer `purge_hlc`, so the new "delete data" one is the highest.
             tx.execute(

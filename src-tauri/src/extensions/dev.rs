@@ -14,7 +14,7 @@
 //! extension: loading is refused while an `extensions` row with the same key and name exists in
 //! any state (also removed with its data kept) or while tables with its prefix exist that are not
 //! its own. The other direction is guarded where installs happen (`registry::install`,
-//! `registry::start`) and where synced rows arrive (`sync::inbound::park`).
+//! `registry::start`) and where synced rows arrive (`sync::hold_policy`).
 //!
 //! Unloading deletes the registration, its permissions and store, and drops its tables (operator
 //! decision 2026-10-04): development data is throwaway, and the prefix is free again.

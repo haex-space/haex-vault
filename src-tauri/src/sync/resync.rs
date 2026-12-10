@@ -187,9 +187,10 @@ fn row_is_still_covered(
     }))
 }
 
-/// Prunes a completed snapshot before exposing the progress it covered.
-/// Keeping both operations in one blocking task means cancellation cannot
-/// leave the snapshot progress advanced while its prune is still pending.
+/// Prunes a completed snapshot before exposing the progress it covered, which haex-crdt ends
+/// the pull with ([`haex_crdt::Database::finish_pull`]). Keeping both operations in one blocking
+/// task means cancellation cannot leave the snapshot progress advanced while its prune is still
+/// pending.
 pub fn prune_absent_and_advance(
     replica: &Replica,
     kept: &HashSet<RowKey>,
@@ -198,8 +199,9 @@ pub fn prune_absent_and_advance(
     // Scanning and deleting every synced table takes a while; the close waits for it (see
     // [`Replica::hold`]).
     let _held = replica.hold().map_err(haex_crdt::Error::consumer)?;
-    let touched = prune_absent(replica, kept, served)?;
-    replica.db().write(|tx| progress::advance(tx, served))?;
+    let mut touched = prune_absent(replica, kept, served)?;
+    replica.db().finish_pull(served)?;
+    touched.extend(crate::sync::inbound::retry::retry_after_pull(replica.db()).tables);
     Ok(touched)
 }
 

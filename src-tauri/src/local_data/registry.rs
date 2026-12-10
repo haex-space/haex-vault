@@ -92,8 +92,6 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_maintenance_no_sync", "migration-journals"),
     ("haex_app_migrations_no_sync", "migration-journals"),
     ("haex_crdt_migrations_no_sync", "migration-journals"),
-    ("sync_progress_no_sync", "sync-state"),
-    ("sync_parked_groups_no_sync", "sync-state"),
     // haex-crdt 0.6 keeps held groups and the progress per origin itself (spec 118).
     ("haex_crdt_held_groups_no_sync", "sync-state"),
     ("haex_crdt_held_rows_no_sync", "sync-state"),

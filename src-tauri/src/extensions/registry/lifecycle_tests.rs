@@ -28,7 +28,7 @@ fn an_install_on_a_reaches_b_which_verifies_and_gets_the_data() {
     assert!(ready(&b, ext));
     assert!(changed.iter().any(|c| c.status == "ready" && !c.reload));
     assert_eq!(b.count("SELECT COUNT(*) FROM `{t}`"), Some(1));
-    assert_eq!(b.parked(), 0);
+    assert_eq!(b.held(), 0);
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn delete_data_drops_the_tables_on_b_and_late_groups_from_before_are_discarded()
 
     b.pull(&c);
     assert!(!b.has_items());
-    assert_eq!(b.parked(), 0, "older than the purge: dropped, not parked");
+    assert_eq!(b.held(), 0, "older than the purge: dropped, not held");
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn rows_written_after_a_reinstall_survive_the_clear_up_of_a_device_that_was_offl
 }
 
 #[test]
-fn keep_data_keeps_tables_journal_and_parked_groups_and_a_reinstall_does_not_migrate_again() {
+fn keep_data_keeps_tables_journal_and_held_groups_and_a_reinstall_does_not_migrate_again() {
     let (a, b) = (Node::new(), Node::new());
     let v1 = bundle("1.0.0", &[INIT]);
     let ext = a.install(&v1);
@@ -304,27 +304,26 @@ fn keep_data_keeps_tables_journal_and_parked_groups_and_a_reinstall_does_not_mig
     b.pull(&a);
     b.follow();
     // A group for a table of the extension B does not have, waiting.
-    let waiting = serde_json::json!([{
-        "tableName": format!("{}__tasks__later", public_key()),
-        "rowPks": "{\"id\":\"x\"}",
-        "columnName": "label",
-        "hlcTimestamp": "h",
-        "value": "v",
-        "deviceId": "d",
-    }])
-    .to_string();
+    let hlc = format!("100/{:x}", u128::from_le_bytes(*a.me.as_bytes()));
+    let waiting = haex_crdt::ColumnChange {
+        table_name: format!("{}__tasks__later", public_key()),
+        row_pks: "{\"id\":\"x\"}".to_owned(),
+        column_name: "label".to_owned(),
+        hlc_timestamp: hlc,
+        value: serde_json::json!("v"),
+        device_id: a.me.to_string(),
+        sig: None,
+        delivered_at: None,
+    };
     b.device
         .db()
-        .write(|tx| {
-            tx.execute(
-                "INSERT INTO sync_parked_groups_no_sync (origin, hlc, extension_prefix, tables, \
-                 group_blob, bytes, reason, parked_at) VALUES ('o', 'h', ?1, '[]', ?2, 2, \
-                 'missing_table', 1)",
-                params![format!("{}__tasks__", public_key()), waiting.into_bytes()],
-            )
-            .map(drop)
-        })
-        .expect("park");
+        .import_held(vec![haex_crdt::ImportedGroup {
+            changes: vec![crate::sync::test_support::signed_column(waiting)],
+            scope: Some(format!("{}__tasks__", public_key())),
+            reason: haex_crdt::HeldReason::MissingTable(format!("{}__tasks__later", public_key())),
+            refetch: false,
+        }])
+        .expect("hold");
 
     remove(&a.vault, ext, false, now()).expect("remove");
     b.pull(&a);
@@ -332,7 +331,7 @@ fn keep_data_keeps_tables_journal_and_parked_groups_and_a_reinstall_does_not_mig
     assert!(b.has_items());
     assert_eq!(b.count("SELECT COUNT(*) FROM `{t}`"), Some(1));
     assert_eq!(b.journal(), 1);
-    assert_eq!(b.parked(), 1);
+    assert_eq!(b.held(), 1);
 
     a.install(&v1);
     a.follow();

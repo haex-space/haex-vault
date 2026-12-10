@@ -270,6 +270,7 @@ where
     R: AsyncRead + Unpin + Send,
 {
     let mut inbox = Inbox::new();
+    let mut stored = 0u64;
     let mut progress = LinkProgress {
         done: 0,
         total: plan_total,
@@ -292,12 +293,12 @@ where
                 .await?;
                 inbox = back;
                 timings.page(size, waited, applying.elapsed());
-                received?;
-                let target = inbox.stored_bytes();
+                stored = stored.saturating_add(received?.stored_bytes);
+                let target = stored;
                 if target > progress.total || target < progress.done {
                     return Err(LinkError::Protocol("stored progress is outside the plan"));
                 }
-                // A page may release several earlier groups from Inbox::held. Report those bytes
+                // A page may hold the groups of several earlier ones. Report those bytes
                 // in one-page steps, each confirmed by the main device, so neither side can jump
                 // more than a page ahead of the other (spec 106 SC-007).
                 loop {

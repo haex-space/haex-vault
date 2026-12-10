@@ -51,6 +51,8 @@ struct State {
     /// The installation whose device key the bootstrap of this open created: it had none in
     /// this vault before, which is how genesis tells a copied vault file (spec 024 FR-006).
     created_for: Option<Uuid>,
+    /// The vault device uuid of the store this provider belongs to, set by the bootstrap hook.
+    device: Option<Uuid>,
 }
 
 struct OwnKey {
@@ -127,6 +129,11 @@ impl DeviceSigner {
         created
     }
 
+    /// The vault device uuid the bootstrap registered, `None` before the store opened.
+    pub fn device_uuid(&self) -> Option<Uuid> {
+        self.read().device
+    }
+
     /// The signers this provider trusts now.
     pub fn signers(&self) -> Signers {
         self.read().signers.clone()
@@ -134,6 +141,7 @@ impl DeviceSigner {
 
     /// Makes this provider the one [`Self::of`] finds for the store of `device_uuid`.
     pub fn register(&self, device_uuid: Uuid) {
+        self.write().device = Some(device_uuid);
         let mut registry = registry().lock().unwrap_or_else(|e| e.into_inner());
         registry.retain(|_, state| state.strong_count() > 0);
         registry.insert(device_uuid, Arc::downgrade(&self.state));

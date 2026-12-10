@@ -46,7 +46,7 @@ fn a_synced_install_waits_while_a_development_version_holds_its_prefix() {
          AND vault_device_uuid = '{me}' AND error = 'dev_prefix_conflict'"
     ));
     assert_eq!(error, Some(1));
-    assert!(b.parked() > 0, "its rows wait parked");
+    assert!(b.held() > 0, "its rows wait held");
     assert!(
         !b.has_items(),
         "nothing reached a table of the development version"
@@ -56,5 +56,5 @@ fn a_synced_install_waits_while_a_development_version_holds_its_prefix() {
     b.follow();
     assert!(ready(&b, ext));
     assert_eq!(b.count("SELECT COUNT(*) FROM `{t}`"), Some(1));
-    assert_eq!(b.parked(), 0);
+    assert_eq!(b.held(), 0);
 }

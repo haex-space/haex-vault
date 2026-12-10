@@ -18,7 +18,6 @@ use tokio_util::sync::CancellationToken;
 use crate::sync::content_keys;
 use crate::sync::device_list;
 use crate::sync::handshake::Peer;
-use crate::sync::inbound::park::refetch::Floor;
 use crate::sync::inbound::Inbox;
 use crate::sync::keys::DeviceKeys;
 use crate::sync::outbound::{serve, Served};
@@ -276,14 +275,13 @@ async fn pull_when_behind(
     loop {
         let their_vector = theirs.borrow_and_update().clone();
         changed.mark_unchanged();
-        // Lowered for parked groups to fetch again ([`Replica::pull_vector`]).
-        let (own, floors) = pull_vector(&ctx.replica).await?;
-        // A pull that leaves this device's progress below theirs on purpose (a group not parked
-        // at the parking limit, research R10) is not repeated until either side moved: the same
-        // pages would otherwise come again at once, over and over.
+        let own = own_progress(&ctx.replica).await?;
+        // A pull that leaves this device's progress below theirs on purpose (a group haex-crdt
+        // refused at the limit of its extension, research R10) is not repeated until either side
+        // moved: the same pages would otherwise come again at once, over and over.
         let at = (their_vector, own);
         if progress::has_more(&at.0, &at.1) && pulled_at.as_ref() != Some(&at) {
-            pull(ctx, connection, at.1.clone(), floors).await?;
+            pull(ctx, connection).await?;
             // The pull may have brought a list that removes the peer.
             ensure_listed(ctx, peer).await?;
             pulled_at = Some(at);
@@ -298,17 +296,15 @@ async fn pull_when_behind(
 
 /// One pull on its own stream. A `Resync` answer turns into a snapshot pull
 /// right away (research R20).
-async fn pull(
-    ctx: &SessionContext,
-    connection: &Connection,
-    own: Vector,
-    floors: Vec<Floor>,
-) -> Result<(), SessionError> {
+async fn pull(ctx: &SessionContext, connection: &Connection) -> Result<(), SessionError> {
     // A device list may have arrived on another way since the last pull (spec 118, FR-014).
     refresh_signers(ctx).await?;
-    if !pull_pages(ctx, connection, own, false, floors.clone()).await? {
+    // haex-crdt starts the pull: its vector is the progress, lowered below the groups held for a
+    // fresh copy, and it forgets what a refused group held back, which this pull sends again.
+    let own = pull_vector(&ctx.replica).await?;
+    if !pull_pages(ctx, connection, own, false).await? {
         log::info!("sync: this device is too far behind, replacing from a snapshot");
-        if !pull_pages(ctx, connection, Vector::new(), true, floors).await? {
+        if !pull_pages(ctx, connection, Vector::new(), true).await? {
             return Err(SessionError::Protocol("a resync answered a snapshot pull"));
         }
     }
@@ -317,14 +313,12 @@ async fn pull(
 
 /// Sends one `Pull` and applies the pages it is answered with; `false` when
 /// the answer is `Resync` instead. A snapshot (`replace`) also removes the
-/// local rows it did not carry once its last page is applied. `floors` are the
-/// parked groups `own` asks for again.
+/// local rows it did not carry once its last page is applied.
 async fn pull_pages(
     ctx: &SessionContext,
     connection: &Connection,
     own: Vector,
     replace: bool,
-    floors: Vec<Floor>,
 ) -> Result<bool, SessionError> {
     let (mut send, mut recv) = connection.open_bi().await?;
     let request = Message::Pull {
@@ -339,8 +333,7 @@ async fn pull_pages(
         Inbox::for_snapshot()
     } else {
         Inbox::new()
-    }
-    .refetching(floors);
+    };
     let mut tables = BTreeSet::new();
     loop {
         let page = match expect_frame(&mut recv, FRAME_LIMIT).await? {
@@ -431,7 +424,7 @@ async fn serve_pulls(
     }
 }
 
-async fn pull_vector(replica: &Arc<Replica>) -> Result<(Vector, Vec<Floor>), SessionError> {
+async fn pull_vector(replica: &Arc<Replica>) -> Result<Vector, SessionError> {
     let replica = Arc::clone(replica);
     Ok(tokio::task::spawn_blocking(move || replica.pull_vector()).await??)
 }

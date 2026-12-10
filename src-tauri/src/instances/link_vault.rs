@@ -179,6 +179,7 @@ fn reopen_database(
         Err(e) => return Err(HaexError::from(e)),
     };
     crate::storage::maintenance::run_after_open(&db);
+    crate::sync::legacy_park_import::run_after_open(&db);
     let installation = crate::identity::read_or_mint_installation_uuid(installation_id_file)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -203,6 +204,7 @@ fn open_empty(
     );
     let db = Database::open(config)?;
     crate::storage::maintenance::run_after_open(&db);
+    crate::sync::legacy_park_import::run_after_open(&db);
     let installation = crate::identity::read_or_mint_installation_uuid(installation_id_file)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

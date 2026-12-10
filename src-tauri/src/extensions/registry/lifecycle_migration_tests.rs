@@ -43,9 +43,9 @@ fn a_confirmed_downgrade_keeps_running_on_every_device() {
     b.pull(&a);
     b.follow();
     assert_eq!(
-        b.parked(),
+        b.held(),
         0,
-        "A's rows with the kept column do not wait parked"
+        "A's rows with the kept column do not wait held"
     );
     assert_eq!(
         b.count("SELECT COUNT(*) FROM `{t}` WHERE tag = 'x'"),

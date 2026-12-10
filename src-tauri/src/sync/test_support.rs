@@ -24,6 +24,15 @@ pub fn open_vault(dir: &Path) -> Database {
 /// devices accept each other's changes without device lists. The provider of the app,
 /// [`crate::sync::column_signer::DeviceSigner`], has tests of its own.
 pub fn open_vault_with_limit(dir: &Path, limit: usize) -> Database {
+    open_vault_limited(dir, limit, haex_crdt::HoldLimits::default())
+}
+
+/// [`open_vault`] that holds at most `hold_limits` of changes it cannot apply yet.
+pub fn open_vault_limited(
+    dir: &Path,
+    limit: usize,
+    hold_limits: haex_crdt::HoldLimits,
+) -> Database {
     let bootstrap = HaexBootstrap::new(installation_id_path(dir));
     let device = bootstrap.signer();
     let mut config = vault_config_with(
@@ -33,6 +42,7 @@ pub fn open_vault_with_limit(dir: &Path, limit: usize) -> Database {
         true,
     );
     config.max_transaction_bytes = limit;
+    config.hold_limits = hold_limits;
     config.signature_provider = Arc::new(TestProvider {
         signer: test_signers().member(&uuid::Uuid::new_v4().to_string()),
         _device: device,
@@ -80,6 +90,19 @@ pub fn signed(mut change: crate::sync::change::Change) -> crate::sync::change::C
     change
 }
 
+/// `change` signed by a device of the test registry, as a column change a peer shipped.
+pub fn signed_column(mut change: haex_crdt::ColumnChange) -> haex_crdt::ColumnChange {
+    let preimage = haex_crdt::column_sig_preimage(&change);
+    let signature = test_signers()
+        .member("foreign-test-device")
+        .sign_column(&preimage)
+        .expect("sign");
+    change.sig = Some(serde_json::Value::String(crate::sync::keys::hex(
+        &signature,
+    )));
+    change
+}
+
 /// A device: its own directory, vault file and installation.
 pub struct Device {
     _dir: tempfile::TempDir,
@@ -91,6 +114,26 @@ impl Device {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let database = Arc::new(open_vault(dir.path()));
+        let replica = Arc::new(Replica::new(Arc::clone(&database)));
+        Self {
+            _dir: dir,
+            replica,
+            database,
+        }
+    }
+
+    /// A device that holds at most `bytes` per scope and `bytes` of the changes that have none.
+    pub fn with_hold_limit(bytes: usize) -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let limits = haex_crdt::HoldLimits {
+            per_scope_bytes: bytes,
+            unscoped_bytes: bytes,
+        };
+        let database = Arc::new(open_vault_limited(
+            dir.path(),
+            haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
+            limits,
+        ));
         let replica = Arc::new(Replica::new(Arc::clone(&database)));
         Self {
             _dir: dir,
@@ -165,9 +208,9 @@ pub fn pull_into(
     from: &Device,
     budget: usize,
 ) -> Result<Vec<Received>, InboundError> {
-    let (theirs, floors) = replica.pull_vector()?;
+    let theirs = replica.pull_vector()?;
     let mut outbox = serve_pull_with_budget(&from.replica, &theirs, budget)?;
-    let mut inbox = Inbox::new().refetching(floors);
+    let mut inbox = Inbox::new();
     let mut received = Vec::new();
     while let Some(page) = outbox.next_page() {
         received.push(inbox.receive(replica, page)?);

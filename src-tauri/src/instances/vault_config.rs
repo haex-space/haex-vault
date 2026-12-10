@@ -10,11 +10,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use haex_crdt::{
-    DatabaseConfig, HoldLimits, NoHoldPolicy, SqlCipherKey, MAX_CRDT_TRANSACTION_BYTES,
-};
+use haex_crdt::{DatabaseConfig, HoldLimits, SqlCipherKey, MAX_CRDT_TRANSACTION_BYTES};
 
 use crate::identity::{haex_migration_source, HaexBootstrap, HAEX_TRIGGER_VERSION};
+use crate::sync::hold_policy::ExtensionHolds;
 
 /// Builds the vault `DatabaseConfig` shared by create and open.
 ///
@@ -49,12 +48,12 @@ pub fn vault_config_with(
         key: SqlCipherKey::new(passphrase),
         create_if_missing,
         bootstrap: Arc::new(bootstrap),
-        signature_provider: Arc::new(signer),
+        signature_provider: Arc::new(signer.clone()),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
         hold_limits: HoldLimits::default(),
-        hold_policy: Arc::new(NoHoldPolicy),
+        hold_policy: Arc::new(ExtensionHolds::new(signer)),
     }
 }
