@@ -305,7 +305,8 @@ without repeating the spike.
   they were accepted, through a bounded queue per session; `interrupt` and `stop` are delivered ahead of it and cancel the
   commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
   `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
-  result, the refusal is logged locally and sent once the store can safely allocate a result sequence.
+  command, its refusal `storeUnavailable` is held and sent once the store can safely allocate a result sequence; a refusal
+  that is not held, or is lost in a restart, is the one exception to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
@@ -314,7 +315,8 @@ without repeating the spike.
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
-  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first.
+  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first. A command whose `storeUnavailable`
+  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it.
 
 **Sessions and questions**
 
@@ -354,10 +356,13 @@ without repeating the spike.
   shortened, the complete request (prompt and options) MUST be stored and fetchable with `output` (FR-016) through its
   marked `outputId` reference. A complete serialized request larger than `OUTPUT_MAX_BYTES` cannot be fetched whole;
   the host MUST NOT open it as an answerable request and MUST retain its prompt only as a raw step.
-- **FR-018**: When the store cannot be written, the host MUST refuse new start commands and stop affected agents. It MUST
-  NOT publish an event whose sequence and body have not been committed to the transcript. It MUST report the storage error
-  locally and to the controller once the store is writable; if the host restarts first, normal recovery MUST report
-  `hostRestarted` without reusing a sequence number.
+- **FR-018**: When the store cannot be written, the host MUST refuse every command whose transaction cannot commit with
+  `storeUnavailable`, new start commands included, and stop affected agents. It MUST NOT publish an event whose sequence
+  and body have not been committed to the transcript. It MUST report the storage error in its diagnostic log and to the
+  controller once the store is writable; if the host restarts first, normal recovery MUST report `hostRestarted` for the
+  sessions without reusing a sequence number. Refusals are held in memory only for senders on the list of accepted
+  controllers, at most `MAX_HELD_RESULTS` (256) at a time; a refusal beyond that, or one held when the host restarts, gets
+  no result and no log row and expires at the controller.
 
 **Test infrastructure**
 
@@ -407,7 +412,8 @@ without repeating the spike.
 - **SC-002**: A controller that was away during 10,000 events of a session catches up completely and receives each event
   exactly once.
 - **SC-003**: Of the commands in the test matrix (at least one per row of the validity table and per refusal reason, 30 or
-  more), none that should be refused has any effect, each is refused with its reason, and each is in the host log.
+  more), none that should be refused has any effect, each is refused with its reason, and each is in the host log
+  (`storeUnavailable` once the store is writable again).
 - **SC-004**: A start command is accepted at 9 min 59 s and refused at 10 min 01 s (with the default validity and a skew
   tolerance of zero in that test), and the same holds for the other validity rows at their limits.
 - **SC-005**: Over 100 restarts of the host at random points of scripted sessions, no sequence number is reused, no stored

@@ -83,8 +83,9 @@ store and cannot change during that store's lifetime, even after replay-protecti
 
 ## Results (host to controller, control stream)
 
-Every command gets exactly one `result` (sent on the control stream even for a session command); the result of an `output`
-that needs an upload may follow results of later commands:
+Every command gets exactly one `result` (sent on the control stream even for a session command), except a
+`storeUnavailable` refusal that is not held or is lost in a restart (below); the result of an `output` that needs an
+upload, and a held refusal, may follow results of later commands:
 
 ```text
 result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", reason?: Reason, data?: object }
@@ -94,9 +95,15 @@ result.body = { of: <nonce of the command>, outcome: "accepted" | "refused", rea
 `resultHistory`; `events` and `latest` (the number of the session's last event, so that a controller sees whether more follow) for `history`; `size` (the length of the stored output), `truncated` when it was cut at `OUTPUT_MAX_BYTES`, and either `bytes` (base64, the whole output) or `sha256` (of the plaintext) and `file` (`url`, `sha256`, `key`) for `output`. `limit` is 1 through `MAX_PAGE_ITEMS` for `list` and 2 through `MAX_PAGE_ITEMS` for `resultHistory`; the host may return
 fewer entries to keep each page within `MAX_EVENT_BYTES`. `list` cursors follow stable `(createdAt, id)` order. A `history` result is a fresh control-stream
 envelope; its event bodies retain their original session sequence numbers, and no expired event envelope is replayed. A
-message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit a result, the host logs the
-refusal locally and delays its response until it can safely allocate and persist the recipient's next result sequence; it
-never sends an uncommitted sequence number.
+message of an unknown `type` gets no result; it is logged and ignored. If the store cannot commit the transaction of a command (it
+cannot be written), the command is refused `storeUnavailable`: the host records it in its diagnostic log (not `command_log`) and holds the
+refusal in memory until a store probe succeeds, then appends the result and its log row; it never sends an uncommitted
+sequence number. Each command tries its own transaction; there is no host-wide unavailable state. Only commands of
+senders on the list of accepted controllers are held, each `(sender, nonce)` once and at most `MAX_HELD_RESULTS` (256)
+at a time; any other, and one beyond that number, is only recorded in the diagnostic log and gets no result. A held
+refusal is lost when the host restarts first: that command has no result and no log row and expires at the controller.
+A held refusal records no nonce, so the same command sent again after its refusal was appended is evaluated anew, as
+after any refusal.
 
 ### Reasons
 
@@ -138,8 +145,11 @@ that size, and its result says `truncated: true`. Times are the durable high-wat
   controller that finds the file gone fetches the output again.
 - **Restart.** The recovery appends, in its transaction, a result refused `hostRestarted` for every `output` still logged
   `accepted-pending` and sets its row `refused`, before it sets the other `accepted-pending` rows `delivery-uncertain`.
-- **Store.** If the transaction that ends an upload cannot commit, its results follow the rule for a result the store cannot
-  commit (above); the file stays known by its stored hash and the tick deletes it.
+- **Store.** If the transaction that ends an upload cannot commit, its results are held as they are (accepted with
+  `file`, or refused `blobUnavailable`), not refused `storeUnavailable`, and do not count toward `MAX_HELD_RESULTS`. Once the
+  probe commits they are appended, with their log rows and the stored `file_url`, in one transaction (data-model.md).
+  The file stays known by its stored hash and the tick deletes it; after a restart the recovery refuses those fetches
+  `hostRestarted`.
 - **Retention.** The `results` row of an `output` holds only its outcome, never `bytes` or `file`. A controller that lost
   the result fetches again with a fresh nonce and, within the 24 hours, gets the same reference. Log rows of `output` are
   removed after 30 days whatever their outcome. A refused `output` may leave the file key stored: that refusal is about

@@ -197,7 +197,7 @@ reason, each checked for "no effect" or "effect exactly once".
       the same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
       supported command with an invalid body, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered` with two controllers,
       `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no effect and a local log row; for `storeUnavailable`, restore writes
-      before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
+      and run the tick, whose probe appends the held refusal, before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
       exactly one effect. Test that `list` rejects limits outside 1..=32 and
       `resultHistory` rejects limits outside 2..=32; each stops a page at `MAX_EVENT_BYTES`. Two more rows: an envelope that
       does not parse, or has an unknown version, is dropped and logged and gets no result; a message of an unknown type is
@@ -282,13 +282,19 @@ and compare bytes.
       stored cut and its result says `truncated`. No event and no sealed message exceeds its limit; `history` of an ended
       session from N returns all events from N. The rig fetches a shortened request with one `output` and decrypts a file
       with the chat's reader (T037's chunk loop goes).
-- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
+- [x] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
       as `storeUnavailable`; a running session's agent is stopped and the failure is recorded locally; no event is published
       before its body and sequence are committed. After a probe write succeeds, the `state(error, storeUnavailable)` event
       and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
       reusing a sequence number; starts are accepted again after the probe succeeds. When the transaction that ends an
       upload cannot commit, the results of its waiting fetches follow the delayed-result rule and the tick still deletes the
-      file by its stored hash.
+      file by its stored hash. While the store cannot be written, a command of a sender that is not accepted is only logged,
+      the same `(sender, nonce)` is held once, and at most `MAX_HELD_RESULTS` refusals are held (one more gets no result and
+      no log row). A tick whose probe fails appends nothing and keeps everything held. The tick appends the held refusals,
+      then the error transitions, then the upload results. A restart before the store is writable loses the held refusals
+      (no result, no log row). `StoreError::is_unavailable` maps SQLite FULL, READONLY, BUSY, LOCKED, IOERR and CANTOPEN and
+      an I/O error, and nothing else. The test store refuses writes through `PRAGMA query_only` (a test-only switch of
+      `AH/host/store.rs`).
 - [x] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
@@ -309,9 +315,13 @@ and compare bytes.
       the deletion apart from its clock and prune work; `output` log rows are pruned after 30 days whatever their outcome;
       the T034 chunk assertions of `AH/host/requests_tests.rs` and the rig's fetch in `AH/testing/controller_rig.rs` move to
       the whole fetch.
-- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
-      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
-- [ ] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs` (done; the tick runs it since F1); checkpoint: `agent_host::host::restart`, `output`,
+- [x] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
+      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event):
+      `StoreError::is_unavailable` and the probe in `AH/host/store.rs`, `MAX_HELD_RESULTS` (256) in
+      `AH/protocol/limits.rs`, the held refusals in `AH/host/held.rs`, the held
+      error transitions in `AH/host/sessions.rs`, the held upload results in `AH/host/blobs.rs`, and the tick's order of
+      data-model.md (probe, then refusals, error transitions and upload results; pruning only after the probe; the deletion of files apart).
+- [x] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs` (done; the tick runs it since F1); checkpoint: `agent_host::host::restart`, `output`,
       `store_failure` and `nonce` pass.
 
 ## Phase 7: User Story 5 - The open questions of the design get evidence (P2)

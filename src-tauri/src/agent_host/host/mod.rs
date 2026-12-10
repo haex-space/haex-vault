@@ -8,6 +8,7 @@ pub mod control_queue;
 pub mod copies;
 pub mod handlers_read;
 pub mod handlers_write;
+pub mod held;
 pub mod hxcf;
 pub mod log;
 pub mod outbox;
@@ -45,3 +46,7 @@ mod nonce;
 #[cfg(test)]
 #[path = "output_tests.rs"]
 mod output;
+
+#[cfg(test)]
+#[path = "store_failure_tests.rs"]
+mod store_failure;

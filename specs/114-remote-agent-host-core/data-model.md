@@ -38,7 +38,16 @@ The host never retries an uncertain call.
 If an event write fails, the host MUST NOT publish an in-memory event with a sequence number it could not commit. It stops
 the affected agent and holds the error transition until a store probe succeeds, then appends the error state and outbox row
 atomically before publication. If the process restarts before storage recovers, ordinary recovery records
-`hostRestarted`; no sequence is consumed by an unpublished event.
+`hostRestarted`; no sequence is consumed by an unpublished event. The store cannot be written when SQLite reports it full,
+read-only, busy or locked (after its `busy_timeout` of 5 s), or an I/O error. The probe is the tick's first write: the key
+`probe_at_ms` in `meta`, in the transaction that also raises the high-water mark and removes expired nonces. If the probe
+fails, the tick appends nothing and prunes nothing; the deletion of files runs apart from it (contracts/protocol.md,
+"Outputs") and fails as well while the store cannot be written. Only after the probe commits does the host append, in
+this order, the held refusals of commands (contracts/protocol.md, "Results"), the held error
+transitions `state(error, storeUnavailable)`, and the held results of uploads whose ending transaction failed
+(contracts/protocol.md, "Outputs"); `results` and `command_log` are pruned only after the probe committed. An item that fails again stays held. All of them are held in memory only: after a
+restart the recovery ends the sessions `hostRestarted` and refuses the waiting `output` rows `hostRestarted`, and held
+refusals of commands are gone.
 
 **Host configuration** (persisted in step 3): accepted controllers (public keys), project map (identity to folder), start
 validity and parallel-session limit. The skew tolerance is configured only when the store is created and persisted in `meta`;

@@ -23,6 +23,19 @@ mod schema;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 
+impl Store {
+    /// Makes every later write fail as a full disk would (`PRAGMA query_only`), or lifts that.
+    pub(crate) fn refuse_writes(&self, refuse: bool) {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let conn = conn.as_ref().expect("the store is open");
+        conn.pragma_update(None, "query_only", refuse)
+            .expect("the pragma is set");
+    }
+}
+
 fn key(byte: u8) -> PeerKey {
     PeerKey([byte; 32])
 }

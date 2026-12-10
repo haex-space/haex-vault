@@ -192,6 +192,20 @@ async fn fetches_during_and_after_the_upload_share_one_file() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_oversized_file_url_refuses_the_fetch_instead_of_storing_an_unrecoverable_result() {
+    let (host, id, output) = with_output(20 * 1024).await;
+    host.blob_server.set_url_base(&"x".repeat(13 * 1024));
+    let (nonce, received) = fetch(&host, 0, &id, &output);
+    assert_eq!(received, Received::Deferred);
+    host.settle().await;
+    let result = result_of(&host, 0, &nonce);
+    assert_eq!(result["outcome"], "refused", "{result}");
+    assert_eq!(result["reason"], "blobUnavailable", "{result}");
+    assert!(result["data"].is_null(), "{result}");
+    assert_eq!(host.log_outcomes("output"), ["refused"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_failed_upload_refuses_every_waiting_fetch_and_the_retry_makes_the_same_file() {
     let (host, id, output) = with_output(20 * 1024).await;
     host.blob_server.hold_puts();

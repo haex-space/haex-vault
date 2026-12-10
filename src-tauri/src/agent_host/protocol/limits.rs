@@ -26,6 +26,9 @@ pub const REQUEST_PREVIEW_BYTES: usize = 4 * 1024;
 /// How many `answer` and `instruction` commands of one session may wait for the agent, the one
 /// being delivered included; one more is refused `limitReached` (contracts/protocol.md).
 pub const CONTROL_QUEUE_LEN: usize = 32;
+/// How many `storeUnavailable` refusals the host holds in memory while its store cannot be written;
+/// one more gets no result (contracts/protocol.md, "Results").
+pub const MAX_HELD_RESULTS: usize = 256;
 
 const MINUTE_MS: i64 = 60 * 1000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;

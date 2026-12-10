@@ -4,7 +4,7 @@
 //! one sealed outbox row per accepted controller in one transaction; the outbox publishes it later
 //! (`outbox.rs`), so neither the agent nor the store waits for the relay.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use tokio::sync::Notify;
@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 
 use super::agent::{AgentLauncher, AgentSession, Line, LineReader, Next, StartSpec};
 use super::config::HostConfig;
-use super::control_queue::ControlQueues;
+use super::control_queue::{ControlQueues, Job};
 use super::log::{self, LogOutcome};
 use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
@@ -20,66 +20,20 @@ use super::store::{Store, StoreError, Tx};
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{
-    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, MAX_RECOVERY_ITEM_BYTES, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
+    BRANCH_MAX_BYTES, EVENT_VALIDITY_MS, STEP_TEXT_BYTES, TITLE_MAX_BYTES,
 };
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
-/// Where a session was started.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// By a `start` command at this host.
-    Host,
-    Vscode,
-    Cli,
-}
+#[path = "sessions_types.rs"]
+mod sessions_types;
 
-impl Origin {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Host => "host",
-            Self::Vscode => "vscode",
-            Self::Cli => "cli",
-        }
-    }
-}
+pub(crate) use sessions_types::fits_recovery_item;
+pub use sessions_types::{shorten, NewSession, Origin};
 
-/// What the host knows when it creates a session; the id and the time are given by the host.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewSession {
-    pub title: String,
-    pub agent: String,
-    pub project: String,
-    pub branch: Option<String>,
-    pub origin: Origin,
-    /// 1 to 3 (FR-011).
-    pub level: u8,
-    /// Set for a copy of another session.
-    pub parent_id: Option<String>,
-}
-
-/// The longest prefix of `text` of at most `max` bytes that ends at a character boundary, and
-/// whether something was cut off.
-pub fn shorten(text: &str, max: usize) -> (&str, bool) {
-    if text.len() <= max {
-        return (text, false);
-    }
-    let mut end = max;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    (&text[..end], true)
-}
-
-/// Whether an event of `kind` with `body` stays within `MAX_RECOVERY_ITEM_BYTES` as an item of a
-/// recovery page, with the largest number and time it could carry.
-pub(crate) fn fits_recovery_item(kind: MessageType, body: &Value) -> Result<bool, StoreError> {
-    let item = json!({
-        "seq": u64::MAX,
-        "type": kind.as_str(),
-        "body": body,
-        "createdAt": i64::MAX,
-    });
-    Ok(serde_json::to_vec(&item)?.len() <= MAX_RECOVERY_ITEM_BYTES)
+pub(crate) struct EndCleanup<'a> {
+    pub(crate) closed_reason: &'a str,
+    pub(crate) jobs: &'a [Job],
+    pub(crate) now: i64,
 }
 
 /// The sessions of one host. Cheap to clone: everything in it is shared.
@@ -93,6 +47,9 @@ pub struct Sessions {
     wake: Arc<Notify>,
     /// The control lanes of the sessions whose agent runs here.
     queues: Arc<ControlQueues>,
+    /// The sessions whose agent was stopped because the store could not be written; each ends
+    /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
+    held_errors: Arc<Mutex<Vec<String>>>,
 }
 
 impl Sessions {
@@ -110,6 +67,7 @@ impl Sessions {
             config,
             wake,
             queues: Arc::new(ControlQueues::default()),
+            held_errors: Arc::default(),
         }
     }
 
@@ -136,6 +94,12 @@ impl Sessions {
 
     pub(crate) fn config(&self) -> &HostConfig {
         &self.config
+    }
+
+    pub(crate) fn held_errors(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        self.held_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Creates a session: its row, and `created` as event 1, in one transaction. Returns its id.
@@ -257,6 +221,9 @@ impl Sessions {
                         ::log::error!(
                             "agent host: session {id}: the end could not be written: {error}"
                         );
+                        if error.is_unavailable() {
+                            sessions.hold_error(&id);
+                        }
                     }
                 }
             }
@@ -329,9 +296,12 @@ impl Sessions {
                 Ok(false) => {}
                 Ok(true) => return,
                 Err(error) => {
-                    // The held error transition of FR-018 is a later slice (T051): for now the
-                    // agent is stopped and the session task ends with the error in the log.
+                    // No event of a write that failed is published; a store that cannot be
+                    // written ends the session once the tick's probe commits (FR-018).
                     ::log::error!("agent host: session {id} stopped, the store failed: {error}");
+                    if error.is_unavailable() {
+                        self.hold_error(id);
+                    }
                     if let Err(error) = agent.control.stop().await {
                         ::log::error!("agent host: session {id} could not be stopped: {error}");
                     }
@@ -421,8 +391,21 @@ impl Sessions {
         reason: Option<&str>,
     ) -> Result<(), StoreError> {
         let now = (self.clock)();
-        self.store
-            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", now))?;
+        let jobs = self.queues().detach(id);
+        self.store.transaction(|tx| {
+            self.end_in(
+                tx,
+                id,
+                state,
+                reason,
+                EndCleanup {
+                    closed_reason: "sessionEnded",
+                    jobs: &jobs,
+                    now,
+                },
+            )
+        })?;
+        self.queues().finish_detach(id);
         self.wake.notify_one();
         Ok(())
     }
@@ -434,8 +417,7 @@ impl Sessions {
         id: &str,
         state: &str,
         reason: Option<&str>,
-        closed_reason: &str,
-        now: i64,
+        cleanup: EndCleanup<'_>,
     ) -> Result<(), StoreError> {
         let Some(session) = tx.session(id)? else {
             return Err(StoreError::Corrupt("a session to end does not exist"));
@@ -443,15 +425,15 @@ impl Sessions {
         if session.state == "done" || session.state == "error" {
             return Ok(());
         }
-        self.cancel_queue_in(tx, id, now)?;
-        self.close_requests(tx, id, closed_reason, now)?;
-        tx.set_session_state(id, state, reason, Some(now))?;
+        self.cancel_queue_in(tx, id, cleanup.jobs, cleanup.now)?;
+        self.close_requests(tx, id, cleanup.closed_reason, cleanup.now)?;
+        tx.set_session_state(id, state, reason, Some(cleanup.now))?;
         self.append(
             tx,
             id,
             MessageType::State,
             &json!({ "state": state, "reason": reason }),
-            now,
+            cleanup.now,
         )?;
         Ok(())
     }
