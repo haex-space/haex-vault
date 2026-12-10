@@ -51,3 +51,7 @@ pub fn text_row_id(table: &str, values: &[&str]) -> haex_crdt::Result<String> {
 #[cfg(test)]
 #[path = "row_ids_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "row_ids_merge_tests.rs"]
+mod merge_tests;

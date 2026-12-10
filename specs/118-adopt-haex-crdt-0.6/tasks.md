@@ -97,11 +97,16 @@ start 2) are `#[ignore]` with that reason until vault-sdk ships the vector with 
 
 **Independent Test**: two stores set the same vault-wide preference offline, sync, and hold one row with the newer value and nothing held.
 
-- [ ] T019 [P] [US1] Two-store test in `src-tauri/tests/sync_derived_keys.rs`: concurrent writes of one preference, one `extension_kv` key and one `model_checks` row converge to one row each, no group held (SC-002, US1 scenario 3)
-- [ ] T020 [P] [US1] Test in `src-tauri/src/extensions/migrations_key_rule_tests.rs` (beside the extension migration runner): an extension migration that creates a synced table with a composite or nullable key is refused with an error naming the table and changes nothing; a migration that calls `crdt_derived_id` succeeds (FR-005a)
-- [ ] T021 [US1] Allow `crdt_derived_id` in `src-tauri/src/extensions/sql/authorizer.rs:48` and `src-tauri/src/extensions/sql/mod.rs:182`
-- [ ] T022 [US1] Map the crate's `CrdtSetupError::PrimaryKey*` to an extension migration error that names the table, where extension migrations run (research R10)
-- [ ] T023 [US1] Make T019 and T020 pass; commit `feat(sync): converge re-keyed rows and refuse extension tables that break the key rule`
+- [X] T019 [P] [US1] Two-store test in `src-tauri/tests/sync_derived_keys.rs`: concurrent writes of one preference, one `extension_kv` key and one `model_checks` row converge to one row each, no group held (SC-002, US1 scenario 3)
+- [X] T020 [P] [US1] Test in `src-tauri/src/extensions/migrations_key_rule_tests.rs` (beside the extension migration runner): an extension migration that creates a synced table with a composite or nullable key is refused with an error naming the table and changes nothing; a migration that calls `crdt_derived_id` succeeds (FR-005a)
+- [X] T021 [US1] Allow `crdt_derived_id` in `src-tauri/src/extensions/sql/authorizer.rs:48` and `src-tauri/src/extensions/sql/mod.rs:182`
+- [X] T022 [US1] Map the crate's `CrdtSetupError::PrimaryKey*` to an extension migration error that names the table, where extension migrations run (research R10)
+- [X] T023 [US1] Make T019 and T020 pass; commit `feat(sync): converge re-keyed rows and refuse extension tables that break the key rule`
+
+**Deviation**: T019 runs as a two-device unit test in `src-tauri/src/sync/row_ids_merge_tests.rs` on the shared
+sync test harness, each table written through the app's own insert (`extensions::kv::SYNCED_INSERT`,
+`model_checks::store::write_row`); T020 lives in `src-tauri/src/extensions/sql/migrate_key_rule_tests.rs`, beside the
+migration runner.
 
 **Checkpoint**: US1 acceptance scenarios 1–4 hold.
 

@@ -327,3 +327,6 @@ INSERT INTO t:settings (id) SELECT 'n' || count(*) FROM t:settings",
     assert_eq!(migrate(&s).unwrap(), ["0000_settings"]);
     assert_eq!(s.count(&t("SELECT count(*) FROM t:settings")), 2);
 }
+
+#[path = "migrate_key_rule_tests.rs"]
+mod key_rule;
