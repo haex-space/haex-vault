@@ -43,7 +43,7 @@ needs a key that protects something, and the passphrase is public anyway.
 public seed (identity, device names, the known entries, the test extension installed from its bundle, a published
 passphrase), prints the content fingerprint, and a CI job builds it, checks that the fingerprint equals the constant in the
 app and uploads it as a workflow artifact; the release attaches it. The passphrase is a documented test value. A new ADR
-(`0030`, a task of the first stage) records that, following ADR 0012.
+(`0031`; `0030` is taken, a task of the first stage) records that, following ADR 0012.
 
 **Rationale**: Principle I forbids committing passwords and encrypted secret blobs. A vault file is both. ADR 0012 already
 established the pattern for test keys derived from a public seed; the passphrase is the same case (protects nothing, says so,
@@ -219,7 +219,7 @@ declaration with its confirmation.
 
 ## R18. Results, deletion and spec 112
 
-**Decision**: The core tables and report folder (`<vault>/selftest/`) are the clearable `self-test` kind of spec 112.
+**Decision**: The core tables `selftest_runs_no_sync` and `selftest_results_no_sync` and the report folder (`<vault>/selftest/`) are the clearable `self-test` kind of spec 112; `selftest_state_no_sync` is the protected kind `self-test-state`, because a deletion removes every row of every table of its kind and would end the declaration. The kind `self-test` has an owner that refuses while a run is active (`busy`).
 The extension's result table is a temporary buffer: the app deletes each run's rows after harvesting them, leaving only the
 core copy. Startup cleanup clears leftover buffer rows for interrupted runs; deleting one run also clears any matching
 buffer rows. Deleting all results is the registry's `local_data_clear("self-test")`. Deleting one run is a `DELETE` by run id
