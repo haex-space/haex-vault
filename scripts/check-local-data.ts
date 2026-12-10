@@ -308,7 +308,15 @@ test('the clear-all result explains skipped compaction and incomplete measuremen
   assert.notEqual(end, -1)
   assert.match(
     handler,
+    /kindIds:\s*clearAllPlan\([\s\S]*?map\(\(kind\) => kind\.id\)/,
+  )
+  assert.match(
+    handler,
     /outcome\.needsBytes === null[\s\S]*?resultNeedsRoom[\s\S]*?formatKindSize\(outcome\.needsBytes\)/,
+  )
+  assert.match(
+    handler,
+    /result\.kinds\.every\([\s\S]*?outcome\.complete && outcome\.measurementError === null[\s\S]*?\)/,
   )
   assert.match(
     handler,
@@ -324,6 +332,14 @@ test('the action that deletes everything is a guardrail no agent calls', () => {
   assert.equal(action.scope, 'guardrails')
   assert.equal(action.effect, 'destructive')
   assert.equal(action.agentCallable, false)
+  assert.ok(action.input.properties)
+  assert.deepEqual(action.input.properties.kindIds, {
+    type: 'array',
+    items: { type: 'string' },
+    description:
+      'The ids of the kinds listed in the confirmation as clearable.',
+  })
+  assert.deepEqual(action.input.required, ['kindIds'])
   assert.ok(
     !listAgentActions(ALL_ACTIONS, (key) => key).some(
       (candidate) => candidate.actionId === action.id,

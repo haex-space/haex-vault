@@ -124,6 +124,10 @@ async function clearAllAsync() {
   clearing.value = true
   try {
     const reports = (await clearEverything({
+      kindIds: clearAllPlan(
+        overview.value?.kinds ?? [],
+        includeShared.value,
+      ).map((kind) => kind.id),
       includeShared: includeShared.value,
     })) as LocalDataReport[]
     if (disposed) return
@@ -149,7 +153,11 @@ async function clearAllAsync() {
       ),
       ...(outcome.measurementError === null
         ? []
-        : [t('settings.localData.resultMeasurement')]),
+        : [
+            t('settings.localData.resultMeasurement', {
+              name: nameOfKind(outcome.kindId),
+            }),
+          ]),
     ])
     const description = [
       t('settings.localData.resultFreed', {
@@ -157,7 +165,11 @@ async function clearAllAsync() {
       }),
       ...lines,
     ].join('\n')
-    if (result.kinds.every((outcome) => outcome.complete)) {
+    if (
+      result.kinds.every(
+        (outcome) => outcome.complete && outcome.measurementError === null,
+      )
+    ) {
       toast.success(t('settings.localData.clearAllResultTitle'), {
         description,
       })
@@ -209,7 +221,11 @@ async function clearAsync() {
         ),
         ...(outcome.measurementError === null
           ? []
-          : [t('settings.localData.resultMeasurement')]),
+          : [
+              t('settings.localData.resultMeasurement', {
+                name: titleOf(kind),
+              }),
+            ]),
       ].join('\n')
       toast.error(
         t('settings.localData.resultAttentionTitle', { name: titleOf(kind) }),

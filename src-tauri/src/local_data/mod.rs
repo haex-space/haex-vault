@@ -109,6 +109,9 @@ mod clear_tests;
 #[path = "copy_tests.rs"]
 mod copy_tests;
 #[cfg(test)]
+#[path = "commands_tests.rs"]
+mod commands_tests;
+#[cfg(test)]
 #[path = "folders_tests.rs"]
 mod folders_tests;
 #[cfg(test)]

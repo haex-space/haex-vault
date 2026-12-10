@@ -22,7 +22,7 @@ use crate::identity::{
 };
 use crate::instances::vault_paths::VaultPaths;
 
-const VAULT: &str = "list-test";
+pub(super) const VAULT: &str = "list-test";
 const EXTENSION_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 /// A migrated vault in the folder layout the app uses: `<data>/vaults/<VAULT>/vault.db`.
@@ -77,7 +77,11 @@ pub(super) fn insert_rows(conn: &Connection, table: &str, count: usize, marker: 
                 let value = if kind.contains("INT") {
                     (i + 1).to_string()
                 } else if kind.contains("BLOB") {
-                    "randomblob(600)".to_owned()
+                    if name == "\"device_secret\"" {
+                        "randomblob(32)".to_owned()
+                    } else {
+                        "randomblob(600)".to_owned()
+                    }
                 } else {
                     format!("'{marker}-{i}-' || hex(randomblob(400))")
                 };
@@ -111,7 +115,7 @@ pub(super) fn kind<'a>(overview: &'a LocalDataOverview, id: &str) -> &'a LocalDa
 pub(super) struct Fixture {
     pub(super) paths: VaultPaths,
     pub(super) roots: Roots,
-    pub(super) db: Database,
+    pub(super) db: Arc<Database>,
     _dir: tempfile::TempDir,
     // Dropped last. The deletion barrier is one per process, so tests that clear the same kind
     // must not overlap.
@@ -135,7 +139,7 @@ pub(super) fn fixture() -> Fixture {
     Fixture {
         paths,
         roots,
-        db,
+        db: Arc::new(db),
         _dir: dir,
         _serial: serial,
     }

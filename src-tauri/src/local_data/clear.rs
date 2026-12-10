@@ -172,7 +172,10 @@ pub fn clear_kind(
     let before_tables = (env.table_bytes)(env.db, &tables)?;
 
     if let Some(owner) = owner {
-        owner.before()?;
+        if let Err(error) = owner.before() {
+            owner.after();
+            return Err(error);
+        }
     }
     let outcome = run(env, target, owner, &folders, &tables);
     if let Some(owner) = owner {

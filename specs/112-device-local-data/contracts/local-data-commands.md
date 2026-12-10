@@ -45,17 +45,15 @@ LocalDataReport {
 }
 ```
 
-## `local_data_clear_all() -> LocalDataReport[]`
+## `local_data_clear_all(kindIds: string[], includeShared: bool) -> LocalDataReport[]`
 
-Deletes every clearable kind with data and not busy; protected kinds are not touched. One report per kind, in order,
-including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when
-the call says so: `local_data_clear_all(includeShared: bool)`, default `false`, so the single confirmation of the page
-lists exactly what is deleted (a shared kind needs its own sentence, FR-013).
+Deletes only the clearable kinds named in the confirmation, including kinds that gained data since the page listed them;
+protected kinds are not touched. One report per named, still-clearable kind, in order, including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when the call says so: `includeShared` defaults to `false`, and is additionally filtered by scope on the backend.
 
 ## Catalog action
 
-`settings.localData.clear` `{ kindId }` and `settings.localData.clearAll` `{ includeShared }`, scope `guardrails`
-(never in `set_agent_actions`). Their handlers call the commands.
+`settings.localData.clear` `{ kindId }` and `settings.localData.clearAll` `{ kindIds, includeShared }`, scope `guardrails`
+(never in `set_agent_actions`). The clear-all handler forwards the ids from the confirmation to the command.
 
 ## Event
 

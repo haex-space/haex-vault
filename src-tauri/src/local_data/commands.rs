@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 use super::clear::{authorize, clear_kind, ClearEnv, Clearable};
 use super::clear_all::{clear_all, kinds_to_clear};
@@ -38,8 +38,8 @@ pub const CHANGED_EVENT: &str = "local-data://changed";
 
 /// The owners that need the running app (the extension host, the chat); every other kind's owner
 /// comes from [`owner_of`].
-async fn owner_with_app(
-    app: &AppHandle,
+async fn owner_with_app<R: Runtime>(
+    app: &AppHandle<R>,
     state: &State<'_, AppState>,
     chat: &State<'_, ChatState>,
     db: &VaultDb,
@@ -75,8 +75,8 @@ async fn owner_with_app(
 
 /// Deletes one kind that [`authorize`] let through, then tells an open page. Shared by the deletion of one
 /// kind and of everything.
-async fn clear_one(
-    app: &AppHandle,
+async fn clear_one<R: Runtime>(
+    app: &AppHandle<R>,
     state: &State<'_, AppState>,
     chat: &State<'_, ChatState>,
     db: &VaultDb,
@@ -120,20 +120,22 @@ pub async fn local_data_clear(
     clear_one(&app, &state, &chat, &db, &roots, target).await
 }
 
-/// Deletes every clearable kind that has data, one after the other, and gives one report per kind in the
-/// order of the registry. Kinds that are shared with other vaults only when `include_shared` says so;
-/// protected kinds never. A kind in use is reported in `left` and the others still go (spec 112 US4).
+/// Deletes every kind the confirmation named, one after the other, and gives one report per kind in the
+/// order of the registry. Only the confirmed ids are deleted, and only when they are clearable; kinds
+/// that are shared with other vaults only when `include_shared` says so; protected kinds never. A kind
+/// in use is reported in `left` and the others still go (spec 112 US4).
 #[tauri::command]
-pub async fn local_data_clear_all(
-    app: AppHandle,
+pub async fn local_data_clear_all<R: Runtime>(
+    app: AppHandle<R>,
     state: State<'_, AppState>,
     chat: State<'_, ChatState>,
+    kind_ids: Vec<String>,
     include_shared: bool,
 ) -> Result<Vec<LocalDataReport>> {
     let db = active_database(&state)?;
     let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
     let roots = Roots::from_app(&app, Some(&vault))?;
-    let targets = kinds_to_clear(&overview(&app, &db, &vault).await?, include_shared);
+    let targets = kinds_to_clear(&kind_ids, include_shared);
     Ok(clear_all(targets, |target| {
         clear_one(&app, &state, &chat, &db, &roots, target)
     })

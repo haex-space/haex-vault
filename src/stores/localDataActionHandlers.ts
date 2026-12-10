@@ -17,6 +17,7 @@ export function registerLocalDataActionHandlers(wm: WmStore): void {
   )
   wm.registerGlobalActionHandler('settings.localData.clearAll', ({ input }) =>
     invoke<LocalDataReport[]>('local_data_clear_all', {
+      kindIds: Array.isArray(input.kindIds) ? input.kindIds.map(String) : [],
       includeShared: input.includeShared === true,
     }),
   )

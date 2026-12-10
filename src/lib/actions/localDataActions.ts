@@ -38,12 +38,19 @@ export const LOCAL_DATA_ACTIONS: readonly ActionDefinition[] = [
     input: {
       type: 'object',
       properties: {
+        kindIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'The ids of the kinds listed in the confirmation as clearable.',
+        },
         includeShared: {
           type: 'boolean',
           description:
             'Also delete the kinds that every vault of this device shares. Without it only the kinds of this vault go.',
         },
       },
+      required: ['kindIds'],
     },
     effect: 'destructive',
     result: { type: 'array' },
