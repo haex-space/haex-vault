@@ -25,6 +25,7 @@ import ts from 'typescript'
 import { createVaultDataHub } from '../../src/lib/sync/vaultData.ts'
 import { nextTick, reactive } from 'vue'
 import { resolveChatStateModelImport } from './chat-state-model-imports.ts'
+import { wmTabDouble } from './chat-state-wm-tab.ts'
 import {
   CJS_OPTIONS,
   composablePath,
@@ -172,6 +173,8 @@ export interface PageGlobals {
     string,
     (context: { input: Record<string, unknown> }) => unknown
   >
+  /** Every `requestAttention`/`clearAttention` call of the page's tab, in order. */
+  attention?: ('request' | 'clear')[]
 }
 
 /** A tab router double for the chat page (spec 020-tab-navigation): a real linear history of paths,
@@ -475,24 +478,7 @@ export function createChatState(
         return { ok: true, result: null }
       },
     }),
-    () => ({
-      tabId: '',
-      windowId: '',
-      requestAttention: () => {},
-      clearAttention: () => {},
-      setTitle: () => {},
-      registerCloseGuard: () => () => {},
-      closeSelf: () => {},
-      appId: 'system.chat',
-      openApp: () => {},
-      registerActionHandler: (
-        id: string,
-        handler: (context: { input: Record<string, unknown> }) => unknown,
-      ) => {
-        pageGlobals.actionHandlers?.set(id, handler)
-        return () => pageGlobals.actionHandlers?.delete(id)
-      },
-    }),
+    () => wmTabDouble(pageGlobals),
     () => pageGlobals.tabRouter ?? createRecordingTabRouter(),
     req('~/composables/useChatNavigation').useChatNavigation,
     (id: string) =>
