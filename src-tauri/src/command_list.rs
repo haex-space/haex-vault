@@ -160,6 +160,8 @@ macro_rules! command_list_with {
         message_history::commands::message_history_session,
         message_history::commands::message_history_record,
         message_history::commands::message_history_list,
+        message_history::commands::message_history_around,
+        message_history::commands::message_history_reach,
         list_instances,
         create_instance,
         import_instance,

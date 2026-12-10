@@ -2270,6 +2270,23 @@
         "warning": "Warning",
         "success": "Done",
         "info": "Notice"
+      },
+      "logUnreadable": "The log cannot be read. Only the messages of the app and of the extensions are listed.",
+      "verbose": {
+        "title": "Log: Standard",
+        "description": "With “Verbose” the app writes more lines – helpful when you track down an error."
+      },
+      "reach": {
+        "title": "How far back the history reaches",
+        "toasts": "Messages of the app",
+        "log": "Log",
+        "extensions": "Extensions",
+        "none": "Nothing yet"
+      },
+      "sheet": {
+        "copy": "Copy",
+        "copied": "Copied",
+        "around": "What happened around it"
       }
     }
   },

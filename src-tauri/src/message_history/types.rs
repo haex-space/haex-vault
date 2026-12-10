@@ -152,3 +152,16 @@ pub struct MessageHistoryPage {
     /// False when the diagnostic log could not be read (FR-014); the toasts are still listed.
     pub log_readable: bool,
 }
+
+/// How far back each source reaches: the Unix milliseconds of its oldest entry, `null` when it holds
+/// none (FR-008).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct MessageHistoryReach {
+    #[ts(type = "number | null")]
+    pub toasts: Option<i64>,
+    #[ts(type = "number | null")]
+    pub log: Option<i64>,
+    #[ts(type = "number | null")]
+    pub extensions: Option<i64>,
+}
