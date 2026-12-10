@@ -84,7 +84,8 @@ store and cannot change during that store's lifetime, even after replay-protecti
 ## Results (host to controller, control stream)
 
 Every command gets exactly one `result` (sent on the control stream even for a session command), except a
-`storeUnavailable` refusal that is not held or is lost in a restart (below); the result of an `output` that needs an
+`storeUnavailable` refusal that is not held or is lost in a restart (below), and the commands of a sender not on the
+host's list after its first, or of any such sender beyond `UNLISTED_SENDERS_MAX` (32) on record (spec FR-009); the result of an `output` that needs an
 upload, and a held refusal, may follow results of later commands:
 
 ```text
@@ -198,7 +199,8 @@ retry changes, as for every event.
    one that names another session's request id is `notOpen`.
 3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.
 4. A `start` whose own validity is longer than the start validity is `validityTooLong`.
-5. A command from a sender not on the host's list is `notAllowed` and is in the log.
+5. A command from a sender not on the host's list is `notAllowed` and is in the log; its next command gets no result and
+   only raises the count of its log row. A flood under fresh keys costs at most 32 results and 33 log rows.
 6. A `history` after N returns exactly the events above N, in order, however long the controller was away; if N is greater
    than the latest sequence, it is refused as `rangeBeyondLatest`.
 7. A step whose result is longer than the cap carries a shortened text with `truncated: true` and an `outputId`; `output`

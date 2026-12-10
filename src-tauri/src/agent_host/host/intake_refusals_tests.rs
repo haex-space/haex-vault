@@ -81,7 +81,7 @@ fn a_message_of_an_unknown_type_or_an_event_is_logged_and_ignored() {
 }
 
 #[test]
-fn a_sender_that_is_not_on_the_list_is_refused_and_logged() {
+fn a_sender_that_is_not_on_the_list_is_refused_and_counted() {
     let rig = rig();
     let outsider = TestSeal::new(stranger());
     let sealed = rig.seal_from(&outsider, &rig.envelope(MessageType::Stop, json!({})));
@@ -90,10 +90,14 @@ fn a_sender_that_is_not_on_the_list_is_refused_and_logged() {
         refused(Reason::NotAllowed, 1)
     );
     assert_eq!(rig.stop.calls(), 0);
-    let row = rig.store.command_log().expect("log").pop().expect("row");
+    assert!(rig.store.command_log().expect("log").is_empty());
+    let row = crate::agent_host::host::unlisted::rows(&rig.store)
+        .expect("rows")
+        .pop()
+        .expect("row");
     assert_eq!(
-        (row.sender, row.reason.as_deref()),
-        (stranger(), Some("notAllowed"))
+        (row.sender, row.last_type.as_str(), row.count),
+        (Some(stranger()), "stop", 1)
     );
 }
 

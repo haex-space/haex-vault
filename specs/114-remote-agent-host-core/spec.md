@@ -95,6 +95,14 @@ interface yet.
   reason `hostRestarted`, appended by the recovery for every fetch still waiting, so every command keeps exactly one
   result. A failed upload is refused `blobUnavailable`.
 
+### Session 2026-12-10 (operator, before the polish PR, T069)
+
+- Q: How is what a sender not on the list can cost the host bounded, when keys are free to mint? → A: Such a sender gets
+  the `notAllowed` result only for its first command, then nothing. It has one log row with a count, its first and last
+  time and the type of its last message. Only `UNLISTED_SENDERS_MAX` (32) such senders get a row of their own and a
+  result; the messages of every further one are counted in one shared row, with no result. Messages that are no command
+  count the same way. At most 32 results and 33 rows, whatever is sent.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Events arrive in order and without loss, also after an absence (Priority: P1)
@@ -251,6 +259,8 @@ without repeating the spike.
 - A `history` request whose `after` sequence is greater than the session's latest sequence is refused as
   `rangeBeyondLatest`; an unknown session is refused as `unknownSession`. Neither case crashes the host.
 - A message of an unknown type: logged and ignored, never fatal.
+- A flood of commands from senders not on the list, each under a new key: at most 32 `notAllowed` results and 33 log rows
+  in all (FR-009, FR-010); senders on the list are not affected.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
@@ -306,17 +316,24 @@ without repeating the spike.
   commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
   `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
   command, its refusal `storeUnavailable` is held and sent once the store can safely allocate a result sequence; a refusal
-  that is not held, or is lost in a restart, is the one exception to "exactly one result" (FR-018).
+  that is not held, or is lost in a restart, and a command of a sender not on the list beyond its first (FR-009), are the
+  exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
-  others. Where the list comes from in production (the signed device list) is step 3; here it is configured.
+  others, within a bound: a sender not on the list gets the `notAllowed` result only for its first command, and only while
+  fewer than `UNLISTED_SENDERS_MAX` (32) senders not on the list are on record; every other message from a sender not on
+  the list gets no result. Where the list comes from in production (the signed device list) is step 3; here it is
+  configured.
 - **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome. Log rows of
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
   because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first. A command whose `storeUnavailable`
-  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it.
+  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it. Messages of senders not on
+  the list are not logged row by row: each such sender has one row with a count, its first and last time and the type of
+  its last message, for at most `UNLISTED_SENDERS_MAX` senders; the messages of every further sender are counted in one
+  shared row. These rows are kept until the person deletes them.
 
 **Sessions and questions**
 
