@@ -274,7 +274,7 @@ async fn escaped_step_text_stays_within_the_serialized_recovery_cap() {
     let output_id = step.body["outputId"].as_str().expect("full text output id");
     assert_eq!(
         host.store
-            .output_data(&id, output_id)
+            .transaction(|tx| tx.output_data(&id, output_id))
             .expect("the full step text is stored"),
         vec![0; STEP_TEXT_BYTES]
     );
