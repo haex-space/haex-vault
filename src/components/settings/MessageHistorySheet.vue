@@ -6,7 +6,6 @@
  * monospace.
  */
 import { invoke } from '@tauri-apps/api/core'
-import { useClipboard } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import type { MessageHistoryEntry } from '@bindings/MessageHistoryEntry'
 
@@ -17,7 +16,6 @@ const AROUND_ERROR_TOAST = 'message-history-around'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { isSupported } = useClipboard()
 
 const neighbours = ref<MessageHistoryEntry[]>([])
 const loading = ref(false)
@@ -93,10 +91,6 @@ async function copyText(text: string) {
 
 async function copyAsync() {
   if (!props.entry) return
-  if (!isSupported.value) {
-    toast.error(t('settings.messageHistory.messageActions.copyFailed'))
-    return
-  }
   try {
     await copyText(plain(props.entry))
     toast.success(t('settings.messageHistory.sheet.copied'))

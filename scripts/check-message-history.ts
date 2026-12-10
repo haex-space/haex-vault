@@ -23,13 +23,10 @@ const MESSAGE_HISTORY_SHEET = readFileSync(
 )
 
 test('copy does not report success after a failed clipboard write', () => {
+  assert.doesNotMatch(MESSAGE_HISTORY_SHEET, /isSupported|useClipboard/)
   assert.match(
     MESSAGE_HISTORY_SHEET,
-    /const \{ isSupported \} = useClipboard\(\)/,
-  )
-  assert.match(
-    MESSAGE_HISTORY_SHEET,
-    /if \(!isSupported\.value\)[\s\S]*?copyFailed[\s\S]*?return/,
+    /if \(navigator\.clipboard\?\.writeText\)[\s\S]*?return[\s\S]*?document\.execCommand\('copy'\)/,
   )
   assert.match(
     MESSAGE_HISTORY_SHEET,
