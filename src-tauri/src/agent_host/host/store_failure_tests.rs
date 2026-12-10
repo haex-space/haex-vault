@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::agent_host::host::commands::{Dropped, Received};
 use crate::agent_host::host::request_store::RequestState;
+use crate::agent_host::host::sessions::EndCleanup;
 use crate::agent_host::host::store::{StoreError, StoredEvent};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{
@@ -278,9 +279,11 @@ async fn a_queued_answer_is_cancelled_once_the_end_commits() {
             &id,
             "error",
             Some("storeUnavailable"),
-            "sessionEnded",
-            &jobs,
-            host.clock.now(),
+            EndCleanup {
+                closed_reason: "sessionEnded",
+                jobs: &jobs,
+                now: host.clock.now(),
+            },
         )?;
         Err(StoreError::Corrupt("simulate a failed commit"))
     });

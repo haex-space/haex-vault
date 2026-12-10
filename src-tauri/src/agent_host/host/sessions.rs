@@ -30,6 +30,12 @@ mod sessions_types;
 pub(crate) use sessions_types::fits_recovery_item;
 pub use sessions_types::{shorten, NewSession, Origin};
 
+pub(crate) struct EndCleanup<'a> {
+    pub(crate) closed_reason: &'a str,
+    pub(crate) jobs: &'a [Job],
+    pub(crate) now: i64,
+}
+
 /// The sessions of one host. Cheap to clone: everything in it is shared.
 #[derive(Clone)]
 pub struct Sessions {
@@ -386,8 +392,19 @@ impl Sessions {
     ) -> Result<(), StoreError> {
         let now = (self.clock)();
         let jobs = self.queues().detach(id);
-        self.store
-            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", &jobs, now))?;
+        self.store.transaction(|tx| {
+            self.end_in(
+                tx,
+                id,
+                state,
+                reason,
+                EndCleanup {
+                    closed_reason: "sessionEnded",
+                    jobs: &jobs,
+                    now,
+                },
+            )
+        })?;
         self.queues().finish_detach(id);
         self.wake.notify_one();
         Ok(())
@@ -400,9 +417,7 @@ impl Sessions {
         id: &str,
         state: &str,
         reason: Option<&str>,
-        closed_reason: &str,
-        jobs: &[Job],
-        now: i64,
+        cleanup: EndCleanup<'_>,
     ) -> Result<(), StoreError> {
         let Some(session) = tx.session(id)? else {
             return Err(StoreError::Corrupt("a session to end does not exist"));
@@ -410,15 +425,15 @@ impl Sessions {
         if session.state == "done" || session.state == "error" {
             return Ok(());
         }
-        self.cancel_queue_in(tx, id, jobs, now)?;
-        self.close_requests(tx, id, closed_reason, now)?;
-        tx.set_session_state(id, state, reason, Some(now))?;
+        self.cancel_queue_in(tx, id, cleanup.jobs, cleanup.now)?;
+        self.close_requests(tx, id, cleanup.closed_reason, cleanup.now)?;
+        tx.set_session_state(id, state, reason, Some(cleanup.now))?;
         self.append(
             tx,
             id,
             MessageType::State,
             &json!({ "state": state, "reason": reason }),
-            now,
+            cleanup.now,
         )?;
         Ok(())
     }

@@ -10,7 +10,7 @@
 
 use super::log::{self, LogOutcome};
 use super::results::{self, Answer};
-use super::sessions::Sessions;
+use super::sessions::{EndCleanup, Sessions};
 use super::store::StoreError;
 use crate::agent_host::protocol::envelope::{Outcome, Reason};
 
@@ -47,9 +47,11 @@ impl Sessions {
                     id,
                     "error",
                     Some("hostRestarted"),
-                    "hostRestarted",
-                    &[],
-                    now,
+                    EndCleanup {
+                        closed_reason: "hostRestarted",
+                        jobs: &[],
+                        now,
+                    },
                 )?;
             }
             Ok(Recovered {
@@ -83,10 +85,19 @@ impl Sessions {
         for id in ids {
             let jobs = self.queues().detach(&id);
             let reason = Some("storeUnavailable");
-            match self
-                .store()
-                .transaction(|tx| self.end_in(tx, &id, "error", reason, "sessionEnded", &jobs, now))
-            {
+            match self.store().transaction(|tx| {
+                self.end_in(
+                    tx,
+                    &id,
+                    "error",
+                    reason,
+                    EndCleanup {
+                        closed_reason: "sessionEnded",
+                        jobs: &jobs,
+                        now,
+                    },
+                )
+            }) {
                 Ok(()) => {
                     self.queues().finish_detach(&id);
                     ended += 1;
