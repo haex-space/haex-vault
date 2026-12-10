@@ -13,3 +13,8 @@ pub(crate) mod memory_blobs;
 pub(crate) mod memory_relay;
 pub(crate) mod rng;
 pub(crate) mod test_seal;
+
+/// The scenario of quickstart.md (T066), run as `agent_host::testing::quickstart`.
+#[cfg(test)]
+#[path = "quickstart_tests.rs"]
+mod quickstart;
