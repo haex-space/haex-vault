@@ -2,8 +2,8 @@
 // web view the application uses on this machine (FR-011). A driver that differs fails in ways that look
 // like application bugs, so this runs first and stops the run with a message that names the remedy.
 import { execFile } from 'node:child_process'
-import { accessSync, constants, readFileSync, statSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { accessSync, constants, realpathSync, statSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 
 /** The tools the suite needs from the machine, by the name they are found under. */
 export const REQUIRED_TOOLS = [
@@ -115,28 +115,29 @@ const REMEDIES: Record<ToolName, string> = {
   'xvfb-run': `${DEV_SHELL}, or install the xvfb package that ships it`,
 }
 
-function readTrimmed(file: string): string | null {
+/**
+ * The version of a driver from a Nix webkitgtk package, from its store path
+ * (`/nix/store/<hash>-webkitgtk-2.54.1+abi=4.1/bin/WebKitWebDriver`). The path is resolved first, so
+ * a link to the driver counts like the driver itself.
+ */
+export function storePathVersion(driverPath: string): string | null {
+  let real: string
   try {
-    return readFileSync(file, 'utf8').trim()
+    real = realpathSync(driverPath)
   } catch {
     return null
   }
+  return (
+    /-webkitgtk-(\d+\.\d+\.\d+)[^/]*\/bin\/WebKitWebDriver$/.exec(real)?.[1] ??
+    null
+  )
 }
 
 async function driverVersionOf(
   driverPath: string,
   run: CommandRunner,
 ): Promise<{ version?: string; problem?: string }> {
-  // The delivered driver is a link into another package, so the file is looked up next to the path the
-  // driver was found under, not next to where the link points.
-  const file = join(
-    dirname(dirname(driverPath)),
-    'share',
-    'webkit-webdriver',
-    'version',
-  )
-  const fromFile = readTrimmed(file)
-  const version = fromFile === null ? null : normalizeVersion(fromFile)
+  const version = storePathVersion(driverPath)
   if (version !== null) return { version }
   const installed = await run(
     'dpkg-query',
@@ -149,7 +150,7 @@ async function driverVersionOf(
       : null
   if (fromPackage !== null) return { version: fromPackage }
   return {
-    problem: `cannot determine the version of ${driverPath}: there is no version file at ${file} and dpkg-query does not know the package webkit2gtk-driver`,
+    problem: `cannot determine the version of ${driverPath}: it is not inside a Nix webkitgtk package and dpkg-query does not know the package webkit2gtk-driver`,
   }
 }
 
@@ -188,7 +189,7 @@ export async function checkPreflight(input: {
       : null
   if (webview === null) {
     messages.push(
-      'cannot determine the version of the web view: `pkg-config --modversion webkit2gtk-4.1` failed; install the development files (libwebkit2gtk-4.1-dev) or run through scripts/with-nix-host-bridge.sh, which points PKG_CONFIG_PATH at the host web view',
+      'cannot determine the version of the web view: `pkg-config --modversion webkit2gtk-4.1` failed; enter the dev shell with `nix develop`, which provides webkitgtk, or install the development files (libwebkit2gtk-4.1-dev)',
     )
   } else {
     webviewVersion = webview
@@ -200,7 +201,7 @@ export async function checkPreflight(input: {
     driverVersion !== webviewVersion
   ) {
     messages.push(
-      `WebKitWebDriver is ${driverVersion} but the web view the application uses is ${webviewVersion}; the two must be the same version. Remedy: make them agree (update the driver through haex-vault's atoms pin or update the host's web view), then enter the dev shell again with \`nix develop\`; without Nix, install the driver package that matches libwebkit2gtk-4.1 ${webviewVersion}`,
+      `WebKitWebDriver is ${driverVersion} but the web view the application uses is ${webviewVersion}; the two must be the same version. Remedy: enter the dev shell again with \`nix develop\`, where both come from the same webkitgtk package; without Nix, install the driver package that matches libwebkit2gtk-4.1 ${webviewVersion}`,
     )
   }
 

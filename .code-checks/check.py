@@ -426,6 +426,7 @@ def _message_findings(message_file: str | None, commits: str | None) -> list[str
             _git(root, "log", "-1", "--format=%B", commit),
             conventional=conventional,
             autosquash=False,
+            stored=True,
         )
     ]
 

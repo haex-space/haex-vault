@@ -190,11 +190,13 @@ sudo dnf group install "c-development"
 
 `libasound`/`alsa-lib` is for microphone input (the default `voice` feature).
 
-The repository's Nix devShell supplies the compiler, Java, Android SDK/NDK,
-and CUDA build environment. On x86-64 Linux it uses the host's WebKitGTK
-and GPU driver libraries through `scripts/with-nix-host-bridge.sh`. The bridge
-discovers standard and Debian/Ubuntu multiarch library directories and selects
-a matching libc and loader. Install the host development packages above first.
+The repository's Nix devShell supplies everything instead, WebKitGTK and the
+GTK stack included: the compiler, Java, Android SDK/NDK and the CUDA build
+environment. The packages above are not needed with it. `pnpm tauri:dev` and
+`pnpm test:e2e` run the app with Nix's Mesa as its GL stack
+(`scripts/with-nix-gl.sh`, the devShell's `haex-nix-gl`); only the NVIDIA
+CUDA driver comes from the host, because it has to match the loaded kernel
+module.
 
 ```bash
 nix develop --command pnpm install --frozen-lockfile
@@ -217,7 +219,7 @@ When switching an existing build directory from the host toolchain to Nix,
 clear llama.cpp's cached compiler paths once:
 
 ```bash
-nix develop --command scripts/with-nix-host-bridge.sh cargo clean \
+nix develop --command cargo clean \
   --manifest-path src-tauri/Cargo.toml -p llama-cpp-sys-2
 ```
 
@@ -252,9 +254,9 @@ pnpm tauri:dev      # development build with hot reload
 pnpm tauri:build    # release bundle
 ```
 
-On Windows run `pnpm tauri dev` and `pnpm tauri build` instead. The
-`tauri:*` scripts go through a Bash wrapper (`scripts/with-nix-host-bridge.sh`)
-that only matters inside the Linux Nix devShell.
+On Windows run `pnpm tauri dev` instead. `tauri:dev` goes through a Bash
+wrapper (`scripts/with-nix-gl.sh`) that only matters inside the Linux Nix
+devShell.
 
 The first Rust build compiles llama.cpp and takes several minutes. NVIDIA GPUs: `pnpm tauri:dev:cuda`. On a
 Mac llama.cpp uses the GPU (Metal) without a flag. See
@@ -272,8 +274,9 @@ cargo install tauri-driver --locked --version 2.0.6
 pnpm test:e2e
 ```
 
-`WebKitWebDriver` must be the same version as the host's WebKitGTK. The
-suite checks this before it starts.
+`WebKitWebDriver` must be the same version as the WebKitGTK the app uses. The
+suite checks this before it starts; in the Nix devShell both come from the same
+package.
 
 The same suite also runs against the Android app in an emulator; see
 [scripts/e2e/PLATFORMS.md](scripts/e2e/PLATFORMS.md).
@@ -411,11 +414,8 @@ otherwise it prints a warning and skips. CI checks the full tree.
 
 ### Local inference build
 
-When using the Linux Nix devShell, run Rust/Tauri commands through
-`scripts/with-nix-host-bridge.sh`. WebKitGTK 4.1 is intentionally provided by
-the host system because its helper binaries must match the host runtime; the
-host development package (for example `libwebkit2gtk-4.1-dev` on Debian/
-Ubuntu) must be installed. Outside the Nix devShell, the wrapper is a no-op.
+In the Linux Nix devShell every library comes from Nix, WebKitGTK 4.1
+included; `nix develop --command cargo …` needs no wrapper.
 
 HaexVault uses **llama.cpp** (`llama-cpp-2` 0.1.160) as its only local LLM
 engine, behind the default `llm-llamacpp` feature (spec 070,

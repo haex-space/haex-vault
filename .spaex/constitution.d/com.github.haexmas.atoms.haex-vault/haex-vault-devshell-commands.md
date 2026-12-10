@@ -21,9 +21,9 @@ different version than CI uses. The agent SHOULD run them through
 
 1. Frontend and script commands: `nix develop --command pnpm <script>`, for example
    `pnpm exec prettier --write <paths>`, `pnpm lint`, `pnpm typecheck`.
-2. Cargo needs the host bridge as well:
-   `nix develop --command scripts/with-nix-host-bridge.sh cargo <args>`. Plain
-   `nix develop --command cargo ...` fails in the GTK/WebKit sys crates.
+2. Cargo runs the same way: `nix develop --command cargo <args> --manifest-path
+   src-tauri/Cargo.toml`. Every library, WebKitGTK included, comes from the devShell;
+   nothing points the build at the host's libraries.
 3. A fresh worktree has no `node_modules`. Run `nix develop --command pnpm install
    --frozen-lockfile` in it before using `pnpm exec`; do not call the
    `node_modules/.bin/*` of another checkout from outside the devShell (its shim runs
