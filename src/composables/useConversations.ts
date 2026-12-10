@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { computed, ref } from 'vue'
+import { toast } from 'vue-sonner'
 import type { ChatConversation } from '@bindings/ChatConversation'
 import type { ChatConversationKind } from '@bindings/ChatConversationKind'
 import type { ContactHeader } from '@bindings/ContactHeader'
@@ -200,6 +201,8 @@ export function useConversations(errString: (error: unknown) => string) {
       error.value = null
     } catch (e: unknown) {
       error.value = errString(e)
+      // Every change of a chat or contact row refreshes: one toast, not one per failed refresh.
+      toast.error(error.value, { id: 'chat-conversations-refresh' })
     }
   }
 

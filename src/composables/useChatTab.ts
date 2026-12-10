@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { toast } from 'vue-sonner'
 import type { Message, Thread, useChat } from '~/composables/useChat'
 import type { ChoiceAnswer, PendingPrompt } from '~/lib/chat/prompts'
 import { respondChoiceAsync } from '~/composables/useChatChoices'
@@ -320,6 +321,12 @@ export function useChatTab(deps: {
       ? outcome.message
       : deps.errString(outcome.error)
   }
+  /** Runs a contact-conversation action; nothing else on the page shows its failure (spec 072). */
+  const runReported = (id: string, input: Record<string, unknown> = {}) => {
+    void attempt(id, input).then((message) => {
+      if (message !== null) toast.error(message)
+    })
+  }
 
   return {
     chatTitle,
@@ -331,8 +338,8 @@ export function useChatTab(deps: {
       openPeerConversation: (threadId: string) =>
         run('chat.contact.open', { threadId }),
       openDirect: (contactId: string) =>
-        run('chat.contact.openDirect', { contactId }),
-      openNotes: () => run('chat.notes.open'),
+        runReported('chat.contact.openDirect', { contactId }),
+      openNotes: () => runReported('chat.notes.open'),
       /** The "Agent" entry: its latest session, or a new one when there is none (FR-001). */
       openAgent: () => {
         const latest = state.threads.value[0]
@@ -341,11 +348,11 @@ export function useChatTab(deps: {
           : run('chat.conversation.new')
       },
       mute: (threadId: string, muted: boolean) =>
-        run('chat.conversation.mute', { threadId, muted }),
+        runReported('chat.conversation.mute', { threadId, muted }),
       deletePeer: (threadId: string) =>
-        run('chat.conversation.delete', { threadId }),
+        runReported('chat.conversation.delete', { threadId }),
       answerRequest: (threadId: string, answer: 'accept' | 'decline') =>
-        run(`chat.request.${answer}`, { threadId }),
+        runReported(`chat.request.${answer}`, { threadId }),
       sendPeer: (
         threadId: string,
         text: string,
