@@ -350,7 +350,7 @@ impl Sessions {
         };
         let (shown, cut) = shorten(&text, STEP_TEXT_BYTES);
         // What the host cuts is stored whole and named; what the agent cut before is only marked.
-        let output_id = cut.then(|| uuid::Uuid::new_v4().to_string());
+        let mut output_id = cut.then(|| uuid::Uuid::new_v4().to_string());
         let mut body = json!({
             "kind": kind,
             "text": shown,
@@ -366,6 +366,8 @@ impl Sessions {
             if shortened.pop().is_none() {
                 return Err(StoreError::Corrupt("a step cannot fit the recovery cap"));
             }
+            let id = output_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
+            body["outputId"] = Value::String(id.clone());
             body["text"] = Value::String(shortened);
             body["truncated"] = Value::Bool(true);
         }

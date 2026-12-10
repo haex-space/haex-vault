@@ -66,7 +66,7 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong`; the boundaries: accepted at expiry plus
       the tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
       `clockSkew`; the start maximum follows the host's configured start validity; the check keeps no state and the host hands it `max(clock.now, time_high_water_ms)` (T017), so a clock that moves back does not accept an expired message.
-- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 6 KiB, `MAX_RECOVERY_ITEM_BYTES` 5 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
       `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min) and
       `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
 - [x] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per stream (host events per session, results per
@@ -134,7 +134,7 @@ repaired from retained results with the original sequence numbers.
 - [x] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
       FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
       session `done`; a crash ends it `error` with reason `crashed`; a malformed line is a `raw` step and the session goes
-      on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (4 KiB) to `AH/protocol/limits.rs`.
+      on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (2 KiB) to `AH/protocol/limits.rs`.
 - [x] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
       yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
       filled; events carried in a `history` result apply like live ones, by their original sequence numbers; a result gap yields
@@ -184,7 +184,7 @@ reason, each checked for "no effect" or "effect exactly once".
 - [x] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
       valid answer wins and a second is `alreadyAnswered`; an answer to a closed request is `notOpen`; an answer that names
       another session's request id is `notOpen`; the `answered` event is appended; the session is `waiting` while a request is
-      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 4 KiB each, marked `truncated`, with the whole request stored as an output whose `outputId` the event carries; `output` chunks of at most `OUTPUT_CHUNK_BYTES` reassemble to the stored request, an unknown `outputId` is `malformed` and an offset past the end gives an empty chunk; a request that fits is not marked and has no `outputId`.
+      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 2 KiB each, marked `truncated`, with the whole request stored as an output whose `outputId` the event carries; `output` chunks of at most `OUTPUT_CHUNK_BYTES` reassemble to the stored request, an unknown `outputId` is `malformed` and an offset past the end gives an empty chunk; a request that fits is not marked and has no `outputId`.
 - [x] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
       an unknown project is `unknownProject`; a path or command line in the body is never passed on (the `StartSpec` holds
       only the folder the host resolved); the limit of parallel sessions gives `limitReached`; `instruction` reaches the
@@ -333,25 +333,25 @@ secret log (constitution I, research R12).
 **Independent test**: a reviewer reads a note and decides whether the design assumption stands, without repeating the spike.
 
 - [x] T053 [US5] S6, the reuse assessment of the chat transport: done with the plan, in `research.md`.
-- [ ] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
+- [x] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
       the relays named in the environment and reads them back with a second client; record the round-trip time, the largest
       event accepted, the rate before throttling, whether an expiration mark is honoured and whether non-stored events pass;
       write the note under S1 in `specs/114-remote-agent-host-core/research.md`.
-- [ ] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
+- [x] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
       permission request, in a session started by hand and one in VS Code; then a stop hook that returns an instruction;
       record the time limit, what the agent does after it, and whether the payload carries the session id; write the note
       under S2.
-- [ ] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
+- [x] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
       `claude agents --json`; record whether it continues the session or starts a copy and what the listing shows; write the
       note under S3.
-- [ ] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
+- [x] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
       second client and the VS Code extension; record what attaches; write the note under S4.
-- [ ] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
+- [x] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
       subscription and logs connection state and the time a published event takes to arrive, with the screen off for 10
       minutes and for an hour, with and without a foreground service; write the note under S5 and point the separate
       background spec at it.
-- [ ] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
-- [ ] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
+- [x] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
+- [x] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
       correct `docs/plans/2026-12-05-remote-agent-host-design.md` where a verdict changes it.
 
 ## Phase 8: Polish and cross-cutting
