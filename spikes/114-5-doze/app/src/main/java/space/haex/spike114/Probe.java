@@ -29,7 +29,7 @@ import okhttp3.WebSocketListener;
  */
 public final class Probe {
     private static Probe instance;
-    private static final Pattern SENT = Pattern.compile("sent=(\\d+)");
+    private static final Pattern SENT = Pattern.compile("sent=(\\d+) n=(\\d+)");
 
     private final Context context;
     private final Handler handler;
@@ -111,7 +111,7 @@ public final class Probe {
                 long now = System.currentTimeMillis();
                 if (text.startsWith("[\"EVENT\"")) {
                     Matcher m = SENT.matcher(text);
-                    log(m.find() ? "event delay=" + (now - Long.parseLong(m.group(1))) + "ms" : "event (no send time)");
+                    log(m.find() ? "event n=" + m.group(2) + " delay=" + (now - Long.parseLong(m.group(1))) + "ms" : "event (no send time)");
                 } else {
                     log("relay " + text.substring(0, Math.min(60, text.length())));
                 }
