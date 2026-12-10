@@ -275,7 +275,7 @@ async fn the_neighbours_come_from_every_source_within_ten_seconds() {
         (15_000, Level::Info, "long after"),
     ]);
     f.extension(vec![(3_000, "ext near")], false).await;
-    let near = around(&f.db, f.device, f.folder(), f.at(0), f.now())
+    let near = around(&f.db, f.device, f.folder(), f.at(0), None, f.now())
         .await
         .unwrap();
     assert_eq!(
@@ -286,6 +286,61 @@ async fn the_neighbours_come_from_every_source_within_ten_seconds() {
             ("extension", "ext near"),
         ]
     );
+}
+
+#[tokio::test]
+async fn the_neighbours_keep_the_nearest_extension_entries_beyond_the_read_cap() {
+    let f = Fixture::new();
+    f.extension(
+        (0..600).map(|i| (-9_000 + 16 * i, "burst")).collect(),
+        false,
+    )
+    .await;
+    let at = f.at(-9_000);
+    let anchor = (MessageHistorySource::Extension, merge::extension_key(1));
+    let near = around(
+        &f.db,
+        f.device,
+        f.folder(),
+        at,
+        Some(anchor.clone()),
+        f.now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(near.len(), merge::AROUND_MAX);
+    let keys: Vec<&str> = near.iter().map(|e| e.key.as_str()).collect();
+    let nearest: Vec<String> = (1..=merge::AROUND_MAX as i64)
+        .map(merge::extension_key)
+        .collect();
+    assert_eq!(
+        keys,
+        nearest.iter().map(String::as_str).collect::<Vec<_>>(),
+        "the nearest entries, the anchor first"
+    );
+    assert_eq!(keys.first().copied(), Some(anchor.1.as_str()));
+}
+
+#[tokio::test]
+async fn the_neighbour_query_includes_a_selected_extension_entry_beyond_both_reads() {
+    let f = Fixture::new();
+    f.extension((0..1_000).map(|_| (0, "burst")).collect(), false)
+        .await;
+    let anchor = (MessageHistorySource::Extension, merge::extension_key(500));
+    let near = around(
+        &f.db,
+        f.device,
+        f.folder(),
+        f.at(0),
+        Some(anchor.clone()),
+        f.now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(near.len(), merge::AROUND_MAX);
+    assert!(near
+        .iter()
+        .any(|entry| entry.source == anchor.0 && entry.key == anchor.1));
 }
 
 #[tokio::test]

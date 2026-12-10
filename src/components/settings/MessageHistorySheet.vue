@@ -49,7 +49,7 @@ async function loadAsync(entry: MessageHistoryEntry) {
   try {
     const found = await invoke<MessageHistoryEntry[]>(
       'message_history_around',
-      { at: entry.at },
+      { at: entry.at, source: entry.source, key: entry.key },
     )
     if (current === request) neighbours.value = found
   } catch (error) {

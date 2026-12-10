@@ -83,9 +83,9 @@ function openEntry(
 }
 
 async function openMessages(instance: Instance): Promise<void> {
-  const opened = await runAction(instance, 'wm.tab.navigate', {
-    to: '/general/messages',
-    replace: true,
+  const opened = await runAction(instance, 'wm.app.open', {
+    appId: 'system.settings',
+    at: '/general/messages',
   })
   assert.ok(opened.ok, JSON.stringify(opened))
   await waitForLocation(instance, 'general.messages')
@@ -254,7 +254,6 @@ scenario(
     ctx.step('the extension wrote an error to its log')
 
     await waitForToastsGone(ctx, second)
-    await openSettings(second)
     await openMessages(second)
     const expected: Listed[] = [
       { kind: 'error', text: error.trim() },
@@ -283,7 +282,6 @@ scenario(
       `tauri://localhost/workspace/${encodeURIComponent(VAULT)}`,
     )
     await waitForWorkspace(third)
-    await openSettings(third)
     await openMessages(third)
     await assertListed(ctx, third, expected, wrong.trim())
     ctx.step('still listed after a restart')

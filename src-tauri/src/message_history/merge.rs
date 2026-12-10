@@ -173,6 +173,7 @@ pub fn page<'a>(
 /// the `AROUND_MAX` nearest, oldest first (research R8).
 pub fn around(
     at: i64,
+    anchor: Option<(MessageHistorySource, String)>,
     entries: impl IntoIterator<Item = MessageHistoryEntry>,
 ) -> Vec<MessageHistoryEntry> {
     let mut seen = HashSet::new();
@@ -187,7 +188,17 @@ pub fn around(
             .cmp(&(b.at - at).abs())
             .then_with(|| newest_first(a, b))
     });
+    let cut = anchor.and_then(|(source, key)| {
+        near.iter()
+            .position(|entry| entry.source == source && entry.key == key)
+            .filter(|index| *index >= AROUND_MAX)
+            .map(|index| near[index].clone())
+    });
     near.truncate(AROUND_MAX);
+    if let Some(entry) = cut {
+        near.pop();
+        near.push(entry);
+    }
     near.sort_by(|a, b| newest_first(b, a));
     near
 }

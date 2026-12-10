@@ -44,6 +44,8 @@ let logReadable = true
 
 /** Counts full loads; a refresh or an older page that a full load overtook is dropped. */
 let generation = 0
+let readRequest = 0
+let reachRequest = 0
 let refreshing = false
 let refreshAgain = false
 let disposed = false
@@ -59,11 +61,13 @@ async function readAsync(
   bound: Pick<MessageHistoryQuery, 'newerThan' | 'olderThan'>,
   limit = PAGE,
 ): Promise<MessageHistoryPage> {
+  const current = ++readRequest
   const page = await invoke<MessageHistoryPage>('message_history_list', {
     query: query(bound, limit),
   })
+  if (disposed || current !== readRequest) return page
   // The toast is kept itself and triggers a refresh, so it comes only at the change.
-  if (!page.logReadable && logReadable && !disposed) {
+  if (!page.logReadable && logReadable) {
     toast.error(t('settings.messageHistory.logUnreadable'), {
       id: LOG_ERROR_TOAST,
     })
@@ -74,9 +78,10 @@ async function readAsync(
 
 /** How far back each source reaches; a failure leaves the line out. */
 async function loadReachAsync() {
+  const current = ++reachRequest
   try {
     const found = await invoke<MessageHistoryReach>('message_history_reach')
-    if (!disposed) reach.value = found
+    if (!disposed && current === reachRequest) reach.value = found
   } catch {
     // The list itself reports a closed vault.
   }
@@ -157,6 +162,7 @@ async function refreshAsync() {
       const newest = entries.value[0]
       if (!newest) {
         await loadNewestAsync()
+        void loadReachAsync()
         continue
       }
       const current = generation

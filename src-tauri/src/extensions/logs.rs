@@ -126,6 +126,19 @@ pub fn read_all(
     )
 }
 
+pub(crate) fn read_by_id(
+    q: &mut impl Query,
+    device: Uuid,
+    id: i64,
+) -> haex_crdt::Result<Vec<LogEntry>> {
+    q.query_map(
+        "SELECT id, extension_id, level, message, metadata, created_at FROM extension_logs_no_sync \
+         WHERE vault_device_uuid = ?1 AND id = ?2 LIMIT 1",
+        params![device.to_string(), id],
+        entry,
+    )
+}
+
 /// The entries of every extension on `device` beyond the position `(created_at, id)`: before it,
 /// newest first, or after it, oldest first, at most `limit` (spec 117: the history pages through
 /// them in its own order).

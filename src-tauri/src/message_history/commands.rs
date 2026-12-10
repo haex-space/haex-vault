@@ -66,9 +66,11 @@ pub async fn message_history_around(
     app: AppHandle,
     state: State<'_, AppState>,
     at: i64,
+    source: MessageHistorySource,
+    key: String,
 ) -> Result<Vec<MessageHistoryEntry>> {
     let (db, device, folder) = open(&app, &state)?;
-    around(&db, device, folder, at, now_ms()).await
+    around(&db, device, folder, at, Some((source, key)), now_ms()).await
 }
 
 /// How far back each source reaches (FR-008).
@@ -188,6 +190,7 @@ pub(crate) async fn around(
     device: Uuid,
     folder: Option<PathBuf>,
     at: i64,
+    anchor: Option<(MessageHistorySource, String)>,
     now: i64,
 ) -> Result<Vec<MessageHistoryEntry>> {
     let near = |moment: i64| (moment - at).abs() <= merge::AROUND_MS;
@@ -203,14 +206,32 @@ pub(crate) async fn around(
         let rows = store::MAX_ROWS as u32;
         let toasts = store::list_window(q, device, now, since, until, rows)?;
         let names = logs::names(q)?;
-        let extensions = logs::read_all(q, device, since, until, logs::MAX_READ)?
+        let nearest = merge::AROUND_MAX as i64;
+        let mut extension_entries = logs::read_beyond(q, device, (at, i64::MAX), true, nearest)?;
+        extension_entries.extend(logs::read_beyond(
+            q,
+            device,
+            (at, i64::MIN),
+            false,
+            nearest,
+        )?);
+        if let Some(id) = anchor
+            .as_ref()
+            .filter(|(source, _)| *source == MessageHistorySource::Extension)
+            .and_then(|(_, key)| key.parse::<i64>().ok())
+        {
+            extension_entries.extend(logs::read_by_id(q, device, id)?);
+        }
+        let extensions = extension_entries
             .into_iter()
+            .filter(|entry| entry.created_at >= since && entry.created_at <= until)
             .map(|entry| {
                 let name = names.get(&entry.extension_id).cloned();
                 merge::extension_entry(entry, name.as_deref())
             });
         Ok(merge::around(
             at,
+            anchor,
             toasts.into_iter().chain(log).chain(extensions),
         ))
     })

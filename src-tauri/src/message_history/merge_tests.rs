@@ -238,6 +238,29 @@ fn an_extension_entry_carries_its_name_its_text_and_its_metadata() {
 }
 
 #[test]
+fn the_anchor_stays_among_the_nearest_when_its_tie_ranks_beyond_the_cut() {
+    let at = 100_000;
+    let crowd: Vec<_> = (0..300).map(|i| line(&format!("c{i:03}"), at)).collect();
+    let anchor = (MessageHistorySource::Log, "c000".to_owned());
+    let without = around(at, None, crowd.clone());
+    assert!(
+        !without
+            .iter()
+            .any(|e| e.source == anchor.0 && e.key == anchor.1),
+        "without the anchor it ranks beyond the cut"
+    );
+
+    let near = around(at, Some(anchor.clone()), crowd);
+    assert_eq!(near.len(), AROUND_MAX);
+    assert!(
+        near.iter()
+            .any(|e| e.source == anchor.0 && e.key == anchor.1),
+        "the anchor is kept"
+    );
+    assert!(near.windows(2).all(|p| p[0].at <= p[1].at), "oldest first");
+}
+
+#[test]
 fn neighbours_are_every_source_within_ten_seconds_at_most_100_oldest_first() {
     let at = 100_000;
     let mut entries = vec![
@@ -249,7 +272,7 @@ fn neighbours_are_every_source_within_ten_seconds_at_most_100_oldest_first() {
         line("edge", at + AROUND_MS),
     ];
     entries.push(entries[1].clone());
-    let near = around(at, entries);
+    let near = around(at, None, entries);
     assert_eq!(
         ids(&near),
         vec![
@@ -263,7 +286,7 @@ fn neighbours_are_every_source_within_ten_seconds_at_most_100_oldest_first() {
     let crowd: Vec<_> = (0..300)
         .map(|i| line(&format!("c{i:03}"), at - 150 + i))
         .collect();
-    let near = around(at, crowd);
+    let near = around(at, None, crowd);
     assert_eq!(near.len(), AROUND_MAX);
     assert!(near.iter().all(|e| (e.at - at).abs() <= 50), "the nearest");
     assert!(near.windows(2).all(|p| p[0].at <= p[1].at), "oldest first");
