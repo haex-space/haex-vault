@@ -57,7 +57,7 @@ pub fn ensure_sync_state(
 ) -> haex_crdt::Result<SyncState> {
     let vault_device_uuid = db.device_id();
     let now = now_ms();
-    db.write(|tx| {
+    crate::sync::column_signer::write_and_reload(db, |tx| {
         let Some(vault_pubkey) = keys::ensure_vault_identity(tx, allow_genesis)? else {
             return Ok(SyncState {
                 vault_pubkey: None,
@@ -67,7 +67,11 @@ pub fn ensure_sync_state(
                 enrolled_as_copy: false,
             });
         };
-        let had_keys = keys::load_device_keys(tx, installation_uuid)?.is_some();
+        // The bootstrap hook creates the key before haex-crdt signs (spec 118), so whether the
+        // installation had one before is what it recorded.
+        let created_now = crate::sync::column_signer::DeviceSigner::of(db)
+            .is_some_and(|signer| signer.take_created_key(installation_uuid));
+        let had_keys = !created_now && keys::load_device_keys(tx, installation_uuid)?.is_some();
         let device = keys::ensure_device_keys(tx, installation_uuid, now_i64(now))?;
         let vault_secret = keys::vault_secret(tx)?;
 

@@ -77,14 +77,16 @@ pub(super) fn foreign_change(table: &str) -> (Uuid, Change) {
     let now = uhlc_now();
     (
         origin,
-        Change {
+        crate::sync::test_support::signed(Change {
             table: table.to_string(),
             row_pks: r#"{"id":"x"}"#.to_string(),
             column: "title".to_string(),
             hlc: format!("{now}/{node:x}"),
             value: r#""v""#.to_string(),
             continues: false,
-        },
+            sig: String::new(),
+            delivered_at: None,
+        }),
     )
 }
 

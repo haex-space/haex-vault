@@ -25,6 +25,9 @@ pub enum Domain {
     ExtPeerAuth,
     /// A device proving itself on `haex-files/1` (spec 056 research R4).
     FilesAuth,
+    /// One column of a synced row, signed by the device that wrote it (spec 118,
+    /// contracts/column-signature.md).
+    Column,
 }
 
 impl Domain {
@@ -40,6 +43,7 @@ impl Domain {
             Domain::ContactCard => b"haex-contact-card/v1",
             Domain::ExtPeerAuth => b"haex-ext-peer-auth/v1",
             Domain::FilesAuth => b"haex-files-auth/v1",
+            Domain::Column => b"haex-column/v1",
         }
     }
 }

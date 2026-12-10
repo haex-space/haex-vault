@@ -20,6 +20,9 @@ use uuid::Uuid;
 
 use super::installation::read_or_mint_installation_uuid;
 use super::VAULT_SCOPE_UUID;
+use crate::storage::query::Raw;
+use crate::sync::column_signer::DeviceSigner;
+use crate::sync::keys::ensure_device_keys_in_bootstrap;
 
 /// Bootstrap wired to a specific `<AppLocalData>/installation-id` path. In
 /// production the path is resolved from `AppHandle::path().app_local_data_dir()`;
@@ -31,6 +34,9 @@ pub struct HaexBootstrap {
     /// (a new vault, a copied vault) has no alias, and the workspace asks its user for one
     /// (spec 104). A link names the installation up front through [`Self::with_alias`].
     alias: Option<String>,
+    /// The vault's signature provider: the hook gives it the device key and the trusted
+    /// signers before haex-crdt signs anything (spec 118, FR-015).
+    signer: DeviceSigner,
 }
 
 impl HaexBootstrap {
@@ -39,7 +45,13 @@ impl HaexBootstrap {
         Self {
             installation_id_path,
             alias: None,
+            signer: DeviceSigner::new(),
         }
+    }
+
+    /// The signature provider this hook loads; configure it as the vault's provider.
+    pub fn signer(&self) -> DeviceSigner {
+        self.signer.clone()
     }
 
     /// Names the installation when it is first registered, so nothing asks for a name later.
@@ -112,7 +124,20 @@ impl DatabaseBootstrap for HaexBootstrap {
             }
         };
 
-        // 4. Return the vault-device UUID; the crate uses it as HLC node id
+        // 4. The device key, loaded or created in this transaction, and the signers the stored
+        //    device lists name: haex-crdt signs right after this hook (spec 118, FR-015).
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+            .unwrap_or(0);
+        let (keys, created) = ensure_device_keys_in_bootstrap(tx, installation_uuid, now_ms)?;
+        self.signer.load(&mut Raw(tx), &keys)?;
+        if created {
+            self.signer.set_created_key(installation_uuid);
+        }
+        self.signer.register(vault_device_uuid);
+
+        // 5. Return the vault-device UUID; the crate uses it as HLC node id
         //    for this open.
         Ok(vault_device_uuid)
     }
@@ -125,3 +150,7 @@ fn step(step: &'static str) -> impl FnOnce(haex_crdt::rusqlite::Error) -> Databa
         source,
     }
 }
+
+#[cfg(test)]
+#[path = "bootstrap_tests.rs"]
+mod tests;

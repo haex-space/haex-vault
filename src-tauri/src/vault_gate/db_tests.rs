@@ -6,6 +6,7 @@ use haex_crdt::Database;
 
 use crate::identity::installation_id_path;
 use crate::instances::vault_config::vault_config;
+use crate::sync::row_ids::row_id_sql;
 use crate::vault_gate::VaultGate;
 
 fn open_throwaway() -> (tempfile::TempDir, Arc<Database>) {
@@ -64,7 +65,11 @@ const VAULT_SCOPE: &str = "00000000-0000-0000-0000-000000000000";
 
 fn insert_pref(tx: &mut haex_crdt::CrdtTransaction<'_>, key: &str) -> haex_crdt::Result<usize> {
     tx.execute(
-        "INSERT INTO preferences (vault_device_uuid, key, value) VALUES (?1, ?2, 'v')",
+        concat!(
+            "INSERT INTO preferences (id, vault_device_uuid, key, value) VALUES (",
+            row_id_sql!("preferences", "?1, ?2"),
+            ", ?1, ?2, 'v')"
+        ),
         haex_crdt::rusqlite::params![VAULT_SCOPE, key],
     )
 }

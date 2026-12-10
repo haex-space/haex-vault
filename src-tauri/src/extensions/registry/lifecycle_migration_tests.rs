@@ -61,7 +61,7 @@ fn only_the_verified_sql_of_a_migration_runs() {
     b.pull(&a);
     // A changed row: other SQL under the name and hash of the second migration.
     b.write(
-        "UPDATE extension_migrations SET sql = 'CREATE TABLE `{t}_other` (id TEXT PRIMARY KEY)' \
+        "UPDATE extension_migrations SET sql = 'CREATE TABLE `{t}_other` (id TEXT PRIMARY KEY NOT NULL)' \
          WHERE name = '0001_step'",
     );
 

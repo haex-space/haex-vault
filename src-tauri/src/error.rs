@@ -68,12 +68,6 @@ pub enum HaexError {
     #[error("Legacy schema is incompatible: {reason}")]
     MigrationCompatibility { reason: String },
 
-    #[error("Remote CRDT signature verification failed at change #{first_failed_change}")]
-    CrdtSignatureVerificationFailed { first_failed_change: usize },
-
-    #[error("Unexpected non-empty signature under NoopSignatureProvider")]
-    CrdtUnexpectedSignatureUnderNoop,
-
     #[error("CRDT already installed for table {table}")]
     CrdtAlreadyInstalled { table: String },
 

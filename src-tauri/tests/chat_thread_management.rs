@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use uuid::Uuid;
 
 use haex_lib::identity::{haex_migration_source, installation_id_path, HaexBootstrap};
@@ -19,11 +19,13 @@ fn open_vault(dir: &Path) -> Database {
         key: SqlCipherKey::new(PASSPHRASE),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir)).with_alias("test")),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: haex_migration_source(),
         trigger_version: haex_crdt::DEFAULT_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("vault open")
 }

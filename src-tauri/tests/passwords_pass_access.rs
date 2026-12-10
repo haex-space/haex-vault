@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use url::Url;
 
 use haex_lib::identity::{
@@ -37,11 +37,13 @@ fn fixture() -> Fixture {
         key: SqlCipherKey::new("passwords-pass-access"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir.path()))),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("open the vault");
     let vault_db = VaultGate::new()
@@ -90,8 +92,12 @@ async fn seed(f: &Fixture, kind: &str) -> (String, String) {
             haex_crdt::rusqlite::params![twin, kind],
         )?;
         conn.execute(
-            "INSERT INTO haex_passwords_pass_details (item_id, pass_kind, start_date) \
-             VALUES (?1, 'ticket', '2030-05-01')",
+            &format!(
+                "INSERT INTO haex_passwords_pass_details (id, item_id, pass_kind, start_date) \
+                 VALUES (crdt_derived_id('{}', 'haex_passwords_pass_details', ?1), ?1, 'ticket', \
+                 '2030-05-01')",
+                haex_lib::sync::row_ids::ROW_ID_NAMESPACE
+            ),
             haex_crdt::rusqlite::params![twin],
         )?;
         conn.execute(

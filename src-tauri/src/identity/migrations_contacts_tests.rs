@@ -1,7 +1,10 @@
-//! Migration tests for `0033_contacts` (spec 051, data-model.md): a fresh vault and a vault from the
-//! schema before both end with the twelve tables, each tracked by haex-crdt and without a UNIQUE
-//! constraint; deleting a contact takes its values, cards, group memberships, targets, phone links
-//! and issues with it.
+//! Migration tests for `0033_contacts` (spec 051, data-model.md) and `0034`: a fresh vault ends
+//! with the twelve tables, each tracked by haex-crdt and without a UNIQUE constraint; deleting a
+//! contact takes its values, cards, group memberships, targets, phone links and issues with it; the
+//! table of known raw contacts stays on the device.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +13,7 @@
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
+use super::migrations_tests::{open, table_exists};
 use crate::identity::haex_migration_source;
 
 const TABLES: [&str; 12] = [
@@ -45,10 +48,13 @@ fn assert_schema(db: &Database) {
             has_hlc_column(db, table),
             "{table} reaches every own device"
         );
+        // 0076 keys the phone runs by the derived id of their device, which stays UNIQUE: two
+        // devices give the same device the same id, so it never conflicts (spec 118).
+        let expected = i64::from(table == "haex_contacts_phone_runs");
         assert_eq!(
             unique_indexes(db, table),
-            0,
-            "{table}: a UNIQUE constraint would halt the sync"
+            expected,
+            "{table}: a UNIQUE constraint on anything but a derived key would halt the sync"
         );
     }
 }
@@ -82,30 +88,6 @@ async fn migration_0033_gives_a_fresh_vault_the_address_book() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(dir.path(), "contacts-fresh", true, haex_migration_source());
-        assert_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0033_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "contacts-upgrade",
-            true,
-            migration_source_before("0033_contacts"),
-        );
-        assert!(!table_exists(&old, "haex_contacts"));
-        drop(old);
-        let db = open(
-            dir.path(),
-            "contacts-upgrade",
-            false,
-            haex_migration_source(),
-        );
         assert_schema(&db);
     })
     .await
@@ -194,71 +176,6 @@ async fn migration_0034_keeps_the_known_raw_contacts_on_this_device() {
         let table = "haex_contacts_phone_known_no_sync";
         assert!(table_exists(&db, table));
         assert!(!has_hlc_column(&db, table), "device-local: never synced");
-    })
-    .await
-    .expect("join");
-}
-
-fn display_name(db: &Database, id: &str) -> Option<String> {
-    let id = id.to_owned();
-    crate::storage::query::read(db, move |q| {
-        use crate::storage::query::Query;
-        q.query_row(
-            "SELECT display_name FROM haex_contacts WHERE id = ?1",
-            &[&id],
-            |row| row.get::<_, Option<String>>(0),
-        )
-    })
-    .expect("read")
-    .expect("the contact exists")
-}
-
-#[tokio::test]
-async fn migration_0041_clears_the_npub_a_card_stored_as_display_name() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "contacts-card-names",
-            true,
-            migration_source_before("0041_contacts_card_display_name"),
-        );
-        let device = device(&old);
-        old.write(move |tx| {
-            for (id, kind, name) in [
-                ("npub-card", "card", "npub1abcdef"),
-                ("named-card", "card", "Ada Lovelace"),
-                ("npub-own", "haex", "npub1abcdef"),
-            ] {
-                tx.execute(
-                    "INSERT INTO haex_contacts (id, display_name, origin_kind, origin_device, \
-                     origin_caller, created_at, updated_at) \
-                     VALUES (?1, ?2, ?3, ?4, 'user', 't', 't')",
-                    &[&id, &name, &kind, &device],
-                )?;
-            }
-            Ok(())
-        })
-        .expect("insert contacts");
-        drop(old);
-
-        let db = open(
-            dir.path(),
-            "contacts-card-names",
-            false,
-            haex_migration_source(),
-        );
-        assert_eq!(display_name(&db, "npub-card"), None, "the npub goes");
-        assert_eq!(
-            display_name(&db, "named-card").as_deref(),
-            Some("Ada Lovelace"),
-            "a name the card carried stays"
-        );
-        assert_eq!(
-            display_name(&db, "npub-own").as_deref(),
-            Some("npub1abcdef"),
-            "only card contacts are touched"
-        );
     })
     .await
     .expect("join");

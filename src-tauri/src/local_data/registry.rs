@@ -94,6 +94,10 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_crdt_migrations_no_sync", "migration-journals"),
     ("sync_progress_no_sync", "sync-state"),
     ("sync_parked_groups_no_sync", "sync-state"),
+    // haex-crdt 0.6 keeps held groups and the progress per origin itself (spec 118).
+    ("haex_crdt_held_groups_no_sync", "sync-state"),
+    ("haex_crdt_held_rows_no_sync", "sync-state"),
+    ("haex_crdt_origin_progress_no_sync", "sync-state"),
     ("haex_sync_rules_no_sync", "sync-rules"),
     ("haex_sync_rule_files_no_sync", "sync-rules"),
     ("haex_sync_rule_pending_no_sync", "sync-rules"),
@@ -108,6 +112,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("storage_tests_no_sync", "storage-tests"),
     ("haex_crdt_configs_no_sync", "crdt-state"),
     ("haex_crdt_dirty_tables_no_sync", "crdt-state"),
+    ("haex_crdt_resend_no_sync", "crdt-state"),
 ];
 
 /// The definition of a kind of the app, `None` for an extension's kind or an unknown id.

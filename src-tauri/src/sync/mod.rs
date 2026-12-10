@@ -4,6 +4,7 @@
 
 pub mod admission;
 pub mod change;
+pub mod column_signer;
 pub mod commands;
 pub mod connection_commands;
 pub mod connections;
@@ -33,6 +34,7 @@ pub mod removal;
 pub mod replica;
 pub mod resume;
 pub mod resync;
+pub mod row_ids;
 pub mod seen;
 pub mod servers;
 pub(crate) mod servers_follow;

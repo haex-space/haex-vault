@@ -10,7 +10,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use haex_crdt::{DatabaseConfig, NoopSignatureProvider, SqlCipherKey, MAX_CRDT_TRANSACTION_BYTES};
+use haex_crdt::{
+    DatabaseConfig, HoldLimits, NoHoldPolicy, SqlCipherKey, MAX_CRDT_TRANSACTION_BYTES,
+};
 
 use crate::identity::{haex_migration_source, HaexBootstrap, HAEX_TRIGGER_VERSION};
 
@@ -25,15 +27,34 @@ pub fn vault_config(
     installation_id_file: &Path,
     create_if_missing: bool,
 ) -> DatabaseConfig {
+    vault_config_with(
+        passphrase,
+        db_path,
+        HaexBootstrap::new(installation_id_file.to_path_buf()),
+        create_if_missing,
+    )
+}
+
+/// [`vault_config`] with a bootstrap of the caller's, such as one that names the installation.
+/// The bootstrap's signer is the vault's signature provider, so the two always belong together.
+pub fn vault_config_with(
+    passphrase: &str,
+    db_path: &Path,
+    bootstrap: HaexBootstrap,
+    create_if_missing: bool,
+) -> DatabaseConfig {
+    let signer = bootstrap.signer();
     DatabaseConfig {
         path: db_path.to_path_buf(),
         key: SqlCipherKey::new(passphrase),
         create_if_missing,
-        bootstrap: Arc::new(HaexBootstrap::new(installation_id_file.to_path_buf())),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        bootstrap: Arc::new(bootstrap),
+        signature_provider: Arc::new(signer),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: HoldLimits::default(),
+        hold_policy: Arc::new(NoHoldPolicy),
     }
 }

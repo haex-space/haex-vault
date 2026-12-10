@@ -74,6 +74,7 @@ use super::migrations_passwords_owner::PASSWORDS_OWNER_0027;
 use super::migrations_passwords_pass::PASSWORDS_PASS_0061;
 use super::migrations_passwords_refs::PASSWORDS_REFS_0026;
 use super::migrations_peer_schema::PEER_SCHEMA_0040;
+use super::migrations_single_column_keys::SINGLE_COLUMN_KEYS_0076;
 use super::migrations_storage::{STORAGE_0028, STORAGE_PROTOCOLS_0031};
 use super::migrations_sync_rules::SYNC_RULES_0044;
 use super::migrations_sync_rules_decrypt::SYNC_RULES_DECRYPT_0046;
@@ -173,7 +174,9 @@ use super::migrations_voice::VOICE_0050;
 /// - 46: `0072_chat_gate_decision_revision` added the CRDT-tracked
 ///   `haex_contacts_gate_decisions` table.
 /// - 47: `0074_model_checks` (spec 113) added the CRDT-tracked, device-scoped `model_checks` table.
-pub const HAEX_TRIGGER_VERSION: i32 = 47;
+/// - 48: `0076_single_column_keys` (spec 118) rebuilt seven CRDT-tracked tables with a derived
+///   `id` key for haex-crdt 0.6.
+pub const HAEX_TRIGGER_VERSION: i32 = 48;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -438,6 +441,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0075_message_history"),
         MESSAGE_HISTORY_0075.to_owned(),
+    );
+    // Spec 118: one derived key column per synced table, for haex-crdt 0.6.
+    m.insert(
+        MigrationName::from("0076_single_column_keys"),
+        SINGLE_COLUMN_KEYS_0076.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))

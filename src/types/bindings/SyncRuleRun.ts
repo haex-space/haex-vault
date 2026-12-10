@@ -6,32 +6,32 @@ import type { SyncRuleRunCause } from "./SyncRuleRunCause";
 /**
  * A run in the log.
  */
-export type SyncRuleRun = { id: string,
+export type SyncRuleRun = { id: string, 
 /**
  * Milliseconds since 1970.
  */
-startedMs: number, durationMs: number, cause: SyncRuleRunCause, outcome: SyncRuleOutcome, error: string | null, copied: number, moved: number, deleted: number, conflicts: number, errors: number, skipped: number,
+startedMs: number, durationMs: number, cause: SyncRuleRunCause, outcome: SyncRuleOutcome, error: string | null, copied: number, moved: number, deleted: number, conflicts: number, errors: number, skipped: number, 
 /**
  * Milliseconds spent listing the places.
  */
-scanMs: number,
+scanMs: number, 
 /**
  * Milliseconds spent reading files for their hash.
  */
-hashMs: number,
+hashMs: number, 
 /**
  * Milliseconds spent on the steps of the plan.
  */
-copyMs: number,
+copyMs: number, 
 /**
  * The bytes of the files copied.
  */
-bytes: number,
+bytes: number, 
 /**
  * How another device was reached; none for places on this device and for runs before this was
  * noted.
  */
-route: SyncRuleRoute | null,
+route: SyncRuleRoute | null, 
 /**
  * The round trip time to that device.
  */

@@ -1,6 +1,9 @@
-//! Migration tests for `0023_extensions` (spec 017-extension-host, data-model.md): a genesis vault
-//! and a vault upgraded from the schema before it both end with every registry table, the synced
-//! ones tracked by haex-crdt and the device ones not, and none with a UNIQUE constraint.
+//! Migration test for `0023_extensions` (spec 017-extension-host, data-model.md): a genesis vault
+//! ends with every registry table, the synced ones tracked by haex-crdt and the device ones not,
+//! and none with a UNIQUE constraint.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +13,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions::{DEVICE_TABLES, SYNCED_TABLES};
-use super::migrations_tests::{migration_source_before, open, own_columns, table_exists};
+use super::migrations_tests::{open, own_columns, table_exists};
 use crate::identity::haex_migration_source;
 
 const COLUMNS: [(&str, &[&str]); 15] = [
@@ -98,7 +101,8 @@ const COLUMNS: [(&str, &[&str]); 15] = [
     ),
     (
         "extension_kv",
-        &["vault_device_uuid", "extension_id", "key", "value"],
+        // `id` is the derived key of 0076 (spec 118).
+        &["id", "vault_device_uuid", "extension_id", "key", "value"],
     ),
     (
         "extension_migrations_applied_no_sync",
@@ -200,10 +204,14 @@ fn assert_extensions_schema(db: &Database) {
         assert_eq!(own_columns(db, table), columns, "columns of {table}");
     }
     for table in SYNCED_TABLES {
+        // 0076 keys `extension_kv` by the derived id of its natural key, which stays UNIQUE:
+        // two devices give the same key the same id, so it never conflicts (spec 118).
+        let expected = i64::from(table == "extension_kv");
         assert_eq!(
             unique_indexes(db, table),
-            0,
-            "{table}: a UNIQUE constraint would halt the sync on a conflict (research R5)"
+            expected,
+            "{table}: a UNIQUE constraint on anything but a derived key would halt the sync on a \
+             conflict (research R5)"
         );
     }
     assert_eq!(
@@ -235,77 +243,6 @@ async fn migration_0023_gives_a_fresh_vault_the_extension_tables() {
             true,
             haex_migration_source(),
         );
-        assert_extensions_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0023_upgrades_a_vault_from_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "extensions-migration-upgrade",
-            true,
-            migration_source_before("0023_extensions"),
-        );
-        assert!(!table_exists(&old, "extensions"));
-        drop(old);
-
-        let db = open(
-            dir.path(),
-            "extensions-migration-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_extensions_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0025_keeps_one_of_each_parked_group_and_adds_the_data_purge() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "sync-parking-migration-upgrade",
-            true,
-            migration_source_before("0025_sync_parking"),
-        );
-        old.with_connection(|conn| {
-            for _ in 0..2 {
-                conn.execute(
-                    "INSERT INTO sync_parked_groups_no_sync (origin, hlc, extension_prefix, tables, \
-                     group_blob, bytes, reason, parked_at) \
-                     VALUES ('o', 'h', 'p', '[]', x'00', 1, 'missing_table', 0)",
-                    [],
-                )?;
-            }
-            Ok(())
-        })
-        .expect("park twice");
-        drop(old);
-
-        let db = open(
-            dir.path(),
-            "sync-parking-migration-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        let parked = db
-            .with_connection(|conn| {
-                Ok(conn.query_row(
-                    "SELECT COUNT(*) FROM sync_parked_groups_no_sync",
-                    [],
-                    |r| r.get::<_, i64>(0),
-                )?)
-            })
-            .expect("count");
-        assert_eq!(parked, 1);
         assert_extensions_schema(&db);
     })
     .await

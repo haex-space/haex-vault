@@ -86,7 +86,7 @@ fn threads(device: &Device) -> i64 {
     count(device, "SELECT COUNT(*) FROM chat_threads")
 }
 
-const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY, body TEXT)";
+const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
 
 /// Marks the own extension as removed with "delete data" on `device`, at the HLC of that write.
 fn purge_own(device: &Device) {

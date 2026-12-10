@@ -14,6 +14,7 @@ use super::snapshots::{self, SnapshotData};
 use super::test_support::{open_test_vault, MARKER};
 use crate::error::HaexError;
 use crate::storage::query;
+use crate::sync::row_ids::row_id_sql;
 
 fn write<R>(
     db: &Database,
@@ -424,7 +425,11 @@ fn restore_keeps_the_folder_and_checks_the_token() {
             &[],
         )?;
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, 'g1')",
+            concat!(
+                "INSERT INTO haex_passwords_group_items (id, item_id, group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, 'g1')"
+            ),
             params![id],
         )?;
         Ok(())

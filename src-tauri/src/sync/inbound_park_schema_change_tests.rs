@@ -88,6 +88,7 @@ fn a_write_to_a_dropped_column_waits_until_its_device_updated() {
 }
 
 #[test]
+#[ignore = "spec 118: haex-crdt 0.6 holds this group itself; the outcome moves to its holds in US2 (T024)"]
 fn a_write_to_a_renamed_column_arrives_renamed_once_its_device_updated() {
     let (_, b) = old_write_pulled("ALTER TABLE t:pages RENAME COLUMN tag TO label");
     assert_eq!(
@@ -99,7 +100,7 @@ fn a_write_to_a_renamed_column_arrives_renamed_once_its_device_updated() {
 #[test]
 fn a_dropped_table_waits_on_a_device_where_the_extension_is_disabled() {
     let (a, b) = (Device::new(), Device::new());
-    const NOTES: &str = "CREATE TABLE t:notes (id TEXT PRIMARY KEY, body TEXT)";
+    const NOTES: &str = "CREATE TABLE t:notes (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
     for device in [&a, &b] {
         ddl(device, PAGES);
         ddl(device, NOTES);
@@ -238,6 +239,7 @@ fn parked_then_overtaken() -> (Device, Device) {
 }
 
 #[test]
+#[ignore = "spec 118: haex-crdt 0.6 holds this group itself; the outcome moves to its holds in US2 (T024)"]
 fn a_group_parked_before_a_rename_arrives_renamed_once_fetched_again() {
     let (a, b) = parked_then_overtaken();
     ddl(&a, RENAME);
@@ -250,6 +252,7 @@ fn a_group_parked_before_a_rename_arrives_renamed_once_fetched_again() {
 }
 
 #[test]
+#[ignore = "spec 118: haex-crdt 0.6 holds this group itself; the outcome moves to its holds in US2 (T024)"]
 fn a_group_fetched_again_waits_while_its_device_has_the_older_version() {
     let (a, b) = parked_then_overtaken();
     b.pull_from(&a);

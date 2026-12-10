@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 
 use crate::identity::{
     haex_migration_source, installation_id_path, HaexBootstrap, HAEX_TRIGGER_VERSION,
@@ -29,11 +29,13 @@ async fn registration_keeps_the_vault_captured_before_a_transfer() {
                         key: SqlCipherKey::new("model-registration-test"),
                         create_if_missing: true,
                         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir.path()))),
-                        signature_provider: Arc::new(NoopSignatureProvider),
+                        signature_provider: Arc::new(TestSigner::new("haex-test")),
                         migration_source: haex_migration_source(),
                         trigger_version: HAEX_TRIGGER_VERSION,
                         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
                         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+                        hold_limits: haex_crdt::HoldLimits::default(),
+                        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
                     })
                     .expect("open vault"),
                 ));
@@ -137,11 +139,13 @@ async fn registration_records_capabilities_derived_from_the_local_model_id() {
                     key: SqlCipherKey::new("model-capabilities-registration-test"),
                     create_if_missing: true,
                     bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(&root))),
-                    signature_provider: Arc::new(NoopSignatureProvider),
+                    signature_provider: Arc::new(TestSigner::new("haex-test")),
                     migration_source: haex_migration_source(),
                     trigger_version: HAEX_TRIGGER_VERSION,
                     max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
                     max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+                    hold_limits: haex_crdt::HoldLimits::default(),
+                    hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
                 })
                 .expect("open vault"),
             )

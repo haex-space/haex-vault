@@ -304,6 +304,8 @@ async fn pull(
     own: Vector,
     floors: Vec<Floor>,
 ) -> Result<(), SessionError> {
+    // A device list may have arrived on another way since the last pull (spec 118, FR-014).
+    refresh_signers(ctx).await?;
     if !pull_pages(ctx, connection, own, false, floors.clone()).await? {
         log::info!("sync: this device is too far behind, replacing from a snapshot");
         if !pull_pages(ctx, connection, Vector::new(), true, floors).await? {
@@ -369,6 +371,9 @@ async fn pull_pages(
         tables.extend(pruned);
         ctx.bump.send_modify(|n| *n = n.wrapping_add(1));
     }
+    if tables.contains("device_lists") {
+        refresh_signers(ctx).await?;
+    }
     if tables.contains("vault_key_envelopes") || tables.contains("device_lists") {
         unwrap_envelopes(ctx).await?;
     }
@@ -376,6 +381,15 @@ async fn pull_pages(
         (ctx.on_applied)(tables);
     }
     Ok(true)
+}
+
+/// Reloads the signers of the vault from its device lists and retries the changes the crate holds
+/// for a signer it did not know (spec 118, FR-014).
+async fn refresh_signers(ctx: &SessionContext) -> Result<(), SessionError> {
+    let replica = Arc::clone(&ctx.replica);
+    tokio::task::spawn_blocking(move || crate::sync::column_signer::refresh(replica.db()))
+        .await??;
+    Ok(())
 }
 
 /// Serves the other side's pulls, one at a time.

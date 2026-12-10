@@ -7,12 +7,13 @@
 // These tests read raw vault state that the CRDT write path does not expose.
 #![allow(clippy::disallowed_methods)]
 
+#[path = "common/test_signers.rs"]
+mod test_signers;
+
 use std::sync::Arc;
 
 use haex_crdt::Database;
 
-use haex_lib::identity::installation_id_path;
-use haex_lib::instances::vault_config::vault_config;
 use haex_lib::providers::delegate_credential::{self, Read, KIND_DEVICE_CODE, VAULT_SCOPE};
 use haex_lib::sync::inbound::Inbox;
 use haex_lib::sync::outbound::serve_pull_with_budget;
@@ -31,12 +32,7 @@ struct Dev {
 impl Dev {
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let config = vault_config(
-            "abacus-sync-passphrase",
-            &dir.path().join("vault.db"),
-            &installation_id_path(dir.path()),
-            true,
-        );
+        let config = test_signers::trusting_vault_config("abacus-sync-passphrase", dir.path());
         let database = Arc::new(Database::open(config).expect("open vault"));
         let db = VaultGate::new()
             .vault_db(Arc::clone(&database))

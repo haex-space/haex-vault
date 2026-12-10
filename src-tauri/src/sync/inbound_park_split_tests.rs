@@ -5,9 +5,11 @@ use super::super::*;
 use super::{count, ddl, parked, threads, write, write_thread};
 use crate::sync::test_support::Device;
 
-const NOTES: &str = "CREATE TABLE t:notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT)";
+const NOTES: &str =
+    "CREATE TABLE t:notes (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, body TEXT)";
 
 #[test]
+#[ignore = "spec 118: haex-crdt 0.6 holds this group itself; the outcome moves to its holds in US2 (T024)"]
 fn a_row_completed_by_a_parked_group_waits_whole_while_core_data_arrives() {
     let (a, b) = (Device::new(), Device::new());
     ddl(&a, NOTES);
@@ -45,6 +47,7 @@ fn a_row_completed_by_a_parked_group_waits_whole_while_core_data_arrives() {
 }
 
 #[test]
+#[ignore = "spec 118: haex-crdt 0.6 holds this group itself; the outcome moves to its holds in US2 (T024)"]
 fn a_row_held_on_an_earlier_page_parks_with_the_group_that_completes_it() {
     let (a, b) = (Device::new(), Device::new());
     ddl(&a, NOTES);

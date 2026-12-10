@@ -13,6 +13,7 @@ use crate::sync::content_keys::{
 };
 use crate::sync::device_list::SignedList;
 use crate::sync::keys::DeviceKeys;
+use crate::sync::row_ids::row_id_sql;
 use crate::sync::signing::Domain;
 
 /// Every content key generation this device holds, highest first: what a
@@ -78,9 +79,13 @@ pub fn insert_envelopes(
 ) -> haex_crdt::Result<()> {
     for e in envelopes {
         tx.execute(
-            "INSERT OR IGNORE INTO vault_key_envelopes \
-               (key_id, recipient, sender, envelope, device_list_hash, authorization) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            concat!(
+                "INSERT OR IGNORE INTO vault_key_envelopes \
+                   (id, key_id, recipient, sender, envelope, device_list_hash, authorization) \
+                 VALUES (",
+                row_id_sql!("vault_key_envelopes", "?1, ?2"),
+                ", ?1, ?2, ?3, ?4, ?5, ?6)"
+            ),
             params![
                 e.key_id,
                 e.recipient,

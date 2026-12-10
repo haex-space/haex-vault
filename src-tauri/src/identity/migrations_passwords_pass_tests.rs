@@ -1,7 +1,10 @@
-//! Migration tests for `0061_passwords_pass` (spec 092, data-model.md, research R1): a fresh vault and
-//! a vault upgraded from the schema before it both have the `kind` column and the two pass tables,
-//! and every entry that exists keeps `kind = 'login'`. That haex-crdt tracks the new column after an
-//! upgrade is tested in `tests/vault_upgrade.rs` (it needs the old trigger version).
+//! Migration tests for `0061_passwords_pass` (spec 092, data-model.md, research R1): a fresh vault
+//! has the `kind` column, tracked by the update trigger, and the two pass tables with their
+//! triggers and no UNIQUE constraint; deleting an entry removes its pass rows, and a dangling
+//! parent is accepted.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and write rows directly, which the CRDT write path does not
 // expose.
@@ -9,8 +12,9 @@
 
 use haex_crdt::Database;
 
-use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
+use super::migrations_tests::{column_names, open, table_exists};
 use crate::identity::haex_migration_source;
+use crate::sync::row_ids::row_id_sql;
 
 const ITEMS: &str = "haex_passwords_item_details";
 const DETAILS: &str = "haex_passwords_pass_details";
@@ -62,9 +66,14 @@ async fn migration_0061_gives_a_fresh_vault_the_kind_column_and_the_pass_tables(
 
         for table in [DETAILS, BARCODES] {
             assert!(table_exists(&db, table), "{table} must exist");
-            assert!(
-                unique_indexes(&db, table).is_empty(),
-                "{table} must have no unique constraint besides the key (034 FR-037)"
+            // 0076 keys the pass details by the derived id of their entry, which stays UNIQUE:
+            // two devices give the same entry the same id, so it never conflicts (spec 118).
+            let expected = usize::from(table == DETAILS);
+            assert_eq!(
+                unique_indexes(&db, table).len(),
+                expected,
+                "{table} has no unique constraint besides the natural key of a derived id \
+                 (034 FR-037)"
             );
             for suffix in ["insert", "update", "delete"] {
                 let name = format!("z_dirty_{table}_{suffix}");
@@ -109,49 +118,6 @@ async fn migration_0061_gives_a_fresh_vault_the_kind_column_and_the_pass_tables(
 }
 
 #[tokio::test]
-async fn migration_0061_upgrades_a_vault_and_every_old_entry_stays_a_login() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "pass-upgrade",
-            true,
-            migration_source_before("0061_passwords_pass"),
-        );
-        old.with_connection(|conn| {
-            conn.execute(
-                "INSERT INTO haex_passwords_item_details (id, title) VALUES ('old', 'Bank')",
-                [],
-            )?;
-            Ok(())
-        })
-        .expect("insert an entry before the migration");
-        assert!(!column_names(&old, ITEMS).contains(&"kind".to_string()));
-        assert!(!table_exists(&old, DETAILS));
-        drop(old);
-
-        let db = open(dir.path(), "pass-upgrade", false, haex_migration_source());
-        assert!(column_names(&db, ITEMS).contains(&"kind".to_string()));
-        assert!(table_exists(&db, DETAILS) && table_exists(&db, BARCODES));
-        let kind: String = db
-            .with_connection(|conn| {
-                Ok(conn.query_row(
-                    "SELECT kind FROM haex_passwords_item_details WHERE id = 'old'",
-                    [],
-                    |r| r.get(0),
-                )?)
-            })
-            .expect("read the kind");
-        assert_eq!(
-            kind, "login",
-            "an entry from before the migration is a login"
-        );
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
 async fn deleting_an_entry_removes_its_pass_rows_and_a_dangling_parent_is_accepted() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -165,8 +131,11 @@ async fn deleting_an_entry_removes_its_pass_rows_and_a_dangling_parent_is_accept
             )?;
             // The parent names no entry: there is no foreign key on it (research R8).
             conn.execute(
-                "INSERT INTO haex_passwords_pass_details (item_id, parent_id) \
-                 VALUES ('p1', 'not-synced-yet')",
+                concat!(
+                    "INSERT INTO haex_passwords_pass_details (id, item_id, parent_id) VALUES (",
+                    row_id_sql!("haex_passwords_pass_details", "'p1'"),
+                    ", 'p1', 'not-synced-yet')"
+                ),
                 [],
             )?;
             conn.execute(

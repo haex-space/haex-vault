@@ -243,7 +243,7 @@ fn an_installed_extension_or_foreign_tables_of_the_prefix_refuse_loading() {
     );
 
     s.sql(&format!(
-        "CREATE TABLE \"{}__other__pages\" (id TEXT PRIMARY KEY)",
+        "CREATE TABLE \"{}__other__pages\" (id TEXT PRIMARY KEY NOT NULL)",
         key()
     ));
     let tables = project(&manifest(&key(), "other"), "localhost");

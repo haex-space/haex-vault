@@ -1,0 +1,87 @@
+//! The device keys a vault trusts, taken from its effective device list. Part of [`super`].
+
+use std::cmp::Ordering;
+use std::collections::HashMap;
+
+use haex_crdt::compare_hlc_strings;
+
+use crate::storage::query::Query;
+use crate::sync::device_list::{self, DeviceList, StoredList};
+use crate::sync::keys;
+
+/// How far a device key is trusted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Signer {
+    /// A device of the vault.
+    Trusted,
+    /// A removed device: its changes count up to `limit_hlc`.
+    Removed { limit_hlc: String },
+}
+
+/// Device key → how far it is trusted.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Signers(HashMap<[u8; 32], Signer>);
+
+impl Signers {
+    /// The devices and removed devices of `list`. A key removed twice keeps its lowest limit.
+    pub fn from_list(list: &DeviceList) -> Self {
+        let mut signers: HashMap<[u8; 32], Signer> = list
+            .devices
+            .iter()
+            .map(|device| (device.device_pubkey, Signer::Trusted))
+            .collect();
+        for removed in &list.removed {
+            let lower = match signers.get(&removed.device_pubkey) {
+                Some(Signer::Removed { limit_hlc }) => {
+                    compare_hlc_strings(&removed.limit_hlc, limit_hlc) == Ordering::Less
+                }
+                _ => true,
+            };
+            if lower {
+                signers.insert(
+                    removed.device_pubkey,
+                    Signer::Removed {
+                        limit_hlc: removed.limit_hlc.clone(),
+                    },
+                );
+            }
+        }
+        Self(signers)
+    }
+
+    /// These signers, and `own` as trusted unless a list already says otherwise.
+    pub fn with_own(mut self, own: [u8; 32]) -> Self {
+        self.0.entry(own).or_insert(Signer::Trusted);
+        self
+    }
+
+    /// How far `pubkey` is trusted; `None` for a key no list names.
+    pub fn get(&self, pubkey: &[u8; 32]) -> Option<&Signer> {
+        self.0.get(pubkey)
+    }
+
+    /// How many keys are known.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether no key is known.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// The signers of the effective list in `q`; `None` while the store has no vault key or no
+/// valid list.
+pub(super) fn from_store(q: &mut impl Query) -> haex_crdt::Result<Option<Signers>> {
+    let Some(vault) = keys::vault_pubkey(q)? else {
+        return Ok(None);
+    };
+    Ok(from_lists(&device_list::load_all(q)?, &vault))
+}
+
+/// The signers of the effective one of `lists`, checked against `vault`.
+pub(super) fn from_lists(lists: &[StoredList], vault: &[u8; 32]) -> Option<Signers> {
+    let valid = device_list::valid_lists(lists, vault);
+    device_list::effective(&valid).map(|signed| Signers::from_list(&signed.list))
+}

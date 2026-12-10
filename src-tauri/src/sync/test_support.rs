@@ -3,11 +3,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use haex_crdt::Database;
+use haex_crdt::{Database, SignatureProvider};
 
-use crate::identity::installation_id_path;
-use crate::instances::vault_config::vault_config;
+use crate::identity::{installation_id_path, HaexBootstrap};
+use crate::instances::vault_config::vault_config_with;
 use crate::sync::change::PAGE_BUDGET;
+use crate::sync::column_signer::DeviceSigner;
 use crate::sync::inbound::{InboundError, Inbox, Received};
 use crate::sync::outbound::serve_pull_with_budget;
 use crate::sync::replica::Replica;
@@ -18,15 +19,65 @@ pub fn open_vault(dir: &Path) -> Database {
 }
 
 /// [`open_vault`] with a transaction size limit of `limit` bytes.
+///
+/// The vault signs with a member of one test registry that every test vault shares, so the test
+/// devices accept each other's changes without device lists. The provider of the app,
+/// [`crate::sync::column_signer::DeviceSigner`], has tests of its own.
 pub fn open_vault_with_limit(dir: &Path, limit: usize) -> Database {
-    let mut config = vault_config(
+    let bootstrap = HaexBootstrap::new(installation_id_path(dir));
+    let device = bootstrap.signer();
+    let mut config = vault_config_with(
         "sync-test-passphrase",
         &dir.join("vault.db"),
-        &installation_id_path(dir),
+        bootstrap,
         true,
     );
     config.max_transaction_bytes = limit;
+    config.signature_provider = Arc::new(TestProvider {
+        signer: test_signers().member(&uuid::Uuid::new_v4().to_string()),
+        _device: device,
+    });
     Database::open(config).expect("open vault")
+}
+
+/// Signs and verifies with a member of [`test_signers`], and keeps the vault's
+/// [`DeviceSigner`] alive, so the sync code still finds it through [`DeviceSigner::of`] (the
+/// registry holds it weakly, and the app's provider is what holds it).
+struct TestProvider {
+    signer: haex_crdt::TestSigner,
+    _device: DeviceSigner,
+}
+
+impl SignatureProvider for TestProvider {
+    fn sign_column(&self, preimage: &[u8]) -> haex_crdt::Result<Vec<u8>> {
+        self.signer.sign_column(preimage)
+    }
+
+    fn verify_column(&self, preimage: &[u8], sig: &serde_json::Value) -> haex_crdt::Verdict {
+        self.signer.verify_column(preimage, sig)
+    }
+
+    fn author_id(&self) -> haex_crdt::AuthorId {
+        self.signer.author_id()
+    }
+}
+
+/// The registry of signers every test vault shares.
+pub fn test_signers() -> &'static haex_crdt::TestSigner {
+    static SIGNERS: std::sync::OnceLock<haex_crdt::TestSigner> = std::sync::OnceLock::new();
+    SIGNERS.get_or_init(|| haex_crdt::TestSigner::new("haex-test-vault"))
+}
+
+/// `change` signed by a device of the test registry, as a device that wrote it would ship it.
+pub fn signed(mut change: crate::sync::change::Change) -> crate::sync::change::Change {
+    let column = change.to_column().expect("a decodable change");
+    let preimage = haex_crdt::column_sig_preimage(&column);
+    let signature = test_signers()
+        .member("foreign-test-device")
+        .sign_column(&preimage)
+        .expect("sign");
+    change.sig = crate::sync::keys::hex(&signature);
+    change
 }
 
 /// A device: its own directory, vault file and installation.
@@ -83,6 +134,12 @@ impl Device {
     }
 
     /// The directory holding this device's vault file.
+    /// The installation of this device: the one its bootstrap made the device key for.
+    pub fn installation(&self) -> uuid::Uuid {
+        crate::identity::read_or_mint_installation_uuid(&installation_id_path(self.dir()))
+            .expect("installation id")
+    }
+
     pub fn dir(&self) -> &Path {
         self._dir.path()
     }
@@ -140,7 +197,7 @@ impl Member {
     /// The first device of a fresh vault: main device on list generation 1.
     pub fn genesis() -> Self {
         let device = Device::new();
-        let installation = uuid::Uuid::new_v4();
+        let installation = device.installation();
         let state = crate::sync::genesis::ensure_sync_state(device.db(), installation, true)
             .expect("genesis");
         let keys = crate::storage::query::read(device.db(), |r| {
@@ -161,7 +218,7 @@ impl Member {
     pub fn join(main: &Member) -> Self {
         let device = Device::new();
         device.pull_from(&main.device);
-        let installation = uuid::Uuid::new_v4();
+        let installation = device.installation();
         let keys = device
             .db()
             .write(|tx| crate::sync::keys::ensure_device_keys(tx, installation, 1))

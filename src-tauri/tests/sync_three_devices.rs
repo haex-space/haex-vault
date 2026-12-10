@@ -16,6 +16,9 @@
 //!
 //! The seed is printed; `HAEX_LOAD_SEED=<n>` replays a run.
 
+#[path = "common/test_signers.rs"]
+mod test_signers;
+
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -24,8 +27,6 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::{compare_hlc_strings, Database};
 use uuid::Uuid;
 
-use haex_lib::identity::installation_id_path;
-use haex_lib::instances::vault_config::vault_config;
 use haex_lib::storage::query::{self, Query};
 use haex_lib::sync::change::Page;
 use haex_lib::sync::inbound::Inbox;
@@ -68,12 +69,7 @@ impl Dev {
     /// Creates a replica in a temporary vault with its own installation and origin.
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let config = vault_config(
-            "sync-load-passphrase",
-            &dir.path().join("vault.db"),
-            &installation_id_path(dir.path()),
-            true,
-        );
+        let config = test_signers::trusting_vault_config("sync-load-passphrase", dir.path());
         let db = Arc::new(Database::open(config).expect("open vault"));
         let origin = db.device_id();
         Self {

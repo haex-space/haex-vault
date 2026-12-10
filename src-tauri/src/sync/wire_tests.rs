@@ -60,6 +60,8 @@ fn samples() -> Vec<Message> {
                 hlc: "7/1".to_string(),
                 value: r#""x""#.to_string(),
                 continues: false,
+                sig: String::new(),
+                delivered_at: None,
             }],
             group_continues: false,
             more: false,

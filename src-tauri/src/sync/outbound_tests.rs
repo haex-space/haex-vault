@@ -19,6 +19,7 @@ fn cell(time: u64, origin: Uuid, column: &str, value: &str) -> ColumnChange {
         value: json!(value),
         device_id: String::new(),
         sig: None,
+        delivered_at: None,
     }
 }
 

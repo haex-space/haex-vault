@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use haex_crdt::crdt::columns::HLC_TIMESTAMP_COLUMN;
 use haex_crdt::rusqlite::params;
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use uuid::Uuid;
 
 use haex_lib::identity::{
@@ -47,11 +47,13 @@ fn make_config(
         key: SqlCipherKey::new(PASSPHRASE),
         create_if_missing,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id).with_alias("test")),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     }
 }
 
@@ -260,7 +262,11 @@ fn null_stored_value_folds_to_absent_on_get() {
 
     db.write(|tx| {
         tx.execute(
-            "INSERT INTO preferences (vault_device_uuid, key, value) VALUES (?1, ?2, NULL)",
+            &format!(
+                "INSERT INTO preferences (id, vault_device_uuid, key, value) \
+                 VALUES (crdt_derived_id('{}', 'preferences', ?1, ?2), ?1, ?2, NULL)",
+                haex_lib::sync::row_ids::ROW_ID_NAMESPACE
+            ),
             params![scope.to_uuid().to_string(), key],
         )
         .unwrap();

@@ -20,7 +20,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::storage::query::Query;
+use crate::storage::query::{Query, Raw};
 use crate::sync::signing::xonly_public_key;
 
 /// Fresh bytes from the operating system's CSPRNG.
@@ -127,6 +127,11 @@ pub fn load_device_keys(
     }))
 }
 
+const INSERT_DEVICE_KEYS: &str = "INSERT INTO device_keys_no_sync \
+       (installation_uuid, device_secret, device_pubkey, endpoint_secret, endpoint_id, \
+        created_at) \
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
+
 /// This installation's keys, created on first use (FR-003). Rows of other
 /// installations are never read or changed (FR-006).
 pub fn ensure_device_keys(
@@ -139,10 +144,7 @@ pub fn ensure_device_keys(
     }
     let keys = DeviceKeys::generate();
     tx.execute(
-        "INSERT INTO device_keys_no_sync \
-           (installation_uuid, device_secret, device_pubkey, endpoint_secret, endpoint_id, \
-            created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        INSERT_DEVICE_KEYS,
         params![
             installation_uuid.to_string(),
             keys.device_secret.as_slice(),
@@ -153,6 +155,32 @@ pub fn ensure_device_keys(
         ],
     )?;
     Ok(keys)
+}
+
+/// [`ensure_device_keys`] on the bootstrap hook's plain transaction, so the key exists before
+/// haex-crdt first signs, and is stored in the same commit (spec 118, FR-015). The flag says
+/// whether this call created the keys.
+pub fn ensure_device_keys_in_bootstrap(
+    conn: &haex_crdt::rusqlite::Connection,
+    installation_uuid: Uuid,
+    now_ms: i64,
+) -> haex_crdt::Result<(DeviceKeys, bool)> {
+    if let Some(keys) = load_device_keys(&mut Raw(conn), installation_uuid)? {
+        return Ok((keys, false));
+    }
+    let keys = DeviceKeys::generate();
+    conn.execute(
+        INSERT_DEVICE_KEYS,
+        params![
+            installation_uuid.to_string(),
+            keys.device_secret.as_slice(),
+            keys.device_pubkey.as_slice(),
+            keys.endpoint_secret.as_slice(),
+            keys.endpoint_id.as_slice(),
+            now_ms,
+        ],
+    )?;
+    Ok((keys, true))
 }
 
 /// The public key of the vault identity, once it is published.

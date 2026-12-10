@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Barrier};
 
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use uuid::Uuid;
 
 use haex_lib::chat::send_admission::{
@@ -34,11 +34,13 @@ fn make_config(db_path: PathBuf, installation_id: PathBuf) -> DatabaseConfig {
         key: SqlCipherKey::new(PASSPHRASE),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id).with_alias("test")),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     }
 }
 

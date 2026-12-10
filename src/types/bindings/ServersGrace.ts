@@ -4,7 +4,7 @@
  * The relays that are still in use although the person removed or switched them off (spec 105,
  * FR-004): kept for the grace period so devices with the old lists can still find this one.
  */
-export type ServersGrace = {
+export type ServersGrace = { 
 /**
  * When the grace period ends by date, in milliseconds since the epoch.
  */

@@ -12,6 +12,7 @@ use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::bridge::frames::FrameSource;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 pub const MODULE: &str = module_path!();
 
@@ -65,8 +66,12 @@ fn store(ctx: &CallContext) -> Store {
         FrameSource::Bundle(_) => Store {
             table: "extension_kv",
             owner: "vault_device_uuid = ?1 AND extension_id = ?2",
-            insert: "INSERT INTO extension_kv (vault_device_uuid, extension_id, key, value) \
-                     VALUES (?1, ?2, ?3, ?4)",
+            insert: concat!(
+                "INSERT INTO extension_kv (id, vault_device_uuid, extension_id, key, value) \
+                 VALUES (",
+                row_id_sql!("extension_kv", "?1, ?2, ?3"),
+                ", ?1, ?2, ?3, ?4)"
+            ),
         },
         FrameSource::DevServer => Store {
             table: "dev_extension_kv_no_sync",

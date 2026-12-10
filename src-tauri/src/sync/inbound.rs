@@ -27,7 +27,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use haex_crdt::{compare_hlc_strings, ColumnChange, SkipReason};
+use haex_crdt::{compare_hlc_strings, ColumnChange};
 use uuid::Uuid;
 
 use crate::storage::query;
@@ -107,7 +107,7 @@ pub struct Received {
     pub rejected_groups: usize,
     /// Groups parked for extension tables this device lacks (spec 017, R10).
     pub parked_groups: usize,
-    /// Received cells haex-crdt skipped for a column the table lacks; parking keeps this at 0.
+    /// Received cells haex-crdt held for a table or column this device lacks; parking keeps this at 0.
     pub skipped_unknown_columns: usize,
     /// This was the last page of the pull.
     pub done: bool,
@@ -203,10 +203,10 @@ impl Inbox {
         let mut changes = std::mem::take(&mut self.pending);
         changes.extend(page.changes);
         if page.group_continues {
-            let open_hlc = changes.last().map(|c| c.hlc.clone());
+            let open_hlc = changes.last().map(|c| c.delivery_hlc().to_string());
             let split = changes
                 .iter()
-                .rposition(|c| Some(&c.hlc) != open_hlc.as_ref())
+                .rposition(|c| Some(c.delivery_hlc()) != open_hlc.as_deref())
                 .map_or(0, |i| i + 1);
             self.pending = changes.split_off(split);
             let buffered: usize = self.pending.iter().map(Change::wire_size).sum();
@@ -369,28 +369,21 @@ impl Inbox {
             self.finished = true;
         }
 
-        // Origins with cells haex-crdt skipped for a table or column that is gone now (a clear-up
-        // ran after the page was sorted): neither parked nor applied, so their progress stays and
-        // the next pull brings them again.
+        // Origins with a group haex-crdt refused (its hold scope is full, or a change has no valid
+        // signature): neither parked, held nor applied, so their progress stays and the next pull
+        // brings them again. A group the crate holds is stored, so progress may pass it.
         let mut again: HashSet<Uuid> = HashSet::new();
         for step in steps {
             if replica.closing() {
                 return Err(crate::sync::replica::Closing.into());
             }
-            let (origins, accepted): (Vec<Uuid>, Vec<ColumnChange>) = apply[step]
+            let accepted: Vec<ColumnChange> = apply[step]
                 .iter()
-                .flat_map(|g| g.columns.iter().map(move |c| (g.origin, c.clone())))
-                .unzip();
+                .flat_map(|g| g.columns.iter().cloned())
+                .collect();
             let outcome = db.apply_remote_changes(accepted)?;
             received.skipped_unknown_columns += report_unknown_columns(&outcome);
-            again.extend(outcome.skipped.iter().filter_map(|skipped| {
-                matches!(
-                    skipped.reason,
-                    SkipReason::MissingTable | SkipReason::UnknownColumn
-                )
-                .then(|| origins.get(skipped.input_index).copied())
-                .flatten()
-            }));
+            again.extend(outcome.groups.refused.iter().map(|refused| refused.origin));
             if !outcome.skipped.is_empty() {
                 log::debug!(
                     "sync: {} received cells kept the local value",

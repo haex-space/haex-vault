@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
@@ -42,11 +42,13 @@ pub fn vault(dir: &Path) -> VaultDb {
         key: SqlCipherKey::new("agent-browser-tests"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(id_file.clone())),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: haex_migration_source(),
         trigger_version: haex_lib::identity::HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("open the vault");
     haex_lib::sync::genesis::run_after_open(&database, &id_file, true);

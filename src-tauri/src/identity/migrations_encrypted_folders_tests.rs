@@ -1,6 +1,8 @@
-//! Migration tests for `0030_encrypted_folders` (spec 048, data-model.md): a genesis vault and a
-//! vault upgraded from the schema before it both end with the two cache tables, untracked by
-//! haex-crdt.
+//! Migration test for `0030_encrypted_folders` (spec 048, data-model.md): a genesis vault ends with
+//! the two cache tables, untracked by haex-crdt.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +12,7 @@ use haex_crdt::Database;
 
 use super::migrations_encrypted_folders::DEVICE_TABLES;
 use super::migrations_extensions_tests::has_hlc_column;
-use super::migrations_tests::{migration_source_before, open, own_columns, table_exists};
+use super::migrations_tests::{open, own_columns, table_exists};
 use crate::identity::haex_migration_source;
 
 const COLUMNS: [(&str, &[&str]); 2] = [
@@ -70,30 +72,6 @@ async fn migration_0030_gives_a_fresh_vault_the_cache_tables() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(dir.path(), "encrypted-fresh", true, haex_migration_source());
-        assert_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0030_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "encrypted-upgrade",
-            true,
-            migration_source_before("0030_encrypted_folders"),
-        );
-        assert!(!table_exists(&old, "encrypted_folder_heads_no_sync"));
-        drop(old);
-        let db = open(
-            dir.path(),
-            "encrypted-upgrade",
-            false,
-            haex_migration_source(),
-        );
         assert_schema(&db);
     })
     .await

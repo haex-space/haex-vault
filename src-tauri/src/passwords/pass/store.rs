@@ -16,6 +16,7 @@ use crate::passwords::model::{ItemInput, ItemPatch, Patch};
 use crate::passwords::sets::Sets;
 use crate::passwords::{clock, items};
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 /// `flag` of a code that arrived by import or sync and does not fit its format.
 pub const FLAG_INVALID_VALUE: &str = "invalid_value";
@@ -329,9 +330,13 @@ pub fn create(
     let parent = input.parent_id.clone().filter(|p| !p.is_empty());
     items::create_item_as(tx, &item, group_id, &EntryType::Pass, |tx, id| {
         tx.execute(
-            "INSERT INTO haex_passwords_pass_details \
-             (item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            concat!(
+                "INSERT INTO haex_passwords_pass_details \
+                 (id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id) \
+                 VALUES (",
+                row_id_sql!("haex_passwords_pass_details", "?1"),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7)"
+            ),
             params![
                 id,
                 input.pass_kind.as_text(),
@@ -410,7 +415,11 @@ fn write_details(
     )?;
     let Some((kind, date, at, zone, parent)) = stored else {
         tx.execute(
-            "INSERT INTO haex_passwords_pass_details (item_id, pass_kind) VALUES (?1, 'other')",
+            concat!(
+                "INSERT INTO haex_passwords_pass_details (id, item_id, pass_kind) VALUES (",
+                row_id_sql!("haex_passwords_pass_details", "?1"),
+                ", ?1, 'other')"
+            ),
             params![id],
         )?;
         return write_details_over(tx, id, patch, start, "other", (None, None, None), None);

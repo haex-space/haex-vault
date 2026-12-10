@@ -1,23 +1,20 @@
-//! Migration tests for `0020_wm_session_no_sync` (spec 022-session-restore,
-//! research R5), `0021_own_device_sync` (spec 024, research R2/R3) and `0022_passwords` (spec 034,
-//! data-model.md). Each
-//! case runs against a genesis vault (every migration applied at
-//! `Database::open`) and against a vault upgraded from the previous schema,
-//! where the migration has to carry existing rows along.
+//! Helpers for the migration tests in this directory, and the schema checks of
+//! `0020_wm_session_no_sync` (spec 022-session-restore, research R5), `0021_own_device_sync` (spec
+//! 024, research R2/R3) and `0022_passwords` (spec 034, data-model.md). The tests that use them run
+//! against a genesis vault (every migration applied at `Database::open`).
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
-// These tests build legacy schemas and read `sqlite_master` and the delete log
-// directly, which the CRDT write path does not expose.
+// These tests read `sqlite_master` and the delete log directly, which the CRDT write path does
+// not expose.
 #![allow(clippy::disallowed_methods)]
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use haex_crdt::rusqlite::params;
-use haex_crdt::{
-    Database, DatabaseConfig, MigrationName, NoopSignatureProvider, SqlCipherKey,
-    StaticMigrationSource,
-};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, StaticMigrationSource, TestSigner};
 use uuid::Uuid;
 
 use crate::identity::{
@@ -35,20 +32,6 @@ mod sync_identity;
 
 const LEGACY_TABLES: [&str; 3] = ["workspaces", "shell_windows", "shell_window_tabs"];
 
-/// The frozen migration set, truncated to everything before `name` — models
-/// "a vault provisioned by an older haex-vault build that hasn't seen this
-/// migration yet".
-pub(super) fn migration_source_before(name: &str) -> Arc<StaticMigrationSource> {
-    let full = haex_migration_source();
-    let filtered: BTreeMap<MigrationName, String> = full
-        .0
-        .iter()
-        .filter(|(k, _)| k.as_str() < name)
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    Arc::new(StaticMigrationSource(filtered))
-}
-
 pub(super) fn open(
     dir: &Path,
     passphrase: &str,
@@ -60,11 +43,13 @@ pub(super) fn open(
         key: SqlCipherKey::new(passphrase),
         create_if_missing: create,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir))),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new("haex-test")),
         migration_source: source,
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("open the test vault")
 }
@@ -166,25 +151,6 @@ fn stored_seed(db: &Database) -> Option<Vec<u8>> {
     .expect("read seed")
 }
 
-/// Opens a vault on the schema before 0021 and gives it the placeholder
-/// identity the bootstrap minted before spec 024.
-fn legacy_vault_with_placeholder(dir: &Path, passphrase: &str, placeholder: [u8; 32]) {
-    let db = open(
-        dir,
-        passphrase,
-        true,
-        migration_source_before("0021_own_device_sync"),
-    );
-    db.with_connection(|conn| {
-        conn.execute(
-            "INSERT INTO vault_identity (id, pubkey, privkey) VALUES (1, ?1, ?2)",
-            params![[3u8; 33].as_slice(), placeholder.as_slice()],
-        )?;
-        Ok(())
-    })
-    .expect("placeholder identity");
-}
-
 const PASSWORDS_TABLES: [(&str, &[&str]); 12] = [
     (
         "haex_passwords_item_details",
@@ -228,7 +194,8 @@ const PASSWORDS_TABLES: [(&str, &[&str]); 12] = [
     ),
     (
         "haex_passwords_group_items",
-        &["item_id", "group_id", "trashed_from_group_id"],
+        // `id` is the derived key of 0076 (spec 118).
+        &["id", "item_id", "group_id", "trashed_from_group_id"],
     ),
     (
         "haex_passwords_binaries",
@@ -311,7 +278,8 @@ pub(super) fn own_columns(db: &Database, table: &str) -> Vec<String> {
 fn assert_passwords_schema(db: &Database) {
     for (table, columns) in PASSWORDS_TABLES {
         assert!(table_exists(db, table), "{table} must exist after 0022");
-        // Later migrations append columns (0027 `owner`), so 0022's columns are the leading ones.
+        // Later migrations append columns (0027 `owner`), so 0022's columns are the leading ones;
+        // 0076 put the derived key `id` first in the tables it rebuilt (spec 118).
         let own = own_columns(db, table);
         assert_eq!(
             &own[..columns.len().min(own.len())],
@@ -343,9 +311,13 @@ fn assert_passwords_schema(db: &Database) {
                 )?)
             })
             .expect("index list");
+        // 0076 keys the group items by the derived id of their entry, which stays UNIQUE: two
+        // devices give the same entry the same id, so it never conflicts (spec 118).
+        let expected = i64::from(table == "haex_passwords_group_items");
         assert_eq!(
-            unique_indexes, 0,
-            "{table}: a UNIQUE constraint would halt the sync on a conflict (A3)"
+            unique_indexes, expected,
+            "{table}: a UNIQUE constraint on anything but a derived key would halt the sync on a \
+             conflict (A3)"
         );
     }
 }

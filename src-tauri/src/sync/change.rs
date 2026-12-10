@@ -1,11 +1,12 @@
 //! Changes and pages as they travel between the devices of a vault
 //! (contracts/sync-protocol.md, research R4, R6).
 //!
-//! A [`Change`] is haex-crdt's `ColumnChange` without the fields haex-vault does
-//! not send: `device_id` (the origin is the node in the HLC) and `sig`
-//! (per-change signatures arrive with specs 027/028). The value travels as
-//! its JSON text in haex-crdt's encoding, so a BLOB stays a BLOB. postcard
-//! cannot carry a `serde_json::Value`, a string it can.
+//! A [`Change`] is haex-crdt's `ColumnChange` without `device_id`, which
+//! haex-vault does not send: the origin is the node in the HLC. The column
+//! signature and the delivery stamp travel with it (spec 118,
+//! contracts/wire-change.md). The value travels as its JSON text in
+//! haex-crdt's encoding, so a BLOB stays a BLOB. postcard cannot carry a
+//! `serde_json::Value`, a string it can.
 //!
 //! A value that alone exceeds a page travels in parts: every part but the
 //! last has `continues` set, and the parts of one cell follow each other.
@@ -35,6 +36,10 @@ pub struct Change {
     pub value: String,
     /// The value continues in the next change, a part of the same cell.
     pub continues: bool,
+    /// The column signature in hex, as haex-crdt ships it (contracts/column-signature.md).
+    pub sig: String,
+    /// The HLC under which the sender ships the change again (`ColumnChange::delivered_at`).
+    pub delivered_at: Option<String>,
 }
 
 /// One page of a pull. Pages never share a transaction group, except that a
@@ -78,7 +83,20 @@ impl Change {
             hlc: change.hlc_timestamp.clone(),
             value: change.value.to_string(),
             continues: false,
+            sig: change
+                .sig
+                .as_ref()
+                .and_then(|sig| sig.as_str())
+                .unwrap_or_default()
+                .to_string(),
+            delivered_at: change.delivered_at.clone(),
         }
+    }
+
+    /// The HLC pages are ordered, cut and filtered by: the delivery stamp when the sender ships
+    /// the change again, its own HLC otherwise (`ColumnChange::delivery_hlc`).
+    pub fn delivery_hlc(&self) -> &str {
+        self.delivered_at.as_deref().unwrap_or(&self.hlc)
     }
 
     /// The change as haex-crdt applies it; `device_id` names the origin.
@@ -92,7 +110,8 @@ impl Change {
             device_id: progress::origin_of(&self.hlc)
                 .map(|origin| origin.to_string())
                 .unwrap_or_default(),
-            sig: None,
+            sig: (!self.sig.is_empty()).then(|| serde_json::Value::String(self.sig.clone())),
+            delivered_at: self.delivered_at.clone(),
         })
     }
 
@@ -103,6 +122,8 @@ impl Change {
             + self.column.len()
             + self.hlc.len()
             + self.value.len()
+            + self.sig.len()
+            + self.delivered_at.as_ref().map_or(0, String::len)
             + CHANGE_OVERHEAD
     }
 
