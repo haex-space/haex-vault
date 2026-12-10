@@ -53,7 +53,7 @@ const expired = computed(() =>
 /** An entry of a type a newer haex-vault wrote: shown with a notice, never as an empty login. */
 const unknownType = computed(() => entryTypeOf(props.header) === 'unknown')
 
-const selection = usePasswordsSelectionStore()
+const selection = usePasswordsSelection()
 
 const button = useTemplateRef<HTMLElement>('button')
 const press = usePasswordsRowPress(button, {
