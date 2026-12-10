@@ -41,3 +41,14 @@ fn a_development_page_gets_the_same_shim_only_on_a_loopback_http_address() {
     assert!(guard.contains("if (at.protocol !== 'http:' || (at.hostname !== 'localhost' && at.hostname !== '127.0.0.1')) return;"));
     assert_eq!(script[at + SHIM.len()..].trim(), "})();");
 }
+
+#[test]
+fn a_close_guard_is_a_listener_that_objects_not_any_beforeunload_listener() {
+    // Vite's development client listens to `beforeunload` without ever objecting.
+    assert!(SHIM.contains("new Event('beforeunload', { cancelable: true })"));
+    assert!(SHIM.contains("const active = listening && objects();"));
+    assert!(SHIM.contains("return objected || event.defaultPrevented;"));
+    // The answer is refreshed after changes in the frame and on a timer while a listener exists.
+    assert!(SHIM.contains("setInterval(reportGuard, 1000)"));
+    assert!(SHIM.contains("['input', 'change', 'keyup', 'pointerup', 'visibilitychange']"));
+}
