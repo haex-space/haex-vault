@@ -54,6 +54,7 @@ pub const KINDS: &[KindDef] = &[
     kind("agent-browser", Vault, Protected),
     kind("storage-tests", Vault, Protected),
     kind("crdt-state", Vault, Protected),
+    kind("agent-host", Shared, Protected),
     kind("installation", Shared, Protected),
     kind("other-files", Shared, Protected),
 ];

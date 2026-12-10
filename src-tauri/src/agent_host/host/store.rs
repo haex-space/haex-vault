@@ -24,6 +24,11 @@ use tx::{meta, set_meta};
 
 /// How long a retained result, and a read-only entry of the command log, is kept (the validity of
 /// a result, contracts/protocol.md).
+/// The folder under `<AppLocalData>` that holds the store, `host.db` (research R5). It belongs to
+/// the device, not to a vault, and is registered as protected device-local data (spec 112): deleting
+/// it forgets the nonces, which would let a command that is still valid be replayed.
+pub const FOLDER: &str = "agent-host";
+
 const RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 /// The commands that only read. Their log entries and the bodies of their results are small and
