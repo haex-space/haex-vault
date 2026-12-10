@@ -211,6 +211,7 @@ fn prune_rechecks_a_candidate_after_a_local_write() {
                 "chat_threads",
                 r#"{"id":"t1"}"#,
                 &served,
+                &served,
             )?);
             Ok(())
         })

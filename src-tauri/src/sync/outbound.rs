@@ -11,7 +11,7 @@
 //! never share a transaction group.
 
 use std::cmp::Ordering;
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use haex_crdt::{compare_hlc_strings, ColumnChange, ScanFilters};
 
@@ -19,6 +19,7 @@ use crate::storage::query;
 use crate::sync::change::{Change, Page, PAGE_BUDGET};
 use crate::sync::progress::{self, Vector};
 use crate::sync::replica::{synced_tables, Replica};
+use crate::sync::resync::RowKey;
 
 /// The pages of one pull, handed out one at a time.
 #[derive(Debug)]
@@ -68,18 +69,88 @@ pub fn serve_pull_with_budget(
     let db = replica.db();
     let (served, changes) = {
         let _exchange = replica.exchange();
-        let served = replica.served()?;
+        let mut served = replica.served()?;
         let tables = query::read(db, |r| synced_tables(r))?;
         let after = scan_cursor(theirs, &served);
-        let mut changes = Vec::new();
+        let mut scanned = Vec::new();
         for table in tables {
-            let scanned =
-                db.scan_table_for_local_changes(&table, after.as_deref(), ScanFilters::default())?;
-            changes.extend(scanned.into_iter().filter(|c| wanted(c, theirs, &served)));
+            scanned.extend(db.scan_table_for_local_changes(
+                &table,
+                after.as_deref(),
+                ScanFilters::default(),
+            )?);
         }
+        let changes = without_capped_rows(scanned, theirs, &mut served);
         (served, changes)
     };
     Ok(Outbox::new(changes, served, budget))
+}
+
+#[derive(Default)]
+struct RowScan {
+    beyond_cap: bool,
+    sent: bool,
+    earliest: Vector,
+}
+
+fn without_capped_rows(
+    scanned: Vec<ColumnChange>,
+    theirs: &Vector,
+    served: &mut Vector,
+) -> Vec<ColumnChange> {
+    let mut rows: HashMap<RowKey, RowScan> = HashMap::new();
+    for change in &scanned {
+        let Some(origin) = progress::origin_of(&change.hlc_timestamp) else {
+            continue;
+        };
+        let hlc = change.hlc_timestamp.as_str();
+        if !progress::is_beyond(hlc, theirs.get(&origin)) {
+            continue;
+        }
+        let row = rows
+            .entry((change.table_name.clone(), change.row_pks.clone()))
+            .or_default();
+        if served
+            .get(&origin)
+            .is_some_and(|cap| compare_hlc_strings(hlc, cap) == Ordering::Greater)
+        {
+            row.beyond_cap = true;
+        } else {
+            row.sent = true;
+            let earliest = row
+                .earliest
+                .entry(origin)
+                .or_insert_with(|| hlc.to_string());
+            if compare_hlc_strings(hlc, earliest) == Ordering::Less {
+                *earliest = hlc.to_string();
+            }
+        }
+    }
+    let mut capped: HashSet<RowKey> = HashSet::new();
+    for (key, row) in &rows {
+        if !row.beyond_cap || !row.sent {
+            continue;
+        }
+        capped.insert(key.clone());
+        for (origin, earliest) in &row.earliest {
+            let Some(below) = progress::just_below(earliest) else {
+                continue;
+            };
+            if served
+                .get(origin)
+                .is_none_or(|cap| compare_hlc_strings(cap, &below) == Ordering::Greater)
+            {
+                served.insert(*origin, below);
+            }
+        }
+    }
+    scanned
+        .into_iter()
+        .filter(|change| {
+            wanted(change, theirs, served)
+                && !capped.contains(&(change.table_name.clone(), change.row_pks.clone()))
+        })
+        .collect()
 }
 
 /// Where the scan starts: a safe SQL lower bound for the smallest cursor the
