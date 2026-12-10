@@ -323,7 +323,7 @@ secret log (constitution I, research R12).
 **Independent test**: a reviewer reads a note and decides whether the design assumption stands, without repeating the spike.
 
 - [x] T053 [US5] S6, the reuse assessment of the chat transport: done with the plan, in `research.md`.
-- [ ] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
+- [x] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
       the relays named in the environment and reads them back with a second client; record the round-trip time, the largest
       event accepted, the rate before throttling, whether an expiration mark is honoured and whether non-stored events pass;
       write the note under S1 in `specs/114-remote-agent-host-core/research.md`.
@@ -336,12 +336,12 @@ secret log (constitution I, research R12).
       note under S3.
 - [x] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
       second client and the VS Code extension; record what attaches; write the note under S4.
-- [ ] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
+- [x] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
       subscription and logs connection state and the time a published event takes to arrive, with the screen off for 10
       minutes and for an hour, with and without a foreground service; write the note under S5 and point the separate
       background spec at it.
-- [ ] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
-- [ ] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
+- [x] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
+- [x] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
       correct `docs/plans/2026-12-05-remote-agent-host-design.md` where a verdict changes it.
 
 ## Phase 8: Polish and cross-cutting

@@ -218,7 +218,16 @@ it depended only on the relay. Accepted: such requests are rare, and the person 
 ## Spike notes
 
 Each note has: question, method, setup and versions, result, verdict (the design stands / the design changes / blocked), and
-effect on later steps (FR-022). S6 was done with the plan; S2 to S4 on 2026-12-10; S1 and S5 need the operator's relays.
+effect on later steps (FR-022). S6 was done with the plan; S1 to S5 on 2026-12-10.
+
+| Spike                | Verdict                            | In short                                                                                                        |
+| -------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| S1 Relays            | the design changes (numbers)       | about 125 ms a round trip; one relay takes no gift wrap over 32 KiB, so the sizes of R6 came down               |
+| S2 Claude Code hooks | the design stands, with conditions | a hook waits at least an hour with `timeout` set; a hook that runs out denies nothing                           |
+| S3 Background resume | the design changes slightly        | an open session is copied, only a closed one is taken over                                                      |
+| S4 Codex attach      | the design changes                 | VS Code's Codex sessions can only be watched; the host's own app-server sessions are led                        |
+| S5 Doze on Android   | nothing in this spec               | without a foreground service no connection seconds after leaving the screen; with one, held through Doze on USB |
+| S6 Chat transport    | the design changes slightly        | wrap and seal reusable; ratchet, verification and delivery are not                                              |
 
 ### S6. How much of the chat transport a host without a vault can use — done 2026-12-05
 
@@ -400,12 +409,42 @@ answers).
 sessions there; the person attaches with `codex --remote`. Watching VS Code sessions reads their stored threads. Whether the
 extension can be pointed at the host's server is left until it offers a setting for it.
 
-### S5. Relay connection in Doze on Android — open (measurement only)
+### S5. Relay connection in Doze on Android — done 2026-12-10 (measurement only)
 
 **Question.** What happens to an open relay connection when the phone goes to sleep, with and without a foreground service,
 and how long until events are fetched on wake.
 
-**Method.** A throwaway build on the operator's phone that holds a subscription and logs connection state and the time a
-published event takes to arrive, screen off for 10 minutes and for an hour.
+**Method.** A throwaway Android app on `spike/114-5` (`d26754f75`, `b941f9253`; OkHttp 4.12 websocket, AGP 9.3.1) that holds
+one subscription for kind 1059 to relay 2 of S1 and logs to its own file: connection state, screen, power and Doze
+broadcasts, and for every event its number and delay (`now` on the phone minus the send time in the event). The laptop
+publishes one event a minute for 60 minutes with the S1 probe. Two runs of an hour each, screen off from the start: with a
+foreground service of type `dataSync` ("fgs"), and with the activity sent to the background only ("plain"). The phone's
+clock was ahead of the laptop's by 1,234 to 1,292 ms (measured over adb before and after each run, round trip about 80 ms);
+the delays below have it taken off.
 
-**Decides.** Nothing in this spec. The result goes to the separate spec for background work and waking, shared with file sync.
+**Setup.** Pixel 11, Android SDK 37, on the operator's home Wi-Fi. The phone stayed on USB, so Doze was brought about as
+Android's documentation does it for tests: `dumpsys battery unplug`, screen off, natural Doze for 10 minutes, then
+`dumpsys deviceidle force-idle deep` for the rest. The phone went into Quick Doze on its own and was in deep `IDLE` from
+the second minute of the fgs run and from the 34th of the plain run.
+
+**Result.**
+
+| Run   | Events received | Delay                           | Connection                                                                                                                        |
+| ----- | --------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| fgs   | 60 of 60        | median about 220 ms, max 330 ms | one connection for the whole hour, no reconnect, through deep Doze                                                                |
+| plain | 1 of 60         | (the one: 1.6 s, from storage)  | broken 5 s after the app left the foreground, before the screen went off; every reconnect for the hour failed with "unknown host" |
+
+In the plain run the app kept running and retried every 5 seconds through all of Doze, light maintenance windows included,
+and never reached the network; one pause of 10 minutes. The network block came with leaving the foreground, not with Doze.
+
+Not measured: the phone off USB. On USB the processor does not suspend (the plain app's timer ran throughout), so whether
+the foreground service's connection survives a real sleep, and how incoming data wakes it, is still open. The run can be
+repeated unplugged with adb over Wi-Fi.
+
+**Verdict.** Nothing in this spec. Without a foreground service the app has no relay connection seconds after it leaves the
+screen, so the chat's route alone (version 1 of the design, section 7) shows agent events only when the app is opened, and
+then from a catch-up. A foreground service held the connection through simulated deep Doze with no extra delay.
+
+**Effect on later steps.** For the separate spec on background work and waking (not written yet; the design document,
+section 7, points here): the "agent watch" foreground service is worth building, after an unplugged run confirms it; a
+catch-up on opening must subscribe from the last event seen, not from now.

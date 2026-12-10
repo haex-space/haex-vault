@@ -216,6 +216,11 @@ change that.
 **Decision for version 1:** the chat's route only. The foreground service ("agent watch") follows as its own
 step once a spike shows it holds on the operator's phone; a push service only if neither is enough.
 
+Measured 2026-12-10 (spec 114 research, S5, phone on USB with Doze forced): without a foreground service the app
+loses the relay connection 5 seconds after it leaves the screen, Doze or not; with one, the connection held an
+hour of deep Doze and events arrived in about 220 ms. A run with the phone unplugged is still to be done before
+the agent watch is built.
+
 **Cross-cutting topic, not solved here.** File sync loses its connection in Doze too. Two parts, with
 different answers: _waking and catching up_ (chat, agents, small messages) needs a signal that wakes the app
 briefly, then a catch-up from the relays; _long transfers_ (file sync) needs run time as well. One waking
