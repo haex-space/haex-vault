@@ -15,6 +15,7 @@ export function renderMarkdown(markdown: string): string {
       ALLOWED_TAGS: [...MARKDOWN_TAGS],
       ALLOWED_ATTR: [...MARKDOWN_ATTRIBUTES],
       ALLOWED_URI_REGEXP: MARKDOWN_LINK_PATTERN,
+      ADD_URI_SAFE_ATTR: ['data-memory-page', 'data-memory-missing'],
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
     },

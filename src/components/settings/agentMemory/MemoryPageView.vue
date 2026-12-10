@@ -145,6 +145,7 @@ function onTextClick(event: MouseEvent) {
   }
   const missing = target?.closest<HTMLElement>('[data-memory-missing]')
   if (missing?.dataset.memoryMissing) {
+    event.preventDefault()
     createPage(missing.dataset.memoryMissing)
     return
   }

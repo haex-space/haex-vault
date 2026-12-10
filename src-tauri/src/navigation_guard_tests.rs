@@ -50,8 +50,14 @@ fn the_dev_server_is_the_app_only_in_a_debug_build() {
         allowed(&url("http://localhost:3030/chat"), false),
         cfg!(debug_assertions)
     );
-    assert!(!allowed(&url("http://localhost:3031/"), false));
-    assert!(!allowed(&url("http://localhost/"), false));
+    for address in [
+        "http://localhost:3031/",
+        "http://localhost:5173/",
+        "http://127.0.0.1:5173/",
+        "http://localhost/",
+    ] {
+        assert!(!allowed(&url(address), false), "{address} is allowed");
+    }
 }
 
 #[test]

@@ -258,7 +258,7 @@ fn dev_frame(s: &Setup, id: Uuid) -> CallContext {
     let host = Arc::new(ExtensionHost::default());
     CallContext {
         db: s.vault.clone(),
-        session: host.frames.open_dev(id, "tab"),
+        session: host.frames.open_dev(id, "tab", None),
         host,
         device: s.device,
         backend_deadline: None,

@@ -45,7 +45,7 @@ test('the allow-list holds no form control, no style and no way to build a page'
   assert.ok(!attributes.some((name) => name.startsWith('on')))
 })
 
-test('a link keeps only http, https and mailto', () => {
+test('external links can open and memory pointers keep only fixed local fragments', () => {
   for (const href of [
     'https://example.org/a?b=c',
     'http://example.org',
@@ -54,6 +54,10 @@ test('a link keeps only http, https and mailto', () => {
   ]) {
     assert.ok(MARKDOWN_LINK_PATTERN.test(href), href)
     assert.ok(isOpenableLink(href), href)
+  }
+  for (const href of ['#memory-page', '#memory-missing']) {
+    assert.ok(MARKDOWN_LINK_PATTERN.test(href), href)
+    assert.ok(!isOpenableLink(href), href)
   }
   for (const href of [
     'javascript:alert(1)',
@@ -65,6 +69,7 @@ test('a link keeps only http, https and mailto', () => {
     '//example.org',
     '/relative',
     '#',
+    '#memory-other',
     '',
   ]) {
     assert.ok(!MARKDOWN_LINK_PATTERN.test(href), href)
@@ -83,6 +88,11 @@ test('only the shared renderer sanitizes markdown', () => {
     assert.ok(text.includes('~/lib/markdown/render'), view)
     assert.ok(text.includes('openMarkdownLink'), `${view} lets links navigate`)
   }
+  const renderer = source('src/lib/markdown/render.ts')
+  assert.match(
+    renderer,
+    /ADD_URI_SAFE_ATTR: \['data-memory-page', 'data-memory-missing'\]/,
+  )
 })
 
 test('the policy of the window refuses every form target', () => {
