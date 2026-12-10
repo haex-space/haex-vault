@@ -327,14 +327,14 @@ secret log (constitution I, research R12).
       the relays named in the environment and reads them back with a second client; record the round-trip time, the largest
       event accepted, the rate before throttling, whether an expiration mark is honoured and whether non-stored events pass;
       write the note under S1 in `specs/114-remote-agent-host-core/research.md`.
-- [ ] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
+- [x] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
       permission request, in a session started by hand and one in VS Code; then a stop hook that returns an instruction;
       record the time limit, what the agent does after it, and whether the payload carries the session id; write the note
       under S2.
-- [ ] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
+- [x] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
       `claude agents --json`; record whether it continues the session or starts a copy and what the listing shows; write the
       note under S3.
-- [ ] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
+- [x] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
       second client and the VS Code extension; record what attaches; write the note under S4.
 - [ ] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
       subscription and logs connection state and the time a published event takes to arrive, with the screen off for 10

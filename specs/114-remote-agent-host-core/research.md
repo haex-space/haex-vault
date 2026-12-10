@@ -94,16 +94,21 @@ is still valid be replayed.
 
 ## R6. Sizes
 
-**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 16 KiB` (the serialized envelope before
-sealing), `MAX_RECOVERY_ITEM_BYTES = 12 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
-`OUTPUT_INLINE_BYTES = 8 KiB` (the largest output a result carries whole; a larger one is fetched as a file, see R13), `OUTPUT_MAX_BYTES = 200 MiB` (the
-largest stored output, the chat's `MAX_PLAINTEXT`), `MAX_SEALED_BYTES = 60 KiB` (the chat's `MAX_WRAP_BYTES`, `chat/peer/wrap.rs:20`, which
-the host's own seal must also respect). A step event carries at most 2 KiB of text of a result; the rest is fetched as
-output. S1 may lower the numbers; nothing else in the code names them.
+**Decision**: Constants in one file, `protocol/limits.rs`: `MAX_EVENT_BYTES = 12 KiB` (the serialized envelope before
+sealing), `MAX_RECOVERY_ITEM_BYTES = 9 KiB` (maximum event/result body and list entry, leaving room for recovery wrapping), `TITLE_MAX_BYTES` and `BRANCH_MAX_BYTES` 256 B and `REQUEST_PREVIEW_BYTES` 4 KiB (a request's prompt and options each), `CONTROL_QUEUE_LEN` 32 (commands of a session waiting for the agent),
+`OUTPUT_INLINE_BYTES = 6 KiB` (the largest output a result carries whole; a larger one is fetched as a file, see R13), `OUTPUT_MAX_BYTES = 200 MiB` (the
+largest stored output, the chat's `MAX_PLAINTEXT`), `MAX_SEALED_BYTES = 32 KiB` (the smallest gift wrap a measured relay
+accepts, S1; below the chat's `MAX_WRAP_BYTES` of 60 KiB, `chat/peer/wrap.rs:20`). A step event carries at most 2 KiB of
+text of a result; the rest is fetched as output. Nothing else in the code names the numbers.
 
-**Rationale**: 60 KiB is a hard bound that the repository already enforces on a wrap. The relays' own limits are lower or
-higher than that; _not verified_ until S1. A conservative default with one place to change it is cheaper than a guess spread
-over the code.
+**Rationale**: S1 measured one of the default relays refusing every gift wrap over 32,768 bytes, and a 16 KiB envelope
+wraps to 38,765 bytes. A 12 KiB envelope of plain text wraps to 27,841 bytes, which leaves about 5 KiB for JSON escaping;
+the seal still refuses anything over `MAX_SEALED_BYTES` at build time. The 9 KiB body and the 6 KiB inline output follow
+from the 12 KiB envelope with the orders checked when the constants are compiled (two 4 KiB previews in one body, an
+inline output in base64 in one body). The planned ratchet (R4) adds a base64 layer; with it the envelope has to come down
+to about 9 KiB, which is checked again when the ratchet is built.
+
+**Before S1** (2026-12-05): 16 KiB, 12 KiB, 8 KiB and 60 KiB, taken from the chat's wrap limit.
 
 ## R7. Replay and ordering
 
@@ -213,7 +218,7 @@ it depended only on the relay. Accepted: such requests are rare, and the person 
 ## Spike notes
 
 Each note has: question, method, setup and versions, result, verdict (the design stands / the design changes / blocked), and
-effect on later steps (FR-022). S6 was done with the plan; S1 to S5 need the operator's own setup and are open.
+effect on later steps (FR-022). S6 was done with the plan; S2 to S4 on 2026-12-10; S1 and S5 need the operator's relays.
 
 ### S6. How much of the chat transport a host without a vault can use — done 2026-12-05
 
@@ -250,46 +255,150 @@ follows from this.
 real agents. A host-specific verification (paired controller keys, the signed device list) is new code in step 3. The design
 document was corrected for the reuse paragraph and the host binary (R1).
 
-### S1. Relays — open
+### S1. Relays — done 2026-12-10
 
 **Question.** On the operator's relays: round-trip time in normal use, the largest event accepted, the rate before throttling,
 whether an expiration mark is honoured, whether non-stored events pass.
 
-**Method.** A throwaway probe over `nostr-sdk` that publishes sealed events of growing size and rate to the relays named in
-the environment and reads them back with a second client; times from the probe's own clock. Setup recorded: the relay
-software and version where it can be told, never the address.
+**Method.** A throwaway probe over `nostr-sdk` 0.45 on `spike/114-1` (`ffb5edb6c`, `296650aef`) that publishes events of
+kind 1059 of growing size and rate to the relays named in the environment (`AH_SPIKE_RELAYS`, the app's three default Nostr
+relays, `sync/servers.rs`) and reads them back with a second client; times from the probe's own clock, on the operator's
+home line. Whether an event is stored is asked over a fresh connection, so no client cache answers. A second mode builds
+gift wraps the way `sync/gift_wrap.rs` does and prints their size. Two runs: 05:17 and 05:25 UTC. Addresses are not
+recorded; relays are numbered in the order of the list.
 
-**Decides.** R6 (the constants), the fit of the `Relay` trait of R3, and whether the optional live-text step is possible.
+**Setup.** All three run strfry, read from NIP-11: relay 1 1.1.0-158 (NIPs 11, 40, 59, 70; `max_message_length` 1,000,000),
+relay 2 1.1.3-3 (11, 40, 70; 131,072), relay 3 1.1.3 (11, 40, 70; 1,000,000).
 
-### S2. Claude Code hooks — open
+**Result.**
+
+| Measured                      | Relay 1                                                  | Relay 2                                                        | Relay 3                                                |
+| ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| Round trip, 4 KiB event, n=20 | no event delivered live within 10 s, though all accepted | median 125–134 ms, p95 202 ms                                  | median 121 ms, p95 132–201 ms                          |
+| Largest event of kind 1059    | not measured: banned after 20 events and one of 16 KiB   | 61,857 B accepted, 65,953 B refused ("event too large")        | 16,801 B accepted; "gift wrap larger than 32768 bytes" |
+| Rate, 1 KiB events for 5 s    | "rate-limited: you are noting too much", then banned     | 20/s all taken; 50/s one in five timed out; 100/s rate-limited | 100/s all taken                                        |
+| Expiration (NIP-40)           | —                                                        | an expired event refused; one expiring in 5 s gone after 10 s  | the same                                               |
+| Ephemeral kind 21059          | —                                                        | accepted (second run: refused while rate-limited)              | delivered live in 19–29 ms; still readable right after |
+
+Gift-wrap sizes (rumor, seal and wrap as `sync/gift_wrap.rs` builds them, with an expiration tag): a plaintext of 4,084 B
+wraps to 11,457 B, 8,180 B to 19,649 B, 10,228 to 14,068 B to 27,841 B, 14,196 B to 33,305 B, 16,372 B to 38,765 B,
+20,468 to 24,564 B to 55,149 B. NIP-44's padding makes the size jump in steps.
+
+[Guessing] Relay 1 hands kind 1059 only to a subscriber that authenticated as the tagged key (NIP-42), which the probe did
+not do; it accepted the events. [Likely] strfry keeps ephemeral events for a few minutes (its default), so "readable right
+after" is not a store.
+
+**Verdict.** The design changes in its numbers. The relays are fast enough for one event per step (about 125 ms), honour
+NIP-40, and pass ephemeral events, so a later live-text step is possible. But one default relay refuses any gift wrap over
+32 KiB, below the chat's 60 KiB, and relays throttle at very different rates.
+
+**Effect on later steps.** R6: `MAX_SEALED_BYTES` 32 KiB, `MAX_EVENT_BYTES` 12 KiB, `MAX_RECOVERY_ITEM_BYTES` 9 KiB,
+`OUTPUT_INLINE_BYTES` 6 KiB (T059); the size tests pass with them. The `Relay` trait of R3 fits: the later adapter sends to
+every relay of the list and reports `Offline` only when none accepted; it paces its own publishing (well under 20 events a
+second per relay) so a burst of steps does not get the host banned; and it subscribes with authentication where a relay
+asks for it. Outside this spec: the chat's own wraps of up to 60 KiB are refused by relay 3 above about 14 KiB of plaintext.
+
+### S2. Claude Code hooks — done 2026-12-10
 
 **Question.** The time limit of a permission hook and what the agent does after it; whether a stop hook can deliver a new
 instruction; whether the hook payload carries the session id.
 
-**Method.** Installed version 2.1.305 at the time of writing. A hook script that waits a set time before answering, in a
-session started by hand and one in VS Code; observe the agent. Then a stop hook that returns an instruction.
+**Method.** A `PermissionRequest` hook that logs its payload, waits a set time and then allows, and a `Stop` hook that blocks
+once with a new instruction, in a scratch git folder with Haiku and `--setting-sources project,local`. Two entry points: the
+installed CLI started by hand in a pseudo-terminal (`script`), and the VS Code extension's own binary started the way the
+extension starts it (`CLAUDE_CODE_ENTRYPOINT=claude-vscode`, `stream-json`, `--permission-prompt-tool=stdio`), driven by a
+script that plays the UI and either answers its permission request or leaves it open. Code: `spike/114-2` at `d469b7bff`.
 
-**Decides.** Whether step 5 (level 2, sessions attached by hand) can promise answers from the phone, and the shape of the host's
-local hook channel.
+**Setup and versions.** CLI 2.1.305; the extension `anthropic.claude-code` 2.1.337 in VSCodium (its binary 2.1.337, Agent SDK
+0.3.337); Linux x86_64.
 
-### S3. Background resume of a session started by hand — open
+**Result.**
+
+| Case                                                                    | CLI (terminal)                                                                                  | VS Code binary                                                                                            |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Hook waits 20 s, then allows (no `timeout` set)                         | Allowed after 20 s; while it waits the screen shows the running hook and no permission dialog   | Allowed after 20 s; the UI's open permission request is withdrawn (`control_cancel_request`)              |
+| Hook waits 70 s, no `timeout` set                                       | —                                                                                               | Allowed after 70 s                                                                                        |
+| Hook waits 620 s, no `timeout` set                                      | —                                                                                               | The hook is ended before it answers; the session waits for the UI                                         |
+| Hook waits 660 s with `"timeout": 1200`                                 | —                                                                                               | Allowed after 660 s                                                                                       |
+| Hook waits 3700 s with `"timeout": 7200`                                | —                                                                                               | Allowed after 3700 s                                                                                      |
+| Hook waits 15 s with `"timeout": 5`                                     | The hook is ended at 5 s; the normal permission dialog appears and waits; nothing is denied     | The hook is ended at 5 s; the UI's permission request stays open and the session waits; nothing is denied |
+| UI answers at once while the hook waits                                 | —                                                                                               | The UI's answer counts at once; hook and UI request run side by side, the first answer wins               |
+| `Stop` hook returns `{"decision":"block","reason":"<new instruction>"}` | The agent carries out the reason as a new instruction; the screen shows it as "Stop hook error" | The same                                                                                                  |
+
+The payload of both hooks carries `session_id`, `transcript_path`, `cwd`, `permission_mode` and `prompt_id`; the permission
+hook adds `tool_name`, `tool_input` and `permission_suggestions`; the stop hook adds `last_assistant_message` and
+`stop_hook_active`, which is true on the stop after a blocked one, so the hook cannot loop.
+
+**Verdict.** The design stands, with two conditions. A hook can hold a permission request for a person on the phone for at
+least an hour when its `timeout` is set; without it the default ends between 70 s and 620 s. A hook that runs out of time
+denies nothing: the request falls back to the person at the machine. In a terminal the local dialog is hidden while the hook
+waits; in VS Code both run side by side and the first answer wins.
+
+**Effect on later steps.** Step 5 (level 2): the host's hook sets an explicit `timeout` as long as the answer window it
+promises, and, for terminal sessions, ends early with no decision when no controller is connected, so the person at the
+machine is not locked out. A stop hook can deliver an instruction from the phone; the host's local hook channel is keyed by
+`session_id`.
+
+### S3. Background resume of a session started by hand — done 2026-12-10
 
 **Question.** Does `--bg --resume <id>` continue the session under the same id, or start a copy, when the original is open in
 VS Code or a terminal; what does the session listing show for it.
 
-**Method.** The help text says both are possible ("continues that session in the background under the same ID, or starts a
-copy and says so"); the behaviour is not yet seen. Try it with an open and a closed session and read `claude agents --json`.
+**Method.** In trusted scratch git folders with Haiku: a closed session made with `claude -p`; a session left open in a
+terminal (pseudo-terminal, `--session-id` given); a session left open in the VS Code extension's binary (`stream-json` on a
+held pipe). Each was told a word to remember, then resumed with `claude --bg --resume <id>` and asked to write the word into a
+file; `claude agents --json` (and `--all`) read before and after. Code: `spike/114-3` at `969b848c6`.
 
-**Decides.** Whether a session started by hand can be taken over (level 1) and how the copy link of FR-011 is used.
+**Setup and versions.** CLI 2.1.305 for `--bg`, `agents`, `logs` and `stop`; the VS Code binary 2.1.337 for the open VS Code
+session.
 
-### S4. Attaching to Codex — open
+**Result.** A closed session continues in the background under the same id with its whole conversation (it wrote the word).
+A session open in a terminal or in VS Code is not taken over: `--bg` starts a copy with a new id and says so on its output
+("session … is open in another Claude Code process, so this started a copy as …. The original conversation is unchanged.");
+the copy carries the conversation, the original stays open and unchanged. `claude agents --json` lists every running session
+of the user: open sessions of the terminal and of VS Code alike as `kind: interactive` with `sessionId`, `cwd`, `pid`, a
+`name` and `status` (`idle`, `busy`, `waiting`), background ones as `kind: background` with a short `id` and `state`
+(`blocked`, `done`); `--all` adds finished background sessions. The copy names its original nowhere, neither in the listing
+nor in a field of its transcript; only the `--bg` output does. Two more findings: a background session refuses to edit the
+shared checkout and asks for a git worktree unless the project sets `"worktree": {"bgIsolation": "none"}`; and a background
+session that needs a permission stays `blocked` until someone attaches (`claude attach`) or a hook answers.
+
+**Verdict.** The design changes slightly. Level 1 can take over a session started by hand only once it is closed; while it
+is open, taking over means a copy (FR-011), and the host learns the link only from the `--bg` output.
+
+**Effect on later steps.** The Claude adapter reads the copy note from the `--bg` output to set `parent_id`; it decides
+between the same id and a copy from `claude agents --json` before it resumes. It starts background sessions with the
+worktree isolation in mind (accept the worktree, or the project's `bgIsolation` setting). Permissions of a background session
+need the hook channel of S2, because no one is attached.
+
+### S4. Attaching to Codex — done 2026-12-10
 
 **Question.** Can a second client, and the VS Code extension, attach to the same `codex app-server`.
 
-**Method.** Installed 0.147.0. Start the app server with a listen address, attach the TUI with `--remote`, then a second
-client; check what the VS Code extension does when pointed at it (_not verified_ that it can be).
+**Method.** `codex app-server --listen ws://127.0.0.1:<port>` and `--listen unix://<path>` in a scratch git folder; the TUI
+attached with `codex --remote`; a second client (a small Node script over the app-server protocol: `initialize`,
+`thread/list`, `thread/resume`, `turn/start`) on the same server, and a third. The extension's launch was read from its
+running processes and its settings and bundle. Code: `spike/114-4` at `d5ad035e6`.
 
-**Decides.** Whether Codex sessions started in VS Code can be led (level 1) or only watched (level 2), and the Codex adapter.
+**Setup and versions.** CLI 0.147.0; the extension `openai.chatgpt` 26.1117.41037 in VSCodium with its own bundled codex
+0.171.0-alpha.13. The model's replies were not observed: the account's usage limit was reached during the test, so every turn
+failed right after it started; the events of starting a turn were seen.
+
+**Result.** One app-server takes several clients on `ws://` and on `unix://`. The TUI attaches with `--remote` to both. A
+second client resumes the TUI's thread and sees its state; a turn it starts appears live in the TUI, and a client sees the
+turns another client starts live (`turn/started`, `item/started`, `item/completed`, `turn/completed`). The VS Code extension
+does not attach to a running app-server: it always starts its own `codex app-server` on stdio, and has no setting for another
+one apart from the development-only `chatgpt.cliExecutable`. Its threads are stored on disk and appear in `thread/list` of any
+other app-server, but not live. `codex app-server proxy --sock <path>`, which would bridge stdio to a socket, gave no answer in
+the test. Not tried: resuming from another server a thread that is open in the extension, to leave a real thread untouched.
+
+**Verdict.** The design changes. Codex sessions the host starts on its own app-server can be led (level 1), and the TUI can
+attach to them; sessions started in VS Code can only be watched from their stored threads (level 2, no live events, no
+answers).
+
+**Effect on later steps.** The Codex adapter starts and owns one app-server on loopback or a unix socket and creates its
+sessions there; the person attaches with `codex --remote`. Watching VS Code sessions reads their stored threads. Whether the
+extension can be pointed at the host's server is left until it offers a setting for it.
 
 ### S5. Relay connection in Doze on Android — open (measurement only)
 
