@@ -248,7 +248,7 @@ unchanged, a busy kind is reported as left.
       change plus its text keys. Record the answers in `research.md` ("Open points").
       Done in PR E for the reasons: four kinds stay protected with their real reason; `agent-browser` and `storage-tests`
       are judged safe and move to clearable in a follow-up.
-- [ ] T044 [P] End-to-end scenario `scripts/e2e/scenarios/local-data-clear.test.ts`: open the page, delete the diagnostic log,
+- [x] T044 [P] End-to-end scenario `scripts/e2e/scenarios/local-data-clear.test.ts`: open the page, delete the diagnostic log,
       check the size, lock and unlock, check that the log writes again; try the delete button of a protected kind (there is
       none); run it in CI through `workflow_dispatch` `e2e_scenario`.
 - [x] T045 [P] The vault copy case (spec edge case): a test in `src-tauri/src/local_data/copy_tests.rs` (the fixture is crate-internal) that copies a vault file, opens it as another
