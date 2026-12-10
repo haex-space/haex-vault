@@ -301,12 +301,17 @@ test('the result of deleting everything keeps one entry per kind and adds up wha
 
 test('the clear-all result explains skipped compaction and incomplete measurement', () => {
   const view = readFileSync('src/components/settings/LocalDataView.vue', 'utf8')
+  const start = view.indexOf('async function clearAllAsync()')
+  const end = view.indexOf('async function clearAsync()', start)
+  const handler = view.slice(start, end)
+  assert.notEqual(start, -1)
+  assert.notEqual(end, -1)
   assert.match(
-    view,
+    handler,
     /outcome\.needsBytes === null[\s\S]*?resultNeedsRoom[\s\S]*?formatKindSize\(outcome\.needsBytes\)/,
   )
   assert.match(
-    view,
+    handler,
     /outcome\.measurementError === null[\s\S]*?resultMeasurement/,
   )
 })
