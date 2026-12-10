@@ -64,6 +64,14 @@ pub(crate) struct HostHarness {
     subscribe_since_ms: i64,
 }
 
+/// Memory-backed `/dev/shm` where there is one: the store's flushes cost no disk; same code.
+fn scratch_root() -> std::path::PathBuf {
+    let shm = std::path::Path::new("/dev/shm");
+    Some(shm)
+        .filter(|p| p.is_dir())
+        .map_or_else(std::env::temp_dir, std::path::Path::to_path_buf)
+}
+
 impl HostHarness {
     /// A host that accepts `controllers` controllers (keys `[1; 32]`, `[2; 32]`, ...), starts the
     /// given scripts in order and holds at most `max_sessions` sessions at once.
@@ -87,7 +95,33 @@ impl HostHarness {
         max_sessions: usize,
         skew_tolerance_ms: i64,
     ) -> Self {
-        let dir = TempDir::new().expect("a temporary directory");
+        Self::build(scripts, controllers, max_sessions, skew_tolerance_ms, 0)
+    }
+
+    /// A host like [`Self::new`] whose relay draws its faults from `seed` (the randomised runs).
+    pub(crate) fn seeded(
+        scripts: impl IntoIterator<Item = Script>,
+        controllers: u8,
+        max_sessions: usize,
+        seed: u64,
+    ) -> Self {
+        Self::build(
+            scripts,
+            controllers,
+            max_sessions,
+            DEFAULT_SKEW_TOLERANCE_MS,
+            seed,
+        )
+    }
+
+    fn build(
+        scripts: impl IntoIterator<Item = Script>,
+        controllers: u8,
+        max_sessions: usize,
+        skew_tolerance_ms: i64,
+        relay_seed: u64,
+    ) -> Self {
+        let dir = TempDir::new_in(scratch_root()).expect("a temporary directory");
         let project_dir = dir.path().join("project");
         let clock = ManualClock::new(START_MS);
         let controllers: Vec<PeerKey> = (1..=controllers).map(|n| PeerKey([n; 32])).collect();
@@ -95,7 +129,7 @@ impl HostHarness {
             HostConfig::new(max_sessions).with_project(PROJECT, project_dir),
             |config, key| config.accept_controller(*key),
         );
-        let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
+        let relay = Arc::new(InMemoryRelay::new(clock.clock(), relay_seed));
         Self::open(
             dir,
             clock,

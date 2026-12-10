@@ -521,6 +521,12 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.rayon-core]
 opt-level = 3
+# Spec 114 (T062): the randomised agent-host runs commit to SQLite and seal with the SHA-256 test
+# seal thousands of times; Debug builds of both took the suite past its one-minute budget.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
 
 # Spec 017 (T014, research R12/R25): wry injects Tauri's main-frame-only initialization scripts —
 # with the IPC invoke key — into every frame on Windows and Android, so an extension's sandboxed
