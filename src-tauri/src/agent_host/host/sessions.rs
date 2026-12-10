@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 
 use super::agent::{AgentLauncher, AgentSession, Line, LineReader, Next, StartSpec};
 use super::config::HostConfig;
-use super::control_queue::ControlQueues;
+use super::control_queue::{ControlQueues, Job};
 use super::log::{self, LogOutcome};
 use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
@@ -385,8 +385,9 @@ impl Sessions {
         reason: Option<&str>,
     ) -> Result<(), StoreError> {
         let now = (self.clock)();
+        let jobs = self.queues().detach(id);
         self.store
-            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", now))?;
+            .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", &jobs, now))?;
         self.queues().finish_detach(id);
         self.wake.notify_one();
         Ok(())
@@ -400,6 +401,7 @@ impl Sessions {
         state: &str,
         reason: Option<&str>,
         closed_reason: &str,
+        jobs: &[Job],
         now: i64,
     ) -> Result<(), StoreError> {
         let Some(session) = tx.session(id)? else {
@@ -408,7 +410,7 @@ impl Sessions {
         if session.state == "done" || session.state == "error" {
             return Ok(());
         }
-        self.cancel_queue_in(tx, id, now)?;
+        self.cancel_queue_in(tx, id, jobs, now)?;
         self.close_requests(tx, id, closed_reason, now)?;
         tx.set_session_state(id, state, reason, Some(now))?;
         self.append(

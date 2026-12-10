@@ -42,7 +42,15 @@ impl Sessions {
             let uncertain_commands = log::settle_all_pending(tx)?;
             let ids = tx.unfinished_sessions()?;
             for id in &ids {
-                self.end_in(tx, id, "error", Some("hostRestarted"), "hostRestarted", now)?;
+                self.end_in(
+                    tx,
+                    id,
+                    "error",
+                    Some("hostRestarted"),
+                    "hostRestarted",
+                    &[],
+                    now,
+                )?;
             }
             Ok(Recovered {
                 sessions: ids.len(),
@@ -68,15 +76,16 @@ impl Sessions {
     /// transaction; how many. Run by the tick after its probe committed. The first that the store
     /// still cannot write stays held with the rest, and its error is returned.
     pub fn retry_held(&self) -> Result<usize, StoreError> {
-        let mut held = self.held_errors();
+        let ids = self.held_errors().clone();
         let now = self.now();
         let mut ended = 0;
         let mut failed = None;
-        while let Some(id) = held.first().cloned() {
+        for id in ids {
+            let jobs = self.queues().detach(&id);
             let reason = Some("storeUnavailable");
             match self
                 .store()
-                .transaction(|tx| self.end_in(tx, &id, "error", reason, "sessionEnded", now))
+                .transaction(|tx| self.end_in(tx, &id, "error", reason, "sessionEnded", &jobs, now))
             {
                 Ok(()) => {
                     self.queues().finish_detach(&id);
@@ -88,9 +97,8 @@ impl Sessions {
                 }
                 Err(error) => ::log::error!("agent host: session {id} could not end: {error}"),
             }
-            held.remove(0);
+            self.held_errors().retain(|held| held != &id);
         }
-        drop(held);
         if ended > 0 {
             self.wake();
         }

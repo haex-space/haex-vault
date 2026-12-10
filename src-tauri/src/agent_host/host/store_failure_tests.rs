@@ -3,6 +3,8 @@
 //! `PRAGMA query_only`, which fails every transaction as a full disk would.
 
 use std::io;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use haex_crdt::rusqlite::{ffi, Error as SqliteError};
 use serde_json::{json, Value};
@@ -269,6 +271,7 @@ async fn a_queued_answer_is_cancelled_once_the_end_commits() {
     );
     host.settle().await;
 
+    let jobs = host.sessions.queues().detach(&id);
     let rolled_back: Result<(), StoreError> = host.store.transaction(|tx| {
         host.sessions.end_in(
             tx,
@@ -276,6 +279,7 @@ async fn a_queued_answer_is_cancelled_once_the_end_commits() {
             "error",
             Some("storeUnavailable"),
             "sessionEnded",
+            &jobs,
             host.clock.now(),
         )?;
         Err(StoreError::Corrupt("simulate a failed commit"))
@@ -314,6 +318,77 @@ async fn a_queued_answer_is_cancelled_once_the_end_commits() {
             .any(|call| matches!(call, ControlCall::Answer { .. })),
         "the answer never reached the agent"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_held_end_takes_the_queue_map_before_the_store() {
+    let script = Script::new()
+        .ask("r1", "Which branch?")
+        .pause("end")
+        .finish();
+    let host = HostHarness::new([script], 1, 4);
+    let (id, _task) = host.start_session("t").await;
+    host.settle().await;
+    let agent = host.launcher.agent(0);
+    agent.hold_calls();
+    host.send_command(
+        0,
+        MessageType::Instruction,
+        Some(&id),
+        json!({ "text": "a" }),
+    );
+    host.send_command(
+        0,
+        MessageType::Answer,
+        Some(&id),
+        json!({ "requestId": "r1", "text": "main" }),
+    );
+    host.settle().await;
+    host.sessions.hold_error(&id);
+
+    let (map_held, holding) = mpsc::channel();
+    let (go, going) = mpsc::channel();
+    let (wrote, writing) = mpsc::channel();
+    let attach = {
+        let sessions = host.sessions.clone();
+        let store = host.store.clone();
+        std::thread::spawn(move || {
+            let written = sessions.queues().while_open(|| {
+                map_held.send(()).expect("the test listens");
+                going.recv().expect("the test listens");
+                std::thread::sleep(Duration::from_millis(50));
+                store.transaction(|tx| tx.skew_tolerance_ms())
+            });
+            wrote
+                .send(written.map(|written| written.is_ok()))
+                .expect("the test listens");
+        })
+    };
+    holding.recv().expect("the queue map is held");
+
+    let (started, retrying) = mpsc::channel();
+    let (done, finished) = mpsc::channel();
+    let sessions = host.sessions.clone();
+    let retry = std::thread::spawn(move || {
+        started.send(()).expect("the test listens");
+        done.send(sessions.retry_held()).expect("the test listens");
+    });
+    retrying.recv().expect("the retry starts");
+    go.send(()).expect("the attach thread listens");
+
+    assert_eq!(
+        writing
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the store is written while the queue map is held"),
+        Some(true)
+    );
+    let ended = finished
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the held end does not wait for the store while it holds the queue map");
+    assert_eq!(ended.expect("the end commits"), 1);
+    retry.join().expect("the retry thread");
+    attach.join().expect("the attach thread");
+    assert_eq!(host.log_outcomes("answer"), ["cancelled"]);
 }
 
 /// A host with a stored output whose upload has ended while the store refused writes, and a

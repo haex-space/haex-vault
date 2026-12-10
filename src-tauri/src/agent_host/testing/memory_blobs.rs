@@ -126,7 +126,9 @@ impl BlobStore for InMemoryBlobStore {
             return Err(BlobError::Refused("the hash does not match".to_owned()));
         }
         lock(&self.files).insert((place.to_owned(), sha256.to_owned()), ciphertext);
-        Ok(format!("{}{sha256}", lock(&self.url_base)))
+        let base = lock(&self.url_base);
+        let separator = if base.ends_with('/') { "" } else { "/" };
+        Ok(format!("{base}{separator}{sha256}"))
     }
 
     async fn delete(&self, place: &str, sha256: &str) -> Result<(), BlobError> {
@@ -138,3 +140,7 @@ impl BlobStore for InMemoryBlobStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "memory_blobs_tests.rs"]
+mod tests;
