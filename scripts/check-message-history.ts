@@ -26,7 +26,7 @@ test('copy does not report success after a failed clipboard write', () => {
   assert.doesNotMatch(MESSAGE_HISTORY_SHEET, /isSupported|useClipboard/)
   assert.match(
     MESSAGE_HISTORY_SHEET,
-    /if \(navigator\.clipboard\?\.writeText\)[\s\S]*?return[\s\S]*?document\.execCommand\('copy'\)/,
+    /if \(!navigator\.clipboard\?\.writeText\) return copyLegacy\(text\)[\s\S]*?catch \{\s*return copyLegacy\(text\)/,
   )
   assert.match(
     MESSAGE_HISTORY_SHEET,

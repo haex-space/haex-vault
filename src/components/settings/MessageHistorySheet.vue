@@ -67,13 +67,7 @@ watch(
   { immediate: true },
 )
 
-async function copyText(text: string) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return
-    }
-  } catch {}
+function copyLegacy(text: string) {
   const textarea = document.createElement('textarea')
   textarea.value = text
   textarea.style.position = 'fixed'
@@ -87,6 +81,15 @@ async function copyText(text: string) {
     textarea.remove()
   }
   if (!copied) throw new Error('Clipboard copy failed')
+}
+
+async function copyText(text: string) {
+  if (!navigator.clipboard?.writeText) return copyLegacy(text)
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    return copyLegacy(text)
+  }
 }
 
 async function copyAsync() {
