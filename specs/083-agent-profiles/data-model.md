@@ -38,7 +38,11 @@ rules (`request:<site>`).
   renamed.
 - **Name**: free text, not unique (decided, research R13 Q4; FR-002): two profiles may have the same name. Only `name_empty`
   is refused. The profile id is the identity; the resolver and every row refer to ids, never to names.
-- **Any number of profiles per subject** (revised 2026-11-06, FR-006): one member row per `{subject, profile}`, with an id
+- **One profile per external agent** (revised 2026-12-10, FR-006): a subject `agent:<id>` of an external agent has at most one
+  member row besides the implicit "Standard"; setting its profile deletes its other rows and inserts the row of the new
+  one in one write (none for "Standard"). The reader treats two or more rows as unreadable (no right, FR-012) until a write
+  leaves one. Abo-Agents (`delegates.rs`) are not external agents here: their rights come from the model of the chat.
+- **Any number of profiles per model or provider** (revised 2026-11-06, FR-006): one member row per `{subject, profile}`, with an id
   derived from both (R3), so two devices that add the same membership write the same row and different memberships never
   conflict. "Standard" is every subject's implicit membership and has no member row, with one exception: a **model** the
   user took out of "Standard" (FR-006b) has a member row in "Standard" (profile id of "Standard", id derived as for any
@@ -79,7 +83,10 @@ The label of an `Agent` follows `haex_mcp_agents.kind` (`external` is an Externe
 ```text
 rights_of(subject):
   active  = the preference agent_profile.active, else STANDARD
-  profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
+  if subject is an external agent:
+  rows = its member rows; 0 -> STANDARD, 1 -> that profile (STANDARD when it no longer exists), >1 -> no right
+  -- the active profile is not read
+profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
   if profile == STANDARD and it has no profile row: return default_rights()
   return grant_rows::rights_of(rows of profile)      -- unknown rows skipped
 ```
@@ -164,6 +171,15 @@ device applies as an ordinary delete. Adding checks for the membership by subjec
 doubled. The migration adds the non-unique index `haex_agent_profile_members_subject` (SQL cannot compute a UUIDv5) and
 nothing else. The active profile starts as "Standard". `HAEX_TRIGGER_VERSION` rises to 37, so a device on an older version is refused by the
 sync handshake, as for any schema change.
+
+## Migration to one profile per external agent (revised 2026-12-10)
+
+An idempotent maintenance step on open, like the reset below, with no state of its own: for each external agent with more
+than one member row, keep the membership that applies to it today (the active profile when it has a row with it, else none,
+which is "Standard") and delete the other rows. The rights of no agent change by it. It runs where the vault is already
+open and writes ordinary deletes, so every device applies them; a device that has not run it yet reads several rows as
+unreadable, so for an agent it gives no right until it has synced, never more (FR-012). The existing `legacy_member_id`
+reader stays.
 
 ## The reset
 

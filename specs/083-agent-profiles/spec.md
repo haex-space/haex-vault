@@ -6,7 +6,8 @@
 
 **Status**: Draft (clarified 2026-11-05: a registration that expires keeps its profile, the profile switch from the
 chat header comes later; revised 2026-11-10: an external agent has no approval mode of its own, and the page "Agenten
-und Modelle" is gone, see FR-017 and FR-035)
+und Modelle" is gone, see FR-017 and FR-035; revised 2026-12-10: an external agent is in exactly one profile
+whose rights always apply to it, see "One profile for an external agent")
 
 **Input**: User description: "Agent profiles: one place to configure what agents may do, across all domains, for the
 whole vault." (operator, 2026-11-05, after the rights list of external agents and the browser rights were reworked in
@@ -46,6 +47,13 @@ is the user's decision once per kind of access, not once per agent.)
   of it, and those of "Standard" when it is not. "Standard" may itself be the active profile; then every agent has the
   rights of "Standard". The active profile is one value of the vault, synced to every device. At any time exactly one set
   of rights applies to an agent, so the user never has to resolve a conflict between profiles.
+- **One profile for an external agent** (revised 2026-12-10, after the first connection of an external agent through MCP).
+  The active profile governs the local agent's chat: which models it offers and what they may do. It is the wrong
+  switch for a program that connects from outside: with the chat on "Vorsichtig", an agent the user had put into "Offen"
+  silently had the rights of "Standard", and the registration question showed what the active profile would give instead
+  of what the chosen one gives. An **external agent is a member of exactly one profile**, "Standard" until the user picks
+  another, and has that profile's rights **whatever profile is active**. Models, providers and Abo-Agents (which follow
+  the model of the chat, FR-030) keep the rule above: several profiles, the active one decides.
 - **"Agent" is the umbrella word**, with a label for the kind:
   - **Lokaler Agent**: the agent of HaexVault's own chat, which runs inside HaexVault on this device (the code calls it the
     built-in agent, `Caller::BuiltinAgent`). It is assigned **per model**, and its model may be one that runs on the
@@ -94,6 +102,18 @@ is the user's decision once per kind of access, not once per agent.)
 - Q: How should the profile pages treat agents registered on another device of the vault? → A: Fully: the agents of
   every device are listed with the name of their device, can be assigned to a profile from any device, and are counted
   in every number the pages show. An assignment of an agent whose device is offline applies when that device has synced.
+
+### Session 2026-12-10
+
+- Q: Should the active profile decide what an external agent may do? → A: No. An external agent is in exactly one profile
+  and has its rights always, independent of the active profile, which only governs the local chat (models, providers,
+  Abo-Agents). The registration question shows the rights of the profile chosen in a dropdown of all profiles, as a
+  collapsible list, not those of the active one.
+- Q: An external agent that is a member of several profiles after the update? → A: It keeps the profile that applies to
+  it today (the active one when it is a member of it, else "Standard"); its other memberships are removed once. The
+  rights it has do not change by the update.
+- Q: Two devices put one external agent into different profiles at once? → A: It has no right until the user picks one
+  (FR-012), the page of the agent's profiles says so; picking one removes the others.
 
 ### Session 2026-11-06
 
@@ -186,8 +206,8 @@ ask for a password entry.
 ### User Story 4 - A new agent registers into "Standard" (Priority: P2)
 
 An external agent connects for the first time. HaexVault asks as today, and the question shows what the agent would get:
-the rights of "Standard", kind of access by kind of access, and the field "Agentenprofil" to choose another before
-registering.
+a field "Agentenprofil" lists every profile ("Standard" chosen), and below it, collapsed, the rights of the chosen profile
+kind of access by kind of access. Choosing another profile shows its rights, whichever profile is active.
 
 **Why this priority**: registration is the moment the user decides to trust a new program; it must stay a conscious
 decision although the rights now come from a profile.
@@ -197,8 +217,8 @@ profiles; register with another profile and check the rights.
 
 **Acceptance Scenarios**:
 
-1. **Given** an unregistered agent, **When** it connects, **Then** the question shows the rights it would get and the
-   profile it would be in, and registering with a changed choice puts it in that profile.
+1. **Given** an unregistered agent, **When** it connects, **Then** the question shows the rights of the chosen profile
+   and no other, and registering puts it in that profile, which then applies to it whatever profile is active.
 2. **Given** the user declines, **When** the agent connects again, **Then** it behaves as a declined agent does
    today (spec 021).
 3. **Given** an Abo-Agent that HaexVault starts, **When** it is registered, **Then** the same applies, and the text never
@@ -276,11 +296,12 @@ converted; the user sets profiles anew. Who is registered stays.
 - **"Standard" widened**: a new agent starts with it, so a generous "Standard" gives an unknown program that much. The
   registration question shows the rights (US4), and the page of "Standard" names its agents (US2).
 - **Deleting a profile or an agent**: deleting a profile removes its memberships; when it was the active one, "Standard"
-  becomes active. Removing an agent removes all its memberships.
+  becomes active; an external agent that was in it is in "Standard" afterwards. Removing an agent removes its membership.
 - **An agent that is a member of no profile but "Standard"**: has the rights of "Standard" whatever profile is active.
+- **The active profile changes**: no external agent's rights change; the chat's models and every model's rights do.
 - **A model or agent that is gone**: the assignment stays until the user removes it (US5).
-- **Two devices change memberships at once**: memberships of one agent in different profiles are different rows and all
-  stay; two devices that add the same membership write the same row. **Two devices set the active profile at once**: the
+- **Two devices change memberships at once**: memberships of one model in different profiles are different rows and all
+  stay; for an external agent see FR-006; two devices that add the same membership write the same row. **Two devices set the active profile at once**: the
   later change wins; one profile is active.
 - **A device is offline**: an assignment or a profile change made elsewhere applies on that device as soon as it has
   synced, and until then its agents have what they had.
@@ -313,13 +334,16 @@ converted; the user sets profiles anew. Who is registered stays.
 
 **Assignment**
 
-- **FR-006**: An agent MUST be able to be a member of any number of profiles at once; adding it to a profile MUST NOT
-  remove it from another. Exactly one profile MUST be active for the vault at any time (FR-006a), so exactly one set of
-  rights applies to an agent, and no action of the user and no concurrent change on two devices may leave an agent
-  with two.
+- **FR-006** (revised 2026-12-10): A model or provider MUST be able to be a member of any number of profiles at once;
+  adding it to a profile MUST NOT remove it from another. An **external agent MUST be a member of exactly one profile**:
+  adding it to a profile (registration or a profile's page) MUST replace its former one in the same write, and the page
+  MUST say which profile it leaves. Exactly one profile MUST be active for the vault at any time (FR-006a), so exactly one set of
+  rights applies to an agent, and no action of the user may leave an agent with two. When two devices put one external
+  agent into different profiles at once, it MUST have no right (FR-012) and its entry MUST say so until the user picks one.
 - **FR-006a**: The user MUST be able to set which profile is active, from KI → Agentenprofile (on the list of profiles,
-  where they are created, and on the page of a profile). The active profile MUST be marked in the list. An agent has the
-  rights of the active profile when it is a member of it, else those of "Standard". Making a profile active applies at
+  where they are created, and on the page of a profile). The active profile MUST be marked in the list. A model, provider
+  or Abo-Agent has the rights of the active profile when it is a member of it, else those of "Standard"; an external
+  agent has those of its one profile whichever is active. Making a profile active applies at
   once, with no question (FR-016). No agent can change the active profile (spec 021 FR-016).
 - **FR-006b**: The chat MUST offer only the models of the active profile and refuse to use any other (decided
   2026-11-07). While "Standard" is active that is every model except those the user took out of it; "Standard" holds
@@ -353,14 +377,14 @@ converted; the user sets profiles anew. Who is registered stays.
 
 **Registration and prompts**
 
-- **FR-013**: The registration question MUST show the rights the agent would get kind of access by kind of access
-  (those of the active profile if the agent were a member of it, else those of "Standard"), and a choice of a profile
-  to make it a member of before registering (more are added on the agent's page). A new agent MUST be a member of no profile but "Standard" unless the user
-  chooses otherwise.
+- **FR-013** (revised 2026-12-10): The registration question MUST offer every profile in a dropdown "Agentenprofil"
+  ("Standard" preselected) and show the rights of the chosen profile kind of access by kind of access in a collapsible
+  list, never those of the active profile. A new agent MUST be in "Standard" unless the user chooses otherwise.
 - **FR-014**: When an agent's registration expires (spec 021), its memberships MUST stay: only the registration
   expires, the agent is asked again on its next connection and keeps its profile.
 - **FR-015**: A right remembered from a prompt (a website, a fill, a rule for a page's requests) MUST be written into
-  the profile that applies to the agent asked (the active one when it is a member of it, else "Standard"). The prompt
+  the profile that applies to the agent asked (for an external agent its one profile; for a model the active one when it is a
+  member of it, else "Standard"). The prompt
   MUST NOT say that it applies to every agent in that profile or how many that are: that a right given to an agent
   gives it more is obvious (decided 2026-11-08, with FR-016). The window still refuses an answer when the profile
   changed while the question was open.
