@@ -1,20 +1,22 @@
 //! The sizes and times of the protocol in one place, so that nothing else names them (research
-//! R6, contracts/protocol.md). The spike on the relays (S1) may lower the sizes.
+//! R6, contracts/protocol.md). The sizes follow the relays measured in spike S1.
 
-/// The largest serialised envelope before sealing.
-pub const MAX_EVENT_BYTES: usize = 16 * 1024;
+/// The largest serialised envelope before sealing: its gift wrap stays within `MAX_SEALED_BYTES`
+/// with room for escaping (research S1: 12 KiB of text wrap to 27,841 bytes).
+pub const MAX_EVENT_BYTES: usize = 12 * 1024;
 /// The largest recoverable event/result body or list entry, leaving room for its envelope.
-pub const MAX_RECOVERY_ITEM_BYTES: usize = 12 * 1024;
+pub const MAX_RECOVERY_ITEM_BYTES: usize = 9 * 1024;
 /// Maximum page size for list, history and result-history commands.
 pub const MAX_PAGE_ITEMS: u32 = 32;
 /// The largest output a `result` carries whole; a larger one is fetched as an encrypted file
 /// (contracts/protocol.md, "Outputs").
-pub const OUTPUT_INLINE_BYTES: usize = 8 * 1024;
+pub const OUTPUT_INLINE_BYTES: usize = 6 * 1024;
 /// The largest output the host stores: the chat's limit of a file (`chat/peer/files/crypto.rs`,
 /// `MAX_PLAINTEXT`), so that its reader takes every file the host writes.
 pub const OUTPUT_MAX_BYTES: usize = 200 * 1024 * 1024;
-/// The largest sealed message: the chat's own limit for a wrap (`chat/peer/wrap.rs`).
-pub const MAX_SEALED_BYTES: usize = 60 * 1024;
+/// The largest sealed message: the smallest gift wrap a measured relay accepted (research S1),
+/// below the chat's own wrap limit (`chat/peer/wrap.rs`).
+pub const MAX_SEALED_BYTES: usize = 32 * 1024;
 /// The most of a result's text a `step` event carries; the rest is fetched as an output.
 pub const STEP_TEXT_BYTES: usize = 2 * 1024;
 /// The most of a session's title a `created` event carries; a longer one is cut and marked.

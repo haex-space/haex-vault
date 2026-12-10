@@ -47,7 +47,7 @@ Every result body is retained by recipient and sequence after its outbox row is 
 a control-stream gap, it sends `resultHistory` with the last contiguous result sequence and a page limit of at least two; smaller limits are `malformed`.
 The fresh result contains retained original results above that sequence, including their original sequence numbers; it fills
 gaps without replaying expired envelopes. Pages are ordered and bounded to `MAX_EVENT_BYTES`; every event body, result body,
-and list entry is capped at `MAX_RECOVERY_ITEM_BYTES = 12 KiB`, leaving room for recovery-envelope overhead inside the 16 KiB
+and list entry is capped at `MAX_RECOVERY_ITEM_BYTES = 9 KiB`, leaving room for recovery-envelope overhead inside the 12 KiB
 envelope limit. The cap applies when a body is built: `title` and `branch` are at most 256 bytes and a request's prompt and options previews at most 4 KiB each, shortened at a UTF-8 boundary and marked `truncated`. Recovery builders MUST also enforce the serialized response limit. Each page advances to the last item it
 includes while entries remain; if the next item cannot fit even on an empty page, the host returns a bounded error and MUST
 NOT return a non-advancing page. The controller repeats with the last sequence it applied until there is no next page. A retained result for `resultHistory` includes its outcome and cursor
@@ -110,7 +110,7 @@ parallel sessions, or a session's full delivery queue), `blobUnavailable` (the u
 An output is stored with at most `OUTPUT_MAX_BYTES` (200 MiB, the chat's `MAX_PLAINTEXT`); a longer one is stored cut at
 that size, and its result says `truncated: true`. Times are the durable high-water mark, as for every other time rule.
 
-- **Inline.** An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes whole in the result as `bytes`.
+- **Inline.** An output of at most `OUTPUT_INLINE_BYTES` (6 KiB) comes whole in the result as `bytes`.
 - **File.** A larger output is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded through the
   `BlobStore` seam (contracts/seams.md) only when it is fetched. The result carries `size` and `sha256` (of the plaintext)
   and `file` with `url`, `sha256` (of the ciphertext) and `key` (the AES key), all hex in lower case, as the chat's

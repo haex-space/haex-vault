@@ -335,7 +335,7 @@ without repeating the spike.
   restarts. The store is not vault data and is never synced.
 - **FR-016**: Large outputs MUST be stored whole, up to `OUTPUT_MAX_BYTES` (200 MiB, the chat's file limit); a longer one
   is stored cut and its result says so. The event carries a shortened result with a mark that more exists, and `output`
-  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes in the result. A
+  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (6 KiB) comes in the result. A
   larger one is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded only when it is fetched; the
   result carries `size`, the plaintext `sha256` and a file reference (`url`, ciphertext `sha256`, `key`), so that a
   controller decrypts and checks it with the chat's reader. The file key, hashes and place are stored before the first
