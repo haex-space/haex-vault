@@ -39,7 +39,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const selection = usePasswordsSelectionStore()
+const selection = usePasswordsSelection()
 
 const name = computed(
   () => displayTitle(props.group.name) ?? t('passwords.folders.unknown'),
