@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * "Allgemein → Meldungen" (spec 117 US1, US2): every toast shown in this vault on this device, the
+ * "Allgemein → Meldungen" (spec 117 US1–US3): every toast shown in this vault on this device, the
  * lines of the diagnostic log and the entries of the extension logs, newest first, also after a
- * restart; an entry opens with what happened around it. New entries come in while the page is open: on the backend's event
+ * restart; an entry opens with what happened around it. The filters apply in the backend, to the
+ * whole history; changing one reads the list anew. New entries come in while the page is open: on the backend's event
  * the page reads from a cursor 30 seconds before its newest entry, page by page, and merges by
  * `(source, key)` (`contracts/commands.md`, "Order of a page").
  */
@@ -31,6 +32,7 @@ const DRAIN_PAGE = 200
 
 const { t } = useI18n()
 const { errString } = useErrorString()
+const filters = useMessageHistoryFiltersStore()
 
 const entries = ref<MessageHistoryEntry[]>([])
 const more = ref(false)
@@ -54,7 +56,14 @@ function query(
   bound: Pick<MessageHistoryQuery, 'newerThan' | 'olderThan'>,
   limit: number,
 ): MessageHistoryQuery {
-  return { kinds: [], sources: [], text: null, ...bound, limit }
+  const text = filters.text.trim()
+  return {
+    kinds: [...filters.kinds],
+    sources: [...filters.sources],
+    text: text === '' ? null : text,
+    ...bound,
+    limit,
+  }
 }
 
 async function readAsync(
@@ -183,6 +192,15 @@ async function refreshAsync() {
   }
 }
 
+// A changed filter reads the list anew; a page of the old filters still on its way is dropped.
+watch(
+  () => [filters.kinds, filters.sources, filters.text.trim()],
+  () => {
+    void loadNewestAsync()
+  },
+  { deep: true },
+)
+
 const unlisten: UnlistenFn[] = []
 
 onMounted(async () => {
@@ -220,12 +238,28 @@ onBeforeUnmount(() => {
       data-testid="message-history-verbose"
     />
   </SettingsGroup>
+  <SettingsMessageHistoryFilters />
   <SettingsGroup
     :label="t('settings.messageHistory.title')"
     data-testid="message-history"
   >
     <li v-if="loading" class="px-4 py-3 text-sm text-muted-foreground">
       {{ t('settings.messageHistory.loading') }}
+    </li>
+    <li
+      v-else-if="entries.length === 0 && filters.active"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-muted-foreground"
+      data-testid="message-history-no-match"
+    >
+      <span>{{ t('settings.messageHistory.filters.noMatch') }}</span>
+      <UiButton
+        size="sm"
+        variant="outline"
+        data-testid="message-history-reset"
+        @click="filters.reset()"
+      >
+        {{ t('settings.messageHistory.filters.reset') }}
+      </UiButton>
     </li>
     <li
       v-else-if="entries.length === 0"

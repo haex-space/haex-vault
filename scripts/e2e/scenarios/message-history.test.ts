@@ -7,9 +7,14 @@ import {
   unwrap,
   waitForWorkspace,
 } from '../lib/flows.ts'
-import { typeChecked } from '../lib/fields.ts'
+import { typeChecked, valueOf } from '../lib/fields.ts'
 import { PROCESS_END_LIMIT_MS } from '../lib/close-promises.ts'
-import { openSettings, runAction, waitForLocation } from '../lib/settings.ts'
+import {
+  KEY,
+  openSettings,
+  runAction,
+  waitForLocation,
+} from '../lib/settings.ts'
 import { errorToasts, successToasts } from '../lib/toasts.ts'
 import {
   fixture,
@@ -26,6 +31,8 @@ const TOASTS_GONE_MS = 30_000
 /** A real line of the diagnostic log (origin `ui`), written just before the error toast. */
 const CAUSE = 'e2e-message-history: the cause of the next error'
 const EXTENSION_ERROR = 'e2e-message-history: the probe failed'
+/** A search no entry matches. */
+const NO_MATCH = 'e2e-message-history: nowhere to be found'
 
 interface Listed {
   kind: string
@@ -89,6 +96,95 @@ async function openMessages(instance: Instance): Promise<void> {
   })
   assert.ok(opened.ok, JSON.stringify(opened))
   await waitForLocation(instance, 'general.messages')
+}
+
+/** Ticks `value` in the filter select `hook` and closes its list. */
+async function tick(instance: Instance, hook: string, value: string) {
+  await instance.click(hook)
+  await instance.click(`[role="menuitemcheckbox"][data-value="${value}"]`)
+  await instance.typeToFocused(KEY.escape)
+}
+
+/** Waits until every listed entry passes `keep` and every text of `want` is listed. */
+async function assertFiltered(
+  ctx: ScenarioContext,
+  instance: Instance,
+  what: string,
+  keep: (entry: Listed) => boolean,
+  want: string[],
+): Promise<void> {
+  let last: Listed[] = []
+  try {
+    await ctx.waitFor(what, async () => {
+      last = await listed(instance)
+      return (
+        last.length > 0 &&
+        last.every(keep) &&
+        want.every((text) => last.some((entry) => entry.text.includes(text)))
+      )
+    })
+  } catch (error) {
+    throw new Error(
+      `${String(error)}\nwanted ${JSON.stringify(want)}\nlisted ${JSON.stringify(last, null, 2)}`,
+      { cause: error },
+    )
+  }
+  ctx.step(what, JSON.stringify(last))
+}
+
+/** Each filter narrows the list, a search that matches nothing offers the reset, the filters stay
+ * when the page is left, and the reset brings the full list back (quickstart M3). */
+async function assertFilters(
+  ctx: ScenarioContext,
+  instance: Instance,
+  expected: Listed[],
+  absent: string,
+): Promise<void> {
+  await tick(instance, 'message-history-kinds', 'error')
+  await assertFiltered(
+    ctx,
+    instance,
+    'only errors listed',
+    (entry) => entry.kind === 'error',
+    [EXTENSION_ERROR],
+  )
+  await tick(instance, 'message-history-sources', 'extension')
+  await assertFiltered(
+    ctx,
+    instance,
+    'only extension errors listed',
+    (entry) => entry.kind === 'error' && entry.source === 'extension',
+    [EXTENSION_ERROR],
+  )
+  await tick(instance, 'message-history-kinds', '')
+  await tick(instance, 'message-history-sources', '')
+  await typeChecked(instance, 'message-history-search', CAUSE.toUpperCase())
+  await assertFiltered(
+    ctx,
+    instance,
+    'the search finds the log line without regard to case',
+    (entry) => entry.text.includes(CAUSE),
+    [CAUSE],
+  )
+  await typeChecked(instance, 'message-history-search', NO_MATCH)
+  await instance.waitForDisplayed('message-history-reset')
+  ctx.step('a search without a match offers the reset')
+
+  const left = await runAction(instance, 'wm.app.open', {
+    appId: 'system.settings',
+    at: '/general/basic',
+  })
+  assert.ok(left.ok, JSON.stringify(left))
+  await waitForLocation(instance, 'general.basic')
+  await openMessages(instance)
+  assert.equal(await valueOf(instance, 'message-history-search'), NO_MATCH)
+  await instance.waitForDisplayed('message-history-reset')
+  ctx.step('the filters stay when the page is left')
+
+  await instance.click('message-history-reset')
+  await assertListed(ctx, instance, expected, absent)
+  assert.equal(await valueOf(instance, 'message-history-search'), '')
+  ctx.step('the reset brings the full list back')
 }
 
 /** Waits until every toast of the three kinds is gone from the screen. */
@@ -269,6 +365,7 @@ scenario(
     ]
     await assertListed(ctx, second, expected, wrong.trim())
     ctx.step('the missed toasts are listed')
+    await assertFilters(ctx, second, expected, wrong.trim())
 
     await lock(second)
     const third = await ctx.startInstance({ reusesRoot: first.root })

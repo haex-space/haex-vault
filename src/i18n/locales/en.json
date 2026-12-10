@@ -2274,6 +2274,21 @@
       "loading": "Loading messages …",
       "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
       "older": "Load older",
+      "filters": {
+        "title": "Filters",
+        "kinds": "Kind",
+        "sources": "Source",
+        "search": "Search",
+        "searchPlaceholder": "Text or origin",
+        "all": "All",
+        "sourceNames": {
+          "toast": "Messages of the app",
+          "log": "Log lines",
+          "extension": "Extension logs"
+        },
+        "noMatch": "No entry matches the filters.",
+        "reset": "Reset filters"
+      },
       "kinds": {
         "error": "Error",
         "warning": "Warning",

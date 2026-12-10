@@ -3,7 +3,8 @@
 //!
 //! Pure: every source comes in as an iterator already in the order of the page, and nothing here
 //! touches a database or a file. The order is `(at, source, key)`, the greater first; a page after a
-//! `newerThan` cursor runs the other way, nearest first (`contracts/commands.md`).
+//! `newerThan` cursor runs the other way, nearest first (`contracts/commands.md`). The filters of a
+//! query apply before the limit, so a page is full while more entries match (user story 3).
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -11,7 +12,8 @@ use std::iter::Peekable;
 
 use super::store::Bound;
 use super::types::{
-    MessageHistoryCursor, MessageHistoryEntry, MessageHistoryKind, MessageHistorySource,
+    MessageHistoryCursor, MessageHistoryEntry, MessageHistoryKind, MessageHistoryQuery,
+    MessageHistorySource,
 };
 use crate::diagnostic_log::lines::LogRecord;
 use crate::extensions::logs::LogEntry;
@@ -20,6 +22,60 @@ use crate::extensions::logs::LogEntry;
 pub const AROUND_MS: i64 = 10_000;
 /// The most neighbours of an entry.
 pub const AROUND_MAX: usize = 100;
+
+/// The filters of a query (spec 117 US3): kinds and sources, none chosen meaning all, and a text
+/// that the title, the text or the origin contains without regard to case; a blank text is none.
+#[derive(Debug, Clone, Default)]
+pub struct Filter {
+    kinds: Vec<MessageHistoryKind>,
+    sources: Vec<MessageHistorySource>,
+    /// Lower case.
+    text: Option<String>,
+}
+
+impl Filter {
+    pub fn new(
+        kinds: Vec<MessageHistoryKind>,
+        sources: Vec<MessageHistorySource>,
+        text: Option<&str>,
+    ) -> Self {
+        let text = text
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_lowercase);
+        Self {
+            kinds,
+            sources,
+            text,
+        }
+    }
+
+    /// The filters of `query`.
+    pub fn of(query: &MessageHistoryQuery) -> Self {
+        Self::new(
+            query.kinds.clone(),
+            query.sources.clone(),
+            query.text.as_deref(),
+        )
+    }
+
+    /// Whether entries of `source` can pass: a source that cannot is not read at all.
+    pub fn wants(&self, source: MessageHistorySource) -> bool {
+        self.sources.is_empty() || self.sources.contains(&source)
+    }
+
+    /// Whether `entry` passes every filter.
+    pub fn matches(&self, entry: &MessageHistoryEntry) -> bool {
+        self.wants(entry.source)
+            && (self.kinds.is_empty() || self.kinds.contains(&entry.kind))
+            && self.text.as_deref().is_none_or(|text| {
+                [Some(&entry.title), entry.text.as_ref(), Some(&entry.origin)]
+                    .into_iter()
+                    .flatten()
+                    .any(|field| field.to_lowercase().contains(text))
+            })
+    }
+}
 
 /// The kind of a log or extension level: `ERROR` → error, `WARN` → warning, the rest → info. Only
 /// toasts are success (research R6).
@@ -133,17 +189,22 @@ pub fn ordered(
     entries
 }
 
-/// A page of at most `limit` entries from `streams`, each already in the order of the page at
-/// `bound`, and whether more remain. An entry before the bound is skipped, and an entry of a
-/// `(source, key)` already taken is taken once.
+/// A page of at most `limit` entries from `streams` that pass `filter`, each stream already in the
+/// order of the page at `bound`, and whether more remain. An entry before the bound is skipped, and
+/// an entry of a `(source, key)` already taken is taken once.
 pub fn page<'a>(
     streams: Vec<Box<dyn Iterator<Item = MessageHistoryEntry> + 'a>>,
     bound: &Bound,
     limit: usize,
+    filter: &Filter,
 ) -> (Vec<MessageHistoryEntry>, bool) {
     let mut streams: Vec<Peekable<_>> = streams
         .into_iter()
-        .map(|stream| stream.filter(|entry| admits(bound, entry)).peekable())
+        .map(|stream| {
+            stream
+                .filter(|entry| admits(bound, entry) && filter.matches(entry))
+                .peekable()
+        })
         .collect();
     let mut seen = HashSet::new();
     let mut entries = Vec::new();

@@ -372,3 +372,30 @@ async fn the_reach_is_the_oldest_time_of_each_source() {
     .unwrap();
     assert_eq!(unreadable.log, None);
 }
+
+#[tokio::test]
+async fn the_filters_of_a_query_reach_every_source() {
+    let f = Fixture::new();
+    f.toast("Import fehlgeschlagen", 0).await;
+    f.toast("Gespeichert", 100).await;
+    f.write_log(&[
+        (-800, Level::Warn, "import slow"),
+        (-700, Level::Error, "the IMPORT broke"),
+    ]);
+    f.extension(vec![(500, "import done?")], false).await;
+    let page = f
+        .page(MessageHistoryQuery {
+            kinds: vec![MessageHistoryKind::Error],
+            text: Some("Import".to_owned()),
+            ..query(2)
+        })
+        .await;
+    assert_eq!(
+        titles(&page.entries),
+        vec![
+            ("extension", "import done?"),
+            ("toast", "Import fehlgeschlagen")
+        ]
+    );
+    assert!(page.more, "the error line of the log also matches");
+}
