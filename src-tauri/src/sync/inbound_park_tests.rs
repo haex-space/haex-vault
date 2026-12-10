@@ -21,6 +21,8 @@ mod parking;
 mod parking_limit;
 #[path = "inbound_park_purges_tests.rs"]
 mod purges;
+#[path = "inbound_park_serve_tests.rs"]
+mod serve;
 
 /// Runs `sql` (with `t:` for the own prefix) as a migration would: guarded, in schema mode.
 fn ddl(device: &Device, sql: &str) {

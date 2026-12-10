@@ -28,9 +28,12 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use haex_crdt::rusqlite::params;
 use haex_crdt::sqlparser::ast::Statement;
 use haex_crdt::{compare_hlc_strings, ColumnChange, CrdtTransaction};
+use uuid::Uuid;
 
 use super::{InboundError, DELETED_ROWS_TABLE};
 use crate::extensions::ids::{ExtensionName, ExtensionTable, PublicKey, TablePrefix};
+use crate::storage::query::Query;
+use crate::sync::progress::{self, Vector};
 
 /// At most this many parked bytes per extension. At the limit no group is dropped: the progress
 /// of its origin stops before it, so it is fetched again later (R10).
@@ -303,6 +306,37 @@ pub fn discard(
                 &format!("DELETE FROM {PARKED_TABLE} WHERE id = ?1"),
                 params![id],
             )?;
+        }
+    }
+    Ok(())
+}
+
+/// Lowers `vector` to right before the lowest parked group of each origin, so that what this
+/// device serves never moves a puller's progress past a group it has not applied (#1336, SYNC-1).
+/// The pull that parked a group raised this device's own progress past it; a device that took
+/// that progress over would count the group as received, and nobody would send it again. The
+/// stored progress stays: the group is not fetched again, it is replayed here.
+pub fn cap_below_parked(q: &mut impl Query, vector: &mut Vector) -> haex_crdt::Result<()> {
+    let groups: Vec<(String, String)> = q.query_map(
+        &format!("SELECT origin, hlc FROM {PARKED_TABLE}"),
+        &[],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    for (origin, hlc) in groups {
+        let Ok(origin) = Uuid::parse_str(&origin) else {
+            continue;
+        };
+        // An HLC of time 0 has nothing before it: the cap is then below every real one.
+        let Some(cap) = progress::just_below(&hlc)
+            .or_else(|| hlc.split_once('/').map(|(_, node)| format!("0/{node}")))
+        else {
+            continue;
+        };
+        match vector.get(&origin) {
+            Some(cursor) if compare_hlc_strings(cursor, &cap).is_le() => {}
+            _ => {
+                vector.insert(origin, cap);
+            }
         }
     }
     Ok(())
