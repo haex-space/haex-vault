@@ -365,10 +365,16 @@ export function useExtensionFrame(
       await invoke('extension_frame_close', { frame: closing }).catch(() => {})
   }
 
-  /** "Neu laden": a new frame session and a fresh document. */
-  async function reloadAsync(): Promise<void> {
-    await closeAsync()
-    await openAsync()
+  /** "Neu laden": a new frame session and a fresh document. Reloads run one after the other: two
+   * that overlap (a click and a bundle update) would each open a session, and the first would never
+   * be closed. */
+  let reloading: Promise<void> = Promise.resolve()
+  function reloadAsync(): Promise<void> {
+    reloading = reloading.then(async () => {
+      await closeAsync()
+      await openAsync()
+    })
+    return reloading
   }
 
   // haex-vault Back/Forward: show the tab's location in the frame, unless the frame reported it.
