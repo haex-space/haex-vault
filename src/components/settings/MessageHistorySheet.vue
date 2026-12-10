@@ -17,7 +17,7 @@ const AROUND_ERROR_TOAST = 'message-history-around'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { copy } = useClipboard({ legacy: true })
+const { isSupported } = useClipboard()
 
 const neighbours = ref<MessageHistoryEntry[]>([])
 const loading = ref(false)
@@ -69,10 +69,36 @@ watch(
   { immediate: true },
 )
 
+async function copyText(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return
+    }
+  } catch {}
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.append(textarea)
+  textarea.select()
+  let copied: boolean
+  try {
+    copied = document.execCommand('copy')
+  } finally {
+    textarea.remove()
+  }
+  if (!copied) throw new Error('Clipboard copy failed')
+}
+
 async function copyAsync() {
   if (!props.entry) return
+  if (!isSupported.value) {
+    toast.error(t('settings.messageHistory.messageActions.copyFailed'))
+    return
+  }
   try {
-    await copy(plain(props.entry))
+    await copyText(plain(props.entry))
     toast.success(t('settings.messageHistory.sheet.copied'))
   } catch (error) {
     toast.error(errString(error))

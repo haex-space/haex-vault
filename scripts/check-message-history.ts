@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { MAX_TEXT } from '../src/lib/diagnosticLog.ts'
@@ -15,6 +16,30 @@ import {
   mergeEntries,
   refreshCursor,
 } from '../src/lib/messageHistoryList.ts'
+
+const MESSAGE_HISTORY_SHEET = readFileSync(
+  'src/components/settings/MessageHistorySheet.vue',
+  'utf8',
+)
+
+test('copy does not report success after a failed clipboard write', () => {
+  assert.match(
+    MESSAGE_HISTORY_SHEET,
+    /const \{ isSupported \} = useClipboard\(\)/,
+  )
+  assert.match(
+    MESSAGE_HISTORY_SHEET,
+    /if \(!isSupported\.value\)[\s\S]*?copyFailed[\s\S]*?return/,
+  )
+  assert.match(
+    MESSAGE_HISTORY_SHEET,
+    /document\.execCommand\('copy'\)[\s\S]*?if \(!copied\) throw/,
+  )
+  assert.match(
+    MESSAGE_HISTORY_SHEET,
+    /await copyText\(plain\(props\.entry\)\)[\s\S]*?toast\.success/,
+  )
+})
 
 interface Sent {
   sessionId: string
