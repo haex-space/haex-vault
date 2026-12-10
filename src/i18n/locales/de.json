@@ -752,7 +752,7 @@
       "resultAttentionTitle": "{name}: Beim Löschen ist etwas übrig geblieben",
       "resultNeedsRoom": "Die Vault-Datei ist nicht kleiner geworden: Zum Verdichten sind insgesamt {size} freier Speicherplatz erforderlich. Die Daten selbst sind gelöscht.",
       "resultLeft": "Übrig: {what}",
-      "resultMeasurement": "Der freigegebene Platz ließ sich nicht vollständig messen, die Zahl oben kann zu niedrig sein.",
+      "resultMeasurement": "Der freigegebene Platz für {name} ließ sich nicht vollständig messen, die Zahl oben kann zu niedrig sein.",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnoseprotokoll",
@@ -894,7 +894,16 @@
           "purpose": "Dateien in den Ordnern der App, die nicht eingeordnet sind.",
           "reason": "Nicht eingeordnet, damit nichts Unbekanntes gelöscht wird."
         }
-      }
+      },
+      "clearAll": "Alles löschen, was gelöscht werden darf",
+      "clearAllTitle": "Alles löschen, was gelöscht werden darf?",
+      "clearAllIntro": "Diese Arten von Daten werden gelöscht:",
+      "clearAllShared": "Auch löschen, was alle Vaults dieses Geräts gemeinsam nutzen",
+      "clearAllResultTitle": "Alles, was gelöscht werden darf, ist gelöscht",
+      "clearAllResultAttentionTitle": "Beim Löschen ist etwas übrig geblieben",
+      "clearAllResultKind": "{name}: {size} freigegeben.",
+      "clearAllResultKindLeft": "{name}: {what} blieb übrig: {why}",
+      "clearAllNothing": "Nichts, was gelöscht werden darf, enthält Daten."
     },
     "diagnosticLog": {
       "title": "Protokoll",
@@ -2854,7 +2863,8 @@
         "remove": "Seite aus dem Gedächtnis entfernen"
       },
       "localData": {
-        "clear": "Eine Art von Daten auf diesem Gerät löschen"
+        "clear": "Eine Art von Daten auf diesem Gerät löschen",
+        "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
       }
     },
     "scopes": {

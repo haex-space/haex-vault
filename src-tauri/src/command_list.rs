@@ -153,6 +153,7 @@ macro_rules! command_list_with {
         diagnostic_log::commands::diagnostic_log_get,
         local_data::commands::local_data_list,
         local_data::commands::local_data_clear,
+        local_data::commands::local_data_clear_all,
         diagnostic_log::commands::diagnostic_log_set,
         diagnostic_log::commands::diagnostic_log_ui_message,
         diagnostic_log::commands::diagnostic_log_reveal,

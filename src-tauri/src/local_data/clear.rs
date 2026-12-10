@@ -172,7 +172,10 @@ pub fn clear_kind(
     let before_tables = (env.table_bytes)(env.db, &tables)?;
 
     if let Some(owner) = owner {
-        owner.before()?;
+        if let Err(error) = owner.before() {
+            owner.after();
+            return Err(error);
+        }
     }
     let outcome = run(env, target, owner, &folders, &tables);
     if let Some(owner) = owner {
@@ -248,15 +251,17 @@ fn run(
         },
     }
 
-    if let Err(error) = raw(env.db, |conn| delete_rows(conn, tables)) {
-        let stuck = restore(&hidden);
-        if !stuck.is_empty() {
-            log::warn!(
-                "local data: could not restore {} folder(s) after a failed deletion",
-                stuck.len()
-            );
+    if !owner.is_some_and(|owner| owner.clears_tables()) {
+        if let Err(error) = raw(env.db, |conn| delete_rows(conn, tables)) {
+            let stuck = restore(&hidden);
+            if !stuck.is_empty() {
+                log::warn!(
+                    "local data: could not restore {} folder(s) after a failed deletion",
+                    stuck.len()
+                );
+            }
+            return Err(error);
         }
-        return Err(error);
     }
 
     let mut left = remove(&hidden);

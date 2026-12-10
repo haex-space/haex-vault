@@ -30,6 +30,12 @@ pub trait Owner: Send + Sync {
     fn clear_files(&self, _folders: &[PathBuf]) -> Option<io::Result<()>> {
         None
     }
+
+    /// Whether `before` cleared this kind's tables as part of the owner's operation. When true, the
+    /// generic delete is skipped so a new registration cannot be erased after the owner returns.
+    fn clears_tables(&self) -> bool {
+        false
+    }
 }
 
 struct DeferredOwner(&'static str);
