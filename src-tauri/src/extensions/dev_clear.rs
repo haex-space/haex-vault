@@ -38,8 +38,8 @@ fn release(db: &VaultDb, host: &ExtensionHost, device: Uuid, id: Uuid) -> Result
     reconcile(db, host, device, unix_millis(std::time::SystemTime::now())).map(drop)
 }
 
-/// The owner of the kind `dev-extensions`: `before` unloads them all, so the rows that the generic
-/// deletion removes afterwards are only what an unload left.
+/// The owner of the kind `dev-extensions`: `before` unloads every registered project and removes its
+/// tables. Generic row deletion is skipped because a project may be registered again after unloading.
 pub struct DevExtensionsOwner {
     pub db: VaultDb,
     pub host: Arc<ExtensionHost>,
@@ -67,6 +67,10 @@ impl DevExtensionsOwner {
 }
 
 impl Owner for DevExtensionsOwner {
+    fn clears_tables(&self) -> bool {
+        true
+    }
+
     fn before(&self) -> Result<()> {
         let unloaded = dev::unload_all_if_no_protected_data(&self.db)?;
         self.unloaded

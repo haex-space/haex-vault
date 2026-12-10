@@ -240,6 +240,26 @@ fn a_kind_not_named_in_the_confirmation_is_not_deleted() {
 }
 
 #[test]
+fn a_protected_data_refusal_is_reported_as_unchanged() {
+    let _f = fixture();
+    let targets = kinds_to_clear(&["agent-log".to_owned()], false);
+
+    let reports = tauri::async_runtime::block_on(clear_all(targets, |_target| async {
+        Err(HaexError::LocalDataProtected {
+            kind_id: "dev-extensions".to_owned(),
+        })
+    }));
+
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    let report = &reports[0];
+    assert_eq!(report.freed_bytes, 0);
+    assert!(report.compacted, "nothing changed: {report:?}");
+    assert_eq!(report.measurement_error, None);
+    assert_eq!(report.left.len(), 1, "{report:?}");
+    assert_eq!(report.left[0].what, "agent-log");
+}
+
+#[test]
 fn a_failure_after_the_owner_ran_is_reported_as_unmeasured_and_uncompacted() {
     let _f = fixture();
     let targets = kinds_to_clear(&["agent-log".to_owned()], false);

@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use haex_crdt::rusqlite::Connection;
@@ -44,6 +45,43 @@ fn file_bytes(f: &Fixture) -> u64 {
 fn clear(f: &Fixture, id: &str) -> Result<super::report::LocalDataReport, HaexError> {
     let target = authorize(id).expect("clearable");
     clear_kind(&ClearEnv::standard(&f.db, &f.roots), &target, owner_of(id))
+}
+
+struct RegistersAfterOwnerCleanup {
+    db: Arc<haex_crdt::Database>,
+}
+
+impl Owner for RegistersAfterOwnerCleanup {
+    fn before(&self) -> crate::error::Result<()> {
+        self.db
+            .with_connection(|conn| {
+                insert_rows(conn, "dev_extensions_no_sync", 1, "late-registration");
+                Ok(())
+            })
+            .expect("register during cleanup");
+        Ok(())
+    }
+
+    fn clears_tables(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn the_generic_clear_does_not_delete_a_registration_created_by_the_owner_cleanup() {
+    let f = fixture();
+    let owner = RegistersAfterOwnerCleanup {
+        db: Arc::clone(&f.db),
+    };
+    let target = authorize("dev-extensions").expect("clearable");
+
+    clear_kind(&ClearEnv::standard(&f.db, &f.roots), &target, Some(&owner)).expect("clear");
+
+    assert_eq!(
+        count(&f, "dev_extensions_no_sync"),
+        1,
+        "a registration created after owner cleanup begins must not be orphaned"
+    );
 }
 
 #[test]

@@ -28,7 +28,10 @@ pub fn kinds_to_clear(confirmed: &[String], include_shared: bool) -> Vec<Clearab
 /// Any other failure may have run part of the deletion, so its size is unknown and the compaction
 /// unconfirmed.
 fn left_report(target: &Clearable, error: &HaexError) -> LocalDataReport {
-    let refused_before_any_change = matches!(error, HaexError::LocalDataBusy { .. });
+    let refused_before_any_change = matches!(
+        error,
+        HaexError::LocalDataBusy { .. } | HaexError::LocalDataProtected { .. }
+    );
     let why = match error {
         HaexError::LocalDataBusy { reason, .. } => reason.clone(),
         other => other.to_string(),

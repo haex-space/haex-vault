@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use tauri::test::{mock_builder, mock_context, noop_assets};
+use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
 use tauri::{AppHandle, Manager};
 
 use super::barrier;
@@ -17,10 +18,17 @@ use crate::state::{ActiveInstanceHandle, AppState};
 use crate::vault_gate::VaultGate;
 
 fn app(f: &Fixture) -> AppHandle<tauri::test::MockRuntime> {
+    let mut context = mock_context(noop_assets());
+    context.config_mut().app.app_directories_override =
+        Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
+            local_data: Some(f.roots.vaults.root().to_path_buf()),
+            cache: Some(f.roots.app_cache.clone()),
+            ..Default::default()
+        }));
     let app = mock_builder()
         .manage(AppState::new(VaultGate::new()))
         .manage(ChatState::new())
-        .build(mock_context(noop_assets()))
+        .build(context)
         .expect("mock app")
         .handle()
         .clone();
@@ -74,18 +82,24 @@ fn the_command_deletes_the_confirmed_kinds_and_leaves_every_protected_row() {
     f.db.with_connection(|conn| {
         insert_rows(conn, "haex_mcp_agent_log_no_sync", 20, "agent");
         insert_rows(conn, "wm_sessions_no_sync", 3, "window");
-        insert_rows(conn, "device_keys_no_sync", 2, "keys");
-        insert_rows(conn, "chat_ratchet_sessions_no_sync", 2, "ratchet");
-        insert_rows(conn, "storage_tests_no_sync", 2, "protected");
+        for (table, _) in super::registry::TABLES.iter().copied().filter(|(_, kind)| {
+            super::registry::kind_def(kind)
+                .is_some_and(|definition| definition.class == super::Class::Protected)
+        }) {
+            insert_rows(conn, table, 1, "protected");
+        }
         Ok(())
     })
     .expect("fill");
-    let protected = [
-        "device_keys_no_sync",
-        "chat_ratchet_sessions_no_sync",
-        "storage_tests_no_sync",
-    ]
-    .map(|table| (table, table_rows(&f, table)));
+    let protected: Vec<_> = super::registry::TABLES
+        .iter()
+        .copied()
+        .filter(|(_, kind)| {
+            super::registry::kind_def(kind)
+                .is_some_and(|definition| definition.class == super::Class::Protected)
+        })
+        .map(|(table, _)| (table, table_rows(&f, table)))
+        .collect();
     assert!(protected.iter().all(|(_, rows)| !rows.is_empty()));
 
     let app = app(&f);

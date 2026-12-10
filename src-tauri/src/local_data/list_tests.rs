@@ -74,10 +74,25 @@ pub(super) fn insert_rows(conn: &Connection, table: &str, count: usize, marker: 
         let (names, values): (Vec<_>, Vec<_>) = columns
             .iter()
             .map(|(name, kind)| {
-                let value = if kind.contains("INT") {
+                let value = if table == "pending_links_no_sync" && name == "\"role\"" {
+                    "'main'".to_owned()
+                } else if table == "pending_links_no_sync" && name == "\"state\"" {
+                    "'transferring'".to_owned()
+                } else if kind.contains("INT") {
                     (i + 1).to_string()
                 } else if kind.contains("BLOB") {
-                    if name == "\"device_secret\"" {
+                    if matches!(
+                        name.as_str(),
+                        "\"device_secret\""
+                            | "\"device_pubkey\""
+                            | "\"endpoint_secret\""
+                            | "\"endpoint_id\""
+                            | "\"privkey\""
+                            | "\"key\""
+                            | "\"link_id\""
+                            | "\"host_endpoint\""
+                            | "\"resume_secret\""
+                    ) {
                         "randomblob(32)".to_owned()
                     } else {
                         "randomblob(600)".to_owned()

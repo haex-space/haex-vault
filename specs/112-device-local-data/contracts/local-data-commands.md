@@ -48,7 +48,7 @@ LocalDataReport {
 ## `local_data_clear_all(kindIds: string[], includeShared: bool) -> LocalDataReport[]`
 
 Deletes only the clearable kinds named in the confirmation, including kinds that gained data since the page listed them;
-protected kinds are not touched. One report per named, still-clearable kind, in order, including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when the call says so: `includeShared` defaults to `false`, and is additionally filtered by scope on the backend.
+protected kinds are not touched. One report per named, still-clearable kind, in order, including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when the call says so, and are additionally filtered by scope on the backend. The settings dialog defaults `includeShared` to `false`; direct command callers must pass the required boolean explicitly.
 
 ## Catalog action
 
