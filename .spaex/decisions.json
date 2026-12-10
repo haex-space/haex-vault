@@ -13,7 +13,7 @@
       "com.github.haexmas.atoms.general-coding/general-coding": "8c02814fa149018f2dc0d08a1aefe984ae32fc86232bb083ffb3a2cdeb900975",
       "com.github.haexmas.atoms.git-workflow/conventional-commit-messages": "1a7806e6df198e2fcb750341b41013e6d8fc31c6f4850b3def1f71dac737efc2",
       "com.github.haexmas.atoms.git-workflow/merge-strategy-no-squash": "b8255b2882a63f58218ec02837a769e93d8bab805f558c277d1167076162498d",
-      "com.github.haexmas.atoms.git-workflow/pr-required-for-main": "578cd17e27834208202bddf5158a3d10f9e2f872d3cc206fdd85d731854dd46a",
+      "com.github.haexmas.atoms.git-workflow/pr-required-for-main": "1625384115901ebcae65f4434d47fe9b5db64f439be3f84e15cc79cb0a93bb6d",
       "com.github.haexmas.atoms.git-workflow/switch-github-account-on-permission-failure": "ff6403797d23cfc248ea8b1cb9bee53f72d2c1a62a9e2e070ed9d12b3d9e0aed",
       "com.github.haexmas.atoms.graphify-first-authoring/graphify-context-map": "d67c5cbe9adc0cc9c4e11e0aa574020c93c162e61bc3beb2595952384f63286b",
       "com.github.haexmas.atoms.graphify-first-authoring/graphify-first-authoring": "3736fb52d0c2b1987034ff5d27e0b5aee287f0e3ffcbd79ef745972eecafd6ec",
@@ -37,24 +37,7 @@
       "com.github.haexmas.atoms.ui-design/ui-design": "ff4a4913b8f41a591d55eacf4fcb876224f787c110db8563ffaef7482a69ca54"
     }
   },
-  "open": [
-    {
-      "kind": "duplicate",
-      "summary": "Both require every change to reach the default branch through a pull request from a topic branch and forbid committing or pushing to it directly, even for documentation changes.",
-      "passages": [
-        {
-          "scoped_id": "com.github.haexmas.atoms.general-coding/general-coding",
-          "text_hash": "863d677a2d540a26a42631d6a0ee25c04bc8078fe35ad28406db4d37389b0b01",
-          "text": "- When the repository has a remote (`git remote` prints at least one name), a\n  change MUST reach the default branch through a pull request from its topic\n  branch. Push the topic branch and open the pull request. Do not merge,\n  fast-forward, or rebase the topic branch into the default branch locally, and\n  do not commit or push to the default branch directly, even for a documentation\n  or one-line change. A human reviews and merges the pull request."
-        },
-        {
-          "scoped_id": "com.github.haexmas.atoms.git-workflow/pr-required-for-main",
-          "text_hash": "19f74ff8c20e3e6c2b2a0cbc215812b4da033835241a1de7ee7ee272646d3b3a",
-          "text": "All work on this repo **MUST** land on `main` through a pull request; `main` is branch-protected and direct commits or pushes to it are rejected by the remote. Work happens on a topic branch, and a docs-only change is not exempt. This does not prescribe a universal branch-name format: work performed through project tooling follows that tooling's own configured convention."
-        }
-      ]
-    }
-  ],
+  "open": [],
   "decisions": {
     "0d2cd399b9a119a03b600e3c906bec535f03641b52dd6e089d8956afaee1d350": {
       "kind": "duplicate",
