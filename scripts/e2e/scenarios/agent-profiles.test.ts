@@ -135,8 +135,9 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
   assert.ok(await standardOf('e2e-profile-a'))
   assert.ok(await standardOf('e2e-profile-b'))
 
-  // M1: the action the profile page runs makes it a member of "Vorsichtig", the list makes that profile active; its
-  // tools go, the other agent, which is no member, keeps them.
+  // M1: the action the profile page runs puts it into "Vorsichtig"; its tools go at once, although that
+  // profile is not the active one (an external agent has the rights of its one profile, spec 083 FR-006
+  // revised 2026-12-10), the other agent, which is in Standard, keeps them.
   const careful = await createProfile(instance, 'Vorsichtig', { operate: {} })
   await setMember(instance, (await subjectOf('e2e-profile-a')).subject, careful)
   await ctx.waitFor('the agent to be a member', async () =>
@@ -144,14 +145,8 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
       (profile) => profile.id === careful,
     ),
   )
-  assert.ok(
-    (await toolsOf(first)).includes('wm_state_get'),
-    'a member of a profile that is not active has the rights of Standard',
-  )
-  await open('/ai/profiles', 'ai.profiles')
-  await choose(instance, '[data-testid="agent-profile-active"]', careful)
   await ctx.waitFor(
-    'the agent to lose its tools',
+    'the agent to lose its tools although its profile is not active',
     async () => (await toolsOf(first)).length === 0,
   )
   const refused = await first.callTool('wm_state_get')
@@ -161,7 +156,7 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
     (await toolsOf(second)).includes('wm_state_get'),
     'the other is unchanged',
   )
-  ctx.step('M1 stricter with a membership and the active profile')
+  ctx.step('M1 an external agent has the rights of its profile, active or not')
 
   // M2: a change of "Standard" applies at once, with no question.
   await open('/ai/profiles', 'ai.profiles')
@@ -183,7 +178,7 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
   )
   ctx.step('M2 a change applies at once, a later agent has the rights')
 
-  // M4: registering with a profile makes the agent a member; the profile is active, so it applies.
+  // M4: registering with a profile puts the agent into it; it applies whichever profile is active.
   const fourth = await connect('e2e-profile-d', careful)
   assert.equal((await toolsOf(fourth)).length, 0)
   const fourthSubject = await subjectOf('e2e-profile-d')
@@ -191,7 +186,8 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
   assert.ok(fourthSubject.profiles.some((profile) => profile.id === careful))
   ctx.step('M4 registered as a member of a chosen profile')
 
-  // M3: adding an agent from the page of another profile keeps it in the first.
+  // M3: adding an agent from the page of another profile takes it out of the first (one profile per
+  // external agent).
   const other = await createProfile(instance, 'Dritte')
   const moving = await subjectOf('e2e-profile-a')
   assert.equal(moving.profileId, careful)
@@ -201,9 +197,11 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
     (await detailOf(other)).members.some((m) => m.subject === moving.subject),
   )
   assert.ok(
-    (await detailOf(careful)).members.some((m) => m.subject === moving.subject),
-    'the profile it was in still lists it',
+    !(await detailOf(careful)).members.some((m) => m.subject === moving.subject),
+    'the profile it was in no longer lists it',
   )
+  assert.equal((await subjectOf('e2e-profile-a')).profileId, other)
+  assert.equal((await subjectOf('e2e-profile-a')).profiles.length, 1)
 
   const two = await createProfile(instance, 'Zwei')
   await setMember(instance, (await subjectOf('e2e-profile-b')).subject, two)
@@ -223,18 +221,19 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
   assert.equal((await subjectOf('e2e-profile-b')).profiles.length, 0)
   assert.equal((await subjectOf('e2e-profile-c')).profiles.length, 0)
 
-  // Making "Standard" active gives the members of "Vorsichtig" more, with no question.
-  await choose(
-    instance,
-    '[data-testid="agent-profile-active"]',
-    STANDARD_PROFILE_ID,
-  )
-  await ctx.waitFor('the member to have the rights of Standard', async () =>
-    (await toolsOf(first)).includes('wm_state_get'),
-  )
-  ctx.step(
-    'M3 several profiles, delete removes memberships, activation applies',
-  )
+  // The active profile does not decide for an external agent: making "Vorsichtig" and then "Standard"
+  // active leaves the agent registered into "Vorsichtig" in it, with no question.
+  for (const active of [careful, STANDARD_PROFILE_ID]) {
+    await choose(instance, '[data-testid="agent-profile-active"]', active)
+    await ctx.waitFor('the active profile to be set', async () =>
+      unwrap<{ profileId: string }>(
+        'agent_profile_active_get',
+        await instance.invoke('agent_profile_active_get'),
+      ).profileId === active,
+    )
+    assert.equal((await subjectOf('e2e-profile-d')).profileId, careful)
+  }
+  ctx.step('M3 one profile per external agent, delete removes memberships')
 
   // M5: a model of the local agent is in a profile like an agent. The vault of the rig offers no
   // model, so one that is a member and not offered stands in: it is listed under "Lokaler Agent"

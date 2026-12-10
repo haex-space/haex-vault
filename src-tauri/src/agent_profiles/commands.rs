@@ -265,8 +265,9 @@ pub async fn agent_profile_rights_set<R: Runtime>(
     Ok(())
 }
 
-/// Adds a subject to a profile or removes it from one; its other memberships stay (FR-006). Every
-/// agent is in "Standard" and cannot be removed from it; a model can, and the chat then does not
+/// Adds a subject to a profile or removes it from one; the other memberships of a model or provider
+/// stay, while an external agent is in one profile only and joining another replaces its former
+/// (FR-006). Every agent is in "Standard" and cannot be removed from it; a model can, and the chat then does not
 /// offer it while "Standard" is active (FR-006b).
 #[tauri::command]
 pub async fn agent_membership_set<R: Runtime>(
@@ -278,7 +279,17 @@ pub async fn agent_membership_set<R: Runtime>(
     let (profile, member) = (args.profile_id, args.member);
     if profile == STANDARD_PROFILE_ID {
         if matches!(subject, Subject::Agent(_)) {
-            return Err(refused("standard_fixed"));
+            // An external agent cannot leave "Standard" without joining another profile, but it can
+            // come back to it: that drops its one other profile (FR-006).
+            if !member {
+                return Err(refused("standard_fixed"));
+            }
+            state
+                .database()?
+                .write(move |tx| store::set_agent_profile(tx, &subject, STANDARD_PROFILE_ID))
+                .await?;
+            changed(&app);
+            return Ok(());
         }
         state
             .database()?
@@ -294,7 +305,12 @@ pub async fn agent_membership_set<R: Runtime>(
                 if !choices::exists(tx, profile)? {
                     return Ok(false);
                 }
-                store::add_member(tx, &subject, profile)?;
+                if matches!(subject, Subject::Agent(_)) {
+                    // An external agent is in one profile: this one replaces its former (FR-006).
+                    store::set_agent_profile(tx, &subject, profile)?;
+                } else {
+                    store::add_member(tx, &subject, profile)?;
+                }
             } else {
                 store::remove_member(tx, &subject, profile)?;
             }

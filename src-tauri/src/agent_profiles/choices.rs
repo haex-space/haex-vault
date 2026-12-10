@@ -1,7 +1,7 @@
 //! What a registration asks (spec 083 US4, FR-013, FR-014): the profiles to pick from, the one that
-//! is preselected and what it would give. An agent is a member of no profile but "Standard" unless
-//! the user picks one to join; one that registers again keeps the memberships it had, and the field
-//! adds one more.
+//! is preselected and what it gives. An external agent is in exactly one profile, "Standard" unless
+//! the user picks another; one that registers again has its profile preselected, and the field
+//! replaces it.
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -26,8 +26,7 @@ pub struct Choices {
     /// "Standard" first, then the others by name.
     pub profiles: Vec<ProfileChoice>,
     pub selected: Uuid,
-    /// What the selected profile would give: its own rights while it is the active profile, else
-    /// those of "Standard".
+    /// What the selected profile gives, whichever profile is active.
     pub rights: Rights,
 }
 
@@ -50,10 +49,15 @@ pub fn choices(
                 name: profile.name.clone(),
             }),
     );
-    let selected = STANDARD_PROFILE_ID;
-    let rights = match retained {
-        Some(subject) => resolve::rights_of(q, subject)?,
-        None => resolve::rights_if_member(q, selected)?,
+    let (selected, rights) = match retained {
+        Some(subject) => (
+            resolve::profile_of(q, subject)?.0,
+            resolve::rights_of(q, subject)?,
+        ),
+        None => (
+            STANDARD_PROFILE_ID,
+            resolve::profile_rights(q, STANDARD_PROFILE_ID)?,
+        ),
     };
     Ok(Choices {
         profiles,

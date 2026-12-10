@@ -310,6 +310,30 @@ pub fn add_member(
     insert_member(tx, subject, profile)
 }
 
+/// Puts an external agent into `profile` and nowhere else (spec 083 FR-006, revised 2026-12-10):
+/// every membership of the subject in another profile is deleted and the one in `profile` is
+/// written, in the one write the caller runs. "Standard" has no row, so choosing it leaves the
+/// subject with none. A membership it has already is kept as it is, never deleted and written
+/// again: a delete and an insert of the same id is an insert a later sync would take for newer
+/// than the delete (see the note on legacy rows in the module docs).
+pub fn set_agent_profile(
+    tx: &mut CrdtTransaction<'_>,
+    subject: &Subject,
+    profile: Uuid,
+) -> haex_crdt::Result<()> {
+    let kept = if profile == STANDARD_PROFILE_ID {
+        String::new()
+    } else {
+        profile.to_string()
+    };
+    tx.execute(
+        "DELETE FROM haex_agent_profile_members \
+         WHERE subject = ?1 AND profile_id <> ?2 AND profile_id <> ?3",
+        params![subject.key(), kept, STANDARD_PROFILE_ID.to_string()],
+    )?;
+    add_member(tx, subject, profile)
+}
+
 /// Writes the membership unless the subject has it already, whatever the id of the row that holds
 /// it (a legacy row counts, so adding never doubles a membership).
 fn insert_member(

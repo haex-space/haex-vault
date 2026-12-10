@@ -22,6 +22,7 @@ use uuid::Uuid;
 pub mod choices;
 pub mod commands;
 pub mod delegates;
+pub mod external;
 pub mod identity;
 pub mod local;
 pub mod remember;
@@ -33,11 +34,15 @@ pub mod tag_references;
 #[cfg(test)]
 mod delegates_tests;
 #[cfg(test)]
+mod external_tests;
+#[cfg(test)]
 mod identity_tests;
 #[cfg(test)]
 mod provider_tests;
 #[cfg(test)]
 mod remember_tests;
+#[cfg(test)]
+mod resolve_external_tests;
 #[cfg(test)]
 mod resolve_memory_tests;
 #[cfg(test)]
