@@ -50,6 +50,7 @@ struct Lanes {
     stop_delivered: bool,
     /// The session ended: nothing more is delivered.
     closed: bool,
+    cancelled: Vec<Job>,
 }
 
 /// The lanes of one session and the agent they lead to.
@@ -164,10 +165,20 @@ impl ControlQueues {
 
     /// Closes the queue of a session and takes what still waits in it.
     fn detach(&self, id: &str) -> Vec<Job> {
-        let Some(queue) = self.map().by_session.remove(id) else {
+        let Some(queue) = self.map().by_session.get(id).cloned() else {
             return Vec::new();
         };
-        Self::close_queue(&queue)
+        let left = Self::close_queue(&queue);
+        let mut lanes = queue.lanes();
+        lanes.cancelled.extend(left);
+        lanes.cancelled.clone()
+    }
+
+    pub(super) fn finish_detach(&self, id: &str) {
+        if let Some(queue) = self.map().by_session.remove(id) {
+            let mut lanes = queue.lanes();
+            lanes.cancelled.clear();
+        }
     }
 
     fn close_queue(queue: &Queue) -> Vec<Job> {

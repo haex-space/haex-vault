@@ -8,6 +8,7 @@ use haex_crdt::rusqlite::{ffi, Error as SqliteError};
 use serde_json::{json, Value};
 
 use crate::agent_host::host::commands::{Dropped, Received};
+use crate::agent_host::host::request_store::RequestState;
 use crate::agent_host::host::store::{StoreError, StoredEvent};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::{
@@ -240,6 +241,78 @@ async fn a_restart_before_the_store_writes_again_ends_the_session_host_restarted
     assert_eq!(
         after[2].body,
         json!({ "state": "error", "reason": "hostRestarted" })
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_queued_answer_is_cancelled_once_the_end_commits() {
+    let script = Script::new()
+        .ask("r1", "Which branch?")
+        .pause("end")
+        .finish();
+    let host = HostHarness::new([script], 1, 4);
+    let (id, _task) = host.start_session("t").await;
+    host.settle().await;
+    let agent = host.launcher.agent(0);
+    agent.hold_calls();
+    host.send_command(
+        0,
+        MessageType::Instruction,
+        Some(&id),
+        json!({ "text": "a" }),
+    );
+    host.send_command(
+        0,
+        MessageType::Answer,
+        Some(&id),
+        json!({ "requestId": "r1", "text": "main" }),
+    );
+    host.settle().await;
+
+    let rolled_back: Result<(), StoreError> = host.store.transaction(|tx| {
+        host.sessions.end_in(
+            tx,
+            &id,
+            "error",
+            Some("storeUnavailable"),
+            "sessionEnded",
+            host.clock.now(),
+        )?;
+        Err(StoreError::Corrupt("simulate a failed commit"))
+    });
+    assert!(matches!(rolled_back, Err(StoreError::Corrupt(_))));
+    host.sessions.hold_error(&id);
+    assert_eq!(
+        host.log_outcomes("answer"),
+        ["accepted-pending"],
+        "the transaction rolled back its cancellation"
+    );
+
+    host.sessions
+        .retry_held()
+        .expect("the next transaction commits");
+    assert_eq!(host.log_outcomes("answer"), ["cancelled"]);
+    assert_eq!(
+        host.store
+            .transaction(|tx| tx.request_state(&id, "r1"))
+            .expect("the store"),
+        Some(RequestState::Closed)
+    );
+    let after = events(&host, &id);
+    assert_eq!(
+        after[after.len() - 2].body,
+        json!({ "requestId": "r1", "reason": "sessionEnded" })
+    );
+    assert_eq!(
+        after[after.len() - 1].body,
+        json!({ "state": "error", "reason": "storeUnavailable" })
+    );
+    assert!(
+        !agent
+            .calls()
+            .iter()
+            .any(|call| matches!(call, ControlCall::Answer { .. })),
+        "the answer never reached the agent"
     );
 }
 

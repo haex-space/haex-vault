@@ -387,6 +387,7 @@ impl Sessions {
         let now = (self.clock)();
         self.store
             .transaction(|tx| self.end_in(tx, id, state, reason, "sessionEnded", now))?;
+        self.queues().finish_detach(id);
         self.wake.notify_one();
         Ok(())
     }

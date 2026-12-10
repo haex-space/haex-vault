@@ -78,7 +78,10 @@ impl Sessions {
                 .store()
                 .transaction(|tx| self.end_in(tx, &id, "error", reason, "sessionEnded", now))
             {
-                Ok(()) => ended += 1,
+                Ok(()) => {
+                    self.queues().finish_detach(&id);
+                    ended += 1;
+                }
                 Err(error) if error.is_unavailable() => {
                     failed = Some(error);
                     break;
