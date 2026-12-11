@@ -46,3 +46,6 @@ mod store_tests;
 #[cfg(test)]
 #[path = "suite_tests.rs"]
 mod suite_tests;
+#[cfg(test)]
+#[path = "test_support.rs"]
+pub(crate) mod test_support;

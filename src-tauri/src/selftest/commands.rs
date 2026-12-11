@@ -100,7 +100,7 @@ pub async fn declare_in(db: &VaultDb, device: Uuid, now_ms: i64) -> Result<()> {
 
 /// Ends the declaration.
 pub async fn undeclare_in(db: &VaultDb, device: Uuid) -> Result<()> {
-    db.write(|tx| {
+    db.write(move |tx| {
         ensure_developer_mode(tx, device)?;
         let published = published::is_published(tx)?;
         declaration::undeclare(tx, published)
