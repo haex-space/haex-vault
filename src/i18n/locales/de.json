@@ -769,6 +769,11 @@
           "purpose": "Ergebnisse und gespeicherte Berichte des Selbsttests.",
           "loss": "Die Ergebnisse und gespeicherten Berichte aller Selbsttest-Läufe sind weg."
         },
+        "self-test-state": {
+          "name": "Selbsttest-Zustand",
+          "purpose": "Ob dieser Vault als Test-Vault erklärt ist, die Referenzgerät-Markierung und der laufende Durchlauf.",
+          "reason": "Das Löschen würde die Erklärung zum Test-Vault beenden, während ein Durchlauf laufen kann."
+        },
         "extension-logs": {
           "name": "Protokolle der Erweiterungen",
           "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
