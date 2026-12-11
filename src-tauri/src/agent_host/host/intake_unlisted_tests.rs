@@ -94,6 +94,27 @@ fn a_message_that_is_no_command_from_an_unlisted_sender_is_only_counted() {
 }
 
 #[test]
+fn a_recorded_sender_gets_its_first_result_after_the_row_limit_fills() {
+    let rig = rig();
+    for n in 0..UNLISTED_SENDERS_MAX as u32 {
+        rig.send_as(&outsider(n), &rig.envelope(MessageType::Step, json!({})));
+    }
+    assert_eq!(
+        rig.unlisted()
+            .iter()
+            .filter(|row| row.sender.is_some())
+            .count(),
+        UNLISTED_SENDERS_MAX
+    );
+
+    assert_eq!(
+        rig.send_as(&outsider(0), &rig.envelope(MessageType::Stop, json!({})),),
+        refused(Reason::NotAllowed, 1)
+    );
+    assert_eq!(rig.outbox_for_others(), 1);
+}
+
+#[test]
 fn a_flood_under_fresh_keys_stays_under_the_bound() {
     let rig = rig();
     let senders = UNLISTED_SENDERS_MAX as u32 + 40;

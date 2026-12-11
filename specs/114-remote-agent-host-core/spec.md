@@ -98,10 +98,10 @@ interface yet.
 ### Session 2026-12-10 (operator, before the polish PR, T069)
 
 - Q: How is what a sender not on the list can cost the host bounded, when keys are free to mint? → A: Such a sender gets
-  the `notAllowed` result only for its first command, then nothing. It has one log row with a count, its first and last
-  time and the type of its last message. Only `UNLISTED_SENDERS_MAX` (32) such senders get a row of their own and a
-  result; the messages of every further one are counted in one shared row, with no result. Messages that are no command
-  count the same way. At most 32 results and 33 rows, whatever is sent.
+  the `notAllowed` result only for its first command. The first `UNLISTED_SENDERS_MAX` (32) senders recorded each get one
+  individual row and one result, even if the row limit fills before that sender's first command; every later sender is
+  counted in one shared row and gets no result. Messages that are no command count the same way. At most 32 results and
+  33 rows, whatever is sent.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -321,9 +321,9 @@ without repeating the spike.
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
-  others, within a bound: a sender not on the list gets the `notAllowed` result only for its first command, and only while
-  fewer than `UNLISTED_SENDERS_MAX` (32) senders not on the list are on record; every other message from a sender not on
-  the list gets no result. Where the list comes from in production (the signed device list) is step 3; here it is
+  others, within a bound: the first `UNLISTED_SENDERS_MAX` (32) senders not on the list that are recorded each get the
+  `notAllowed` result only for their first command, even if the limit has since filled; later senders and every later
+  command from a recorded sender get no result. Where the list comes from in production (the signed device list) is step 3; here it is
   configured.
 - **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome. Log rows of
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
