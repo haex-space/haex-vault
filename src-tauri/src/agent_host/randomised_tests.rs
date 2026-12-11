@@ -21,6 +21,12 @@ const SC002_EVENTS: u32 = 10_000;
 const SC005_RESTARTS: u32 = 100;
 const MINUTE_MS: i64 = 60_000;
 
+fn offline_window(now_ms: i64, offset_ms: u64, duration_ms: u64) -> (i64, i64) {
+    let from = now_ms + 1 + i64::try_from(offset_ms).expect("small");
+    let to = from + 1 + i64::try_from(duration_ms).expect("small");
+    (from, to)
+}
+
 fn steps(from: u32, to: u32) -> Script {
     (from..=to).fold(Script::new(), |script, n| script.text(&format!("step {n}")))
 }
@@ -60,8 +66,8 @@ async fn sc001_a_misbehaving_relay_changes_nothing_the_controller_shows() {
         let host = HostHarness::seeded([steps(1, count).finish()], 1, 4, rng.next_u64());
         host.relay.set_faults(random_faults(&mut rng));
         if rng.chance_per_mille(500) {
-            let from = host.clock.now() + i64::try_from(rng.below(20_000)).expect("small");
-            let to = from + 1 + i64::try_from(rng.below(120_000)).expect("small");
+            let (from, to) =
+                offline_window(host.clock.now(), rng.below(20_000), rng.below(120_000));
             host.relay.add_offline_window(from, to);
         }
         let mut rig = ControllerRig::new(&host, 0);
@@ -93,6 +99,10 @@ async fn sc001_a_misbehaving_relay_changes_nothing_the_controller_shows() {
         assert!(rig.gaps().is_empty(), "run {run}");
     }
 }
+
+#[cfg(test)]
+#[path = "randomised_tests_tests.rs"]
+mod tests;
 
 #[tokio::test(start_paused = true)]
 async fn sc002_a_controller_away_for_10000_events_catches_up_each_once() {

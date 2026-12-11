@@ -14,6 +14,8 @@ use super::fake_agent::{FakeLauncher, Script};
 use super::manual_clock::ManualClock;
 use super::memory_blobs::InMemoryBlobStore;
 use super::memory_relay::InMemoryRelay;
+use super::scratch::scratch_dir;
+pub(super) use super::scratch::scratch_dir_at;
 use super::test_seal::TestSeal;
 use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
 use crate::agent_host::host::blobs::{BlobStore, Blobs};
@@ -62,14 +64,6 @@ pub(crate) struct HostHarness {
     skew_tolerance_ms: i64,
     /// Where the host's subscription to the relay starts: 0, or the time of a restart.
     subscribe_since_ms: i64,
-}
-
-/// Memory-backed `/dev/shm` where there is one: the store's flushes cost no disk; same code.
-fn scratch_root() -> std::path::PathBuf {
-    let shm = std::path::Path::new("/dev/shm");
-    Some(shm)
-        .filter(|p| p.is_dir())
-        .map_or_else(std::env::temp_dir, std::path::Path::to_path_buf)
 }
 
 impl HostHarness {
@@ -121,7 +115,7 @@ impl HostHarness {
         skew_tolerance_ms: i64,
         relay_seed: u64,
     ) -> Self {
-        let dir = TempDir::new_in(scratch_root()).expect("a temporary directory");
+        let dir = scratch_dir();
         let project_dir = dir.path().join("project");
         let clock = ManualClock::new(START_MS);
         let controllers: Vec<PeerKey> = (1..=controllers).map(|n| PeerKey([n; 32])).collect();
