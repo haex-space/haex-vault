@@ -370,11 +370,14 @@ export function useExtensionFrame(
    * be closed. */
   let reloading: Promise<void> = Promise.resolve()
   function reloadAsync(): Promise<void> {
-    reloading = reloading.then(async () => {
+    const reload = async () => {
       await closeAsync()
       await openAsync()
-    })
-    return reloading
+    }
+    const next = reloading.then(reload, reload)
+    // Keep this caller's failure visible, but let later reloads run after it.
+    reloading = next.catch(() => {})
+    return next
   }
 
   // haex-vault Back/Forward: show the tab's location in the frame, unless the frame reported it.
