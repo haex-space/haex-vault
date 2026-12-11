@@ -50,10 +50,10 @@ pub fn choices(
             }),
     );
     let (selected, rights) = match retained {
-        Some(subject) => (
-            resolve::profile_of(q, subject)?.0,
-            resolve::rights_of(q, subject)?,
-        ),
+        Some(subject) => {
+            let selected = resolve::profile_of(q, subject)?.0;
+            (selected, resolve::profile_rights(q, selected)?)
+        }
         None => (
             STANDARD_PROFILE_ID,
             resolve::profile_rights(q, STANDARD_PROFILE_ID)?,

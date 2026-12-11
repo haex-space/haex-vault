@@ -22,7 +22,6 @@ use uuid::Uuid;
 pub mod choices;
 pub mod commands;
 pub mod delegates;
-pub mod external;
 pub mod identity;
 pub mod local;
 pub mod remember;
@@ -32,9 +31,10 @@ pub mod subjects;
 pub mod tag_references;
 
 #[cfg(test)]
-mod delegates_tests;
+#[path = "choices_tests.rs"]
+mod choices_tests;
 #[cfg(test)]
-mod external_tests;
+mod delegates_tests;
 #[cfg(test)]
 mod identity_tests;
 #[cfg(test)]

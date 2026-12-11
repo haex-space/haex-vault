@@ -340,6 +340,8 @@ converted; the user sets profiles anew. Who is registered stays.
   MUST say which profile it leaves. Exactly one profile MUST be active for the vault at any time (FR-006a), so exactly one set of
   rights applies to an agent, and no action of the user may leave an agent with two. When two devices put one external
   agent into different profiles at once, it MUST have no right (FR-012) and its entry MUST say so until the user picks one.
+  Existing external agents with multiple profile rows from an earlier version are also left without rights until the user
+  explicitly picks one; opening a vault MUST NOT silently resolve an ambiguous assignment.
 - **FR-006a**: The user MUST be able to set which profile is active, from KI → Agentenprofile (on the list of profiles,
   where they are created, and on the page of a profile). The active profile MUST be marked in the list. A model, provider
   or Abo-Agent has the rights of the active profile when it is a member of it, else those of "Standard"; an external

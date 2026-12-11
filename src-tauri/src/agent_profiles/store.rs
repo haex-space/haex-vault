@@ -25,6 +25,9 @@ pub enum StoreError {
     /// "Standard" cannot be renamed or deleted (FR-001).
     #[error("the profile Standard cannot be renamed or deleted")]
     StandardFixed,
+    /// The selected profile was deleted before the assignment transaction.
+    #[error("the selected profile no longer exists")]
+    ProfileMissing,
     #[error(transparent)]
     Db(#[from] haex_crdt::Error),
 }
@@ -232,7 +235,7 @@ pub fn memberships(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<M
             {
                 if profile == STANDARD_PROFILE_ID {
                     memberships.left_standard = true;
-                } else {
+                } else if !memberships.profiles.contains(&profile) {
                     memberships.profiles.push(profile);
                 }
             }
@@ -321,6 +324,9 @@ pub fn set_agent_profile(
     subject: &Subject,
     profile: Uuid,
 ) -> haex_crdt::Result<()> {
+    if profile != STANDARD_PROFILE_ID && self::profile(tx, profile)?.is_none() {
+        return Err(StoreError::ProfileMissing.into());
+    }
     let kept = if profile == STANDARD_PROFILE_ID {
         String::new()
     } else {
