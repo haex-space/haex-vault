@@ -15,6 +15,7 @@ use super::snapshots::{self, SnapshotData};
 use super::test_support::open_test_vault;
 use crate::error::HaexError;
 use crate::storage::query;
+use crate::sync::row_ids::row_id_sql;
 
 const CODE: &str = "SECRET-MARKER-history-code";
 
@@ -66,8 +67,12 @@ fn pass(db: &Database) -> (String, String) {
     );
     exec(
         db,
-        "INSERT INTO haex_passwords_pass_details (item_id, pass_kind, start_at, start_zone, parent_id) \
-         VALUES (?1, 'ticket', '2030-05-01T19:00:00.000Z', 'Europe/London', 'the-parent')",
+        concat!(
+            "INSERT INTO haex_passwords_pass_details \
+             (id, item_id, pass_kind, start_at, start_zone, parent_id) VALUES (",
+            row_id_sql!("haex_passwords_pass_details", "?1"),
+            ", ?1, 'ticket', '2030-05-01T19:00:00.000Z', 'Europe/London', 'the-parent')"
+        ),
         &[&id],
     );
     exec(

@@ -13,6 +13,7 @@ use crate::model_capabilities::{ModelCapabilities, ToolSupport, ToolUse, ToolUse
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::models::{self as models_store, IntegrityStatus, ModelRow, SourceKind};
 use crate::storage::query::{self, Query};
+use crate::sync::row_ids::row_id_sql;
 
 const V1: Versions = Versions {
     suite: 1,
@@ -187,10 +188,14 @@ fn a_row_with_a_check_this_build_does_not_know_reads_as_absent() {
     // A newer build wrote a check this one has no name for; the table does not restrict the name.
     db.with_connection(|conn| {
         Ok(conn.execute(
-            "INSERT INTO model_checks \
-               (vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, \
-                completion_tokens, file_sha256, suite_version, support_version, finished_at) \
-             VALUES (?1, 'm', 'vision', 'passed', NULL, 1, NULL, 'aaa', 1, 1, 1)",
+            concat!(
+                "INSERT INTO model_checks \
+                   (id, vault_device_uuid, model_id, check_name, verdict, matched_marker, \
+                    duration_ms, completion_tokens, file_sha256, suite_version, support_version, \
+                    finished_at) VALUES (",
+                row_id_sql!("model_checks", "?1, 'm', 'vision'"),
+                ", ?1, 'm', 'vision', 'passed', NULL, 1, NULL, 'aaa', 1, 1, 1)"
+            ),
             [device.to_string()],
         )?)
     })

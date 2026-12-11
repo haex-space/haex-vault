@@ -12,6 +12,7 @@ use super::mapping::PhoneSide;
 use crate::contacts::ids::{issue_id, link_id};
 use crate::error::Result;
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 /// A value of haex-vault as the last run left it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -336,8 +337,12 @@ pub fn save_run_row(tx: &mut CrdtTransaction<'_>, device: &str, row: &RunRow) ->
     )?;
     if updated == 0 {
         tx.execute(
-            "INSERT INTO haex_contacts_phone_runs (vault_device_uuid, state, paused_reason, \
-             last_run_at, counts) VALUES (?1, ?2, ?3, ?4, ?5)",
+            concat!(
+                "INSERT INTO haex_contacts_phone_runs (id, vault_device_uuid, state, \
+                 paused_reason, last_run_at, counts) VALUES (",
+                row_id_sql!("haex_contacts_phone_runs", "?1"),
+                ", ?1, ?2, ?3, ?4, ?5)"
+            ),
             params![
                 device,
                 row.state,

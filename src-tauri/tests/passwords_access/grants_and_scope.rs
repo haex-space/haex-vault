@@ -131,7 +131,11 @@ async fn an_entry_in_the_trash_does_not_exist_for_callers_from_outside() {
             &[],
         )?;
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, 'trash')",
+            &format!(
+                "INSERT INTO haex_passwords_group_items (id, item_id, group_id) \
+                 VALUES (crdt_derived_id('{}', 'haex_passwords_group_items', ?1), ?1, 'trash')",
+                haex_lib::sync::row_ids::ROW_ID_NAMESPACE
+            ),
             &[&seeded.s3 as &dyn haex_crdt::rusqlite::ToSql],
         )?;
         Ok(())

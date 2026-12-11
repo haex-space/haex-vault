@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use haex_crdt::rusqlite::Connection;
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 
 use super::folders::{LocalFolder, Roots, SELF_TEST_REPORTS_FOLDER};
 use super::overview::{assemble, folder_facts, table_facts, LocalDataKind, LocalDataOverview};
@@ -34,11 +34,13 @@ pub(super) fn open_vault(paths: &VaultPaths) -> Database {
         key: SqlCipherKey::new("list-test"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(&folder))),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("open the test vault")
 }
@@ -187,7 +189,7 @@ fn every_kind_is_listed_with_its_size_and_the_sizes_add_up() {
         insert_row(conn, "haex_mcp_agent_log_no_sync");
         insert_row(conn, "storage_tests_no_sync");
         conn.execute_batch(&format!(
-            "CREATE TABLE \"{extension_table}\" (id TEXT PRIMARY KEY, body TEXT);\
+            "CREATE TABLE \"{extension_table}\" (id TEXT PRIMARY KEY NOT NULL, body TEXT);\
              INSERT INTO \"{extension_table}\" VALUES ('1', 'x');"
         ))?;
         Ok(())
@@ -252,7 +254,7 @@ fn one_kind_per_extension_that_has_rows_and_it_is_protected() {
     let table = format!("{EXTENSION_KEY}__demo__notes_no_sync");
     f.db.with_connection(|conn| {
         conn.execute_batch(&format!(
-            "CREATE TABLE \"{table}\" (id TEXT PRIMARY KEY, body TEXT);\
+            "CREATE TABLE \"{table}\" (id TEXT PRIMARY KEY NOT NULL, body TEXT);\
              INSERT INTO \"{table}\" VALUES ('1', 'x');"
         ))?;
         Ok(())
