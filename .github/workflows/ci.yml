@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # `labeled`: adding the label `full-ci` starts the run that includes the heavy suites.
+    types: [opened, synchronize, reopened, labeled]
   # Direct pushes to main run the same full suite as pull requests.
   push:
     branches: [main]
@@ -21,23 +22,32 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Adding any other label starts a run of its own (a group of its own, so it neither replaces nor
+  # waits for the real run); the `changes` job turns that run into a no-op.
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && '-label' || '' }}
   # Only a pull request run is replaced by its next push. A run on main is kept: the macOS and
   # Windows parts take over an hour, and a run cancelled by the next merge never saves its cache,
   # so every later run started cold again.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Every CI event runs the full check set, documentation changes included (`non_docs` is always
-  # true; the output stays for the job dependencies). The one exception is the Windows and macOS
-  # platform probes: they compile the whole crate in the release profile on slow runners and take
-  # one to three hours, so a pull request runs them only when it touches what they exercise.
-  # Pushes to `main`, manual runs and release runs always run them.
+  # Pull requests get the quick checks (documentation, frontend, Rust, Android build and clippy).
+  # The heavy suites (desktop and Android end-to-end, the platform probes) take hours of runner
+  # time, and the hosted runners are shared by every open pull request, so a pull request runs
+  # them only with the label `full-ci`: put it on the pull request that is next in line.
+  # Everything runs on every push to `main`, manual run and release run, documentation-only
+  # changes included. Outputs:
+  #   non_docs  the quick checks run (false only for the no-op run of an unrelated label)
+  #   full      the heavy suites run
+  #   platform  the Windows and macOS probes run: `full`, and on a pull request only when it
+  #             touches what they exercise (they compile the whole crate in the release profile
+  #             on slow runners and take one to three hours)
   changes:
     name: Classify changes
     runs-on: ubuntu-24.04
     outputs:
       non_docs: ${{ steps.detect.outputs.non_docs }}
+      full: ${{ steps.detect.outputs.full }}
       platform: ${{ steps.detect.outputs.platform }}
     steps:
       - name: Check out pull request
@@ -51,11 +61,34 @@ jobs:
         id: detect
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
         run: |
-          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
-
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            echo 'platform=true' >> "$GITHUB_OUTPUT"
+            {
+              echo 'non_docs=true'
+              echo 'full=true'
+              echo 'platform=true'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A label other than `full-ci` changes nothing about the checks.
+          if [ "$EVENT_ACTION" = labeled ] && [ "$EVENT_LABEL" != full-ci ]; then
+            {
+              echo 'non_docs=false'
+              echo 'full=false'
+              echo 'platform=false'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+          echo "full=$HAS_FULL_LABEL" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_FULL_LABEL" != true ]; then
+            echo 'platform=false' >> "$GITHUB_OUTPUT"
+            echo 'Quick checks only. Add the label `full-ci` to run end-to-end, Android end-to-end and the platform probes.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -89,6 +122,7 @@ jobs:
     name: Documentation consistency
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.non_docs == 'true'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -341,6 +375,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.non_docs == 'true'
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -540,6 +575,8 @@ jobs:
     # runs the command unchanged here.
     name: End-to-end suite shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
     # The scenarios of one shard add up to about 30 minutes on a runner, the build comes on top.
@@ -747,13 +784,21 @@ jobs:
     # Keep the required branch-protection check stable while the implementation runs in shards.
     name: End-to-end suite
     runs-on: ubuntu-24.04
-    needs: e2e-shards
+    needs: [changes, e2e-shards]
     if: always()
     steps:
+      # A pull request without the label `full-ci` does not run the shards; the check then passes
+      # so that the pull request is not blocked on a suite it did not ask for.
       - name: Require every shard to pass
         env:
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS_RESULT: ${{ needs.e2e-shards.result }}
-        run: test "$SHARDS_RESULT" = success
+        run: |
+          if [ "$FULL" != true ]; then
+            echo "End-to-end suite not requested (label full-ci)."
+            exit 0
+          fi
+          test "$SHARDS_RESULT" = success
 
   # Spec 043 (research R15, contracts/ci.md): haex-vault for Android. The CI sets up its own Android
   # environment instead of the Nix devShell; `pnpm check:android-versions` (job documentation)
@@ -987,7 +1032,8 @@ jobs:
   # shards. Scenarios that do not run on Android are listed in scripts/e2e/platform-exclusions.ts.
   android-e2e:
     name: Android end-to-end (${{ matrix.shard }}/3)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -1171,14 +1217,17 @@ jobs:
   # Spec 044 (T007, research R4): may haex-vault's web view fetch from a server on 127.0.0.1 on Windows
   # and macOS? Local Network Access in WebView2 could forbid it. The probe build reports one line and
   # exits; `scripts/run-platform-probe.ts` judges it. Not a required check until it has run green.
-  # Split into three parts per OS, each with its own build and time limit (one cache per OS): with a cold cache
-  # the macOS build alone took 37 minutes and the agent browser tests 30, so one job ran into its
-  # 90-minute limit. `probe` builds and runs the probe, `agent-browser` runs the spec 065 tests,
-  # `drives` runs the spec 064 drives tests and the clippy over the OS backend.
+  # Split into two parts per OS, each with its own build and time limit (one cache per OS): with a cold cache
+  # the macOS build alone took 37 minutes and the tests 30 or more, so one job ran into its
+  # 90-minute limit. `probe` builds and runs the probe; `tests` runs the spec 065 agent browser
+  # tests, the spec 064 drives tests and the spec 109 stream tests, then the clippy over the OS
+  # backend. Agent browser and drives were two parts before; both compile the same test binary of
+  # the crate, which took up to 75 minutes on macOS, and the hosted runners allow only about five
+  # macOS jobs at a time for the whole repository, so one part per pull request frees a slot.
   #
-  # The macOS cache (1.2 GB, saved by `drives` on main) is the least recently used one and falls to
-  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: `agent-browser`
-  # spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
+  # The macOS cache (1.2 GB, saved by `tests` on main) is the least recently used one and falls to
+  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: the agent browser
+  # part spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
   # failed the release run of v3.2.0 (it also failed main's CI on 2026-11-30 and 2026-12-01). A cold
   # macOS part gets 240 minutes; Windows needs about 70 and keeps the short limit that catches a hang.
   platform-probe:
@@ -1186,12 +1235,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.platform == 'true'
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 150 }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        part: [probe, agent-browser, drives]
+        part: [probe, tests]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1226,7 +1275,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: 1.98.1
-          # The drives part lints the OS backend (spec 064 T069, T073).
+          # The tests part lints the OS backend (spec 064 T069, T073).
           components: clippy
 
       - name: Cache cargo build
@@ -1234,11 +1283,11 @@ jobs:
         with:
           workspaces: src-tauri
           # All parts build the same dependencies in the release profile with the same features,
-          # so they share one cache per OS; `drives` compiles the most (tests and clippy), so it
+          # so they share one cache per OS; `tests` compiles the most (tests and clippy), so it
           # saves it. Six caches of 1.3 GB each did not fit the 10 GB quota of the repository
           # next to the Android and Linux ones, and the runner found none.
           shared-key: platform-probe-${{ matrix.os }}
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'drives' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'tests' }}
 
       # Spec 066 (T001): the native sherpa-onnx libraries the `voice` feature links, checked
       # against their pinned SHA-256 (scripts/lib/sherpaOnnxArchives.ts); cargo takes them from
@@ -1262,37 +1311,32 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
           node scripts/run-platform-probe.ts "$binary"
 
-      # Spec 065 (T030): the agent browser's pipe on Windows (`lpReserved2`) and macOS, against
-      # the runner's own Chrome; the tests say so and stop when a runner has none. The same
-      # profile and features as the probe build; the runner's default shell for the same Perl
-      # reason as the build.
-      - name: Agent browser unit tests
-        if: matrix.part == 'agent-browser'
-        run: >-
-          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "agent_browser::"
-
-      - name: Agent browser profile test
-        if: matrix.part == 'agent-browser'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
-
-      # Spec 064 (T069, T073), spec 109: the drives (the fixture tests, on macOS also the real
-      # `diskutil` of the runner) and the streams of files at the operating system's own file
-      # calls: positional reads (`seek_read` on Windows), the identity of an open file, the media
-      # server's scope and the limit. The end-to-end scenario runs on Linux only; this is what
-      # Windows and macOS check. One `cargo test` for all four filters: compiling the crate's
-      # tests in the release profile takes one to one and a half hours, and every separate
-      # invocation after a clippy run compiled it again. The tests go first, clippy follows.
-      - name: Drives and stream tests
-        if: matrix.part == 'drives'
+      # One `cargo test` for the unit tests of all three specs: compiling the crate's tests in the
+      # release profile takes up to an hour and a half, and every separate invocation after a
+      # clippy run compiled them again. The tests go first, clippy last.
+      # Spec 065 (T030): the agent browser's pipe on Windows (`lpReserved2`) and macOS, against the
+      # runner's own Chrome; the tests say so and stop when a runner has none.
+      # Spec 064 (T069, T073): the drives (the fixture tests, on macOS also the real `diskutil` of
+      # the runner).
+      # Spec 109: the streams of files at the operating system's own file calls: positional reads
+      # (`seek_read` on Windows), the identity of an open file, the media server's scope and the
+      # limit. The end-to-end scenario runs on Linux only; this is what Windows and macOS check.
+      # The same profile and features as the probe build; the runner's default shell, because under
+      # Git Bash `perl` is Git's MSYS Perl (see the probe build).
+      - name: Agent browser, drives and stream unit tests
+        if: matrix.part == 'tests'
         run: >-
           cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
-          "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
+          "agent_browser::" "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
 
-      # Clippy over the OS backends, which no Linux job compiles. The runner's default shell, as
-      # above (PowerShell fails a step only on its last command's exit code, so the tests are their
-      # own step).
+      - name: Agent browser profile test
+        if: matrix.part == 'tests'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
+
+      # Clippy over the OS backends, which no Linux job compiles. A step of its own: PowerShell
+      # fails a step only on its last command's exit code.
       - name: Drives clippy
-        if: matrix.part == 'drives'
+        if: matrix.part == 'tests'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
 
   # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
@@ -1301,6 +1345,8 @@ jobs:
   # libraries. The cache is only read; the Linux jobs' own caches stay the ones that are saved.
   platform-probe-linux:
     name: Platform probe (linux)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -1366,7 +1412,8 @@ jobs:
   # `android-e2e`. The web view's version is in the job log and in the probe's user agent.
   platform-probe-android:
     name: Platform probe (android)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1412,18 +1459,25 @@ jobs:
           disable-animations: true
           script: scripts/ci/android-platform-probe.sh ${{ runner.temp }}/apk/x86_64/debug/app-x86_64-debug.apk
 
-  # Keep the required Android check stable while requiring every Android job on every CI event.
+  # Keep the required Android check stable. The build and the clippy runs must pass whenever the
+  # quick checks run; the end-to-end shards must pass when the heavy suites were requested.
   android:
     name: Android
     if: always()
-    needs: [android-build, android-lint, android-e2e]
+    needs: [changes, android-build, android-lint, android-e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All Android jobs passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NON_DOCS: ${{ needs.changes.outputs.non_docs }}
+          FULL: ${{ needs.changes.outputs.full }}
+          BUILD: ${{ needs.android-build.result }}
+          LINT: ${{ needs.android-lint.result }}
+          E2E: ${{ needs.android-e2e.result }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
-          done
+          echo "non_docs=$NON_DOCS full=$FULL build=$BUILD lint=$LINT e2e=$E2E"
+          [ "$NON_DOCS" = true ] || exit 0
+          [ "$BUILD" = success ] && [ "$LINT" = success ] || exit 1
+          if [ "$FULL" = true ]; then
+            [ "$E2E" = success ] || exit 1
+          fi
