@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use haex_crdt::Database;
 
 use super::grouping::changed_table_name;
+use crate::sync::security_log;
 
 /// What [`retry_after_pull`] released.
 #[derive(Debug, Default)]
@@ -41,6 +42,7 @@ pub(crate) fn retry_after_pull(db: &Database) -> Released {
             return Released::default();
         }
     };
+    security_log::refused_groups(&outcome.refused, security_log::EARLIER_DELIVERY);
     let tables = outcome
         .released
         .iter()

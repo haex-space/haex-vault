@@ -173,6 +173,7 @@ where
         recv,
         join.replica,
         plan_total,
+        remote_endpoint,
         &mut |progress| {
             // Only after the page is stored, and only ever up: what a continuation starts from.
             if let Err(error) = join
@@ -262,6 +263,7 @@ pub(super) async fn receive_snapshot<W, R>(
     recv: &mut R,
     replica: &Arc<Replica>,
     plan_total: u64,
+    host_endpoint: [u8; 32],
     on_progress: &mut impl FnMut(LinkProgress),
     timings: &mut LinkTimings,
 ) -> Result<Snapshot, LinkError>
@@ -269,7 +271,12 @@ where
     W: AsyncWrite + Unpin + Send,
     R: AsyncRead + Unpin + Send,
 {
-    let mut inbox = Inbox::new();
+    // The main device's key is on the lists the link trusts, but which entry is the sender is only
+    // known by its endpoint until the snapshot is stored (spec 118, FR-017).
+    let mut inbox = Inbox::new().from_device(format!(
+        "at endpoint {}",
+        crate::sync::keys::hex(&host_endpoint)
+    ));
     let mut stored = 0u64;
     let mut progress = LinkProgress {
         done: 0,

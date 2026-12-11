@@ -125,6 +125,7 @@ where
         recv,
         join.replica,
         total_remaining,
+        record.host_endpoint,
         &mut |connection: LinkProgress| {
             let shown = LinkProgress {
                 done: before + connection.done,

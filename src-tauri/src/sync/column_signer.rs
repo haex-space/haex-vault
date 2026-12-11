@@ -223,7 +223,11 @@ pub fn refresh(db: &Database) -> haex_crdt::Result<()> {
         return Ok(());
     };
     if query::read(db, |r| signer.reload(r))? {
-        db.retry_held()?;
+        let outcome = db.retry_held()?;
+        crate::sync::security_log::refused_groups(
+            &outcome.refused,
+            crate::sync::security_log::EARLIER_DELIVERY,
+        );
     }
     Ok(())
 }

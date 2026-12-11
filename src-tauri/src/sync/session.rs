@@ -281,7 +281,7 @@ async fn pull_when_behind(
         // moved: the same pages would otherwise come again at once, over and over.
         let at = (their_vector, own);
         if progress::has_more(&at.0, &at.1) && pulled_at.as_ref() != Some(&at) {
-            pull(ctx, connection).await?;
+            pull(ctx, connection, peer).await?;
             // The pull may have brought a list that removes the peer.
             ensure_listed(ctx, peer).await?;
             pulled_at = Some(at);
@@ -296,15 +296,20 @@ async fn pull_when_behind(
 
 /// One pull on its own stream. A `Resync` answer turns into a snapshot pull
 /// right away (research R20).
-async fn pull(ctx: &SessionContext, connection: &Connection) -> Result<(), SessionError> {
+async fn pull(
+    ctx: &SessionContext,
+    connection: &Connection,
+    peer: &Peer,
+) -> Result<(), SessionError> {
     // A device list may have arrived on another way since the last pull (spec 118, FR-014).
     refresh_signers(ctx).await?;
     // haex-crdt starts the pull: its vector is the progress, lowered below the groups held for a
     // fresh copy, and it forgets what a refused group held back, which this pull sends again.
     let own = pull_vector(&ctx.replica).await?;
-    if !pull_pages(ctx, connection, own, false).await? {
+    let sender = crate::sync::keys::hex(&peer.device_pubkey);
+    if !pull_pages(ctx, connection, own, false, &sender).await? {
         log::info!("sync: this device is too far behind, replacing from a snapshot");
-        if !pull_pages(ctx, connection, Vector::new(), true).await? {
+        if !pull_pages(ctx, connection, Vector::new(), true, &sender).await? {
             return Err(SessionError::Protocol("a resync answered a snapshot pull"));
         }
     }
@@ -319,6 +324,7 @@ async fn pull_pages(
     connection: &Connection,
     own: Vector,
     replace: bool,
+    sender: &str,
 ) -> Result<bool, SessionError> {
     let (mut send, mut recv) = connection.open_bi().await?;
     let request = Message::Pull {
@@ -333,7 +339,8 @@ async fn pull_pages(
         Inbox::for_snapshot()
     } else {
         Inbox::new()
-    };
+    }
+    .from_device(sender.to_owned());
     let mut tables = BTreeSet::new();
     loop {
         let page = match expect_frame(&mut recv, FRAME_LIMIT).await? {

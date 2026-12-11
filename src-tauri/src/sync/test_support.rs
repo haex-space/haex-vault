@@ -142,6 +142,25 @@ impl Device {
         }
     }
 
+    /// A device whose vault signs and verifies with the app's provider, [`DeviceSigner`]: it
+    /// trusts the devices its stored device lists name, and before any list only itself.
+    pub fn with_device_signer() -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config = vault_config_with(
+            "sync-test-passphrase",
+            &dir.path().join("vault.db"),
+            HaexBootstrap::new(installation_id_path(dir.path())),
+            true,
+        );
+        let database = Arc::new(Database::open(config).expect("open vault"));
+        let replica = Arc::new(Replica::new(Arc::clone(&database)));
+        Self {
+            _dir: dir,
+            replica,
+            database,
+        }
+    }
+
     /// A device whose replica counts its work with `gate`, as the sync service's does.
     pub fn with_gate(gate: crate::vault_gate::VaultGate) -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -239,7 +258,11 @@ impl Member {
 
     /// The first device of a fresh vault: main device on list generation 1.
     pub fn genesis() -> Self {
-        let device = Device::new();
+        Self::genesis_on(Device::new())
+    }
+
+    /// [`Member::genesis`] on `device`.
+    pub fn genesis_on(device: Device) -> Self {
         let installation = device.installation();
         let state = crate::sync::genesis::ensure_sync_state(device.db(), installation, true)
             .expect("genesis");

@@ -121,6 +121,8 @@ pub struct Inbox {
     /// The extensions whose held groups reached the limit in this pull; the state of each is
     /// marked on every page, since its registry row can arrive after the refused group.
     limited: BTreeSet<String>,
+    /// The device that sends the pull, as the security log names it ([`Inbox::from_device`]).
+    sender: Option<String>,
 }
 
 /// What a snapshot pull carried, for pruning what it did not
@@ -147,6 +149,18 @@ impl Inbox {
             snapshot: Some(Snapshot::default()),
             ..Self::default()
         }
+    }
+
+    /// Names the device that sends this pull, so a group refused for its signature is logged
+    /// with it (spec 118, FR-017).
+    pub fn from_device(mut self, sender: String) -> Self {
+        self.sender = Some(sender);
+        self
+    }
+
+    /// The sending device as the security log names it.
+    fn sender(&self) -> &str {
+        self.sender.as_deref().unwrap_or("not named")
     }
 
     /// The rows a finished snapshot carried and the progress its sender
@@ -308,6 +322,7 @@ impl Inbox {
         }
         let outcome = db.apply_remote_changes(accepted)?;
         let groups_of = &outcome.groups;
+        crate::sync::security_log::refused_groups(&groups_of.refused, self.sender());
         for (origin, hlc, wire, tables) in sent {
             let refused = groups_of
                 .refused
@@ -340,8 +355,8 @@ impl Inbox {
 
     /// Notes a group haex-crdt refused. At the limit of its extension the origin's progress stays
     /// below it, so the next pull sends it again, and the extension shows the limit
-    /// (FR-009). A group without a valid signature is a security event (spec 118, FR-017):
-    /// haex-crdt lets the progress pass it.
+    /// (FR-009). A group without a valid signature is a security event (spec 118, FR-017),
+    /// logged by [`crate::sync::security_log`]; haex-crdt lets the progress pass it.
     fn note_refusal(&mut self, refused: &haex_crdt::Refused) {
         if let Some(snapshot) = &mut self.snapshot {
             if refused.reason == RefusalReason::Limit {

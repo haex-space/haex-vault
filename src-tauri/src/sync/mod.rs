@@ -37,6 +37,7 @@ pub mod replica;
 pub mod resume;
 pub mod resync;
 pub mod row_ids;
+pub(crate) mod security_log;
 pub mod seen;
 pub mod servers;
 pub(crate) mod servers_follow;
@@ -120,6 +121,9 @@ mod tests;
 
 #[cfg(test)]
 mod labels_tests;
+
+#[cfg(test)]
+mod signatures_tests;
 
 #[cfg(test)]
 #[path = "large_preference_tests.rs"]
