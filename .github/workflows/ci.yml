@@ -28,17 +28,62 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Every CI event runs the full check set. Keep this output for existing job
-  # dependencies; it is always true so documentation changes receive the same checks.
+  # Every CI event runs the full check set, documentation changes included (`non_docs` is always
+  # true; the output stays for the job dependencies). The one exception is the Windows and macOS
+  # platform probes: they compile the whole crate in the release profile on slow runners and take
+  # one to three hours, so a pull request runs them only when it touches what they exercise.
+  # Pushes to `main`, manual runs and release runs always run them.
   changes:
-    name: Enable full check set
+    name: Classify changes
     runs-on: ubuntu-24.04
     outputs:
       non_docs: ${{ steps.detect.outputs.non_docs }}
+      platform: ${{ steps.detect.outputs.platform }}
     steps:
-      - name: Enable the full check set
+      - name: Check out pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect what the platform probes exercise
         id: detect
-        run: echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo 'platform=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The parts of the crate the probes build and test (files and drives, streams, the agent
+          # browser, voice, the platform layer, the probe itself), and what builds them.
+          platform=false
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/src/files/*|src-tauri/src/extensions/*|src-tauri/src/agent_browser/*) platform=true ;;
+              src-tauri/src/stt/*|src-tauri/src/tts/*|src-tauri/src/audio/*|src-tauri/src/platform/*) platform=true ;;
+              src-tauri/src/platform_probe*|src-tauri/tests/agent_browser_*|src-tauri/plugins/*) platform=true ;;
+              src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/build.rs|src-tauri/tauri*.json) platform=true ;;
+              src-tauri/Info.plist|src-tauri/windows-app-manifest.xml|src-tauri/capabilities/*) platform=true ;;
+              scripts/run-platform-probe.ts|scripts/fetch-sherpa-onnx.ts|scripts/lib/sherpaOnnxArchives.ts) platform=true ;;
+              .github/workflows/ci.yml) platform=true ;;
+            esac
+            [ "$platform" = true ] && break
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+
+          # Code for one operating system lives anywhere in the crate: a changed platform `cfg`
+          # also sends the pull request through the probes. `grep -c` reads all of its input, so
+          # `git diff` never meets a closed pipe.
+          if [ "$platform" = false ]; then
+            cfg_lines=$(git diff -U0 "$BASE_SHA...$GITHUB_SHA" -- 'src-tauri/*.rs' \
+              | grep -Ec '^[+-].*cfg.*(windows|macos|target_os|target_family|unix)' || true)
+            if [ "$cfg_lines" -gt 0 ]; then platform=true; fi
+          fi
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
 
   documentation:
     name: Documentation consistency
@@ -1139,6 +1184,8 @@ jobs:
   platform-probe:
     name: Platform probe (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
     strategy:
       fail-fast: false
@@ -1228,38 +1275,25 @@ jobs:
         if: matrix.part == 'agent-browser'
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
 
-      # Spec 064 (T069): the drives on macOS: the fixture tests and the real `diskutil` of the runner,
-      # then clippy over the macOS backend, which no Linux job compiles.
-      - name: Drives tests and clippy (macOS)
-        if: matrix.part == 'drives' && runner.os == 'macOS'
-        run: |
-          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::local::drives::"
-          cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
+      # Spec 064 (T069, T073), spec 109: the drives (the fixture tests, on macOS also the real
+      # `diskutil` of the runner) and the streams of files at the operating system's own file
+      # calls: positional reads (`seek_read` on Windows), the identity of an open file, the media
+      # server's scope and the limit. The end-to-end scenario runs on Linux only; this is what
+      # Windows and macOS check. One `cargo test` for all four filters: compiling the crate's
+      # tests in the release profile takes one to one and a half hours, and every separate
+      # invocation after a clippy run compiled it again. The tests go first, clippy follows.
+      - name: Drives and stream tests
+        if: matrix.part == 'drives'
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
+          "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
 
-      # Spec 064 (T073): the same for the Windows backend; the runner's default shell, as above, in
-      # two steps, as PowerShell fails a step only on its last command's exit code.
-      - name: Drives tests (Windows)
-        if: matrix.part == 'drives' && runner.os == 'Windows'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::local::drives::"
-
-      - name: Drives clippy (Windows)
-        if: matrix.part == 'drives' && runner.os == 'Windows'
+      # Clippy over the OS backends, which no Linux job compiles. The runner's default shell, as
+      # above (PowerShell fails a step only on its last command's exit code, so the tests are their
+      # own step).
+      - name: Drives clippy
+        if: matrix.part == 'drives'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
-
-      # Spec 109: the streams of files at the operating system's own file calls: positional reads
-      # (`seek_read` on Windows), the identity of an open file, the media server's scope and the
-      # limit. The end-to-end scenario runs on Linux only; this is what Windows and macOS check.
-      - name: 'Stream tests: extension filesystem'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "extensions::fs::streams"
-
-      - name: 'Stream tests: open file source'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::streaming_open"
-
-      - name: 'Stream tests: media server'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::media"
 
   # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
   # the frame step covers all four systems. Only the `probe` part: the agent browser and the drives
