@@ -257,7 +257,7 @@ trusts the vault from the link code on.
 **Independent Test**: a forged change in a batch is refused and logged, the rest applies; a link verifies every snapshot
 page and holds nothing at the end.
 
-- [ ] T034 [P] [US3] Two-store tests in `src-tauri/tests/sync_signatures.rs`: a change with a wrong, stripped or foreign
+- [X] T034 [P] [US3] Two-store tests in `src-tauri/tests/sync_signatures.rs`: a change with a wrong, stripped or foreign
       signature is refused, a `haex-security` warning names the sending device, the other groups of the batch apply
       (SC-003); a removed device's change after its `limit_hlc` is refused, one before applies; a change of a device not
       yet on a list waits and applies once the list arrives
@@ -265,7 +265,7 @@ page and holds nothing at the end.
       receives `Trust` after `Decision{accepted}` and after `ResumeAccept`, refuses a link with no valid list
       (`Abort(Incompatible)`), refuses a snapshot whose vault key differs, and ends a link with every page verified and
       nothing held (`contracts/link-trust.md`)
-- [ ] T036 [US3] Create `src-tauri/src/sync/security_log.rs`: on `RefusalReason::Signature`,
+- [X] T036 [US3] Create `src-tauri/src/sync/security_log.rs`: on `RefusalReason::Signature`,
       `log::warn!(target: "haex-security", "sync: refused change group {origin} {hlc} from device {peer}")`; call it
       from `src-tauri/src/sync/inbound.rs` for each refused group (FR-017, research R11)
 - [X] T037 [US3] After every apply or local write that changes `device_lists` (`src-tauri/src/sync/session.rs:369-371`
@@ -278,10 +278,43 @@ page and holds nothing at the end.
       before the first page in `src-tauri/src/sync/link/join.rs:135-169` and
       `src-tauri/src/sync/link/resume_join.rs:87-111`; `store` refuses a snapshot whose vault key differs from the
       trusted one (`join.rs:366`) (FR-016)
-- [ ] T041 [US3] Make T034 and T035 pass; commit
+- [X] T041 [US3] Make T034 and T035 pass; commit
       `feat(sync)!: send the device lists before the snapshot and log refused changes`
 
+**Deviation**:
+
+- T034 lives in `src-tauri/src/sync/signatures_tests.rs`, a unit test module: it reads the captured log through
+  `crate::test_log`, which an integration test cannot reach. A change signed with a valid key of another vault is not
+  refused but held: the store cannot tell that key from a device whose list has not arrived yet (FR-014), so it waits in
+  the hold scope and never applies unless a list names it. A removed device's change beyond its `limit_hlc` is rejected
+  by the removal check of research R5 before the crate sees it.
+- T036: `Inbox::from_device` names the sender (its device key in hex; during a link the main device's endpoint, before
+  the snapshot names its device). A group refused on a retry of the held groups names no sender, since the vault does
+  not keep who delivered it.
+
 **Checkpoint**: US3 acceptance scenarios 1–6 hold.
+
+---
+
+## Phase 5b: Incompatible extension tables (FR-005b, US2 scenario 6)
+
+**Goal**: an extension installed before the key rule cannot stop the vault from opening; its data stays local.
+
+**Independent Test**: a vault with an extension table keyed by two columns opens, keeps the rows, the table is out of
+the sync, and the extension starts again once a migration moved the rows into a table keyed by `id`.
+
+- [X] T045 [P] [US2] Tests in `src-tauri/src/extensions/incompatible_tests.rs`: the vault opens and keeps the rows, the
+      table has no CRDT triggers or columns and is not synced, a second open works, the extension owns an incompatible
+      table; a migration that moves the rows into a table keyed by `id` with `crdt_derived_id` and drops the old one
+      ends that; device-local tables and tables of other prefixes do not count
+- [X] T046 [US2] Create `src-tauri/src/extensions/incompatible.rs`: `take_out_of_sync` decides with the crate's
+      `setup_triggers_for_table` inside a rolled-back savepoint, drops the triggers (`drop_triggers_for_table`), the
+      three CRDT columns and the table's dirty mark; `owns_one(prefix)`; call `take_out_of_sync` from the bootstrap hook
+      in `src-tauri/src/identity/bootstrap.rs`
+- [X] T047 [US2] In `src-tauri/src/extensions/registry/start.rs`, after the pending migrations ran, an extension that
+      owns such a table gets `migration_failed` with the error `incompatible_table`; translate it in
+      `src/i18n/locales/{en,de}.json`
+- [X] T048 [US2] Make T045 pass; commit `feat(extensions): keep extension tables that break the key rule out of sync`
 
 ---
 
