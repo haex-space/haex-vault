@@ -99,6 +99,7 @@ async fn joiner_that_vanishes(
         link_id
     };
     let mut timings = LinkTimings::default();
+    let cancel = tokio_util::sync::CancellationToken::new();
     let (host_result, link_id) = tokio::join!(
         run(
             &mut host_send,
@@ -109,7 +110,7 @@ async fn joiner_that_vanishes(
             async { Decision::Accept { as_main: false } },
             |_, _| {},
             &mut timings,
-            &tokio_util::sync::CancellationToken::new(),
+            &cancel,
         ),
         script,
     );
