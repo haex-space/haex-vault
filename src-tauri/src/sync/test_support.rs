@@ -36,7 +36,7 @@ pub fn open_vault_limited(
     let bootstrap = HaexBootstrap::new(installation_id_path(dir));
     let device = bootstrap.signer();
     let mut config = vault_config_with(
-        "sync-test-passphrase",
+        &uuid::Uuid::new_v4().to_string(),
         &dir.join("vault.db"),
         bootstrap,
         true,
@@ -75,7 +75,10 @@ impl SignatureProvider for TestProvider {
 /// The registry of signers every test vault shares.
 pub fn test_signers() -> &'static haex_crdt::TestSigner {
     static SIGNERS: std::sync::OnceLock<haex_crdt::TestSigner> = std::sync::OnceLock::new();
-    SIGNERS.get_or_init(|| haex_crdt::TestSigner::new("haex-test-vault"))
+    SIGNERS.get_or_init(|| {
+        let seed = uuid::Uuid::new_v4().to_string();
+        haex_crdt::TestSigner::new(&seed)
+    })
 }
 
 /// `change` signed by a device of the test registry, as a device that wrote it would ship it.
@@ -147,7 +150,7 @@ impl Device {
     pub fn with_device_signer() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let config = vault_config_with(
-            "sync-test-passphrase",
+            &uuid::Uuid::new_v4().to_string(),
             &dir.path().join("vault.db"),
             HaexBootstrap::new(installation_id_path(dir.path())),
             true,

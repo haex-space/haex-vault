@@ -43,7 +43,7 @@ pub(super) fn open(
         key: SqlCipherKey::new(passphrase),
         create_if_missing: create,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir))),
-        signature_provider: Arc::new(TestSigner::new("haex-test")),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: source,
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,

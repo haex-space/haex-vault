@@ -69,7 +69,8 @@ impl Dev {
     /// Creates a replica in a temporary vault with its own installation and origin.
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let config = test_signers::trusting_vault_config("sync-load-passphrase", dir.path());
+        let config =
+            test_signers::trusting_vault_config(&uuid::Uuid::new_v4().to_string(), dir.path());
         let db = Arc::new(Database::open(config).expect("open vault"));
         let origin = db.device_id();
         Self {

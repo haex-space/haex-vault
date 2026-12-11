@@ -98,7 +98,7 @@ async fn opening_a_vault_and_importing_the_old_one_log_no_secret() {
         key: SqlCipherKey::new("diagnostic-log-secrets"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(vault_dir.path()))),
-        signature_provider: Arc::new(TestSigner::new("haex-test")),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,

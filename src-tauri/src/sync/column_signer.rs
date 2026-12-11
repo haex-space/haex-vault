@@ -87,7 +87,7 @@ impl DeviceSigner {
             secret: keys.device_secret.clone(),
             pubkey: keys.device_pubkey,
         });
-        state.signers = stored.with_own(keys.device_pubkey);
+        state.signers = stored;
         Ok(())
     }
 
@@ -141,7 +141,12 @@ impl DeviceSigner {
 
     /// Makes this provider the one [`Self::of`] finds for the store of `device_uuid`.
     pub fn register(&self, device_uuid: Uuid) {
-        self.write().device = Some(device_uuid);
+        let mut state = self.write();
+        state.device = Some(device_uuid);
+        if let Some(own) = state.own.as_ref().map(|own| own.pubkey) {
+            state.signers = state.signers.clone().with_own(own, device_uuid);
+        }
+        drop(state);
         let mut registry = registry().lock().unwrap_or_else(|e| e.into_inner());
         registry.retain(|_, state| state.strong_count() > 0);
         registry.insert(device_uuid, Arc::downgrade(&self.state));
@@ -156,9 +161,10 @@ impl DeviceSigner {
 
     fn replace(&self, signers: Signers) -> bool {
         let mut state = self.write();
-        let next = match state.own.as_ref() {
-            Some(own) => signers.with_own(own.pubkey),
-            None => signers,
+        let own = state.own.as_ref().map(|own| own.pubkey);
+        let next = match (own, state.device) {
+            (Some(own), Some(device)) => signers.with_own(own, device),
+            _ => signers,
         };
         let changed = next != state.signers;
         state.signers = next;
@@ -193,13 +199,24 @@ impl SignatureProvider for DeviceSigner {
         let Some((pubkey, signature)) = sig.as_str().and_then(parse_signature) else {
             return Verdict::Invalid;
         };
-        match self.read().signers.get(&pubkey) {
-            None => return Verdict::UnknownSigner,
-            Some(Signer::Trusted) => {}
-            Some(Signer::Removed { limit_hlc }) => match preimage_hlc(preimage) {
-                Some(hlc) if compare_hlc_strings(hlc, limit_hlc) != Ordering::Greater => {}
-                _ => return Verdict::Invalid,
-            },
+        let state = self.read();
+        let Some(signer) = state.signers.get(&pubkey) else {
+            return Verdict::UnknownSigner;
+        };
+        let Some(device_uuid) = state.signers.device_uuid(&pubkey) else {
+            return Verdict::Invalid;
+        };
+        let Some(hlc) = preimage_hlc(preimage) else {
+            return Verdict::Invalid;
+        };
+        if crate::sync::progress::origin_of(hlc).is_some_and(|origin| origin != device_uuid) {
+            return Verdict::Invalid;
+        }
+        match signer {
+            Signer::Trusted => {}
+            Signer::Removed { limit_hlc }
+                if compare_hlc_strings(hlc, limit_hlc) != Ordering::Greater => {}
+            Signer::Removed { .. } => return Verdict::Invalid,
         }
         match signing::verify(Domain::Column, preimage, &signature, &pubkey) {
             Ok(()) => Verdict::Valid,

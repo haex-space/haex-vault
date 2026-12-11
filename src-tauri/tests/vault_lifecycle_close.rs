@@ -147,7 +147,7 @@ fn database_config(dir: &std::path::Path) -> DatabaseConfig {
         key: SqlCipherKey::new("vault-lifecycle-close"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(installation_id_path(dir)).with_alias("test")),
-        signature_provider: Arc::new(TestSigner::new("haex-test")),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: haex_migration_source(),
         trigger_version: haex_crdt::DEFAULT_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,

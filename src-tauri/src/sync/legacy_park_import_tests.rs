@@ -14,7 +14,7 @@ use crate::storage::query;
 fn open(dir: &std::path::Path) -> Database {
     let bootstrap = HaexBootstrap::new(installation_id_path(dir));
     Database::open(vault_config_with(
-        "legacy-park-import-passphrase",
+        &Uuid::new_v4().to_string(),
         &dir.join("vault.db"),
         bootstrap,
         true,

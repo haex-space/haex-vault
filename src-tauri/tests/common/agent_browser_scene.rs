@@ -42,7 +42,7 @@ pub fn vault(dir: &Path) -> VaultDb {
         key: SqlCipherKey::new("agent-browser-tests"),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(id_file.clone())),
-        signature_provider: Arc::new(TestSigner::new("haex-test")),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: haex_migration_source(),
         trigger_version: haex_lib::identity::HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,

@@ -100,7 +100,7 @@ fn a_wrong_or_stripped_signature_is_refused_and_logged_and_the_rest_applies() {
     ] {
         write_thread(&sender, id, text);
     }
-    let other_vault = haex_crdt::TestSigner::new("another-vault");
+    let other_vault = haex_crdt::TestSigner::new(&uuid::Uuid::new_v4().to_string());
     let (mut forged, mut foreign) = (Vec::new(), Vec::new());
     pull_with(&receiver, &sender, SENDER, |page| {
         for change in &mut page.changes {

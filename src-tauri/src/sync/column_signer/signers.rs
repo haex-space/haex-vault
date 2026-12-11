@@ -18,30 +18,48 @@ pub enum Signer {
     Removed { limit_hlc: String },
 }
 
-/// Device key → how far it is trusted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SignerIdentity {
+    device_uuid: uuid::Uuid,
+    trust: Signer,
+}
+
+/// Device key → the device it represents and how far it is trusted.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Signers(HashMap<[u8; 32], Signer>);
+pub struct Signers(HashMap<[u8; 32], SignerIdentity>);
 
 impl Signers {
     /// The devices and removed devices of `list`. A key removed twice keeps its lowest limit.
     pub fn from_list(list: &DeviceList) -> Self {
-        let mut signers: HashMap<[u8; 32], Signer> = list
+        let mut signers: HashMap<[u8; 32], SignerIdentity> = list
             .devices
             .iter()
-            .map(|device| (device.device_pubkey, Signer::Trusted))
+            .map(|device| {
+                (
+                    device.device_pubkey,
+                    SignerIdentity {
+                        device_uuid: device.vault_device_uuid,
+                        trust: Signer::Trusted,
+                    },
+                )
+            })
             .collect();
         for removed in &list.removed {
             let lower = match signers.get(&removed.device_pubkey) {
-                Some(Signer::Removed { limit_hlc }) => {
-                    compare_hlc_strings(&removed.limit_hlc, limit_hlc) == Ordering::Less
-                }
+                Some(SignerIdentity {
+                    trust: Signer::Removed { limit_hlc },
+                    ..
+                }) => compare_hlc_strings(&removed.limit_hlc, limit_hlc) == Ordering::Less,
                 _ => true,
             };
             if lower {
                 signers.insert(
                     removed.device_pubkey,
-                    Signer::Removed {
-                        limit_hlc: removed.limit_hlc.clone(),
+                    SignerIdentity {
+                        device_uuid: removed.vault_device_uuid,
+                        trust: Signer::Removed {
+                            limit_hlc: removed.limit_hlc.clone(),
+                        },
                     },
                 );
             }
@@ -50,14 +68,22 @@ impl Signers {
     }
 
     /// These signers, and `own` as trusted unless a list already says otherwise.
-    pub fn with_own(mut self, own: [u8; 32]) -> Self {
-        self.0.entry(own).or_insert(Signer::Trusted);
+    pub fn with_own(mut self, own: [u8; 32], device_uuid: uuid::Uuid) -> Self {
+        self.0.entry(own).or_insert(SignerIdentity {
+            device_uuid,
+            trust: Signer::Trusted,
+        });
         self
     }
 
     /// How far `pubkey` is trusted; `None` for a key no list names.
     pub fn get(&self, pubkey: &[u8; 32]) -> Option<&Signer> {
-        self.0.get(pubkey)
+        self.0.get(pubkey).map(|identity| &identity.trust)
+    }
+
+    /// The vault device UUID bound to `pubkey` by the effective device list.
+    pub fn device_uuid(&self, pubkey: &[u8; 32]) -> Option<uuid::Uuid> {
+        self.0.get(pubkey).map(|identity| identity.device_uuid)
     }
 
     /// How many keys are known.

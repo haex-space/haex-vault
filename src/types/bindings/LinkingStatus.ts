@@ -5,16 +5,16 @@ import type { LinkingStage } from "./LinkingStage";
 /**
  * The link in progress on a main device, `null` when there is none.
  */
-export type LinkingStatus = { stage: LinkingStage, newDeviceName?: string, 
+export type LinkingStatus = { stage: LinkingStage, newDeviceName?: string,
 /**
  * While the vault goes over; `None` until the host knows how much there is.
  */
-progress?: LinkProgress, 
+progress?: LinkProgress,
 /**
  * The new device's endpoint id as hex, once it is connected: the key `connection_paths` lists
  * its connection by (spec 106).
  */
-remoteId?: string, 
+remoteId?: string,
 /**
  * The stable transfer id, for matching a paused link after a break.
  */

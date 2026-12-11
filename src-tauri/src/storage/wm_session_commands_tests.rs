@@ -25,7 +25,7 @@ fn open_test_state(passphrase: &str) -> (tempfile::TempDir, AppState, Uuid) {
             key: SqlCipherKey::new(passphrase),
             create_if_missing: true,
             bootstrap: Arc::new(HaexBootstrap::new(install_path.clone())),
-            signature_provider: Arc::new(TestSigner::new("haex-test")),
+            signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
             migration_source: haex_migration_source(),
             trigger_version: HAEX_TRIGGER_VERSION,
             max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,

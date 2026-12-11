@@ -43,7 +43,7 @@ impl SignatureProvider for Provider {
 /// The registry of signers every vault of one test binary shares.
 fn registry() -> &'static TestSigner {
     static SIGNERS: OnceLock<TestSigner> = OnceLock::new();
-    SIGNERS.get_or_init(|| TestSigner::new("haex-test-vault"))
+    SIGNERS.get_or_init(|| TestSigner::new(&uuid::Uuid::new_v4().to_string()))
 }
 
 /// The configuration of a new vault `vault.db` in `dir`, created if missing, that trusts every

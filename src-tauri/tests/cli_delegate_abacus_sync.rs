@@ -32,7 +32,8 @@ struct Dev {
 impl Dev {
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let config = test_signers::trusting_vault_config("abacus-sync-passphrase", dir.path());
+        let config =
+            test_signers::trusting_vault_config(&uuid::Uuid::new_v4().to_string(), dir.path());
         let database = Arc::new(Database::open(config).expect("open vault"));
         let db = VaultGate::new()
             .vault_db(Arc::clone(&database))
