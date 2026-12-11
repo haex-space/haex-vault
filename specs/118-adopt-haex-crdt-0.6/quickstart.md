@@ -8,9 +8,9 @@ of each vault folder.
 ## Automated checks
 
 ```bash
-nix develop --command scripts/with-nix-host-bridge.sh cargo fmt --check
-nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --all-targets
-nix develop --command scripts/with-nix-host-bridge.sh cargo test
+nix develop --command cargo fmt --check
+nix develop --command cargo clippy --all-targets
+nix develop --command cargo test
 ```
 
 Expected: all green, including

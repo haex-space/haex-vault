@@ -35,7 +35,7 @@ The approach and its alternatives are in [research.md](research.md).
 - The crate's own tables replace `sync_parked_groups_no_sync` and `sync_progress_no_sync`. A one-time Rust step after
   open imports both old tables into the crate and then drops them.
 
-**Testing**: `cargo test`, always run as `nix develop --command scripts/with-nix-host-bridge.sh cargo …`.
+**Testing**: `cargo test`, always run as `nix develop --command cargo …`.
 
 - Unit tests live in `*_tests.rs` beside each module, integration tests in `src-tauri/tests/`.
 - Migration tests follow the pattern `migration_source_before("0076_…")`.

@@ -26,7 +26,7 @@ US1, US2, US3.
 - **Start every search with graphify** (`graphify query "<purpose>"` on `graphify-out/`), grep only to follow up.
 - **Rust tests live in `*_tests.rs` beside the module**, declared with `#[cfg(test)] #[path = "x_tests.rs"] mod tests;`,
   never inline.
-- **Build and test** with `nix develop --command scripts/with-nix-host-bridge.sh cargo …` inside the memory scope of
+- **Build and test** with `nix develop --command cargo …` inside the memory scope of
   spec 117 (`systemd-run --user --scope -p MemoryMax=10G`, `-j 1`). Run only the targets you touched until the Polish
   phase.
 - **Migrations are frozen.** Never edit a registered migration; `0076` is new.
@@ -324,11 +324,11 @@ the sync, and the extension starts again once a migration moved the rows into a 
       `served_progress` (its spec 008), held groups and floors included; `without_capped_rows` stays and compares
       delivery HLCs; #1360's serve tests run against the crate's holds in
       `src-tauri/src/sync/hold_policy_serve_tests.rs` and `session_tests.rs`
-- [ ] T042 Full `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test`; `pnpm lint` and the type check for
+- [X] T042 Full `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test`; `pnpm lint` and the type check for
       the Vue change; code-checks for file size and inline tests
-- [ ] T043 [P] Update `CONTEXT.md` and the docs that describe parking, progress or the no-op provider; prettier on every
+- [X] T043 [P] Update `CONTEXT.md` and the docs that describe parking, progress or the no-op provider; prettier on every
       touched md/json
-- [ ] T044 Push the branch, open the PR against `main` with a summary per part and the quickstart's manual steps,
+- [X] T044 Push the branch, open the PR against `main` with a summary per part and the quickstart's manual steps,
       trigger the review
 
 ---
