@@ -17,8 +17,6 @@ use super::migrations_tests::{column_names, device_of, open};
 use crate::identity::haex_migration_source;
 use crate::sync::row_ids::{row_id, row_id_sql, text_row_id};
 
-const PASSPHRASE: &str = "single-column-keys";
-
 const TABLES: [&str; 7] = [
     "preferences",
     "vault_key_envelopes",
@@ -107,7 +105,8 @@ fn index_exists(db: &Database, name: &str) -> bool {
 #[test]
 fn an_upgraded_vault_keys_its_rows_by_the_derived_id_and_keeps_their_hlcs() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let db = open(dir.path(), PASSPHRASE, true, haex_migration_source());
+    let passphrase = uuid::Uuid::new_v4().to_string();
+    let db = open(dir.path(), &passphrase, true, haex_migration_source());
     let device = device_of(&db, dir.path()).to_string();
     db.write(|tx| {
         for (key, value) in [("ui.theme", "dark"), ("ui.locale", "de")] {
@@ -147,7 +146,7 @@ fn an_upgraded_vault_keys_its_rows_by_the_derived_id_and_keeps_their_hlcs() {
     forget_0076(&db);
     drop(db);
 
-    let db = open(dir.path(), PASSPHRASE, false, haex_migration_source());
+    let db = open(dir.path(), &passphrase, false, haex_migration_source());
     for table in TABLES {
         assert_eq!(
             primary_key(&db, table),

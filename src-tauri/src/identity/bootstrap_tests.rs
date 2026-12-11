@@ -7,9 +7,9 @@ use crate::storage::query;
 use crate::sync::column_signer::parse_signature;
 use crate::sync::keys;
 
-fn open(dir: &std::path::Path, create: bool) -> Database {
+fn open(dir: &std::path::Path, create: bool, passphrase: &str) -> Database {
     Database::open(vault_config(
-        "bootstrap-test",
+        passphrase,
         &dir.join("vault.db"),
         &installation_id_path(dir),
         create,
@@ -46,7 +46,8 @@ fn signers_of(db: &Database, table: &str) -> Vec<[u8; 32]> {
 #[test]
 fn a_fresh_vault_signs_its_first_writes_with_the_device_key_of_its_bootstrap() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let db = open(dir.path(), true);
+    let passphrase = uuid::Uuid::new_v4().to_string();
+    let db = open(dir.path(), true, &passphrase);
     let pubkey = device_pubkey(&db, dir.path());
     db.write(|tx| {
         tx.execute(
@@ -64,9 +65,10 @@ fn a_fresh_vault_signs_its_first_writes_with_the_device_key_of_its_bootstrap() {
 #[test]
 fn a_reopened_vault_keeps_its_device_key() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let db = open(dir.path(), true);
+    let passphrase = uuid::Uuid::new_v4().to_string();
+    let db = open(dir.path(), true, &passphrase);
     let first = device_pubkey(&db, dir.path());
     drop(db);
-    let db = open(dir.path(), false);
+    let db = open(dir.path(), false, &passphrase);
     assert_eq!(device_pubkey(&db, dir.path()), first);
 }
