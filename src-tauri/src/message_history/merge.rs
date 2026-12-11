@@ -9,6 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::iter::Peekable;
+use unicode_casefold::UnicodeCaseFold;
 
 use super::store::Bound;
 use super::types::{
@@ -29,7 +30,7 @@ pub const AROUND_MAX: usize = 100;
 pub struct Filter {
     kinds: Vec<MessageHistoryKind>,
     sources: Vec<MessageHistorySource>,
-    /// Lower case.
+    /// Unicode case-folded search text.
     text: Option<String>,
 }
 
@@ -42,7 +43,7 @@ impl Filter {
         let text = text
             .map(str::trim)
             .filter(|text| !text.is_empty())
-            .map(str::to_lowercase);
+            .map(|text| text.case_fold().collect());
         Self {
             kinds,
             sources,
@@ -72,7 +73,7 @@ impl Filter {
                 [Some(&entry.title), entry.text.as_ref(), Some(&entry.origin)]
                     .into_iter()
                     .flatten()
-                    .any(|field| field.to_lowercase().contains(text))
+                    .any(|field| field.case_fold().collect::<String>().contains(text))
             })
     }
 }

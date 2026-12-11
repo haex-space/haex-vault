@@ -6,6 +6,7 @@
  * in typing.
  */
 import { Search } from '@lucide/vue'
+import { useDebounceFn } from '@vueuse/core'
 import type { MessageHistoryKind } from '@bindings/MessageHistoryKind'
 import type { MessageHistorySource } from '@bindings/MessageHistorySource'
 
@@ -18,18 +19,22 @@ const fieldLabels = useFieldLabels()
 const filters = useMessageHistoryFiltersStore()
 
 const text = ref(filters.text)
-watchDebounced(
-  text,
-  (value) => {
-    filters.text = value
-  },
-  { debounce: SEARCH_PAUSE_MS },
-)
+const commitSearch = useDebounceFn((value: string) => {
+  filters.text = value
+}, SEARCH_PAUSE_MS)
+watch(text, (value) => commitSearch(value))
 // A reset clears the field at once.
 watch(
   () => filters.text,
   (value) => {
     if (value !== text.value) text.value = value
+  },
+)
+watch(
+  () => filters.resetVersion,
+  () => {
+    commitSearch.cancel()
+    text.value = filters.text
   },
 )
 

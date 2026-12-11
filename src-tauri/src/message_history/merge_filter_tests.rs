@@ -123,6 +123,14 @@ fn the_text_is_found_in_title_text_or_origin_without_regard_to_case() {
 }
 
 #[test]
+fn the_text_search_uses_unicode_case_folding() {
+    let mut entry = toast("ΟΣ", 1_000);
+    entry.kind = MessageHistoryKind::Info;
+    assert!(filter(&[], &[], "Σ").matches(&entry));
+    assert!(filter(&[], &[], "SS").matches(&toast("Straße", 1_000)));
+}
+
+#[test]
 fn the_filters_combine_and_page_without_gaps_in_both_directions() {
     let kinds = [
         MessageHistoryKind::Error,
