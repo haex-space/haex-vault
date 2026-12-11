@@ -26,6 +26,7 @@
   "pnpm",
   "rustc",
   "rustfmt",
+  "webkitgtk_4_1",
   "wget",
   "xdotool",
   "xvfb-run",

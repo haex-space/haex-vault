@@ -740,6 +740,19 @@
       "sectionShared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
       "noData": "Nichts gespeichert",
       "busy": "In Benutzung",
+      "clear": "Löschen",
+      "cancel": "Abbrechen",
+      "confirm": "Endgültig löschen",
+      "confirmTitle": "{name} löschen?",
+      "confirmPermanent": "Das lässt sich nicht rückgängig machen. Die Daten werden von diesem Gerät entfernt, nicht nur ausgeblendet.",
+      "busyNow": "Das lässt sich gerade nicht löschen",
+      "clearFailed": "Die Daten konnten nicht gelöscht werden",
+      "resultTitle": "{name} gelöscht",
+      "resultFreed": "{size} freigegeben.",
+      "resultAttentionTitle": "{name}: Beim Löschen ist etwas übrig geblieben",
+      "resultNeedsRoom": "Die Vault-Datei ist nicht kleiner geworden: Zum Verdichten sind insgesamt {size} freier Speicherplatz erforderlich. Die Daten selbst sind gelöscht.",
+      "resultLeft": "Übrig: {what}",
+      "resultMeasurement": "Der freigegebene Platz für {name} ließ sich nicht vollständig messen, die Zahl oben kann zu niedrig sein.",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnoseprotokoll",
@@ -784,7 +797,7 @@
         "chat-files-cache": {
           "name": "Chat-Dateien",
           "purpose": "Dateien von Chat-Nachrichten, die auf diesem Gerät liegen.",
-          "reason": "Das kann die einzige Kopie empfangener Dateien auf diesem Gerät sein."
+          "reason": "Hier liegen die Schlüssel, mit denen von dir gesendete Dateien vom Server gelöscht werden; ohne sie bleiben diese Dateien dort für immer."
         },
         "models": {
           "name": "Heruntergeladene Modelle",
@@ -824,7 +837,7 @@
         "chat-gate": {
           "name": "Kontaktanfragen im Chat",
           "purpose": "Anfragen und Antworten des Kontakt-Tors.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Diese Einträge schützen vor alten oder wiederholten Antworten auf Kontaktanfragen; ohne sie könnte eine alte Antwort eine neuere Entscheidung aufheben."
         },
         "migration-journals": {
           "name": "Update-Journale",
@@ -839,7 +852,7 @@
         "sync-rules": {
           "name": "Sync-Regeln",
           "purpose": "Die Regeln, die Dateien zwischen Orten kopieren.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Das sind deine eigenen Regeln zum Kopieren von Dateien; beim Löschen verschwindet jede Regel und du müsstest sie neu einrichten."
         },
         "device-settings": {
           "name": "Einstellungen dieses Geräts",
@@ -849,7 +862,7 @@
         "contacts-link": {
           "name": "Verbindung zu den Telefon-Kontakten",
           "purpose": "Welcher Kontakt des Telefons zu welchem Kontakt hier gehört.",
-          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+          "reason": "Ohne diese Zuordnung könnten von dir entfernte Kontakte vom Telefon zurückkommen, und eine begonnene Geräteverbindung ließe sich nicht beenden."
         },
         "encrypted-folders": {
           "name": "Schlüssel verschlüsselter Ordner",
@@ -881,7 +894,16 @@
           "purpose": "Dateien in den Ordnern der App, die nicht eingeordnet sind.",
           "reason": "Nicht eingeordnet, damit nichts Unbekanntes gelöscht wird."
         }
-      }
+      },
+      "clearAll": "Alles löschen, was gelöscht werden darf",
+      "clearAllTitle": "Alles löschen, was gelöscht werden darf?",
+      "clearAllIntro": "Diese Arten von Daten werden gelöscht:",
+      "clearAllShared": "Auch löschen, was alle Vaults dieses Geräts gemeinsam nutzen",
+      "clearAllResultTitle": "Alles, was gelöscht werden darf, ist gelöscht",
+      "clearAllResultAttentionTitle": "Beim Löschen ist etwas übrig geblieben",
+      "clearAllResultKind": "{name}: {size} freigegeben.",
+      "clearAllResultKindLeft": "{name}: {what} blieb übrig: {why}",
+      "clearAllNothing": "Nichts, was gelöscht werden darf, enthält Daten."
     },
     "diagnosticLog": {
       "title": "Protokoll",
@@ -1041,6 +1063,11 @@
             "description": "Das Passwort, mit dem dieses Gerät die Vault öffnet.",
             "keywords": "Passwort Passphrase Kennwort Vault entsperren ändern"
           }
+        },
+        "messages": {
+          "title": "Meldungen",
+          "description": "Jede Meldung, die die App gezeigt hat, zum Nachlesen, auch die verpassten.",
+          "keywords": "Meldungen Fehler Fehlermeldung Warnung Toast Hinweis Protokoll Log Verlauf Ticket Fehlerbericht verpasst nachlesen"
         },
         "appearance": {
           "title": "Erscheinungsbild",
@@ -2242,6 +2269,33 @@
     "messageHistory": {
       "entry": {
         "repeats": "{count}× angezeigt"
+      },
+      "title": "Meldungen",
+      "loading": "Meldungen werden geladen …",
+      "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
+      "older": "Ältere laden",
+      "kinds": {
+        "error": "Fehler",
+        "warning": "Warnung",
+        "success": "Erledigt",
+        "info": "Hinweis"
+      },
+      "logUnreadable": "Das Protokoll kann nicht gelesen werden. Es stehen nur die Meldungen der App und der Erweiterungen hier.",
+      "verbose": {
+        "title": "Protokoll: Standard",
+        "description": "Mit „Ausführlich“ schreibt die App mehr Zeilen – hilfreich, wenn du einem Fehler nachgehst."
+      },
+      "reach": {
+        "title": "So weit reicht der Verlauf zurück",
+        "toasts": "Meldungen der App",
+        "log": "Protokoll",
+        "extensions": "Erweiterungen",
+        "none": "Noch nichts"
+      },
+      "sheet": {
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "around": "Was rundherum geschah"
       }
     }
   },
@@ -2807,6 +2861,10 @@
         "add": "Seite im Gedächtnis hinzufügen",
         "change": "Seite im Gedächtnis ändern",
         "remove": "Seite aus dem Gedächtnis entfernen"
+      },
+      "localData": {
+        "clear": "Eine Art von Daten auf diesem Gerät löschen",
+        "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
       }
     },
     "scopes": {
@@ -2943,7 +3001,6 @@
       "all": "Alle Einträge"
     },
     "loading": "Lädt …",
-    "loadFailed": "Die Einträge konnten nicht geladen werden.",
     "loadRetry": "Erneut versuchen",
     "noMatches": "Keine passenden Einträge",
     "noValue": "(leer)",
@@ -4860,6 +4917,7 @@
       "none": "Keine",
       "ownAddresses": "Meine haex-Adressen",
       "identity": "Vault-Identität, geht immer mit",
+      "irohRelay": "iroh-Relay",
       "linkedDevice": "Auf diesem Gerät können keine haex-Adressen mitgehen, weil nur ein Hauptgerät sie unterschreiben kann. Teile von einem Hauptgerät aus, wenn sie mitgehen sollen.",
       "confirmedRow": "{devices} Geräte, {relays} Relays · bestätigt am {at}",
       "confirmedHint": "Der ursprüngliche Nachweis des Kontakts geht unverändert mit. Er enthält auch Angaben, die der Kontakt selbst dafür freigegeben hat; Geräte und Relays gehen nur gemeinsam mit.",

@@ -8,4 +8,4 @@ export type HaexError = { "kind": "NameConflict", name: string, } | { "kind": "I
 /**
  * The key an SFTP server showed when it was not the confirmed one (spec 050).
  */
-hostKey?: ShownHostKey, } | { "kind": "StorageCredentialsUnavailable", state: CredentialsState, } | { "kind": "Unreadable" } | { "kind": "NotEnoughSpace" } | { "kind": "AlreadyOnThisDevice", name: string, } | { "kind": "UntrustedCertificate", reason: string, };
+hostKey?: ShownHostKey, } | { "kind": "StorageCredentialsUnavailable", state: CredentialsState, } | { "kind": "Unreadable" } | { "kind": "NotEnoughSpace" } | { "kind": "LocalDataNotFound", kindId: string, } | { "kind": "LocalDataProtected", kindId: string, } | { "kind": "LocalDataBusy", kindId: string, reason: string, } | { "kind": "AlreadyOnThisDevice", name: string, } | { "kind": "UntrustedCertificate", reason: string, };

@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use haex_crdt::rusqlite::{Connection, TransactionBehavior};
+use haex_crdt::rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use serde_json::Value;
 
 use super::store_schema::{SCHEMA_VERSION, TABLES};
@@ -33,6 +33,7 @@ const READ_ONLY_COMMANDS: [&str; 4] = ["list", "resultHistory", "history", "outp
 const META_SCHEMA_VERSION: &str = "schema_version";
 const META_TIME_HIGH_WATER: &str = "time_high_water_ms";
 const META_SKEW_TOLERANCE: &str = "skew_tolerance_ms";
+const META_PROBE: &str = "probe_at_ms";
 
 /// Builds the sealed message of an event with the given number for one recipient; the text of the
 /// error is why it could not.
@@ -55,8 +56,32 @@ pub enum StoreError {
     SkewTolerance { stored: i64, requested: i64 },
     #[error("the store holds a value that does not fit: {0}")]
     Corrupt(&'static str),
+    #[error("the transcript store is closed")]
+    Closed,
     #[error("a message could not be sealed: {0}")]
     Seal(String),
+}
+
+impl StoreError {
+    /// Whether the store cannot be written now: SQLite reports it full, read-only, busy or locked,
+    /// or an I/O error (FR-018). What failed so is held until a probe succeeds (data-model.md).
+    pub fn is_unavailable(&self) -> bool {
+        match self {
+            Self::Io(_) => true,
+            Self::Sqlite(error) => matches!(
+                error.sqlite_error_code(),
+                Some(
+                    ErrorCode::DiskFull
+                        | ErrorCode::ReadOnly
+                        | ErrorCode::SystemIoFailure
+                        | ErrorCode::DatabaseBusy
+                        | ErrorCode::DatabaseLocked
+                        | ErrorCode::CannotOpen
+                )
+            ),
+            _ => false,
+        }
+    }
 }
 
 /// An event as stored: the body is the JSON the controller receives.
@@ -111,7 +136,8 @@ pub struct Pruned {
 }
 
 pub struct Store {
-    conn: Mutex<Connection>,
+    /// `None` once the store was closed.
+    conn: Mutex<Option<Connection>>,
 }
 
 impl Store {
@@ -153,7 +179,7 @@ impl Store {
         }
         tx.commit()?;
         Ok(Self {
-            conn: Mutex::new(conn),
+            conn: Mutex::new(Some(conn)),
         })
     }
 
@@ -167,11 +193,21 @@ impl Store {
             .conn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let conn = conn.as_mut().ok_or(StoreError::Closed)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let tx = Tx { tx };
         let result = work(&tx)?;
         tx.tx.commit()?;
         Ok(result)
+    }
+
+    /// Closes the connection when the host shuts down: every later transaction fails with
+    /// [`StoreError::Closed`], so nothing of this process writes after it.
+    pub fn close(&self) {
+        self.conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
     }
 
     /// The tolerance this store was created with.
@@ -199,6 +235,16 @@ impl Store {
     /// expired commands.
     pub fn raise_time(&self, now_ms: i64) -> Result<i64, StoreError> {
         self.transaction(|tx| tx.raise_time(now_ms))
+    }
+
+    /// The probe of the tick: writes the time into `meta`, which dirties a page even when the time
+    /// did not move, and raises the high-water mark. Returns the mark; an error that
+    /// [`StoreError::is_unavailable`] means the store still cannot be written.
+    pub fn probe(&self, now_ms: i64) -> Result<i64, StoreError> {
+        self.transaction(|tx| {
+            set_meta(&tx.tx, META_PROBE, now_ms)?;
+            tx.raise_time(now_ms)
+        })
     }
 
     /// Removes retained results and read-only log entries older than 30 days.

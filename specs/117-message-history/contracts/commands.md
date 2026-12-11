@@ -4,14 +4,14 @@ All commands need an unlocked vault (`active_database`); all are `#[tauri::comma
 `src-tauri/src/message_history/commands.rs`. Types that cross to the interface are exported with `ts-rs` and carry the
 `MessageHistory` prefix.
 
-| Command                   | Arguments                                 | Result                  | Notes                                                                                                                                           |
-| ------------------------- | ----------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `message_history_session` | none                                      | `string \| null`        | the token of the open vault's message history session (research R3); `null` while no vault is open                                              |
-| `message_history_record`  | `sessionId`, `toast: MessageHistoryToast` | `()`                    | upsert by `toast.id`; dropped silently when `sessionId` is not the current message history session (research R3); prunes (data-model); emits R7 |
-| `message_history_list`    | `query: MessageHistoryQuery`              | `MessageHistoryPage`    | merges toasts, log lines and extension entries of this device, filtered, newest first                                                           |
-| `message_history_around`  | `at: number`                              | `MessageHistoryEntry[]` | every source, `at − 10 s … at + 10 s`, at most 100, oldest first (research R8)                                                                  |
-| `message_history_ticket`  | `entry: MessageHistoryEntryRef`           | `MessageHistoryTicket`  | the draft of research R10/R11, every text scrubbed (R9); opens nothing                                                                          |
-| `message_history_reach`   | none                                      | `MessageHistoryReach`   | the oldest time each source still holds (FR-008: "how far back")                                                                                |
+| Command                   | Arguments                                 | Result                  | Notes                                                                                                                                                 |
+| ------------------------- | ----------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `message_history_session` | none                                      | `string \| null`        | the token of the open vault's message history session (research R3); `null` while no vault is open                                                    |
+| `message_history_record`  | `sessionId`, `toast: MessageHistoryToast` | `()`                    | upsert by `toast.id`; dropped silently when `sessionId` is not the current message history session (research R3); prunes (data-model); emits R7       |
+| `message_history_list`    | `query: MessageHistoryQuery`              | `MessageHistoryPage`    | merges toasts, log lines and extension entries of this device, filtered, newest first                                                                 |
+| `message_history_around`  | `at: number`, `source`, `key`             | `MessageHistoryEntry[]` | every source, `at − 10 s … at + 10 s`, at most 100, oldest first (research R8); the entry `source` and `key` name is kept even beyond the nearest 100 |
+| `message_history_ticket`  | `entry: MessageHistoryEntryRef`           | `MessageHistoryTicket`  | the draft of research R10/R11, every text scrubbed (R9); opens nothing                                                                                |
+| `message_history_reach`   | none                                      | `MessageHistoryReach`   | the oldest time each source still holds (FR-008: "how far back")                                                                                      |
 
 ```text
 MessageHistoryToast {

@@ -43,47 +43,7 @@ import {
 } from '../src/lib/wm/apps.ts'
 import { createHistory, push } from '../src/lib/wm/navigation.ts'
 import { matchRoute } from '../src/lib/wm/routeMatch.ts'
-
-const LOCATION_PATHS: Record<string, string> = {
-  general: '/',
-  'general.basic': '/general/basic',
-  'general.basic.password': '/general/basic/password',
-  'general.appearance': '/general/appearance',
-  'general.dock': '/general/dock',
-  'general.licenses': '/general/licenses',
-  'general.localData': '/general/local-data',
-  ai: '/ai',
-  'ai.profiles': '/ai/profiles',
-  'ai.profiles.profile': '/ai/profiles/61705f70-726f-6669-6c65-5f7374640083',
-  'ai.memory': '/ai/memory',
-  'ai.memory.page': '/ai/memory/0b9f1c2e-5d6a-4e7b-8c9d-0a1b2c3d4e60',
-  'ai.access': '/ai/access',
-  'ai.access.log': '/ai/access/6d637021-4a3e-4b8c-9f12-0e7d5a21c021/log',
-  'ai.browser': '/ai/browser',
-  'ai.browser.cookies': '/ai/browser/cookies',
-  'ai.providers': '/ai/providers',
-  'ai.providers.provider': '/ai/providers/0b9f1c2e-5d6a-4e7b-8c9d-0a1b2c3d4e5f',
-  'ai.local': '/ai/local',
-  'ai.local.search': '/ai/local/search',
-  'ai.local.repo': '/ai/local/repo/Qwen/Qwen2.5-GGUF',
-  'ai.speech': '/ai/speech',
-  'ai.speech.assistant': '/ai/speech/assistant',
-  'ai.speech.tones': '/ai/speech/tones',
-  storage: '/storage',
-  'storage.connection': '/storage/connections/new',
-  'storage.storage': '/storage/connections/c1/storages/new',
-  'storage.remove': '/storage/remove/connection/c1',
-  contacts: '/contacts',
-  chat: '/chat',
-  extensions: '/extensions',
-  'extensions.browserBridge': '/extensions/browser-bridge',
-  'extensions.marketplaces': '/extensions/marketplaces',
-  'extensions.marketplaces.edit': '/extensions/marketplaces/new',
-  'extensions.detail': '/extensions/00000000-0000-0000-0000-000000000001',
-  federation: '/federation',
-  'federation.link': '/federation/devices/link',
-  'federation.remove': '/federation/devices/abc123/remove',
-}
+import { LOCATION_PATHS } from './settings-location-paths.ts'
 
 function flatKeys(tree: unknown, prefix = ''): Set<string> {
   const keys = new Set<string>()
@@ -179,6 +139,7 @@ test('overview rows of general (spec 042) and ai; federation has none', () => {
   ])
   assert.deepEqual(rows('general'), [
     'general.basic',
+    'general.messages',
     'general.appearance',
     'general.dock',
     'general.licenses',
@@ -200,7 +161,7 @@ test('the ai overview groups its rows by task, one heading each', () => {
   // Rows without a group stay one list each, in order.
   assert.deepEqual(
     overviewGroups('general').map((g) => [g.group, g.rows.length]),
-    Array.from({ length: 5 }, () => [undefined, 1]),
+    Array.from({ length: 6 }, () => [undefined, 1]),
   )
 })
 

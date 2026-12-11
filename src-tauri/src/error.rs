@@ -444,6 +444,29 @@ pub enum HaexError {
     #[error("Not enough free space")]
     NotEnoughSpace,
 
+    // --- Device-local data (spec 112, contracts/local-data-commands.md) ---
+    /// The id names no kind of device-local data. Nothing was changed.
+    #[error("There is no kind of device data called {kind_id}")]
+    LocalDataNotFound {
+        #[serde(rename = "kindId")]
+        kind_id: String,
+    },
+
+    /// The kind is protected: deleting it would break the app or its encryption. Nothing was changed.
+    #[error("{kind_id} is protected and cannot be deleted")]
+    LocalDataProtected {
+        #[serde(rename = "kindId")]
+        kind_id: String,
+    },
+
+    /// The kind is in use or already being deleted. Nothing was changed; trying again later is fine.
+    #[error("{kind_id} is in use: {reason}")]
+    LocalDataBusy {
+        #[serde(rename = "kindId")]
+        kind_id: String,
+        reason: String,
+    },
+
     /// A vault file whose vault identity another vault of this installation already has.
     #[error("This vault is already on this device as '{name}'")]
     AlreadyOnThisDevice { name: String },

@@ -4,13 +4,14 @@
 //! The sender scans every synced table and the delete log once from the
 //! smallest cursor the receiver named and keeps, per cell, what lies beyond
 //! the receiver's cursor for the cell's origin. It serves nothing beyond
-//! its own progress read before the scan (see [`crate::sync::replica`]), so
-//! the receiver can take that progress over once it applied every page.
+//! its own progress read before the scan (see [`crate::sync::replica`]), held
+//! below every group it holds ([`Replica::served`]), so the receiver can take
+//! that progress over once it applied every page.
 //! Cells are sorted by delivery HLC across all origins and packed into pages
 //! that never share a transaction group.
 
 use std::cmp::Ordering;
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use haex_crdt::{compare_hlc_strings, ColumnChange, ScanFilters};
 
@@ -18,6 +19,7 @@ use crate::storage::query;
 use crate::sync::change::{Change, Page, PAGE_BUDGET};
 use crate::sync::progress::{self, Vector};
 use crate::sync::replica::{synced_tables, Replica};
+use crate::sync::resync::RowKey;
 
 /// The pages of one pull, handed out one at a time.
 #[derive(Debug)]
@@ -44,7 +46,7 @@ pub fn serve(replica: &Replica, theirs: &Vector, replace: bool) -> haex_crdt::Re
     if replace {
         return Ok(Served::Pages(serve_pull(replica, &Vector::new())?));
     }
-    let served = replica.progress()?;
+    let served = replica.served()?;
     if crate::sync::resync::is_stale(theirs, &served, std::time::SystemTime::now()) {
         return Ok(Served::Resync);
     }
@@ -67,18 +69,91 @@ pub fn serve_pull_with_budget(
     let db = replica.db();
     let (served, changes) = {
         let _exchange = replica.exchange();
-        let served = replica.progress()?;
+        let mut served = replica.served()?;
         let tables = query::read(db, |r| synced_tables(r))?;
         let after = scan_cursor(theirs, &served);
-        let mut changes = Vec::new();
+        let mut scanned = Vec::new();
         for table in tables {
-            let scanned =
-                db.scan_table_for_local_changes(&table, after.as_deref(), ScanFilters::default())?;
-            changes.extend(scanned.into_iter().filter(|c| wanted(c, theirs, &served)));
+            scanned.extend(db.scan_table_for_local_changes(
+                &table,
+                after.as_deref(),
+                ScanFilters::default(),
+            )?);
         }
+        let changes = without_capped_rows(scanned, theirs, &mut served);
         (served, changes)
     };
     Ok(Outbox::new(changes, served, budget))
+}
+
+#[derive(Default)]
+struct RowScan {
+    beyond_cap: bool,
+    sent: bool,
+    earliest: Vector,
+}
+
+/// The scanned cells this pull serves: a row with cells both below and beyond the served cap is
+/// left out whole, and the cap of its origins drops to just below its earliest cell, so the
+/// receiver never takes over half a row. Compared by delivery HLC, as [`wanted`] does.
+fn without_capped_rows(
+    scanned: Vec<ColumnChange>,
+    theirs: &Vector,
+    served: &mut Vector,
+) -> Vec<ColumnChange> {
+    let mut rows: HashMap<RowKey, RowScan> = HashMap::new();
+    for change in &scanned {
+        let hlc = change.delivery_hlc();
+        let Some(origin) = progress::origin_of(hlc) else {
+            continue;
+        };
+        if !progress::is_beyond(hlc, theirs.get(&origin)) {
+            continue;
+        }
+        let row = rows
+            .entry((change.table_name.clone(), change.row_pks.clone()))
+            .or_default();
+        if served
+            .get(&origin)
+            .is_some_and(|cap| compare_hlc_strings(hlc, cap) == Ordering::Greater)
+        {
+            row.beyond_cap = true;
+        } else {
+            row.sent = true;
+            let earliest = row
+                .earliest
+                .entry(origin)
+                .or_insert_with(|| hlc.to_string());
+            if compare_hlc_strings(hlc, earliest) == Ordering::Less {
+                *earliest = hlc.to_string();
+            }
+        }
+    }
+    let mut capped: HashSet<RowKey> = HashSet::new();
+    for (key, row) in &rows {
+        if !row.beyond_cap || !row.sent {
+            continue;
+        }
+        capped.insert(key.clone());
+        for (origin, earliest) in &row.earliest {
+            let Some(below) = haex_crdt::hlc_just_below(earliest) else {
+                continue;
+            };
+            if served
+                .get(origin)
+                .is_none_or(|cap| compare_hlc_strings(cap, &below) == Ordering::Greater)
+            {
+                served.insert(*origin, below);
+            }
+        }
+    }
+    scanned
+        .into_iter()
+        .filter(|change| {
+            wanted(change, theirs, served)
+                && !capped.contains(&(change.table_name.clone(), change.row_pks.clone()))
+        })
+        .collect()
 }
 
 /// Where the scan starts: a safe SQL lower bound for the smallest cursor the

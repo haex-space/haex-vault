@@ -1,6 +1,7 @@
 //! Runs of a one-way rule between two real folders.
 
 use super::*;
+use crate::remote_storage::StorageError;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_first_run_copies_everything_and_the_second_nothing() {
@@ -152,6 +153,32 @@ async fn a_first_meeting_adopts_equal_files_and_keeps_both_of_different_ones() {
         std::fs::read_to_string(w.target.join("other (Konflikt Laptop 2026-10-27).txt")).unwrap(),
         "BBBB",
         "nothing is lost (FR-012a)"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conflict_whose_aside_fails_leaves_the_storage_version_alone() {
+    let w = world(SyncRuleDeleteMode::Keep);
+    write(&w.source.join("other.txt"), "AAAA");
+    let fake = Arc::new(FakeStore::new());
+    fake.insert("b", "other.txt", b"BB");
+    // A storage renames by copying: the version at the target cannot be set aside.
+    fake.fail(Op::Copy, StorageError::MissingRight);
+    let storage = StoragePlace::new(Arc::new(StorageFiles::new(fake.clone(), access("b"))), "/");
+    let report = w
+        .run_with(
+            &DevicePlace::with_rule_trash(&w.source),
+            &storage,
+            &CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(report.outcome, SyncRuleOutcome::Partial, "{report:?}");
+    assert_eq!(report.counts.copied, 0, "the copy waits for the aside");
+    assert_eq!(
+        fake.object("b", "other.txt").as_deref(),
+        Some(b"BB".as_slice()),
+        "the target's version is not replaced while it has no copy (FR-012): {:?}",
+        fake.calls()
     );
 }
 

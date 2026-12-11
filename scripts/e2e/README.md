@@ -7,11 +7,10 @@ own HaexVault data. Background and design decisions: [`specs/016-e2e-testing/`](
 ## Running
 
 ```sh
-nix develop --command scripts/with-nix-host-bridge.sh pnpm test:e2e
+nix develop --command pnpm test:e2e
 ```
 
-(`pnpm test:e2e` alone works too, from inside a `nix develop` shell already wrapped the same way, the
-way `tauri:dev` and `tauri:build` run.) This builds the debug application, starts a virtual screen per
+(`pnpm test:e2e` alone works too, from inside a `nix develop` shell.) This builds the debug application, starts a virtual screen per
 scenario, runs every `scripts/e2e/scenarios/*.test.ts` file, prints a summary, and cleans up.
 
 Common options:
@@ -30,8 +29,9 @@ one. The full option and exit-status list is in
 ## The tools
 
 `tauri-driver`, `WebKitWebDriver` and `xvfb-run` come from the Nix dev shell (HaexVault's atoms pin,
-`.devshell/packages.nix`). A missing tool, or a driver whose WebKit version does not match the host's
-`webkit2gtk-4.1`, stops the run before anything starts, with a message naming the tool or the versions
+`.devshell/packages.nix`); the driver comes from the same webkitgtk package as the app's web view. A
+missing tool, or a driver whose WebKit version does not match the `webkit2gtk-4.1` the app uses, stops
+the run before anything starts, with a message naming the tool or the versions
 and the fix.
 
 ## Writing a scenario
@@ -77,7 +77,7 @@ no separate "vault" type to look for.
 To run only your new scenario against the application you already have built, without rebuilding:
 
 ```sh
-nix develop --command scripts/with-nix-host-bridge.sh pnpm test:e2e --app <path to a built binary> --grep <your scenario's name>
+nix develop --command pnpm test:e2e --app <path to a built binary> --grep <your scenario's name>
 ```
 
 A simple scenario like the one above typically finishes in 5-15 s; if it is still running well past

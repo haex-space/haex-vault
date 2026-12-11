@@ -17,6 +17,8 @@ import type { ContactShareOutput } from '@bindings/ContactShareOutput'
 import type { VaultDevice } from '@bindings/VaultDevice'
 import {
   canBuild,
+  fromArgs,
+  reconcileOwnSelection,
   selectAll,
   selectNone,
   toArgs,
@@ -85,7 +87,7 @@ watch(
       options.value = loaded
       selection.value =
         confirming.value && props.proposed
-          ? toArgs(props.proposed)
+          ? fromArgs(props.proposed)
           : selectAll(loaded)
     } catch (cause) {
       if (mine === generation) toast.error(errString(cause))
@@ -121,7 +123,22 @@ watch(
       )
       if (mine === generation) output.value = built
     } catch (cause) {
-      if (mine === generation) toast.error(errString(cause))
+      if (mine !== generation) return
+      // A device may have changed its relay while this dialog was open. Refresh the choices and
+      // keep only addresses that were selected before and are still available; new choices stay off.
+      try {
+        const refreshed = await shareOptionsAsync(props.contactId)
+        if (mine !== generation) return
+        const previous = selection.value
+        options.value = refreshed
+        const reconciled = previous
+          ? reconcileOwnSelection(previous, refreshed)
+          : previous
+        selection.value = reconciled
+        if (reconciled === previous) toast.error(errString(cause))
+      } catch {
+        if (mine === generation) toast.error(errString(cause))
+      }
     }
   },
   { deep: true },

@@ -22,11 +22,11 @@ use crate::identity::{
 };
 use crate::instances::vault_paths::VaultPaths;
 
-const VAULT: &str = "list-test";
+pub(super) const VAULT: &str = "list-test";
 const EXTENSION_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 /// A migrated vault in the folder layout the app uses: `<data>/vaults/<VAULT>/vault.db`.
-fn open_vault(paths: &VaultPaths) -> Database {
+pub(super) fn open_vault(paths: &VaultPaths) -> Database {
     let folder = paths.folder(VAULT);
     fs::create_dir_all(&folder).expect("vault folder");
     Database::open(DatabaseConfig {
@@ -46,7 +46,14 @@ fn open_vault(paths: &VaultPaths) -> Database {
 }
 
 /// Puts one row into `table`, giving each NOT NULL column without a default a value of its type.
-fn insert_row(conn: &Connection, table: &str) {
+pub(super) fn insert_row(conn: &Connection, table: &str) {
+    insert_rows(conn, table, 1, "a");
+}
+
+/// Puts `count` rows into `table`. Every NOT NULL column without a default gets a value of its type that
+/// differs from row to row; a text starts with `marker` and carries about 800 bytes, a blob 600, so many
+/// rows take pages.
+pub(super) fn insert_rows(conn: &Connection, table: &str, count: usize, marker: &str) {
     conn.execute_batch("PRAGMA foreign_keys = OFF;")
         .expect("foreign keys off");
     let mut stmt = conn
@@ -63,32 +70,56 @@ fn insert_row(conn: &Connection, table: &str) {
         .expect("columns")
         .map(|column| column.expect("column"))
         .filter(|(_, _, needs)| *needs)
-        .map(|(name, kind, _)| {
-            let value = if kind.to_ascii_uppercase().contains("INT") {
-                "1".to_owned()
-            } else if kind.to_ascii_uppercase().contains("BLOB") {
-                "x'01'".to_owned()
-            } else {
-                "'a'".to_owned()
-            };
-            (format!("\"{name}\""), value)
-        })
+        .map(|(name, kind, _)| (format!("\"{name}\""), kind.to_ascii_uppercase()))
         .collect();
-    let (names, values): (Vec<_>, Vec<_>) = columns.into_iter().unzip();
-    let sql = if names.is_empty() {
-        format!("INSERT INTO \"{table}\" DEFAULT VALUES")
-    } else {
-        format!(
-            "INSERT INTO \"{table}\" ({}) VALUES ({})",
-            names.join(","),
-            values.join(",")
-        )
-    };
-    conn.execute(&sql, [])
-        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    for i in 0..count {
+        let (names, values): (Vec<_>, Vec<_>) = columns
+            .iter()
+            .map(|(name, kind)| {
+                let value = if table == "pending_links_no_sync" && name == "\"role\"" {
+                    "'main'".to_owned()
+                } else if table == "pending_links_no_sync" && name == "\"state\"" {
+                    "'transferring'".to_owned()
+                } else if kind.contains("INT") {
+                    (i + 1).to_string()
+                } else if kind.contains("BLOB") {
+                    if matches!(
+                        name.as_str(),
+                        "\"device_secret\""
+                            | "\"device_pubkey\""
+                            | "\"endpoint_secret\""
+                            | "\"endpoint_id\""
+                            | "\"privkey\""
+                            | "\"key\""
+                            | "\"link_id\""
+                            | "\"host_endpoint\""
+                            | "\"resume_secret\""
+                    ) {
+                        "randomblob(32)".to_owned()
+                    } else {
+                        "randomblob(600)".to_owned()
+                    }
+                } else {
+                    format!("'{marker}-{i}-' || hex(randomblob(400))")
+                };
+                (name.clone(), value)
+            })
+            .unzip();
+        let sql = if names.is_empty() {
+            format!("INSERT INTO \"{table}\" DEFAULT VALUES")
+        } else {
+            format!(
+                "INSERT INTO \"{table}\" ({}) VALUES ({})",
+                names.join(","),
+                values.join(",")
+            )
+        };
+        conn.execute(&sql, [])
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
 }
 
-fn kind<'a>(overview: &'a LocalDataOverview, id: &str) -> &'a LocalDataKind {
+pub(super) fn kind<'a>(overview: &'a LocalDataOverview, id: &str) -> &'a LocalDataKind {
     overview
         .kinds
         .iter()
@@ -98,14 +129,20 @@ fn kind<'a>(overview: &'a LocalDataOverview, id: &str) -> &'a LocalDataKind {
 
 // Fields drop in order: the vault connection closes before the temporary folder is removed, which
 // Windows refuses while the file is open.
-struct Fixture {
-    paths: VaultPaths,
-    roots: Roots,
-    db: Database,
+pub(super) struct Fixture {
+    pub(super) paths: VaultPaths,
+    pub(super) roots: Roots,
+    pub(super) db: Arc<Database>,
     _dir: tempfile::TempDir,
+    // Dropped last. The deletion barrier is one per process, so tests that clear the same kind
+    // must not overlap.
+    _serial: std::sync::MutexGuard<'static, ()>,
 }
 
-fn fixture() -> Fixture {
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(super) fn fixture() -> Fixture {
+    let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().expect("dir");
     let paths = VaultPaths::new(dir.path().join("data"));
     let cache = dir.path().join("cache");
@@ -119,17 +156,18 @@ fn fixture() -> Fixture {
     Fixture {
         paths,
         roots,
-        db,
+        db: Arc::new(db),
         _dir: dir,
+        _serial: serial,
     }
 }
 
-fn write(path: &Path, bytes: usize) {
+pub(super) fn write(path: &Path, bytes: usize) {
     fs::create_dir_all(path.parent().expect("parent")).expect("parent folder");
     fs::write(path, vec![7u8; bytes]).expect("write");
 }
 
-fn list(fixture: &Fixture) -> LocalDataOverview {
+pub(super) fn list(fixture: &Fixture) -> LocalDataOverview {
     let mut tables = fixture
         .db
         .read(|conn| Ok(table_facts(conn)?))

@@ -338,14 +338,9 @@ fn each_command_reads_its_body() {
         }))
     );
     assert_eq!(
-        command(
-            MessageType::Output,
-            json!({"outputId": "o1", "offset": 8192, "length": 4096})
-        ),
+        command(MessageType::Output, json!({"outputId": "o1"})),
         Ok(Command::Output(OutputBody {
             output_id: "o1".into(),
-            offset: 8192,
-            length: 4096
         }))
     );
 }
@@ -371,7 +366,7 @@ fn a_body_that_does_not_fit_its_command_is_malformed() {
         Err(Reason::Malformed)
     );
     assert_eq!(
-        command(MessageType::Output, json!({"outputId": "o", "offset": 0})),
+        command(MessageType::Output, json!({"outputId": 7})),
         Err(Reason::Malformed)
     );
     for body in [json!(null), json!([]), json!("x"), json!(3)] {

@@ -81,7 +81,7 @@ pub(super) async fn copy(
         .insert("x-amz-copy-source", source.clone());
     let url = action.sign(SIGNED_FOR);
     store
-        .send(
+        .send_confirmed(
             access,
             Method::PUT,
             url,
@@ -90,7 +90,6 @@ pub(super) async fn copy(
             deadline,
         )
         .await
-        .map(drop)
 }
 
 /// The `x-amz-copy-source` of `key` in `bucket`: `/bucket/key`, each part percent-encoded, the

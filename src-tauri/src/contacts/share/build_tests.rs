@@ -30,13 +30,17 @@ fn everything(options: &ContactShareOptions) -> ContactShareSelection {
             ContactShareHaex::None => ContactShareHaexChoice::None,
             ContactShareHaex::Card { .. } => ContactShareHaexChoice::Card,
             ContactShareHaex::Own {
-                devices, relays, ..
+                devices,
+                relays,
+                iroh_relays,
+                ..
             } => ContactShareHaexChoice::Own {
                 devices: devices
                     .iter()
                     .map(|device| device.device_pubkey.clone())
                     .collect(),
                 relays: relays.clone(),
+                iroh_relays: iroh_relays.clone(),
             },
         },
     }

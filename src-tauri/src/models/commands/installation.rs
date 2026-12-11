@@ -35,7 +35,12 @@ pub(super) async fn download_from_hf_inner(
     // The publication lock keeps a second download or import of this model out, the vault gate
     // ends the transfer when the vault closes, and `db` is the vault this download started in.
     // From here on the person can cancel this download (`cancel_model_download`).
-    let download_slot = downloads.begin(&args.id);
+    let download_slot = downloads
+        .begin(&args.id)
+        .ok_or_else(|| HaexError::LocalDataBusy {
+            kind_id: "models".into(),
+            reason: "models are being cleared".into(),
+        })?;
     let db = active_database(&state)?;
     let _publication_lock =
         paths::acquire_model_publication_lock(&app, &args.id, &state.gate().token()).await?;

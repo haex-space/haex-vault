@@ -1,0 +1,80 @@
+# Feature Specification: Reliable main CI
+
+**Feature Branch**: `fix/main-ci`
+
+**Created**: 2026-12-10
+
+**Status**: Draft
+
+**Input**: User description: "die letzten main merges sind immer alle gescheitert. bitte fixe die ursachen dafür"; clarification: all tests, including Android and platform checks, must still run after documentation-only merges.
+
+## User Scenarios & Testing
+
+### User Story 1 - Main merges receive a trustworthy full result (Priority: P1)
+
+As a maintainer, I want all existing checks to run for every pull request and every push to `main`, including documentation-only changes, and to pass reliably when the change is sound.
+
+**Why this priority**: Recent main pushes were marked failed by Android scenarios whose failures are consistent with a cached emulator clock being hours behind the CI runner. Skipping the suites would hide the failure rather than fix it.
+
+**Independent Test**: Run the existing full CI workflow for a documentation-only push and verify that Android, Rust, desktop end-to-end and platform checks all execute and report their real outcomes.
+
+**Acceptance Scenarios**:
+
+1. **Given** a documentation-only pull request or push to `main`, **When** CI runs, **Then** Android, end-to-end, Rust and platform checks still execute.
+2. **Given** the Android end-to-end runner restores a cached emulator snapshot, **When** a test scenario signs a time-limited request, **Then** the emulator and CI host use synchronized wall clocks and the request is accepted.
+3. **Given** a repository-controlled defect causes a CI check to fail, **When** the defect is fixed, **Then** a focused regression check covers the same failure path and the original CI scenarios pass.
+
+### User Story 2 - CI failures retain actionable evidence (Priority: P2)
+
+As a maintainer, I want failing checks to retain useful diagnostics, so I can tell product regressions from runner or test-harness failures.
+
+**Why this priority**: Current failures include Android scenarios that fail again on retry, plus isolated hosted-runner and package-mirror failures.
+
+**Independent Test**: Review the failure artifact and job summary for a focused failing check; it identifies the failed scenario or setup step and preserves its relevant logs.
+
+**Acceptance Scenarios**:
+
+1. **Given** an Android scenario fails, **When** CI finishes, **Then** its failure material identifies the device, failed step and underlying error.
+2. **Given** a hosted runner disconnects or a package mirror stalls, **When** CI finishes, **Then** the job remains visibly failed with the runner or setup error; it is not silently skipped or treated as passed.
+
+### Edge Cases
+
+- The cached emulator clock is hours behind the host after restoring a snapshot.
+- The Android clock cannot be corrected or remains outside the allowed drift after correction.
+- An Android scenario has an expired signed request or a remote-storage authorization failure.
+- A hosted runner disconnects independently of repository code.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: CI MUST run the full current check set for every pull request and every push to `main`, including documentation-only changes.
+- **FR-002**: The Android end-to-end environment MUST use a wall clock aligned with the CI host before tests begin.
+- **FR-003**: The Android end-to-end runner MUST verify clock alignment and fail with a clear setup error if it cannot establish it.
+- **FR-004**: Repository-controlled causes of repeated main-branch failures MUST be fixed at the failing code, test or setup boundary.
+- **FR-005**: A fix for a reproducible failure MUST include a regression check at a seam that exercises the failure pattern.
+- **FR-006**: CI MUST preserve failure artifacts and distinguish test failures from setup timeouts and runner failures.
+- **FR-007**: CI MUST NOT pass a required check by skipping its tests or by converting a reproducible test failure into a warning.
+- **FR-008**: Existing full-suite coverage and branch-protection check names MUST remain in place.
+
+### Key Entities
+
+- **Main CI run**: The full validation run associated with a pushed revision of `main`.
+- **Failure material**: The scenario report, logs and device state needed to reproduce and diagnose a failed test.
+- **Emulator clock drift**: The difference between the Android test device's wall clock and the CI host's wall clock.
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001**: Documentation-only and code-changing pull requests and pushes to `main` all execute the full current check set.
+- **SC-002**: Before Android scenarios start, the emulator wall clock is within five seconds of the CI host clock.
+- **SC-003**: The Android scenarios that previously failed with expired Blossom authorization and storage authorization pass with synchronized clocks.
+- **SC-004**: The resulting full CI run completes with every required job successful.
+
+## Assumptions
+
+- All suites currently required by `.github/workflows/ci.yml` are intended to remain required for `main` merges.
+- The cached emulator snapshot retains an old wall clock: its Android logcat timestamps were about 13 hours behind the runner timestamps in the failed run.
+- The Android Blossom test server correctly rejects signatures expired against its own current clock; the Android client signs against the emulator clock.
+- Isolated GitHub-hosted runner outages remain visible failures; this work will not weaken or remove checks to mask them.

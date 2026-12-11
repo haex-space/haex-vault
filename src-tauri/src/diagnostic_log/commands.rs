@@ -184,7 +184,7 @@ pub(crate) fn snapshot_log(folder: &Path, target: &Path) -> io::Result<()> {
 }
 
 /// The log folder of the vault that is open.
-fn log_folder(app: &AppHandle, state: &AppState) -> Result<PathBuf> {
+pub(crate) fn log_folder(app: &AppHandle, state: &AppState) -> Result<PathBuf> {
     let name = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
     Ok(crate::instances::paths::vault_paths(app)?.logs_dir(&name))
 }

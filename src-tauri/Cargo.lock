@@ -270,7 +270,7 @@ dependencies = [
  "objc2-foundation",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.60.2",
+ "windows-sys 0.52.0",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -3780,8 +3780,8 @@ dependencies = [
 
 [[package]]
 name = "haex-crdt"
-version = "0.6.3"
-source = "git+https://github.com/haexmas/haex-crdt?tag=v0.6.3#fac8918dffcd87518f53f5e40e3402995838ee7e"
+version = "0.6.4"
+source = "git+https://github.com/haexmas/haex-crdt?tag=v0.6.4#3e1f10e6fa571782e9541ab4ce1cf3d842234d17"
 dependencies = [
  "base64 0.22.1",
  "fs2",

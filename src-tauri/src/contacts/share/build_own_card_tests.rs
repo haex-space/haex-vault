@@ -34,6 +34,7 @@ async fn the_own_card_carries_only_the_chosen_devices_and_relays() {
         haex: ContactShareHaexChoice::Own {
             devices: vec![],
             relays: vec![],
+            iroh_relays: vec![],
         },
         ..nothing()
     };
@@ -47,6 +48,7 @@ async fn the_own_card_carries_only_the_chosen_devices_and_relays() {
         haex: ContactShareHaexChoice::Own {
             devices: vec![],
             relays: vec![relays[0].clone()],
+            iroh_relays: vec![],
         },
         ..nothing()
     };
@@ -174,6 +176,7 @@ fn a_linked_device_shares_without_a_card_and_says_so() {
         haex: ContactShareHaexChoice::Own {
             devices: vec![],
             relays: vec![],
+            iroh_relays: vec![],
         },
         ..nothing()
     };

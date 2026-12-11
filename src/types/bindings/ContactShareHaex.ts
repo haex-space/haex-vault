@@ -4,4 +4,12 @@ import type { ContactShareDevice } from "./ContactShareDevice";
 /**
  * The haex-vault addresses of a share.
  */
-export type ContactShareHaex = { "kind": "none" } | { "kind": "card", npub: string, devices: number, relays: number, issuedAt: string, } | { "kind": "own", canSign: boolean, npub: string, devices: Array<ContactShareDevice>, relays: Array<string>, };
+export type ContactShareHaex = { "kind": "none" } | { "kind": "card", npub: string, devices: number, relays: number, issuedAt: string, } | { "kind": "own", canSign: boolean, npub: string, devices: Array<ContactShareDevice>,
+/**
+ * The Nostr-Relays of the vault.
+ */
+relays: Array<string>,
+/**
+ * The iroh relays the devices are reached through, each once.
+ */
+irohRelays: Array<string>, };

@@ -4,15 +4,26 @@
  * with its size, what it is for and whether a person may delete it. The sizes add up to the total;
  * the vault file is shown apart. The backend returns ids and numbers; the texts are keyed by the
  * kind's id (`lib/localData.ts`). Opening or pressing the button reads the sizes again, and an answer
- * that arrives after a newer request was sent is ignored.
+ * that arrives after a newer request was sent is ignored. A deletion (US2) is confirmed first and runs
+ * one at a time (so is the deletion of everything, US4, behind one confirmation); the page reads the sizes again when it ends and whenever the backend says the data
+ * changed (`local-data://changed`).
  */
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { toast } from 'vue-sonner'
+import type { LocalDataKind } from '@bindings/LocalDataKind'
 import type { LocalDataOverview } from '@bindings/LocalDataOverview'
+import type { LocalDataReport } from '@bindings/LocalDataReport'
+import { useActionOrThrow } from '~/composables/useActionOrThrow'
 import {
+  clearAllPlan,
+  clearAllResultOf,
+  deletionFailureOf,
+  deletionResultOf,
   formatKindSize,
   groupKinds,
   isExtensionKind,
+  textKey,
   type KindGroup,
 } from '~/lib/localData'
 
@@ -24,6 +35,15 @@ const overview = ref<LocalDataOverview | null>(null)
 const loading = ref(false)
 let disposed = false
 let request = 0
+
+/** The kind the person is asked to confirm, and the one being deleted. */
+const pending = ref<LocalDataKind | null>(null)
+const clearing = ref(false)
+const clearKind = useActionOrThrow('settings.localData.clear')
+const clearEverything = useActionOrThrow('settings.localData.clearAll')
+const askingAll = ref(false)
+const includeShared = ref(false)
+let unlisten: UnlistenFn | null = null
 
 const grouped = computed(() =>
   overview.value ? groupKinds(overview.value.kinds) : null,
@@ -67,6 +87,166 @@ function extensionNameOf(extensionId: string | undefined): string | undefined {
     ?.title
 }
 
+function paramsOf(kind: LocalDataKind): Record<string, string> {
+  return {
+    name: extensionNameOf(kind.extensionId) ?? kind.extensionId ?? '',
+  }
+}
+
+function titleOf(kind: LocalDataKind): string {
+  return t(textKey(kind, 'name'), paramsOf(kind))
+}
+
+function ask(kind: LocalDataKind) {
+  if (clearing.value) return
+  pending.value = kind
+}
+
+/** Whether anything may be deleted at all, with the shared kinds counted. */
+const somethingToClear = computed(
+  () => clearAllPlan(overview.value?.kinds ?? [], true).length > 0,
+)
+
+function askAll() {
+  if (clearing.value) return
+  includeShared.value = false
+  askingAll.value = true
+}
+
+function nameOfKind(id: string): string {
+  const kind = overview.value?.kinds.find((candidate) => candidate.id === id)
+  return kind ? titleOf(kind) : id
+}
+
+async function clearAllAsync() {
+  // A second press while one deletion runs does nothing.
+  if (!askingAll.value || clearing.value) return
+  clearing.value = true
+  try {
+    const reports = (await clearEverything({
+      kindIds: clearAllPlan(
+        overview.value?.kinds ?? [],
+        includeShared.value,
+      ).map((kind) => kind.id),
+      includeShared: includeShared.value,
+    })) as LocalDataReport[]
+    if (disposed) return
+    const result = clearAllResultOf(reports)
+    const lines = result.kinds.flatMap((outcome) => [
+      t('settings.localData.clearAllResultKind', {
+        name: nameOfKind(outcome.kindId),
+        size: formatKindSize(outcome.freedBytes),
+      }),
+      ...(outcome.needsBytes === null
+        ? []
+        : [
+            t('settings.localData.resultNeedsRoom', {
+              size: formatKindSize(outcome.needsBytes),
+            }),
+          ]),
+      ...outcome.left.map((item) =>
+        t('settings.localData.clearAllResultKindLeft', {
+          name: nameOfKind(outcome.kindId),
+          what: item.what,
+          why: item.why,
+        }),
+      ),
+      ...(outcome.measurementError === null
+        ? []
+        : [
+            t('settings.localData.resultMeasurement', {
+              name: nameOfKind(outcome.kindId),
+            }),
+          ]),
+    ])
+    const description = [
+      t('settings.localData.resultFreed', {
+        size: formatKindSize(result.freedBytes),
+      }),
+      ...lines,
+    ].join('\n')
+    if (
+      result.kinds.every(
+        (outcome) => outcome.complete && outcome.measurementError === null,
+      )
+    ) {
+      toast.success(t('settings.localData.clearAllResultTitle'), {
+        description,
+      })
+    } else {
+      toast.error(t('settings.localData.clearAllResultAttentionTitle'), {
+        description,
+      })
+    }
+  } catch (error: unknown) {
+    if (disposed) return
+    toast.error(`${t('settings.localData.clearFailed')}: ${errString(error)}`)
+  } finally {
+    clearing.value = false
+    askingAll.value = false
+  }
+  await reloadAsync()
+}
+
+async function clearAsync() {
+  const kind = pending.value
+  // A second press while one deletion runs does nothing.
+  if (!kind || clearing.value) return
+  clearing.value = true
+  try {
+    const report = (await clearKind({ kindId: kind.id })) as LocalDataReport
+    if (disposed) return
+    const outcome = deletionResultOf(report)
+    const freed = t('settings.localData.resultFreed', {
+      size: formatKindSize(outcome.freedBytes),
+    })
+    if (outcome.complete && outcome.measurementError === null) {
+      toast.success(
+        t('settings.localData.resultTitle', { name: titleOf(kind) }),
+        { description: freed },
+      )
+    } else {
+      const details = [
+        freed,
+        ...(outcome.needsBytes === null
+          ? []
+          : [
+              t('settings.localData.resultNeedsRoom', {
+                size: formatKindSize(outcome.needsBytes),
+              }),
+            ]),
+        ...outcome.left.map(
+          (item) =>
+            `${t('settings.localData.resultLeft', { what: item.what })}: ${item.why}`,
+        ),
+        ...(outcome.measurementError === null
+          ? []
+          : [
+              t('settings.localData.resultMeasurement', {
+                name: titleOf(kind),
+              }),
+            ]),
+      ].join('\n')
+      toast.error(
+        t('settings.localData.resultAttentionTitle', { name: titleOf(kind) }),
+        { description: details },
+      )
+    }
+  } catch (error: unknown) {
+    if (disposed) return
+    const failure = deletionFailureOf(error)
+    toast.error(
+      failure.kind === 'busy'
+        ? `${t('settings.localData.busyNow')}: ${failure.reason}`
+        : `${t('settings.localData.clearFailed')}: ${errString(error)}`,
+    )
+  } finally {
+    clearing.value = false
+    pending.value = null
+  }
+  await reloadAsync()
+}
+
 async function reloadAsync() {
   const current = ++request
   loading.value = true
@@ -85,10 +265,17 @@ async function reloadAsync() {
 onMounted(() => {
   void extensions.loadAsync().catch(() => undefined)
   void reloadAsync()
+  void listen('local-data://changed', () => void reloadAsync())
+    .then((stop) => {
+      if (disposed) stop()
+      else unlisten = stop
+    })
+    .catch(() => undefined)
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  unlisten?.()
 })
 </script>
 
@@ -98,7 +285,17 @@ onBeforeUnmount(() => {
       {{ t('settings.localData.description') }}
     </p>
 
-    <div class="flex justify-end">
+    <div class="flex flex-wrap justify-end gap-2">
+      <UiButton
+        variant="destructive"
+        size="sm"
+        :disabled="clearing || !somethingToClear"
+        data-testid="local-data-clear-all"
+        @click="askAll"
+      >
+        <Icon name="lucide:trash-2" class="size-4" />
+        {{ t('settings.localData.clearAll') }}
+      </UiButton>
       <UiButton
         variant="outline"
         size="sm"
@@ -110,6 +307,24 @@ onBeforeUnmount(() => {
         {{ t('settings.localData.refresh') }}
       </UiButton>
     </div>
+
+    <SettingsLocalDataClearDialog
+      :kind="pending"
+      :title="pending ? titleOf(pending) : ''"
+      :params="pending ? paramsOf(pending) : {}"
+      :busy="clearing"
+      @confirm="clearAsync"
+      @cancel="pending = null"
+    />
+
+    <SettingsLocalDataClearAllDialog
+      v-model:include-shared="includeShared"
+      :open="askingAll"
+      :kinds="overview?.kinds ?? []"
+      :busy="clearing"
+      @confirm="clearAllAsync"
+      @cancel="askingAll = false"
+    />
 
     <template v-if="overview !== null">
       <SettingsGroup>
@@ -137,11 +352,13 @@ onBeforeUnmount(() => {
               v-for="kind in group.kinds"
               :key="kind.id"
               :kind="kind"
+              :disabled="clearing"
               :extension-name="
                 isExtensionKind(kind)
                   ? extensionNameOf(kind.extensionId)
                   : undefined
               "
+              @clear="ask"
             />
           </SettingsGroup>
         </template>

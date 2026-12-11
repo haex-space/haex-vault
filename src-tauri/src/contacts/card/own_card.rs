@@ -95,6 +95,33 @@ pub fn addresses(q: &mut impl Query) -> Result<Option<Addresses>> {
     }))
 }
 
+/// The iroh relays the devices are reached through, each once, in the order of the devices.
+pub fn distinct_iroh_relays(devices: &[CardDevice]) -> Vec<String> {
+    let mut relays: Vec<String> = Vec::new();
+    for relay in devices
+        .iter()
+        .filter_map(|device| device.iroh_relay.as_ref())
+    {
+        if !relays.contains(relay) {
+            relays.push(relay.clone());
+        }
+    }
+    relays
+}
+
+/// Takes the iroh relay off every device whose relay is not among `wanted`.
+fn keep_iroh_relays(devices: &mut [CardDevice], wanted: &[String]) {
+    for device in devices {
+        if device
+            .iroh_relay
+            .as_ref()
+            .is_some_and(|relay| !wanted.contains(relay))
+        {
+            device.iroh_relay = None;
+        }
+    }
+}
+
 fn invalid(reason: &str) -> HaexError {
     HaexError::ShareInvalid {
         reason: reason.to_owned(),
@@ -102,18 +129,20 @@ fn invalid(reason: &str) -> HaexError {
 }
 
 /// The card of this vault with the devices and relays named, or with all of them for `None`. A
-/// device or relay the vault does not have is [`HaexError::ShareInvalid`]. The card carries no
+/// device or relay the vault does not have is [`HaexError::ShareInvalid`]. A device whose iroh relay
+/// is not among `iroh_relays` goes without it. The card carries no
 /// values; its `name` is the name of a share of the own contact (spec 060 FR-011). `None` while
 /// the vault has no addresses yet.
 pub fn build_card(
     q: &mut impl Query,
     devices: Option<&[[u8; 32]]>,
     relays: Option<&[String]>,
+    iroh_relays: Option<&[String]>,
 ) -> Result<Option<ContactCard>> {
     let Some(known) = addresses(q)? else {
         return Ok(None);
     };
-    let chosen_devices = match devices {
+    let mut chosen_devices = match devices {
         None => known.devices.clone(),
         Some(wanted) => wanted
             .iter()
@@ -140,6 +169,13 @@ pub fn build_card(
             })
             .collect::<Result<Vec<_>>>()?,
     };
+    if let Some(wanted) = iroh_relays {
+        let offered = distinct_iroh_relays(&known.devices);
+        if wanted.iter().any(|url| !offered.contains(url)) {
+            return Err(invalid("an iroh relay is not one of the devices'"));
+        }
+        keep_iroh_relays(&mut chosen_devices, wanted);
+    }
     // The own contact is there in every vault; a missing one must not stop a card.
     let head = match contacts_store::load(q, ids::SELF_CONTACT_ID) {
         Ok(contact) => contact.head,
@@ -166,11 +202,12 @@ pub fn build_for_share(
     q: &mut impl Query,
     devices: &[[u8; 32]],
     relays: &[String],
+    iroh_relays: &[String],
 ) -> Result<Option<SignedCard>> {
     let Some(secret) = keys::vault_secret(q)? else {
         return Ok(None);
     };
-    let Some(mut card) = build_card(q, Some(devices), Some(relays))? else {
+    let Some(mut card) = build_card(q, Some(devices), Some(relays), Some(iroh_relays))? else {
         return Ok(None);
     };
     // A later `issued_at` than any card this vault made before, so a receiver never takes it for
@@ -193,7 +230,7 @@ pub(crate) fn refresh_after(tx: &mut CrdtTransaction<'_>, issued_after: u64) -> 
     let Some(secret) = keys::vault_secret(tx)? else {
         return Ok(());
     };
-    let Some(mut card) = build_card(tx, None, None)? else {
+    let Some(mut card) = build_card(tx, None, None, None)? else {
         return Ok(());
     };
     // A newer card replaces an older one only with a later `issued_at` (FR-012).

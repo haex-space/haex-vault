@@ -117,6 +117,9 @@ pub async fn open_instance_core<R: Runtime>(
 
     // Spec 043: the fingerprint beside the vault, so an imported copy of it is recognised.
     super::vault_id::write(&db_path, &candidate)?;
+    // Spec 112: a deletion of device-local data that the last run left half done is finished or undone
+    // before the vault is published, so no writer sees the folder in between.
+    crate::local_data::recover::recover_on_open(app, &candidate, name);
     state.install(
         ActiveInstanceHandle {
             name: name.to_string(),

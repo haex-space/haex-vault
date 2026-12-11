@@ -15,14 +15,11 @@ import type { Entry } from '@bindings/Entry'
 import type { FilesError } from '@bindings/FilesError'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { FilesView } from '~/composables/useFilesPrefs'
-import {
-  bandBetween,
-  bandSelection,
-  type CellGrid,
-  type ClickKeys,
-  type DragPayload,
-  indexesInBand,
-  type Selection,
+import type {
+  CellGrid,
+  ClickKeys,
+  DragPayload,
+  Selection,
 } from '~/lib/files/clipboard'
 import { shownNameKey } from '~/lib/files/encrypted'
 import { isEditableTarget } from '~/lib/wm/keybindings'
@@ -79,80 +76,22 @@ function shownName(entry: Entry): string {
   return key ? t(key) : entry.name
 }
 
-const ROW_HEIGHT = 40
-/** On a small screen (compact mode) a row is taller, so a finger hits it and its text is easy to read. */
-const ROW_HEIGHT_COMPACT = 48
-/** A row with the size and the date under the name: two lines and a larger icon. */
-const ROW_HEIGHT_STACKED = 56
-/**
- * Below this width of the list itself (not of the window: with two panels each has half) the size
- * and the date do not fit beside the name, so they go under it.
- */
-const STACKED_BELOW = 576
-const wm = useWindowManagerStore()
-const TILE_WIDTH = 132
-const TILE_HEIGHT = 156
-
 const container = useTemplateRef<HTMLElement>('container')
-const { width } = useElementSize(container)
-const stacked = computed(
-  () => props.view === 'list' && width.value > 0 && width.value < STACKED_BELOW,
-)
-const rowHeight = computed(() =>
-  stacked.value
-    ? ROW_HEIGHT_STACKED
-    : wm.compact
-      ? ROW_HEIGHT_COMPACT
-      : ROW_HEIGHT,
-)
-const columns = computed(() =>
-  Math.max(1, Math.floor((width.value || TILE_WIDTH) / TILE_WIDTH)),
-)
-
-/** The list's rows: one entry each. */
-const listRows = computed<Entry[][]>(() =>
-  props.entries.map((entry) => [entry]),
-)
-/** The grid's rows: `columns` entries each. */
-const gridRows = computed<Entry[][]>(() => {
-  const out: Entry[][] = []
-  for (let i = 0; i < props.entries.length; i += columns.value) {
-    out.push(props.entries.slice(i, i + columns.value))
-  }
-  return out
+const {
+  TILE_WIDTH,
+  TILE_HEIGHT,
+  stacked,
+  rowHeight,
+  columns,
+  list,
+  containerProps,
+  wrapperProps,
+  scrollToTop,
+} = useFilesListLayout({
+  container,
+  view: () => props.view,
+  entries: () => props.entries,
 })
-
-// One virtual list per view, each with a fixed row height: given a function, VueUse adds up the
-// heights of all rows above the first one shown on every scroll, and the garbage of that stalled
-// a folder of 50 000 entries for more than half a second at a time (FR-008).
-const listVirtual = useVirtualList(listRows, {
-  itemHeight: ROW_HEIGHT,
-  overscan: 8,
-})
-const listVirtualCompact = useVirtualList(listRows, {
-  itemHeight: ROW_HEIGHT_COMPACT,
-  overscan: 8,
-})
-const listVirtualStacked = useVirtualList(listRows, {
-  itemHeight: ROW_HEIGHT_STACKED,
-  overscan: 8,
-})
-const gridVirtual = useVirtualList(gridRows, {
-  itemHeight: TILE_HEIGHT,
-  overscan: 8,
-})
-const virtual = computed(() =>
-  props.view !== 'list'
-    ? gridVirtual
-    : stacked.value
-      ? listVirtualStacked
-      : wm.compact
-        ? listVirtualCompact
-        : listVirtual,
-)
-const list = computed(() => virtual.value.list.value)
-const containerProps = computed(() => virtual.value.containerProps)
-const wrapperProps = computed(() => virtual.value.wrapperProps.value)
 
 // Rows keep their elements while the list scrolls: a slot shows the next entry instead of a new row
 // being built for it, which a jump through a large folder would do for every row on screen
@@ -191,10 +130,7 @@ watch(
 watch(
   () => `${JSON.stringify(props.source)}|${props.folder}`,
   () => {
-    listVirtual.scrollTo(0)
-    listVirtualCompact.scrollTo(0)
-    listVirtualStacked.scrollTo(0)
-    gridVirtual.scrollTo(0)
+    scrollToTop()
     void nextTick(takeFocus)
   },
 )
@@ -307,14 +243,7 @@ function open(entry: Entry) {
 }
 
 // --- Selecting with a band ---
-// A press with the mouse on the empty area, then a drag of a few pixels, pulls up a band over the
-// entries. The rows are virtual, so the band is worked out from the layout (`indexesInBand`) and
-// not from the elements on screen; dragging past the top or bottom edge scrolls.
-
-/** How far the pointer moves before a press becomes a band, so a click stays a click. */
-const BAND_THRESHOLD = 4
-/** The zone along the top and bottom edge that scrolls while a band is dragged. */
-const BAND_EDGE = 32
+// Pulled up from the empty area with the mouse (`useFilesBand`).
 
 const cells = computed<CellGrid>(() =>
   props.view === 'list'
@@ -326,126 +255,16 @@ const cells = computed<CellGrid>(() =>
       },
 )
 
-/** The drawn band, in the list's visible pixels. */
-const bandBox = ref<{
-  left: number
-  top: number
-  width: number
-  height: number
-} | null>(null)
-
-let bandPress: { x: number; y: number } | null = null
-let bandPointer: { x: number; y: number } | null = null
-let bandBase: Selection = { paths: [], anchor: null }
-let bandAdditive = false
-let bandActive = false
-let bandFrame = 0
-let bandHits: string[] | null = null
-/** The click that ends a band must not clear what the band selected. */
-let swallowClick = false
-
-function onBandDown(event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || event.button !== 0) return
-  const scroller = containerProps.value.ref.value
-  if (!scroller) return
-  if ((event.target as HTMLElement | null)?.closest('[data-path]')) return
-  const rect = scroller.getBoundingClientRect()
-  // The scroll bar is no empty area.
-  if (event.clientX - rect.left >= scroller.clientWidth) return
-  bandPress = {
-    x: event.clientX - rect.left + scroller.scrollLeft,
-    y: event.clientY - rect.top + scroller.scrollTop,
-  }
-  bandPointer = { x: event.clientX, y: event.clientY }
-  bandAdditive = event.ctrlKey || event.metaKey || event.shiftKey
-  bandBase = { paths: [...props.selected], anchor: props.selectionAnchor }
-  bandHits = null
-  scroller.setPointerCapture(event.pointerId)
-}
-
-function onBandMove(event: PointerEvent) {
-  if (!bandPress) return
-  bandPointer = { x: event.clientX, y: event.clientY }
-  updateBand()
-}
-
-function updateBand() {
-  const scroller = containerProps.value.ref.value
-  if (!scroller || !bandPress || !bandPointer) return
-  const rect = scroller.getBoundingClientRect()
-  const to = {
-    x:
-      Math.min(Math.max(bandPointer.x - rect.left, 0), scroller.clientWidth) +
-      scroller.scrollLeft,
-    y: bandPointer.y - rect.top + scroller.scrollTop,
-  }
-  if (!bandActive) {
-    if (Math.hypot(to.x - bandPress.x, to.y - bandPress.y) < BAND_THRESHOLD)
-      return
-    bandActive = true
-    bandFrame = requestAnimationFrame(bandTick)
-  }
-  const box = bandBetween(bandPress, to)
-  bandBox.value = {
-    left: box.left - scroller.scrollLeft,
-    top: box.top - scroller.scrollTop,
-    width: box.right - box.left,
-    height: box.bottom - box.top,
-  }
-  const hits = indexesInBand(box, cells.value, props.entries.length).map(
-    (index) => props.entries[index]!.path,
-  )
-  if (
-    bandHits !== null &&
-    hits.length === bandHits.length &&
-    hits.every((path, index) => path === bandHits![index])
-  )
-    return
-  bandHits = hits
-  emit('band', bandSelection(bandBase, hits, bandAdditive))
-}
-
-/** Scrolls while the pointer is held near the top or bottom edge, and follows the wheel. */
-function bandTick() {
-  bandFrame = 0
-  const scroller = containerProps.value.ref.value
-  if (!bandActive || !scroller || !bandPointer) return
-  const rect = scroller.getBoundingClientRect()
-  const above = rect.top + BAND_EDGE - bandPointer.y
-  const below = bandPointer.y - (rect.bottom - BAND_EDGE)
-  if (above > 0) scroller.scrollTop -= Math.min(above, BAND_EDGE * 2) / 3
-  else if (below > 0) scroller.scrollTop += Math.min(below, BAND_EDGE * 2) / 3
-  updateBand()
-  bandFrame = requestAnimationFrame(bandTick)
-}
-
-function onBandEnd(event: PointerEvent) {
-  if (!bandPress) return
-  const scroller = containerProps.value.ref.value
-  if (scroller?.hasPointerCapture(event.pointerId))
-    scroller.releasePointerCapture(event.pointerId)
-  if (bandActive) {
-    swallowClick = true
-    setTimeout(() => (swallowClick = false), 0)
-  }
-  bandPress = null
-  bandPointer = null
-  bandActive = false
-  bandBox.value = null
-  if (bandFrame) cancelAnimationFrame(bandFrame)
-  bandFrame = 0
-}
-
-onBeforeUnmount(() => {
-  if (bandFrame) cancelAnimationFrame(bandFrame)
-})
-
-function onBackgroundClick(event: MouseEvent) {
-  if (swallowClick) return
-  if (!(event.target as HTMLElement | null)?.closest('[data-path]')) {
-    emit('clear')
-  }
-}
+const { bandBox, onBandDown, onBandMove, onBandEnd, onBackgroundClick } =
+  useFilesBand({
+    scroller: () => containerProps.value.ref.value,
+    cells: () => cells.value,
+    entries: () => props.entries,
+    selected: () => props.selected,
+    selectionAnchor: () => props.selectionAnchor,
+    band: (selection) => emit('band', selection),
+    clear: () => emit('clear'),
+  })
 
 function onContextMenu(event: MouseEvent) {
   const row = (event.target as HTMLElement | null)?.closest('[data-path]')

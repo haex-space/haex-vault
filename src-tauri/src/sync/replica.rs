@@ -87,6 +87,13 @@ impl Replica {
         Ok(vector)
     }
 
+    /// What this device serves to a pull: [`Self::progress`] from haex-crdt's `served_progress`,
+    /// held just below the oldest group it holds per origin. Held groups are not in the tables a
+    /// pull reads, so progress past one would have the puller count it as received (#1360).
+    pub fn served(&self) -> haex_crdt::Result<Vector> {
+        self.with_own(self.db.served_progress()?)
+    }
+
     pub fn db(&self) -> &Database {
         &self.db
     }

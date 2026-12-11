@@ -740,6 +740,19 @@
       "sectionShared": "Shared by all vaults of this device",
       "noData": "Nothing stored",
       "busy": "In use",
+      "clear": "Delete",
+      "cancel": "Cancel",
+      "confirm": "Delete for good",
+      "confirmTitle": "Delete {name}?",
+      "confirmPermanent": "This cannot be undone. The data is removed from this device, not only hidden.",
+      "busyNow": "This cannot be deleted right now",
+      "clearFailed": "The data could not be deleted",
+      "resultTitle": "{name} deleted",
+      "resultFreed": "{size} freed.",
+      "resultAttentionTitle": "{name}: deletion needs attention",
+      "resultNeedsRoom": "The vault file has not shrunk: compacting requires {size} of free disk space in total. The data itself is deleted.",
+      "resultLeft": "Left: {what}",
+      "resultMeasurement": "The freed space for {name} could not be measured in full, so the number above may be too low.",
       "kinds": {
         "diagnostic-log": {
           "name": "Diagnostic log",
@@ -784,7 +797,7 @@
         "chat-files-cache": {
           "name": "Chat files",
           "purpose": "Files of chat messages kept on this device.",
-          "reason": "These may be the only copy of received files on this device."
+          "reason": "Holds the keys that delete the files you sent from the server; without them those files stay there for good."
         },
         "models": {
           "name": "Downloaded models",
@@ -824,7 +837,7 @@
         "chat-gate": {
           "name": "Chat contact requests",
           "purpose": "Requests and answers of the contact gate.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "These rows guard against old or repeated answers to contact requests; without them an old answer could undo a newer decision."
         },
         "migration-journals": {
           "name": "Journals of updates",
@@ -839,7 +852,7 @@
         "sync-rules": {
           "name": "Sync rules",
           "purpose": "The rules that copy files between places.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "These are your own rules for copying files; deleting them removes every rule and you would have to set them up again."
         },
         "device-settings": {
           "name": "Settings of this device",
@@ -849,7 +862,7 @@
         "contacts-link": {
           "name": "Link to the phone's contacts",
           "purpose": "Which contact of the phone belongs to which contact here.",
-          "reason": "Not yet confirmed which loss this would cause; protected until then."
+          "reason": "Without this link, contacts you removed could come back from the phone, and a device link in progress could not be finished."
         },
         "encrypted-folders": {
           "name": "Keys of encrypted folders",
@@ -881,7 +894,16 @@
           "purpose": "Files that lie in the folders of the app and are not classified.",
           "reason": "Not classified, so nothing unknown is deleted."
         }
-      }
+      },
+      "clearAll": "Delete everything that may be deleted",
+      "clearAllTitle": "Delete everything that may be deleted?",
+      "clearAllIntro": "These kinds of data are deleted:",
+      "clearAllShared": "Also delete what all vaults of this device share",
+      "clearAllResultTitle": "Everything that may be deleted is gone",
+      "clearAllResultAttentionTitle": "Deleting needs attention",
+      "clearAllResultKind": "{name}: {size} freed.",
+      "clearAllResultKindLeft": "{name}: {what} was left: {why}",
+      "clearAllNothing": "Nothing that may be deleted holds data."
     },
     "diagnosticLog": {
       "title": "Log",
@@ -1041,6 +1063,11 @@
             "description": "The password this device opens the vault with.",
             "keywords": "password passphrase vault unlock change"
           }
+        },
+        "messages": {
+          "title": "Messages",
+          "description": "Every message the app showed, to read again, also the ones you missed.",
+          "keywords": "messages errors error message warning toast notice log history ticket bug report missed read again"
         },
         "appearance": {
           "title": "Appearance",
@@ -2242,6 +2269,33 @@
     "messageHistory": {
       "entry": {
         "repeats": "shown {count} times"
+      },
+      "title": "Messages",
+      "loading": "Loading messages …",
+      "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
+      "older": "Load older",
+      "kinds": {
+        "error": "Error",
+        "warning": "Warning",
+        "success": "Done",
+        "info": "Notice"
+      },
+      "logUnreadable": "The log cannot be read. Only the messages of the app and of the extensions are listed.",
+      "verbose": {
+        "title": "Log: Standard",
+        "description": "With “Verbose” the app writes more lines – helpful when you track down an error."
+      },
+      "reach": {
+        "title": "How far back the history reaches",
+        "toasts": "Messages of the app",
+        "log": "Log",
+        "extensions": "Extensions",
+        "none": "Nothing yet"
+      },
+      "sheet": {
+        "copy": "Copy",
+        "copied": "Copied",
+        "around": "What happened around it"
       }
     }
   },
@@ -2807,6 +2861,10 @@
         "add": "Add a page to the memory",
         "change": "Change a page of the memory",
         "remove": "Remove a page from the memory"
+      },
+      "localData": {
+        "clear": "Delete a kind of data on this device",
+        "clearAll": "Delete everything that may be deleted on this device"
       }
     },
     "scopes": {
@@ -2943,7 +3001,6 @@
       "all": "All entries"
     },
     "loading": "Loading …",
-    "loadFailed": "The entries could not be loaded.",
     "loadRetry": "Try again",
     "noMatches": "No matching entries",
     "noValue": "(empty)",
@@ -4860,6 +4917,7 @@
       "none": "None",
       "ownAddresses": "My HaexVault addresses",
       "identity": "Vault identity, always goes along",
+      "irohRelay": "iroh relay",
       "linkedDevice": "This device cannot pass on HaexVault addresses because only a main device signs them. Share from a main device if they should go along.",
       "confirmedRow": "{devices} devices, {relays} relays · confirmed {at}",
       "confirmedHint": "The contact's original proof goes along unchanged. It also holds what the contact released for it; devices and relays go together only.",

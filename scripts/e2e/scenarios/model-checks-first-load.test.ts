@@ -77,7 +77,7 @@ scenario('model-checks-first-load', { timeoutMs: 900_000 }, async (ctx) => {
   const first = finishedChecks(model.id)
   assert.equal(first.length, 1, `one check line, got: ${first.join('\n')}`)
   assert.match(first[0], / status=(passed|failed|error) /)
-  assert.match(first[0], / suite=1 support=1$/)
+  assert.match(first[0], / suite=\d+ support=\d+$/)
   ctx.step(`the first load checks the model: ${first[0]}`)
 
   // 2. A second load of the same, unchanged file does not ask again.

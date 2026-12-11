@@ -25,6 +25,8 @@ mod outdated;
 mod removal;
 #[path = "hold_policy_scope_tests.rs"]
 mod scope;
+#[path = "hold_policy_serve_tests.rs"]
+mod serve;
 
 const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
 

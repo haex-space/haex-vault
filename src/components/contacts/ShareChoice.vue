@@ -12,6 +12,7 @@ import {
   toggleCard,
   toggleDevice,
   toggleHead,
+  toggleIrohRelay,
   toggleRelay,
   toggleValue,
   type ShareSelection,
@@ -35,6 +36,13 @@ const headRows = computed(() =>
 const own = computed(() =>
   props.options.haex.kind === 'own' ? props.options.haex : null,
 )
+/** What an iroh relay row says: that it is one, and which devices are reached through it. */
+function irohRelayLine(relay: string): string {
+  const names = (own.value?.devices ?? [])
+    .filter((device) => device.irohRelay === relay)
+    .map((device) => props.deviceName(device.vaultDeviceUuid))
+  return [t('contacts.share.irohRelay'), ...names].join(' · ')
+}
 const foreignCard = computed(() =>
   props.options.haex.kind === 'card' ? props.options.haex : null,
 )
@@ -137,7 +145,7 @@ const foreignCard = computed(() =>
                 deviceName(device.vaultDeviceUuid)
               }}</span>
               <span class="block truncate text-sm text-muted-foreground">{{
-                `${kindName('haex_iroh')}${device.irohRelay ? ` · ${device.irohRelay}` : ''}`
+                kindName('haex_iroh')
               }}</span>
             </span>
           </label>
@@ -156,6 +164,30 @@ const foreignCard = computed(() =>
               <span class="block truncate">{{ relay }}</span>
               <span class="block text-sm text-muted-foreground">{{
                 kindName('haex_nostr_relay')
+              }}</span>
+            </span>
+          </label>
+        </li>
+        <li
+          v-for="(relay, index) in own.irohRelays"
+          :key="relay"
+          class="px-4 py-3"
+        >
+          <label class="flex items-center gap-3">
+            <ShadcnCheckbox
+              :model-value="
+                selection.haex.kind === 'own' &&
+                selection.haex.irohRelays.includes(relay)
+              "
+              :data-testid="`contacts-share-iroh-relay-${index}`"
+              @update:model-value="
+                selection = toggleIrohRelay(selection, relay)
+              "
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate">{{ relay }}</span>
+              <span class="block truncate text-sm text-muted-foreground">{{
+                irohRelayLine(relay)
               }}</span>
             </span>
           </label>

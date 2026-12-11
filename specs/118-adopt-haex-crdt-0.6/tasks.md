@@ -320,6 +320,10 @@ the sync, and the extension starts again once a migration moved the rows into a 
 
 ## Phase 6: Polish
 
+- [X] T049 Merge `main`: #1360's serve cap (`Replica::served`, `cap_below_parked`) now comes from haex-crdt 0.6.4's
+      `served_progress` (its spec 008), held groups and floors included; `without_capped_rows` stays and compares
+      delivery HLCs; #1360's serve tests run against the crate's holds in
+      `src-tauri/src/sync/hold_policy_serve_tests.rs` and `session_tests.rs`
 - [ ] T042 Full `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test`; `pnpm lint` and the type check for
       the Vue change; code-checks for file size and inline tests
 - [ ] T043 [P] Update `CONTEXT.md` and the docs that describe parking, progress or the no-op provider; prettier on every

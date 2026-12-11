@@ -20,7 +20,13 @@ export type ShareDevice = { devicePubkey: string }
 export type ShareHaex =
   | { kind: 'none' }
   | { kind: 'card' }
-  | { kind: 'own'; canSign: boolean; devices: ShareDevice[]; relays: string[] }
+  | {
+      kind: 'own'
+      canSign: boolean
+      devices: ShareDevice[]
+      relays: string[]
+      irohRelays: string[]
+    }
 
 export type ShareOptions = {
   rows: ShareRow[]
@@ -33,7 +39,7 @@ export type ShareOptions = {
 export type HaexChoice =
   | { kind: 'none' }
   | { kind: 'card' }
-  | { kind: 'own'; devices: string[]; relays: string[] }
+  | { kind: 'own'; devices: string[]; relays: string[]; irohRelays: string[] }
 
 export type ShareSelection = {
   values: string[]
@@ -43,6 +49,15 @@ export type ShareSelection = {
   jobTitle: boolean
   note: boolean
   haex: HaexChoice
+}
+
+/** Older callers may omit irohRelays; keep the dialog's internal choice complete. */
+export type ShareSelectionInput = Omit<ShareSelection, 'haex'> & {
+  haex:
+    | Exclude<HaexChoice, { kind: 'own' }>
+    | (Omit<Extract<HaexChoice, { kind: 'own' }>, 'irohRelays'> & {
+        irohRelays?: string[]
+      })
 }
 
 function hasHead(options: ShareOptions, row: HeadRow): boolean {
@@ -66,6 +81,7 @@ export function selectAll(options: ShareOptions): ShareSelection {
             kind: 'own',
             devices: haex.devices.map((device) => device.devicePubkey),
             relays: [...haex.relays],
+            irohRelays: [...haex.irohRelays],
           }
         : haex.kind === 'card'
           ? { kind: 'card' }
@@ -84,7 +100,7 @@ export function selectNone(options: ShareOptions): ShareSelection {
     note: false,
     haex:
       options.haex.kind === 'own'
-        ? { kind: 'own', devices: [], relays: [] }
+        ? { kind: 'own', devices: [], relays: [], irohRelays: [] }
         : { kind: 'none' },
   }
 }
@@ -147,6 +163,21 @@ export function toggleRelay(
   }
 }
 
+/** One iroh relay of the devices on or off; a device whose relay is off goes without it. */
+export function toggleIrohRelay(
+  selection: ShareSelection,
+  relay: string,
+): ShareSelection {
+  if (selection.haex.kind !== 'own') return selection
+  return {
+    ...selection,
+    haex: {
+      ...selection.haex,
+      irohRelays: toggled(selection.haex.irohRelays, relay),
+    },
+  }
+}
+
 /** Whether the choice gives anything to share (FR-017): a name, a detail, a head field or a card
  * that can go (the own one only where this device can sign it, FR-016). */
 export function canBuild(
@@ -174,7 +205,65 @@ export function toArgs(selection: ShareSelection): ShareSelection {
             kind: 'own',
             devices: [...selection.haex.devices],
             relays: [...selection.haex.relays],
+            irohRelays: [...selection.haex.irohRelays],
           }
         : { kind: selection.haex.kind },
+  }
+}
+
+/** Normalize the serde-defaulted field of an incoming selection before using it internally. */
+export function fromArgs(selection: ShareSelectionInput): ShareSelection {
+  return {
+    ...selection,
+    values: [...selection.values],
+    haex:
+      selection.haex.kind === 'own'
+        ? {
+            kind: 'own',
+            devices: [...selection.haex.devices],
+            relays: [...selection.haex.relays],
+            irohRelays: [...(selection.haex.irohRelays ?? [])],
+          }
+        : { kind: selection.haex.kind },
+  }
+}
+
+/** Keep only the selected addresses that remain available after refreshing share options. */
+export function reconcileOwnSelection(
+  selection: ShareSelection,
+  options: ShareOptions,
+): ShareSelection {
+  if (selection.haex.kind !== 'own' || options.haex.kind !== 'own') {
+    return selection
+  }
+  const availableDevices = new Set(
+    options.haex.devices.map((device) => device.devicePubkey),
+  )
+  const availableRelays = new Set(options.haex.relays)
+  const availableIrohRelays = new Set(options.haex.irohRelays)
+  const devices = selection.haex.devices.filter((item) =>
+    availableDevices.has(item),
+  )
+  const relays = selection.haex.relays.filter((item) =>
+    availableRelays.has(item),
+  )
+  const irohRelays = selection.haex.irohRelays.filter((item) =>
+    availableIrohRelays.has(item),
+  )
+  if (
+    devices.length === selection.haex.devices.length &&
+    relays.length === selection.haex.relays.length &&
+    irohRelays.length === selection.haex.irohRelays.length
+  ) {
+    return selection
+  }
+  return {
+    ...selection,
+    haex: {
+      ...selection.haex,
+      devices,
+      relays,
+      irohRelays,
+    },
   }
 }

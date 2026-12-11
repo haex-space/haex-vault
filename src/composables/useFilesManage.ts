@@ -2,24 +2,18 @@ import { toast } from 'vue-sonner'
 import { invoke } from '@tauri-apps/api/core'
 import type { Entry } from '@bindings/Entry'
 import type { OpenApp } from '@bindings/OpenApp'
-import type { SourceRef } from '@bindings/SourceRef'
-import type { TransferOp } from '@bindings/TransferOp'
 import { asFilesError } from '~/composables/useFiles'
 import { useErrorString } from '~/composables/useErrorString'
 import {
   clickEntry,
   type ClickKeys,
-  type DragPayload,
-  dropOp,
   isLocked,
   type PlaceLock,
   EMPTY_SELECTION,
   type FilesClipboard,
   menuSelection,
-  pasteRefusal,
   pruneSelection,
   type Selection,
-  sameSource,
 } from '~/lib/files/clipboard'
 import { asksBeforeDelete, canCreateEncrypted } from '~/lib/files/encrypted'
 import {
@@ -27,15 +21,10 @@ import {
   shareableSource,
   syncRuleOffer,
 } from '~/lib/files/registry'
+import type { FilesManageOptions } from '~/lib/files/manageOptions'
 import { pickedFromEntry } from '~/lib/files/syncRules'
 import { walletOffer } from '~/lib/files/walletOffer'
-import type { PickedFolder } from '~/components/files/FolderPicker.vue'
-import {
-  entriesMenu,
-  type FilesCommand,
-  folderMenu,
-  type PinCommand,
-} from '~/lib/files/menus'
+import { entriesMenu, type FilesCommand, folderMenu } from '~/lib/files/menus'
 
 /**
  * Managing files in a file browser tab (spec 044 US3): the selection, the context menu and the
@@ -43,38 +32,7 @@ import {
  * dialogs, and the transfers they start (`stores/filesTransfers.ts`). `shown` is the folder as
  * listed, `reload` loads it again, `activate` opens an entry.
  */
-export function useFilesManage(options: {
-  source: Ref<SourceRef>
-  path: Ref<string | null>
-  shown: Ref<Entry[]>
-  tabId: string
-  reload: () => unknown
-  activate: (entry: Entry) => void
-  /** The open source is read-only for this vault (a share at level read, spec 056 FR-034). */
-  readOnlySource?: Ref<boolean>
-  /** Opens the share dialog for an entry of this device or of a storage of the vault (spec 056 US2,
-   * T081). */
-  share?: (entry: Entry) => void
-  /** The tab shows two panels: the menu offers copying and moving into the other one (spec 062). */
-  split?: Ref<boolean>
-  /** The other panel's folder, `null` without one; what it takes in (spec 062). */
-  otherTarget?: () => { lock: PlaceLock } | null
-  /** A drop's transfer is through (a drag from the other panel changes its folder, spec 062 FR-014). */
-  dropped?: (payload: DragPayload, op: FilesClipboard['op']) => void
-  /** Copies or moves entries into the other panel's folder (`useFilesOtherPanel`). */
-  toOther?: (op: FilesClipboard['op'], entries: Entry[]) => void
-  /** Pinning folders to the sidebar (spec 071): what the menu offers for a folder of the open
-   * source, and the change. */
-  pins?: {
-    offer: (target: string) => PinCommand | undefined
-    set: (target: string, on: boolean) => void
-  }
-  /** Starts a sync rule with this folder or file as its source place (spec 073): the panel opens the
-   * sync rule dialog with it. */
-  syncRule?: (place: PickedFolder) => void
-  /** Hands the selected pass files, PDFs and pictures to Wallet's dialogs (spec 092 US9). */
-  wallet?: (entries: Entry[]) => void
-}) {
+export function useFilesManage(options: FilesManageOptions) {
   const { source, path, shown, tabId, reload, activate } = options
   const { t } = useI18n()
   const { errString } = useErrorString()
@@ -216,68 +174,20 @@ export function useFilesManage(options: {
     return code ? t(`files.error.${code}`) : errString(cause)
   }
 
-  /** Starts a transfer; a refusal shows as a message. Whether it started. */
-  async function startAsync(
-    op: TransferOp,
-    from: SourceRef,
-    paths: string[],
-    to: string | null,
-    onDone?: () => void,
-    targetSource: SourceRef = source.value,
-  ): Promise<boolean> {
-    try {
-      await transfers.startAsync(
-        op,
-        from,
-        paths,
-        to === null ? null : { source: targetSource, path: to },
-        tabId,
-        // A storage is not watched: its folder loads again once the transfer is through.
-        () => {
-          void reload()
-          onDone?.()
-        },
-      )
-      return true
-    } catch (cause) {
-      toast.error(errorText(cause))
-      return false
-    }
-  }
-
-  /**
-   * Copies or moves `clip` into the folder `target` of `targetSource` (paste, a drop inside haex-vault,
-   * or the other panel's folder, spec 062). Whether the transfer started; `onDone` runs when it is
-   * through.
-   */
-  async function placeAsync(
-    clip: FilesClipboard,
-    target: string,
-    targetLock: PlaceLock,
-    targetSource: SourceRef = source.value,
-    onDone?: () => void,
-  ): Promise<boolean> {
-    const refusal = pasteRefusal(
-      clip.op,
-      clip.folder,
-      clip.items,
-      { path: target, ...targetLock },
-      sameSource(clip.source, targetSource),
-    )
-    if (refusal === 'nothing') return false
-    if (refusal) {
-      toast.error(t(`files.error.${refusal}`))
-      return false
-    }
-    return await startAsync(
-      clip.op === 'cut' ? 'move' : 'copy',
-      clip.source as SourceRef,
-      clip.items.map((item) => item.path),
-      target,
-      onDone,
-      targetSource,
-    )
-  }
+  // Starting transfers, pasting and dropping (`useFilesPlacement`).
+  const { startAsync, placeAsync, onDrop, importDropped } = useFilesPlacement({
+    options,
+    source,
+    path,
+    tabId,
+    reload,
+    transfers,
+    selection,
+    folderOwned,
+    entryAt,
+    t,
+    errorText,
+  })
 
   const naming = ref(false)
   const renaming = ref<Entry | null>(null)
@@ -523,43 +433,6 @@ export function useFilesManage(options: {
     if (!found || ('disabled' in found && found.disabled)) return false
     void run(command, targets)
     return true
-  }
-
-  function onDrop(
-    payload: DragPayload,
-    target: string,
-    keys: { ctrl: boolean; alt: boolean },
-  ) {
-    // Dropped onto itself.
-    if (payload.items.some((item) => item.path === target)) return
-    const op = dropOp(sameSource(payload.source, source.value), {
-      ...keys,
-      mac: /Mac/.test(navigator.userAgent),
-    })
-    const lock: PlaceLock = {
-      haexOwned:
-        target === path.value
-          ? folderOwned.value
-          : (entryAt(target)?.haexOwned ?? false),
-      readOnly: options.readOnlySource?.value ?? false,
-    }
-    selection.value = EMPTY_SELECTION
-    void placeAsync({ ...payload, op }, target, lock, undefined, () =>
-      options.dropped?.(payload, op),
-    )
-  }
-
-  async function importDropped(paths: string[]) {
-    if (!path.value) return
-    try {
-      await transfers.importAsync(
-        paths,
-        { source: source.value, path: path.value },
-        tabId,
-      )
-    } catch (cause) {
-      toast.error(errorText(cause))
-    }
   }
 
   function clearSelection() {

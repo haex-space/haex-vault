@@ -62,28 +62,72 @@ pub const SHIM: &str = r#"(() => {
     subtree: true, childList: true, characterData: true,
   });
 
+  // A close guard is a `beforeunload` listener that asks to stop the unload, not any listener:
+  // development tooling (Vite's client) listens to `beforeunload` for its own bookkeeping and
+  // never objects. haex-vault's close check is synchronous, so the shim answers ahead of time: it
+  // dispatches a cancelable `beforeunload` to the frame's own listeners and reports whether one
+  // objected (preventDefault, a string `returnValue`, or a handler return value), as a browser
+  // would before it unloads. The answer is refreshed after changes inside the frame and on a timer
+  // while a listener exists.
   const guards = new Set();
   let propertyGuard = null;
   let lastGuard = null;
+  let probing = false;
+  let probeTimer = null;
+  let pollTimer = null;
+  const objects = () => {
+    let objected = false;
+    const event = new Event('beforeunload', { cancelable: true });
+    Object.defineProperty(event, 'returnValue', {
+      configurable: true,
+      get: () => (objected ? 'x' : ''),
+      set: (value) => { if (value !== '' && value !== true) objected = true; },
+    });
+    probing = true;
+    try {
+      window.dispatchEvent(event);
+      if (typeof propertyGuard === 'function') {
+        const result = propertyGuard.call(window, event);
+        if (result !== undefined && result !== null) objected = true;
+      }
+    } catch (_) {
+      objected = true;
+    } finally {
+      probing = false;
+    }
+    return objected || event.defaultPrevented;
+  };
   const reportGuard = () => {
-    const active = guards.size > 0 || typeof propertyGuard === 'function';
+    const listening = guards.size > 0 || typeof propertyGuard === 'function';
+    const active = listening && objects();
+    if (listening && pollTimer === null) pollTimer = setInterval(reportGuard, 1000);
+    if (!listening && pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
     if (active === lastGuard) return;
     lastGuard = active;
     send({ type: 'closeGuard', active });
   };
+  const probeSoon = () => {
+    if (probing || probeTimer !== null) return;
+    probeTimer = setTimeout(() => { probeTimer = null; reportGuard(); }, 50);
+  };
   window.addEventListener = function (type, listener, options) {
-    if (type === 'beforeunload' && listener) { guards.add(listener); reportGuard(); }
-    return listen(type, listener, options);
+    const added = listen(type, listener, options);
+    if (type === 'beforeunload' && listener) { guards.add(listener); probeSoon(); }
+    return added;
   };
   window.removeEventListener = function (type, listener, options) {
-    if (type === 'beforeunload') { guards.delete(listener); reportGuard(); }
-    return unlisten(type, listener, options);
+    const removed = unlisten(type, listener, options);
+    if (type === 'beforeunload') { guards.delete(listener); probeSoon(); }
+    return removed;
   };
   Object.defineProperty(window, 'onbeforeunload', {
     configurable: true,
     get: () => propertyGuard,
-    set: (value) => { propertyGuard = value; reportGuard(); },
+    set: (value) => { propertyGuard = value; probeSoon(); },
   });
+  for (const type of ['input', 'change', 'keyup', 'pointerup', 'visibilitychange']) {
+    listen(type, probeSoon, true);
+  }
   window.close = () => send({ type: 'close' });
 
   listen('keydown', (event) => {
