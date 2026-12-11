@@ -166,6 +166,7 @@ where
     let secret = host.code.session_secret(&nonce_h, &nonce_n);
     let prepared = prepare(host, joiner, as_main, *secret).await?;
     write_value(send, &LinkMessage::Decision { accepted: true }, FRAME_LIMIT).await?;
+    super::trust::send_trust(send, host.replica).await?;
 
     let replica = Arc::clone(host.replica);
     let mut outbox =

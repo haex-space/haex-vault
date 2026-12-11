@@ -11,6 +11,7 @@ fn column(value: serde_json::Value) -> ColumnChange {
         value,
         device_id: "scanner".to_string(),
         sig: None,
+        delivered_at: None,
     }
 }
 
@@ -83,4 +84,38 @@ fn a_page_survives_postcard() {
     };
     let bytes = postcard::to_stdvec(&page).expect("encode");
     assert_eq!(postcard::from_bytes::<Page>(&bytes).expect("decode"), page);
+}
+
+#[test]
+fn a_change_carries_its_signature_and_its_delivery_stamp() {
+    let mut original = column(json!("v"));
+    original.sig = Some(json!("01abcd"));
+    original.delivered_at = Some("7000000000000000009/2".to_string());
+    let change = Change::from_column(&original);
+    assert_eq!(change.sig, "01abcd");
+    assert_eq!(change.delivery_hlc(), "7000000000000000009/2");
+    let bytes = postcard::to_stdvec(&change).expect("encode");
+    let back = postcard::from_bytes::<Change>(&bytes)
+        .expect("decode")
+        .to_column()
+        .expect("a decodable change");
+    assert_eq!(back.sig, Some(json!("01abcd")));
+    assert_eq!(back.delivered_at, original.delivered_at);
+    assert_eq!(
+        back.hlc_timestamp, original.hlc_timestamp,
+        "the value's own HLC stays"
+    );
+}
+
+#[test]
+fn a_change_shipped_by_its_own_write_is_delivered_under_its_own_hlc() {
+    let change = Change::from_column(&column(json!("v")));
+    assert_eq!(change.delivery_hlc(), "7000000000000000000/1");
+    assert!(change.sig.is_empty());
+    assert_eq!(change.to_column().expect("decode").sig, None);
+}
+
+#[test]
+fn the_protocol_with_signed_changes_is_version_3() {
+    assert_eq!(crate::sync::wire::PROTOCOL_VERSION, 3);
 }

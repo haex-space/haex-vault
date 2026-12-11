@@ -28,6 +28,7 @@ use crate::sync::signing::Domain;
 mod envelope;
 mod stored;
 
+use crate::sync::row_ids::row_id_sql;
 use envelope::{
     authorized_by_main, envelope_row, generation_list_generation, store_own_key, to_i64, unwrap,
 };
@@ -179,9 +180,13 @@ pub fn issue_generation(
         };
         let authorization = sign(Domain::KeyEnvelope, &record, &issuer.device_secret)?;
         tx.execute(
-            "INSERT OR IGNORE INTO vault_key_envelopes \
-               (key_id, recipient, sender, envelope, device_list_hash, authorization) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            concat!(
+                "INSERT OR IGNORE INTO vault_key_envelopes \
+                   (id, key_id, recipient, sender, envelope, device_list_hash, authorization) \
+                 VALUES (",
+                row_id_sql!("vault_key_envelopes", "?1, ?2"),
+                ", ?1, ?2, ?3, ?4, ?5, ?6)"
+            ),
             params![
                 key.key_id.as_slice(),
                 device.device_pubkey.as_slice(),

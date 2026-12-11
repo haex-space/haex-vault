@@ -3809,7 +3809,8 @@
       "migration_missing": "Eine angewendete Migration fehlt in dieser Fassung",
       "database_unavailable": "Die Datenbank war nicht erreichbar",
       "parked_limit": "Zu viele Daten warten auf die Installation; der Sync dieser Erweiterung hält an, bis sie hier installiert oder mit „Daten löschen“ entfernt ist",
-      "dev_prefix_conflict": "Auf diesem Gerät läuft eine Entwicklungsfassung"
+      "dev_prefix_conflict": "Auf diesem Gerät läuft eine Entwicklungsfassung",
+      "incompatible_table": "Eine Tabelle dieser Fassung hat einen Schlüssel, den der Sync nicht mehr zulässt; ihre Daten bleiben auf diesem Gerät, bis ein Update der Erweiterung sie überführt"
     },
     "dev": {
       "badge": "Entwicklung",

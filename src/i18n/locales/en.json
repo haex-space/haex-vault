@@ -3809,7 +3809,8 @@
       "migration_missing": "This version lacks an applied migration",
       "database_unavailable": "The database was not available",
       "parked_limit": "Too much data waits for the installation; syncing this extension pauses until it is installed here or removed with “delete data”",
-      "dev_prefix_conflict": "A development version runs on this device"
+      "dev_prefix_conflict": "A development version runs on this device",
+      "incompatible_table": "A table of this version is keyed in a way the sync no longer allows; its data stays on this device until an update of the extension moves it"
     },
     "dev": {
       "badge": "Dev",

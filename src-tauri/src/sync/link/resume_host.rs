@@ -305,6 +305,7 @@ impl ResumeHost {
             HANDSHAKE_FRAME_LIMIT,
         )
         .await?;
+        super::trust::send_trust(send, &self.replica).await?;
 
         let transfer = transfer_message(&self.replica, &self.keys, self.vault, &record).await?;
         let name = record.peer_name.clone();
