@@ -46,6 +46,8 @@ let logReadable = true
 
 /** Counts full loads; a refresh or an older page that a full load overtook is dropped. */
 let generation = 0
+let listRevision = 0
+let hasInstalledPage = false
 let readRequest = 0
 let reachRequest = 0
 let refreshing = false
@@ -127,34 +129,45 @@ function failed(error: unknown) {
   toast.error(errString(error), { id: LOAD_ERROR_TOAST })
 }
 
-async function loadNewestAsync() {
+async function loadNewestAsync(resetPagination = false) {
   const current = ++generation
+  if (resetPagination) {
+    listRevision += 1
+    hasInstalledPage = false
+    entries.value = []
+    more.value = false
+    loading.value = true
+  }
+  const revision = listRevision
   try {
     const page = await readAsync({ newerThan: null, olderThan: null })
-    if (disposed || current !== generation) return
+    if (disposed || current !== generation || revision !== listRevision) return
     entries.value = page.entries
     more.value = page.more
+    hasInstalledPage = true
   } catch (error) {
-    if (!disposed && current === generation) failed(error)
+    if (!disposed && current === generation && revision === listRevision) failed(error)
   } finally {
     if (current === generation) loading.value = false
   }
 }
 
 async function loadOlderAsync() {
+  if (!hasInstalledPage || loading.value) return
   const oldest = entries.value.at(-1)
   if (!oldest) return
   const current = generation
+  const revision = listRevision
   try {
     const page = await readAsync({
       newerThan: null,
       olderThan: cursorOf(oldest),
     })
-    if (disposed || current !== generation) return
+    if (disposed || current !== generation || revision !== listRevision) return
     entries.value = mergeEntries(entries.value, page.entries)
     more.value = page.more
   } catch (error) {
-    if (!disposed && current === generation) failed(error)
+    if (!disposed && current === generation && revision === listRevision) failed(error)
   }
 }
 
@@ -182,7 +195,10 @@ async function refreshAsync() {
       )
       if (disposed || current !== generation) continue
       if (found === null) await loadNewestAsync()
-      else entries.value = mergeEntries(entries.value, found)
+      else {
+        listRevision += 1
+        entries.value = mergeEntries(entries.value, found)
+      }
       void loadReachAsync()
     } while (refreshAgain && !disposed)
   } catch (error) {
@@ -196,7 +212,7 @@ async function refreshAsync() {
 watch(
   () => [filters.kinds, filters.sources, filters.text.trim()],
   () => {
-    void loadNewestAsync()
+    void loadNewestAsync(true)
   },
   { deep: true },
 )

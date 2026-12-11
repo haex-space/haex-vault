@@ -14,6 +14,7 @@ export const useMessageHistoryFiltersStore = defineStore(
     const kinds = ref<MessageHistoryKind[]>([])
     const sources = ref<MessageHistorySource[]>([])
     const text = ref('')
+    const resetVersion = ref(0)
     const active = computed(
       () =>
         kinds.value.length > 0 ||
@@ -24,7 +25,8 @@ export const useMessageHistoryFiltersStore = defineStore(
       kinds.value = []
       sources.value = []
       text.value = ''
+      resetVersion.value += 1
     }
-    return { kinds, sources, text, active, reset }
+    return { kinds, sources, text, resetVersion, active, reset }
   },
 )
