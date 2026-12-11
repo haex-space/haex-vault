@@ -179,6 +179,8 @@ fn open_new_database(
     // Spec 022: secure_delete from the start; the VACUUM queued by migration 0020 is cheap on an
     // empty vault.
     crate::storage::maintenance::run_after_open(&db);
+    // Spec 118: nothing is parked in a new vault; the old tables go.
+    crate::sync::legacy_park_import::run_after_open(&db);
     // Spec 024: vault identity, device keys, first device list and content key.
     crate::sync::genesis::run_after_open(&db, installation_id_file, true);
     // Spec 069: the preset marketplace as an ordinary row (research R10).

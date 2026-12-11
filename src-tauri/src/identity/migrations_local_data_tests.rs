@@ -22,6 +22,11 @@ use crate::local_data::Class;
 const EN: &str = include_str!("../../../src/i18n/locales/en.json");
 const DE: &str = include_str!("../../../src/i18n/locales/de.json");
 
+/// The two tables of the old park system (spec 118): the migrations still create them, because a
+/// vault written by an older version carries rows in them that `sync::legacy_park_import` reads
+/// and drops right after the vault opens, so they never stay on a device and have no kind.
+const LEGACY_PARK_TABLES: [&str; 2] = ["sync_parked_groups_no_sync", "sync_progress_no_sync"];
+
 /// The names of the tables of a fresh, fully migrated vault.
 fn tables_of_a_migrated_vault() -> BTreeSet<String> {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -50,6 +55,7 @@ async fn every_device_local_table_of_a_migrated_vault_has_a_kind() {
         .iter()
         .filter(|name| name.to_ascii_lowercase().ends_with(NO_SYNC_SUFFIX))
         .filter(|name| kind_of_table(name).is_none())
+        .filter(|name| !LEGACY_PARK_TABLES.contains(&name.as_str()))
         .collect();
     assert!(
         without_kind.is_empty(),

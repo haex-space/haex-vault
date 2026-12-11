@@ -1,0 +1,61 @@
+//! The retry after a pull (spec 017, research R10; spec 118, FR-006). Part of [`super`].
+//!
+//! haex-crdt retries held groups itself after a migration and whenever a batch can complete
+//! them. A pull can change what holds a group without any of that: it can drop a group marked
+//! for a fresh copy that its origin passed without bringing one, and the groups of its extension
+//! that waited behind it are then free; an extension can have become ready while the pull ran.
+//! Retrying once at the end of every pull that leaves something held covers both. Nothing held,
+//! nothing to do.
+
+use std::collections::BTreeSet;
+
+use haex_crdt::Database;
+
+use super::grouping::changed_table_name;
+use crate::sync::security_log;
+
+/// What [`retry_after_pull`] released.
+#[derive(Debug, Default)]
+pub(crate) struct Released {
+    /// Groups held before that apply now.
+    pub groups: usize,
+    /// The tables they changed, for the follow-up work after a pull.
+    pub tables: BTreeSet<String>,
+}
+
+/// Retries every held group when any is held; a failure is logged and leaves them held.
+pub(crate) fn retry_after_pull(db: &Database) -> Released {
+    let held = match db.held_groups() {
+        Ok(held) => held,
+        Err(error) => {
+            log::warn!("sync: listing the held groups failed: {error}");
+            return Released::default();
+        }
+    };
+    if held.is_empty() {
+        return Released::default();
+    }
+    let outcome = match db.retry_held() {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            log::warn!("sync: retrying the held groups failed: {error}");
+            return Released::default();
+        }
+    };
+    security_log::refused_groups(&outcome.refused, security_log::EARLIER_DELIVERY);
+    let tables = outcome
+        .released
+        .iter()
+        .flat_map(|group| {
+            held.iter()
+                .find(|h| h.origin == group.origin && h.hlc == group.hlc)
+                .into_iter()
+                .flat_map(|h| &h.tables)
+        })
+        .filter_map(|table| changed_table_name(table))
+        .collect();
+    Released {
+        groups: outcome.released.len(),
+        tables,
+    }
+}

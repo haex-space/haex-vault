@@ -7,7 +7,7 @@
 //! check, the applied migrations kept, pending migrations) and its state on this device written.
 //! A disabled one only gets `disabled` as its state. The tables of an extension that does not run
 //! here, disabled or removed with "keep data", follow its migrations in the vault all the same, so
-//! its synced rows have somewhere to go (FR-008, FR-037). Then parked sync groups whose tables now exist are replayed. haex-vault's window hears
+//! its synced rows have somewhere to go (FR-008, FR-037). Then the sync groups held for tables that now exist are retried. haex-vault's window hears
 //! `extension-status-changed` for every changed state, with `reload` when the effective bundle of
 //! a running extension changed, so its open tabs load the new one (FR-038).
 
@@ -33,7 +33,6 @@ use crate::passwords::clock::unix_millis;
 use crate::state::AppState;
 use crate::storage::query::Query;
 use crate::storage::wm_session_commands::current_device_uuid;
-use crate::sync::inbound::park;
 use crate::vault_gate::VaultDb;
 
 /// Event for haex-vault's window: an extension's state on this device changed.
@@ -131,8 +130,11 @@ pub fn reconcile(
             Err(error) => log::warn!("extension {}: following failed: {error}", extension.id),
         }
     }
-    if let Err(error) = park::replay_ready(&db.database(), &|| false) {
-        log::warn!("extensions: replaying parked sync groups failed: {error}");
+    // What an extension waited for may have arrived: its tables from a migration (haex-crdt
+    // retries after that itself), the clear-up of a data deletion, the unload of a development
+    // version. Retry the held groups, scope by scope in HLC order.
+    if let Err(error) = db.database().retry_held() {
+        log::warn!("extensions: retrying held sync groups failed: {error}");
     }
     Ok(changed)
 }
@@ -276,9 +278,9 @@ fn follow(
 }
 
 /// Applies the pending migrations of an extension that does not run on this device, so its tables
-/// follow and rows for them do not wait parked: a disabled one from its verified effective bundle
+/// follow and rows for them do not wait held: a disabled one from its verified effective bundle
 /// (FR-003), one removed with "keep data" from its kept migration rows (FR-008), since no bundle
-/// is left. A failure is logged: rows for its tables wait parked until a later run succeeds.
+/// is left. A failure is logged: rows for its tables wait held until a later run succeeds.
 fn keep_tables(db: &VaultDb, extension: &Registered, now_ms: i64) {
     let id = extension.id;
     // The tables of that prefix here are a development version's (US12, research R16).
