@@ -46,13 +46,13 @@ A). I is last.
 
 ## Phase 1: Setup
 
-- [ ] T001 Write `docs/adr/0031-public-test-vault-passphrase.md` (follows ADR 0012): the published test vault has a
+- [x] T001 Write `docs/adr/0031-public-test-vault-passphrase.md` (follows ADR 0012): the published test vault has a
       well-known passphrase on purpose, protects nothing, is never committed, and is built by a script and published as a
       release asset (research R3, constitution I). This is the condition of the constitution check.
-- [ ] T002 [P] Create the module `src-tauri/src/selftest/mod.rs` (state type `SelfTest` with the one-run guard, the event
+- [x] T002 [P] Create the module `src-tauri/src/selftest/mod.rs` (state type `SelfTest` with the one-run guard, the event
       names `selftest://progress`, `selftest://state`, `selftest://window-checks`) and register `mod selftest;` in
       `src-tauri/src/lib.rs`; types that reach the page derive `ts-rs` into `src/types/bindings/`.
-- [ ] T003 Write the migration `src-tauri/src/identity/migrations_selftest.rs` with the tables
+- [x] T003 Write the migration `src-tauri/src/identity/migrations_selftest.rs` with the tables
       `selftest_state_no_sync` (one row, `CHECK (id = 1)`), `selftest_runs_no_sync` and `selftest_results_no_sync`
       (`ON DELETE CASCADE`, primary key `(run_id, seq)`) exactly as in [data-model.md](data-model.md), hand-written like
       0074 and 0075 (`drizzle:generate` is broken), registered in `haex_migration_source`. In
@@ -68,31 +68,31 @@ A). I is last.
 **Open points of research.md, answered before the code that depends on them.** Each answer is a short section appended to
 research.md ("Answers, 2026-12-..") with file and function names, so the code tasks can cite them.
 
-- [ ] T004 [P] Inventory the entry points that start sync, link a device or share, to refuse them in the published vault
+- [x] T004 [P] Inventory the entry points that start sync, link a device or share, to refuse them in the published vault
       (R2): the sync endpoint start in `instances/session_services.rs`, `instances/link_vault.rs`,
       `sync/connection_commands.rs`, the share commands of files and contacts, and any other `grep` finds. List them in
       research.md.
-- [ ] T005 [P] Find the tables the replica reads for outbound changes (R10): `haex_crdt_dirty_tables`, the change log and the
+- [x] T005 [P] Find the tables the replica reads for outbound changes (R10): `haex_crdt_dirty_tables`, the change log and the
       progress vectors, read in `sync/replica.rs`. Record exactly which rows and columns make up "what the sync would send".
-- [ ] T006 [P] Read `src-tauri/src/extensions/agent_tools/` (`tool.rs`, `frame_request.rs`, `registration.rs`) and decide how
+- [x] T006 [P] Read `src-tauri/src/extensions/agent_tools/` (`tool.rs`, `frame_request.rs`, `registration.rs`) and decide how
       the app calls `selftest.run` without the agent's per-call prompt (R7): call the registry's link directly, or add a
       host caller with the same limits. Record the decision and the limits.
-- [ ] T007 [P] Decide where the embedded bundle of the test extension lives in the app's resources and what it adds to the
+- [x] T007 [P] Decide where the embedded bundle of the test extension lives in the app's resources and what it adds to the
       installers (R7), and record it.
-- [ ] T008 Write `src-tauri/src/selftest/suite.rs` first as types and tests (`suite_tests.rs`): `Check` (id, suite,
+- [x] T008 Write `src-tauri/src/selftest/suite.rs` first as types and tests (`suite_tests.rs`): `Check` (id, suite,
       dependencies, deadline, `run`), `Outcome` (`Passed`, `Failed{tried, seen}`, `Skipped{reason}`,
       `NotApplicable{reason}`, `Measurement{value, unit, target}`), `Suite`, and the registry of suites; ids are unique.
-- [ ] T009 Write `src-tauri/src/selftest/store.rs` with tests first (`store_tests.rs`): insert a run, insert a result as it
+- [x] T009 Write `src-tauri/src/selftest/store.rs` with tests first (`store_tests.rs`): insert a run, insert a result as it
       arrives, read a run and its results, list runs with the space each takes, delete a run (cascade), every write asks
       `barrier::writers_allowed("self-test")` and is refused while the kind is being cleared. Add `SelfTestOwner` in
       `src-tauri/src/selftest/owner.rs`, registered in `owner_of("self-test")` of `local_data/owner.rs`: `busy` while a run
-      is active (the deletion is refused with the reason), `before` removes the scratch folders; test first in
+      is active (the deletion is refused with the reason), nothing else (the scratch folders are the kind `cache`, not this one); test first in
       `owner_tests.rs`.
-- [ ] T010 Write `src-tauri/src/selftest/eligibility.rs` with tests first (`eligibility_tests.rs`): developer mode off gives a
+- [x] T010 Write `src-tauri/src/selftest/eligibility.rs` with tests first (`eligibility_tests.rs`): developer mode off gives a
       refusal; an ordinary vault gives `Refused(reason)`; a declared vault gives `Declared`; the answer is computed from the
       one declaration row and nothing else is read; a refused start leaves the vault file byte for byte the same (SC-003,
       hash the file around the attempt).
-- [ ] T011 Write `src-tauri/src/selftest/declaration.rs` and the commands `selftest_status`, `selftest_declare`,
+- [x] T011 Write `src-tauri/src/selftest/declaration.rs` and the commands `selftest_status`, `selftest_declare`,
       `selftest_undeclare`, `selftest_set_reference` in `src-tauri/src/selftest/commands.rs` (register in
       `command_list.rs`; no catalog action, they are guardrails): tests first for declare (refused for the published vault),
       undeclare (refused for the published vault, FR-009), the reference mark, and that all of it is stored only in
