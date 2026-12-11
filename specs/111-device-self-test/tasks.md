@@ -46,9 +46,9 @@ A). I is last.
 
 ## Phase 1: Setup
 
-- [x] T001 Write `docs/adr/0031-public-test-vault-passphrase.md` (follows ADR 0012): the published test vault has a
-      well-known passphrase on purpose, protects nothing, is never committed, and is built by a script and published as a
-      release asset (research R3, constitution I). This is the condition of the constitution check.
+- [x] T001 Write `docs/adr/0031-public-test-vault-passphrase.md` (follows ADR 0012): each build generates a passphrase for
+      the published test vault, delivers it only with the matching artifact, and never commits it or the encrypted vault
+      (research R3, constitution I). This is the condition of the constitution check.
 - [x] T002 [P] Create the module `src-tauri/src/selftest/mod.rs` (state type `SelfTest` with the one-run guard, the event
       names `selftest://progress`, `selftest://state`, `selftest://window-checks`) and register `mod selftest;` in
       `src-tauri/src/lib.rs`; types that reach the page derive `ts-rs` into `src/types/bindings/`.
@@ -121,18 +121,19 @@ published vault: the known entries, a banner, sync, link and share refused, no c
       T004; no connection is opened, SC-004).
 - [ ] T015 [US2] Set `AppState::published_test_vault` at the unlock after the check and make every entry point of T004 read
       it and refuse with a reason, until T014 passes.
-- [ ] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds the published vault deterministically from a public
-      seed (identity, device names, the known entries, the test extension installed from its bundle when F has landed, the
-      published passphrase), prints the content fingerprint. A test (`build_test_vault_tests.rs` beside the module it uses)
-      builds twice and compares fingerprints. The file is never committed: its output path is in `.gitignore`.
+- [ ] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds deterministic content from a public seed (identity,
+      device names, known entries, and the test extension installed from its bundle when F has landed), generates a fresh
+      passphrase for the build, and prints the content fingerprint. A test (`build_test_vault_tests.rs` beside the module it
+      uses) builds twice and compares fingerprints. The encrypted file and passphrase are never committed; the output path
+      is in `.gitignore`.
 - [ ] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
-      vault, checks that its fingerprint equals the constant, and uploads it as a workflow artifact; the release attaches it
-      (R3). Document the passphrase as a public test value next to ADR 0031.
+      vault, checks that its fingerprint equals the constant, and uploads the vault and generated passphrase together as one
+      workflow artifact; the release attaches that artifact (R3). Do not write the passphrase to logs or tracked files.
 - [ ] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
       `src/components/settings/developer/TestVaultBanner.vue` in the workspace shell, texts in `src/i18n/locales/{en,de}.json`
       with a `data-testid`; a check in `scripts/check-templates.ts` style that the banner is mounted.
 - [ ] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
-      opens with the published passphrase, holds exactly the documented entries, shows the banner, sync, link and share are
+      opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
@@ -217,10 +218,11 @@ names the device, the saved file holds the page's results; a forced failure skip
 ## Phase 6: User Story 6 - proof that a run writes nothing that syncs (P2)
 
 - [ ] T041 [P] [US6] Write `src-tauri/src/selftest/sync_digest_tests.rs` first for the digest of T005: equal before and after
-      a run in a vault that syncs (SC-009); a deliberate write to a synced table by a test check changes it, so the test
-      proves the digest can fail.
+      a run in a vault that syncs (SC-009); a deliberate write to a synced table by a test check changes it, including when
+      a parked group holds the transport cap, so the test proves the digest covers changes that will be sent later.
 - [ ] T042 [US6] Implement `sync_digest.rs` until T041 passes and make the runner take the digest before and after and fail
-      the run when they differ.
+      the run when they differ. The digest covers all pending local CRDT writes and progress, including parked groups, before
+      per-transfer caps are applied.
 - [ ] T043 [P] [US6] Test in `src-tauri/src/selftest/report_content_tests.rs`: a vault seeded with known secrets runs the
       whole engine; none of them is in the report or in its log lines (SC-011); the same run makes no outgoing network call (FR-020: a fake
       endpoint counts zero requests).

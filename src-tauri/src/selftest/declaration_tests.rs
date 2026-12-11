@@ -133,6 +133,7 @@ fn open_copy(dir: &std::path::Path) -> Database {
 
 #[test]
 fn a_copy_of_the_vault_file_keeps_the_declaration_and_the_results() {
+    let _turn = super::test_support::turn();
     let (dir, db) = open_test_vault();
     let vault = VaultGate::new().vault_db(Arc::new(db)).unwrap();
     vault

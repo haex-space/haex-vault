@@ -3,7 +3,7 @@
 /**
  * What the developer page shows about the self-test of this vault.
  */
-export type SelfTestStatus = { developerMode: boolean, eligibility: import("./SelfTestEligibility.js").SelfTestEligibility, declaredAtMs: number | null, referenceDevice: boolean, 
+export type SelfTestStatus = { developerMode: boolean, eligibility: import("./SelfTestEligibility.js").SelfTestEligibility, declaredAtMs: number | null, referenceDevice: boolean,
 /**
  * The run in progress, `null` when none.
  */

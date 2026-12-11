@@ -35,19 +35,18 @@ that differs is not the published one, the edge case of the spec). The fingerpri
 builds and systems, which a file hash is not.
 
 **Alternatives**: A stored "this is a test vault" setting: rejected by the operator (FR-005). A signature over the vault:
-needs a key that protects something, and the passphrase is public anyway.
+needs a key that protects something; identity and content fingerprint are enough for this test-only artifact.
 
 ## R3. Where the published vault comes from, and the constitution
 
-**Decision**: The file is **not committed**. `src-tauri/examples/build_test_vault.rs` builds it deterministically from a
-public seed (identity, device names, the known entries, the test extension installed from its bundle, a published
-passphrase), prints the content fingerprint, and a CI job builds it, checks that the fingerprint equals the constant in the
-app and uploads it as a workflow artifact; the release attaches it. The passphrase is a documented test value. A new ADR
-(`0031`; `0030` is taken, a task of the first stage) records that, following ADR 0012.
+**Decision**: The encrypted file and its passphrase are **not committed**. `src-tauri/examples/build_test_vault.rs` builds
+deterministic content from a public seed (identity, device names, the known entries, and the test extension installed from
+its bundle), generates a fresh passphrase for that build, and prints the content fingerprint. CI checks the fingerprint
+against the constant in the app and uploads the vault with its passphrase as one workflow artifact; the release attaches
+that artifact. The passphrase is never written to tracked files or logs. ADR 0031 records this boundary.
 
-**Rationale**: Principle I forbids committing passwords and encrypted secret blobs. A vault file is both. ADR 0012 already
-established the pattern for test keys derived from a public seed; the passphrase is the same case (protects nothing, says so,
-used only in tests). Not committing the file keeps the literal rule and costs one CI job.
+**Rationale**: Principle I forbids committing passwords and encrypted secret blobs, including test credentials. Keeping the
+generated passphrase with the artifact lets anyone who downloads it open the vault without putting a password in git.
 
 ## R4. Declaration and the state of the self-test
 
@@ -268,12 +267,11 @@ refusals, because spec 110 and later specs may add entries.
 
 ### A2. What the sync would send (R10, T005)
 
-The sender reads `sync_progress_no_sync` (`sync/progress.rs::stored`) for its progress, then scans every table that has
-`haex_hlc_no_sync` and does not end in `_no_sync` (`sync/replica.rs::synced_tables`) with
-`scan_table_for_local_changes` (`sync/outbound.rs::serve_pull_with_budget`). `serve_pull(replica, &Vector::new())` is
-therefore the snapshot of everything a peer would receive. The digest of stage E is a SHA-256 over the changes of that
-snapshot (table, row key, column, value, hlc), taken before and after a run. Rows and columns that make it up: the cells of
-every synced table, the delete log included. The `_no_sync` tables of the self-test are outside it by name.
+The self-test digest covers all pending local CRDT writes and progress vectors, including changes in parked groups beyond
+a per-transfer cap. `serve_pull(replica, &Vector::new())` alone is not a sufficient snapshot: `serve_pull_with_budget`
+omits changes above its served cap and can omit all cells of a row that contains both sent and capped cells. The digest
+must read the replica's dirty-table and change-log paths plus parked-group storage before any transfer cap is applied.
+T041-T042 must prove it changes for a write hidden by a parked group. `_no_sync` tables of the self-test are outside it.
 
 ### A3. Calling the test extension as a tool (R7, T006)
 
@@ -282,8 +280,9 @@ The permission prompt of the agent sits in the chat's tool pipeline (`chat/tools
 that it builds itself from the extension's definition (`agent_tools::defs`), with a `Links` implementation that opens the
 frame of the test extension (`Links::open`), and so no prompt appears. The limits stay those of an agent call: the result is
 capped at 64 KiB (`MAX_RESULT_BYTES`), and the timeout is set with `ExtensionTool::with_timeout` to the deadline of the
-suite, not the 60 s default. Only the extension with the id of the bundled test extension may be called this way, and only
-while the gate of `eligibility.rs` says `Published` or `Declared`.
+suite, not the 60 s default. Any installed extension that follows the published test-extension contract may be called this
+way, and only while the gate of `eligibility.rs` says `Published` or `Declared`. Results remain untrusted and carry the
+extension id and name, as required by FR-011.
 
 ### A4. Where the bundle of the test extension lives (R7, T007)
 

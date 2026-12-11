@@ -1,18 +1,14 @@
 //! Tests of the runs and results store (spec 111 T009).
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, MutexGuard};
 
 use super::store::*;
 use crate::local_data::{barrier, KindId};
 use crate::passwords::test_support::open_test_vault;
 use crate::vault_gate::{VaultDb, VaultGate};
 
-/// The write barrier is process-wide, so the tests that write take turns: the one that holds the
-/// barrier must not refuse the others.
-static TURN: Mutex<()> = Mutex::new(());
-
 fn vault() -> (tempfile::TempDir, VaultDb, MutexGuard<'static, ()>) {
-    let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    let turn = super::test_support::turn();
     let (dir, db) = open_test_vault();
     let vault = VaultGate::new().vault_db(Arc::new(db)).unwrap();
     (dir, vault, turn)

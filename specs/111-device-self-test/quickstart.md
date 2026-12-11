@@ -1,6 +1,6 @@
 # Quickstart: Device self-test
 
-1. Open the published test vault (import the file from the release; the passphrase is in the project's documentation) or
+1. Open the published test vault (import the file from the release and use the passphrase paired with that artifact) or
    open any vault and declare it a test vault on the developer page (a banner then names it).
 2. Settings, extensions: switch developer mode on. A category "Entwickler" appears.
 3. Developer, self-test: the suites and their checks are listed. Install the test extension when the page offers it.
