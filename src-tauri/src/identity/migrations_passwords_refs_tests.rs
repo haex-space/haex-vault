@@ -1,7 +1,9 @@
-//! Migration tests for `0026_passwords_refs` (spec 036, data-model.md, research R6): a genesis vault
-//! and a vault upgraded from the schema before it both end with `haex_passwords_passkey_links`,
-//! tracked by haex-crdt, with its two indexes and no UNIQUE constraint; a link goes with its entry
-//! or its passkey, and opening the upgraded vault again changes nothing.
+//! Migration tests for `0026_passwords_refs` (spec 036, data-model.md, research R6): a genesis
+//! vault ends with `haex_passwords_passkey_links`, tracked by haex-crdt, with its two indexes and
+//! no UNIQUE constraint; a link goes with its entry or its passkey.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` and write rows directly, which the CRDT write
 // path does not expose.
@@ -10,7 +12,7 @@
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use super::migrations_tests::{migration_source_before, open, own_columns, table_exists};
+use super::migrations_tests::{open, own_columns, table_exists};
 use crate::identity::haex_migration_source;
 
 const TABLE: &str = "haex_passwords_passkey_links";
@@ -100,46 +102,6 @@ async fn migration_0026_gives_a_fresh_vault_the_link_table() {
             haex_migration_source(),
         );
         assert_links_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0026_upgrades_a_vault_from_before_it_and_a_second_open_changes_nothing() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "passkey-links-upgrade",
-            true,
-            migration_source_before("0026_passwords_refs"),
-        );
-        assert!(table_exists(&old, "haex_passwords_passkeys"));
-        assert!(!table_exists(&old, TABLE));
-        drop(old);
-
-        let db = open(
-            dir.path(),
-            "passkey-links-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_links_schema(&db);
-        insert_link(&db);
-        drop(db);
-
-        let again = open(
-            dir.path(),
-            "passkey-links-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_links_schema(&again);
-        assert_eq!(
-            count(&again, "SELECT COUNT(*) FROM haex_passwords_passkey_links"),
-            1
-        );
     })
     .await
     .expect("join");

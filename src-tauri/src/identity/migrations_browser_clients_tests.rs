@@ -1,6 +1,8 @@
-//! Migration tests for `0038_browser_clients` (spec 049, data-model.md): a fresh vault and a vault
-//! from the schema before end with the table, tracked by haex-crdt, without a UNIQUE constraint and
-//! bound to a device.
+//! Migration test for `0038_browser_clients` (spec 049, data-model.md): a fresh vault ends with the
+//! table, tracked by haex-crdt, without a UNIQUE constraint and bound to a device.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +12,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
+use super::migrations_tests::{open, table_exists};
 use crate::identity::haex_migration_source;
 
 /// The tables of [`BROWSER_CLIENTS_0038`] that haex-crdt tracks and syncs.
@@ -56,30 +58,6 @@ async fn migration_0038_gives_a_fresh_vault_the_browser_client_table() {
             [("vault_device_uuid".to_owned(), "known_devices".to_owned())],
             "a row belongs to one device (ADR-0001)"
         );
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0038_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "browser-clients-upgrade",
-            true,
-            migration_source_before("0038_browser_clients"),
-        );
-        assert!(!table_exists(&old, "haex_browser_clients"));
-        drop(old);
-        let db = open(
-            dir.path(),
-            "browser-clients-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_schema(&db);
     })
     .await
     .expect("join");

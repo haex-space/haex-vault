@@ -49,8 +49,6 @@ pub(crate) mod migrations_chat_ratchet;
 #[cfg(test)]
 mod migrations_chat_ratchet_tests;
 mod migrations_chat_record_relays;
-#[cfg(test)]
-mod migrations_chat_record_relays_tests;
 mod migrations_contacts;
 mod migrations_contacts_cards;
 #[cfg(test)]
@@ -101,8 +99,6 @@ mod migrations_marketplaces;
 #[cfg(test)]
 mod migrations_marketplaces_tests;
 mod migrations_mcp_agents;
-#[cfg(test)]
-mod migrations_mcp_agents_tests;
 mod migrations_message_history;
 #[cfg(test)]
 mod migrations_message_history_tests;
@@ -139,8 +135,6 @@ mod migrations_sync_rules_source_target_tests;
 #[cfg(test)]
 mod migrations_sync_rules_tests;
 mod migrations_sync_runs_timing;
-#[cfg(test)]
-mod migrations_sync_runs_timing_tests;
 #[cfg(test)]
 mod migrations_tests;
 mod migrations_tts_voices;

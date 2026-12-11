@@ -1,18 +1,22 @@
-//! Migration tests for `0054_agent_profiles` (spec 083, data-model.md, T005): a fresh vault and a vault
-//! from the schema before end with the three tables; they are tracked by haex-crdt, belong to the
-//! vault (no device column), and carry neither a UNIQUE constraint nor a foreign key. A second row
-//! with the id of a member row is refused by the primary key, and a delete leaves a marker.
+//! Migration tests for `0054_agent_profiles` (spec 083, data-model.md, T005): a fresh vault ends
+//! with the three tables; they are tracked by haex-crdt, belong to the vault (no device column),
+//! and carry neither a UNIQUE constraint nor a foreign key. `0055` adds non-unique indexes on
+//! `profile_id`. A second row with the id of a member row is refused by the primary key, and a
+//! delete leaves a marker.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
 #![allow(clippy::disallowed_methods)]
 
 use haex_crdt::rusqlite::params;
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
-use crate::identity::{haex_migration_source, installation_id_path, HaexBootstrap};
+use super::migrations_tests::{open, table_exists};
+use crate::identity::haex_migration_source;
 
 /// The tables of [`AGENT_PROFILES_0054`]; all three are tracked and synced by haex-crdt.
 const SYNCED_TABLES: [&str; 3] = [
@@ -130,124 +134,6 @@ async fn migration_0055_adds_non_unique_profile_id_indexes() {
             Ok(())
         })
         .expect("read indexes");
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0054_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "agent-profiles-upgrade",
-            true,
-            migration_source_before("0054_agent_profiles"),
-        );
-        assert!(!table_exists(&old, "haex_agent_profiles"));
-        drop(old);
-        let db = open(
-            dir.path(),
-            "agent-profiles-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0054_upgrades_trigger_version_34_and_tracks_deletes_on_all_tables() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = Database::open(DatabaseConfig {
-            path: dir.path().join("vault.db"),
-            key: SqlCipherKey::new("agent-profiles-trigger-upgrade"),
-            create_if_missing: true,
-            bootstrap: std::sync::Arc::new(HaexBootstrap::new(installation_id_path(dir.path()))),
-            signature_provider: std::sync::Arc::new(NoopSignatureProvider),
-            migration_source: migration_source_before("0054_agent_profiles"),
-            trigger_version: 34,
-            max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
-            max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
-        })
-        .expect("open version 34 vault");
-        drop(old);
-        let db = open(
-            dir.path(),
-            "agent-profiles-trigger-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        db.write(|tx| {
-            tx.execute(
-                "INSERT INTO haex_agent_profiles (id, name) VALUES ('p', 'Profile')",
-                params![],
-            )?;
-            tx.execute(
-                "INSERT INTO haex_agent_profile_grants \
-                 (id, profile_id, grant_group, grant_key, level) VALUES ('g', 'p', 'operate', 'x', 'read')",
-                params![],
-            )?;
-            tx.execute(
-                "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES ('m', 'agent:a', 'p')",
-                params![],
-            )?;
-            tx.execute(
-                "UPDATE haex_agent_profiles SET name = 'Changed' WHERE id = 'p'",
-                params![],
-            )?;
-            tx.execute(
-                "UPDATE haex_agent_profile_grants SET level = 'write' WHERE id = 'g'",
-                params![],
-            )?;
-            tx.execute(
-                "UPDATE haex_agent_profile_members SET profile_id = 'p2' WHERE id = 'm'",
-                params![],
-            )?;
-            Ok(())
-        })
-        .expect("write tracked profile rows");
-        db.with_connection(|conn| {
-            for table in SYNCED_TABLES {
-                let marked: i64 = conn.query_row(
-                    &format!("SELECT COUNT(*) FROM {table} WHERE haex_hlc_no_sync IS NOT NULL"),
-                    [],
-                    |row| row.get(0),
-                )?;
-                assert!(marked > 0, "{table} updates are tracked");
-            }
-            Ok(())
-        })
-        .expect("read updated profile rows");
-        db.write(|tx| {
-            tx.execute("DELETE FROM haex_agent_profiles WHERE id = 'p'", params![])?;
-            tx.execute(
-                "DELETE FROM haex_agent_profile_grants WHERE id = 'g'",
-                params![],
-            )?;
-            tx.execute(
-                "DELETE FROM haex_agent_profile_members WHERE id = 'm'",
-                params![],
-            )?;
-            Ok(())
-        })
-        .expect("delete tracked profile rows");
-        db.with_connection(|conn| {
-            for table in SYNCED_TABLES {
-                let markers: i64 = conn.query_row(
-                    "SELECT COUNT(*) FROM haex_deleted_rows WHERE table_name = ?1",
-                    params![table],
-                    |row| row.get(0),
-                )?;
-                assert!(markers >= 1, "{table} delete creates a sync marker");
-            }
-            Ok(())
-        })
-        .expect("inspect delete markers");
     })
     .await
     .expect("join");

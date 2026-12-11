@@ -1,6 +1,9 @@
-//! Migration tests for `0036_file_icon_sets` (spec 053, data-model.md): a fresh vault and a vault
-//! from the schema before end with the table, tracked by haex-crdt and without a UNIQUE
-//! constraint; deleting a set leaves a delete marker, so the delete reaches the other devices.
+//! Migration tests for `0036_file_icon_sets` (spec 053, data-model.md): a fresh vault ends with the
+//! table, tracked by haex-crdt, keyed by `id` and without a UNIQUE constraint; deleting a set
+//! leaves a delete marker, so the delete reaches the other devices.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +13,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
+use super::migrations_tests::{open, table_exists};
 use crate::identity::haex_migration_source;
 
 /// The tables of [`FILE_ICON_SETS_0036`] that haex-crdt tracks and syncs.
@@ -57,30 +60,6 @@ async fn migration_0036_gives_a_fresh_vault_the_icon_set_table() {
         let db = open(dir.path(), "icon-sets-fresh", true, haex_migration_source());
         assert_schema(&db);
         assert_eq!(primary_key_columns(&db, "haex_file_icon_sets"), ["id"]);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0036_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "icon-sets-upgrade",
-            true,
-            migration_source_before("0036_file_icon_sets"),
-        );
-        assert!(!table_exists(&old, "haex_file_icon_sets"));
-        drop(old);
-        let db = open(
-            dir.path(),
-            "icon-sets-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_schema(&db);
     })
     .await
     .expect("join");
