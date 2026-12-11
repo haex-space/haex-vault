@@ -242,3 +242,53 @@ published one).
 - The haex-crdt tables the replica reads for outbound changes (R10).
 - Where the embedded bundle is stored in the app's resources and how its size counts against the installers.
 - The endpoint and public key of the mailbox, from the server repository (R14).
+
+## Answers to the open points (2026-12-11)
+
+Found while writing stage A. Each answer names the file and function the code tasks cite.
+
+### A1. Entry points that sync, link or share (R2, T004)
+
+The refusals of the published vault go at these places. Each has one decision point, so the gate is a single check at its
+start and not a scatter through the code.
+
+| Doing                       | Where it starts                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Sync service of the session | `sync::start_for_active_instance` (`sync/service/active_instance.rs`), called from `instances/session_services.rs` |
+| Link this vault to a device | `link_code_create`, `link_confirm` (`sync/commands/link.rs`): this vault is the host                               |
+| Join another vault          | `link_join_start`, `link_join_resume_after_restart`, `link_join_resume_now` (`sync/commands/link.rs`)              |
+| Server lists                | `sync_servers_set` (`sync/commands/server_lists.rs`): the lists the sync dials                                     |
+| Admit or remove a device    | `admission_decide`, `device_remove` (`sync/commands/membership.rs`)                                                |
+| Share files                 | `file_share_save` (`files/share/commands.rs`), and serving to a peer (`files/peer/serve/`)                         |
+| Sync rules (files)          | `file_sync::service::start_for_active_instance` (`instances/session_services.rs`)                                  |
+
+The published vault is recognised before the session services start, so the first row is a skip, not a refusal at each
+network call. Stage B re-runs `grep` for `#[tauri::command]` in `sync/`, `files/`, `contacts/` and `chat/` when it wires the
+refusals, because spec 110 and later specs may add entries.
+
+### A2. What the sync would send (R10, T005)
+
+The sender reads `sync_progress_no_sync` (`sync/progress.rs::stored`) for its progress, then scans every table that has
+`haex_hlc_no_sync` and does not end in `_no_sync` (`sync/replica.rs::synced_tables`) with
+`scan_table_for_local_changes` (`sync/outbound.rs::serve_pull_with_budget`). `serve_pull(replica, &Vector::new())` is
+therefore the snapshot of everything a peer would receive. The digest of stage E is a SHA-256 over the changes of that
+snapshot (table, row key, column, value, hlc), taken before and after a run. Rows and columns that make it up: the cells of
+every synced table, the delete log included. The `_no_sync` tables of the self-test are outside it by name.
+
+### A3. Calling the test extension as a tool (R7, T006)
+
+The permission prompt of the agent sits in the chat's tool pipeline (`chat/tools/permission.rs`, `always_ask`), not in
+`ExtensionTool::call` (`extensions/agent_tools/tool.rs`). So the app calls `selftest.run` through an `ExtensionTool`
+that it builds itself from the extension's definition (`agent_tools::defs`), with a `Links` implementation that opens the
+frame of the test extension (`Links::open`), and so no prompt appears. The limits stay those of an agent call: the result is
+capped at 64 KiB (`MAX_RESULT_BYTES`), and the timeout is set with `ExtensionTool::with_timeout` to the deadline of the
+suite, not the 60 s default. Only the extension with the id of the bundled test extension may be called this way, and only
+while the gate of `eligibility.rs` says `Published` or `Declared`.
+
+### A4. Where the bundle of the test extension lives (R7, T007)
+
+As the e2e fixtures do (ADR 0012, `src-tauri/tests/extension_e2e_fixtures.rs`): a signed `selftest.xt` is committed under
+`src-tauri/src/selftest/bundle/`, signed with a key from a public seed that names its purpose, built from
+`extensions/selftest/` by a script (`HAEX_WRITE_SELFTEST_BUNDLE=1`), and embedded with `include_bytes!`. A test fails when
+the sources and the committed bundle differ. It adds the size of the bundle (tens of KiB, the e2e fixtures are 2 to 65 KiB)
+to every installer, and nothing else: no tauri `resources` entry is needed.
