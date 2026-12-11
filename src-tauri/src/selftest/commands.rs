@@ -10,7 +10,7 @@ use super::eligibility::{self, Eligibility, Refusal};
 use super::guard::RUN;
 use super::{declaration, published};
 use crate::diagnostic_log::now_ms;
-use crate::error::Result;
+use crate::error::{HaexError, Result};
 use crate::extensions::dev;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -89,8 +89,9 @@ pub async fn status_of(
 }
 
 /// Declares the vault a test vault.
-pub async fn declare_in(db: &VaultDb, now_ms: i64) -> Result<()> {
+pub async fn declare_in(db: &VaultDb, device: Uuid, now_ms: i64) -> Result<()> {
     db.write(move |tx| {
+        ensure_developer_mode(tx, device)?;
         let published = published::is_published(tx)?;
         declaration::declare(tx, published, now_ms)
     })
@@ -98,12 +99,22 @@ pub async fn declare_in(db: &VaultDb, now_ms: i64) -> Result<()> {
 }
 
 /// Ends the declaration.
-pub async fn undeclare_in(db: &VaultDb) -> Result<()> {
+pub async fn undeclare_in(db: &VaultDb, device: Uuid) -> Result<()> {
     db.write(|tx| {
+        ensure_developer_mode(tx, device)?;
         let published = published::is_published(tx)?;
         declaration::undeclare(tx, published)
     })
     .await
+}
+
+fn ensure_developer_mode(tx: &mut impl crate::storage::query::Query, device: Uuid) -> Result<()> {
+    if !dev::mode(tx, device)? {
+        return Err(HaexError::InvalidInput {
+            reason: "developer mode is off".into(),
+        });
+    }
+    Ok(())
 }
 
 async fn status(app: &AppHandle, db: &VaultDb) -> Result<SelfTestStatus> {
@@ -125,7 +136,8 @@ pub async fn selftest_declare(
     state: State<'_, AppState>,
 ) -> Result<SelfTestStatus> {
     let db = active_database(&state)?;
-    declare_in(&db, now_ms()).await?;
+    let device = current_device_uuid(&app, &db)?;
+    declare_in(&db, device, now_ms()).await?;
     status(&app, &db).await
 }
 
@@ -136,7 +148,8 @@ pub async fn selftest_undeclare(
     state: State<'_, AppState>,
 ) -> Result<SelfTestStatus> {
     let db = active_database(&state)?;
-    undeclare_in(&db).await?;
+    let device = current_device_uuid(&app, &db)?;
+    undeclare_in(&db, device).await?;
     status(&app, &db).await
 }
 
@@ -148,7 +161,11 @@ pub async fn selftest_set_reference(
     on: bool,
 ) -> Result<SelfTestStatus> {
     let db = active_database(&state)?;
-    db.write(move |tx| declaration::set_reference(tx, on))
-        .await?;
+    let device = current_device_uuid(&app, &db)?;
+    db.write(move |tx| {
+        ensure_developer_mode(tx, device)?;
+        declaration::set_reference(tx, on).map_err(Into::into)
+    })
+    .await?;
     status(&app, &db).await
 }
