@@ -1,0 +1,154 @@
+//! The commands of the developer page for the gate and the declaration (spec 111
+//! `contracts/commands.md`). They are guardrails: no agent calls them, so no catalog action exists.
+
+use serde::Serialize;
+use tauri::{AppHandle, State};
+use ts_rs::TS;
+use uuid::Uuid;
+
+use super::eligibility::{self, Eligibility, Refusal};
+use super::guard::RUN;
+use super::{declaration, published};
+use crate::diagnostic_log::now_ms;
+use crate::error::Result;
+use crate::extensions::dev;
+use crate::state::AppState;
+use crate::state_utils::active_database;
+use crate::storage::wm_session_commands::current_device_uuid;
+use crate::vault_gate::VaultDb;
+
+/// Why the self-test may not run here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub enum SelfTestRefusal {
+    DeveloperModeOff,
+    NotATestVault,
+}
+
+/// What the gate says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub enum SelfTestEligibility {
+    Declared,
+    Refused {
+        #[ts(type = "import(\"./SelfTestRefusal.js\").SelfTestRefusal")]
+        reason: SelfTestRefusal,
+    },
+}
+
+/// What the developer page shows about the self-test of this vault.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct SelfTestStatus {
+    pub developer_mode: bool,
+    #[ts(type = "import(\"./SelfTestEligibility.js\").SelfTestEligibility")]
+    pub eligibility: SelfTestEligibility,
+    #[ts(type = "number | null")]
+    pub declared_at_ms: Option<i64>,
+    pub reference_device: bool,
+    /// The run in progress, `null` when none.
+    pub active_run: Option<String>,
+}
+
+impl From<Eligibility> for SelfTestEligibility {
+    fn from(value: Eligibility) -> Self {
+        match value {
+            Eligibility::Declared => Self::Declared,
+            Eligibility::Refused(Refusal::DeveloperModeOff) => Self::Refused {
+                reason: SelfTestRefusal::DeveloperModeOff,
+            },
+            Eligibility::Refused(Refusal::NotATestVault) => Self::Refused {
+                reason: SelfTestRefusal::NotATestVault,
+            },
+        }
+    }
+}
+
+/// The status of this vault for `device`.
+pub async fn status_of(
+    db: &VaultDb,
+    device: Uuid,
+    active_run: Option<String>,
+) -> Result<SelfTestStatus> {
+    db.read(move |q| {
+        let developer_mode = dev::mode(q, device)?;
+        let eligibility = eligibility::check(q, developer_mode)?;
+        let state = declaration::read_state(q)?;
+        Ok(SelfTestStatus {
+            developer_mode,
+            eligibility: eligibility.into(),
+            declared_at_ms: state.declared_at_ms,
+            reference_device: state.reference_device,
+            active_run,
+        })
+    })
+    .await
+}
+
+/// Declares the vault a test vault.
+pub async fn declare_in(db: &VaultDb, now_ms: i64) -> Result<()> {
+    db.write(move |tx| {
+        let published = published::is_published(tx)?;
+        declaration::declare(tx, published, now_ms)
+    })
+    .await
+}
+
+/// Ends the declaration.
+pub async fn undeclare_in(db: &VaultDb) -> Result<()> {
+    db.write(|tx| {
+        let published = published::is_published(tx)?;
+        declaration::undeclare(tx, published)
+    })
+    .await
+}
+
+async fn status(app: &AppHandle, db: &VaultDb) -> Result<SelfTestStatus> {
+    let device = current_device_uuid(app, db)?;
+    status_of(db, device, RUN.active()).await
+}
+
+/// Developer mode, the gate, the reference mark and the active run.
+#[tauri::command]
+pub async fn selftest_status(app: AppHandle, state: State<'_, AppState>) -> Result<SelfTestStatus> {
+    let db = active_database(&state)?;
+    status(&app, &db).await
+}
+
+/// Declares this vault a test vault, after the page's confirmation.
+#[tauri::command]
+pub async fn selftest_declare(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SelfTestStatus> {
+    let db = active_database(&state)?;
+    declare_in(&db, now_ms()).await?;
+    status(&app, &db).await
+}
+
+/// Ends the declaration of this vault, after the page's confirmation.
+#[tauri::command]
+pub async fn selftest_undeclare(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SelfTestStatus> {
+    let db = active_database(&state)?;
+    undeclare_in(&db).await?;
+    status(&app, &db).await
+}
+
+/// Marks or unmarks this device as a reference device.
+#[tauri::command]
+pub async fn selftest_set_reference(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    on: bool,
+) -> Result<SelfTestStatus> {
+    let db = active_database(&state)?;
+    db.write(move |tx| declaration::set_reference(tx, on))
+        .await?;
+    status(&app, &db).await
+}
