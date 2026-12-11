@@ -48,7 +48,7 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
         }
     );
 
-    declare_in(&vault, 42).await.expect("declare");
+    declare_in(&vault, device, 42).await.expect("declare");
     let status = status_of(&vault, device, Some("run-1".to_owned()))
         .await
         .expect("status");
@@ -56,7 +56,7 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
     assert_eq!(status.declared_at_ms, Some(42));
     assert_eq!(status.active_run.as_deref(), Some("run-1"));
 
-    undeclare_in(&vault).await.expect("undeclare");
+    undeclare_in(&vault, device).await.expect("undeclare");
     let status = status_of(&vault, device, None).await.expect("status");
     assert_eq!(status.declared_at_ms, None);
 }
