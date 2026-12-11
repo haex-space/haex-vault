@@ -22,6 +22,7 @@ pub mod fs;
 pub mod host;
 pub mod icon_file;
 pub mod ids;
+pub mod incompatible;
 pub mod kv;
 pub mod logs;
 pub mod mail;

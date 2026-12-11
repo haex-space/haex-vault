@@ -65,6 +65,13 @@ Decided earlier, for the crate (haex-crdt session of 2026-12-09):
 - **No compatibility handling for other users' data.** haex-vault has no users and no extensions of other authors yet,
   so nothing written by an older version has to be accepted from another person's device.
 
+Decided by the operator on 2026-12-10:
+
+- **haex-vault migrates only its own tables.** An installed extension whose synced table breaks the key rule is not
+  migrated by haex-vault. Its data stays on the device, out of the sync, and the extension does not start. The extension
+  can release a new version whose migrations move the rows into a table keyed by one column and drop the old one; that
+  update installs and its migrations run, and the extension starts again (FR-005b).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - The re-keyed tables keep every value and merge across devices (Priority: P1)
@@ -119,6 +126,10 @@ limit, and discarding on "delete data") gives the same outcome with the crate's 
    changes up to the deletion are dropped and never apply.
 5. **Given** a vault that has parked groups and stored progress from before the update, **When** it is opened after the
    update, **Then** the crate holds every parked group and knows the progress, and nothing has to be fetched again.
+6. **Given** an installed extension with a synced table keyed by several columns or by a column that admits `NULL`,
+   **When** the vault opens after the update, **Then** it opens, the table keeps every row on this device but no longer
+   syncs, and the extension shows that a table is incompatible instead of starting. **When** a new version of the
+   extension moves the rows into a table keyed by one column, **Then** it starts again.
 
 ---
 
@@ -175,6 +186,8 @@ apply. A removed device's change from after its removal is refused.
 - **An interrupted upgrade pass** resumes on the next open (0.6.0 signs in committed batches).
 - **An extension table with a key that breaks the rule** would stop the vault from opening. Its migration is refused
   instead (FR-005a); the extension then fails to install or update, as with any other refused migration.
+- **An extension installed before the rule** may already own such a table. It leaves the sync and the extension stops
+  (FR-005b); changes other devices send for it wait in the extension's hold scope.
 - **A group dropped as older than an extension's data deletion** (`purge_hlc`) is dropped as today, not held.
 
 ## Requirements _(mandatory)_
@@ -198,6 +211,13 @@ apply. A removed device's change from after its removal is refused.
 - **FR-005a**: An extension migration that creates or changes a synced table whose primary key breaks the rule of
   FR-001 MUST be refused with an error that names the table, before it changes anything. Extension SQL MUST be allowed
   to call haex-crdt's SQL function for derived keys, so that an extension can derive the keys of its own rows.
+- **FR-005b**: An installed extension's synced table whose primary key breaks the rule of FR-001 MUST NOT stop the vault
+  from opening. The table MUST keep its name and every row on the device and MUST leave the sync, before the crate
+  checks the rule. Whether a key breaks the rule MUST be decided by the crate's own check. The extension MUST NOT start
+  while it owns such a table, and MUST show the error `incompatible_table`; its pending migrations MUST still run first,
+  so that a new version can move the rows into a table keyed by one column and start again. The old table can be read
+  and dropped but not written, since the crate treats every table not named `_no_sync` as synced when it rewrites a
+  write; a new version changes values in the `SELECT` that moves them.
 
 **Holds (User Story 2)**
 

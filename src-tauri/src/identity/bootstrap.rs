@@ -137,7 +137,11 @@ impl DatabaseBootstrap for HaexBootstrap {
         }
         self.signer.register(vault_device_uuid);
 
-        // 5. Return the vault-device UUID; the crate uses it as HLC node id
+        // 5. An extension table whose key breaks haex-crdt's rule leaves the sync: the crate
+        //    checks the rule right after this hook and would refuse to open (spec 118, FR-005b).
+        crate::extensions::incompatible::take_out_of_sync(tx)?;
+
+        // 6. Return the vault-device UUID; the crate uses it as HLC node id
         //    for this open.
         Ok(vault_device_uuid)
     }

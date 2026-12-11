@@ -12,6 +12,7 @@ use crate::error::{HaexError, Result};
 use crate::extensions::bundle::store::{verify_stored_bundle, BundleIds, StoredBundleState};
 use crate::extensions::bundle::{Manifest, VerifiedBundle};
 use crate::extensions::ids::TablePrefix;
+use crate::extensions::incompatible;
 use crate::extensions::protocol::{csp, prefix};
 use crate::extensions::sql::migrate::{
     apply_pending_locked, applying, check_applied_kept, MigrationError,
@@ -193,6 +194,13 @@ pub(crate) fn dev_prefix_here(db: &VaultDb, prefix: &TablePrefix) -> Result<bool
     db.read_blocking(move |q| Ok(crate::extensions::dev::prefixes(q)?.contains(&prefix)))
 }
 
+/// Whether the extension with the tables `prefix` owns a table out of the sync
+/// ([`incompatible::owns_one`]).
+fn owns_incompatible(db: &VaultDb, prefix: &TablePrefix) -> Result<bool> {
+    let prefix = prefix.clone();
+    db.read_blocking(move |q| incompatible::owns_one(q, &prefix))
+}
+
 /// Checks and prepares `extension_id` on `device`. Blocking: run it on a blocking thread.
 /// `stream_origin` is the media server's origin (spec 109); the frame's policy gets the part of it
 /// that holds this extension's streams, `<origin>/<extension-id>/`. `None` where there is no server.
@@ -271,6 +279,14 @@ fn start_inner(
             None,
         ),
         Effective::Ready(prepared) => match migrate(db, extension_id, &prepared, now_ms) {
+            // Its pending migrations ran first: a new version may have moved the rows of a table
+            // out of the sync into one keyed by `id` (spec 118, FR-005b).
+            Ok(_) if owns_incompatible(db, &prepared.own)? => (
+                DeviceStatus::MigrationFailed,
+                Some(prepared.bundle_id),
+                Some(incompatible::INCOMPATIBLE_TABLE.to_owned()),
+                None,
+            ),
             Ok(_) => {
                 let started = Started {
                     bundle_id: prepared.bundle_id,
