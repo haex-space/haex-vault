@@ -769,6 +769,11 @@
           "purpose": "Results and saved reports of the self-test.",
           "loss": "The results and saved reports of all self-test runs are gone."
         },
+        "self-test-state": {
+          "name": "Self-test state",
+          "purpose": "Whether this vault is declared a test vault, the reference-device mark and the run in progress.",
+          "reason": "Deleting it would end the declaration of the test vault while a run may be going on."
+        },
         "extension-logs": {
           "name": "Logs of extensions",
           "purpose": "What extensions wrote to their own logs on this device.",

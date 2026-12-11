@@ -59,6 +59,7 @@ pub fn owner_of(id: &str) -> Option<&'static dyn Owner> {
         "diagnostic-log" => Some(&crate::diagnostic_log::clear::DiagnosticLogOwner),
         "dev-extensions" => Some(&DEV_EXTENSIONS_OWNER),
         "models" => Some(&MODELS_OWNER),
+        crate::selftest::KIND => Some(&crate::selftest::owner::SelfTestOwner),
         _ => None,
     }
 }
