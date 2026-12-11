@@ -107,7 +107,7 @@ pub(super) fn insert_rows(conn: &Connection, table: &str, count: usize, marker: 
             format!("INSERT INTO \"{table}\" DEFAULT VALUES")
         } else {
             format!(
-                "INSERT INTO \"{table}\" ({}) VALUES ({})",
+                "INSERT OR REPLACE INTO \"{table}\" ({}) VALUES ({})",
                 names.join(","),
                 values.join(",")
             )
@@ -358,6 +358,8 @@ fn scope_follows_the_registry() {
 fn a_file_in_a_managed_folder_that_no_variant_names_is_other_files() {
     let f = fixture();
     let before = kind(&list(&f), "other-files").bytes;
+    // The tables of the kind take pages of their own, so only the growth is the report file.
+    let self_test_before = kind(&list(&f), "self-test").bytes;
 
     write(
         &f.roots.app_cache.join("unknown-cache-folder").join("blob"),
@@ -394,7 +396,7 @@ fn a_file_in_a_managed_folder_that_no_variant_names_is_other_files() {
     assert_eq!(other.class, Class::Protected);
     assert!(!other.can_clear);
     assert_eq!(kind(&overview, "diagnostic-log").bytes, 1_000);
-    assert_eq!(kind(&overview, "self-test").bytes, 1_000);
+    assert_eq!(kind(&overview, "self-test").bytes - self_test_before, 1_000);
 }
 
 // On Windows the cache folder and the app data folder are one directory: every byte under it is

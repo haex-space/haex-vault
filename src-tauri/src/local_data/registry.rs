@@ -31,6 +31,7 @@ pub const KINDS: &[KindDef] = &[
     kind("diagnostic-log", Vault, Clearable),
     kind("message-history", Vault, Clearable),
     kind("self-test", Vault, Clearable),
+    kind("self-test-state", Vault, Protected),
     kind("extension-logs", Vault, Clearable),
     kind("agent-log", Vault, Clearable),
     kind("dev-extensions", Vault, Clearable),
@@ -61,6 +62,9 @@ pub const KINDS: &[KindDef] = &[
 /// Every device-local table of the app and the kind it belongs to.
 pub const TABLES: &[(&str, &str)] = &[
     ("haex_message_history_no_sync", "message-history"),
+    ("selftest_runs_no_sync", "self-test"),
+    ("selftest_results_no_sync", "self-test"),
+    ("selftest_state_no_sync", "self-test-state"),
     ("extension_logs_no_sync", "extension-logs"),
     ("haex_mcp_agent_log_no_sync", "agent-log"),
     ("dev_extensions_no_sync", "dev-extensions"),
