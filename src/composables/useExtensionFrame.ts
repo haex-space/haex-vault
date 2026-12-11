@@ -370,11 +370,10 @@ export function useExtensionFrame(
    * be closed. */
   let reloading: Promise<void> = Promise.resolve()
   function reloadAsync(): Promise<void> {
-    const reload = async () => {
+    const next = reloading.catch(() => {}).then(async () => {
       await closeAsync()
       await openAsync()
-    }
-    const next = reloading.then(reload, reload)
+    })
     // Keep this caller's failure visible, but let later reloads run after it.
     reloading = next.catch(() => {})
     return next
