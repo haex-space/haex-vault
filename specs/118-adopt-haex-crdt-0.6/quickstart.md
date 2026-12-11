@@ -8,9 +8,9 @@ of each vault folder.
 ## Automated checks
 
 ```bash
-nix develop --command cargo fmt --check
-nix develop --command cargo clippy --all-targets
-nix develop --command cargo test
+nix develop --command cargo fmt --manifest-path src-tauri/Cargo.toml --check
+nix develop --command cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
+nix develop --command cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Expected: all green, including

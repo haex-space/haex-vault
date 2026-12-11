@@ -143,10 +143,11 @@ After every apply or local write that changes `device_lists`, haex-vault reloads
 **Decision.** After `Database::open`, one Rust step runs if `sync_parked_groups_no_sync` still exists:
 
 1. read every parked row;
-2. sign every change with the device key;
+2. sign an unsigned change with the device key only when its HLC origin is this device;
 3. call `import_held` with the row's prefix as scope, its reason, and `refetch` for rows marked `refetch`;
 4. call `import_progress` with the vector of `sync_progress_no_sync`;
-5. drop both tables in one write.
+5. if all unsigned changes can be signed without changing their origin, drop both tables in one write; otherwise
+   leave both tables and the crate's progress untouched.
 
 Afterwards, `DEVICE_TABLES` and the "sync-state" entry of `local_data/registry.rs` no longer list the two tables.
 
@@ -154,14 +155,15 @@ Afterwards, `DEVICE_TABLES` and the "sync-state" entry of `local_data/registry.r
 
 - A migration is SQL and cannot call `import_held`.
 - The bootstrap hook gets a transaction, not the `Database` that `import_held` belongs to.
-- The parked changes carry no signature. The upgrade pass signs only what the crate itself holds at open, and the
-  crate would refuse an unsigned change on the first retry. haex-vault therefore signs them first, as the upgrade pass
-  would. Their origin can no longer be checked, as for every value from before 0.6 (crate README, "Signature trust
-  contract").
+- The parked changes carry no signature. The crate refuses an unsigned change on retry, and the original author key
+  cannot be recovered from a foreign device's HLC. Re-signing such a row with this device's key would violate the
+  signer-to-origin binding. If any unsigned parked row has a foreign or malformed origin, the step stops before
+  importing progress or dropping either old table; those rows remain available for a future migration with a
+  verifiable provenance path.
 - A vault created after the update has empty tables, and the step only drops them.
 
-**Alternative.** _Dropping the parked groups and fetching them again._ FR-011 and US2 scenario 5 require that nothing
-has to be fetched again.
+**Alternative.** _Dropping unsigned foreign groups or re-signing them under a bypass format._ The first loses held data;
+the second lets any trusted peer attribute signed changes to another device. Both violate the signature-origin rule.
 
 ## R8. Mapping today's park reasons to the crate's holds
 

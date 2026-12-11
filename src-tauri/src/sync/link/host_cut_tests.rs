@@ -109,6 +109,7 @@ async fn joiner_that_vanishes(
             async { Decision::Accept { as_main: false } },
             |_, _| {},
             &mut timings,
+            &tokio_util::sync::CancellationToken::new(),
         ),
         script,
     );
@@ -299,6 +300,7 @@ async fn link_whose_done_is_lost(
             async { Decision::Accept { as_main: false } },
             |_, _| {},
             &mut LinkTimings::default(),
+            &tokio_util::sync::CancellationToken::new(),
         )
         .await
     };
@@ -440,6 +442,7 @@ async fn the_join_reports_the_plan_after_it_stored_the_record_and_before_the_fir
             async { Decision::Accept { as_main: false } },
             |_, _| {},
             &mut LinkTimings::default(),
+            &tokio_util::sync::CancellationToken::new(),
         )
         .await
     };

@@ -33,12 +33,14 @@ The approach and its alternatives are in [research.md](research.md).
 
 - One new migration, `0076_single_column_keys`, rebuilds seven synced tables.
 - The crate's own tables replace `sync_parked_groups_no_sync` and `sync_progress_no_sync`. A one-time Rust step after
-  open imports both old tables into the crate and then drops them.
+  open imports both old tables into the crate and then drops them only when unsigned legacy groups can be bound to
+  this device's HLC origin. Otherwise it leaves both source tables intact.
 
 **Testing**: `cargo test`, always run as `nix develop --command cargo …`.
 
 - Unit tests live in `*_tests.rs` beside each module, integration tests in `src-tauri/tests/`.
-- Migration tests follow the pattern `migration_source_before("0076_…")`.
+- Migration tests use the table-rewind and `forget_0076` pattern in
+  `src-tauri/src/identity/migrations_single_column_keys_tests.rs`.
 - The real old vault in `tests/fixtures/pre_rename_vault/` checks the upgrade.
 - Sync between two stores runs through the existing `Inbox`/`Outbox` harness.
 
@@ -168,8 +170,9 @@ operator decided. `Cargo.lock` records the full commit SHA of that tag.
 
   The storage, replay, refetch and progress parts leave.
 
-- **`sync/legacy_park_import.rs`**: the one-time import of parked groups and progress (FR-011). It signs each change
-  with the device key first, because the crate refuses an unsigned change.
+- **`sync/legacy_park_import.rs`**: the one-time import of parked groups and progress (FR-011). It signs only unsigned
+  changes whose HLC origin is this device. A foreign or malformed unsigned origin aborts the import before the old
+  tables or crate progress are changed.
 - **`sync/security_log.rs`**: logs a refused change as a security event (FR-017).
 
 ### Removed (FR-006, SC-005)
@@ -274,11 +277,9 @@ accept:
 - **Limit.** A group the crate refuses with `RefusalReason::Limit` marks its extension "parked limit".
 - **Progress.** Pulls ask from `begin_pull()` and end with `finish_pull(&served)`. The control stream sends
   `progress()`.
-- **Import after open (research R7).** It runs once and does four things:
-  1. reads every parked group and signs its changes with the device key;
-  2. imports each group with its scope, reason and refetch flag;
-  3. imports the progress vector;
-  4. drops both old tables.
+- **Import after open (research R7).** It reads the parked groups and progress. If every unsigned change has this
+  device's HLC origin, it signs those changes, imports groups and progress, and drops both old tables. A foreign or
+  malformed unsigned origin aborts before any import or table drop, preserving the legacy rows.
 
 ## Project Structure
 

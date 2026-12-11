@@ -6,7 +6,8 @@
 //!
 //! - the devices of the effective device list, and the own key, are trusted;
 //! - a removed device is trusted up to its `limit_hlc`, and invalid after it;
-//! - any other key is unknown, and the crate holds its changes until a list names it.
+//! - any other key is unknown, and the crate holds its changes until a list names it;
+//! - pre-0.6 changes without a verifiable author key cannot be re-signed as remote changes.
 //!
 //! The bootstrap hook sets the key and the first signers, before the crate signs anything
 //! (FR-015). The sync code reaches the provider of an open vault through [`DeviceSigner::of`] and
@@ -53,6 +54,9 @@ struct State {
     created_for: Option<Uuid>,
     /// The vault device uuid of the store this provider belongs to, set by the bootstrap hook.
     device: Option<Uuid>,
+    /// A signer change still needs to retry held groups. Keep this set when a retry errors so a
+    /// later refresh can make another attempt even though the signer map is already current.
+    held_retry_pending: bool,
 }
 
 struct OwnKey {
@@ -129,6 +133,12 @@ impl DeviceSigner {
         created
     }
 
+    /// Whether this open created the device key without consuming the marker. Genesis only
+    /// consumes it after its database transaction commits.
+    pub fn created_key_for(&self, installation: Uuid) -> bool {
+        self.read().created_for == Some(installation)
+    }
+
     /// The vault device uuid the bootstrap registered, `None` before the store opened.
     pub fn device_uuid(&self) -> Option<Uuid> {
         self.read().device
@@ -168,7 +178,16 @@ impl DeviceSigner {
         };
         let changed = next != state.signers;
         state.signers = next;
+        state.held_retry_pending |= changed;
         changed
+    }
+
+    fn held_retry_pending(&self) -> bool {
+        self.read().held_retry_pending
+    }
+
+    fn held_retry_completed(&self) {
+        self.write().held_retry_pending = false;
     }
 
     fn read(&self) -> RwLockReadGuard<'_, State> {
@@ -239,13 +258,24 @@ pub fn refresh(db: &Database) -> haex_crdt::Result<()> {
     let Some(signer) = DeviceSigner::of(db) else {
         return Ok(());
     };
-    if query::read(db, |r| signer.reload(r))? {
-        let outcome = db.retry_held()?;
-        crate::sync::security_log::refused_groups(
-            &outcome.refused,
-            crate::sync::security_log::EARLIER_DELIVERY,
-        );
+    query::read(db, |r| signer.reload(r))?;
+    retry_pending(db)
+}
+
+/// Retries held groups after a trust change, retaining the retry request if the crate errors.
+pub fn retry_pending(db: &Database) -> haex_crdt::Result<()> {
+    let Some(signer) = DeviceSigner::of(db) else {
+        return Ok(());
+    };
+    if !signer.held_retry_pending() {
+        return Ok(());
     }
+    let outcome = db.retry_held()?;
+    crate::sync::security_log::refused_groups(
+        &outcome.refused,
+        crate::sync::security_log::EARLIER_DELIVERY,
+    );
+    signer.held_retry_completed();
     Ok(())
 }
 

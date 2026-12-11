@@ -145,6 +145,7 @@ pub(super) async fn link(
                 timeline.lock().expect("lock").push((true, progress));
             },
             &mut host_timings,
+            &tokio_util::sync::CancellationToken::new(),
         )
         .await
     };

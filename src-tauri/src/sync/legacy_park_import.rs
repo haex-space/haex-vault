@@ -4,20 +4,20 @@
 //! Before haex-crdt 0.6, haex-vault parked the groups of extension tables it could not apply in
 //! `sync_parked_groups_no_sync` and kept its progress per origin in `sync_progress_no_sync`. The
 //! crate holds and counts both now. On the first open after the update, this step hands the old
-//! rows over and drops the tables, so nothing has to be fetched again:
+//! rows over and drops the tables only if every unsigned change's HLC origin can be bound to this
+//! device. Otherwise it leaves the legacy tables and progress untouched:
 //!
 //! 1. every parked group goes to `import_held`, with the extension prefix as its scope, its
 //!    reason, and the refetch flag of a group marked to be fetched again;
 //! 2. the stored vector goes to `import_progress`;
-//! 3. both tables are dropped in one write.
+//! 3. when all groups can be signed safely, both tables are dropped in one write.
 //!
 //! The parked changes carry no signature, and the crate refuses an unsigned change on its first
-//! retry, so this device signs each with its device key first, as the upgrade pass of the crate
-//! does for what it holds itself. Their origin can no longer be checked, as for every value from
-//! before 0.6. A change that carries a signature already keeps it. The step is safe to run
-//! again after an interruption: an imported group replaces the same group, progress never falls,
-//! and the tables go last. A vault created after the update has empty tables, and the step only
-//! drops them.
+//! retry. A change can be signed only when its HLC origin belongs to this device; otherwise the
+//! original author key is unavailable and import fails before writing or dropping either source
+//! table. A change that already carries a signature keeps it. The step is safe to run again after
+//! an interruption: an imported group replaces the same group, progress never falls, and the
+//! tables go last. A vault created after the update has empty tables, and the step only drops them.
 
 use std::sync::Arc;
 
@@ -89,7 +89,7 @@ pub fn import(db: &Database) -> haex_crdt::Result<Imported> {
             haex_crdt::Error::consumer("sync: no signature provider to sign the parked groups")
         })?;
         for row in parked {
-            match imported_group(&signer, row) {
+            match imported_group(&signer, row)? {
                 Some(group) => groups.push(group),
                 None => imported.skipped += 1,
             }
@@ -141,12 +141,12 @@ fn read_old(q: &mut impl Query) -> haex_crdt::Result<Option<(Vec<Parked>, Vector
 }
 
 /// The crate's group for a parked row, its changes signed; `None` for a row it cannot hold.
-fn imported_group(signer: &DeviceSigner, row: Parked) -> Option<ImportedGroup> {
+fn imported_group(signer: &DeviceSigner, row: Parked) -> haex_crdt::Result<Option<ImportedGroup>> {
     let mut changes: Vec<ColumnChange> = match serde_json::from_slice(&row.blob) {
         Ok(changes) => changes,
         Err(error) => {
             log::warn!("sync: parked group {} is unreadable: {error}", row.hlc);
-            return None;
+            return Ok(None);
         }
     };
     if changes.is_empty() || changes.iter().any(|c| c.delivery_hlc() != row.hlc) {
@@ -154,23 +154,29 @@ fn imported_group(signer: &DeviceSigner, row: Parked) -> Option<ImportedGroup> {
             "sync: parked group {} has no changes or mixes deliveries",
             row.hlc
         );
-        return None;
+        return Ok(None);
     }
     for change in &mut changes {
         if change.sig.is_none() {
+            let origin = crate::sync::progress::origin_of(&change.hlc_timestamp);
+            if origin != signer.device_uuid() {
+                return Err(haex_crdt::Error::consumer(
+                    "sync: cannot re-sign a legacy parked change without its original device key; old sync tables were retained",
+                ));
+            }
             let preimage = haex_crdt::column_sig_preimage(change);
-            let signature = signer.sign_column(&preimage).ok()?;
+            let signature = signer.sign_column(&preimage)?;
             change.sig = Some(serde_json::Value::String(keys::hex(&signature)));
         }
     }
     let tables: Vec<String> = serde_json::from_str(&row.tables).unwrap_or_default();
     let (reason, refetch) = reason_of(&row.reason, &tables, &changes);
-    Some(ImportedGroup {
+    Ok(Some(ImportedGroup {
         changes,
         scope: Some(row.prefix),
         reason,
         refetch,
-    })
+    }))
 }
 
 /// The crate's reason for one of the old ones (research R8), and whether the group is marked to

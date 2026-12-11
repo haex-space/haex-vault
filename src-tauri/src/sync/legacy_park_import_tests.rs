@@ -94,15 +94,16 @@ fn has_table(db: &Database, name: &str) -> bool {
 fn parked_groups_and_progress_move_into_the_crate_and_the_tables_go() {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open(dir.path());
-    let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+    let a = db.device_id();
+    let b = Uuid::new_v4();
     let (missing, waiting, refetch) = (
         hlc(a, 7_000_000_000_000_000_100),
         hlc(a, 7_000_000_000_000_000_200),
-        hlc(b, 7_000_000_000_000_000_300),
+        hlc(a, 7_000_000_000_000_000_300),
     );
     park(&db, a, &missing, "missing_table", &group(a, &missing, "p1"));
     park(&db, a, &waiting, "after_parked", &group(a, &waiting, "p2"));
-    park(&db, b, &refetch, "refetch", &group(b, &refetch, "p3"));
+    park(&db, a, &refetch, "refetch", &group(a, &refetch, "p3"));
     let (top_a, top_b) = (
         hlc(a, 7_000_000_000_000_000_900),
         hlc(b, 7_000_000_000_000_000_800),
@@ -165,7 +166,7 @@ fn a_second_run_and_a_vault_without_parked_groups_change_nothing() {
 fn a_group_that_cannot_be_read_is_skipped_and_the_rest_moves() {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open(dir.path());
-    let a = Uuid::new_v4();
+    let a = db.device_id();
     let (broken, good) = (
         hlc(a, 7_000_000_000_000_000_100),
         hlc(a, 7_000_000_000_000_000_200),
@@ -189,10 +190,30 @@ fn a_group_that_cannot_be_read_is_skipped_and_the_rest_moves() {
 }
 
 #[test]
+fn a_foreign_unsigned_group_stays_in_the_legacy_tables() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = open(dir.path());
+    let foreign = Uuid::new_v4();
+    let at = hlc(foreign, 7_000_000_000_000_000_100);
+    park(
+        &db,
+        foreign,
+        &at,
+        "missing_table",
+        &group(foreign, &at, "p1"),
+    );
+
+    assert!(import(&db).is_err());
+    assert!(has_table(&db, PARKED_TABLE));
+    assert!(has_table(&db, PROGRESS_TABLE));
+    assert!(db.held_groups().expect("held").is_empty());
+}
+
+#[test]
 fn a_change_that_is_signed_already_keeps_its_signature() {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open(dir.path());
-    let a = Uuid::new_v4();
+    let a = db.device_id();
     let at = hlc(a, 7_000_000_000_000_000_100);
     let mut changes = group(a, &at, "p1");
     changes[0].sig = Some(serde_json::json!("0a0b"));
@@ -208,6 +229,7 @@ fn a_change_that_is_signed_already_keeps_its_signature() {
             reason: "missing_table".to_owned(),
         },
     )
+    .expect("signing succeeds")
     .expect("a group");
 
     assert_eq!(imported.changes[0].sig, Some(serde_json::json!("0a0b")));

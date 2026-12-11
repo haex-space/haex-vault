@@ -305,7 +305,11 @@ impl ResumeHost {
             HANDSHAKE_FRAME_LIMIT,
         )
         .await?;
-        super::trust::send_trust(send, &self.replica).await?;
+        tokio::select! {
+            biased;
+            _ = _running.cancel.cancelled() => return Err(LinkError::Refused),
+            result = super::trust::send_trust(send, &self.replica) => result?,
+        }
 
         let transfer = transfer_message(&self.replica, &self.keys, self.vault, &record).await?;
         let name = record.peer_name.clone();
