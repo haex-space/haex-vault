@@ -145,3 +145,7 @@ pub(crate) fn unwrap_shaped(
         serde_json::from_slice(&rumor_json).map_err(|e| PresenceError::Malformed(e.to_string()))?;
     Ok((seal.pubkey.to_bytes(), rumor.kind, rumor.content))
 }
+
+#[cfg(test)]
+#[path = "gift_wrap_tests.rs"]
+mod tests;
