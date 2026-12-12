@@ -94,9 +94,9 @@ test('a pointer becomes a link to its page or is marked as missing', () => {
   )
   assert.equal(
     html,
-    'Siehe <a href="#" data-memory-page="p1">Steuer 2026</a>, ' +
-      '<a href="#" data-memory-page="p2">Bernd</a> und ' +
-      '<span class="memory-missing" data-memory-missing="Fehlt">Fehlt</span>.',
+    'Siehe <a href="#memory-page" data-memory-page="p1">Steuer 2026</a>, ' +
+      '<a href="#memory-page" data-memory-page="p2">Bernd</a> und ' +
+      '<a href="#memory-missing" data-memory-missing="Fehlt">Fehlt</a>.',
   )
 })
 
@@ -108,7 +108,7 @@ test('pointers in code and empty brackets stay as written, titles are escaped', 
   assert.ok(html.includes('[[ ]]'))
   assert.ok(
     html.includes(
-      '<span class="memory-missing" data-memory-missing="&lt;b&gt;x&lt;/b&gt;">&lt;b&gt;x&lt;/b&gt;</span>',
+      '<a href="#memory-missing" data-memory-missing="&lt;b&gt;x&lt;/b&gt;">&lt;b&gt;x&lt;/b&gt;</a>',
     ),
   )
 })

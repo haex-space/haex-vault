@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::agent_host::host::store::StoredEvent;
 use crate::agent_host::protocol::envelope::MessageType;
-use crate::agent_host::protocol::limits::REQUEST_PREVIEW_BYTES;
+use crate::agent_host::protocol::limits::{MAX_RECOVERY_ITEM_BYTES, REQUEST_PREVIEW_BYTES};
 use crate::agent_host::testing::controller_rig::open_output;
 use crate::agent_host::testing::fake_agent::{big_text, ControlCall, Script};
 use crate::agent_host::testing::harness::HostHarness;
@@ -228,6 +228,35 @@ async fn a_shortened_request_is_marked_and_names_the_whole_request() {
     assert_eq!(
         whole,
         json!({ "requestId": "r1", "kind": "approval", "prompt": prompt, "options": options })
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_escaped_request_with_an_output_id_stays_within_the_recovery_cap() {
+    let prefix = format!("{}{}", "\0".repeat(614), "\"".repeat(410));
+    let prompt = format!("{prefix}{}", "x".repeat(REQUEST_PREVIEW_BYTES));
+    let options = vec![format!("{prefix}{}", "x".repeat(REQUEST_PREVIEW_BYTES))];
+    let script = Script::new()
+        .ask_with("r1", "approval", &prompt, &options)
+        .finish();
+    let host = HostHarness::new([script], 1, 4);
+    let (id, _task) = host.start_session("t").await;
+    host.settle().await;
+
+    let request = &events(&host, &id)[1];
+    assert_eq!(request.body["truncated"], true);
+    assert!(request.body["outputId"].is_string());
+    let size = serde_json::to_vec(&json!({
+        "seq": u64::MAX,
+        "type": request.kind,
+        "body": request.body,
+        "createdAt": i64::MAX,
+    }))
+    .expect("the request event serializes")
+    .len();
+    assert!(
+        size <= MAX_RECOVERY_ITEM_BYTES,
+        "request item is {size} bytes"
     );
 }
 
