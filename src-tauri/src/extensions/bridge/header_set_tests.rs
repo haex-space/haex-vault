@@ -36,7 +36,7 @@ fn dev_frame(s: &Setup) -> CallContext {
             .ctx
             .host
             .frames
-            .open_dev(s.ctx.session.extension_id, "tab-dev"),
+            .open_dev(s.ctx.session.extension_id, "tab-dev", None),
         device: s.ctx.device,
         backend_deadline: None,
         emitter: Arc::clone(&s.recorded) as Arc<dyn Emit>,
