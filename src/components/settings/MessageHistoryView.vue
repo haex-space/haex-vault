@@ -157,17 +157,16 @@ async function loadOlderAsync() {
   const oldest = entries.value.at(-1)
   if (!oldest) return
   const current = generation
-  const revision = listRevision
   try {
     const page = await readAsync({
       newerThan: null,
       olderThan: cursorOf(oldest),
     })
-    if (disposed || current !== generation || revision !== listRevision) return
+    if (disposed || current !== generation) return
     entries.value = mergeEntries(entries.value, page.entries)
     more.value = page.more
   } catch (error) {
-    if (!disposed && current === generation && revision === listRevision) failed(error)
+    if (!disposed && current === generation) failed(error)
   }
 }
 
