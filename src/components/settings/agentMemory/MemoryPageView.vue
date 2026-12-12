@@ -152,17 +152,6 @@ function onTextClick(event: MouseEvent) {
   openMarkdownLink(event)
 }
 
-function onTextKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' && event.key !== ' ') return
-  const link = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-    '[data-memory-page], [data-memory-missing]',
-  )
-  if (!link || link.hasAttribute('href')) return
-  event.preventDefault()
-  if (link.dataset.memoryPage) openPage(link.dataset.memoryPage)
-  else if (link.dataset.memoryMissing) createPage(link.dataset.memoryMissing)
-}
-
 async function saveAsync() {
   if (busy.value) return
   busy.value = true
@@ -318,7 +307,6 @@ onVaultTablesChanged(AGENT_MEMORY_TABLES, () => {
           class="chat-markdown memory-text p-4 text-sm"
           data-testid="agent-memory-text"
           @click="onTextClick"
-          @keydown="onTextKeydown"
           v-html="rendered"
         />
         <!-- eslint-enable vue/no-v-html -->

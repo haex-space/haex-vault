@@ -16,6 +16,7 @@ export function renderMarkdown(markdown: string): string {
       ALLOWED_ATTR: [...MARKDOWN_ATTRIBUTES],
       ALLOWED_URI_REGEXP: MARKDOWN_LINK_PATTERN,
       ADD_URI_SAFE_ATTR: [
+        'title',
         'align',
         'colspan',
         'rowspan',

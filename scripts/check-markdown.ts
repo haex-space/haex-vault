@@ -91,7 +91,7 @@ test('only the shared renderer sanitizes markdown', () => {
   const renderer = source('src/lib/markdown/render.ts')
   assert.match(
     renderer,
-    /ADD_URI_SAFE_ATTR: \[[\s\S]*'align',[\s\S]*'colspan',[\s\S]*'rowspan',[\s\S]*'start',[\s\S]*'data-memory-page',[\s\S]*'data-memory-missing'[\s\S]*\]/,
+    /ADD_URI_SAFE_ATTR: \[[\s\S]*'title',[\s\S]*'align',[\s\S]*'colspan',[\s\S]*'rowspan',[\s\S]*'start',[\s\S]*'data-memory-page',[\s\S]*'data-memory-missing'[\s\S]*\]/,
   )
 })
 
