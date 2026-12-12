@@ -161,7 +161,7 @@ program's credential is refused; the HTTP endpoint is closed; turning the access
 - [x] T019 [US2] `src-tauri/src/adapters/cli_delegate/haex_mcp.rs` (`HaexAccess::server_for`, `server_for`) and
       `src-tauri/src/mcp_server/delegates.rs` (`DelegateHub::server_for`): return `Result<HaexServer, String>`; each of
       the five paths that today log and return `None` (no running server with the kept start error, model not offered by
-      the active profile, write error, no helper path, no pass) returns its reason. The three drivers (`claude.rs`,
+      the active profile [gone with spec 083, 2026-12-12], write error, no helper path, no pass) returns its reason. The three drivers (`claude.rs`,
       `codex.rs`, `abacus.rs`) emit `chat-delegate-tools-unavailable` `{ threadId, delegateKind, reason }` through
       `DelegateChatContext.emit` for a chat start and run the turn without HaexVault's server; a job start only logs.
       Remove `mcp_delegate_status`, `DelegateStatus` and `src/types/bindings/DelegateStatus.ts`. Tests: each reason in
