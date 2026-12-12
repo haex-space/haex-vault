@@ -50,8 +50,8 @@ use steps::{steps, Group};
 
 // ponytail: 256 groups per transaction. Ceiling: a close waits for one such step, which grows with
 // the size of the rows. Upgrade path: count bytes instead of groups.
-/// How many groups one transaction applies at least before a close may stop the pull
-/// ([`steps::steps`]).
+/// How many groups one transaction applies at most; a close may stop the pull between two
+/// transactions ([`steps::steps`]).
 const APPLY_CHUNK: usize = 256;
 
 #[cfg(test)]
@@ -277,6 +277,10 @@ impl Inbox {
             limit::note_limited(db, &self.limited, now_ms)?;
         }
         if !page.more {
+            // The last step may have ended without another loop turn to notice a close.
+            if replica.closing() {
+                return Err(crate::sync::replica::Closing.into());
+            }
             self.finish(db, page.served, &mut received)?;
         }
         for (origin, hlc) in group_updates {

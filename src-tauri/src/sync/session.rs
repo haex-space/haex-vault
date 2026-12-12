@@ -386,9 +386,21 @@ async fn pull_pages(
 /// Reloads the signers of the vault from its device lists and retries the changes the crate holds
 /// for a signer it did not know (spec 118, FR-014).
 async fn refresh_signers(ctx: &SessionContext) -> Result<(), SessionError> {
+    // Counted with the vault's close: the blocking thread goes on writing when the session ends,
+    // so the close must wait for it.
+    let held = ctx
+        .replica
+        .hold()
+        .map_err(crate::sync::inbound::InboundError::from)?;
     let replica = Arc::clone(&ctx.replica);
-    tokio::task::spawn_blocking(move || crate::sync::column_signer::refresh(replica.db()))
-        .await??;
+    tokio::task::spawn_blocking(move || {
+        // Bound after the token, so it drops first: the close waits until the database
+        // reference is gone.
+        let _held = held;
+        let replica = replica;
+        crate::sync::column_signer::refresh(replica.db())
+    })
+    .await??;
     Ok(())
 }
 

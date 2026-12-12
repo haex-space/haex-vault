@@ -36,7 +36,7 @@ pub fn open_vault_limited(
     let bootstrap = HaexBootstrap::new(installation_id_path(dir));
     let device = bootstrap.signer();
     let mut config = vault_config_with(
-        &uuid::Uuid::new_v4().to_string(),
+        "sync-test-passphrase",
         &dir.join("vault.db"),
         bootstrap,
         true,
@@ -150,7 +150,7 @@ impl Device {
     pub fn with_device_signer() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let config = vault_config_with(
-            &uuid::Uuid::new_v4().to_string(),
+            "sync-test-passphrase",
             &dir.path().join("vault.db"),
             HaexBootstrap::new(installation_id_path(dir.path())),
             true,
