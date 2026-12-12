@@ -82,6 +82,13 @@ Three decisions from the design shape the scope:
 - Q: What happens to things a backend starts (a shell session, a file watch, a peer lobby, a model job)? → A: They
   belong to the extension as if its frame had started them, and end under the same conditions. In addition, nothing a
   backend runs or started MUST outlive the vault session: logging out, locking or closing the vault ends all of it.
+- Q: What happens when the user closes the last frame of an extension that still has activity running? → A: The user
+  is asked, and chooses between ending it, keeping it, and not closing. The question covers everything the extension
+  runs, whether its frame or its backend started it (shell sessions, file watches, peer lobbies, mail watches, model
+  jobs), and is asked only for an extension that has a backend. A backend invocation that is still running is not part of
+  the choice: it ends with `cancelled` whenever its frame closes, because it lasts seconds and nobody is left to receive
+  its result. What is kept runs without a frame, is listed in one place where the user can end it, and ends at the
+  latest when the vault closes.
 - Q: How does a dialog or a picker called from a backend meet the wall-clock bound, when the user needs longer than
   the bound? → A: The wall-clock bound and the CPU fuel stand still while the call waits for the user. The wait has
   its own upper bound (the value is decided in planning) and ends at once when the frame closes, the extension is
@@ -221,6 +228,39 @@ is refused with a specific reason.
 
 ---
 
+### User Story 5 - Closing the last frame asks what to do with what still runs (Priority: P2)
+
+A user closes the tab of an extension whose backend or frame has started a shell session, a file watch, a peer lobby, a
+mail watch or a model job that is still running. haex-vault asks what to do with it: end it together with the tab, keep
+it running, or not close the tab. A kept activity shows up in a list of background activity, from which the user ends
+it later. Closing the vault ends all of it.
+
+**Why this priority**: With a backend, an extension can start work that outlives its page; ending it silently, as
+today, loses work, and keeping it silently hides it. The user decides, and can see what is left. It is P2 because the
+backend works without it.
+
+**Independent Test**: Install a test extension with a backend, start a shell and a file watch from it, close its tab and
+choose each answer in turn.
+
+**Acceptance Scenarios**:
+
+1. **Given** an extension with a backend that has a running shell session, **When** the user closes its last tab, **Then**
+   haex-vault asks whether to end the activity, keep it, or leave the tab open.
+2. **Given** the question, **When** the user chooses to end, **Then** the tab closes and everything the extension runs
+   has ended.
+3. **Given** the question, **When** the user chooses to keep, **Then** the tab closes, the activity goes on without a
+   frame, and the list of background activity shows it with its kind, its extension and when it started.
+4. **Given** a kept activity, **When** the user ends it from the list, **Then** it ends and leaves the list. **When** the
+   extension is disabled, updated or removed, or the vault is closed, **Then** it ends as well.
+5. **Given** the question, **When** the user chooses to leave the tab open, **Then** nothing ends and the tab stays.
+6. **Given** an extension with a backend and nothing running, or an extension without a backend, **When** the user closes
+   its last tab, **Then** no question is asked, and an extension without a backend behaves as before.
+7. **Given** a backend invocation that is still running when its frame closes, **When** the tab closes, **Then** the
+   invocation ends with `cancelled` whatever the user chose.
+8. **Given** a tab that is reloaded, **When** its frame closes and opens again, **Then** no question is asked.
+
+---
+
 ### Edge Cases
 
 - A backend returns a result larger than the host allows. The call fails with a typed error and the result is not
@@ -242,8 +282,8 @@ is refused with a specific reason.
 - A backend starts something that goes on after the invocation (a file watch, a shell session). It belongs to the
   extension, as if the frame had started it. Events and output reach the frame the way they do for a frame-started one;
   the backend is not running and receives nothing.
-- The frame that started the invocation closes while the backend runs. Host calls that need the frame fail with a typed
-  error; the invocation itself ends as bounded by FR-014.
+- The frame that started the invocation closes while the backend runs. The invocation ends with `cancelled` (FR-029),
+  whether other frames of the extension remain open or not, and a dialog it showed is withdrawn.
 - A database statement a backend sends is refused. The backend sees an error result for that one call and may go on;
   what the database rules guarantee for a refused statement is unchanged.
 - The host's default limits are lower than what an extension's request asks for. The request is recorded and the
@@ -294,7 +334,8 @@ is refused with a specific reason.
 - **FR-014**: Every invocation MUST be bounded in wall-clock time, CPU use and memory. When a bound is exceeded the
   invocation MUST end, and the caller MUST receive an error that names which bound it was. The one exception: when a host
   call of the invocation was refused or raised a permission prompt before the bound was met, the caller receives that
-  error (research R7), and the bound shows itself when the caller repeats after the answer.
+  error (research R7), and the bound shows itself when the caller repeats after the answer. Time spent waiting for the
+  user stands outside the bound (FR-028).
 - **FR-015**: In this phase the bounds MUST be fixed host-side defaults. A resource request in the manifest MUST be
   validated and recorded, and MUST NOT raise any bound.
 - **FR-016**: A failure inside a backend (a returned error, a crash, an exceeded bound) MUST NOT stop haex-vault, the
@@ -307,14 +348,15 @@ is refused with a specific reason.
   wall-clock bound as its run. An invocation that is not served in time, or that finds the queue full, MUST fail with
   the error class `busy`. No invocation MUST be dropped silently.
 - **FR-019**: A result or payload larger than a fixed limit MUST be refused with a typed error.
-- **FR-020**: When an extension is updated or removed, every running and waiting invocation of its backend MUST be
+- **FR-020**: When an extension is updated, disabled or removed, every running and waiting invocation of its backend MUST be
   cancelled and fail with the error class `cancelled`. The new version MUST apply, or the backend MUST become
   unavailable, only after that. A call that arrives meanwhile MUST wait for the change or fail with a typed error,
   and MUST NOT run a mixture of old and new.
 - **FR-021**: The host MUST record each refusal and each failed invocation in the extension's log, with the class of
   the error.
 - **FR-022**: The vault owner MUST NOT need to do anything for an extension whose manifest has no `backend` block;
-  such an extension MUST behave exactly as today.
+  such an extension MUST behave exactly as today, including that closing its last frame ends everything it runs
+  without a question.
 - **FR-023**: An invocation MUST NOT wait for the user's answer to a prompt. A request that needs a prompt raises it and
   returns the prompt-required error to the backend; if the invocation ends in an error, the caller receives that error
   and repeats the call after the answer, as a new invocation. No limit of an invocation runs for the time the user
@@ -337,9 +379,25 @@ is refused with a specific reason.
   cancellation. The deadline MUST NOT be checked only after the host call returns.
 - **FR-027**: Whatever a backend starts through a host method (a shell session, a file watch, a peer lobby, a model
   job, a notification) MUST belong to the extension and MUST end under the same conditions as when the frame starts
-  it. In addition, when the user logs out of the vault, locks it or closes it, every running and waiting invocation
+  it. In addition, when the user logs out of the vault, locks it or closes it (all three end the session through the same close), every running and waiting invocation
   MUST be cancelled and everything a backend started MUST end, before the vault finishes closing. No invocation and
   nothing it started MUST outlive the vault session.
+
+- **FR-029**: A backend invocation MUST end with the error class `cancelled` when the frame that started it closes,
+  whatever the user answers to FR-030, and a dialog of haex-vault it showed MUST be withdrawn.
+- **FR-030**: When the user closes the last frame of an extension that has a backend, and that extension still runs
+  activity (shell sessions, file watches, peer lobbies, mail watches, model jobs; whether its frame or its backend
+  started them), haex-vault MUST ask the user to choose between ending the activity, keeping it, and leaving the frame
+  open. It MUST NOT ask when nothing runs, when the extension has no backend, when the frame is only reloaded, or when the
+  frame ends because the extension is disabled, updated or removed (those end everything, FR-020). [NEEDS
+  CLARIFICATION: which of these kinds may be kept? Shell sessions, file watches, peer lobbies and mail watches can run
+  without a frame; a model job delivers its result to its frame, which is gone, so the proposal is that it always ends.]
+- **FR-031**: Activity the user keeps MUST run without a frame, MUST be listed in one place with its kind, its extension
+  and its start time, and the user MUST be able to end each item and all of them. It MUST end when the extension is
+  disabled, updated or removed and when the vault session ends (FR-027). A kept activity MUST NOT give the extension any
+  right it did not have when the activity started.
+- **FR-032**: The choice of FR-030 MUST apply to the whole extension at once, MUST be taken by the user and never by
+  the extension, and the question MUST name the extension and the kinds and number of running items.
 
 ### Key Entities
 
@@ -382,6 +440,9 @@ is refused with a specific reason.
   normal limits.
 - **SC-011**: A host call that never answers ends with the `timeout` class within one second of the wall-clock limit,
   for every method that can block on an outside party. A call that waits for the user ends at its own wait bound (FR-028).
+- **SC-012**: Closing the last tab of an extension with a backend, a running shell and a running file watch asks once;
+  after "end" nothing of the extension runs, after "keep" both run and are listed, and ending them from the list or
+  closing the vault stops them. In no case does a question appear for an extension without a backend.
 
 ## Assumptions
 

@@ -84,6 +84,14 @@ wrapper over `host.call`. The wrapper and the template crate come with the vault
 
 The same steps are the rig scene; its place and shape follow spec 108's end-to-end scenario.
 
+### 4a. Closing the last tab (amendment, research R15)
+
+1. Use the variant that starts a shell session and a file watch, then close its tab: the question names the extension and
+   "1 shell, 1 file watch". Choose "end": both are gone.
+2. Repeat and choose "keep": the tab closes, the background activity view lists both, ending one from the list ends it.
+3. Repeat and choose "stay": the tab stays and nothing ends. Reload the tab: no question.
+4. Close the tab of an extension without a backend that runs a shell: no question, the shell ends as before.
+
 ## 5. Android
 
 Run steps 1 and 4 on the Android vault after the spike (research R11). SC-008 closes when the same bundle runs there

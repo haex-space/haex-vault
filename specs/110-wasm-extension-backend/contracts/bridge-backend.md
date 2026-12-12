@@ -89,6 +89,19 @@ existing end conditions apply).
 methods and the context methods. The list is `INLINE` in `host_runner.rs`, pinned by a test. Every method not in it is
 bounded by the runner.
 
+## 2a. Closing the last frame (research R15)
+
+Tauri commands and one event, not bridge methods: a frame cannot call them.
+
+| Name                                                          | Shape                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `extension_frame_close {frame, keep?}`                        | `keep` defaults to `false` (end everything, as before). With `keep: true`, the last frame of an extension with a backend leaves its keepable activity running. Model jobs of the frame always end. A running invocation of the frame always ends with `cancelled`. |
+| `extension_background_activity_list {}`                       | `[{extensionId, extensionName, kind, id, startedAt}]` of everything kept or running without a frame.                                                                                                                                                               |
+| `extension_background_activity_end {extensionId, kind?, id?}` | Ends one item, all items of a kind, or all of the extension, through the registry that owns it. Idempotent.                                                                                                                                                        |
+| event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt}]}` whenever the set of an extension changes.                                                                                                                                                               |
+
+A new frame of the same extension does not take kept items over in this phase.
+
 ## 3. Tests this contract implies
 
 - Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` and every name in it exists in `METHODS`. For every
@@ -110,6 +123,9 @@ bounded by the runner.
   and the invocation goes on; a dialog not answered, a frame closed meanwhile, and a cancel each end the call with a
   typed error and withdraw the dialog of haex-vault; a native picker fake that never answers ends at the 300 s bound
   (with a shortened bound in the test) and its late answer is dropped.
+- Closing the last frame (FR-029 to FR-032, SC-012): with a shell and a watch started by a component, `extension_frame_close`
+  with `keep: false` ends both; with `keep: true` both run and are listed; `extension_background_activity_end` ends them; an
+  extension without a backend ignores `keep`; a running invocation of the closing frame ends with `cancelled` either way.
 - The end of the session (FR-027, SC-010): with an invocation blocked in a worker, a shell session, a file watch and a
   model job started by a backend, `request_close` plus drain ends all of them, and the drain reports `Drained` within the
   cooperative window.

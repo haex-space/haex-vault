@@ -73,6 +73,10 @@ operator withdrew that limit: a backend does everything its extension may do thr
 - **End of the session.** Closing, locking or logging out of the vault cancels every invocation; what a backend started
   (shell, watch, peers, model job) belongs to the extension and ends as it does when the frame started it.
 
+- **Closing the last frame.** For an extension with a backend and running activity (shell, watch, peers, mail watch, model
+  job), the user is asked to end it, keep it, or leave the tab open. A running invocation always ends. Kept activity is
+  listed where the user can end it and ends at the vault's close. Extensions without a backend are unchanged.
+
 Consequences: the review burden of a new bridge method now includes "what does it do when a backend calls it twice from a
 clean state, and can it block". A native picker of the operating system cannot be withdrawn by the host; the call
 ends and the picker's late answer is dropped. Detail: spec 110 (FR-009, FR-010, FR-025 to FR-028) and its research R6
