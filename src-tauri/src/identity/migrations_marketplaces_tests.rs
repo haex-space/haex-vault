@@ -1,6 +1,9 @@
-//! Migration tests for `0048_marketplaces` (spec 069, data-model.md): a fresh vault and a vault
-//! from the schema before end with the table, tracked by haex-crdt, without a UNIQUE constraint and
-//! with the defaults of the data model.
+//! Migration test for `0048_marketplaces` (spec 069, data-model.md): a fresh vault ends with the
+//! table, tracked by haex-crdt, without a UNIQUE constraint and with the defaults of the data
+//! model.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -9,7 +12,7 @@
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
+use super::migrations_tests::{open, table_exists};
 use crate::identity::haex_migration_source;
 
 /// The tables of [`MARKETPLACES_0048`] that haex-crdt tracks and syncs.
@@ -78,28 +81,6 @@ async fn migration_0048_gives_a_fresh_vault_the_marketplace_table() {
             0,
             "the credentials entry may arrive after the row (research R11)"
         );
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0048_adds_the_table_to_a_vault_from_before() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let before = migration_source_before("0048_marketplaces");
-        let db = open(dir.path(), "marketplaces-upgrade", true, before);
-        for table in SYNCED_TABLES {
-            assert!(!table_exists(&db, table), "{table} is not there yet");
-        }
-        drop(db);
-        let db = open(
-            dir.path(),
-            "marketplaces-upgrade",
-            false,
-            haex_migration_source(),
-        );
-        assert_schema(&db);
     })
     .await
     .expect("join");

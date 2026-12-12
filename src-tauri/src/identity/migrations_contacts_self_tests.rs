@@ -1,6 +1,9 @@
 //! Migration tests for `0042_contacts_self` (spec 060 FR-001, research R1): every vault has the own
-//! contact "Ich" with a fixed id and constant values, an upgraded vault gets it once, a row that
-//! already came in through the sync does not stop the migration, and the row is stamped so it syncs.
+//! contact "Ich" with a fixed id and constant values, and nothing else; the row is stamped so it
+//! syncs.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read the row and its HLC column directly, which the CRDT write path does not
 // expose.
@@ -10,7 +13,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_contacts_self::CONTACTS_SELF_0042;
-use super::migrations_tests::{migration_source_before, open};
+use super::migrations_tests::open;
 use crate::contacts::ids::SELF_CONTACT_ID;
 use crate::identity::haex_migration_source;
 
@@ -74,53 +77,6 @@ async fn migration_0042_gives_a_fresh_vault_exactly_one_own_contact() {
         assert_eq!(caller, "internal:self");
         assert_eq!(created, "1970-01-01T00:00:00.000Z");
         assert_eq!(contacts(&db), 1, "and nothing else");
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0042_upgrades_a_vault_from_the_schema_before_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "self-upgrade",
-            true,
-            migration_source_before("0042_contacts_self"),
-        );
-        assert!(row(&old).is_empty(), "the old schema has no own contact");
-        drop(old);
-        let db = open(dir.path(), "self-upgrade", false, haex_migration_source());
-        assert_eq!(row(&db).len(), 1);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn a_row_that_synced_in_before_the_migration_does_not_stop_it() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "self-synced",
-            true,
-            migration_source_before("0042_contacts_self"),
-        );
-        // A newer device synced the row here before this device ran the migration.
-        old.write(|tx| {
-            tx.execute(
-                "INSERT INTO haex_contacts (id, origin_kind, origin_device, origin_caller, \
-                 created_at, updated_at) VALUES (?1, 'haex', ?2, 'internal:self', 't', 't')",
-                &[&SELF_CONTACT_ID, &NIL_DEVICE],
-            )?;
-            Ok(())
-        })
-        .expect("insert the synced row");
-        drop(old);
-        let db = open(dir.path(), "self-synced", false, haex_migration_source());
-        assert_eq!(row(&db).len(), 1, "still one, and the vault opened");
     })
     .await
     .expect("join");

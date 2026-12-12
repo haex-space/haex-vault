@@ -1,5 +1,8 @@
-//! Migration tests for `0075_message_history` (spec 117 T003): the table of kept toasts exists in a
-//! new vault and in one from before the migration, and a write to it is no sync change.
+//! Migration tests for `0075_message_history` (spec 117 T003): the table of kept toasts and its
+//! index exist in a new vault, and a write to it is no sync change.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `pragma_*` directly and seed rows below the CRDT write path.
 #![allow(clippy::disallowed_methods)]
@@ -7,7 +10,7 @@
 use haex_crdt::rusqlite::params;
 
 use super::migrations_extensions_tests::has_hlc_column;
-use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
+use super::migrations_tests::{column_names, open, table_exists};
 use crate::identity::haex_migration_source;
 
 const TABLE: &str = "haex_message_history_no_sync";
@@ -52,27 +55,6 @@ async fn the_table_and_its_index_exist_in_a_new_vault() {
             ["vault_device_uuid", "last_at"],
             "index {INDEX}"
         );
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn a_vault_from_before_the_migration_gets_the_table() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let before = migration_source_before("0075_message_history");
-        let db = open(dir.path(), "message-history", true, before);
-        assert!(!table_exists(&db, TABLE));
-        drop(db);
-
-        let db = open(
-            dir.path(),
-            "message-history",
-            false,
-            haex_migration_source(),
-        );
-        assert!(table_exists(&db, TABLE));
     })
     .await
     .expect("join");

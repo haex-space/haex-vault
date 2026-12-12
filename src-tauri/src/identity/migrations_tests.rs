@@ -166,25 +166,6 @@ fn stored_seed(db: &Database) -> Option<Vec<u8>> {
     .expect("read seed")
 }
 
-/// Opens a vault on the schema before 0021 and gives it the placeholder
-/// identity the bootstrap minted before spec 024.
-fn legacy_vault_with_placeholder(dir: &Path, passphrase: &str, placeholder: [u8; 32]) {
-    let db = open(
-        dir,
-        passphrase,
-        true,
-        migration_source_before("0021_own_device_sync"),
-    );
-    db.with_connection(|conn| {
-        conn.execute(
-            "INSERT INTO vault_identity (id, pubkey, privkey) VALUES (1, ?1, ?2)",
-            params![[3u8; 33].as_slice(), placeholder.as_slice()],
-        )?;
-        Ok(())
-    })
-    .expect("placeholder identity");
-}
-
 const PASSWORDS_TABLES: [(&str, &[&str]); 12] = [
     (
         "haex_passwords_item_details",
