@@ -317,7 +317,7 @@ jobs:
       # Cargo's parallel native/Rust compilation within the hosted runner's memory.
       # Compiling the `haex` crate alone takes one rustc up to ~9.6 GB, and `cargo test` builds it
       # twice (library and test harness). Two at once exhausted the 16 GB runner, which then
-      # stopped with "received a shutdown signal". The no-default leg ended the same way on three
+      # stopped with "received a shutdown signal". The no-default leg ended the same way on two
       # pull requests ("runner lost communication", after 56 minutes, no log), so both legs build
       # one crate at a time.
       CARGO_BUILD_JOBS: 1
