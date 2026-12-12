@@ -82,6 +82,10 @@ Three decisions from the design shape the scope:
 - Q: What happens to things a backend starts (a shell session, a file watch, a peer lobby, a model job)? → A: They
   belong to the extension as if its frame had started them, and end under the same conditions. In addition, nothing a
   backend runs or started MUST outlive the vault session: logging out, locking or closing the vault ends all of it.
+- Q: How does a dialog or a picker called from a backend meet the wall-clock bound, when the user needs longer than
+  the bound? → A: The wall-clock bound and the CPU fuel stand still while the call waits for the user. The wait has
+  its own upper bound (the value is decided in planning) and ends at once when the frame closes, the extension is
+  updated, disabled or removed, or the vault is locked or closed.
 - Q: How is a method that can block (network, files, shell, mail, model) held to the wall-clock bound? → A: Every
   such method honours the invocation's deadline and cancellation, so the bound holds for the whole invocation and not
   only between host calls.
@@ -157,6 +161,10 @@ frame's would, it prompts where the frame's would, and it is refused where the f
 9. **Given** a backend blocked in a slow host call (a network request that does not answer), **When** the wall-clock
    bound passes, **Then** the call is ended and the invocation fails with the `timeout` class within the bound of
    SC-002.
+10. **Given** a backend that calls a dialog or a picker, **When** the user answers after longer than the wall-clock
+   bound, **Then** the backend receives the answer and the invocation goes on within the rest of its bound.
+11. **Given** the same call, **When** the user does not answer within the wait bound, or the frame closes first,
+   **Then** the dialog is withdrawn and the call fails with a typed error.
 
 ---
 
@@ -269,10 +277,9 @@ is refused with a specific reason.
 - **FR-010**: Methods that show something to the user or act on the frame (dialogs, pickers, notifications, header,
   tab attention, events) MUST be available to a backend and MUST act on the frame that started the invocation, as if
   that frame had called them. If that frame is no longer open, such a call MUST fail with a typed error and MUST NOT
-  show anything. [NEEDS CLARIFICATION: a dialog or picker waits for the user, who needs longer than the wall-clock
-  bound. Does the time the user takes not count against FR-014 (as FR-023 says for permission prompts, which end the
-  call), does the method count against it and so practically fail, or does it end the invocation like a prompt and let
-  the caller repeat?]
+  show anything. While such a call waits for the user's answer (a dialog, a picker), the invocation's wall-clock
+  bound of FR-014 does not run. The wait has its own, larger bound (FR-028) and ends at once on the conditions of
+  FR-026 and FR-027.
 - **FR-011**: Every request from a backend MUST be checked against the confirmed manifest grants of its extension,
   with the same checks as a request from its frame, including the two-layer check on database statements. A backend
   MUST NOT have any right its extension does not have.
@@ -314,12 +321,17 @@ is refused with a specific reason.
 - **FR-024**: A backend MUST NOT be able to start an invocation of any backend, its own included. The call from the
   frame (`backend.call`) MUST NOT be available through the host function. It is the only method of the dispatch table
   that the frame has and the backend lacks.
+- **FR-028**: A host call that waits for the user (a dialog, a picker, a save or open dialog) MUST NOT consume the
+  invocation's wall-clock bound or CPU fuel while it waits, and MUST have a separate upper bound for the wait. When
+  that bound passes, or the frame closes, the extension is updated, disabled or removed, or the vault is locked or
+  closed, the call MUST end with a typed error and the dialog MUST be withdrawn. An invocation that waits keeps its
+  place among the concurrent invocations (FR-018) and MUST be counted against them.
 - **FR-025**: The difference between the methods of the frame and those of a backend MUST be pinned by a test: a method
   added to the dispatch table is available to backends without further action, and the test MUST fail if the list of
   methods a backend lacks grows beyond `backend.call`.
 - **FR-026**: Every host method that can block (network, file system, shell, peers, mail, model, anything that waits on
-  an outside party or on the user) MUST honour the invocation's wall-clock deadline and cancellation. A blocked call
-  MUST end in time, release what it held, and make the invocation end with the class that names the bound or the
+  an outside party) MUST honour the invocation's wall-clock deadline and cancellation. A call that waits for the user is governed by FR-028
+  instead. A blocked call MUST end in time, release what it held, and make the invocation end with the class that names the bound or the
   cancellation. The deadline MUST NOT be checked only after the host call returns.
 - **FR-027**: Whatever a backend starts through a host method (a shell session, a file watch, a peer lobby, a model
   job, a notification) MUST belong to the extension and MUST end under the same conditions as when the frame starts
@@ -367,7 +379,7 @@ is refused with a specific reason.
   started by a backend, logging out or closing the vault ends all of them, and the vault finishes closing within its
   normal limits.
 - **SC-011**: A host call that never answers ends with the `timeout` class within one second of the wall-clock limit,
-  for every method that can block.
+  for every method that can block on an outside party. A call that waits for the user ends at its own wait bound (FR-028).
 
 ## Assumptions
 
