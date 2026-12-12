@@ -45,8 +45,9 @@ fn tableless_read(context: &AuthContext<'_>) -> bool {
         && matches!(context.action, AuthAction::Read { column_name, .. } if column_name.is_empty())
 }
 
-/// Functions haex-crdt's change triggers call besides the allowlist.
-const TRIGGER_FUNCTIONS: &[&str] = &["gen_uuid", "current_hlc"];
+/// Functions haex-crdt's change triggers call besides the allowlist; since haex-crdt 0.6 they sign
+/// every column they stamp with `haex_sign_column` (spec 118).
+const TRIGGER_FUNCTIONS: &[&str] = &["gen_uuid", "current_hlc", "haex_sign_column"];
 
 /// Whether a change trigger of `trigger_table` may run at all: the one of a table this statement
 /// writes, or haex-crdt's own trigger on one of its tables (`haex_*`, e.g. `haex_deleted_rows`

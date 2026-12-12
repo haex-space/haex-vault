@@ -4,6 +4,7 @@
 
 pub mod admission;
 pub mod change;
+pub mod column_signer;
 pub mod commands;
 pub mod connection_commands;
 pub mod connections;
@@ -17,9 +18,11 @@ pub mod foreign_auth;
 pub mod genesis;
 pub mod gift_wrap;
 pub mod handshake;
+pub mod hold_policy;
 pub(crate) mod home_relay;
 pub mod inbound;
 pub mod keys;
+pub mod legacy_park_import;
 pub mod link;
 pub mod outbound;
 pub mod peer_schema;
@@ -33,6 +36,8 @@ pub mod removal;
 pub mod replica;
 pub mod resume;
 pub mod resync;
+pub mod row_ids;
+pub(crate) mod security_log;
 pub mod seen;
 pub mod servers;
 pub(crate) mod servers_follow;
@@ -116,6 +121,9 @@ mod tests;
 
 #[cfg(test)]
 mod labels_tests;
+
+#[cfg(test)]
+mod signatures_tests;
 
 #[cfg(test)]
 #[path = "large_preference_tests.rs"]

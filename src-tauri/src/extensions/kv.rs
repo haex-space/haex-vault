@@ -12,6 +12,7 @@ use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::bridge::frames::FrameSource;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 pub const MODULE: &str = module_path!();
 
@@ -51,6 +52,15 @@ fn owner(ctx: &CallContext) -> (String, String) {
     (ctx.session.extension_id.to_string(), ctx.device.to_string())
 }
 
+/// Stores a value of a bundled extension: `?1` device, `?2` extension, `?3` key, `?4` value. The row
+/// is keyed by the id derived from the first three (spec 118), so two devices that set one key reach
+/// one row.
+pub(crate) const SYNCED_INSERT: &str = concat!(
+    "INSERT INTO extension_kv (id, vault_device_uuid, extension_id, key, value) VALUES (",
+    row_id_sql!("extension_kv", "?1, ?2, ?3"),
+    ", ?1, ?2, ?3, ?4)"
+);
+
 /// Where the caller's values live. Every statement binds `?1` device, `?2` extension; a
 /// development version (US12) keeps them in `dev_extension_kv_no_sync` on this device, which has
 /// no device column.
@@ -65,8 +75,7 @@ fn store(ctx: &CallContext) -> Store {
         FrameSource::Bundle(_) => Store {
             table: "extension_kv",
             owner: "vault_device_uuid = ?1 AND extension_id = ?2",
-            insert: "INSERT INTO extension_kv (vault_device_uuid, extension_id, key, value) \
-                     VALUES (?1, ?2, ?3, ?4)",
+            insert: SYNCED_INSERT,
         },
         FrameSource::DevServer => Store {
             table: "dev_extension_kv_no_sync",

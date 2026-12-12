@@ -1,0 +1,313 @@
+//! The signature provider of a vault (spec 118, contracts/column-signature.md).
+//!
+//! haex-crdt signs every column a store writes and refuses every remote change without a valid
+//! signature. [`DeviceSigner`] signs with this installation's device key and accepts a change
+//! only when a device of the vault signed it:
+//!
+//! - the devices of the effective device list, and the own key, are trusted;
+//! - a removed device is trusted up to its `limit_hlc`, and invalid after it;
+//! - any other key is unknown, and the crate holds its changes until a list names it.
+//!
+//! The bootstrap hook sets the key and the first signers, before the crate signs anything
+//! (FR-015). The sync code reaches the provider of an open vault through [`DeviceSigner::of`] and
+//! reloads it with [`refresh`] when the device lists may have changed.
+
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
+
+use haex_crdt::{
+    compare_hlc_strings, AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict,
+};
+use serde_json::Value as JsonValue;
+use uuid::Uuid;
+use zeroize::Zeroizing;
+
+use crate::storage::query::{self, Query};
+use crate::sync::device_list::StoredList;
+use crate::sync::keys::{self, DeviceKeys};
+use crate::sync::signing::{self, Domain};
+
+mod signers;
+
+pub use signers::{Signer, Signers};
+
+/// The format byte of a column signature.
+pub const FORMAT_V1: u8 = 0x01;
+
+/// Format byte, x-only public key and BIP-340 signature.
+pub const SIGNATURE_LEN: usize = 1 + 32 + 64;
+
+/// The provider haex-vault configures for every vault. Clones share one state.
+#[derive(Clone, Default)]
+pub struct DeviceSigner {
+    state: Arc<RwLock<State>>,
+}
+
+#[derive(Default)]
+struct State {
+    own: Option<OwnKey>,
+    signers: Signers,
+    /// The installation whose device key the bootstrap of this open created: it had none in
+    /// this vault before, which is how genesis tells a copied vault file (spec 024 FR-006).
+    created_for: Option<Uuid>,
+    /// The vault device uuid of the store this provider belongs to, set by the bootstrap hook.
+    device: Option<Uuid>,
+}
+
+struct OwnKey {
+    secret: Zeroizing<[u8; 32]>,
+    pubkey: [u8; 32],
+}
+
+/// The lists a host sent hold no list the vault key signed.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[error("no device list the vault key signed")]
+pub struct NoValidList;
+
+type Registry = Mutex<HashMap<Uuid, Weak<RwLock<State>>>>;
+
+fn registry() -> &'static Registry {
+    static REGISTRY: OnceLock<Registry> = OnceLock::new();
+    REGISTRY.get_or_init(Registry::default)
+}
+
+impl DeviceSigner {
+    /// A provider without a key; it signs nothing until [`Self::load`] ran.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the own key and the signers the stored device lists name. A store without a valid
+    /// list trusts the own key alone.
+    pub fn load(&self, q: &mut impl Query, keys: &DeviceKeys) -> haex_crdt::Result<()> {
+        let stored = signers::from_store(q)?.unwrap_or_default();
+        let mut state = self.write();
+        state.own = Some(OwnKey {
+            secret: keys.device_secret.clone(),
+            pubkey: keys.device_pubkey,
+        });
+        state.signers = stored;
+        Ok(())
+    }
+
+    /// Replaces the signers with those of the stored device lists. Keeps the current ones while
+    /// the store holds no valid list yet, as a new device does before its snapshot arrives.
+    /// Returns whether the signers changed.
+    pub fn reload(&self, q: &mut impl Query) -> haex_crdt::Result<bool> {
+        let Some(stored) = signers::from_store(q)? else {
+            return Ok(false);
+        };
+        Ok(self.replace(stored))
+    }
+
+    /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
+    /// checked against `vault_pubkey`, and the signers of the effective one replace the current
+    /// ones. Returns whether the signers changed.
+    pub fn trust_lists(
+        &self,
+        vault_pubkey: &[u8; 32],
+        lists: &[StoredList],
+    ) -> Result<bool, NoValidList> {
+        let trusted = signers::from_lists(lists, vault_pubkey).ok_or(NoValidList)?;
+        Ok(self.replace(trusted))
+    }
+
+    /// Records that the bootstrap of this open created the device key of `installation`.
+    pub fn set_created_key(&self, installation: Uuid) {
+        self.write().created_for = Some(installation);
+    }
+
+    /// Whether the bootstrap of this open created the device key of `installation`; answers
+    /// `true` once, so a second run of genesis in the same open sees the key as there before.
+    pub fn take_created_key(&self, installation: Uuid) -> bool {
+        let mut state = self.write();
+        let created = state.created_for == Some(installation);
+        if created {
+            state.created_for = None;
+        }
+        created
+    }
+
+    /// The vault device uuid the bootstrap registered, `None` before the store opened.
+    pub fn device_uuid(&self) -> Option<Uuid> {
+        self.read().device
+    }
+
+    /// The signers this provider trusts now.
+    pub fn signers(&self) -> Signers {
+        self.read().signers.clone()
+    }
+
+    /// Makes this provider the one [`Self::of`] finds for the store of `device_uuid`.
+    pub fn register(&self, device_uuid: Uuid) {
+        let mut state = self.write();
+        state.device = Some(device_uuid);
+        if let Some(own) = state.own.as_ref().map(|own| own.pubkey) {
+            state.signers = state.signers.clone().with_own(own, device_uuid);
+        }
+        drop(state);
+        let mut registry = registry().lock().unwrap_or_else(|e| e.into_inner());
+        registry.retain(|_, state| state.strong_count() > 0);
+        registry.insert(device_uuid, Arc::downgrade(&self.state));
+    }
+
+    /// The provider of the open store `db`, if its bootstrap registered one.
+    pub fn of(db: &Database) -> Option<Self> {
+        let registry = registry().lock().unwrap_or_else(|e| e.into_inner());
+        let state = registry.get(&db.device_id())?.upgrade()?;
+        Some(Self { state })
+    }
+
+    fn replace(&self, signers: Signers) -> bool {
+        let mut state = self.write();
+        let own = state.own.as_ref().map(|own| own.pubkey);
+        let next = match (own, state.device) {
+            (Some(own), Some(device)) => signers.with_own(own, device),
+            _ => signers,
+        };
+        let changed = next != state.signers;
+        state.signers = next;
+        changed
+    }
+
+    fn read(&self) -> RwLockReadGuard<'_, State> {
+        self.state.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn write(&self) -> RwLockWriteGuard<'_, State> {
+        self.state.write().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl SignatureProvider for DeviceSigner {
+    fn sign_column(&self, preimage: &[u8]) -> haex_crdt::Result<Vec<u8>> {
+        let state = self.read();
+        let own = state.own.as_ref().ok_or_else(|| {
+            haex_crdt::Error::consumer("sync: the device key is not loaded, nothing can be signed")
+        })?;
+        let signature = signing::sign(Domain::Column, preimage, &own.secret)
+            .map_err(haex_crdt::Error::consumer)?;
+        let mut bytes = Vec::with_capacity(SIGNATURE_LEN);
+        bytes.push(FORMAT_V1);
+        bytes.extend_from_slice(&own.pubkey);
+        bytes.extend_from_slice(&signature);
+        Ok(bytes)
+    }
+
+    fn verify_column(&self, preimage: &[u8], sig: &JsonValue) -> Verdict {
+        let Some((pubkey, signature)) = sig.as_str().and_then(parse_signature) else {
+            return Verdict::Invalid;
+        };
+        let state = self.read();
+        let Some(signer) = state.signers.get(&pubkey) else {
+            return Verdict::UnknownSigner;
+        };
+        let Some(device_uuid) = state.signers.device_uuid(&pubkey) else {
+            return Verdict::Invalid;
+        };
+        let Some(hlc) = preimage_hlc(preimage) else {
+            return Verdict::Invalid;
+        };
+        if crate::sync::progress::origin_of(hlc).is_some_and(|origin| origin != device_uuid) {
+            return Verdict::Invalid;
+        }
+        match signer {
+            Signer::Trusted => {}
+            Signer::Removed { limit_hlc }
+                if compare_hlc_strings(hlc, limit_hlc) != Ordering::Greater => {}
+            Signer::Removed { .. } => return Verdict::Invalid,
+        }
+        match signing::verify(Domain::Column, preimage, &signature, &pubkey) {
+            Ok(()) => Verdict::Valid,
+            Err(_) => Verdict::Invalid,
+        }
+    }
+
+    fn author_id(&self) -> AuthorId {
+        self.read()
+            .own
+            .as_ref()
+            .map(|own| AuthorId(keys::hex(&own.pubkey)))
+            .unwrap_or_else(AuthorId::anonymous)
+    }
+}
+
+/// Reloads the signers of `db` and, when they changed, retries the groups the crate holds, so a
+/// change of a device that a new list names applies (FR-014).
+pub fn refresh(db: &Database) -> haex_crdt::Result<()> {
+    let Some(signer) = DeviceSigner::of(db) else {
+        return Ok(());
+    };
+    if query::read(db, |r| signer.reload(r))? {
+        let outcome = db.retry_held()?;
+        crate::sync::security_log::refused_groups(
+            &outcome.refused,
+            crate::sync::security_log::EARLIER_DELIVERY,
+        );
+    }
+    Ok(())
+}
+
+/// Runs `write` in one transaction of `db` and, once it has committed, reloads the signers: a
+/// device list this device stores, such as the one that admits a new device, is trusted at once,
+/// and the changes held for its devices apply (FR-014). Every local writer of `device_lists` goes
+/// through here. The reload follows the commit, so a write that rolls back trusts nothing new; a
+/// reload that fails is logged and repeated by the next one, since the write itself stands.
+pub fn write_and_reload<T>(
+    db: &Database,
+    write: impl FnOnce(&mut CrdtTransaction<'_>) -> haex_crdt::Result<T>,
+) -> haex_crdt::Result<T> {
+    let written = db.write(write)?;
+    if let Err(error) = refresh(db) {
+        log::warn!("sync: reloading the signers after a device list write failed: {error}");
+    }
+    Ok(written)
+}
+
+/// The public key and the signature of a column signature in hex (contracts/column-signature.md).
+pub fn parse_signature(hex: &str) -> Option<([u8; 32], [u8; 64])> {
+    let bytes = decode_hex(hex)?;
+    let bytes: [u8; SIGNATURE_LEN] = bytes.try_into().ok()?;
+    if bytes[0] != FORMAT_V1 {
+        return None;
+    }
+    let pubkey: [u8; 32] = bytes[1..33].try_into().ok()?;
+    let signature: [u8; 64] = bytes[33..].try_into().ok()?;
+    Some((pubkey, signature))
+}
+
+/// The HLC of a column preimage: its fourth length-prefixed field, after table, row key and
+/// column.
+pub fn preimage_hlc(preimage: &[u8]) -> Option<&str> {
+    let mut rest = preimage;
+    for _ in 0..3 {
+        rest = skip_field(rest)?;
+    }
+    let (len, rest) = split_len(rest)?;
+    std::str::from_utf8(rest.get(..len)?).ok()
+}
+
+fn split_len(bytes: &[u8]) -> Option<(usize, &[u8])> {
+    let (len, rest) = bytes.split_first_chunk::<4>()?;
+    Some((usize::try_from(u32::from_be_bytes(*len)).ok()?, rest))
+}
+
+fn skip_field(bytes: &[u8]) -> Option<&[u8]> {
+    let (len, rest) = split_len(bytes)?;
+    rest.get(len..)
+}
+
+fn decode_hex(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "column_signer_tests.rs"]
+mod tests;
