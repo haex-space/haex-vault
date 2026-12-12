@@ -23,15 +23,15 @@ reads only what the format already checked.
 
 ## Invocation (in memory, lives for one call)
 
-| Field              | Notes                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| caller             | the `CallContext` of the frame that made the call: session, database, host. The only source of identity (FR-013) |
-| kind               | `call` in this phase; `tool`, `event`, `timer` are later kinds of the same invocation                            |
-| operation, payload | what the frame sent (the operation reaches the component as `name`); the payload is JSON, at most 4 MiB (FR-019) |
+| Field              | Notes                                                                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| caller             | the `CallContext` of the frame that made the call: session, database, host. The only source of identity (FR-013)                                                                                                                                                 |
+| kind               | `call` in this phase; `tool`, `event`, `timer` are later kinds of the same invocation                                                                                                                                                                            |
+| operation, payload | what the frame sent (the operation reaches the component as `name`); the payload is JSON, at most 4 MiB (FR-019)                                                                                                                                                 |
 | clock              | the shared `InvocationClock`: `accepted_at + wall clock limit`, queue time inside it (FR-018). It moves forward by the time a call spends waiting for the user (FR-028). Readers: the epoch callback, `host_call`, the scheduler, `CallContext.backend_deadline` |
-| cancel             | the extension gate's flag, set by update, disable, removal and the vault's close (FR-020, FR-027)                |
-| first host error   | the first `1004` or `1002` a `host.call` returned during this invocation (R7)                                    |
-| outcome            | a result, or one `InvocationError` (FR-017)                                                                      |
+| cancel             | the extension gate's flag, set by update, disable, removal and the vault's close (FR-020, FR-027)                                                                                                                                                                |
+| first host error   | the first `1004` or `1002` a `host.call` returned during this invocation (R7)                                                                                                                                                                                    |
+| outcome            | a result, or one `InvocationError` (FR-017)                                                                                                                                                                                                                      |
 
 Lifecycle: accepted → waiting (optional) → running → ended. Nothing outlives "ended": the `Store` and instance are
 dropped, so memory is released (FR-016).

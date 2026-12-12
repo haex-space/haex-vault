@@ -37,6 +37,7 @@ may do · US3 a broken or hostile backend cannot hurt the vault · US4 an author
 | H   | T001                 | This spec's documents (design, spec, plan, tasks); docs only, merged first                                                                  |
 | A   | T002-T043, T053-T061 | The host: runtime, call path, rights, bounds, install check, hooks; pin bump after PR B; tuning, Android and rig (T055-T057) on this branch |
 | B   | T044-T052            | `haex-bundle` check, `backend.call` in the SDK, template crate; lands and is released before A's pin bump (T053)                            |
+| P   | T063-T082            | Amendment of 2026-12-12 (parity, bounded host calls, end at close); one PR on top of the merged A, branch `spec-110-backend-bridge-parity`  |
 
 A and B run in parallel up to T053. T053 needs B merged and released; until then A builds against a local path override
 that is never committed (constitution II, IV). T055-T057 need A and B and a device.
@@ -207,6 +208,10 @@ that is the same dialog, no recursion, and a log of refusals.
 
 **Independent Test**: `cargo test --lib extensions::bridge::backend_methods` and `extensions::backend::host_call`; the
 corpus gives the same outcome through the frame and through a component (SC-003).
+
+> **Superseded 2026-12-12 (T021-T023, T027):** the list of 13 methods and the cases that expect 8000 for a window,
+> filesystem or shell method describe the first version. Parity (spec FR-009, FR-010, FR-025) replaces them: T066-T069.
+> The checked boxes stay as the history of what shipped.
 
 - [x] T021 [P] [US2] Write `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: every name of
       `BACKEND_METHODS` exists in `METHODS`; `extension_backend_call` is not in the list (FR-024); the list equals exactly
@@ -456,6 +461,133 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 
 ---
 
+## Phase 11: Amendment of 2026-12-12 - parity, bounded host calls, end at close (PR P)
+
+**Goal**: a backend may call every method the frame may (FR-009, FR-010, FR-025), every host call is bounded by the
+invocation's clock, cancel flag and the frame (FR-026), a call that waits for the user stops the clock (FR-028), and the
+close of the vault ends invocations and what they started (FR-027). The design is research R6 and R12 to R14.
+
+**Where**: haex-vault, `src-tauri/`. Work in the worktree `.worktrees/spec-110-backend-parity` (the repository's commit
+hook refuses commits in the primary checkout). Tests are written first and seen to fail; Rust tests live in
+`*_tests.rs` next to the module. Before a task authors a new named function, struct or module, consult the graph
+(`graphify query "<intent>"`). Run cargo as the header of this file says.
+
+**Independent Test**: `cargo test --lib extensions::backend extensions::bridge::backend_methods vault_gate`, then
+quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
+
+### Foundation
+
+- [ ] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
+      waits (`block_on(`, `recv_timeout`, `.recv()`, `wait_timeout`, `thread::sleep`, `blocking_pick`, `blocking_save`),
+      map each to its bridge method (use `bridge/allowlist.rs` and `allowlist/*.rs`), and record in `research.md` R12 a table:
+      method, kind (`inline`, `outside party`, `user`), its own bound. The kinds `inline` are exactly the database,
+      key-value, log, context and permission-check methods; a method with a wait and no bound is listed as a finding and
+      gets a bound in T071. This table is the input of T070 and T071.
+- [ ] T064 [P] Write `src-tauri/src/extensions/backend/clock_tests.rs` first: an `InvocationClock` built from a deadline
+      reports `deadline()` and `remaining()`; `extend(by)` moves the deadline forward by exactly `by` and every clone of
+      the `Arc` sees it; `expired()` is false before and true after; reads from two threads while a third extends never
+      see a deadline earlier than before (monotonic). Register in `backend/mod.rs`. See it fail.
+- [ ] T065 Create `src-tauri/src/extensions/backend/clock.rs` (`InvocationClock`, an atomic count of nanoseconds since an
+      anchor `Instant`; `new(deadline)`, `deadline()`, `remaining()`, `expired()`, `extend(Duration)`). Replace the plain
+      `Instant` deadline by `Arc<InvocationClock>` in `backend/caller.rs`, the epoch callback and the checks in
+      `backend/invoke.rs`, `host_call` in `backend/runtime.rs`, the scheduler wait and outer deadline in
+      `backend/mod.rs` and `backend/scheduler.rs`, and `CallContext.backend_deadline` in `bridge/dispatch.rs`
+      (`Option<Arc<InvocationClock>>`; the readers in `bridge/database.rs` call `.deadline()`, `bridge/permissions.rs` only
+      tests `is_some()`). The test constructors that say `backend_deadline: None` keep compiling. Make T064 pass and
+      `cargo test --lib extensions::backend extensions::bridge::database` stay green.
+
+### User Story 2 - parity (spec FR-009, FR-010, FR-025)
+
+- [ ] T066 [P] [US2] Rewrite `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: `NOT_FOR_BACKENDS` equals
+      `["extension_backend_call"]` (hard-code the one name, so growing the list changes the test); every name in it exists in
+      `METHODS`; for every name of `METHODS` not in it, `call_as_backend` with `Value::Null` params does not answer
+      `ExtensionErrorCode::NotSupported`; the name `extension_backend_call` and an invented name answer
+      `NotSupported`. See it fail.
+- [ ] T067 [US2] In `src-tauri/src/extensions/bridge/backend_methods.rs` replace `BACKEND_METHODS` by
+      `pub static NOT_FOR_BACKENDS: &[&str] = &["extension_backend_call"]` and rewrite the module comment to say parity,
+      with the checklist for the author of a new method from `contracts/bridge-backend.md` §2. In
+      `bridge/dispatch.rs::call_as_backend` refuse a name in the list with `BridgeError::not_supported()` and run every
+      other name through `call`. Update the doc comment of `call_as_backend`. Make T066 pass.
+- [ ] T068 [P] [US2] Update `src-tauri/src/extensions/backend/host_call_tests.rs` first: the cases that expected 8000 for
+      `extension_filesystem_read_file`, a shell method and `extension_dialog_confirm` now expect the same outcome the frame
+      path gives (compare the error code, or the result, of `dispatch::call` and of the component for the same request);
+      keep the core-table, foreign-table, forged-identity and recursion cases; add the per-method table of
+      `contracts/bridge-backend.md` §3: for every name of `METHODS` except `extension_backend_call`, run the same request
+      (`Value::Null` and one request with a valid shape where the method has a test helper) through both paths and assert the
+      same code. A method whose outcome legitimately differs (the prompt is raised after the invocation, R7) is compared by
+      code only. See the changed cases fail before T067 and pass after it.
+- [ ] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
+      grant to read a file in a temp folder reads it through `extension_filesystem_read_file` and gets the frame's bytes; the
+      same component without the grant ends with the 1004 of the frame and the open question in `host.permissions`; a
+      component that calls `extension_web_fetch` for an address with no grant gets the frame's 1004. Use the grant helpers
+      of `fs/test_support.rs` and `web_tests.rs`.
+
+### User Story 3 - bounded host calls, user waits, end at close (spec FR-026 to FR-028, FR-027)
+
+- [ ] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
+      function as a parameter so a test can pass a stalled one): `INLINE` equals exactly the list of T063 (hard-coded);
+      an inline method runs on the calling thread and a non-inline one on another; a stalled method ends the invocation
+      with the `timeout` class within 1 s of the clock's deadline while the worker still runs (SC-011); setting the cancel
+      flag ends the wait with `cancelled` within 50 ms; closing the frame session ends it; the worker's late result is
+      dropped and does not reach the next call; a method inside `user_wait` does not end at the clock's deadline, the
+      clock is moved forward by the time waited, and the answer is returned (acceptance 10); a wait past
+      `RunBounds.user_wait` (shortened in the test) ends with `timeout` (acceptance 11); a cancel during a user wait ends
+      it at once. See it fail.
+- [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
+      `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
+      `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
+      `pub fn user_wait<R>(work: impl FnOnce() -> R) -> R`, a no-op outside a scope. Add `user_wait: Duration` (300 s) to
+      `RunBounds` in `backend/limits.rs`. Route `SessionBridge::call` in `backend/host_call.rs` through `HostRunner`.
+      For every method T063 listed without a bound, add one in that method's own file. Make T070 pass.
+- [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
+      for `extension_dialog_confirm`; the test files next to `remote_storage_dialog.rs` and `encrypted_folder_choose.rs`): a
+      dialog open inside a backend invocation ends at once, with its pending entry resolved and the event that withdraws it
+      emitted, when the invocation's cancel flag is set; and still ends on the frame's end and on its own 300 s bound as
+      before. See it fail.
+- [ ] T073 [US3] In `bridge/methods.rs` (`dialog_confirm`), `remote_storage_dialog.rs` (`Dialog::answer`) and
+      `encrypted_folder_choose.rs` replace the single `recv_timeout(300 s)` by a short `recv_timeout` loop inside
+      `blocking::user_wait` that also ends on the scope's cancel flag, keeping the existing withdrawal code that runs after
+      the wait. Behaviour outside a backend is unchanged. Make T072 pass and the existing dialog tests stay green.
+- [ ] T074 [US3] In `fs/dialogs.rs` run the calls of the native `Dialogs` implementation (`blocking_save_file`,
+      `blocking_pick_folder`, `blocking_pick_files`, `blocking_pick_file`) inside `blocking::user_wait`. Add a test in
+      `fs/dialogs_tests.rs` with a fake `Dialogs` that never answers: through a backend the call ends at the shortened
+      user-wait bound with `timeout`, and a late answer from the fake does not change the result of the next call. Say in
+      the module comment that the operating system's picker is not withdrawn.
+- [ ] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
+      stalled worker, and a shell session, a file watch and a model job each started by a component, run
+      `gate.request_close()` plus `drain_with` (shortened windows) and assert `DrainOutcome::Drained`, that the invocation
+      ended with `cancelled`, and that the shell, watch and job are gone (use the registries' counts:
+      `host.shells`, `host.fs.watches`, `JobRegistry`). Add to `backend/gate_tests.rs`: after `cancel_all` a new `enter`
+      is refused with `Cancelled`. See them fail.
+- [ ] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
+      makes `enter` return `Cancelled`, never cleared). In `src-tauri/src/app_setup.rs` (where `host` and the gate's token
+      are in scope, near the media server start) spawn a task on the vault gate that awaits `gate.token().cancelled()` and
+      calls `host.backend_gate.cancel_all()`. Make T075's gate case pass.
+- [ ] T077 [US3] Make the rest of T075 pass: whatever a backend starts must end at the close. Read where each ends today
+      (`registry/lifecycle.rs` lines 159-163 `end_all` / `close_all`, the `ChildRegistry` for shell processes, the model job
+      registry's `cancel_all`); if the close does not reach a kind (file watch, peer lobby, mail watch, model job), add the
+      end to the close path at the smallest place that already owns that kind, and record in `research.md` R14 which kind
+      needed it. Do not add a second owner.
+
+### Documents, checks, delivery
+
+- [ ] T078 [P] Update `specs/110-wasm-extension-backend/checklists/requirements.md` for FR-025 to FR-028, SC-010 and SC-011,
+      and check each FR and SC changed by the amendment against a test or a rig step; list any that has none in the PR.
+- [ ] T079 [P] Add the author checklist of `contracts/bridge-backend.md` §2 to the doc comments of `bridge/allowlist.rs` (one
+      comment above `CORE`) so an author adding a bridge method meets it. Open an issue in `haex-space/vault-sdk` for the
+      template and docs: the author rule now matters for every method, and a backend can call all of them.
+- [ ] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
+      its task description instead and tick them there): a granted `extension_web_fetch`, a picker answered late, and a
+      shell plus a watch ended by locking the vault.
+- [ ] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`
+      and `vault_gate` in the memory-limited scope, clippy for the touched modules without fixing unrelated warnings,
+      `pnpm typecheck`). Put the exact commands and results in the PR description.
+- [ ] T082 Open pull request P (`spec-110-backend-bridge-parity` to `main`, rebase-merge, Conventional Commits, no tool
+      attribution), then after merge remove the worktree (`git worktree remove .worktrees/spec-110-backend-parity`) and tick
+      this file.
+
+---
+
 ## Dependencies and order
 
 - **T001** first (docs). **T003** (spike) before **T004** onward; its result can stop the phase.
@@ -466,6 +598,11 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
   US2 and US3.
 - **Stage B (T044-T052)** is independent of stage A's Rust and is the critical path for T053. Start it as soon as T003 passes.
 - **T053** needs T051. **T054** needs T053. **Phase 9** needs everything before it.
+- **Phase 11 (PR P)** needs the merged PR A. T063 first (it sets `INLINE`). T064 → T065 (the clock is used by T071). T066 →
+  T067 → T068/T069 are independent of the runner and can land first (parity alone is already testable, but the bounds
+  must follow before it ships: do not release T067 without T071, because a method that blocks would then be unbounded).
+  T070 → T071 → T072 → T073 → T074. T075 → T076 → T077 (T077 may find work in several registries).
+  T078 to T082 last.
 
 ## Parallel examples
 
@@ -473,6 +610,8 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 - During US2/US3: T021 + T023 + T028 (tests) in parallel; T030 + T032 + T034 (tests) in parallel; the implementations
   follow their tests.
 - Stage B: T045, T047, T048 and T049 in parallel once T044 is done.
+- Phase 11: T064, T066, T070, T072 and T075 are test tasks in different files and can be written in parallel; T068 and T069
+  follow T067; T078 and T079 are independent of the code.
 
 ## Implementation strategy
 
@@ -483,6 +622,10 @@ is harmless, but the first real extension needs the host function and its rights
 Then US3 (bounds, queue, gate), which makes the feature acceptable to ship, then US4 and stage B, which make it usable by
 a real author, then stage C (tuning, Android, rig). Land stage B first and bump the pin once; do not publish a bundle that
 the format cannot sign.
+
+**Amendment (Phase 11).** Parity without bounds is unsafe to ship, so the order is the clock (T063-T065), the runner
+(T070-T071), then parity on (T066-T069), then the user waits (T072-T074) and the close (T075-T077). The smallest
+shippable slice is T063-T071 plus T066-T069 together. Release them in one PR.
 
 **Checkpoints.** After T003: go or stop on Android. After T029: show the operator a frame calling a fixture through the real
 bridge with a prompt and a refusal. After T037: run the whole bypass and bound corpus. After T054: a real signed bundle runs

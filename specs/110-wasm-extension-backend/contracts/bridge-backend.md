@@ -69,8 +69,8 @@ the first write, or make writes idempotent.
 A backend may call every method the frame may call (FR-009), with the same checks, the same prompts and the same
 effect. The one exception:
 
-| Method                   | Why                                                                         |
-| ------------------------ | --------------------------------------------------------------------------- |
+| Method                   | Why                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------- |
 | `extension_backend_call` | a backend must not start an invocation, its own included (FR-024, recursion) |
 
 Methods that show something or act on the frame (dialogs, pickers, header, tab attention, events) act on the frame that
