@@ -23,6 +23,8 @@ mod records;
 mod refusals;
 #[path = "intake_results_tests.rs"]
 mod results;
+#[path = "intake_unlisted_tests.rs"]
+mod unlisted;
 
 const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 24 * 60 * MINUTE_MS;

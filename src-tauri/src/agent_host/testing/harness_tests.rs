@@ -10,6 +10,14 @@ use crate::agent_host::protocol::seal::{PeerKey, Seal};
 use crate::agent_host::testing::fake_agent::Script;
 use crate::agent_host::testing::test_seal::TestSeal;
 
+#[test]
+fn an_unusable_preferred_scratch_directory_falls_back_to_the_system_temp_directory() {
+    let file = tempfile::NamedTempFile::new().expect("temporary file");
+    let dir = super::scratch_dir_at(file.path());
+    assert!(dir.path().is_dir());
+    assert_ne!(dir.path().parent(), Some(file.path()));
+}
+
 struct Accept;
 
 impl Handler for Accept {

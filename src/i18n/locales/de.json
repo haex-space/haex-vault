@@ -884,6 +884,11 @@
           "purpose": "Welche Tabellen sich geändert haben und wie Änderungen festgehalten werden.",
           "reason": "Das Löschen bricht die Synchronisation dieses Vaults."
         },
+        "agent-host": {
+          "name": "Agent-Host",
+          "purpose": "Was Agenten auf diesem Gerät getan haben, wenn sie von einem anderen Gerät gesteuert wurden, und welche Befehle es angenommen hat.",
+          "reason": "Wer das löscht, ließe einen noch gültigen Befehl ein zweites Mal laufen."
+        },
         "installation": {
           "name": "Identität dieser Installation",
           "purpose": "Die Kennung, die dieses Gerät gegenüber seinen eigenen Vaults ausweist.",

@@ -293,7 +293,8 @@ impl ControllerRig {
     pub(crate) async fn reconcile(&mut self, host: &HostHarness) -> usize {
         self.last_reconcile_ms = Some(host.clock.now());
         let mut sent = 0;
-        for _ in 0..200 {
+        // Enough rounds for SC-002: 10,000 events at 32 a page.
+        for _ in 0..1_000 {
             let listed = self.list_all(host).await;
             let mut asked = 0;
             for (session, latest) in self.latest.clone() {

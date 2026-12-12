@@ -14,6 +14,8 @@ use super::fake_agent::{FakeLauncher, Script};
 use super::manual_clock::ManualClock;
 use super::memory_blobs::InMemoryBlobStore;
 use super::memory_relay::InMemoryRelay;
+use super::scratch::scratch_dir;
+pub(super) use super::scratch::scratch_dir_at;
 use super::test_seal::TestSeal;
 use crate::agent_host::host::agent::{AgentLauncher, StartSpec};
 use crate::agent_host::host::blobs::{BlobStore, Blobs};
@@ -87,7 +89,33 @@ impl HostHarness {
         max_sessions: usize,
         skew_tolerance_ms: i64,
     ) -> Self {
-        let dir = TempDir::new().expect("a temporary directory");
+        Self::build(scripts, controllers, max_sessions, skew_tolerance_ms, 0)
+    }
+
+    /// A host like [`Self::new`] whose relay draws its faults from `seed` (the randomised runs).
+    pub(crate) fn seeded(
+        scripts: impl IntoIterator<Item = Script>,
+        controllers: u8,
+        max_sessions: usize,
+        seed: u64,
+    ) -> Self {
+        Self::build(
+            scripts,
+            controllers,
+            max_sessions,
+            DEFAULT_SKEW_TOLERANCE_MS,
+            seed,
+        )
+    }
+
+    fn build(
+        scripts: impl IntoIterator<Item = Script>,
+        controllers: u8,
+        max_sessions: usize,
+        skew_tolerance_ms: i64,
+        relay_seed: u64,
+    ) -> Self {
+        let dir = scratch_dir();
         let project_dir = dir.path().join("project");
         let clock = ManualClock::new(START_MS);
         let controllers: Vec<PeerKey> = (1..=controllers).map(|n| PeerKey([n; 32])).collect();
@@ -95,7 +123,7 @@ impl HostHarness {
             HostConfig::new(max_sessions).with_project(PROJECT, project_dir),
             |config, key| config.accept_controller(*key),
         );
-        let relay = Arc::new(InMemoryRelay::new(clock.clock(), 0));
+        let relay = Arc::new(InMemoryRelay::new(clock.clock(), relay_seed));
         Self::open(
             dir,
             clock,

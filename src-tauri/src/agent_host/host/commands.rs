@@ -4,7 +4,7 @@
 //! 1. open the seal (a failure is dropped and logged),
 //! 2. parse the envelope (an unparseable one, or one of an unknown version, is dropped and logged),
 //! 3. a type that is no command is logged and ignored, never fatal,
-//! 4. the sender must be on the list (`notAllowed`),
+//! 4. the sender must be on the list (`notAllowed` once per sender, then only counted: `unlisted.rs`),
 //! 5. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
 //! 6. the `(sender, nonce)` (`replay`),
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
@@ -28,6 +28,7 @@ use super::held::{Held, HeldRefusal};
 use super::log::{self, LogOutcome};
 use super::results::{self, Answer};
 use super::store::{Store, StoreError, Tx};
+use super::unlisted;
 use crate::agent_host::protocol::clock::Clock;
 use crate::agent_host::protocol::envelope::{
     Class, Command, Envelope, MessageType, Outcome, ParseError, Reason,
@@ -98,6 +99,9 @@ pub enum Dropped {
     /// The store could not be written and the refusal is not held: the sender is not accepted,
     /// or `MAX_HELD_RESULTS` refusals are held already. The diagnostic log names it.
     StoreUnavailable,
+    /// The sender is not on the list and has had its one `notAllowed` result, or has no row of its
+    /// own: the message is only counted (`unlisted.rs`, FR-009).
+    Unlisted,
 }
 
 /// What the intake did with a message.
@@ -190,6 +194,10 @@ impl Intake {
         };
         let kind = match envelope.message_type() {
             Some(kind) if kind.class() == Class::Command => kind,
+            _ if !self.config.is_accepted(&sender) => {
+                self.unlisted(sender, &envelope, None)?;
+                return Ok(Received::Ignored);
+            }
             _ => {
                 let now = (self.clock)();
                 let logged = self.store.transaction(|tx| {
@@ -227,6 +235,9 @@ impl Intake {
             .order
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !self.config.is_accepted(&sender) {
+            return self.unlisted(sender, envelope, Some(kind));
+        }
         let clock_now = (self.clock)();
         // Persist the observation separately: a later refusal or failure to seal its result must
         // not roll back the host's monotonic clock.
@@ -241,9 +252,7 @@ impl Intake {
             // transaction acquiring the store lock.
             let effective = tx.time_high_water_ms()?.max(raised);
             let session = envelope.session.as_deref();
-            let reply = if !self.config.is_accepted(&sender) {
-                Reply::Refused(Reason::NotAllowed)
-            } else if let Err(reason) = validity::check(
+            let reply = if let Err(reason) = validity::check(
                 envelope,
                 kind,
                 effective,
@@ -346,6 +355,53 @@ impl Intake {
             work(log_id);
         }
         Ok(received)
+    }
+
+    /// Counts a message from a sender that is not on the list (`unlisted.rs`) and, for its first
+    /// command while it has a row of its own, appends its one `notAllowed` result; nothing else
+    /// of the message is written, and nothing is held when the store cannot be written.
+    fn unlisted(
+        &self,
+        sender: PeerKey,
+        envelope: &Envelope,
+        command: Option<MessageType>,
+    ) -> Result<Received, StoreError> {
+        let now = (self.clock)();
+        let counted = self.store.transaction(|tx| {
+            let effective = tx.time_high_water_ms()?.max(now);
+            let answer =
+                unlisted::count(tx, &sender, &envelope.kind, command.is_some(), effective)?;
+            match command {
+                Some(kind) if answer => Ok(Received::Answered {
+                    result_seq: results::append(
+                        tx,
+                        self.seal.as_ref(),
+                        &sender,
+                        kind.as_str(),
+                        Answer {
+                            of: &envelope.nonce,
+                            outcome: Outcome::Refused,
+                            reason: Some(Reason::NotAllowed),
+                            data: None,
+                        },
+                        effective,
+                    )?,
+                    outcome: Outcome::Refused,
+                    reason: Some(Reason::NotAllowed),
+                }),
+                Some(_) => Ok(Received::Dropped(Dropped::Unlisted)),
+                None => Ok(Received::Ignored),
+            }
+        });
+        match counted {
+            Err(error) if error.is_unavailable() => {
+                ::log::warn!(
+                    "agent host: the store cannot be written ({error}); a message of a sender not on the list is not counted"
+                );
+                Ok(Received::Dropped(Dropped::StoreUnavailable))
+            }
+            counted => counted,
+        }
     }
 
     /// Holds the refusal of a command the store could not write, if its sender is accepted and

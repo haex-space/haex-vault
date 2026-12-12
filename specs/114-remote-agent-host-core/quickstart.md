@@ -4,10 +4,10 @@ How to see the host core work once it is built. There is no phone and no real ag
 
 ## The checks
 
-Cargo needs the host bridge inside the devShell (the project's tooling rule). `--no-default-features` leaves out llama.cpp and the voice stack, which this module does not need; CI runs both feature sets:
+Cargo runs inside the devShell (the project's tooling rule, `.spaex/constitution.md`). `--no-default-features` leaves out llama.cpp and the voice stack, which this module does not need; CI runs both feature sets:
 
 ```text
-nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host
+nix develop --command cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host
 ```
 
 Parts, by name filter:
@@ -17,14 +17,14 @@ agent_host::protocol    # envelope, validity table, sequence rules, limits
 agent_host::host        # store, sessions, requests, commands, outbox
 agent_host::controller  # the view: duplicates, gaps, catch-up
 agent_host::host::commands_matrix   # the 30-case matrix of SC-003
-agent_host::randomised  # 1,000 runs against a misbehaving relay (SC-001)
+agent_host::randomised  # SC-001 (1,000 runs against a misbehaving relay), SC-002, SC-005
 agent_host::purity      # no tauri, vault or chat import in protocol, host, controller
 ```
 
 A randomised run that fails prints its seed. Repeat it:
 
 ```text
-AGENT_HOST_SEED=<seed> nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host::randomised
+AGENT_HOST_SEED=<seed> nix develop --command cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host::randomised
 ```
 
 ## What to look at by hand
@@ -39,10 +39,10 @@ The harness is a test; a short scenario shows the behaviour end to end.
    2-minute skew tolerance); with a new nonce and time it starts.
 5. Restart the host in the middle of a session. The transcript is whole, the session ends `error` with `hostRestarted`, and the
    next event has the next number.
-6. Run the runnable scenario directly:
+6. Steps 1 to 5 and 7 run as one scenario:
 
 ```text
-nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host::testing::quickstart
+nix develop --command cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --lib agent_host::testing::quickstart
 ```
 
 7. Run a session with the relay offline from the start. It finishes, the transcript is complete, and the controller catches
