@@ -82,11 +82,13 @@ The label of an `Agent` follows `haex_mcp_agents.kind` (`external` is an Externe
 
 ```text
 rights_of(subject):
-  active  = the preference agent_profile.active, else STANDARD
-  if subject is an external agent:
-  rows = its member rows; 0 -> STANDARD, 1 -> that profile (STANDARD when it no longer exists), >1 -> no right
-  -- the active profile is not read
-profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
+  if subject is an external agent:                   -- the active profile is not read
+    rows = its member rows
+    if rows.len() > 1: return no_rights()            -- unreadable, FR-012
+    profile = rows[0].profile if there is a row and that profile exists, else STANDARD
+  else:
+    active  = the preference agent_profile.active, else STANDARD
+    profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
   if profile == STANDARD and it has no profile row: return default_rights()
   return grant_rows::rights_of(rows of profile)      -- unknown rows skipped
 ```
@@ -98,17 +100,19 @@ step and dispatch of each call (`chat/tools/offer.rs`, `chat/turn/`). For the lo
 
 ## State changes
 
-| Change                                 | Writes                                                                               | Then                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
-| create profile                         | profile row                                                                          | feed (below)                            |
-| rename                                 | profile row                                                                          | feed                                    |
-| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time) | feed; an agent change event for pages   |
-| add a subject to P / remove it         | member row (id from subject and P); remove deletes only that row                     | feed; an agent change event for pages   |
-| make P active                          | the preference `agent_profile.active`                                                | feed (preference); every live session   |
-| delete a profile                       | see Rules                                                                            | feed; an agent change event for pages   |
-| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                   | feed                                    |
-| agent registers                        | member rows of the profiles the user chose (none beyond "Standard" by default)       | feed                                    |
-| any of the three tables by sync        | the rows another device wrote                                                        | feed; the pages reload from their event |
+| Change                                 | Writes                                                                                       | Then                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| create profile                         | profile row                                                                                  | feed (below)                            |
+| rename                                 | profile row                                                                                  | feed                                    |
+| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time)         | feed; an agent change event for pages   |
+| add a subject to P / remove it         | member row (id from subject and P); remove deletes only that row (external agent: see below) | feed; an agent change event for pages   |
+| make P active                          | the preference `agent_profile.active`                                                        | feed (preference); every live session   |
+| delete a profile                       | see Rules                                                                                    | feed; an agent change event for pages   |
+| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                           | feed                                    |
+| agent registers                        | the member row of the profile the user chose (none for "Standard", the default)              | feed                                    |
+| any of the three tables by sync        | the rows another device wrote                                                                | feed; the pages reload from their event |
+
+For an external agent, adding it to P also deletes its other member rows in the same write (see "One profile per external agent" above).
 
 **Feed**: every commit that touches `haex_agent_profiles`, `haex_agent_profile_grants` or
 `haex_agent_profile_members` reaches `core.vault_changes`, whether it was written here or arrived by sync. The MCP
