@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * May an agent use haex-vault, and in which agent profile? (spec 021, US1, FR-006, spec 083 US4, FR-013,
- * FR-014). Shows what the agent reports about itself, marked as its own claim, and lets the user choose an agent profile to make it a member of
- * ("Standard", no further profile, is preselected; one that registers again keeps its memberships).
- * The rights are shown read only, for every kind of access at once: those of the chosen profile
- * while it is the active one, else those of "Standard"; they change on the profile's page. It closes only through its own buttons (spec 065 FR-042): "Ablehnen" declines once,
+ * FR-014). Shows what the agent reports about itself, marked as its own claim, and lets the user choose the one agent profile
+ * it is in ("Standard" is preselected; one that registers again has its profile preselected). The rights of the chosen profile
+ * are shown read only, for every kind of access at once, in a closed section, whichever profile is active (spec 083 FR-013,
+ * revised 2026-12-10); they change on the profile's page. It closes only through its own buttons (spec 065 FR-042): "Ablehnen" declines once,
  * without remembering. A profile that was deleted meanwhile is refused by
  * Rust; the dialog then reloads the profiles and stays open.
  */
@@ -69,19 +69,13 @@ async function recoverAsync(error: unknown) {
   }
 }
 
-/** Shows the rights an agent that joins the chosen profile would have. */
+/** Shows the rights of the chosen profile: an external agent has them whichever profile is active. */
 async function selectAsync(id: string) {
   profileId.value = id
   try {
-    let detail = await invoke<AgentProfileDetail>('agent_profile_get', {
+    const detail = await invoke<AgentProfileDetail>('agent_profile_get', {
       args: { id },
     })
-    // A profile that is not the active one gives its members the rights of "Standard".
-    if (!detail.isActive && !detail.isStandard) {
-      detail = await invoke<AgentProfileDetail>('agent_profile_get', {
-        args: { id: STANDARD_PROFILE_ID },
-      })
-    }
     if (profileId.value === id) draft.value = rightsDraftOf(detail.rights)
   } catch (error) {
     await recoverAsync(error)
@@ -153,14 +147,21 @@ async function answerAsync(register: boolean) {
             />
           </SettingsRow>
         </SettingsGroup>
-        <AgentsRightsEditor
-          :model-value="draft"
-          :reset-key="store.shown?.requestId"
-          disabled
-        />
-        <p class="text-xs text-muted-foreground">
-          {{ t('agentProfiles.registration.rightsHint') }}
-        </p>
+        <SettingsAccordion
+          :title="t('agentProfiles.registration.rightsTitle')"
+          data-testid="mcp-registration-rights"
+        >
+          <li class="space-y-3 p-3">
+            <AgentsRightsEditor
+              :model-value="draft"
+              :reset-key="store.shown?.requestId"
+              disabled
+            />
+            <p class="text-xs text-muted-foreground">
+              {{ t('agentProfiles.registration.rightsHint') }}
+            </p>
+          </li>
+        </SettingsAccordion>
 
         <label class="flex items-center gap-2 text-sm">
           <ShadcnCheckbox

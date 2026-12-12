@@ -639,10 +639,10 @@ test('the registration answers with the chosen agent profile and stays open when
   await dialog.selectAsync(INACTIVE)
   assert.equal(
     groupLevel(dialog.draft.value.levels, OPERATE_GROUPS[0]),
-    'read',
-    'an inactive profile selection shows Standard rights for a new agent',
+    'write',
+    'an inactive profile selection shows the selected profile rights for a new agent',
   )
-  assert.deepEqual(fetched.slice(-2), [INACTIVE, STANDARD])
+  assert.deepEqual(fetched, [INACTIVE])
   await dialog.selectAsync(STRICT)
   assert.equal(
     groupLevel(dialog.draft.value.levels, OPERATE_GROUPS[0]),

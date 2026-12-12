@@ -31,6 +31,9 @@ pub mod subjects;
 pub mod tag_references;
 
 #[cfg(test)]
+#[path = "choices_tests.rs"]
+mod choices_tests;
+#[cfg(test)]
 mod delegates_tests;
 #[cfg(test)]
 mod identity_tests;
@@ -38,6 +41,8 @@ mod identity_tests;
 mod provider_tests;
 #[cfg(test)]
 mod remember_tests;
+#[cfg(test)]
+mod resolve_external_tests;
 #[cfg(test)]
 mod resolve_memory_tests;
 #[cfg(test)]

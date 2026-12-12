@@ -2,9 +2,11 @@
 /**
  * The agents that are members of one agent profile (spec 083 US3, FR-016): each with its kind
  * ("Externer Agent", "Abo-Agent", "Lokaler Agent") and the device it is registered on, and a field
- * that adds one from every agent and model of the vault that is not in it yet. An agent can be a
- * member of several profiles, so adding never takes it out of another, and removing it from this
- * one leaves the rest. "Standard" holds every agent, which stay in it, and every model unless the
+ * that adds one from every agent and model of the vault that is not in it yet. A model or provider can
+ * be a member of several profiles, so adding never takes it out of another, and removing it from this
+ * one leaves the rest. An external agent is in exactly one profile (FR-006, revised 2026-12-10): adding
+ * it here takes it out of its former one, which the field says, and its bin sends it back to "Standard".
+ * "Standard" holds every agent that is in no other profile, and every model unless the
  * user took it out, so a model has a bin there and can be added back (FR-006b). Both run the
  * guardrail action `settings.agents.profiles.assign`, which no agent can call.
  */
@@ -54,6 +56,25 @@ function providerLeftStandard(subject: AgentSubjectView): boolean {
   )
 }
 
+/** The profile an external agent is in now, when it is not "Standard": adding it elsewhere leaves this one. */
+function formerProfile(subject: AgentSubjectView): string | null {
+  if (subject.kind !== 'external') return null
+  return (
+    subject.profiles.find((profile) => profile.id !== standardId.value)?.name ??
+    null
+  )
+}
+
+function candidateLabel(subject: AgentSubjectView): string {
+  if (subject.kind === 'provider') {
+    return t('agentProfiles.provider.candidate', { name: subject.name })
+  }
+  const former = formerProfile(subject)
+  return former
+    ? t('agentProfiles.members.moveFrom', { name: subject.name, from: former })
+    : subject.name
+}
+
 /** What the field adds: in "Standard" the models that left it, else everything not in the profile. */
 const candidates = computed(() => [
   { value: '', label: t('agentProfiles.members.add') },
@@ -67,10 +88,7 @@ const candidates = computed(() => [
     )
     .map((subject) => ({
       value: subject.subject,
-      label:
-        subject.kind === 'provider'
-          ? t('agentProfiles.provider.candidate', { name: subject.name })
-          : subject.name,
+      label: candidateLabel(subject),
     })),
 ])
 /**

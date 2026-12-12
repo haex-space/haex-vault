@@ -121,8 +121,9 @@ pub fn renew(
     if renewed == 0 {
         return Ok(None);
     }
-    // The agent keeps its memberships (FR-014); this adds the profile the user chose to join, if any.
-    crate::agent_profiles::store::add_member(
+    // The agent keeps its profile (FR-014); the dialog preselected it, and what the user chose replaces it
+    // (an external agent is in exactly one profile, FR-006).
+    crate::agent_profiles::store::set_agent_profile(
         tx,
         &crate::agent_profiles::Subject::Agent(id),
         profile,

@@ -284,3 +284,65 @@ async fn a_provider_model_names_its_provider_and_a_local_model_does_not() {
     assert_eq!(provider_of("Opus"), Some(Some("Claude Code".to_owned())));
     assert_eq!(provider_of("Local"), Some(None));
 }
+
+#[tokio::test]
+async fn an_external_agent_is_listed_in_its_one_profile_whichever_is_active_and_not_in_standard() {
+    let v = vault();
+    let (open, strict, agent) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        super::test_support::registered(&v, "codex").await,
+    );
+    let subject = Subject::Agent(agent);
+    let s = subject.clone();
+    v.db.write(move |tx| {
+        store::create_profile(tx, open, "Offen")?;
+        store::create_profile(tx, strict, "Streng")?;
+        store::set_active(tx, strict)?;
+        store::set_agent_profile(tx, &s, open)
+    })
+    .await
+    .expect("setup");
+    let listed = || async {
+        v.db.read(|q| list_subjects(q))
+            .await
+            .expect("subjects")
+            .into_iter()
+            .find(|entry| entry.subject == Subject::Agent(agent).key())
+            .expect("agent")
+    };
+
+    let entry = listed().await;
+    assert_eq!(entry.profile_id, open.to_string());
+    assert!(!entry.in_standard, "it is in one profile, not in Standard");
+
+    // A legacy row and a derived row of the one membership are one profile.
+    let s = subject.clone();
+    v.db.write(move |tx| {
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+            haex_crdt::rusqlite::params![super::legacy_member_id(&s), s.key(), open.to_string()],
+        )?;
+        Ok(())
+    })
+    .await
+    .expect("legacy row");
+    let entry = listed().await;
+    assert_eq!(entry.profile_id, open.to_string());
+    assert_eq!(entry.profiles.len(), 1);
+
+    // Two different profiles give no right; the entry shows "Standard" as the resolver does.
+    let s = subject.clone();
+    v.db.write(move |tx| {
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+            haex_crdt::rusqlite::params![super::member_id(&s, strict), s.key(), strict.to_string()],
+        )?;
+        Ok(())
+    })
+    .await
+    .expect("conflicting row");
+    let entry = listed().await;
+    assert_eq!(entry.profile_id, STANDARD_PROFILE_ID.to_string());
+    assert_eq!(entry.profiles.len(), 2);
+}
