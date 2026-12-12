@@ -85,9 +85,18 @@ impl Sessions {
             return Ok(false);
         }
         let (mut body, mut truncated) = request_body(asked, REQUEST_PREVIEW_BYTES);
-        // Escaping can make a preview longer than its bytes: halve until the event fits.
+        // Escaping and the output reference can make previews longer than their bytes: halve
+        // until the final event, including its reference, fits.
         let mut budget = REQUEST_PREVIEW_BYTES;
-        while !fits_recovery_item(MessageType::Request, &body)? {
+        let mut output_id = None;
+        loop {
+            if truncated {
+                let id = output_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
+                body["outputId"] = Value::String(id.clone());
+            }
+            if fits_recovery_item(MessageType::Request, &body)? {
+                break;
+            }
             budget /= 2;
             if budget == 0 {
                 return Err(StoreError::Corrupt("a request cannot fit the recovery cap"));
@@ -108,7 +117,7 @@ impl Sessions {
                 // as a raw step instead so the controller never sees an answerable, incomplete request.
                 return Ok(false);
             }
-            let output_id = uuid::Uuid::new_v4().to_string();
+            let output_id = output_id.expect("a truncated request has an output id");
             tx.insert_output(id, &output_id, "request", &whole)?;
             body["truncated"] = Value::Bool(true);
             body["outputId"] = Value::String(output_id);
