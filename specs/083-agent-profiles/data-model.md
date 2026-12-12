@@ -38,7 +38,11 @@ rules (`request:<site>`).
   renamed.
 - **Name**: free text, not unique (decided, research R13 Q4; FR-002): two profiles may have the same name. Only `name_empty`
   is refused. The profile id is the identity; the resolver and every row refer to ids, never to names.
-- **Any number of profiles per subject** (revised 2026-11-06, FR-006): one member row per `{subject, profile}`, with an id
+- **One profile per external agent** (revised 2026-12-10, FR-006): a subject `agent:<id>` of an external agent has at most one
+  member row besides the implicit "Standard"; setting its profile deletes its other rows and inserts the row of the new
+  one in one write (none for "Standard"). The reader treats two or more rows as unreadable (no right, FR-012) until a write
+  leaves one. Abo-Agents (`delegates.rs`) are not external agents here: their rights come from the model of the chat.
+- **Any number of profiles per model or provider** (revised 2026-11-06, FR-006): one member row per `{subject, profile}`, with an id
   derived from both (R3), so two devices that add the same membership write the same row and different memberships never
   conflict. "Standard" is every subject's implicit membership and has no member row, with one exception: a **model** the
   user took out of "Standard" (FR-006b) has a member row in "Standard" (profile id of "Standard", id derived as for any
@@ -78,8 +82,13 @@ The label of an `Agent` follows `haex_mcp_agents.kind` (`external` is an Externe
 
 ```text
 rights_of(subject):
-  active  = the preference agent_profile.active, else STANDARD
-  profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
+  if subject is an external agent:                   -- the active profile is not read
+    rows = its member rows
+    if rows.len() > 1: return no_rights()            -- unreadable, FR-012
+    profile = rows[0].profile if there is a row and that profile exists, else STANDARD
+  else:
+    active  = the preference agent_profile.active, else STANDARD
+    profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
   if profile == STANDARD and it has no profile row: return default_rights()
   return grant_rows::rights_of(rows of profile)      -- unknown rows skipped
 ```
@@ -91,17 +100,19 @@ step and dispatch of each call (`chat/tools/offer.rs`, `chat/turn/`). For the lo
 
 ## State changes
 
-| Change                                 | Writes                                                                               | Then                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
-| create profile                         | profile row                                                                          | feed (below)                            |
-| rename                                 | profile row                                                                          | feed                                    |
-| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time) | feed; an agent change event for pages   |
-| add a subject to P / remove it         | member row (id from subject and P); remove deletes only that row                     | feed; an agent change event for pages   |
-| make P active                          | the preference `agent_profile.active`                                                | feed (preference); every live session   |
-| delete a profile                       | see Rules                                                                            | feed; an agent change event for pages   |
-| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                   | feed                                    |
-| agent registers                        | member rows of the profiles the user chose (none beyond "Standard" by default)       | feed                                    |
-| any of the three tables by sync        | the rows another device wrote                                                        | feed; the pages reload from their event |
+| Change                                 | Writes                                                                                       | Then                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| create profile                         | profile row                                                                                  | feed (below)                            |
+| rename                                 | profile row                                                                                  | feed                                    |
+| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time)         | feed; an agent change event for pages   |
+| add a subject to P / remove it         | member row (id from subject and P); remove deletes only that row (external agent: see below) | feed; an agent change event for pages   |
+| make P active                          | the preference `agent_profile.active`                                                        | feed (preference); every live session   |
+| delete a profile                       | see Rules                                                                                    | feed; an agent change event for pages   |
+| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                           | feed                                    |
+| agent registers                        | the member row of the profile the user chose (none for "Standard", the default)              | feed                                    |
+| any of the three tables by sync        | the rows another device wrote                                                                | feed; the pages reload from their event |
+
+For an external agent, adding it to P also deletes its other member rows in the same write (see "One profile per external agent" above).
 
 **Feed**: every commit that touches `haex_agent_profiles`, `haex_agent_profile_grants` or
 `haex_agent_profile_members` reaches `core.vault_changes`, whether it was written here or arrived by sync. The MCP
@@ -164,6 +175,15 @@ device applies as an ordinary delete. Adding checks for the membership by subjec
 doubled. The migration adds the non-unique index `haex_agent_profile_members_subject` (SQL cannot compute a UUIDv5) and
 nothing else. The active profile starts as "Standard". `HAEX_TRIGGER_VERSION` rises to 37, so a device on an older version is refused by the
 sync handshake, as for any schema change.
+
+## Migration to one profile per external agent (revised 2026-12-10)
+
+An idempotent maintenance step on open, like the reset below, with no state of its own: for each external agent with more
+than one member row, keep the membership that applies to it today (the active profile when it has a row with it, else none,
+which is "Standard") and delete the other rows. The rights of no agent change by it. It runs where the vault is already
+open and writes ordinary deletes, so every device applies them; a device that has not run it yet reads several rows as
+unreadable, so for an agent it gives no right until it has synced, never more (FR-012). The existing `legacy_member_id`
+reader stays.
 
 ## The reset
 
