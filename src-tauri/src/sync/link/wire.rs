@@ -133,6 +133,12 @@ pub enum LinkMessage {
         vault_pubkey: [u8; 32],
         lists: Vec<crate::sync::device_list::StoredList>,
     },
+    /// H → N: a bounded chunk of the serialized trust history. `complete` marks the final chunk.
+    TrustChunk {
+        vault_pubkey: [u8; 32],
+        bytes: Vec<u8>,
+        complete: bool,
+    },
 }
 
 /// Reads the next message of the link. The base timeout detects a silent peer; larger frames get

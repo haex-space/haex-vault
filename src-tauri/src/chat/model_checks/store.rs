@@ -12,6 +12,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 /// One fixed request against a loaded model (data-model.md, "Check").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -266,11 +267,15 @@ pub fn write_row(
         )?;
     } else {
         tx.execute(
-            "INSERT INTO model_checks \
-               (vault_device_uuid, model_id, check_name, verdict, matched_marker, \
-                duration_ms, completion_tokens, file_sha256, suite_version, support_version, \
-                finished_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            concat!(
+                "INSERT INTO model_checks \
+                   (id, vault_device_uuid, model_id, check_name, verdict, matched_marker, \
+                    duration_ms, completion_tokens, file_sha256, suite_version, support_version, \
+                    finished_at) \
+                 VALUES (",
+                row_id_sql!("model_checks", "?1, ?2, ?3"),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+            ),
             params![
                 device,
                 row.model_id,

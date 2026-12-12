@@ -124,8 +124,9 @@ limit, and discarding on "delete data") gives the same outcome with the crate's 
    status "parked limit" as it does today, and the origin's progress does not move past what was not kept.
 4. **Given** waiting changes of an extension, **When** the person deletes that extension's data, **Then** the waiting
    changes up to the deletion are dropped and never apply.
-5. **Given** a vault that has parked groups and stored progress from before the update, **When** it is opened after the
-   update, **Then** the crate holds every parked group and knows the progress, and nothing has to be fetched again.
+5. **Given** a vault that has legacy parked groups, **When** every unsigned group's HLC origin is this device, **Then**
+   the crate holds the groups and imports their progress. **When** any unsigned group has a foreign HLC origin, **Then**
+   the vault opens, the legacy source tables remain intact, and no unsigned foreign group is re-signed or discarded.
 6. **Given** an installed extension with a synced table keyed by several columns or by a column that admits `NULL`,
    **When** the vault opens after the update, **Then** it opens, the table keeps every row on this device but no longer
    syncs, and the extension shows that a table is incompatible instead of starting. **When** a new version of the
@@ -151,9 +152,8 @@ apply. A removed device's change from after its removal is refused.
 
 1. **Given** two linked devices, **When** either writes, **Then** the other applies the change, and the change's
    signature belongs to the writing device.
-2. **Given** a change whose signature is wrong, missing, or made by a key that is on no device list, **When** it
-   arrives, **Then** it is refused, a security event naming the sending device is written to the diagnostic log, and
-   the other changes of the batch apply.
+2. **Given** a change whose signature is wrong or missing, **When** it arrives, **Then** it is refused, a security
+   event naming the sending device is written to the diagnostic log, and the other changes of the batch apply.
 3. **Given** a device removed from the vault, **When** a change of it arrives that was written after its removal,
    **Then** it is refused. Its changes from before the removal still apply.
 4. **Given** a change signed by a device this device does not know yet, **When** it arrives, **Then** it waits, and it
@@ -232,8 +232,10 @@ apply. A removed device's change from after its removal is refused.
 - **FR-009**: The limit MUST be 256 MiB per extension. Reaching it MUST show the existing "parked limit" status of the
   extension.
 - **FR-010**: Deleting an extension's data MUST discard that extension's held groups up to the deletion.
-- **FR-011**: On the first open after the update, every parked group and the stored progress MUST move into the crate
-  once. The old tables MUST then be dropped.
+- **FR-011**: On the first open after the update, haex-vault MUST move parked groups and progress into the crate only
+  when it can preserve the signature-origin binding. It MAY re-sign an unsigned group only when its HLC origin matches
+  this device's UUID. If any unsigned group has a foreign or malformed origin, the import MUST fail before writing to
+  the crate or dropping either legacy table; the vault MUST keep those source rows intact.
 - **FR-012**: Pulls MUST request from the crate's progress and report what the peer served. Sending, paging and
   filtering changes MUST order by their delivery stamp, not by their write timestamp.
 

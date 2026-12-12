@@ -207,10 +207,9 @@ migration runner.
       `src-tauri/src/sync/session.rs`
 - [X] T030 [US2] The purge run in `src-tauri/src/extensions/registry/purge.rs:74-125` calls
       `discard_held(prefix, purge_hlc)` instead of `park::discard` (FR-010)
-- [X] T031 [US2] Create `src-tauri/src/sync/legacy_park_import.rs`: after `Database::open`, if
-      `sync_parked_groups_no_sync` exists, read every row, sign each change with the device key, `import_held` with
-      scope, reason and refetch flag, `import_progress` from `sync_progress_no_sync`, drop both tables in one write;
-      call it from `instances/open.rs` (research R7)
+- [X] T031 [US2] Create `src-tauri/src/sync/legacy_park_import.rs`: after `Database::open`, import parked groups only
+      when each unsigned change's HLC origin matches this device. Preserve both old tables and do not import progress
+      if any unsigned group has a foreign or malformed origin; call from `instances/open.rs` (research R7, FR-011).
 - [X] T032 [US2] Remove `sync/inbound_park.rs`, `inbound_park_context.rs`, `inbound_park_replay.rs`,
       `inbound_park_refetch.rs`, `inbound_receive_park.rs`, `inbound_hold.rs`, `sync/progress.rs` with their tests; drop
       the two tables from `DEVICE_TABLES` and the "sync-state" entry of `src-tauri/src/local_data/registry.rs` (SC-005)

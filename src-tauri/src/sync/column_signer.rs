@@ -6,14 +6,15 @@
 //!
 //! - the devices of the effective device list, and the own key, are trusted;
 //! - a removed device is trusted up to its `limit_hlc`, and invalid after it;
-//! - any other key is unknown, and the crate holds its changes until a list names it.
+//! - any other key is unknown, and the crate holds its changes until a list names it;
+//! - pre-0.6 changes without a verifiable author key cannot be re-signed as remote changes.
 //!
 //! The bootstrap hook sets the key and the first signers, before the crate signs anything
 //! (FR-015). The sync code reaches the provider of an open vault through [`DeviceSigner::of`] and
 //! reloads it with [`refresh`] when the device lists may have changed.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
 use haex_crdt::{
@@ -53,6 +54,9 @@ struct State {
     created_for: Option<Uuid>,
     /// The vault device uuid of the store this provider belongs to, set by the bootstrap hook.
     device: Option<Uuid>,
+    /// A signer change still needs to retry held groups. Keep this set when a retry errors so a
+    /// later refresh can make another attempt even though the signer map is already current.
+    held_retry_pending: bool,
 }
 
 struct OwnKey {
@@ -129,6 +133,12 @@ impl DeviceSigner {
         created
     }
 
+    /// Whether this open created the device key without consuming the marker. Genesis only
+    /// consumes it after its database transaction commits.
+    pub fn created_key_for(&self, installation: Uuid) -> bool {
+        self.read().created_for == Some(installation)
+    }
+
     /// The vault device uuid the bootstrap registered, `None` before the store opened.
     pub fn device_uuid(&self) -> Option<Uuid> {
         self.read().device
@@ -168,7 +178,19 @@ impl DeviceSigner {
         };
         let changed = next != state.signers;
         state.signers = next;
+        state.held_retry_pending |= changed;
         changed
+    }
+
+    /// Takes the request to retry held groups: `true` when one was pending. A refresh that sets
+    /// it again meanwhile is not lost, since the flag is clear again and the next call sees it.
+    fn claim_held_retry(&self) -> bool {
+        std::mem::take(&mut self.write().held_retry_pending)
+    }
+
+    /// Puts a claimed request back, as a retry that failed leaves its groups held.
+    fn restore_held_retry(&self) {
+        self.write().held_retry_pending = true;
     }
 
     fn read(&self) -> RwLockReadGuard<'_, State> {
@@ -234,19 +256,33 @@ impl SignatureProvider for DeviceSigner {
 }
 
 /// Reloads the signers of `db` and, when they changed, retries the groups the crate holds, so a
-/// change of a device that a new list names applies (FR-014).
-pub fn refresh(db: &Database) -> haex_crdt::Result<()> {
+/// change of a device that a new list names applies (FR-014). Returns the tables the released
+/// groups changed, for the follow-up work after a sync.
+pub fn refresh(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
     let Some(signer) = DeviceSigner::of(db) else {
-        return Ok(());
+        return Ok(BTreeSet::new());
     };
-    if query::read(db, |r| signer.reload(r))? {
-        let outcome = db.retry_held()?;
-        crate::sync::security_log::refused_groups(
-            &outcome.refused,
-            crate::sync::security_log::EARLIER_DELIVERY,
-        );
+    query::read(db, |r| signer.reload(r))?;
+    retry_pending(db)
+}
+
+/// Retries held groups after a trust change, and returns the tables they changed. The request is
+/// claimed before the retry, so one that arrives meanwhile stays; a retry that errors puts it
+/// back, and a later refresh makes another attempt even though the signer map is current.
+pub fn retry_pending(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
+    let Some(signer) = DeviceSigner::of(db) else {
+        return Ok(BTreeSet::new());
+    };
+    if !signer.claim_held_retry() {
+        return Ok(BTreeSet::new());
     }
-    Ok(())
+    match crate::sync::inbound::retry::try_retry(db) {
+        Ok(released) => Ok(released.tables),
+        Err(error) => {
+            signer.restore_held_retry();
+            Err(error)
+        }
+    }
 }
 
 /// Runs `write` in one transaction of `db` and, once it has committed, reloads the signers: a

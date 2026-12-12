@@ -100,8 +100,6 @@ async function onSubmit() {
       case 'DeviceIdMismatch':
       case 'MigrationContentDrift':
       case 'MigrationCompatibility':
-      case 'CrdtSignatureVerificationFailed':
-      case 'CrdtUnexpectedSignatureUnderNoop':
       case 'CrdtAlreadyInstalled':
         message = t('errors.vaultIncompatible')
         break

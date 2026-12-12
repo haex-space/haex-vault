@@ -74,13 +74,28 @@ fn stored_list(
     devices: &[[u8; 32]],
     removed: Option<([u8; 32], &str)>,
 ) -> StoredList {
+    stored_list_with_uuids(vault, devices, &[], removed)
+}
+
+fn stored_list_with_uuids(
+    vault: &Vault,
+    devices: &[[u8; 32]],
+    device_uuids: &[Uuid],
+    removed: Option<([u8; 32], &str)>,
+) -> StoredList {
     let list = DeviceList {
         vault: vault.pubkey,
         generation: 1,
         devices: devices
             .iter()
             .zip(1u8..)
-            .map(|(key, tag)| listed(*key, tag))
+            .map(|(key, tag)| {
+                let uuid = device_uuids
+                    .get(usize::from(tag - 1))
+                    .copied()
+                    .unwrap_or_else(|| Uuid::from_bytes([tag; 16]));
+                listed_as(*key, uuid, tag)
+            })
             .collect(),
         removed: removed
             .map(|(key, limit_hlc)| RemovedDevice {
@@ -276,13 +291,52 @@ fn the_same_lists_twice_change_nothing_the_second_time() {
     let signer = signer_with(&keys);
     let vault = vault();
     // The own key was trusted already, and this list names nothing else.
-    let lists = [stored_list(&vault, &[keys.device_pubkey], None)];
+    let lists = [stored_list_with_uuids(
+        &vault,
+        &[keys.device_pubkey],
+        &[signer.device_uuid().expect("own device UUID")],
+        None,
+    )];
     assert!(!signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
     let second = DeviceKeys::generate().device_pubkey;
     let lists = [stored_list(&vault, &[keys.device_pubkey, second], None)];
     assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
     assert!(!signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
     assert_eq!(signer.signers().len(), 2);
+}
+
+#[test]
+fn a_retry_request_is_claimed_once_and_a_newer_one_is_not_lost() {
+    let keys = DeviceKeys::generate();
+    let signer = signer_with(&keys);
+    let vault = vault();
+    assert!(!signer.claim_held_retry(), "no signer changed yet");
+
+    let second = DeviceKeys::generate().device_pubkey;
+    let lists = [stored_list(&vault, &[keys.device_pubkey, second], None)];
+    assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
+    assert!(signer.claim_held_retry(), "the change asks for a retry");
+    assert!(
+        !signer.claim_held_retry(),
+        "claimed, so a second caller skips"
+    );
+
+    // Another list arrives while the first retry runs: its request stays for the next call.
+    let third = DeviceKeys::generate().device_pubkey;
+    let lists = [stored_list(
+        &vault,
+        &[keys.device_pubkey, second, third],
+        None,
+    )];
+    assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
+    assert!(
+        signer.claim_held_retry(),
+        "the newer request was not cleared"
+    );
+
+    // A retry that failed asks for another attempt.
+    signer.restore_held_retry();
+    assert!(signer.claim_held_retry());
 }
 
 #[test]

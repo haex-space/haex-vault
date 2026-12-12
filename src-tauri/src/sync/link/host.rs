@@ -15,6 +15,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio_util::sync::CancellationToken;
 
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{LinkCode, Role, Transcript};
@@ -87,6 +88,7 @@ pub async fn run<W, R, F>(
     decision: F,
     mut on_progress: impl FnMut([u8; 32], LinkProgress),
     timings: &mut LinkTimings,
+    cancel: &CancellationToken,
 ) -> Result<Outcome, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
@@ -166,7 +168,11 @@ where
     let secret = host.code.session_secret(&nonce_h, &nonce_n);
     let prepared = prepare(host, joiner, as_main, *secret).await?;
     write_value(send, &LinkMessage::Decision { accepted: true }, FRAME_LIMIT).await?;
-    super::trust::send_trust(send, host.replica).await?;
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => return Err(LinkError::Aborted(AbortReason::Cancelled)),
+        result = super::trust::send_trust(send, host.replica) => result?,
+    }
 
     let replica = Arc::clone(host.replica);
     let mut outbox =

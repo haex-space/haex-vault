@@ -26,23 +26,20 @@ pub(crate) struct Released {
 
 /// Retries every held group when any is held; a failure is logged and leaves them held.
 pub(crate) fn retry_after_pull(db: &Database) -> Released {
-    let held = match db.held_groups() {
-        Ok(held) => held,
-        Err(error) => {
-            log::warn!("sync: listing the held groups failed: {error}");
-            return Released::default();
-        }
-    };
+    try_retry(db).unwrap_or_else(|error| {
+        log::warn!("sync: retrying the held groups failed: {error}");
+        Released::default()
+    })
+}
+
+/// Retries every held group when any is held, and tells what it released. A group that fails
+/// its signature on this retry is refused and logged as a security event.
+pub(crate) fn try_retry(db: &Database) -> haex_crdt::Result<Released> {
+    let held = db.held_groups()?;
     if held.is_empty() {
-        return Released::default();
+        return Ok(Released::default());
     }
-    let outcome = match db.retry_held() {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            log::warn!("sync: retrying the held groups failed: {error}");
-            return Released::default();
-        }
-    };
+    let outcome = db.retry_held()?;
     security_log::refused_groups(&outcome.refused, security_log::EARLIER_DELIVERY);
     // Looked up once: a large backlog released at once would otherwise be scanned per group.
     let held: HashMap<(Uuid, &str), &HeldGroup> = held
@@ -59,8 +56,8 @@ pub(crate) fn retry_after_pull(db: &Database) -> Released {
         })
         .filter_map(|table| changed_table_name(table))
         .collect();
-    Released {
+    Ok(Released {
         groups: outcome.released.len(),
         tables,
-    }
+    })
 }
