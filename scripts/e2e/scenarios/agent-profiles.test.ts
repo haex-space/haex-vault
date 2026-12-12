@@ -197,7 +197,9 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
     (await detailOf(other)).members.some((m) => m.subject === moving.subject),
   )
   assert.ok(
-    !(await detailOf(careful)).members.some((m) => m.subject === moving.subject),
+    !(await detailOf(careful)).members.some(
+      (m) => m.subject === moving.subject,
+    ),
     'the profile it was in no longer lists it',
   )
   assert.equal((await subjectOf('e2e-profile-a')).profileId, other)
@@ -225,11 +227,13 @@ scenario('agent-profiles', { timeoutMs: 360_000 }, async (ctx) => {
   // active leaves the agent registered into "Vorsichtig" in it, with no question.
   for (const active of [careful, STANDARD_PROFILE_ID]) {
     await choose(instance, '[data-testid="agent-profile-active"]', active)
-    await ctx.waitFor('the active profile to be set', async () =>
-      unwrap<{ profileId: string }>(
-        'agent_profile_active_get',
-        await instance.invoke('agent_profile_active_get'),
-      ).profileId === active,
+    await ctx.waitFor(
+      'the active profile to be set',
+      async () =>
+        unwrap<{ profileId: string }>(
+          'agent_profile_active_get',
+          await instance.invoke('agent_profile_active_get'),
+        ).profileId === active,
     )
     assert.equal((await subjectOf('e2e-profile-d')).profileId, careful)
   }
