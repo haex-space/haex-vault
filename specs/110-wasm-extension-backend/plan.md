@@ -37,6 +37,10 @@ that started the call. Everything else in this plan follows from that:
    worker and lets the invocation's thread leave the wait at the deadline, the cancel flag or the frame's end
    (research R12). The deadline is a shared `InvocationClock` that stands still while a call waits for the user
    (R13). The vault's close sets every cancel flag (R14), so nothing a backend runs or started outlives the session.
+8. **Closing the last frame (amended 2026-12-12)**: for an extension with a backend and running activity, the frame's
+   close guard asks the user to end it, keep it, or stay (research R15). Kept activity runs without a frame, is listed
+   in a new view where the user ends it, and ends at the vault's close. A running invocation always ends with
+   `cancelled` when its frame closes.
 
 An Android spike comes **first** (T003): the whole phase assumes wasmtime's compiler runs on the Android vault.
 
@@ -104,7 +108,7 @@ relay dependency or instruction file, and the ADR-0030 addendum records the chan
 ```text
 specs/110-wasm-extension-backend/
 ├── plan.md              # This file
-├── research.md          # Phase 0: decisions R1–R14
+├── research.md          # Phase 0: decisions R1–R15
 ├── data-model.md        # Phase 1: manifest block, invocation, limits, error classes, in-memory state
 ├── quickstart.md        # Phase 1: build a test backend, run the checks
 ├── contracts/
@@ -141,6 +145,8 @@ src-tauri/
     │   ├── blocking.rs                         # + `WaitScope` (thread-local) and `user_wait` for the dialogs (R13)
     │   ├── methods.rs                          # `dialog_confirm`: its wait goes through `user_wait`
     │   └── dispatch.rs                         # + `call_as_backend` (exception check, then `call`)
+    ├── background.rs                           # NEW (amendment): `background_activity`, the change event, list and end commands (R15)
+    ├── commands/frames.rs                      # `extension_frame_close` gains `keep` (R15)
     ├── fs/dialogs.rs                           # the `Dialogs` calls run inside `user_wait` (R13)
     ├── remote_storage_dialog.rs, encrypted_folder_choose.rs   # their `recv_timeout` goes through `user_wait`
     ├── bundle/manifest.rs                      # + `backend: Option<BackendDecl>` read from the verified manifest
@@ -172,14 +178,18 @@ are one allowlist entry, one small exceptions file, one function in `dispatch.rs
 - **Amendment (2026-12-12), after the above landed**: invocation clock → host runner and inline list → parity
   (`NOT_FOR_BACKENDS`, tests) → user waits and the three dialogs → close hook → inventory of blocking methods →
   per-method parity table test → rig scene additions. It is a change of the merged phase 1, so it is its own PR on top
-  of A.
+  of A (PR P, tasks T063-T082).
+- **Frame close (R15), PR Q**, after P: host activity set and event → `extension_frame_close(keep)` → list and end
+  commands → close guard with choices → activity view. Frontend and Rust in one PR; it can be split by the first task if
+  the view grows.
 
 ## Complexity Tracking
 
-No constitution violation. Three choices add weight on purpose and are recorded so a reviewer can challenge them:
+No constitution violation. Four choices add weight on purpose and are recorded so a reviewer can challenge them:
 
-| Choice                                                                                             | Why needed                                                                                                                                    | Simpler alternative rejected because                                                                                                                        |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `HostRunner` with a worker thread per non-inline host call (amendment)                           | With every method open to a backend, a host call can block on the network, a mail server or a person; the deadline must hold anyway (FR-026). | Passing the deadline into about 60 `block_on` sites and three dialogs is a larger diff for the same guarantee, and a method added later would be unbounded. |
-| A shared `InvocationClock` (amendment)                                                             | FR-028: the clock stands still while a call waits for the user, and every reader of the deadline must see the moved value.                    | A fixed `Instant` copied into the epoch callback, the scheduler and the context cannot be extended after it was captured.                                   |
-| A per-extension gate with cancel and drain (`JobRegistry::cancel_owned_by` evaluated, research R8) | FR-020: no run may mix versions, and removal must stop its code.                                                                              | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build.        |
+| Choice                                                                                                  | Why needed                                                                                                                                    | Simpler alternative rejected because                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `HostRunner` with a worker thread per non-inline host call (amendment)                                | With every method open to a backend, a host call can block on the network, a mail server or a person; the deadline must hold anyway (FR-026). | Passing the deadline into about 60 `block_on` sites and three dialogs is a larger diff for the same guarantee, and a method added later would be unbounded. |
+| A host-side activity set with a change event, plus a frontend close guard with choices (amendment, R15) | The question must be asked before the tab closes, the guard is synchronous, and the activity lives in five registries.                        | Asking in the host at `extension_frame_close` comes too late (the tab is gone); polling at close time does not fit the synchronous guard.                   |
+| A shared `InvocationClock` (amendment)                                                                  | FR-028: the clock stands still while a call waits for the user, and every reader of the deadline must see the moved value.                    | A fixed `Instant` copied into the epoch callback, the scheduler and the context cannot be extended after it was captured.                                   |
+| A per-extension gate with cancel and drain (`JobRegistry::cancel_owned_by` evaluated, research R8)      | FR-020: no run may mix versions, and removal must stop its code.                                                                              | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build.        |

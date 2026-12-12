@@ -457,6 +457,54 @@ file write). The close does not undo it; it ends what is still running.
 **Alternative.** Run backend invocations on `VaultGate::spawn_blocking` so the drain tracks them directly: the drain
 already tracks them through `VaultDb`, and moving them changes the frame path's pool for one consumer. Not needed.
 
+## R15. Closing the last frame: ask, then end or keep (FR-029 to FR-032)
+
+**Finding (read from the code).** `extension_frame_close` (`commands/frames.rs`) ends, when the last frame of an
+extension closes, its mail watches, shell sessions and peer state (`end_all`), its file watches (`fs.frame_closed`
+with `last`) and the model jobs owned by that frame. The frontend calls it from `closeAsync` in
+`src/composables/useExtensionFrame.ts`, which runs on tab close, on reload (`reloadAsync` closes and reopens) and on
+unmount. The window manager already has a close guard: `tab.registerCloseGuard(() => ({reasonKey, confirmAsync}))`
+(`src/lib/wm/types.ts`), shown by `wm/CloseConfirm.vue` through `useWmCloseConfirm.ts`. It is synchronous and a
+two-way confirm (close or stay).
+
+**Decision.**
+
+1. **Host.** `ExtensionHost` gets `background_activity(extension_id) -> Vec<Activity>` (kind, id, started at) built from
+   the registries that already own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`, `model_jobs`), and emits
+   `extension-background-activity` `{extensionId, items}` to haex-vault's window whenever the set changes, so the
+   frontend never has to ask at close time.
+2. **Close.** `extension_frame_close` gains `keep: bool` (default `false`, which is today's behaviour for every existing
+   caller). When the extension has a backend, the frame is the last, and `keep` is `true`, the keepable kinds are not
+   ended; model jobs of the frame still are (their result has nowhere to go). A running backend invocation of the
+   closing frame is cancelled by its frame's end in every case (FR-029).
+3. **Question.** The frame composable registers a close guard while the activity event says the extension has
+   keepable activity and a backend. `CloseGuardResult` gets an optional `choices` (end, keep) that
+   `CloseConfirm.vue` renders as two confirming buttons beside cancel; `confirmAsync` receives the choice, and
+   `closeAsync` passes it as `keep`. A guard with no `choices` behaves as today. Reload calls `closeAsync` directly and
+   does not run the guard, so it never asks; disable, update and removal end everything in the host as before.
+4. **List.** A background activity view (a panel in the vault's settings or a window-manager popover, decided by the
+   UI task) reads `extension_background_activity_list` and the event, and ends items through
+   `extension_background_activity_end {extensionId, kind?, id?}`. The command routes to the existing `end_all` and
+   per-item ends of each registry; it adds no second owner.
+5. **Without a frame.** Kept shells stall on unacknowledged output (the shell flow already stalls and resumes on
+   acknowledgement), file watch events and mail watch events have no receiver and are dropped, peer lobbies stay open.
+   A new frame of the same extension does not take kept items over in this phase (stated as a limit in the contract).
+
+**Why not keep invocations.** An invocation lasts seconds and its result has no receiver without a frame; keeping it
+needs a session without a frame, prompts without a frame and a way to deliver results, which is the later phase
+"without a window". The operator agreed on 2026-12-12 that an invocation always ends.
+
+**Scope.** Only extensions with a backend are asked (FR-022 keeps every other extension exactly as today). The guard
+needs to know that, so the activity event carries `hasBackend`.
+
+**Risk.** Keeping a shell without a frame is a power the extension did not have before (a process that outlives its
+page). It is bounded by what the extension could already start (the same grant), by the user's explicit choice per
+close, by the visible list and by the vault's close, and FR-031 states that it adds no right.
+
+**Alternatives.** Ask in the host (a native dialog at `extension_frame_close`): the frame is already torn down, and the
+tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides
+running processes from the user.
+
 ## Open points carried to tasks
 
 - Exact fuel default (T055), compile-time numbers (R4, T055), and the Android numbers (R11, T003).

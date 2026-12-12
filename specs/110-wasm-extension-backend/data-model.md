@@ -67,6 +67,13 @@ A worker job for one `host.call`: the method, a clone of the `CallContext`, a re
 flags: `user_waiting` (set by `blocking::user_wait`) and the cancel flag shared with the invocation. The invocation's
 thread polls the slot every 10 ms. Dropped with the invocation; the worker ends by its own bound (research R12).
 
+## Background activity (in memory, derived)
+
+Not stored: computed from the registries that own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`,
+`model_jobs`). One item: `{extensionId, kind, id, startedAt}`; per extension also `hasBackend`. Pushed to the window as
+`extension-background-activity` when the set changes. A kept item has no frame; it is still owned by its extension and
+ended by the same registry code (research R15).
+
 ## Gate (in memory, per extension)
 
 `RwLock<()>` and `AtomicBool cancel`. Read side held by every accepted invocation; write side taken by update, disable
