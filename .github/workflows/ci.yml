@@ -443,6 +443,17 @@ jobs:
           mkdir -p /tmp/cores
           sudo sysctl -q -w kernel.core_pattern='/tmp/cores/core.%p.%E'
           ulimit -c unlimited
+          # Spec 118 (FR-006): the job has died with "The runner has received a shutdown signal"
+          # in the middle of the build, and the log said nothing about why. Print memory and disk
+          # every 15 seconds, so the last lines of a killed job show whether the runner ran out of
+          # either; the largest process shows what used it.
+          (
+            while sleep 15; do
+              echo "[resources] $(free -m | awk 'NR==2 {print "mem used=" $3 "M avail=" $7 "M"}') $(free -m | awk 'NR==3 {print "swap used=" $3 "M"}') disk free=$(df -m / | awk 'NR==2 {print $4}')M top=$(ps -eo rss=,comm= --sort=-rss | head -1 | awk '{print $2 " " int($1/1024) "M"}')"
+            done
+          ) &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true' EXIT
           cargo test --manifest-path src-tauri/Cargo.toml ${{ matrix.flags }}
 
       - name: Backtrace of a crashed test binary
