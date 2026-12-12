@@ -67,8 +67,8 @@ pub const SHIM: &str = r#"(() => {
   // never objects. haex-vault's close check is synchronous, so the shim answers ahead of time: it
   // dispatches a cancelable `beforeunload` to the frame's own listeners and reports whether one
   // objected (preventDefault, a string `returnValue`, or a handler return value), as a browser
-  // would before it unloads. The answer is refreshed after changes inside the frame and on a timer
-  // while a listener exists.
+  // would before it unloads. Listener registration changes are reported immediately; later changes
+  // inside the frame and listeners that change their answer are refreshed on a timer.
   const guards = new Set();
   let propertyGuard = null;
   let lastGuard = null;
@@ -98,6 +98,7 @@ pub const SHIM: &str = r#"(() => {
     return objected || event.defaultPrevented;
   };
   const reportGuard = () => {
+    if (probing) return;
     const listening = guards.size > 0 || typeof propertyGuard === 'function';
     const active = listening && objects();
     if (listening && pollTimer === null) pollTimer = setInterval(reportGuard, 1000);
@@ -112,18 +113,18 @@ pub const SHIM: &str = r#"(() => {
   };
   window.addEventListener = function (type, listener, options) {
     const added = listen(type, listener, options);
-    if (type === 'beforeunload' && listener) { guards.add(listener); probeSoon(); }
+    if (type === 'beforeunload' && listener) { guards.add(listener); reportGuard(); }
     return added;
   };
   window.removeEventListener = function (type, listener, options) {
     const removed = unlisten(type, listener, options);
-    if (type === 'beforeunload') { guards.delete(listener); probeSoon(); }
+    if (type === 'beforeunload') { guards.delete(listener); reportGuard(); }
     return removed;
   };
   Object.defineProperty(window, 'onbeforeunload', {
     configurable: true,
     get: () => propertyGuard,
-    set: (value) => { propertyGuard = value; probeSoon(); },
+    set: (value) => { propertyGuard = value; reportGuard(); },
   });
   for (const type of ['input', 'change', 'keyup', 'pointerup', 'visibilitychange']) {
     listen(type, probeSoon, true);

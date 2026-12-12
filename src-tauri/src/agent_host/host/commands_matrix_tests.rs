@@ -3,8 +3,8 @@
 //! leaves the host as it was and writes a log row with its reason; an accepted row has exactly
 //! one effect. The skew tolerance is zero, so the boundaries are those of the table.
 //!
-//! `storeUnavailable` needs a store that refuses writes, which comes with the write-failure path
-//! (T047, T051).
+//! For `storeUnavailable` the store refuses writes when the command arrives; its refusal is held
+//! and appended by the tick once the store writes again (T047, T051).
 
 use serde_json::{json, Value};
 
@@ -49,6 +49,8 @@ enum Prep {
     AnsweredByOther,
     /// The limit of parallel sessions is the one session already running.
     AtLimit,
+    /// The store refuses writes when the command arrives.
+    StoreRefuses,
 }
 
 struct Row {
@@ -145,6 +147,7 @@ fn rows() -> Vec<Row> {
     with("the same nonce from another sender", Instruction, Live, text(), Prep::SentBefore(1), Calls);
     with("an answer after another controller's", Answer, Live, json!({ "requestId": "r1", "text": "x" }), Prep::AnsweredByOther, Refused("alreadyAnswered"));
     with("start over the limit", MessageType::Start, Control, start(), Prep::AtLimit, Refused("limitReached"));
+    with("start while the store refuses writes", MessageType::Start, Control, start(), Prep::StoreRefuses, Refused("storeUnavailable"));
     rows
 }
 
@@ -221,23 +224,31 @@ async fn run(row: &Row) {
             );
             host.settle().await;
         }
-        Prep::None | Prep::AtLimit => {}
+        Prep::None | Prep::AtLimit | Prep::StoreRefuses => {}
     }
     let before = snapshot(&host);
     let log_before = host.store.command_log().expect("the log").len();
 
+    let refuses = matches!(row.prep, Prep::StoreRefuses);
+    host.store.refuse_writes(refuses);
     let received = host.send_from(0, &envelope);
     host.settle().await;
+    if refuses {
+        assert_eq!(received, Received::Held, "{}", row.name);
+        host.store.refuse_writes(false);
+        host.tick().await.expect("the probe commits");
+    } else {
+        assert!(
+            matches!(received, Received::Answered { .. }),
+            "{}",
+            row.name
+        );
+    }
     let after = snapshot(&host);
     let result = host.last_result(0);
     let log = host.store.command_log().expect("the log");
     assert_eq!(log.len(), log_before + 1, "{}: one log row", row.name);
     let logged = log.last().expect("a log row");
-    assert!(
-        matches!(received, Received::Answered { .. }),
-        "{}",
-        row.name
-    );
 
     match row.expect {
         Expect::Refused(reason) => {

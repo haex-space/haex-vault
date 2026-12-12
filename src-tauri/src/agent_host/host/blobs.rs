@@ -70,6 +70,17 @@ pub fn is_current(since: i64, now: i64) -> bool {
 
 type Key = (String, String);
 
+/// What an upload gave: the ciphertext hash, the url and the `data` of the result; `None` when
+/// it failed.
+type Uploaded = Option<(String, String, Value)>;
+
+/// The fetches of an upload whose ending transaction the store could not write.
+struct HeldAnswer {
+    key: Key,
+    waiting: Vec<Waiter>,
+    uploaded: Uploaded,
+}
+
 /// The uploads of one host and the fetches waiting for them.
 pub struct Blobs {
     store: Arc<Store>,
@@ -80,6 +91,8 @@ pub struct Blobs {
     /// The outputs whose upload runs, with the fetches waiting for it (in memory: after a restart
     /// the recovery refuses them).
     running: Mutex<HashMap<Key, Vec<Waiter>>>,
+    /// Answers held until the tick's probe commits (FR-018).
+    held: Mutex<Vec<HeldAnswer>>,
 }
 
 impl Blobs {
@@ -95,6 +108,7 @@ impl Blobs {
             server,
             wake,
             running: Mutex::new(HashMap::new()),
+            held: Mutex::new(Vec::new()),
         })
     }
 
@@ -118,41 +132,70 @@ impl Blobs {
     }
 
     async fn upload(&self, key: Key) {
-        let uploaded = self.try_upload(&key.0, &key.1).await;
-        if let Err(error) = &uploaded {
-            ::log::warn!("agent host: an output could not be uploaded: {error}");
-        }
+        let uploaded = match self.try_upload(&key.0, &key.1).await {
+            Ok(uploaded) => Some(uploaded),
+            Err(error) => {
+                ::log::warn!("agent host: an output could not be uploaded: {error}");
+                None
+            }
+        };
         // The fetches are taken and answered under the lock, so that none joins an upload whose
         // results were already appended.
         let mut running = self.running();
         let waiting = running.remove(&key).unwrap_or_default();
-        let result_fits = match &uploaded {
-            Ok((_, _, data)) => match waiting.iter().try_fold(true, |fits, waiter| {
-                if fits {
-                    results::output_fits(&waiter.nonce, data)
-                } else {
-                    Ok(false)
+        let answered = self.answer(&key, &waiting, uploaded.as_ref());
+        drop(running);
+        match answered {
+            Ok(()) => self.wake.notify_one(),
+            // The fetches stay `accepted-pending` until the tick's probe commits, or a restart
+            // refuses them (T049); the file stays known by its hash, so the deletion still finds it.
+            Err(error) if error.is_unavailable() => {
+                ::log::warn!("agent host: the results of an upload are held: {error}");
+                self.held().push(HeldAnswer {
+                    key,
+                    waiting,
+                    uploaded,
+                });
+            }
+            Err(error) => {
+                ::log::error!("agent host: the results of an upload were not stored: {error}")
+            }
+        }
+    }
+
+    fn held(&self) -> std::sync::MutexGuard<'_, Vec<HeldAnswer>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Appends a result for every fetch of an upload and settles its log row, in one transaction:
+    /// accepted with the file when its url could be stored, refused `blobUnavailable` otherwise.
+    fn answer(
+        &self,
+        key: &Key,
+        waiting: &[Waiter],
+        uploaded: Option<&(String, String, Value)>,
+    ) -> Result<(), StoreError> {
+        self.store.transaction(|tx| {
+            let fits = match uploaded {
+                Some((_, _, data)) => {
+                    let mut fits = true;
+                    for waiter in waiting {
+                        fits &= results::output_fits(&waiter.nonce, data)?;
+                    }
+                    fits
                 }
-            }) {
-                Ok(fits) => fits,
-                Err(error) => {
-                    ::log::warn!("agent host: an output result did not fit: {error}");
-                    false
-                }
-            },
-            Err(_) => false,
-        };
-        let answered = self.store.transaction(|tx| {
-            let (outcome, reason, data) = match &uploaded {
-                Ok((sha256, url, data))
-                    if result_fits && tx.set_output_url(&key.0, &key.1, sha256, url)? =>
-                {
-                    (Outcome::Accepted, None, Some(data.clone()))
-                }
+                None => false,
+            };
+            let stored = match uploaded {
+                Some((sha256, url, _)) if fits => tx.set_output_url(&key.0, &key.1, sha256, url)?,
+                _ => false,
+            };
+            let (outcome, reason, data) = match (uploaded, stored) {
+                (Some((_, _, data)), true) => (Outcome::Accepted, None, Some(data.clone())),
                 _ => (Outcome::Refused, Some(Reason::BlobUnavailable), None),
             };
             let now = tx.time_high_water_ms()?;
-            for waiter in &waiting {
+            for waiter in waiting {
                 let answer = Answer {
                     of: &waiter.nonce,
                     outcome,
@@ -174,16 +217,34 @@ impl Blobs {
                 log::settle_with(tx, waiter.log_id, logged, reason)?;
             }
             Ok(())
-        });
-        drop(running);
-        match answered {
-            Ok(()) => self.wake.notify_one(),
-            // The fetches stay `accepted-pending`; a restart refuses them (T049), and the file
-            // stays known by its hash, so the deletion still finds it.
-            Err(error) => {
-                ::log::error!("agent host: the results of an upload were not stored: {error}")
+        })
+    }
+
+    /// Appends the held answers of uploads, oldest first, each in its own transaction; how many.
+    /// Run by the tick after its probe committed. The first that the store still cannot write
+    /// stays held with the rest, and its error is returned.
+    pub fn retry_held(&self) -> Result<usize, StoreError> {
+        let mut held = self.held();
+        let mut answered = 0;
+        let mut failed = None;
+        while let Some(item) = held.first() {
+            match self.answer(&item.key, &item.waiting, item.uploaded.as_ref()) {
+                Ok(()) => answered += 1,
+                Err(error) if error.is_unavailable() => {
+                    failed = Some(error);
+                    break;
+                }
+                Err(error) => {
+                    ::log::error!("agent host: held upload results were not stored: {error}")
+                }
             }
+            held.remove(0);
         }
+        drop(held);
+        if answered > 0 {
+            self.wake.notify_one();
+        }
+        failed.map_or(Ok(answered), Err)
     }
 
     /// Encrypts and uploads an output, or redoes an upload with the key it was begun with; the

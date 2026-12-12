@@ -66,7 +66,7 @@ The spikes (S) need nothing of the code and can start now, in parallel with A; o
       envelope the checks run in the order `clockSkew`, `expired`, `validityTooLong`; the boundaries: accepted at expiry plus
       the tolerance, refused one millisecond later; issued-at ahead of the clock by the tolerance is accepted and by more is
       `clockSkew`; the start maximum follows the host's configured start validity; the check keeps no state and the host hands it `max(clock.now, time_high_water_ms)` (T017), so a clock that moves back does not accept an expired message.
-- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 16 KiB, `MAX_RECOVERY_ITEM_BYTES` 12 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
+- [x] T007 Implement `AH/protocol/validity.rs`, `AH/protocol/limits.rs` (`MAX_EVENT_BYTES` 6 KiB, `MAX_RECOVERY_ITEM_BYTES` 5 KiB, `OUTPUT_CHUNK_BYTES` 8 KiB,
       `MAX_SEALED_BYTES` 60 KiB, `STEP_TEXT_BYTES` 2 KiB, bounded session/result page limits, defaults: start validity 10 min, skew tolerance 2 min) and
       `AH/protocol/clock.rs` (`type Clock = Arc<dyn Fn() -> i64 + Send + Sync>`) (research R2, R6).
 - [x] T008 [P] Write the failing `AH/protocol/sequence_tests.rs`: a tracker per stream (host events per session, results per
@@ -134,7 +134,7 @@ repaired from retained results with the original sequence numbers.
 - [x] T024 [P] [US1] Write the failing `AH/host/sessions_tests.rs`: creating a session mints an opaque id and the description of
       FR-011 and appends `created` as event 1; each line of the agent becomes a `step` event in order; `finish` ends the
       session `done`; a crash ends it `error` with reason `crashed`; a malformed line is a `raw` step and the session goes
-      on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (4 KiB) to `AH/protocol/limits.rs`.
+      on; `title` and `branch` of the description are shortened at a UTF-8 boundary to 256 bytes and marked `truncated`, and no event body built from any script is over `MAX_RECOVERY_ITEM_BYTES`. Add `TITLE_MAX_BYTES`, `BRANCH_MAX_BYTES` (256 B each) and `REQUEST_PREVIEW_BYTES` (2 KiB) to `AH/protocol/limits.rs`.
 - [x] T025 [P] [US1] Write the failing `AH/controller/view_tests.rs`: `apply` returns `Applied`, `Duplicate` or `Gap`; a gap
       yields a `history` request for the missing range; events that arrive ahead of a gap are applied in order once it is
       filled; events carried in a `history` result apply like live ones, by their original sequence numbers; a result gap yields
@@ -184,7 +184,7 @@ reason, each checked for "no effect" or "effect exactly once".
 - [x] T034 [P] [US2] Write the failing `AH/host/requests_tests.rs`: a request is `open`, then `answered` or `closed`; the first
       valid answer wins and a second is `alreadyAnswered`; an answer to a closed request is `notOpen`; an answer that names
       another session's request id is `notOpen`; the `answered` event is appended; the session is `waiting` while a request is
-      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 4 KiB each, marked `truncated`, with the whole request stored as an output whose `outputId` the event carries; `output` chunks of at most `OUTPUT_CHUNK_BYTES` reassemble to the stored request, an unknown `outputId` is `malformed` and an offset past the end gives an empty chunk; a request that fits is not marked and has no `outputId`.
+      open and `running` after; a 5 KiB prompt and 5 KiB of options give previews of 2 KiB each, marked `truncated`, with the whole request stored as an output whose `outputId` the event carries; `output` chunks of at most `OUTPUT_CHUNK_BYTES` reassemble to the stored request, an unknown `outputId` is `malformed` and an offset past the end gives an empty chunk; a request that fits is not marked and has no `outputId`.
 - [x] T035 [P] [US2] Write the failing `AH/host/handlers_write_tests.rs`: `start` with a known project starts a session;
       an unknown project is `unknownProject`; a path or command line in the body is never passed on (the `StartSpec` holds
       only the folder the host resolved); the limit of parallel sessions gives `limitReached`; `instruction` reaches the
@@ -197,7 +197,7 @@ reason, each checked for "no effect" or "effect exactly once".
       the same sender (also after the store was reopened) and the same nonce from another sender accepted, `malformed` for a
       supported command with an invalid body, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered` with two controllers,
       `notAllowed`, `unknownProject`, `storeUnavailable` (a store that refuses writes), `limitReached`; each row asserts no effect and a local log row; for `storeUnavailable`, restore writes
-      before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
+      and run the tick, whose probe appends the held refusal, before asserting the delayed refusal result and durable log row. Each refused row asserts no effect; each accepted row asserts
       exactly one effect. Test that `list` rejects limits outside 1..=32 and
       `resultHistory` rejects limits outside 2..=32; each stops a page at `MAX_EVENT_BYTES`. Two more rows: an envelope that
       does not parse, or has an unknown version, is dropped and logged and gets no result; a message of an unknown type is
@@ -282,13 +282,19 @@ and compare bytes.
       stored cut and its result says `truncated`. No event and no sealed message exceeds its limit; `history` of an ended
       session from N returns all events from N. The rig fetches a shortened request with one `output` and decrypts a file
       with the chat's reader (T037's chunk loop goes).
-- [ ] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
+- [x] T047 [P] [US4] Write the failing `AH/host/store_failure_tests.rs`: when the store refuses writes, a `start` is refused
       as `storeUnavailable`; a running session's agent is stopped and the failure is recorded locally; no event is published
       before its body and sequence are committed. After a probe write succeeds, the `state(error, storeUnavailable)` event
       and outbox row commit atomically before publication. If the host restarts first, recovery emits `hostRestarted` without
       reusing a sequence number; starts are accepted again after the probe succeeds. When the transaction that ends an
       upload cannot commit, the results of its waiting fetches follow the delayed-result rule and the tick still deletes the
-      file by its stored hash.
+      file by its stored hash. While the store cannot be written, a command of a sender that is not accepted is only logged,
+      the same `(sender, nonce)` is held once, and at most `MAX_HELD_RESULTS` refusals are held (one more gets no result and
+      no log row). A tick whose probe fails appends nothing and keeps everything held. The tick appends the held refusals,
+      then the error transitions, then the upload results. A restart before the store is writable loses the held refusals
+      (no result, no log row). `StoreError::is_unavailable` maps SQLite FULL, READONLY, BUSY, LOCKED, IOERR and CANTOPEN and
+      an I/O error, and nothing else. The test store refuses writes through `PRAGMA query_only` (a test-only switch of
+      `AH/host/store.rs`).
 - [x] T048 [P] [US4] Write the failing `AH/host/nonce_tests.rs`: a `(sender, nonce)` is kept until its `expires_at` plus the
       persisted store skew tolerance and then removed; the tolerance is fixed for that store's lifetime, so raising it after
       nonce pruning is rejected; the table stays bounded over many commands (the manual clock moves a day); the same nonce
@@ -309,9 +315,13 @@ and compare bytes.
       the deletion apart from its clock and prune work; `output` log rows are pruned after 30 days whatever their outcome;
       the T034 chunk assertions of `AH/host/requests_tests.rs` and the rig's fetch in `AH/testing/controller_rig.rs` move to
       the whole fetch.
-- [ ] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
-      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event).
-- [ ] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs` (done; the tick runs it since F1); checkpoint: `agent_host::host::restart`, `output`,
+- [x] T051 [US4] Implement the write-failure path in `AH/host/sessions.rs` and `AH/host/commands.rs`, and add the durable
+      recovery rule to `specs/114-remote-agent-host-core/data-model.md` (never publish an uncommitted event):
+      `StoreError::is_unavailable` and the probe in `AH/host/store.rs`, `MAX_HELD_RESULTS` (256) in
+      `AH/protocol/limits.rs`, the held refusals in `AH/host/held.rs`, the held
+      error transitions in `AH/host/sessions.rs`, the held upload results in `AH/host/blobs.rs`, and the tick's order of
+      data-model.md (probe, then refusals, error transitions and upload results; pruning only after the probe; the deletion of files apart).
+- [x] T052 [US4] Implement the nonce removal and the pruning of `results` and read-only `command_log` rows in `AH/host/store.rs` (done; the tick runs it since F1); checkpoint: `agent_host::host::restart`, `output`,
       `store_failure` and `nonce` pass.
 
 ## Phase 7: User Story 5 - The open questions of the design get evidence (P2)
@@ -323,25 +333,25 @@ secret log (constitution I, research R12).
 **Independent test**: a reviewer reads a note and decides whether the design assumption stands, without repeating the spike.
 
 - [x] T053 [US5] S6, the reuse assessment of the chat transport: done with the plan, in `research.md`.
-- [ ] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
+- [x] T054 [P] [US5] S1, relays: a probe over `nostr-sdk` on `spike/114-1` that publishes sealed events of growing size and rate to
       the relays named in the environment and reads them back with a second client; record the round-trip time, the largest
       event accepted, the rate before throttling, whether an expiration mark is honoured and whether non-stored events pass;
       write the note under S1 in `specs/114-remote-agent-host-core/research.md`.
-- [ ] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
+- [x] T055 [P] [US5] S2, Claude Code hooks: with the installed version, a hook script that waits a set time before answering a
       permission request, in a session started by hand and one in VS Code; then a stop hook that returns an instruction;
       record the time limit, what the agent does after it, and whether the payload carries the session id; write the note
       under S2.
-- [ ] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
+- [x] T056 [P] [US5] S3, background resume: with an open and a closed session, `claude --bg --resume <id>` and
       `claude agents --json`; record whether it continues the session or starts a copy and what the listing shows; write the
       note under S3.
-- [ ] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
+- [x] T057 [P] [US5] S4, Codex attach: start `codex app-server` with a listen address, attach the TUI with `--remote`, then a
       second client and the VS Code extension; record what attaches; write the note under S4.
-- [ ] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
+- [x] T058 [P] [US5] S5, Doze on Android (measurement only): a throwaway build on the operator's phone that holds a relay
       subscription and logs connection state and the time a published event takes to arrive, with the screen off for 10
       minutes and for an hour, with and without a foreground service; write the note under S5 and point the separate
       background spec at it.
-- [ ] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
-- [ ] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
+- [x] T059 [US5] Fold the result of S1 into `AH/protocol/limits.rs` and research R6, and re-run the size tests (T046).
+- [x] T060 [US5] Add the verdict table (the design stands, changes or is blocked) above the spike notes in `research.md`, and
       correct `docs/plans/2026-12-05-remote-agent-host-design.md` where a verdict changes it.
 
 ## Phase 8: Polish and cross-cutting

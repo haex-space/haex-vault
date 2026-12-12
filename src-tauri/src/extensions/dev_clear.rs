@@ -8,13 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use uuid::Uuid;
 
-use crate::error::{HaexError, Result};
+use crate::error::Result;
 use crate::extensions::dev;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::registry::lifecycle::reconcile;
 use crate::local_data::owner::Owner;
 use crate::passwords::clock::unix_millis;
-use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
 /// Drops one development version and ends everything of it that runs in this session. The id is the
@@ -26,6 +25,10 @@ pub fn unload_and_release(
     id: Uuid,
 ) -> Result<()> {
     dev::unload(db, id)?;
+    release(db, host, device, id)
+}
+
+fn release(db: &VaultDb, host: &ExtensionHost, device: Uuid, id: Uuid) -> Result<()> {
     host.permissions.forget_extension(id);
     host.fs.watches.end_all(id);
     host.notifications.close_all(id);
@@ -35,19 +38,8 @@ pub fn unload_and_release(
     reconcile(db, host, device, unix_millis(std::time::SystemTime::now())).map(drop)
 }
 
-/// Every development version of this vault file, whatever device registered it.
-fn registered(db: &VaultDb) -> Result<Vec<Uuid>> {
-    let ids: Vec<String> = db.read_blocking(|q| {
-        q.query_map("SELECT id FROM dev_extensions_no_sync", &[], |r| r.get(0))
-    })?;
-    Ok(ids
-        .iter()
-        .filter_map(|id| Uuid::parse_str(id).ok())
-        .collect())
-}
-
-/// The owner of the kind `dev-extensions`: `before` unloads them all, so the rows that the generic
-/// deletion removes afterwards are only what an unload left.
+/// The owner of the kind `dev-extensions`: `before` unloads every registered project and removes its
+/// tables. Generic row deletion is skipped because a project may be registered again after unloading.
 pub struct DevExtensionsOwner {
     pub db: VaultDb,
     pub host: Arc<ExtensionHost>,
@@ -75,18 +67,32 @@ impl DevExtensionsOwner {
 }
 
 impl Owner for DevExtensionsOwner {
+    fn clears_tables(&self) -> bool {
+        true
+    }
+
     fn before(&self) -> Result<()> {
-        for id in registered(&self.db)? {
-            match unload_and_release(&self.db, &self.host, self.device, id) {
-                Ok(()) => self
-                    .unloaded
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(id.to_string()),
-                // Another unload took it first.
-                Err(HaexError::ExtensionNotFound) => {}
-                Err(error) => return Err(error),
-            }
+        let unloaded = dev::unload_all_if_no_protected_data(&self.db)?;
+        self.unloaded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(unloaded.iter().map(Uuid::to_string));
+        for id in &unloaded {
+            self.host.permissions.forget_extension(*id);
+            self.host.fs.watches.end_all(*id);
+            self.host.notifications.close_all(*id);
+            self.host.mail_watches.end_all(*id);
+            self.host.shells.end_all(*id);
+            self.host.peers.end_all(*id);
+        }
+        if !unloaded.is_empty() {
+            reconcile(
+                &self.db,
+                &self.host,
+                self.device,
+                unix_millis(std::time::SystemTime::now()),
+            )
+            .map(drop)?;
         }
         Ok(())
     }
@@ -99,3 +105,7 @@ impl Owner for DevExtensionsOwner {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "dev_clear_tests.rs"]
+mod tests;

@@ -7,6 +7,31 @@ shard="$1"
 shards="$2"
 apk="$3"
 
+# Cached emulator snapshots can restore a stale wall clock. Align it with the CI runner before
+# any scenarios use time-sensitive credentials, then fail early if the device did not take the set.
+host_time="$(date -u +%s)"
+if ! adb shell settings put global auto_time 0; then
+  echo "could not disable automatic time on the Android emulator" >&2
+  exit 1
+fi
+if ! adb shell su 0 date -u -s "@$host_time"; then
+  echo "could not set the Android emulator clock from the CI runner" >&2
+  exit 1
+fi
+device_time="$(adb shell date -u +%s | tr -d '\r')"
+host_time_after="$(date -u +%s)"
+if [[ ! "$device_time" =~ ^[0-9]+$ ]]; then
+  echo "could not read the Android emulator clock after synchronization" >&2
+  exit 1
+fi
+clock_drift=$((device_time - host_time_after))
+if ((clock_drift < 0)); then clock_drift=$((-clock_drift)); fi
+echo "Android clock preflight: host=$host_time_after device=$device_time drift=${clock_drift}s"
+if ((clock_drift > 5)); then
+  echo "Android emulator clock remains more than 5 seconds from the CI runner" >&2
+  exit 1
+fi
+
 # chromedriver must have the major version of the emulator's web view (Chrome for Testing).
 major="$(adb shell dumpsys package com.google.android.webview \
   | sed -n 's/.*versionName=\([0-9][0-9]*\)\..*/\1/p' | head -1)"

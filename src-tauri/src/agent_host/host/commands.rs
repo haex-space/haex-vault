@@ -14,7 +14,8 @@
 //! result when the upload ends (contracts/protocol.md, "Outputs"). The nonce, the effect of the handler,
 //! the result and the log row are written in one transaction. What has to reach the agent is
 //! handed on after that commit, in the order of the commits (contracts/protocol.md, "Delivery to
-//! the agent").
+//! the agent"). A command whose transaction the store cannot write is refused `storeUnavailable`
+//! later: its refusal is held until the tick's probe commits (`held.rs`, FR-018).
 
 use std::collections::HashMap;
 use std::fmt;
@@ -23,6 +24,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 
 use super::config::HostConfig;
+use super::held::{Held, HeldRefusal};
 use super::log::{self, LogOutcome};
 use super::results::{self, Answer};
 use super::store::{Store, StoreError, Tx};
@@ -93,6 +95,9 @@ pub enum Dropped {
     /// The seal did not open: damaged, or not sealed to this host.
     Seal,
     Parse(ParseError),
+    /// The store could not be written and the refusal is not held: the sender is not accepted,
+    /// or `MAX_HELD_RESULTS` refusals are held already. The diagnostic log names it.
+    StoreUnavailable,
 }
 
 /// What the intake did with a message.
@@ -109,6 +114,9 @@ pub enum Received {
     },
     /// The command was accepted; its result follows when the work it started ends.
     Deferred,
+    /// The store could not be written: the command is refused `storeUnavailable` once the tick's
+    /// probe commits.
+    Held,
 }
 
 pub struct Intake {
@@ -121,6 +129,7 @@ pub struct Intake {
     /// Held from the transaction of a command until its after-commit work was handed on, so that
     /// this work runs in the order of the commits.
     order: Mutex<()>,
+    held: Held,
 }
 
 impl Intake {
@@ -139,6 +148,7 @@ impl Intake {
             skew_tolerance_ms,
             handlers: HashMap::new(),
             order: Mutex::new(()),
+            held: Held::default(),
         })
     }
 
@@ -149,11 +159,14 @@ impl Intake {
         self.handlers.insert(kind, handler);
     }
 
-    /// Advances the durable clock high-water mark from the host's periodic 60-second tick, and
-    /// removes the results and read-only log rows older than 30 days. The caller owns the timer
-    /// so tests can drive it with their manual clock.
+    /// The host's periodic 60-second tick: the probe, which advances the durable clock high-water
+    /// mark, then the refusals held while the store could not be written, then the removal of
+    /// results and read-only log rows older than 30 days. An error that
+    /// [`StoreError::is_unavailable`] means the store still cannot be written. The caller owns the
+    /// timer so tests can drive it with their manual clock.
     pub fn tick(&self) -> Result<i64, StoreError> {
-        let mark = self.store.raise_time((self.clock)())?;
+        let mark = self.store.probe((self.clock)())?;
+        self.held.append(&self.store, self.seal.as_ref(), mark)?;
         self.store.prune()?;
         Ok(mark)
     }
@@ -179,7 +192,7 @@ impl Intake {
             Some(kind) if kind.class() == Class::Command => kind,
             _ => {
                 let now = (self.clock)();
-                self.store.transaction(|tx| {
+                let logged = self.store.transaction(|tx| {
                     log::record(
                         tx,
                         now,
@@ -189,7 +202,15 @@ impl Intake {
                         LogOutcome::Ignored,
                         None,
                     )
-                })?;
+                });
+                match logged {
+                    Ok(_) => {}
+                    Err(error) if error.is_unavailable() => ::log::warn!(
+                        "agent host: ignored a message of type {}, the store cannot be written: {error}",
+                        envelope.kind
+                    ),
+                    Err(error) => return Err(error),
+                }
                 return Ok(Received::Ignored);
             }
         };
@@ -209,8 +230,13 @@ impl Intake {
         let clock_now = (self.clock)();
         // Persist the observation separately: a later refusal or failure to seal its result must
         // not roll back the host's monotonic clock.
-        let raised = self.store.raise_time(clock_now)?;
-        let (received, after) = self.store.transaction(|tx| {
+        let raised = match self.store.raise_time(clock_now) {
+            Err(error) if error.is_unavailable() => {
+                return Ok(self.hold(sender, envelope, kind, clock_now, &error));
+            }
+            raised => raised?,
+        };
+        let answered = self.store.transaction(|tx| {
             // Another command may have raised the mark between the durable write above and this
             // transaction acquiring the store lock.
             let effective = tx.time_high_water_ms()?.max(raised);
@@ -309,11 +335,45 @@ impl Intake {
                 log::remember_nonce(tx, log_id, &envelope.nonce)?;
             }
             Ok((received, after.map(|after| (after, log_id))))
-        })?;
+        });
+        let (received, after) = match answered {
+            Err(error) if error.is_unavailable() => {
+                return Ok(self.hold(sender, envelope, kind, clock_now, &error));
+            }
+            answered => answered?,
+        };
         if let Some((AfterCommit(work), log_id)) = after {
             work(log_id);
         }
         Ok(received)
+    }
+
+    /// Holds the refusal of a command the store could not write, if its sender is accepted and
+    /// there is room; the diagnostic log names it either way.
+    fn hold(
+        &self,
+        sender: PeerKey,
+        envelope: &Envelope,
+        kind: MessageType,
+        at: i64,
+        error: &StoreError,
+    ) -> Received {
+        let held = self.config.is_accepted(&sender)
+            && self.held.hold(HeldRefusal {
+                sender,
+                session: envelope.session.clone(),
+                kind,
+                nonce: envelope.nonce.clone(),
+                at,
+            });
+        let kind = kind.as_str();
+        if held {
+            ::log::warn!("agent host: the store cannot be written ({error}); a {kind} command is refused storeUnavailable when it can");
+            Received::Held
+        } else {
+            ::log::warn!("agent host: the store cannot be written ({error}); a {kind} command gets no result");
+            Received::Dropped(Dropped::StoreUnavailable)
+        }
     }
 }
 

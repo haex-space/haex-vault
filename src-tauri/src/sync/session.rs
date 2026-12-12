@@ -424,7 +424,7 @@ async fn pull_vector(replica: &Arc<Replica>) -> Result<(Vector, Vec<Floor>), Ses
 
 async fn own_progress(replica: &Arc<Replica>) -> Result<Vector, SessionError> {
     let replica = Arc::clone(replica);
-    Ok(tokio::task::spawn_blocking(move || replica.progress()).await??)
+    Ok(tokio::task::spawn_blocking(move || replica.served()).await??)
 }
 
 /// Opens content keys wrapped for this device that just arrived.
@@ -441,3 +441,7 @@ async fn unwrap_envelopes(ctx: &SessionContext) -> Result<(), SessionError> {
     .await??;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

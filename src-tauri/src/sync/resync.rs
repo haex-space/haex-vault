@@ -29,6 +29,7 @@ use std::time::{Duration, SystemTime};
 
 use haex_crdt::rusqlite::types::Value;
 use haex_crdt::{compare_hlc_strings, ScanFilters};
+use uuid::Uuid;
 
 use crate::storage::maintenance::DELETE_MARKER_RETENTION_DAYS;
 use crate::storage::query::{self, Query};
@@ -85,6 +86,13 @@ pub fn is_stale(theirs: &Vector, served: &Vector, now: SystemTime) -> bool {
 /// it.
 pub type RowKey = (String, String);
 
+fn is_behind(served: &Vector, latest: &Vector, origin: Uuid) -> bool {
+    match (served.get(&origin), latest.get(&origin)) {
+        (Some(cap), Some(latest)) => compare_hlc_strings(cap, latest) == Ordering::Less,
+        _ => false,
+    }
+}
+
 /// Removes the local rows the snapshot did not carry, under the rule in the
 /// module docs; returns the tables that lost rows.
 pub fn prune_absent(
@@ -94,6 +102,7 @@ pub fn prune_absent(
 ) -> haex_crdt::Result<Vec<String>> {
     let db = replica.db();
     let _exchange = replica.exchange();
+    let latest = replica.progress()?;
     let tables = query::read(db, |r| synced_tables(r))?;
     let mut doomed: Vec<RowKey> = Vec::new();
     for table in tables {
@@ -102,11 +111,12 @@ pub fn prune_absent(
         }
         let mut rows: HashMap<String, bool> = HashMap::new();
         for cell in db.scan_table_for_local_changes(&table, None, ScanFilters::default())? {
-            let covered = progress::origin_of(&cell.hlc_timestamp)
-                .and_then(|origin| served.get(&origin))
-                .is_some_and(|cap| {
-                    compare_hlc_strings(&cell.hlc_timestamp, cap) != Ordering::Greater
-                });
+            let covered = progress::origin_of(&cell.hlc_timestamp).is_some_and(|origin| {
+                !is_behind(served, &latest, origin)
+                    && served.get(&origin).is_some_and(|cap| {
+                        compare_hlc_strings(&cell.hlc_timestamp, cap) != Ordering::Greater
+                    })
+            });
             let row = rows.entry(cell.row_pks).or_insert(true);
             *row = *row && covered;
         }
@@ -128,7 +138,7 @@ pub fn prune_absent(
             // per-column HLCs while the write transaction is open so a local write
             // that landed during the scan keeps its row and is never deleted as a
             // stale snapshot candidate.
-            if !row_is_still_covered(tx, table, pks, served)? {
+            if !row_is_still_covered(tx, table, pks, served, &latest)? {
                 continue;
             }
             delete_row(tx, table, pks)?;
@@ -151,6 +161,7 @@ fn row_is_still_covered(
     table: &str,
     row_pks: &str,
     served: &Vector,
+    latest: &Vector,
 ) -> haex_crdt::Result<bool> {
     let pks: BTreeMap<String, serde_json::Value> = serde_json::from_str(row_pks)
         .map_err(|e| haex_crdt::Error::consumer(format!("row key of {table}: {e}")))?;
@@ -181,9 +192,12 @@ fn row_is_still_covered(
         let Some(hlc) = value.as_str() else {
             return false;
         };
-        progress::origin_of(hlc)
-            .and_then(|origin| served.get(&origin))
-            .is_some_and(|cap| compare_hlc_strings(hlc, cap) != Ordering::Greater)
+        progress::origin_of(hlc).is_some_and(|origin| {
+            !is_behind(served, latest, origin)
+                && served
+                    .get(&origin)
+                    .is_some_and(|cap| compare_hlc_strings(hlc, cap) != Ordering::Greater)
+        })
     }))
 }
 

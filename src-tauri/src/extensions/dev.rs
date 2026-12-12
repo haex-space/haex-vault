@@ -455,6 +455,10 @@ pub fn unload(db: &VaultDb, id: Uuid) -> Result<()> {
     }
 }
 
+pub fn unload_all_if_no_protected_data(db: &VaultDb) -> Result<Vec<Uuid>> {
+    crate::extensions::dev_unload::unload_all_if_no_protected_data(db)
+}
+
 /// The registration a frame of `id` opens on `device`: developer mode must be on.
 pub fn start(q: &mut impl Query, id: Uuid, device: Uuid) -> Result<DevRegistration> {
     if !mode(q, device)? {

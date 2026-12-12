@@ -11,7 +11,7 @@ mod permission_list;
 pub mod permissions;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 use ts_rs::TS;
 
 /// Event `extensions-changed`: reload the extension list (launcher, settings, app list of the wm).
@@ -24,7 +24,7 @@ pub struct ExtensionsChanged {
     pub extension_ids: Vec<String>,
 }
 
-pub(crate) fn emit_changed(app: &AppHandle, extension_ids: Vec<String>) {
+pub(crate) fn emit_changed<R: Runtime>(app: &AppHandle<R>, extension_ids: Vec<String>) {
     if let Err(error) = app.emit(EXTENSIONS_CHANGED, ExtensionsChanged { extension_ids }) {
         log::warn!("extensions-changed not delivered: {error}");
     }

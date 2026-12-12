@@ -21,7 +21,7 @@ use crate::agent_host::host::commands::{Intake, Received};
 use crate::agent_host::host::config::HostConfig;
 use crate::agent_host::host::outbox::{Outbox, Pass};
 use crate::agent_host::host::sessions::{NewSession, Origin, Sessions};
-use crate::agent_host::host::store::Store;
+use crate::agent_host::host::store::{Store, StoreError};
 use crate::agent_host::host::{handlers_read, handlers_write, outputs};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType};
 use crate::agent_host::protocol::limits::DEFAULT_SKEW_TOLERANCE_MS;
@@ -268,6 +268,16 @@ impl HostHarness {
     /// Deletes the output files that are due, as the host's tick does; how many.
     pub(crate) async fn sweep_blobs(&self) -> usize {
         self.blobs.sweep().await.expect("the store works")
+    }
+
+    /// The host's tick in the order of data-model.md: the probe with the held refusals and the
+    /// pruning, the held error transitions, the held upload results, then the deletion of files;
+    /// how many files it deleted. An error: the store still cannot be written.
+    pub(crate) async fn tick(&self) -> Result<usize, StoreError> {
+        self.intake.tick()?;
+        self.sessions.retry_held()?;
+        self.blobs.retry_held()?;
+        self.blobs.sweep().await
     }
 
     /// Reads what the relay holds for the host and gives every message to the intake; the number of

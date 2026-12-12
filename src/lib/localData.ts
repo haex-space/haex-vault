@@ -137,3 +137,69 @@ export function deletionFailureOf(error: unknown): DeletionFailure {
   }
   return { kind: 'failed' }
 }
+
+/** What "delete everything that may be deleted" deletes: the clearable kinds that hold data. Kinds
+ * shared by every vault of this device only when the switch says so; protected kinds never. The
+ * backend makes the same choice (`kinds_to_clear`), so the confirmation lists what is deleted. */
+export function clearAllPlan(
+  kinds: readonly LocalDataKind[],
+  includeShared: boolean,
+): LocalDataKind[] {
+  return kinds.filter(
+    (kind) => offersDeletion(kind) && (includeShared || kind.scope === 'vault'),
+  )
+}
+
+/** Whether the page offers the switch for shared kinds: some shared kind holds data that may be
+ * deleted. */
+export function offersSharedSwitch(kinds: readonly LocalDataKind[]): boolean {
+  return clearAllPlan(kinds, true).some((kind) => kind.scope === 'shared')
+}
+
+/** What the one confirmation of "delete everything" says: every loss once, and the fixed sentence about
+ * the other vaults only when a shared kind is part of it (FR-013). */
+export function clearAllConfirmation(
+  kinds: readonly LocalDataKind[],
+  includeShared: boolean,
+): {
+  losses: { kind: LocalDataKind; lossKey: string }[]
+  sharedWarningKey: string | null
+} {
+  const plan = clearAllPlan(kinds, includeShared)
+  const seen = new Set<string>()
+  const losses: { kind: LocalDataKind; lossKey: string }[] = []
+  for (const kind of plan) {
+    const key = lossKey(kind)
+    if (seen.has(key)) continue
+    seen.add(key)
+    losses.push({ kind, lossKey: key })
+  }
+  return {
+    losses,
+    sharedWarningKey: plan.some((kind) => kind.scope === 'shared')
+      ? `${TEXTS}.sharedWarning`
+      : null,
+  }
+}
+
+/** The result of deleting everything: one entry per kind, in the order the backend deleted them, and
+ * what they freed together. A kind in use or only partly deleted has `complete: false`. */
+export type ClearAllResult = {
+  freedBytes: number
+  kinds: (DeletionResult & { kindId: string })[]
+}
+
+export function clearAllResultOf(
+  reports: readonly (Parameters<typeof deletionResultOf>[0] & {
+    kindId: string
+  })[],
+): ClearAllResult {
+  const kinds = reports.map((report) => ({
+    kindId: report.kindId,
+    ...deletionResultOf(report),
+  }))
+  return {
+    freedBytes: kinds.reduce((sum, kind) => sum + kind.freedBytes, 0),
+    kinds,
+  }
+}

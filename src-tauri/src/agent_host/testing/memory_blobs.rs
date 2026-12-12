@@ -17,6 +17,7 @@ const URL_BASE: &str = "https://blobs.test/";
 #[derive(Default)]
 pub(crate) struct InMemoryBlobStore {
     place: Mutex<String>,
+    url_base: Mutex<String>,
     /// The files on the server by place and hash.
     files: Mutex<HashMap<(String, String), Vec<u8>>>,
     puts: Mutex<Vec<String>>,
@@ -35,7 +36,12 @@ impl InMemoryBlobStore {
     pub(crate) fn new() -> Arc<Self> {
         let store = Self::default();
         *lock(&store.place) = "server-a".to_owned();
+        *lock(&store.url_base) = URL_BASE.to_owned();
         Arc::new(store)
+    }
+
+    pub(crate) fn set_url_base(&self, url_base: &str) {
+        *lock(&self.url_base) = url_base.to_owned();
     }
 
     /// Where the next file goes.
@@ -120,7 +126,9 @@ impl BlobStore for InMemoryBlobStore {
             return Err(BlobError::Refused("the hash does not match".to_owned()));
         }
         lock(&self.files).insert((place.to_owned(), sha256.to_owned()), ciphertext);
-        Ok(format!("{URL_BASE}{sha256}"))
+        let base = lock(&self.url_base);
+        let separator = if base.ends_with('/') { "" } else { "/" };
+        Ok(format!("{base}{separator}{sha256}"))
     }
 
     async fn delete(&self, place: &str, sha256: &str) -> Result<(), BlobError> {
@@ -132,3 +140,7 @@ impl BlobStore for InMemoryBlobStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "memory_blobs_tests.rs"]
+mod tests;

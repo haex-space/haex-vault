@@ -108,13 +108,13 @@ async fn a_large_step_result_is_stored_whole_and_fetched_as_one_file() {
 
 #[tokio::test(start_paused = true)]
 async fn a_small_output_comes_inline_and_uploads_nothing() {
-    let (host, id, output) = with_output(5 * 1024).await;
-    assert!(whole(5 * 1024).len() <= OUTPUT_INLINE_BYTES);
+    let (host, id, output) = with_output(2 * 1024).await;
+    assert!(whole(2 * 1024).len() <= OUTPUT_INLINE_BYTES);
 
     let (nonce, received) = fetch(&host, 0, &id, &output);
     assert!(matches!(received, Received::Answered { .. }));
     let result = result_of(&host, 0, &nonce);
-    assert_eq!(open_output(&host, &result["data"]), Some(whole(5 * 1024)));
+    assert_eq!(open_output(&host, &result["data"]), Some(whole(2 * 1024)));
     assert!(result["data"]["file"].is_null());
     assert!(host.blob_server.puts().is_empty());
 }
@@ -189,6 +189,20 @@ async fn fetches_during_and_after_the_upload_share_one_file() {
             assert!(stored.body.get("data").is_none(), "{}", stored.body);
         }
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_oversized_file_url_refuses_the_fetch_instead_of_storing_an_unrecoverable_result() {
+    let (host, id, output) = with_output(20 * 1024).await;
+    host.blob_server.set_url_base(&"x".repeat(13 * 1024));
+    let (nonce, received) = fetch(&host, 0, &id, &output);
+    assert_eq!(received, Received::Deferred);
+    host.settle().await;
+    let result = result_of(&host, 0, &nonce);
+    assert_eq!(result["outcome"], "refused", "{result}");
+    assert_eq!(result["reason"], "blobUnavailable", "{result}");
+    assert!(result["data"].is_null(), "{result}");
+    assert_eq!(host.log_outcomes("output"), ["refused"]);
 }
 
 #[tokio::test(start_paused = true)]
