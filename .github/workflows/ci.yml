@@ -317,8 +317,10 @@ jobs:
       # Cargo's parallel native/Rust compilation within the hosted runner's memory.
       # Compiling the `haex` crate alone takes one rustc up to ~9.6 GB, and `cargo test` builds it
       # twice (library and test harness). Two at once exhausted the 16 GB runner, which then
-      # stopped with "received a shutdown signal"; the default leg therefore builds one at a time.
-      CARGO_BUILD_JOBS: ${{ matrix.features == 'default' && 1 || 2 }}
+      # stopped with "received a shutdown signal". The no-default leg ended the same way on two
+      # pull requests ("runner lost communication", after 56 minutes, no log), so both legs build
+      # one crate at a time.
+      CARGO_BUILD_JOBS: 1
       LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/target/sherpa-onnx-prebuilt/sherpa-onnx-v2.0.1-linux-x64-shared-lib/lib
     steps:
       - name: Check out repository
