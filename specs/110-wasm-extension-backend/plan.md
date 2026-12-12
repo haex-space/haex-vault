@@ -20,9 +20,10 @@ that started the call. Everything else in this plan follows from that:
 2. **haex-vault, Rust, new module `extensions/backend/`**: one wasmtime `Engine` per process; per call a fresh `Store`
    with fuel, an epoch deadline and a memory limiter; the component is read with `read_verified_file_within` (so it is
    re-hashed against the signed list on every start of a call), compiled once per process and kept in memory.
-3. **Dispatch**: `extension_backend_call` joins the allowlist. The guest's `host.call` goes through
-   `dispatch::call` after a second, **opt-in** list (`backend_methods`) says the method exists for backends. Identity,
-   enabled check, permission checks, the two-layer SQL check and the permission prompt are the existing code.
+3. **Dispatch (amended 2026-12-12: parity)**: `extension_backend_call` joins the allowlist. The guest's `host.call`
+   goes through `dispatch::call` for **every** method of the allowlist except `extension_backend_call`
+   (`NOT_FOR_BACKENDS`, one entry, pinned by a test; research R6). Identity, enabled check, permission checks, the
+   two-layer SQL check and the permission prompt are the existing code.
 4. **Permission prompts need no waiting.** The host answers a missing permission with `1004` and shows the prompt; the
    SDK waits for the answer and repeats the call (`permissionRetry.ts`, up to 8 times). A backend invocation that hit
    a `1004` ends with that `1004`, so the SDK repeats `backend.call` as a new, stateless invocation. No thread waits
@@ -32,6 +33,14 @@ that started the call. Everything else in this plan follows from that:
    gives `busy`; a per-extension gate cancels running and waiting calls on update, disable and removal (`cancelled`).
 6. **Install** compiles the component and checks it against the world (`instantiate_pre`), so a broken or unfit
    component is refused with a named reason. No component is compiled for an extension that has no `backend` block.
+7. **Host calls are bounded (amended 2026-12-12)**: a `HostRunner` runs every method that is not local and quick on a
+   worker and lets the invocation's thread leave the wait at the deadline, the cancel flag or the frame's end
+   (research R12). The deadline is a shared `InvocationClock` that stands still while a call waits for the user
+   (R13). The vault's close sets every cancel flag (R14), so nothing a backend runs or started outlives the session.
+8. **Closing the last frame (amended 2026-12-12)**: for an extension with a backend and running activity, the frame's
+   close guard asks the user to end it, keep it, or stay (research R15). Kept activity runs without a frame, is listed
+   in a new view where the user ends it, and ends at the vault's close. A running invocation always ends with
+   `cancelled` when its frame closes.
 
 An Android spike comes **first** (T003): the whole phase assumes wasmtime's compiler runs on the Android vault.
 
@@ -64,6 +73,8 @@ returns ends within 1 s of the wall-clock limit (SC-002).
 
 **Constraints**: no limit may depend on the guest's cooperation; the bridge handlers are blocking (they run in
 `spawn_blocking`), so the runtime is wasmtime's synchronous API, not the async one. Payload and result at most 4 MiB.
+A blocking thread cannot be killed, so a bounded wait means the invocation leaves it and the worker ends by its own
+bound (R12); a native picker of the operating system cannot be closed by the host (R13).
 
 **Scale/Scope**: a handful of extensions with a backend per vault; at most 4 invocations running device-wide and 2 per
 extension, 32 waiting device-wide and 4 per extension (research R5).
@@ -87,6 +98,8 @@ _GATE: passed before research; re-checked after design._
 | Workflow: PR from a topic branch, no squash     | Pass    | One PR per repository; commits follow Conventional Commits.                                                                                                                                                                                                |
 
 Post-design re-check: unchanged. The one new trust assumption is wasmtime itself (research R1); it is named in the ADR.
+Re-checked for the amendment of 2026-12-12 (parity, bounded host calls, end at close): unchanged. It adds no secret, path,
+relay dependency or instruction file, and the ADR-0030 addendum records the changed decision (the backend method list).
 
 ## Project Structure
 
@@ -95,7 +108,7 @@ Post-design re-check: unchanged. The one new trust assumption is wasmtime itself
 ```text
 specs/110-wasm-extension-backend/
 ├── plan.md              # This file
-├── research.md          # Phase 0: decisions R1–R11
+├── research.md          # Phase 0: decisions R1–R15
 ├── data-model.md        # Phase 1: manifest block, invocation, limits, error classes, in-memory state
 ├── quickstart.md        # Phase 1: build a test backend, run the checks
 ├── contracts/
@@ -118,7 +131,9 @@ src-tauri/
     │   ├── runtime.rs                          # Engine, epoch ticker, compiled-component cache (in memory)
     │   ├── install_check.rs                    # compile + instantiate_pre against the world, refusal reasons
     │   ├── invoke.rs                           # one invocation: Store, fuel, deadline, memory, `handle`
-    │   ├── host_call.rs                        # the `host.call` import: backend method list, dispatch, 1004 rule
+    │   ├── host_call.rs                        # the `host.call` import: dispatch, 1004 rule
+    │   ├── host_runner.rs                      # NEW (amendment): inline list, worker, bounded wait (R12, R13)
+    │   ├── clock.rs                            # NEW (amendment): shared invocation deadline, paused while the user answers
     │   ├── scheduler.rs                        # running/waiting bounds, round robin, `busy`
     │   ├── gate.rs                             # per-extension gate: cancel and drain on update, disable, remove
     │   ├── world.wit                           # copy of contracts/backend-world.wit (compiled in)
@@ -126,8 +141,14 @@ src-tauri/
     │   └── *_tests.rs                          # one per module
     ├── bridge/
     │   ├── allowlist.rs                        # + `extension_backend_call`
-    │   ├── backend_methods.rs                  # NEW: opt-in list of methods a backend may call (+ test)
-    │   └── dispatch.rs                         # + `call_as_backend` (list check, then `call`)
+    │   ├── backend_methods.rs                  # NEW: `NOT_FOR_BACKENDS` (one entry) + parity tests (R6)
+    │   ├── blocking.rs                         # + `WaitScope` (thread-local) and `user_wait` for the dialogs (R13)
+    │   ├── methods.rs                          # `dialog_confirm`: its wait goes through `user_wait`
+    │   └── dispatch.rs                         # + `call_as_backend` (exception check, then `call`)
+    ├── background.rs                           # NEW (amendment): `background_activity`, the change event, list and end commands (R15)
+    ├── commands/frames.rs                      # `extension_frame_close` gains `keep` (R15)
+    ├── fs/dialogs.rs                           # the `Dialogs` calls run inside `user_wait` (R13)
+    ├── remote_storage_dialog.rs, encrypted_folder_choose.rs   # their `recv_timeout` goes through `user_wait`
     ├── bundle/manifest.rs                      # + `backend: Option<BackendDecl>` read from the verified manifest
     ├── error.rs                                # + codes for `no_backend`, `busy`, `cancelled`, … (R9)
     ├── host.rs                                 # + `backends: BackendRuntime`
@@ -142,8 +163,9 @@ haex-space/vault-sdk (separate repository, own PR, lands first)
 
 **Structure Decision**: one new module `extensions/backend/` beside `bridge/` and `registry/`, because the backend is
 neither a bridge method nor part of the registry: it is a runtime both of them call. The only edits to existing files
-are one allowlist entry, one list file, one function in `dispatch.rs`, one field in `manifest.rs` and `host.rs`, error
-codes, and three call sites in the registry. The split of `allowlist.rs` (over 500 lines on purpose) stays as it is.
+are one allowlist entry, one small exceptions file, one function in `dispatch.rs`, one field in `manifest.rs` and
+`host.rs`, error codes, three call sites in the registry, and (amendment) the three dialog waits, `fs/dialogs.rs` and
+`app_setup` (the close hook). The split of `allowlist.rs` (over 500 lines on purpose) stays as it is.
 
 ### Delivery stages
 
@@ -153,12 +175,21 @@ codes, and three call sites in the registry. The split of `allowlist.rs` (over 5
   never committed.
 - **Order inside A**: spike (T003) → limits and error classes → runtime and install check → invoke and host call →
   scheduler and gate → bridge entry and manifest field → registry hooks → rig scene → Android.
+- **Amendment (2026-12-12), after the above landed**: invocation clock → host runner and inline list → parity
+  (`NOT_FOR_BACKENDS`, tests) → user waits and the three dialogs → close hook → inventory of blocking methods →
+  per-method parity table test → rig scene additions. It is a change of the merged phase 1, so it is its own PR on top
+  of A (PR P, tasks T063-T082).
+- **Frame close (R15), PR Q**, after P: host activity set and event → `extension_frame_close(keep)` → list and end
+  commands → close guard with choices → activity view. Frontend and Rust in one PR; it can be split by the first task if
+  the view grows.
 
 ## Complexity Tracking
 
-No constitution violation. Two choices add weight on purpose and are recorded so a reviewer can challenge them:
+No constitution violation. Four choices add weight on purpose and are recorded so a reviewer can challenge them:
 
-| Choice                                                                                             | Why needed                                                                                                | Simpler alternative rejected because                                                                                                                 |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A second, opt-in method list for backends                                                          | `allowlist.rs` has about 100 methods; many open UI or act on the frame (dialogs, header, pickers, shell). | A `backend: bool` on every `Method` entry is a 500-line mechanical diff and makes "allowed" the easy edit; a separate list keeps deny-by-default.    |
-| A per-extension gate with cancel and drain (`JobRegistry::cancel_owned_by` evaluated, research R8) | FR-020: no run may mix versions, and removal must stop its code.                                          | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build. |
+| Choice                                                                                                  | Why needed                                                                                                                                    | Simpler alternative rejected because                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `HostRunner` with a worker thread per non-inline host call (amendment)                                | With every method open to a backend, a host call can block on the network, a mail server or a person; the deadline must hold anyway (FR-026). | Passing the deadline into about 60 `block_on` sites and three dialogs is a larger diff for the same guarantee, and a method added later would be unbounded. |
+| A host-side activity set with a change event, plus a frontend close guard with choices (amendment, R15) | The question must be asked before the tab closes, the guard is synchronous, and the activity lives in five registries.                        | Asking in the host at `extension_frame_close` comes too late (the tab is gone); polling at close time does not fit the synchronous guard.                   |
+| A shared `InvocationClock` (amendment)                                                                  | FR-028: the clock stands still while a call waits for the user, and every reader of the deadline must see the moved value.                    | A fixed `Instant` copied into the epoch callback, the scheduler and the context cannot be extended after it was captured.                                   |
+| A per-extension gate with cancel and drain (`JobRegistry::cancel_owned_by` evaluated, research R8)      | FR-020: no run may mix versions, and removal must stop its code.                                                                              | Letting running calls finish keeps removed code alive; cancelling without draining lets an update start while an old call still holds the old build.        |

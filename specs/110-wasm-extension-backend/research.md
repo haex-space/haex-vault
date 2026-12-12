@@ -35,10 +35,12 @@ code and the design rules that out.
 | Memory               | `Store::limiter` with `StoreLimits` (memory bytes, tables, one instance); a refused growth traps                                                                                                                        | `out_of_memory`          |
 | Host calls in a loop | each `host.call` checks the deadline and the cancel flag on return, and counts against the fuel (the import itself costs a fixed amount)                                                                                | `timeout` / `out_of_cpu` |
 
-**Gap found by reading the design against the API.** Epoch interruption fires only while guest code runs, not while the
-guest waits inside a host call (a slow query). The deadline check after every `host.call` closes that for the case
-where the call returns; a host call that itself never returns is bounded by that method's own limits (FR-031 of spec
-017 already bounds run time of bridge methods) and is not made worse by a backend.
+**Gap found by reading the design against the API.** Epoch interruption fires only while guest code runs, not while
+the guest waits inside a host call (a slow query). The deadline check after every `host.call` closes that for the case
+where the call returns, but a host call that itself blocks (a network request, a mail server, a dialog) is outside it.
+Phase 1 with a short method list could leave that to the methods' own limits; with every method open to a backend
+(FR-009) it cannot, so R12 to R14 add a runner that bounds each host call by the invocation's clock, the cancel flag
+and the vault's close.
 
 **Cancellation** (R8) uses the same epoch callback: `Store::epoch_deadline_callback` returns a trap when the gate's
 cancel flag is set, so a cancel lands within one tick.
@@ -177,35 +179,42 @@ per-extension slot. A waiter whose deadline passes leaves the queue and fails wi
 **Alternatives.** `tokio::sync::Semaphore`: it would need `block_on` from a blocking thread and gives no round-robin by
 extension. A queue per extension in a `Vec<VecDeque>` is what `State` is, without the extra layer.
 
-## R6. Dispatch: which methods a backend may call
+## R6. Dispatch: a backend may call what the frame may call (amended 2026-12-12)
 
-**Decision.** A new file `bridge/backend_methods.rs` with `BACKEND_METHODS: &[&str]`, an **opt-in** list. `dispatch.rs`
-gets `call_as_backend(ctx, method, params)`: a method not in the list answers `NotSupported` (8000), exactly as an
-unknown method does; otherwise it runs `call(ctx, method, params)`, the function the frame uses, with the **same**
-`CallContext`. A unit test asserts that every name in the list exists in `METHODS` and that `extension_backend_call` is
-not in it (FR-024).
+**Decision.** `dispatch.rs` gets `call_as_backend(ctx, method, params)`: the session must be open; a method in
+`NOT_FOR_BACKENDS` answers `NotSupported` (8000), exactly as an unknown method does; every other method runs
+`call(ctx, method, params)`, the function the frame uses, with the **same** `CallContext`. `bridge/backend_methods.rs`
+holds `NOT_FOR_BACKENDS: &[&str] = &["extension_backend_call"]` and nothing else (FR-009, FR-024).
 
 **Why the same `CallContext`.** `CallContext.session` is the frame session of the frame that made the call, and
 `session.extension_id` is the only source of identity in the whole bridge (read from the code). A host import that
 captures the context needs no new identity logic, so FR-013 holds by construction, and `is_enabled` and the permission
-checks run on every call without a second implementation.
+checks run on every call without a second implementation. Methods that show something or act on the frame (dialogs,
+header, tab attention, events) act on that session's frame, which is what FR-010 asks for.
 
-**The first list.** Chosen by these criteria: no window of its own, no effect on the frame (header, tab attention,
-events addressed to the session), no resource that outlives the call (watch, shell, mail watch, peers), and nothing
-that returns secrets of the vault's own services. In phase 1:
+**Tests (FR-025, SC-003).**
 
-- database: `extension_database_query`, `_execute`, `_transaction`, `extension_permissions_check_database`
-- storage: `extension_web_storage_get_item`, `_set_item`, `_remove_item`, `_clear`, `_keys`
-- logging: `extension_logging_write`, `extension_logging_read`
-- context: `extension_get_info`, `extension_context_get`
+1. `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` exactly, and every name in it exists in `METHODS`. Growing the
+   list needs this test to change, which a reviewer sees.
+2. For every name of `METHODS` not in the list, `call_as_backend` does not answer `NotSupported`. A method added to the
+   allowlist is in the backend's reach without a second edit; the test proves it.
+3. The bypass corpus, once through the frame and once through a fixture component, gives the same outcomes, and a
+   per-method table run gives the same outcome for the frame and the backend for the same request.
 
-Everything else stays out until an extension needs it: filesystem (grants come from pickers the backend cannot open),
-`extension_web_fetch`, contacts, passwords, mail, remote storage, model jobs. Adding one is one line and one test
-case, and passes the same review as any bridge change.
+**Supersedes.** The first version of this decision was an opt-in list of thirteen methods (database, key-value, log,
+context), chosen so that a backend could never reach a method that needs a window, outlives the call or returns
+secrets. The operator withdrew it on 2026-12-12: a backend is the extension's extended arm, so it gets what the
+extension gets, no more and no less. The earlier reasons do not disappear; they become the work of R12 to R14: waits
+bounded, resources owned by the extension and ended at close.
 
-**Alternatives.** A `backend: bool` field on every `Method`: a 500-line mechanical diff in a file that says it is long
-on purpose, and "allowed" becomes the easy edit. A deny list: a new method would be open to backends by default,
-which is the wrong default for code the vault owner did not write.
+**On the default.** An opt-in list was the safe default for "code the vault owner did not write". With parity the code is
+the extension's own, behind the permission model it already lives under, and the rule "never more than the frame" is
+the one that protects the vault. A method that must not reach a backend is a one-line, reviewed entry in
+`NOT_FOR_BACKENDS` with a test change, and the author of a new bridge method is asked, in the contract's checklist, to
+say how it behaves when called twice in a row from a clean state (R7's repeat).
+
+**Alternatives.** A `backend: bool` on every `Method`: a 500-line mechanical diff, and it brings back a second list.
+Keeping the opt-in list and growing it by request: the operator's rule "not less" fails for every method not yet added.
 
 **Development frames.** A frame that shows a development server (`FrameSource::DevServer`) has no stored bundle, so
 there is no component to read; a backend call from it answers `no_backend`. Developing a backend therefore needs an
@@ -356,9 +365,151 @@ operator's decision, and SC-008 is revised before more is built. The spike resul
   real runtime). Epoch interruption and fuel were not part of this spike: they are runtime behaviour, not platform.
 - Decision: go. SC-008 stands as written; T004 onward may proceed.
 
+## R12. Bounding every host call: the runner (FR-026)
+
+**Finding (read from the code).** Bridge handlers are plain blocking functions. Their waits come from a few places
+only: `bridge/blocking.rs::block_on` (about 60 call sites: web fetch, mail, peers, passwords, contacts, remote storage),
+`recv_timeout` on a channel in three dialogs (`bridge/methods.rs` `dialog_confirm`, `remote_storage_dialog.rs`,
+`encrypted_folder_choose.rs`, each 300 s and each ended by the frame's end), the native pickers in `fs/dialogs.rs`
+(`blocking_pick_file` and friends), and local I/O. Only `database.rs` knows the invocation's deadline
+(`CallContext.backend_deadline`). `block_on` returns the future's own output, so it cannot return "interrupted" without
+changing every call site.
+
+**Decision.** A `HostRunner` in `backend/host_runner.rs`, used by `SessionBridge::call`:
+
+1. **Inline methods** run on the invocation's thread as today: the database, key-value, log and context methods, which
+   are local and bounded (the database already honours the deadline). The list is `INLINE` in the same file, pinned by a
+   test. Everything not in it is **not inline**, so a new method is bounded by default.
+2. **Every other method** runs on a worker (`tauri::async_runtime::spawn_blocking`, the pool the frame's bridge calls
+   already use) with a clone of the `CallContext`. The invocation's thread waits on the result in 10 ms steps (one
+   epoch tick) and leaves the wait when the clock's deadline has passed, the cancel flag is set, or the frame session is
+   closed. It then answers the guest with a typed error (`timeout` or `cancelled`), and `host_call` traps as it does
+   after any call that ends past the deadline.
+3. The worker is **not killed**: a blocking thread cannot be. It runs to the end of its own bound (every blocking method
+   has one: the ones read so far are `MAIL_TIMEOUT`, `INVITE_DIAL_LIMIT`, the 300 s of the dialogs and the shell's stall
+   limit, and the inventory task of the plan checks the rest) and its result is dropped. It
+   holds a `VaultDb` clone, so the vault's drain counts it, and R14 makes the waits that matter end at once.
+
+**Why not change `block_on` and the handlers.** Racing a future inside `block_on` cannot produce the future's output on
+interrupt, and passing the deadline into 60 call sites is a large diff for the same guarantee. The runner is one
+file, reads no handler, and covers methods added later.
+
+**Cost.** One thread hop per non-inline call (microseconds against calls that wait on the network or the user).
+Effects of a call whose result is dropped still happen (a file written after the invocation timed out); the frame has
+the same property when its own caller gives up, and the author rule of R7 applies.
+
+**Alternatives.** Run every call on a worker: simpler, but adds a hop to the database calls that make up most of the
+traffic. Thread-local interrupt flag read by `block_on` and `recv_timeout`: cancels the worker early but needs the
+signature change above; R13 uses it only where it is cheap (three channel waits).
+
+## R13. Waiting for the user: the clock stands still (FR-028)
+
+**Decision.** The invocation's deadline is a shared `InvocationClock` (`backend/clock.rs`: an `Arc` with an atomic
+deadline), read by the epoch callback, `host_call`, the scheduler and `CallContext.backend_deadline` (which becomes
+`Option<Arc<InvocationClock>>`; its readers call `clock.deadline()`). A call that waits for the user marks the worker's
+scope with `user_waiting` through `blocking::user_wait(|| ...)` (a guard around the three channel waits and around the
+`Dialogs` calls of `fs/dialogs.rs`). The runner sees the flag and, instead of comparing the clock, watches the wait's
+own bound `RunBounds.user_wait` (300 s, the value the dialogs already use) and the cancel flag. When the call returns,
+the runner moves the clock's deadline forward by the time spent waiting. Fuel is not touched: the guest does not run
+while it waits.
+
+**Withdrawal.** The three dialogs of haex-vault already end on the frame's end and resolve their pending entry after a
+timeout. `blocking::user_wait` also lets them end on the invocation's cancel flag (a short `recv_timeout` loop reading
+the scope), so an update, a disable, the frame's close and the vault's close withdraw the dialog at once and not after
+300 s. The native picker of the operating system cannot be closed by the host: on a timeout or a cancel the call ends
+with its typed error, the picker stays until the user closes it, and its answer is dropped. This is a limit of the
+platform, written into FR-028.
+
+**Slot.** A waiting invocation keeps its place among the running ones (FR-028), so a user who leaves a dialog open
+holds one of the two slots of the extension for up to 300 s. The other slot and the queue (R5) stay available.
+
+**Alternatives.** Count the wait against the clock: dialogs and pickers would fail with `timeout` in almost every
+case, which is less than the frame can do. End the invocation with a prompt-like error and repeat after the answer:
+needs the answer stored across invocations and re-shown dialogs; rejected.
+
+## R14. The end of the vault session (FR-027)
+
+**Finding (read from the code).** One process serves one vault session and a close ends the process
+(`vault_gate/mod.rs`). `request_close` fires the gate's token; the drain waits for tracked work, including every live
+`VaultDb`, for the cooperative window, then aborts and ends registered children (`ChildRegistry`, which holds shell
+processes), and the process exits. `extension_bridge_call` runs its handler on `tauri::async_runtime::spawn_blocking`,
+not on the gate's tracked pool, so today an in-flight bridge call is neither cancelled by a close nor waited for except
+through the `VaultDb` it holds. A backend invocation is the same; but unlike a frame call it can run for the whole
+wall clock and hold many calls.
+
+**Decision.**
+
+1. `backend::Gate::cancel_all()` sets every extension's cancel flag and refuses new entries with `cancelled`. It is
+   never cleared: a closed vault session does not reopen in the same process. `app_setup` spawns a task on the gate that awaits `VaultGate::token().cancelled()` and calls it. The
+   epoch callback, the runner and the dialogs of R12 and R13 all read that flag, so a running guest traps within a
+   tick, a waiting call leaves its wait within 10 ms and a dialog is withdrawn.
+2. Resources a backend starts (shell sessions, file watches, peer lobbies, model jobs, notifications) are the
+   extension's, keyed by extension id, and end by the same code as when the frame starts them: on disable, remove and
+   update (`end_all`, `close_all`), and at the close of the vault through the registered children and the process end.
+   No new owner is introduced; a test starts each kind from a backend and asserts it is gone after `request_close` plus
+   drain.
+3. The test for SC-010 runs the drain with an invocation blocked in a worker and a started shell, and requires
+   `DrainOutcome::Drained` within the cooperative window.
+
+**What is not promised.** A backend call that was running when the close started may have completed an effect (a
+file write). The close does not undo it; it ends what is still running.
+
+**Alternative.** Run backend invocations on `VaultGate::spawn_blocking` so the drain tracks them directly: the drain
+already tracks them through `VaultDb`, and moving them changes the frame path's pool for one consumer. Not needed.
+
+## R15. Closing the last frame: ask, then end or keep (FR-029 to FR-032)
+
+**Finding (read from the code).** `extension_frame_close` (`commands/frames.rs`) ends, when the last frame of an
+extension closes, its mail watches, shell sessions and peer state (`end_all`), its file watches (`fs.frame_closed`
+with `last`) and the model jobs owned by that frame. The frontend calls it from `closeAsync` in
+`src/composables/useExtensionFrame.ts`, which runs on tab close, on reload (`reloadAsync` closes and reopens) and on
+unmount. The window manager already has a close guard: `tab.registerCloseGuard(() => ({reasonKey, confirmAsync}))`
+(`src/lib/wm/types.ts`), shown by `wm/CloseConfirm.vue` through `useWmCloseConfirm.ts`. It is synchronous and a
+two-way confirm (close or stay).
+
+**Decision.**
+
+1. **Host.** `ExtensionHost` gets `background_activity(extension_id) -> Vec<Activity>` (kind, id, started at) built from
+   the registries that already own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`, `model_jobs`), and emits
+   `extension-background-activity` `{extensionId, items}` to haex-vault's window whenever the set changes, so the
+   frontend never has to ask at close time.
+2. **Close.** `extension_frame_close` gains `keep: bool` (default `false`, which is today's behaviour for every existing
+   caller). When the extension has a backend, the frame is the last, and `keep` is `true`, the keepable kinds are not
+   ended; model jobs of the frame still are (their result has nowhere to go). A running backend invocation of the
+   closing frame is cancelled by its frame's end in every case (FR-029).
+3. **Question.** The frame composable registers a close guard while the activity event says the extension has
+   keepable activity and a backend. `CloseGuardResult` gets an optional `choices` (end, keep) that
+   `CloseConfirm.vue` renders as two confirming buttons beside cancel; `confirmAsync` receives the choice, and
+   `closeAsync` passes it as `keep`. A guard with no `choices` behaves as today. Reload calls `closeAsync` directly and
+   does not run the guard, so it never asks; disable, update and removal end everything in the host as before.
+4. **List.** A background activity view (a panel in the vault's settings or a window-manager popover, decided by the
+   UI task) reads `extension_background_activity_list` and the event, and ends items through
+   `extension_background_activity_end {extensionId, kind?, id?}`. The command routes to the existing `end_all` and
+   per-item ends of each registry; it adds no second owner.
+5. **Without a frame.** Kept shells stall on unacknowledged output (the shell flow already stalls and resumes on
+   acknowledgement), file watch events and mail watch events have no receiver and are dropped, peer lobbies stay open.
+   A new frame of the same extension does not take kept items over in this phase (stated as a limit in the contract).
+
+**Why not keep invocations.** An invocation lasts seconds and its result has no receiver without a frame; keeping it
+needs a session without a frame, prompts without a frame and a way to deliver results, which is the later phase
+"without a window". The operator agreed on 2026-12-12 that an invocation always ends.
+
+**Scope.** Only extensions with a backend are asked (FR-022 keeps every other extension exactly as today). The guard
+needs to know that, so the activity event carries `hasBackend`.
+
+**Risk.** Keeping a shell without a frame is a power the extension did not have before (a process that outlives its
+page). It is bounded by what the extension could already start (the same grant), by the user's explicit choice per
+close, by the visible list and by the vault's close, and FR-031 states that it adds no right.
+
+**Alternatives.** Ask in the host (a native dialog at `extension_frame_close`): the frame is already torn down, and the
+tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides
+running processes from the user.
+
 ## Open points carried to tasks
 
 - Exact fuel default (T055), compile-time numbers (R4, T055), and the Android numbers (R11, T003).
 - The lines in the registry where update and disable call the gate (R8).
 - The dev-mode path for a backend from a local file (R6): out of this phase.
+- The list of inline methods (R12) and the exact bound of every method that can block, found by the inventory task
+  (grep of `block_on`, `recv_timeout`, `blocking_` in `extensions/`).
 - The rig scene location and shape, found when its task opens the rig folder (spec 108's T018 is the closest example).

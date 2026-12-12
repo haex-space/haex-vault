@@ -48,35 +48,84 @@ the first write, or make writes idempotent.
 
 `host.call(method, params_json) -> result<json, error_json>` (see `backend-world.wit`).
 
-1. The method name is looked up in `BACKEND_METHODS` (below). Not in the list: `8000` not supported, as for an unknown
-   method. `extension_backend_call` is never in the list (FR-024).
+1. The method name is looked up in `NOT_FOR_BACKENDS` (below). In the list, or not a method at all: `8000` not
+   supported, as for an unknown method. `extension_backend_call` is the one name in the list (FR-024).
 2. Otherwise `dispatch::call` runs it with the `CallContext` of the frame that started the invocation, so the enabled
    check, every permission check, the two-layer SQL check and the permission prompt are the ones the frame gets
    (FR-009, FR-011, FR-012). Identity is that session's `extension_id` and nothing the component sends (FR-013).
-3. After the call returns, the host checks the deadline and the cancel flag (research R2) and traps if either says stop.
-4. A refusal or a failed host call is written to the extension's log with its class (FR-021).
+3. A method that is not local and quick runs on a worker and the invocation waits for it in 10 ms steps (research R12).
+   The wait ends when the invocation's clock passes its deadline, the cancel flag is set (update, disable, removal, the
+   vault's close) or the frame session is closed. The guest then gets an error of the class `timeout` or `cancelled`, and
+   the invocation ends by the rule below. The worker is not killed; it ends by its own bound and its result is dropped.
+4. A call that waits for the user (a dialog of haex-vault, a picker) stops the invocation's clock and fuel for the wait
+   (research R13). The wait has its own bound of 300 s. The frame's end, a cancel and the vault's close end it at once and
+   withdraw a dialog of haex-vault; a picker of the operating system stays open until the user closes it, and its answer
+   is dropped.
+5. After the call returns, the host checks the deadline and the cancel flag (research R2) and traps if either says stop.
+6. A refusal or a failed host call is written to the extension's log with its class (FR-021).
 
-### `BACKEND_METHODS` in phase 1
+### `NOT_FOR_BACKENDS` (parity, amended 2026-12-12)
 
-| Area     | Methods                                                                                                                            |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| database | `extension_database_query`, `extension_database_execute`, `extension_database_transaction`, `extension_permissions_check_database` |
-| storage  | `extension_web_storage_get_item`, `_set_item`, `_remove_item`, `_clear`, `_keys`                                                   |
-| logging  | `extension_logging_write`, `extension_logging_read`                                                                                |
-| context  | `extension_get_info`, `extension_context_get`                                                                                      |
+A backend may call every method the frame may call (FR-009), with the same checks, the same prompts and the same
+effect. The one exception:
 
-Criteria for adding one: no window of its own, no effect on the frame (header, tab attention, events to the session), no
-resource that outlives the call (watch, shell, mail watch, peers), nothing that returns secrets of the vault's own
-services. Adding is one line in `bridge/backend_methods.rs` and one test case; it is reviewed like any bridge change.
+| Method                   | Why                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `extension_backend_call` | a backend must not start an invocation, its own included (FR-024, recursion) |
+
+Methods that show something or act on the frame (dialogs, pickers, header, tab attention, events) act on the frame that
+started the invocation. If that frame is closed they fail with a typed error and show nothing (FR-010).
+
+Adding a name to the list is a change to this table, to `bridge/backend_methods.rs` and to its test, and is reviewed like
+any bridge change. A new bridge method needs no entry: it is available to backends from the day it is in the allowlist.
+
+**Checklist for the author of a new bridge method** (put in the method's doc comment): what happens if the method is
+called twice in a row from a clean state (the repeat of the author rule); whether it can block, and on what (then it is
+not inline, `host_runner.rs`, and its wait has a bound of its own); whether it waits for the user (then it waits through
+`blocking::user_wait`); and whether it starts something that outlives the call (then the extension owns it and the
+existing end conditions apply).
+
+**Inline methods** (run on the invocation's thread, no worker): the database methods, the key-value methods, the log
+methods and the context methods. The list is `INLINE` in `host_runner.rs`, pinned by a test. Every method not in it is
+bounded by the runner.
+
+## 2a. Closing the last frame (research R15)
+
+Tauri commands and one event, not bridge methods: a frame cannot call them.
+
+| Name                                                          | Shape                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `extension_frame_close {frame, keep?}`                        | `keep` defaults to `false` (end everything, as before). With `keep: true`, the last frame of an extension with a backend leaves its keepable activity running. Model jobs of the frame always end. A running invocation of the frame always ends with `cancelled`. |
+| `extension_background_activity_list {}`                       | `[{extensionId, extensionName, kind, id, startedAt}]` of everything kept or running without a frame.                                                                                                                                                               |
+| `extension_background_activity_end {extensionId, kind?, id?}` | Ends one item, all items of a kind, or all of the extension, through the registry that owns it. Idempotent.                                                                                                                                                        |
+| event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt}]}` whenever the set of an extension changes.                                                                                                                                                               |
+
+A new frame of the same extension does not take kept items over in this phase.
 
 ## 3. Tests this contract implies
 
-- A table test: every name in `BACKEND_METHODS` exists in `METHODS`; `extension_backend_call` is absent.
-- The bypass corpus (SC-003), once through the frame and once through a fixture component: method not on the list,
-  foreign table, core table, a method that opens a window, a forged identity in the payload. Same outcome both ways, and
-  the outcome for a grantable request waits on the user's answer.
+- Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` and every name in it exists in `METHODS`. For every
+  name of `METHODS` not in it, `call_as_backend` does not answer `8000`.
+- The bypass corpus (SC-003), once through the frame and once through a fixture component: method not in the table,
+  foreign table, core table, a forged identity in the payload, `extension_backend_call`. Same outcome both ways, and the
+  outcome for a grantable request waits on the user's answer.
+- A per-method table run (SC-003): for every method of `METHODS` except `extension_backend_call`, the same request gives
+  the same outcome (result, prompt `1004`, denial `1002`, validation error) from the frame and from a fixture component.
 - The prompt rule: a fixture that calls a method needing a permission and returns `err`, with the prompt raised and the
   frame receiving `1004`; then a repeat after a granted answer that returns the result; then after a denial that ends
   with `1002`.
 - The author rule: a fixture that writes before it asks, to show the write happens twice.
 - Recursion: a fixture that calls `extension_backend_call` through `host.call` gets `8000` and starts nothing.
+- Bounded host calls (SC-011): for a method that blocks on an outside party (a stalled fixture standing in for
+  `extension_web_fetch`, one for mail, one for peers), the invocation ends with `timeout` within one second of the
+  wall-clock limit while the worker is still running.
+- Waiting for the user (FR-028): a fixture dialog answered after longer than the wall-clock limit returns the answer
+  and the invocation goes on; a dialog not answered, a frame closed meanwhile, and a cancel each end the call with a
+  typed error and withdraw the dialog of haex-vault; a native picker fake that never answers ends at the 300 s bound
+  (with a shortened bound in the test) and its late answer is dropped.
+- Closing the last frame (FR-029 to FR-032, SC-012): with a shell and a watch started by a component, `extension_frame_close`
+  with `keep: false` ends both; with `keep: true` both run and are listed; `extension_background_activity_end` ends them; an
+  extension without a backend ignores `keep`; a running invocation of the closing frame ends with `cancelled` either way.
+- The end of the session (FR-027, SC-010): with an invocation blocked in a worker, a shell session, a file watch and a
+  model job started by a backend, `request_close` plus drain ends all of them, and the drain reports `Drained` within the
+  cooperative window.
