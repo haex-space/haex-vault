@@ -164,7 +164,7 @@ pub async fn selftest_set_reference(
     let device = current_device_uuid(&app, &db)?;
     db.write(move |tx| {
         ensure_developer_mode(tx, device)?;
-        declaration::set_reference(tx, on).map_err(Into::into)
+        declaration::set_reference(tx, on)
     })
     .await?;
     status(&app, &db).await
