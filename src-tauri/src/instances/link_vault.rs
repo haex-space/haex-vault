@@ -23,7 +23,7 @@ use crate::instances::paths::{
 };
 use crate::instances::paused;
 use crate::instances::reserve::reserve;
-use crate::instances::vault_config::vault_config;
+use crate::instances::vault_config::{vault_config, vault_config_with};
 use crate::sync::keys::{self, DeviceKeys};
 
 /// A vault being filled by a link.
@@ -172,14 +172,14 @@ fn reopen_database(
     db_path: &std::path::Path,
     installation_id_file: &std::path::Path,
 ) -> Result<(Arc<Database>, DeviceKeys)> {
-    let mut config = vault_config(passphrase, db_path, installation_id_file, false);
-    config.bootstrap = Arc::new(HaexBootstrap::new(installation_id_file.to_path_buf()));
+    let config = vault_config(passphrase, db_path, installation_id_file, false);
     let db = match Database::open(config) {
         Ok(db) => db,
         Err(e) if super::open::is_wrong_passphrase(&e) => return Err(HaexError::WrongPassphrase),
         Err(e) => return Err(HaexError::from(e)),
     };
     crate::storage::maintenance::run_after_open(&db);
+    crate::sync::legacy_park_import::run_after_open(&db);
     let installation = crate::identity::read_or_mint_installation_uuid(installation_id_file)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -196,11 +196,15 @@ fn open_empty(
     installation_id_file: &std::path::Path,
     alias: &str,
 ) -> Result<(Arc<Database>, DeviceKeys)> {
-    let mut config = vault_config(passphrase, db_path, installation_id_file, true);
-    config.bootstrap =
-        Arc::new(HaexBootstrap::new(installation_id_file.to_path_buf()).with_alias(alias));
+    let config = vault_config_with(
+        passphrase,
+        db_path,
+        HaexBootstrap::new(installation_id_file.to_path_buf()).with_alias(alias),
+        true,
+    );
     let db = Database::open(config)?;
     crate::storage::maintenance::run_after_open(&db);
+    crate::sync::legacy_park_import::run_after_open(&db);
     let installation = crate::identity::read_or_mint_installation_uuid(installation_id_file)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

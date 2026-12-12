@@ -5,9 +5,10 @@
 //! pull gap-free all the same:
 //!
 //! - Changes the sync applies from other devices take the exchange lock,
-//!   together with the progress they advance, and so does serving a pull.
-//!   A scan therefore never sees a foreign change without the progress
-//!   that covers the changes before it.
+//!   and haex-crdt advances their progress in the same transaction; so
+//!   does serving a pull take the lock. A scan therefore never sees a
+//!   foreign change without the progress that covers the changes before
+//!   it.
 //! - Own writes do not take the lock. The sender only serves changes up to
 //!   the progress it read first ([`crate::sync::outbound`]), so an own
 //!   write that lands during the scan waits for the next pull.
@@ -47,52 +48,65 @@ impl Replica {
         }
     }
 
-    /// This device's progress: the stored rows, and for itself the newest
-    /// cell of its own origin in a synced table, or a stored row beyond it.
+    /// This device's progress: what haex-crdt stored per origin, and for itself the newest cell
+    /// of its own origin in a synced table, or a stored row beyond it.
     ///
-    /// The first call looks at every column HLC; later calls only at rows
-    /// written since, since a row's HLC is never older than its cells'.
+    /// The first call looks at every column HLC; later calls only at rows written since, since a
+    /// row's HLC is never older than its cells'.
     pub fn progress(&self) -> haex_crdt::Result<Vector> {
+        self.with_own(self.db.progress()?, false)
+    }
+
+    /// What a pull asks for: [`Self::progress`] as haex-crdt's `begin_pull` gives it, lowered to
+    /// just below every held group marked for a fresh copy, with the floors of refused groups
+    /// cleared. Only a pull that is about to start may ask; the stored progress stays.
+    pub fn pull_vector(&self) -> haex_crdt::Result<Vector> {
+        let stored = self.db.progress()?;
+        let asked = self.db.begin_pull()?;
+        let bounded = self.own_is_bounded(&stored, &asked);
+        self.with_own(asked, bounded)
+    }
+
+    /// Whether haex-crdt lowered the own origin of `bounded` below its stored progress `stored`:
+    /// a group of this origin is held or refused, which a peer must not count as received. The
+    /// newest own cell then must not lift it again, or a peer would skip the group.
+    fn own_is_bounded(&self, stored: &Vector, bounded: &Vector) -> bool {
+        let own = self.db.device_id();
+        stored.get(&own) != bounded.get(&own)
+    }
+
+    /// `vector` with this device's own origin raised to the newest own cell, unless `bounded`:
+    /// haex-crdt held it below a group of this origin, and that bound stands.
+    ///
+    /// For itself a device is complete up to its newest cell in a synced table. That is not
+    /// haex-crdt's persisted HLC: every write transaction advances that one, also one that only
+    /// touched device-local tables, and advertising it would make the devices pull from each
+    /// other without end. haex-crdt stores progress of received changes only, so it holds a row
+    /// for the own origin only when a peer delivered own changes this file did not have, as after
+    /// restoring an older copy.
+    fn with_own(&self, mut vector: Vector, bounded: bool) -> haex_crdt::Result<Vector> {
         let own = self.db.device_id();
         let mut own_latest = self.own_latest.lock().unwrap_or_else(|e| e.into_inner());
-        let (mut vector, latest) = query::read(&self.db, |r| {
-            let vector = progress::stored(r)?;
-            let latest = newest_own_cell(r, own, own_latest.as_deref())?;
-            Ok((vector, latest))
-        })?;
+        let latest = query::read(&self.db, |r| newest_own_cell(r, own, own_latest.as_deref()))?;
         if let Some(latest) = latest {
             if progress::is_beyond(&latest, own_latest.as_ref()) {
                 *own_latest = Some(latest);
             }
         }
-        if let Some(latest) = own_latest.clone() {
+        if let Some(latest) = own_latest.clone().filter(|_| !bounded) {
             progress::raise(&mut vector, own, latest);
         }
         Ok(vector)
     }
 
-    /// What this device serves to a pull: [`Self::progress`], held below every parked group
-    /// ([`crate::sync::inbound::park::cap_below_parked`]). Parked groups are not in the tables a
-    /// pull reads, so progress past one would have the puller count it as received.
+    /// What this device serves to a pull: [`Self::progress`] from haex-crdt's `served_progress`,
+    /// held just below the oldest group it holds per origin. Held groups are not in the tables a
+    /// pull reads, so progress past one would have the puller count it as received (#1360).
     pub fn served(&self) -> haex_crdt::Result<Vector> {
-        let mut vector = self.progress()?;
-        query::read(&self.db, |r| {
-            crate::sync::inbound::park::cap_below_parked(r, &mut vector)
-        })?;
-        Ok(vector)
-    }
-
-    /// What a pull asks for: [`Self::progress`], lowered to right before every parked group to
-    /// fetch again, and those groups ([`crate::sync::inbound::park::refetch`]). The stored
-    /// progress stays; serving and presence use that.
-    pub fn pull_vector(
-        &self,
-    ) -> haex_crdt::Result<(Vector, Vec<crate::sync::inbound::park::refetch::Floor>)> {
-        let mut vector = self.progress()?;
-        let floors = query::read(&self.db, |r| {
-            crate::sync::inbound::park::refetch::floors(r, &mut vector)
-        })?;
-        Ok((vector, floors))
+        let stored = self.db.progress()?;
+        let served = self.db.served_progress()?;
+        let bounded = self.own_is_bounded(&stored, &served);
+        self.with_own(served, bounded)
     }
 
     pub fn db(&self) -> &Database {
@@ -178,3 +192,7 @@ pub fn synced_tables(q: &mut impl Query) -> haex_crdt::Result<Vec<String>> {
         .filter(|table| !table.ends_with("_no_sync"))
         .collect())
 }
+
+#[cfg(test)]
+#[path = "replica_tests.rs"]
+mod tests;

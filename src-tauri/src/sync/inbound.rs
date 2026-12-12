@@ -1,4 +1,4 @@
-//! Receiving a pull (spec 024, FR-013, FR-014, FR-019, research R4, R5).
+//! Receiving a pull (spec 024, FR-013, FR-014, FR-019, research R4, R5; spec 118, FR-006).
 //!
 //! Pages are grouped by transaction HLC; a group has exactly one origin. A
 //! group still continuing on the next page stays buffered and is applied
@@ -7,63 +7,51 @@
 //! - a table this device does not sync aborts the pull without progress (a
 //!   schema mismatch the handshake should have caught, or a device-local
 //!   table another device must never send), unless it is an extension's
-//!   table this device has not created yet: then the group is parked
-//!   ([`park`], spec 017 research R10), or, when a migration this device
-//!   applied dropped that table or column, it waits for its origin to update;
+//!   table this device has not created yet: then haex-crdt holds the group
+//!   ([`crate::sync::hold_policy`], spec 017 research R10);
 //! - a group larger than `max_transaction_bytes` by haex-crdt's own rule
 //!   aborts the pull;
 //! - a group whose origin a known valid device list names as removed, with
 //!   an HLC beyond its limit, is rejected (R5);
-//! - a group whose rows cannot be created yet, because the cells they lack
-//!   come in a later group, waits ([`hold`]);
+//! - a change older than the data deletion of its extension is dropped
+//!   ([`purged`], R11);
 //! - the rest goes to `Database::apply_remote_changes`, a few hundred groups per transaction,
 //!   so a close waits for one such step at most and then stops the pull.
 //!
-//! Only after the last commit does progress rise, per origin to the highest
-//! group applied or rejected that lies below every group held, and after the
-//! last page to the progress the sender served against. An origin on no list is accepted: an own device
+//! haex-crdt holds what cannot apply yet, retries it, and keeps the progress per origin below a
+//! group it refused (spec 118, FR-006). After the last page the progress rises to what the sender
+//! served ([`haex_crdt::Database::finish_pull`]). An origin on no list is accepted: an own device
 //! vouches for what it delivers (FR-021).
 
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 
-use haex_crdt::{compare_hlc_strings, ColumnChange, SkipReason};
+use haex_crdt::{compare_hlc_strings, ColumnChange, RefusalReason};
 use uuid::Uuid;
 
 use crate::storage::query;
 use crate::sync::change::{group_bytes, join_parts_with_sizes, Change, ChangeError, Page};
 use crate::sync::progress::{self, Vector};
-use crate::sync::replica::Replica;
+use crate::sync::replica::{synced_tables, Replica};
 use crate::sync::resync::RowKey;
-
-#[path = "inbound_hold.rs"]
-mod hold;
-use hold::{settle, steps, Group, Settled};
-
-#[path = "inbound_park.rs"]
-pub mod park;
-use park::{Context, Sorted};
-
-#[path = "inbound_receive_park.rs"]
-mod receive_park;
-use receive_park::Parking;
 
 #[path = "inbound_removal.rs"]
 mod removal;
 use removal::{is_removed_at, removal_limits};
 
 mod grouping;
+mod limit;
+mod purged;
+pub(crate) mod retry;
+mod steps;
 
-use grouping::{changed_table, groups, report_unknown_columns};
-
-/// haex-crdt's delete log, a synced table like any other.
-const DELETED_ROWS_TABLE: &str = "haex_deleted_rows";
+use grouping::{check_tables, groups};
+use steps::{steps, Group};
 
 // ponytail: 256 groups per transaction. Ceiling: a close waits for one such step, which grows with
-// the size of the rows and with groups that only together create a row. Upgrade path: count bytes
-// instead of groups.
-/// How many groups one transaction applies at least before a close may stop the pull
-/// ([`hold::steps`]).
+// the size of the rows. Upgrade path: count bytes instead of groups.
+/// How many groups one transaction applies at most; a close may stop the pull between two
+/// transactions ([`steps::steps`]).
 const APPLY_CHUNK: usize = 256;
 
 #[cfg(test)]
@@ -92,8 +80,8 @@ pub enum InboundError {
     Change(#[from] ChangeError),
     #[error(transparent)]
     Crdt(#[from] haex_crdt::Error),
-    /// The vault started to close; what was applied stays, progress does not rise, and the
-    /// next pull fetches the rest.
+    /// The vault started to close; what was applied stays, progress does not rise past it, and
+    /// the next pull fetches the rest.
     #[error(transparent)]
     Closing(#[from] crate::sync::replica::Closing),
 }
@@ -105,10 +93,14 @@ pub struct Received {
     pub tables: BTreeSet<String>,
     /// Groups rejected under research R5.
     pub rejected_groups: usize,
-    /// Groups parked for extension tables this device lacks (spec 017, R10).
-    pub parked_groups: usize,
-    /// Received cells haex-crdt skipped for a column the table lacks; parking keeps this at 0.
-    pub skipped_unknown_columns: usize,
+    /// Groups haex-crdt holds for now: a table or column of an extension this device lacks, a
+    /// row that waits for its other cells, an extension that waits for a clear-up (spec 118).
+    pub held_groups: usize,
+    /// Groups held earlier that this page let apply.
+    pub released_groups: usize,
+    /// Wire bytes of the groups this page stored, applied or held; a group still continuing on
+    /// the next page counts once it is complete, a refused or rejected group never.
+    pub stored_bytes: u64,
     /// This was the last page of the pull.
     pub done: bool,
 }
@@ -118,8 +110,6 @@ pub struct Received {
 pub struct Inbox {
     /// The start of a group that continues on the next page.
     pending: Vec<Change>,
-    /// Complete groups waiting for the cells their rows lack ([`hold`]).
-    held: Vec<Group>,
     /// The last complete group received for each origin in this pull.
     /// Retaining this across pages prevents a malformed pull from advancing
     /// an origin past a later group and then applying an older group that can
@@ -128,21 +118,11 @@ pub struct Inbox {
     finished: bool,
     /// Set for the pull of a resync snapshot: what it carried.
     snapshot: Option<Snapshot>,
-    /// Extensions at their parking limit in this pull, and per origin the
-    /// lowest group not parked because of it: progress stays below it.
-    full_prefixes: HashSet<String>,
-    /// Extensions with a group in this pull from a device that still has an older version
-    /// ([`park`]): their groups are not applied, and their origins' progress stays below them.
-    waiting: HashSet<String>,
-    blocked: Vector,
-    /// Parking limit per extension; `None` is [`park::PARKED_LIMIT_BYTES`].
-    park_limit: Option<usize>,
-    /// Removals applied in earlier pages; a held group may not be written yet.
-    noted: Vec<park::Noted>,
-    /// Parked groups this pull asked for again ([`park::refetch`]).
-    refetch: Vec<park::refetch::Floor>,
-    /// Wire bytes of groups stored locally; pending, held, and blocked groups are excluded.
-    stored_bytes: u64,
+    /// The extensions whose held groups reached the limit in this pull; the state of each is
+    /// marked on every page, since its registry row can arrive after the refused group.
+    limited: BTreeSet<String>,
+    /// The device that sends the pull, as the security log names it ([`Inbox::from_device`]).
+    sender: Option<String>,
 }
 
 /// What a snapshot pull carried, for pruning what it did not
@@ -151,6 +131,9 @@ pub struct Inbox {
 struct Snapshot {
     rows: HashSet<RowKey>,
     served: Vector,
+    /// Origins with a group haex-crdt refused for its scope's limit: their progress stays below
+    /// it, so the snapshot does not cover them.
+    refused: HashSet<Uuid>,
 }
 
 impl Inbox {
@@ -168,9 +151,16 @@ impl Inbox {
         }
     }
 
-    /// Wire bytes represented by groups stored locally so far. Split values count each part as sent.
-    pub fn stored_bytes(&self) -> u64 {
-        self.stored_bytes
+    /// Names the device that sends this pull, so a group refused for its signature is logged
+    /// with it (spec 118, FR-017).
+    pub fn from_device(mut self, sender: String) -> Self {
+        self.sender = Some(sender);
+        self
+    }
+
+    /// The sending device as the security log names it.
+    fn sender(&self) -> &str {
+        self.sender.as_deref().unwrap_or("not named")
     }
 
     /// The rows a finished snapshot carried and the progress its sender
@@ -198,15 +188,15 @@ impl Inbox {
         // current limits only after acquiring that lock and keep it until the changes
         // and their progress are committed, so a removal cannot race this admission
         // decision (FR-027, research R5).
-        let exchange = replica.exchange();
+        let _exchange = replica.exchange();
 
         let mut changes = std::mem::take(&mut self.pending);
         changes.extend(page.changes);
         if page.group_continues {
-            let open_hlc = changes.last().map(|c| c.hlc.clone());
+            let open_hlc = changes.last().map(|c| c.delivery_hlc().to_string());
             let split = changes
                 .iter()
-                .rposition(|c| Some(&c.hlc) != open_hlc.as_ref())
+                .rposition(|c| Some(c.delivery_hlc()) != open_hlc.as_deref())
                 .map_or(0, |i| i + 1);
             self.pending = changes.split_off(split);
             let buffered: usize = self.pending.iter().map(Change::wire_size).sum();
@@ -219,17 +209,18 @@ impl Inbox {
         }
 
         let groups = groups(join_parts_with_sizes(changes)?)?;
-        let mut context = query::read(db, |r| Context::read(r, db.device_id()))?;
-        context.extend_noted(&self.noted);
-        let limits = query::read(db, |r| removal_limits(r))?;
+        let (synced, limits) = query::read(db, |r| {
+            Ok((
+                synced_tables(r)?.into_iter().collect::<HashSet<_>>(),
+                removal_limits(r)?,
+            ))
+        })?;
 
         let mut received = Received {
             done: !page.more,
             ..Received::default()
         };
         let mut arrived: Vec<Group> = Vec::new();
-        let mut rejected: Vec<(Uuid, String)> = Vec::new();
-        let mut parking = Parking::new(db);
         let mut group_updates = Vector::new();
         for (hlc, group) in groups {
             let origin = progress::origin_of(&hlc)
@@ -255,148 +246,25 @@ impl Inbox {
             if bytes > limit {
                 return Err(InboundError::GroupTooLarge { bytes, limit });
             }
-            let sorted = park::sort(&context, &hlc, columns, |prefix| {
-                self.queues(&context, prefix)
-            })?;
+            check_tables(&synced, &columns)?;
             progress::raise(&mut group_updates, origin, hlc.clone());
             if is_removed_at(&limits, origin, &hlc) {
                 received.rejected_groups += 1;
-                rejected.push((origin, hlc));
                 continue;
             }
-            match sorted {
-                Sorted::Apply(columns) => {
-                    self.noted.extend(context.note(&columns));
-                    arrived.push(Group {
-                        origin,
-                        hlc,
-                        columns,
-                        wire_bytes,
-                    });
-                }
-                Sorted::Park(group) => {
-                    self.park_group(
-                        &mut context,
-                        &mut parking,
-                        origin,
-                        hlc,
-                        group,
-                        receive_park::GroupBytes {
-                            stored: bytes,
-                            wire: wire_bytes,
-                        },
-                    )?;
-                }
-            }
-        }
-        let mut candidates = std::mem::take(&mut self.held);
-        candidates.extend(arrived);
-        let candidates = self.park_with_parked(&mut context, &mut parking, candidates)?;
-        received.parked_groups = parking.parked.len();
-        let Settled { apply, held } = settle(db, candidates, !page.more)?;
-        self.stored_bytes = self.stored_bytes.saturating_add(
-            apply
-                .iter()
-                .map(|group| group.wire_bytes)
-                .fold(0, u64::saturating_add),
-        );
-        let held_bytes = held.iter().try_fold(0usize, |total, group| {
-            group_bytes(&group.columns).map(|bytes| total.saturating_add(bytes))
-        })?;
-        if held_bytes > limit.saturating_mul(2).saturating_add(BUFFER_SLACK) {
-            return Err(InboundError::GroupTooLarge {
-                bytes: held_bytes,
-                limit,
+            arrived.push(Group {
+                origin,
+                hlc,
+                columns,
+                wire_bytes,
             });
         }
-        let steps = steps(db, &apply, APPLY_CHUNK)?;
-        received.tables.extend(
-            apply
-                .iter()
-                .flat_map(|g| g.columns.iter().filter_map(changed_table)),
-        );
-        // Progress rises only below every group still held or not parked at
-        // the limit: those come again in a pull that starts from it.
-        let mut lowest_held: HashMap<Uuid, String> = self.blocked.clone().into_iter().collect();
-        for group in &held {
-            let lowest = lowest_held
-                .entry(group.origin)
-                .or_insert_with(|| group.hlc.clone());
-            if compare_hlc_strings(&group.hlc, lowest) == Ordering::Less {
-                *lowest = group.hlc.clone();
-            }
-        }
-        let mut updates = Vector::new();
-        let parked_at = parking
-            .parked
-            .iter()
-            .filter_map(|(hlc, _, _)| Some((progress::origin_of(hlc)?, hlc.clone())));
-        for (origin, hlc) in rejected
-            .into_iter()
-            .chain(parked_at)
-            .chain(apply.iter().map(|g| (g.origin, g.hlc.clone())))
-        {
-            if lowest_held
-                .get(&origin)
-                .is_none_or(|lowest| compare_hlc_strings(&hlc, lowest) == Ordering::Less)
-            {
-                progress::raise(&mut updates, origin, hlc);
-            }
-        }
-        self.held = held;
-        if let Some(snapshot) = &mut self.snapshot {
-            snapshot.rows.extend(apply.iter().flat_map(|g| {
-                g.columns
-                    .iter()
-                    .map(|c| (c.table_name.clone(), c.row_pks.clone()))
-            }));
-        }
-        let mut refetched = self.refetched(!page.more, &page.served);
-        if !page.more {
-            // An origin with a group not parked at the limit is not served
-            // completely: its progress stays below that group.
-            let served = page
-                .served
-                .into_iter()
-                .filter(|(origin, _)| !self.blocked.contains_key(origin));
-            if let Some(snapshot) = &mut self.snapshot {
-                snapshot.served = served.collect();
-            } else {
-                for (origin, hlc) in served {
-                    progress::raise(&mut updates, origin, hlc);
-                }
-            }
-            self.finished = true;
-        }
 
-        // Origins with cells haex-crdt skipped for a table or column that is gone now (a clear-up
-        // ran after the page was sorted): neither parked nor applied, so their progress stays and
-        // the next pull brings them again.
-        let mut again: HashSet<Uuid> = HashSet::new();
-        for step in steps {
+        for range in steps(&arrived, APPLY_CHUNK) {
             if replica.closing() {
                 return Err(crate::sync::replica::Closing.into());
             }
-            let (origins, accepted): (Vec<Uuid>, Vec<ColumnChange>) = apply[step]
-                .iter()
-                .flat_map(|g| g.columns.iter().map(move |c| (g.origin, c.clone())))
-                .unzip();
-            let outcome = db.apply_remote_changes(accepted)?;
-            received.skipped_unknown_columns += report_unknown_columns(&outcome);
-            again.extend(outcome.skipped.iter().filter_map(|skipped| {
-                matches!(
-                    skipped.reason,
-                    SkipReason::MissingTable | SkipReason::UnknownColumn
-                )
-                .then(|| origins.get(skipped.input_index).copied())
-                .flatten()
-            }));
-            if !outcome.skipped.is_empty() {
-                log::debug!(
-                    "sync: {} received cells kept the local value",
-                    outcome.skipped.len()
-                );
-            }
+            self.apply_step(db, &mut arrived[range], &mut received)?;
             #[cfg(test)]
             AFTER_STEP.with_borrow_mut(|hook| {
                 if let Some(hook) = hook {
@@ -404,55 +272,146 @@ impl Inbox {
                 }
             });
         }
-        for origin in &again {
-            updates.remove(origin);
-            if let Some(snapshot) = &mut self.snapshot {
-                snapshot.served.remove(origin);
-            }
-        }
-        // Parked groups count as received: stored in the write that moves
-        // progress past them, with the state of an extension at its limit.
-        refetched.retain(|(origin, _)| !again.contains(origin));
-        if !updates.is_empty()
-            || !parking.parked.is_empty()
-            || !parking.newly_full.is_empty()
-            || !self.full_prefixes.is_empty()
-            || !refetched.is_empty()
-        {
+        if !self.limited.is_empty() {
             let now_ms = crate::passwords::clock::unix_millis(std::time::SystemTime::now());
-            let full_prefixes: Vec<String> = self.full_prefixes.iter().cloned().collect();
-            db.write(|tx| {
-                park::store(tx, &parking.parked, now_ms)?;
-                // A registry row can arrive on a later page than the group that filled the
-                // parking limit. Re-check every prefix already full in this Inbox so that page
-                // boundaries do not lose the status update.
-                park::note_full(tx, &full_prefixes, db.device_id(), now_ms)?;
-                park::refetch::forget(tx, &refetched)?;
-                progress::advance(tx, &updates)
-            })?;
+            limit::note_limited(db, &self.limited, now_ms)?;
         }
-        // An extension that became ready while this pull ran gets what it
-        // parked; also catches a group parked behind one replayed meanwhile.
-        // The exchange is free again: a replay that waits for a running migration does not hold
-        // up the other sessions, and a closing vault stops it between extensions.
-        drop(exchange);
-        if !page.more && context.has_any_parked() {
-            match park::replay_ready(db, &|| replica.closing()) {
-                Ok(replayed) => received.tables.extend(replayed.tables),
-                Err(error) => log::warn!("sync: replaying parked groups failed: {error}"),
+        if !page.more {
+            // The last step may have ended without another loop turn to notice a close.
+            if replica.closing() {
+                return Err(crate::sync::replica::Closing.into());
             }
+            self.finish(db, page.served, &mut received)?;
         }
         for (origin, hlc) in group_updates {
             progress::raise(&mut self.last_received, origin, hlc);
         }
         Ok(received)
     }
+
+    /// Applies one step of groups in a transaction of haex-crdt's: what cannot apply yet is held
+    /// there, a group whose scope is full is refused, and the progress of every other origin
+    /// moves with the groups kept.
+    fn apply_step(
+        &mut self,
+        db: &haex_crdt::Database,
+        groups: &mut [Group],
+        received: &mut Received,
+    ) -> Result<(), InboundError> {
+        // Read now, so a removal an earlier step applied counts (R11).
+        let purges = purged::purges_for(db, groups)?;
+        let mut sent: Vec<(Uuid, String, u64, BTreeSet<String>)> = Vec::with_capacity(groups.len());
+        let mut accepted: Vec<ColumnChange> = Vec::new();
+        for group in groups.iter_mut() {
+            let columns =
+                purged::without_purged(&purges, &group.hlc, std::mem::take(&mut group.columns));
+            if let Some(snapshot) = &mut self.snapshot {
+                snapshot.rows.extend(
+                    columns
+                        .iter()
+                        .map(|c| (c.table_name.clone(), c.row_pks.clone())),
+                );
+            }
+            let tables = columns.iter().filter_map(grouping::changed_table).collect();
+            accepted.extend(columns);
+            sent.push((group.origin, group.hlc.clone(), group.wire_bytes, tables));
+        }
+        if accepted.is_empty() {
+            received.stored_bytes = sent
+                .iter()
+                .fold(received.stored_bytes, |sum, (.., wire, _)| {
+                    sum.saturating_add(*wire)
+                });
+            return Ok(());
+        }
+        let outcome = db.apply_remote_changes(accepted)?;
+        let groups_of = &outcome.groups;
+        crate::sync::security_log::refused_groups(&groups_of.refused, self.sender());
+        for (origin, hlc, wire, tables) in sent {
+            let refused = groups_of
+                .refused
+                .iter()
+                .find(|r| r.origin == origin && r.hlc == hlc);
+            if let Some(refused) = refused {
+                self.note_refusal(refused);
+                continue;
+            }
+            received.stored_bytes = received.stored_bytes.saturating_add(wire);
+            if groups_of
+                .held
+                .iter()
+                .any(|h| h.origin == origin && h.hlc == hlc)
+            {
+                received.held_groups += 1;
+            } else {
+                received.tables.extend(tables);
+            }
+        }
+        received.released_groups += groups_of.released.len();
+        if !outcome.skipped.is_empty() {
+            log::debug!(
+                "sync: {} received cells kept the local value",
+                outcome.skipped.len()
+            );
+        }
+        Ok(())
+    }
+
+    /// Notes a group haex-crdt refused. At the limit of its extension the origin's progress stays
+    /// below it, so the next pull sends it again, and the extension shows the limit
+    /// (FR-009). A group without a valid signature is a security event (spec 118, FR-017),
+    /// logged by [`crate::sync::security_log`]; haex-crdt lets the progress pass it.
+    fn note_refusal(&mut self, refused: &haex_crdt::Refused) {
+        if let Some(snapshot) = &mut self.snapshot {
+            if refused.reason == RefusalReason::Limit {
+                snapshot.refused.insert(refused.origin);
+            }
+        }
+        if refused.reason != RefusalReason::Limit {
+            return;
+        }
+        match &refused.scope {
+            Some(prefix) => {
+                if self.limited.insert(prefix.clone()) {
+                    log::warn!(
+                        "sync: held groups of extension {prefix} reached their limit; \
+                         its origin's progress waits until it is installed or removed"
+                    );
+                }
+            }
+            None => log::warn!(
+                "sync: held groups without an extension reached their limit; \
+                 the progress of {} waits",
+                refused.origin
+            ),
+        }
+    }
+
+    /// Ends the pull on its last page: the progress rises to what the sender served, below every
+    /// group refused, and what is held is retried ([`retry`]). A snapshot keeps the progress for
+    /// the prune, which ends it ([`crate::sync::resync`]).
+    fn finish(
+        &mut self,
+        db: &haex_crdt::Database,
+        served: Vector,
+        received: &mut Received,
+    ) -> Result<(), InboundError> {
+        self.finished = true;
+        if let Some(snapshot) = &mut self.snapshot {
+            snapshot.served = served
+                .into_iter()
+                .filter(|(origin, _)| !snapshot.refused.contains(origin))
+                .collect();
+        } else {
+            db.finish_pull(&served)?;
+            let released = retry::retry_after_pull(db);
+            received.released_groups += released.groups;
+            received.tables.extend(released.tables);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
-#[path = "inbound_test_support.rs"]
-mod test_support;
-
-#[cfg(test)]
 #[path = "inbound_tests.rs"]
-mod tests;
+pub(crate) mod tests;
