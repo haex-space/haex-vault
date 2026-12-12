@@ -40,13 +40,14 @@ is the user's decision once per kind of access, not once per agent.)
 - **There is always the profile "Standard"** (default). It cannot be deleted. Every agent and every model is in it, always,
   and it applies whenever nothing else does (see "Several profiles, one active"). A new agent starts with it. Its factory rights are those of a new agent today (spec 021
   FR-009): reading in windows, chat and settings; passwords, browser and commands off.
-- **Several profiles, one active** (revised 2026-11-06 after the first manual check). An agent or model is not moved
+- **Several profiles, one active** (revised 2026-11-06 after the first manual check). A model is not moved
   from one profile to another: it can be a member of several profiles at once, for example a "sensibel" and an "offen"
-  one, and the user uses the same model in both depending on what they are doing. Exactly one profile is **active** for
-  the whole vault at any time, and the user sets which. An agent has the rights of the active profile when it is a member
-  of it, and those of "Standard" when it is not. "Standard" may itself be the active profile; then every agent has the
-  rights of "Standard". The active profile is one value of the vault, synced to every device. At any time exactly one set
-  of rights applies to an agent, so the user never has to resolve a conflict between profiles.
+  one, and the user uses the same model in both depending on what they are doing. (An external agent is the exception,
+  see the next point.) Exactly one profile is **active** for the whole vault at any time, and the user sets which. A model
+  has the rights of the active profile when it is a member of it, and those of "Standard" when it is not. "Standard" may
+  itself be the active profile; then every model has the rights of "Standard". The active profile is one value of the vault,
+  synced to every device. At any time exactly one set of rights applies to an agent, so the user never has to resolve a
+  conflict between profiles.
 - **One profile for an external agent** (revised 2026-12-10, after the first connection of an external agent through MCP).
   The active profile governs the local agent's chat: which models it offers and what they may do. It is the wrong
   switch for a program that connects from outside: with the chat on "Vorsichtig", an agent the user had put into "Offen"
@@ -84,9 +85,10 @@ is the user's decision once per kind of access, not once per agent.)
 - **The local agent is limited by its profile in every kind of access**, in the first stage too. Today only its
   browser and password fills have rights; its other tools are open and limited by the approval mode alone, so for the
   local agent a profile is a new limit. Every model starts in "Standard" like every agent (FR-024, FR-026).
-- **A profile belongs to many agents, and an agent to many profiles.** A profile holds the rights for every kind of access
-  and names the agents and models it applies to (its members); an agent or model can be a member of any number of
-  profiles. Adding it to one never removes it from another.
+- **A profile belongs to many agents, and a model to many profiles.** A profile holds the rights for every kind of access
+  and names the agents and models it applies to (its members); a model or provider can be a member of any number of
+  profiles, and adding it to one never removes it from another. An external agent is a member of one profile only
+  (revised 2026-12-10, FR-006).
 - **There is no migration.** What agents were allowed before this feature, and the local agent's old browser and
   password settings, are not converted: they stop counting and are removed, and the user sets profiles anew. Who is
   registered (name, credential, blocks, approval mode) is not a right and stays.
@@ -131,25 +133,25 @@ is the user's decision once per kind of access, not once per agent.)
 ### User Story 1 - Make an agent stricter in one step (Priority: P1)
 
 The user has three agents in "Standard" and is about to let one of them work on something unknown. They open its page,
-add it to the agent profile "Vorsichtig" and make "Vorsichtig" the active agent profile, and from the next call on
-that agent can only read, with no browser, passwords or commands. Agents that are not members of "Vorsichtig" keep the
-rights of "Standard".
+put it into the agent profile "Vorsichtig", and from the next call on that agent can only read, with no browser, passwords
+or commands, whichever profile is active. Agents that are not in "Vorsichtig" keep the rights of their own profile.
 
 **Why this priority**: it is the reason for the whole feature: changing trust must not mean visiting every kind of
 access.
 
-**Independent Test**: create a profile with only reading, add one agent to it and make it active, call tools of three
-kinds of access from that agent and from another: the first is refused where the profile gives nothing, the second has
-the rights of "Standard".
+**Independent Test**: create a profile with only reading, put one external agent into it, call tools of three kinds of
+access from that agent and from another: the first is refused where the profile gives nothing, the second has the rights
+of "Standard".
 
 **Acceptance Scenarios**:
 
-1. **Given** an agent with browser and passwords on in "Standard", **When** the user adds it to a profile with both off
-   and makes that profile active, **Then** the agent's next call to a browser or password tool is refused and its tool
-   list no longer offers them.
-2. **Given** that profile active, **When** the user makes "Standard" active, **Then** the agent has the rights of
-   "Standard" from the next call, and it is still a member of the other profile.
-3. **Given** two agents of which only one is a member of the active profile, **Then** the other has the rights of
+1. **Given** an external agent with browser and passwords on in "Standard", **When** the user puts it into a profile with
+   both off, **Then** the agent's next call to a browser or password tool is refused and its tool list no longer offers
+   them, whichever profile is active.
+2. **Given** that agent in that profile, **When** the user makes "Standard" or another profile active, **Then** the agent
+   keeps the rights of its profile; a model that is a member of the other profile has its rights only while that profile
+   is active.
+3. **Given** two models of which only one is a member of the active profile, **Then** the other has the rights of
    "Standard".
 
 ---
@@ -192,10 +194,11 @@ ask for a password entry.
 
 1. **Given** the profile "Lokal" is active and a local model is a member of it, **When** the local agent runs with that
    model, **Then** it has the rights of "Lokal"; with a cloud model, which is no member, it has those of "Standard".
-2. **Given** an agent in "Lokal", **When** the user adds it to a third profile, **Then** it is a member of both, and
+2. **Given** a model in "Lokal", **When** the user adds it to a third profile, **Then** it is a member of both, and
    the profile that is active decides which rights apply.
-3. **Given** the page of a profile, **When** the user adds agents, **Then** an agent that is a member of other profiles
-   stays in them, and the list shows them; removing it from this profile does not touch the others.
+3. **Given** the page of a profile, **When** the user adds models, **Then** a model that is a member of other profiles
+   stays in them, and the list shows them; removing it from this profile does not touch the others. An external agent
+   added there leaves its former profile, and the page says which.
 4. **Given** two profiles "sensibel" and "offen" with the same model in both, **When** the user makes the other one
    active, **Then** the same model has the other rights from its next call.
 5. **Given** a profile with members, **When** the user deletes it, **Then** its agents are in "Standard" afterwards
@@ -298,6 +301,9 @@ converted; the user sets profiles anew. Who is registered stays.
 - **Deleting a profile or an agent**: deleting a profile removes its memberships; when it was the active one, "Standard"
   becomes active; an external agent that was in it is in "Standard" afterwards. Removing an agent removes its membership.
 - **An agent that is a member of no profile but "Standard"**: has the rights of "Standard" whatever profile is active.
+- **An external agent in exactly one other profile before the update**: it now has that profile's rights even when
+  another profile is active. That can be more than it had before (the case that started the revision). Only an agent in
+  several profiles keeps exactly the rights it had (data-model, "Migration to one profile per external agent").
 - **The active profile changes**: no external agent's rights change; the chat's models and every model's rights do.
 - **A model or agent that is gone**: the assignment stays until the user removes it (US5).
 - **Two devices change memberships at once**: memberships of one model in different profiles are different rows and all
@@ -515,7 +521,8 @@ converted; the user sets profiles anew. Who is registered stays.
   browser with its websites and rules, commands, extensions), the same in the whole vault, with the agents and models it applies to (its members). "Standard" always exists.
 - **Agent**: whoever acts on HaexVault: a model of the local agent, an external agent or an Abo-Agent, with a kind, a
   name and, for a registered agent, the device it is registered on.
-- **Zugehörigkeit**: the fact that an agent is a member of a profile. Any number per agent, one row each.
+- **Zugehörigkeit**: the fact that an agent is a member of a profile. One row each; any number per model or provider,
+  one per external agent.
 - **Aktives Agentenprofil**: the one profile that applies to the vault right now; "Standard" until the user sets another.
 - **Remembered answer**: a website, fill or request rule the user chose to remember; it is a right of a profile.
 
@@ -528,7 +535,8 @@ converted; the user sets profiles anew. Who is registered stays.
 - **SC-002**: A right changed in a profile reaches every agent in it from its next call, with no restart, and an
   agent in another profile is unchanged.
 - **SC-003**: Across any sequence of memberships, activations, deletions and concurrent changes, exactly one profile is
-  active, and exactly one set of rights applies to an agent at any time.
+  active, and at most one set of rights applies to an agent at any time (none for an external agent that two devices put
+  into different profiles, FR-006).
 - **SC-004**: After the update, 100 % of agents have exactly the rights of "Standard" and no right from before the update.
 - **SC-005**: A user can find the rights of the local agent and of an external agent in the same place; no right
   can be set in two places.
