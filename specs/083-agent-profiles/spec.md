@@ -109,9 +109,9 @@ is the user's decision once per kind of access, not once per agent.)
   and has its rights always, independent of the active profile, which only governs the local chat (models, providers,
   Abo-Agents). The registration question shows the rights of the profile chosen in a dropdown of all profiles, as a
   collapsible list, not those of the active one.
-- Q: An external agent that is a member of several profiles after the update? → A: It keeps the profile that applies to
-  it today (the active one when it is a member of it, else "Standard"); its other memberships are removed once. The
-  rights it has do not change by the update.
+- Q: An external agent that is a member of several profiles after the update? → A: It has no right until the user
+  picks one profile (FR-012); opening a vault never resolves the ambiguity by itself (see FR-006 and data-model.md),
+  and picking one removes the others.
 - Q: Two devices put one external agent into different profiles at once? → A: It has no right until the user picks one
   (FR-012), the page of the agent's profiles says so; picking one removes the others.
 

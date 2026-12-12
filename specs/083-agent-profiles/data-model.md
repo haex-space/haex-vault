@@ -82,11 +82,12 @@ The label of an `Agent` follows `haex_mcp_agents.kind` (`external` is an Externe
 
 ```text
 rights_of(subject):
-  active  = the preference agent_profile.active, else STANDARD
   if subject is an external agent:
-  rows = its member rows; 0 -> STANDARD, 1 -> that profile (STANDARD when it no longer exists), >1 -> no right
-  -- the active profile is not read
-profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
+    rows = its member rows; 0 -> STANDARD, 1 -> that profile (STANDARD when it no longer exists), >1 -> no right
+    -- the active profile is not read
+  else:
+    active  = the preference agent_profile.active, else STANDARD
+    profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
   if profile == STANDARD and it has no profile row: return default_rights()
   return grant_rows::rights_of(rows of profile)      -- unknown rows skipped
 ```
