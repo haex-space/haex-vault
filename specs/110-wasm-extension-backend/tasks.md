@@ -611,7 +611,7 @@ T091 and T093, then quickstart 4a.
       (`extensions/peers/`), mail watches (`extensions/mail/watch.rs`) and model jobs (`model_jobs/state.rs`), record in
       `research.md` R15 a table: how items are listed, how one item and all items of the extension are ended, whether the item
       can run without a frame (what happens to its output or events), and whether it changes state in a way that needs an event.
-      It settles the kinds of FR-030 (the `[NEEDS CLARIFICATION]` there) and is the input of T085.
+      It checks that the kinds FR-030 settles (shell, file watch, peer lobby and mail watch kept; model job always ended) can run without a frame as assumed, and is the input of T085. A kind that cannot is reported to the operator before T085.
 - [ ] T084 [P] [US5] Write `src-tauri/src/extensions/background_tests.rs` first: `background_activity(extension_id)` lists a started
       shell, a file watch, a peer lobby, a mail watch and a model job (fakes from the existing test supports) with kind, id and
       start time; ending one removes it; the change event is emitted on start and on end with `hasBackend`; an extension

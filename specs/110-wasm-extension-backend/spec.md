@@ -89,6 +89,9 @@ Three decisions from the design shape the scope:
   the choice: it ends with `cancelled` whenever its frame closes, because it lasts seconds and nobody is left to receive
   its result. What is kept runs without a frame, is listed in one place where the user can end it, and ends at the
   latest when the vault closes.
+- Q: Which kinds of activity may the user keep? → A: Shell sessions, file watches, peer lobbies and mail watches. A model
+  job always ends with its frame, because its result has no receiver without one. The question is asked only for an
+  extension that has a backend, so an extension without a backend behaves exactly as before (FR-022).
 - Q: How does a dialog or a picker called from a backend meet the wall-clock bound, when the user needs longer than
   the bound? → A: The wall-clock bound and the CPU fuel stand still while the call waits for the user. The wait has
   its own upper bound (the value is decided in planning) and ends at once when the frame closes, the extension is
@@ -389,9 +392,9 @@ choose each answer in turn.
   activity (shell sessions, file watches, peer lobbies, mail watches, model jobs; whether its frame or its backend
   started them), haex-vault MUST ask the user to choose between ending the activity, keeping it, and leaving the frame
   open. It MUST NOT ask when nothing runs, when the extension has no backend, when the frame is only reloaded, or when the
-  frame ends because the extension is disabled, updated or removed (those end everything, FR-020). [NEEDS
-  CLARIFICATION: which of these kinds may be kept? Shell sessions, file watches, peer lobbies and mail watches can run
-  without a frame; a model job delivers its result to its frame, which is gone, so the proposal is that it always ends.]
+  frame ends because the extension is disabled, updated or removed (those end everything, FR-020). Shell
+  sessions, file watches, peer lobbies and mail watches MAY be kept. A model job delivers its result to its frame, which
+  is gone, so it MUST always end with the frame and is not part of the question.
 - **FR-031**: Activity the user keeps MUST run without a frame, MUST be listed in one place with its kind, its extension
   and its start time, and the user MUST be able to end each item and all of them. It MUST end when the extension is
   disabled, updated or removed and when the vault session ends (FR-027). A kept activity MUST NOT give the extension any
