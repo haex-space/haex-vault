@@ -370,6 +370,22 @@ jobs:
       - name: Verify the bundle Tauri ships was produced
         run: test -d .output/public/_nuxt
 
+  # A matrix job skipped by its `if` reports its unexpanded name (`Rust checks (${{ matrix.features }})`),
+  # so the required checks `Rust checks (default)` and `Rust checks (no-default)` would never be
+  # reported and the pull request would wait for them forever. When the pull request changes no
+  # code, these two report them instead.
+  rust-not-needed:
+    name: Rust checks (${{ matrix.features }})
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.rust != 'true'
+    strategy:
+      matrix:
+        features: [default, no-default]
+    steps:
+      - name: Report the Rust checks as not needed
+        run: echo "No code changed; the Rust checks were not run."
+
   rust:
     # Two feature sets, two runners, in parallel. Previously one job ran
     # all four cargo invocations back to back and took 19m42s; the
