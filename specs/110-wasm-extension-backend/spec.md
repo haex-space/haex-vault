@@ -164,7 +164,8 @@ frame's would, it prompts where the frame's would, and it is refused where the f
 10. **Given** a backend that calls a dialog or a picker, **When** the user answers after longer than the wall-clock
    bound, **Then** the backend receives the answer and the invocation goes on within the rest of its bound.
 11. **Given** the same call, **When** the user does not answer within the wait bound, or the frame closes first,
-   **Then** the dialog is withdrawn and the call fails with a typed error.
+   **Then** the call fails with a typed error, a dialog of haex-vault is withdrawn, and the answer of a picker of the
+   operating system, which stays open until the user closes it, is dropped.
 
 ---
 
@@ -324,7 +325,8 @@ is refused with a specific reason.
 - **FR-028**: A host call that waits for the user (a dialog, a picker, a save or open dialog) MUST NOT consume the
   invocation's wall-clock bound or CPU fuel while it waits, and MUST have a separate upper bound for the wait. When
   that bound passes, or the frame closes, the extension is updated, disabled or removed, or the vault is locked or
-  closed, the call MUST end with a typed error and the dialog MUST be withdrawn. An invocation that waits keeps its
+  closed, the call MUST end with a typed error and a dialog of haex-vault MUST be withdrawn. A picker of the operating
+  system cannot be closed by the host: it stays until the user closes it and its answer is dropped. An invocation that waits keeps its
   place among the concurrent invocations (FR-018) and MUST be counted against them.
 - **FR-025**: The difference between the methods of the frame and those of a backend MUST be pinned by a test: a method
   added to the dispatch table is available to backends without further action, and the test MUST fail if the list of

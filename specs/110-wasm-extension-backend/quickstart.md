@@ -20,6 +20,20 @@ Expected: the fixtures `echo`, `loop`, `grow`, `host_call`, `recursion`, `prompt
 their case (a result, `timeout`/`out_of_cpu`, `out_of_memory`, a host call result, `8000`, a repeat that writes twice,
 `invalid_result`).
 
+### Parity and bounded host calls (amendment of 2026-12-12)
+
+```sh
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::bridge::backend_methods
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::backend::host_runner
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib extensions::backend::clock
+nix develop --command scripts/with-nix-host-bridge.sh cargo test -p haex --lib vault_gate
+```
+
+Expected: parity holds for every method but `extension_backend_call`; a stalled host call ends the invocation with
+`timeout` within a second of the limit; a dialog answered late returns its answer; `request_close` ends invocation,
+shell and watch. A backend that calls `extension_web_fetch` or a file method behaves as the frame does with the same
+grant.
+
 ## 2. Check the refusals at install
 
 ```sh
@@ -62,6 +76,11 @@ wrapper over `host.call`. The wrapper and the template crate come with the vault
 5. Start the variant that reads a table of another extension: the permission dialog opens in the extension's name; deny
    it and the call ends with `permission_denied`; allow it and the repeat succeeds.
 6. Update or remove the extension while a long call runs: the call ends with `cancelled`.
+7. A variant that calls `extension_web_fetch` for an address the extension may reach: it returns the response. For an
+   address it may not reach: the same permission dialog as from the frame, in the extension's name.
+8. A variant that opens a file picker and waits: answer after more than the wall-clock limit and it still returns.
+9. Start a variant that opens a shell session and a file watch, then lock or close the vault: both are gone and the
+   vault finishes closing.
 
 The same steps are the rig scene; its place and shape follow spec 108's end-to-end scenario.
 
