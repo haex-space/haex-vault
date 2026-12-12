@@ -162,10 +162,10 @@ frame's would, it prompts where the frame's would, and it is refused where the f
    bound passes, **Then** the call is ended and the invocation fails with the `timeout` class within the bound of
    SC-002.
 10. **Given** a backend that calls a dialog or a picker, **When** the user answers after longer than the wall-clock
-   bound, **Then** the backend receives the answer and the invocation goes on within the rest of its bound.
+    bound, **Then** the backend receives the answer and the invocation goes on within the rest of its bound.
 11. **Given** the same call, **When** the user does not answer within the wait bound, or the frame closes first,
-   **Then** the call fails with a typed error, a dialog of haex-vault is withdrawn, and the answer of a picker of the
-   operating system, which stays open until the user closes it, is dropped.
+    **Then** the call fails with a typed error, a dialog of haex-vault is withdrawn, and the answer of a picker of the
+    operating system, which stays open until the user closes it, is dropped.
 
 ---
 

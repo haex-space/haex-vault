@@ -193,6 +193,7 @@ checks run on every call without a second implementation. Methods that show some
 header, tab attention, events) act on that session's frame, which is what FR-010 asks for.
 
 **Tests (FR-025, SC-003).**
+
 1. `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` exactly, and every name in it exists in `METHODS`. Growing the
    list needs this test to change, which a reviewer sees.
 2. For every name of `METHODS` not in the list, `call_as_backend` does not answer `NotSupported`. A method added to the
@@ -437,6 +438,7 @@ through the `VaultDb` it holds. A backend invocation is the same; but unlike a f
 wall clock and hold many calls.
 
 **Decision.**
+
 1. `backend::Gate::cancel_all()` sets every extension's cancel flag and refuses new entries with `cancelled`. It is
    never cleared: a closed vault session does not reopen in the same process. `app_setup` spawns a task on the gate that awaits `VaultGate::token().cancelled()` and calls it. The
    epoch callback, the runner and the dialogs of R12 and R13 all read that flag, so a running guest traps within a
