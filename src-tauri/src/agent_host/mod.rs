@@ -17,3 +17,7 @@ pub(crate) mod testing;
 #[cfg(test)]
 #[path = "purity_tests.rs"]
 mod purity_tests;
+
+#[cfg(test)]
+#[path = "randomised_tests.rs"]
+mod randomised;

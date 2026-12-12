@@ -2,7 +2,9 @@
 
 All tables end in `_no_sync` (ADR 0001 exception, as ADR 0026 for the chat ratchet): they hold device details and must not
 reach other devices. They travel with a copy of the vault file, which the spec accepts. One migration creates them (next
-free number). They are the kind `self-test` of the registry of spec 112, clearable.
+free number). The runs, the results and the report folder are the kind `self-test` of the registry of spec 112, clearable. The state
+table is its own kind `self-test-state`, protected: deleting the rows of a kind deletes every row of its tables, and the
+declaration, the reference mark and the active run must survive "delete all results" (SC-014, FR-009).
 
 ## `selftest_state_no_sync` (one row)
 

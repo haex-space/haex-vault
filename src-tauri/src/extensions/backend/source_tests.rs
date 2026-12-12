@@ -32,7 +32,7 @@ fn a_bundle_without_a_backend_block_has_no_backend() {
 fn a_development_frame_has_no_backend() {
     let s = setup(&fixtures::echo());
     let mut dev = s.ctx.clone();
-    dev.session = s.ctx.host.frames.open_dev(s.extension, "tab-dev");
+    dev.session = s.ctx.host.frames.open_dev(s.extension, "tab-dev", None);
     assert_eq!(
         load(&dev, &RunBounds::DEFAULT).err(),
         Some(InvocationError::NoBackend)

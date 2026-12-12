@@ -64,7 +64,7 @@ fn read(
         .iter()
         .map(|entries| stream(entries.clone(), bound))
         .collect();
-    page(streams, bound, limit)
+    page(streams, bound, limit, &Filter::default())
 }
 
 fn ids(entries: &[MessageHistoryEntry]) -> Vec<String> {
@@ -291,3 +291,6 @@ fn neighbours_are_every_source_within_ten_seconds_at_most_100_oldest_first() {
     assert!(near.iter().all(|e| (e.at - at).abs() <= 50), "the nearest");
     assert!(near.windows(2).all(|p| p[0].at <= p[1].at), "oldest first");
 }
+
+#[path = "merge_filter_tests.rs"]
+mod filters;

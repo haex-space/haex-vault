@@ -11,8 +11,7 @@ Written first and seen to fail. Rust tests live in `*_tests.rs` files next to th
 module with `#[cfg(test)] #[path = "x_tests.rs"] mod x_tests;` as `src-tauri/src/chat/peer/mod.rs` does.
 
 **Format**: `- [ ] T### [P?] [US?] description with file path`. `[P]` = a different file and no dependency on an open task.
-Run every tool through `nix develop --command ...` from the checkout you work in; cargo through
-`scripts/with-nix-host-bridge.sh`. Format every touched Markdown, JSON and TypeScript file with prettier from the worktree's
+Run every tool through `nix develop --command ...` from the checkout you work in, cargo included. Format every touched Markdown, JSON and TypeScript file with prettier from the worktree's
 own directory before committing; run `cargo fmt` for Rust. Commits are Conventional Commits, English, short, with no tool
 attribution lines. A pull request merges with rebase-merge or a merge commit, never squash. Each pull request is its own
 topic branch in its own worktree. No touched file may end over 500 lines: split by responsibility before it does.
@@ -356,39 +355,39 @@ secret log (constitution I, research R12).
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T061 Write `AH/randomised_tests.rs`, seeded through `AGENT_HOST_SEED`, using the production SQLite store backed by
+- [x] T061 Write `AH/randomised_tests.rs`, seeded through `AGENT_HOST_SEED`, using the production SQLite store backed by
       temporary files and a deterministic in-process relay: SC-001 (1,000 runs of a scripted session with the
       relay duplicating, reordering, dropping and going offline at random; the controller's list per session equals the host's
       transcript), SC-002 (a controller away during 10,000 events catches up, each event once), SC-005 (100 restarts at
       random points by closing and reopening the same database file: no sequence number reused, no event lost, no used
       `(sender, nonce)` accepted again).
-- [ ] T062 Run the whole suite once (`--no-default-features`, as in the quickstart) with its file-backed SQLite test stores
+- [x] T062 Run the whole suite once (`--no-default-features`, as in the quickstart) with its file-backed SQLite test stores
       and note the time in the pull request: it MUST finish in under a minute with no network and no waiting in real time
       (SC-007); if it does not, remove real-time waits or optimize the tests without replacing the production store.
-- [ ] T063 Write the ADR `docs/adr/<next free number>-remote-agent-host.md` (0030 is taken by the WebAssembly extension backends; the next free one was 0031 at the time of writing) (status proposed; the format of ADR 0005): the transport is
+- [x] T063 Write the ADR `docs/adr/<next free number>-remote-agent-host.md` (0030 is taken by the WebAssembly extension backends; the next free one was 0031 at the time of writing) (status proposed; the format of ADR 0005): the transport is
       Nostr, the host holds its own key pair and only the vault's public key, who may command it is decided by the signed
       device list, a host is not a linked device, a start command is short-lived, and a large output leaves the host only
       on demand, encrypted, for 24 hours (research R13). Link the design document and this spec.
       Check the next free number first.
-- [ ] T064 Add to `CONTEXT.md` the terms **Agent host**, **Controller**, **Host session** (a run of an agent; say how it differs
+- [x] T064 Add to `CONTEXT.md` the terms **Agent host**, **Controller**, **Host session** (a run of an agent; say how it differs
       from the **Active Session**, the **Sitzung (wm session)** and the vault session, and mark "session" alone as to avoid; the code and the wire keep the name `session`),
       **Request** (an open question or approval; point at the **Rückfrage** it mirrors) and **Control stream**.
-- [ ] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
+- [x] T065 If `src-tauri/src/local_data/` exists on the base branch, register the folder `agent-host/` there as a **protected**
       kind (deleting the file would forget the nonces, research R5); otherwise add a line to
       `specs/112-device-local-data/plan.md` that this registration is due when it lands.
-- [ ] T066 Implement a runnable harness test `agent_host::testing::quickstart` for the end-to-end quickstart scenario; run each
+- [x] T066 Implement a runnable harness test `agent_host::testing::quickstart` for the end-to-end quickstart scenario; run each
       command of `quickstart.md` and fix what the document says where it differs; run the manual scenario.
-- [ ] T067 Run `cargo fmt --check`, `cargo clippy --no-default-features --lib --tests` (fix warnings in `AH/`; older warnings elsewhere are not this task),
+- [x] T067 Run `cargo fmt --check`, `cargo clippy --no-default-features --lib --tests` (fix warnings in `AH/`; older warnings elsewhere are not this task),
       `agent_host::purity`, `pnpm exec prettier --check` on the touched Markdown and JSON, and check that no touched file
       ends over 500 lines.
-- [ ] T069 Bound what a sender that is not on the list can cost the host. Today `notAllowed` writes a sealed result, an outbox
+- [x] T069 Bound what a sender that is not on the list can cost the host. Today `notAllowed` writes a sealed result, an outbox
       row, a result-stream entry and a `command_log` row per command (T017, FR-009), and FR-010 keeps every refusal until the
       person deletes it, so an unlisted sender can grow the store without limit. First amend FR-009 and FR-010 (through a
       clarify round, with a cap per sender for results and log rows and what happens beyond it, for example one coalesced
       log row with a count and no further result), then implement it in `AH/host/commands.rs` and `AH/host/store.rs` and
       test it in `AH/host/intake_tests.rs` (a flood from an unlisted sender stays under the cap; a listed sender is not affected).
       Do this before T068.
-- [ ] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's
+- [x] T068 Close out: tick the tasks, set the status of `spec.md`, and list in the pull request what is left for the design's
       steps 2 to 6 (the production seal and the ratchet's extraction, the Nostr adapter, the adapters of the real CLIs, pairing).
 
 ## Dependencies and order
