@@ -17,8 +17,9 @@ vault artifact; neither it nor the encrypted vault file is committed to git.**
 - The passphrase is generated during the build and is never written to tracked source or logs. It accompanies the vault
   only in the same workflow or release artifact, so anyone downloading that artifact can open it.
 - The vault content is deterministic from a public seed, while its encryption and passphrase are build-specific.
-  `src-tauri/examples/build_test_vault.rs` builds it, and a CI job checks that its content fingerprint equals the
-  constant in the app and uploads the vault with its passphrase as one artifact. The release attaches that artifact.
+  `src-tauri/examples/build_test_vault.rs` (planned, spec 111 T016) builds it, and a CI job (planned, T017) will check
+  that its content fingerprint equals the constant in the app and upload the vault with its passphrase as one artifact.
+  The release attaches that artifact. Both land with stage B (PR B); until then this is the rule they are built to.
 - The app recognises the vault by its identity and by the fingerprint of its entries, never by the passphrase.
 
 Principle I applies to every password and key, whether or not its associated data is public.
