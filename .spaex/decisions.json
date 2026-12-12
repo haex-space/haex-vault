@@ -10,7 +10,7 @@
       "com.github.haexmas.atoms.coding-guideline-python/python-testing": "0f62b93adadacac1d438e2018e46def8acab4a55b466e7d8679d87fdbffc6e99",
       "com.github.haexmas.atoms.coding-guideline-rust/rust": "63a539e9e99b16b0291b5d3ad894d34e096e70369fab3cd972a7256f95fd9729",
       "com.github.haexmas.atoms.coding-guideline-rust/rust-testing": "b685349d72cd388dfeda17d7978f8120c4db2b5b50a885d4e041793a9cb6c5d1",
-      "com.github.haexmas.atoms.general-coding/general-coding": "a759b069c42053e6bd83166ddfc0e3cd0ba5fb706acc333eebe063112b9f2893",
+      "com.github.haexmas.atoms.general-coding/general-coding": "1fec3e138432f2b8ace694a64f46b0987b386e2b42abc003f89621d58c030860",
       "com.github.haexmas.atoms.git-workflow/conventional-commit-messages": "1a7806e6df198e2fcb750341b41013e6d8fc31c6f4850b3def1f71dac737efc2",
       "com.github.haexmas.atoms.git-workflow/merge-strategy-no-squash": "b8255b2882a63f58218ec02837a769e93d8bab805f558c277d1167076162498d",
       "com.github.haexmas.atoms.git-workflow/pr-required-for-main": "1625384115901ebcae65f4434d47fe9b5db64f439be3f84e15cc79cb0a93bb6d",
@@ -37,7 +37,24 @@
       "com.github.haexmas.atoms.ui-design/ui-design": "ff4a4913b8f41a591d55eacf4fcb876224f787c110db8563ffaef7482a69ca54"
     }
   },
-  "open": [],
+  "open": [
+    {
+      "kind": "duplicate",
+      "summary": "Both passages require that any change to an artifact the agent consumes on later runs (instructions, skills, permissions, constitutions) be reviewed and merged only by a human, never by the agent itself.",
+      "passages": [
+        {
+          "scoped_id": "com.github.haexmas.atoms.general-coding/general-coding",
+          "text_hash": "4b11bd1c267ec3c69da5a6bc2582b763ee7fadafccb36a5e6c9197a1d0e3f4a2",
+          "text": "- When the repository has a remote that hosts pull requests (`git remote`\n  prints at least one name and the platform behind it, such as GitHub or\n  GitLab, offers pull requests), a change MUST reach the default branch through\n  a pull request from its topic branch. Push the topic branch and open the pull\n  request. Do not merge, fast-forward, or rebase the topic branch into the\n  default branch locally, and do not commit or push to the default branch\n  directly, even for a documentation or one-line change. The pull request\n  itself MAY be merged by a human or by an agent, on the hosting platform, once\n  the repository's merge requirements (required reviews, passing checks, branch\n  protection) are met. A change to an artifact the agent consumes on later\n  runs (instructions, skills, permissions, constitutions) is the exception: a\n  human MUST review and merge it; the agent never merges it."
+        },
+        {
+          "scoped_id": "com.github.haexmas.atoms.harness-governance/self-modifying-instructions-review-gated",
+          "text_hash": "d4fa0894355de0525c4f0162581a423a82f1077fd4a1c8a8615e43cca7a99933",
+          "text": "Any change an agent proposes to skill files, instruction snippets, permissions, constitutions themselves, or any other artifact the agent consumes on future runs **MUST** land as a proposed diff, a commit or PR, never an in-place auto-write; a human MUST review and merge it. A schema migration of a versioned config file (`.spaex/manifest.json`, `.spaex/decisions.json`, `.spaex/install.lock`, `.spaex/constitution.md`, or a successor schema) MUST run through an explicit migration verb (e.g. `spaex migrate decisions`) that writes candidate output to a `.migrated` sidecar rather than the original file, prints a reviewable diff, is deterministic given identical inputs, and supports `--dry-run`/`--check`; no in-place rewrite of a versioned config file by an agent or tool is permitted, and the review gate is the point at which the sidecar replaces the original. Unreviewed self-modification drifts: instructions overfit to one-off incidents, accumulate contradictions, and quietly change how agents behave in ways nobody chose."
+        }
+      ]
+    }
+  ],
   "decisions": {
     "0d2cd399b9a119a03b600e3c906bec535f03641b52dd6e089d8956afaee1d350": {
       "kind": "duplicate",
