@@ -19,6 +19,7 @@
 //! an interruption: an imported group replaces the same group, progress never falls, and the
 //! tables go last. A vault created after the update has empty tables, and the step only drops them.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use haex_crdt::rusqlite::params;
@@ -44,8 +45,8 @@ const PROGRESS_TABLE: &str = "sync_progress_no_sync";
 pub struct Imported {
     /// Parked groups now held by the crate.
     pub groups: usize,
-    /// Parked rows that could not move: unreadable or mixing deliveries. Their origins' progress
-    /// moved past them, so they come only if their device writes them again.
+    /// Parked rows that could not move: unreadable or mixing deliveries. The stored progress of
+    /// their origins stays behind, so the peers send those origins again.
     pub skipped: usize,
     /// Origins whose stored progress moved.
     pub origins: usize,
@@ -84,17 +85,28 @@ pub fn import(db: &Database) -> haex_crdt::Result<Imported> {
     };
     let mut imported = Imported::default();
     let mut groups = Vec::with_capacity(parked.len());
+    let mut skipped_origins = BTreeSet::new();
     if !parked.is_empty() {
         let signer = DeviceSigner::of(db).ok_or_else(|| {
             haex_crdt::Error::consumer("sync: no signature provider to sign the parked groups")
         })?;
         for row in parked {
+            let origin = crate::sync::progress::origin_of(&row.hlc);
             match imported_group(&signer, row)? {
                 Some(group) => groups.push(group),
-                None => imported.skipped += 1,
+                None => {
+                    imported.skipped += 1;
+                    skipped_origins.extend(origin);
+                }
             }
         }
     }
+    // A row that could not move is gone with the table. Its origin's progress is left out, so
+    // the peers send that origin again instead of counting the row as received.
+    let stored: Vector = stored
+        .into_iter()
+        .filter(|(origin, _)| !skipped_origins.contains(origin))
+        .collect();
     imported.groups = db.import_held(groups)?;
     imported.origins = stored.len();
     db.import_progress(&stored)?;

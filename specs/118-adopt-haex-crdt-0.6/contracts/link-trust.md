@@ -29,5 +29,6 @@ TrustChunk {
 
 The host sends `Trust` when the complete frame fits `FRAME_LIMIT`; otherwise it sends sequential 64 KiB `TrustChunk`
 messages and marks the last one complete. The joiner assembles and validates the entire history before installing
-signers or accepting snapshot pages. The `Transfer` list that names the joiner follows as today. Trust writes are
+signers or accepting snapshot pages. The history may add up to 64 MiB at most: the host refuses to send more, and the
+joiner ends the link as soon as the chunks received so far exceed it. The `Transfer` list that names the joiner follows as today. Trust writes are
 cancelled with their link attempt.

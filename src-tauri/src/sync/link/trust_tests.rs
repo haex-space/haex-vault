@@ -154,3 +154,33 @@ async fn an_abort_or_another_message_instead_of_the_lists_ends_the_link() {
     let (result, _) = receive(&joiner, &other).await;
     assert!(matches!(result, Err(LinkError::Protocol(_))), "{result:?}");
 }
+
+#[tokio::test]
+async fn a_trust_history_beyond_the_total_limit_is_rejected_while_it_arrives() {
+    const LIMIT: usize = 16 * TRUST_CHUNK_SIZE;
+    let (mut host, mut from_host) = duplex(4 * LIMIT);
+    // One chunk more than the limit allows, every one of them well formed.
+    for _ in 0..=LIMIT / TRUST_CHUNK_SIZE {
+        write_value(
+            &mut host,
+            &LinkMessage::TrustChunk {
+                vault_pubkey: [0; 32],
+                bytes: vec![0; TRUST_CHUNK_SIZE],
+                complete: false,
+            },
+            FRAME_LIMIT,
+        )
+        .await
+        .expect("send trust chunk");
+    }
+
+    let result = read_trust(&mut from_host, LIMIT).await;
+
+    assert!(
+        matches!(
+            result,
+            Err(LinkError::Protocol("device-list history too large"))
+        ),
+        "{result:?}"
+    );
+}

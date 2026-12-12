@@ -23,6 +23,12 @@ use crate::sync::wire::{write_value, FRAME_LIMIT};
 /// Keep each trust frame small so a stopped reader cannot hold a link task on a huge write.
 const TRUST_CHUNK_SIZE: usize = 64 * 1024;
 
+/// The most bytes the device-list history may add up to, on the sender and on the receiver. The
+/// timeout of a frame restarts with each chunk, so without a total a peer that proved the link
+/// code could grow the receiver's buffer for as long as it kept sending. Far above the history of
+/// any real vault, and apart from [`FRAME_LIMIT`], so multi-frame histories still work.
+const MAX_TRUST_HISTORY: usize = 64 * 1024 * 1024;
+
 /// The `Trust` message of the main device: its vault key and every device list that key signed.
 pub(super) async fn trust_message(replica: &Arc<Replica>) -> Result<LinkMessage, LinkError> {
     let replica = Arc::clone(replica);
@@ -72,6 +78,12 @@ pub(super) async fn send_trust<W: AsyncWrite + Unpin + Send>(
         write_value(send, &message, FRAME_LIMIT).await?;
         return Ok(());
     }
+    if bytes.len() > MAX_TRUST_HISTORY {
+        return Err(LinkError::List(format!(
+            "the device-list history of {} bytes exceeds the limit of {MAX_TRUST_HISTORY} bytes",
+            bytes.len()
+        )));
+    }
     let chunks = bytes.chunks(TRUST_CHUNK_SIZE);
     let count = chunks.len();
     if count == 0 {
@@ -102,24 +114,18 @@ pub(super) async fn send_trust<W: AsyncWrite + Unpin + Send>(
     Ok(())
 }
 
-/// Receives the main device's `Trust` message and hands the signers of its effective list to this
-/// vault's provider before the first page. Returns the vault key the snapshot must carry. Without
-/// a valid list the link ends with [`AbortReason::Incompatible`].
-pub(super) async fn receive_trust<W, R>(
-    send: &mut W,
+/// Reads the `Trust` message, or the chunks that make it up, and holds the history to `limit`
+/// bytes in total.
+async fn read_trust<R: AsyncRead + Unpin + Send>(
     recv: &mut R,
-    replica: &Arc<Replica>,
-) -> Result<[u8; 32], LinkError>
-where
-    W: AsyncWrite + Unpin + Send,
-    R: AsyncRead + Unpin + Send,
-{
+    limit: usize,
+) -> Result<([u8; 32], Vec<StoredList>), LinkError> {
     let first = read_message(recv, FRAME_LIMIT).await?;
-    let (vault, lists) = match first {
+    match first {
         LinkMessage::Trust {
             vault_pubkey,
             lists,
-        } => (vault_pubkey, lists),
+        } => Ok((vault_pubkey, lists)),
         LinkMessage::TrustChunk {
             vault_pubkey,
             bytes,
@@ -151,6 +157,9 @@ where
                         {
                             return Err(LinkError::Protocol("invalid device-list history chunk"));
                         }
+                        if archive.len().saturating_add(bytes.len()) > limit {
+                            return Err(LinkError::Protocol("device-list history too large"));
+                        }
                         archive.extend_from_slice(&bytes);
                         complete = final_chunk;
                     }
@@ -160,11 +169,26 @@ where
             }
             let lists = postcard::from_bytes(&archive)
                 .map_err(|_| LinkError::Protocol("invalid device-list history"))?;
-            (vault_pubkey, lists)
+            Ok((vault_pubkey, lists))
         }
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the vault's device lists")),
-    };
+    }
+}
+
+/// Receives the main device's `Trust` message and hands the signers of its effective list to this
+/// vault's provider before the first page. Returns the vault key the snapshot must carry. Without
+/// a valid list the link ends with [`AbortReason::Incompatible`].
+pub(super) async fn receive_trust<W, R>(
+    send: &mut W,
+    recv: &mut R,
+    replica: &Arc<Replica>,
+) -> Result<[u8; 32], LinkError>
+where
+    W: AsyncWrite + Unpin + Send,
+    R: AsyncRead + Unpin + Send,
+{
+    let (vault, lists) = read_trust(recv, MAX_TRUST_HISTORY).await?;
     let signer = DeviceSigner::of(replica.db())
         .ok_or_else(|| LinkError::List("this vault has no signature provider".into()))?;
     match signer.trust_lists(&vault, &lists) {

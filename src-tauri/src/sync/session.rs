@@ -301,8 +301,12 @@ async fn pull(
     connection: &Connection,
     peer: &Peer,
 ) -> Result<(), SessionError> {
-    // A device list may have arrived on another way since the last pull (spec 118, FR-014).
-    refresh_signers(ctx).await?;
+    // A device list may have arrived on another way since the last pull (spec 118, FR-014). What
+    // it lets apply is reported like what a pull applied.
+    let released = refresh_signers(ctx).await?;
+    if !released.is_empty() {
+        (ctx.on_applied)(released);
+    }
     // haex-crdt starts the pull: its vector is the progress, lowered below the groups held for a
     // fresh copy, and it forgets what a refused group held back, which this pull sends again.
     let own = pull_vector(&ctx.replica).await?;
@@ -372,7 +376,7 @@ async fn pull_pages(
         ctx.bump.send_modify(|n| *n = n.wrapping_add(1));
     }
     if tables.contains("device_lists") {
-        refresh_signers(ctx).await?;
+        tables.extend(refresh_signers(ctx).await?);
     }
     if tables.contains("vault_key_envelopes") || tables.contains("device_lists") {
         unwrap_envelopes(ctx).await?;
@@ -384,8 +388,8 @@ async fn pull_pages(
 }
 
 /// Reloads the signers of the vault from its device lists and retries the changes the crate holds
-/// for a signer it did not know (spec 118, FR-014).
-async fn refresh_signers(ctx: &SessionContext) -> Result<(), SessionError> {
+/// for a signer it did not know (spec 118, FR-014). Returns the tables of the groups that applied.
+async fn refresh_signers(ctx: &SessionContext) -> Result<BTreeSet<String>, SessionError> {
     // Counted with the vault's close: the blocking thread goes on writing when the session ends,
     // so the close must wait for it.
     let held = ctx
@@ -393,7 +397,7 @@ async fn refresh_signers(ctx: &SessionContext) -> Result<(), SessionError> {
         .hold()
         .map_err(crate::sync::inbound::InboundError::from)?;
     let replica = Arc::clone(&ctx.replica);
-    tokio::task::spawn_blocking(move || {
+    let released = tokio::task::spawn_blocking(move || {
         // Bound after the token, so it drops first: the close waits until the database
         // reference is gone.
         let _held = held;
@@ -401,7 +405,7 @@ async fn refresh_signers(ctx: &SessionContext) -> Result<(), SessionError> {
         crate::sync::column_signer::refresh(replica.db())
     })
     .await??;
-    Ok(())
+    Ok(released)
 }
 
 /// Serves the other side's pulls, one at a time.

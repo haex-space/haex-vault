@@ -14,7 +14,7 @@
 //! reloads it with [`refresh`] when the device lists may have changed.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
 use haex_crdt::{
@@ -182,12 +182,15 @@ impl DeviceSigner {
         changed
     }
 
-    fn held_retry_pending(&self) -> bool {
-        self.read().held_retry_pending
+    /// Takes the request to retry held groups: `true` when one was pending. A refresh that sets
+    /// it again meanwhile is not lost, since the flag is clear again and the next call sees it.
+    fn claim_held_retry(&self) -> bool {
+        std::mem::take(&mut self.write().held_retry_pending)
     }
 
-    fn held_retry_completed(&self) {
-        self.write().held_retry_pending = false;
+    /// Puts a claimed request back, as a retry that failed leaves its groups held.
+    fn restore_held_retry(&self) {
+        self.write().held_retry_pending = true;
     }
 
     fn read(&self) -> RwLockReadGuard<'_, State> {
@@ -253,30 +256,33 @@ impl SignatureProvider for DeviceSigner {
 }
 
 /// Reloads the signers of `db` and, when they changed, retries the groups the crate holds, so a
-/// change of a device that a new list names applies (FR-014).
-pub fn refresh(db: &Database) -> haex_crdt::Result<()> {
+/// change of a device that a new list names applies (FR-014). Returns the tables the released
+/// groups changed, for the follow-up work after a sync.
+pub fn refresh(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
     let Some(signer) = DeviceSigner::of(db) else {
-        return Ok(());
+        return Ok(BTreeSet::new());
     };
     query::read(db, |r| signer.reload(r))?;
     retry_pending(db)
 }
 
-/// Retries held groups after a trust change, retaining the retry request if the crate errors.
-pub fn retry_pending(db: &Database) -> haex_crdt::Result<()> {
+/// Retries held groups after a trust change, and returns the tables they changed. The request is
+/// claimed before the retry, so one that arrives meanwhile stays; a retry that errors puts it
+/// back, and a later refresh makes another attempt even though the signer map is current.
+pub fn retry_pending(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
     let Some(signer) = DeviceSigner::of(db) else {
-        return Ok(());
+        return Ok(BTreeSet::new());
     };
-    if !signer.held_retry_pending() {
-        return Ok(());
+    if !signer.claim_held_retry() {
+        return Ok(BTreeSet::new());
     }
-    let outcome = db.retry_held()?;
-    crate::sync::security_log::refused_groups(
-        &outcome.refused,
-        crate::sync::security_log::EARLIER_DELIVERY,
-    );
-    signer.held_retry_completed();
-    Ok(())
+    match crate::sync::inbound::retry::try_retry(db) {
+        Ok(released) => Ok(released.tables),
+        Err(error) => {
+            signer.restore_held_retry();
+            Err(error)
+        }
+    }
 }
 
 /// Runs `write` in one transaction of `db` and, once it has committed, reloads the signers: a

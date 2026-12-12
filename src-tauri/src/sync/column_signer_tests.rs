@@ -306,6 +306,40 @@ fn the_same_lists_twice_change_nothing_the_second_time() {
 }
 
 #[test]
+fn a_retry_request_is_claimed_once_and_a_newer_one_is_not_lost() {
+    let keys = DeviceKeys::generate();
+    let signer = signer_with(&keys);
+    let vault = vault();
+    assert!(!signer.claim_held_retry(), "no signer changed yet");
+
+    let second = DeviceKeys::generate().device_pubkey;
+    let lists = [stored_list(&vault, &[keys.device_pubkey, second], None)];
+    assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
+    assert!(signer.claim_held_retry(), "the change asks for a retry");
+    assert!(
+        !signer.claim_held_retry(),
+        "claimed, so a second caller skips"
+    );
+
+    // Another list arrives while the first retry runs: its request stays for the next call.
+    let third = DeviceKeys::generate().device_pubkey;
+    let lists = [stored_list(
+        &vault,
+        &[keys.device_pubkey, second, third],
+        None,
+    )];
+    assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
+    assert!(
+        signer.claim_held_retry(),
+        "the newer request was not cleared"
+    );
+
+    // A retry that failed asks for another attempt.
+    signer.restore_held_retry();
+    assert!(signer.claim_held_retry());
+}
+
+#[test]
 fn the_preimage_hlc_is_its_fourth_field() {
     assert_eq!(preimage_hlc(&preimage("123/abc")), Some("123/abc"));
     assert_eq!(preimage_hlc(&[0, 0, 0, 9]), None);

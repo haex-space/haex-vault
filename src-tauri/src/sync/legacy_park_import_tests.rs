@@ -182,11 +182,26 @@ fn a_group_that_cannot_be_read_is_skipped_and_the_rest_moves() {
         .map(drop)
     })
     .expect("park");
+    let (other, top) = (Uuid::new_v4(), hlc(a, 7_000_000_000_000_000_900));
+    let top_other = hlc(other, 7_000_000_000_000_000_800);
+    store_progress(&db, a, &top);
+    store_progress(&db, other, &top_other);
 
     let imported = import(&db).expect("import");
 
     assert_eq!((imported.groups, imported.skipped), (1, 1));
     assert!(!has_table(&db, PARKED_TABLE));
+    // The origin of the row that was lost keeps no stored progress, so its peers send it again;
+    // another origin keeps its progress.
+    let progress = db.progress().expect("progress");
+    assert!(
+        progress
+            .get(&a)
+            .is_none_or(|reached| haex_crdt::compare_hlc_strings(reached, &top).is_lt()),
+        "{progress:?}"
+    );
+    assert_eq!(progress.get(&other), Some(&top_other));
+    assert_eq!(imported.origins, 1);
 }
 
 #[test]

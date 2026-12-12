@@ -168,8 +168,12 @@ fn a_change_of_a_device_no_list_names_waits_until_a_list_names_it() {
     assert!(!main.device.db().held_groups().expect("held").is_empty());
 
     main.add(&other);
-    column_signer::refresh(main.device.db()).expect("reload the signers");
+    let released = column_signer::refresh(main.device.db()).expect("reload the signers");
     assert_eq!(title(&main.device, "early").as_deref(), Some("waits"));
+    assert!(
+        released.contains("chat_threads"),
+        "the tables of the released groups are reported: {released:?}"
+    );
 }
 
 #[test]
