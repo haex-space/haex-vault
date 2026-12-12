@@ -48,13 +48,15 @@ As a maintainer, I want failing checks to retain useful diagnostics, so I can te
 
 ### Functional Requirements
 
-- **FR-001**: CI MUST run the full current check set for every pull request and every push to `main`, including documentation-only changes.
+- **FR-001**: CI MUST run the full current check set for every pull request and every push to `main`, including documentation-only changes. The one exception is FR-009.
 - **FR-002**: The Android end-to-end environment MUST use a wall clock aligned with the CI host before tests begin.
 - **FR-003**: The Android end-to-end runner MUST verify clock alignment and fail with a clear setup error if it cannot establish it.
 - **FR-004**: Repository-controlled causes of repeated main-branch failures MUST be fixed at the failing code, test or setup boundary.
 - **FR-005**: A fix for a reproducible failure MUST include a regression check at a seam that exercises the failure pattern.
 - **FR-006**: CI MUST preserve failure artifacts and distinguish test failures from setup timeouts and runner failures.
 - **FR-007**: CI MUST NOT pass a required check by skipping its tests or by converting a reproducible test failure into a warning.
+- **FR-009**: The Windows and macOS platform probes MUST run on every push to `main`, manual run and release run. A pull request MUST run them when it changes the files they exercise (files, extensions, agent browser, voice, platform layer, probe scripts, crate manifest and build inputs, this workflow) or a platform-specific `cfg`; otherwise they are skipped. Reason: they compile the crate in the release profile on slow runners and took one to three hours per pull request.
+- **FR-010**: The drives and stream tests of a platform probe MUST compile the crate's tests once (one `cargo test` invocation), before clippy.
 - **FR-008**: Existing full-suite coverage and branch-protection check names MUST remain in place.
 
 ### Key Entities
@@ -67,7 +69,7 @@ As a maintainer, I want failing checks to retain useful diagnostics, so I can te
 
 ### Measurable Outcomes
 
-- **SC-001**: Documentation-only and code-changing pull requests and pushes to `main` all execute the full current check set.
+- **SC-001**: Documentation-only and code-changing pull requests and pushes to `main` all execute the full current check set, except that a pull request skips the Windows and macOS platform probes when it touches nothing they exercise (FR-009).
 - **SC-002**: Before Android scenarios start, the emulator wall clock is within five seconds of the CI host clock.
 - **SC-003**: The Android scenarios that previously failed with expired Blossom authorization and storage authorization pass with synchronized clocks.
 - **SC-004**: The resulting full CI run completes with every required job successful.

@@ -22,6 +22,8 @@ profile or an assignment (spec 021 FR-016). Errors reach the user as toasts; the
 | `agent_profile_active_set` | `{ profileId }`                  | none                 | makes a profile active; unknown profile is `profile_missing`; refreshes live sessions                                                                                                               |
 | `agent_subjects_list`      | none                             | `AgentSubjectView[]` | the agents of every device and the built-in models, each `{ subject, kind, name, device, profileId, profileName, status? }`                                                                         |
 
+For an external agent `agent_membership_set` with `member: true` deletes its other memberships in the same write (FR-006, revised 2026-12-10), so its `profiles` has at most one entry.
+
 `AgentSubjectView` carries `profiles: { id, name }[]` (the memberships, "Standard" not among them), `profileId`/`profileName` (the profile that applies to it now), `inStandard` and `available` (PR I: whether a model is in "Standard", and whether the chat offers it now, FR-006b; always `true` for an agent). `AgentSubjectView.kind` is `external`, `subscription` (Abo-Agent) or `builtin`. `device` is the alias of the device
 an agent is registered on (absent for a model). `status` is present for registered agents (`registered`, `expired`,
 `blocked`). A model that is assigned but not offered any more is listed with `missing: true` so it can be removed

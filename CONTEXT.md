@@ -791,6 +791,34 @@ What neither the user nor haex-vault wrote: what the browser and the web search 
 extension tools return (mail), files and messages from contacts, and what an Abo-Agent's own
 tools read. After it, every write of that conversation to the Gedächtnis asks the user first.
 
+### Remote agent host (spec 114)
+
+**Agent host** (host):
+A machine that runs agents (Claude Code, Codex) for the person and lets the devices of one vault follow and steer them
+over Nostr relays. It has its own key pair and knows only the vault's public key; it is not a linked device, does not
+sync and cannot open the vault (ADR 0032). Its transcript is device-local data under `<AppLocalData>/agent-host/`.
+_Avoid_: "remote" alone, "server".
+
+**Controller**:
+A device of the vault that commands an Agent host and shows what it does: today the phone. Only a device on the vault's
+signed device list is one; the host refuses anyone else.
+_Avoid_: "client", "remote control" (the vendors' own features carry that name).
+
+**Host session**:
+One run of an agent on an Agent host, from its start to `done` or `error`, with its own numbered events. Not the chat's
+**Active Session** (the loaded model), not the **Sitzung (wm session)** (open windows) and not the **vault session**
+(unlock to lock). The code and the wire keep the name `session`.
+_Avoid_: "session" alone in text and UI.
+
+**Request**:
+An open question or approval of a Host session that waits for an answer from a Controller; the first answer wins and
+closes it for every device. It mirrors the **Rückfrage** of the local chat, for an agent on another machine.
+_Avoid_: "prompt" (that is the text an agent is started with).
+
+**Control stream**:
+The one stream of results a host keeps for each Controller, numbered on its own, apart from the events of the Host
+sessions; every command gets its result there, also a command on a session.
+
 ### Internationalisierung (i18n)
 
 All user-visible text uses `@nuxtjs/i18n`. Backend commands and

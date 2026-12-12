@@ -25,7 +25,7 @@ const fieldLabels = useFieldLabels()
 const { errString } = useErrorString()
 const router = useTabRouter()
 const store = usePasswordsStore()
-const selection = usePasswordsSelectionStore()
+const selection = usePasswordsSelection()
 const { setTagsAsync } = usePasswords()
 const actions = usePasswordsActions()
 

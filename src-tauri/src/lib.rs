@@ -39,6 +39,7 @@ pub mod message_history;
 pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
+mod navigation_guard;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;

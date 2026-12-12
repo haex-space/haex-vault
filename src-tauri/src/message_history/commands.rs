@@ -1,7 +1,7 @@
 //! The commands of the message history (spec 117 `contracts/commands.md`).
 //!
 //! The list merges the kept toasts, the diagnostic log and the extension logs of this device
-//! (`merge.rs`, research R6); the filters of kind and text come with user story 3.
+//! (`merge.rs`, research R6), through the filters of kind, source and text (user story 3).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -130,17 +130,17 @@ pub(crate) async fn list(
     now: i64,
 ) -> Result<MessageHistoryPage> {
     let limit = query.limit.clamp(1, MAX_LIMIT) as usize;
-    let wants = |source| query.sources.is_empty() || query.sources.contains(&source);
+    let filter = merge::Filter::of(&query);
     let (with_toasts, with_extensions) = (
-        wants(MessageHistorySource::Toast),
-        wants(MessageHistorySource::Extension),
+        filter.wants(MessageHistorySource::Toast),
+        filter.wants(MessageHistorySource::Extension),
     );
     let bound = match (query.newer_than, query.older_than) {
         (Some(cursor), _) => Bound::NewerThan(cursor),
         (None, Some(cursor)) => Bound::OlderThan(cursor),
         (None, None) => Bound::Newest,
     };
-    let (records, log_readable) = if wants(MessageHistorySource::Log) {
+    let (records, log_readable) = if filter.wants(MessageHistorySource::Log) {
         match sources::read_log(folder).await {
             Some(records) => (records, true),
             None => (Vec::new(), false),
@@ -169,7 +169,7 @@ pub(crate) async fn list(
                     q, device, &bound, &names, &mut error,
                 )));
             }
-            let page = merge::page(streams, &bound, limit);
+            let page = merge::page(streams, &bound, limit, &filter);
             match error {
                 Some(error) => Err(error),
                 None => Ok(page),
