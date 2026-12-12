@@ -146,7 +146,8 @@ async function loadNewestAsync(resetPagination = false) {
     more.value = page.more
     hasInstalledPage = true
   } catch (error) {
-    if (!disposed && current === generation && revision === listRevision) failed(error)
+    if (!disposed && current === generation && revision === listRevision)
+      failed(error)
   } finally {
     if (current === generation) loading.value = false
   }
