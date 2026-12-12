@@ -884,6 +884,11 @@
           "purpose": "Which tables changed and how changes are written down.",
           "reason": "Deleting it breaks the sync of this vault."
         },
+        "agent-host": {
+          "name": "Agent host",
+          "purpose": "What agents on this device did when controlled from another device, and the commands it took.",
+          "reason": "Deleting it would let a command that is still valid run a second time."
+        },
         "installation": {
           "name": "Identity of this installation",
           "purpose": "The id that identifies this device to its own vaults.",
@@ -2274,6 +2279,21 @@
       "loading": "Loading messages …",
       "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
       "older": "Load older",
+      "filters": {
+        "title": "Filters",
+        "kinds": "Kind",
+        "sources": "Source",
+        "search": "Search",
+        "searchPlaceholder": "Text or origin",
+        "all": "All",
+        "sourceNames": {
+          "toast": "Messages of the app",
+          "log": "Log lines",
+          "extension": "Extension logs"
+        },
+        "noMatch": "No entry matches the filters.",
+        "reset": "Reset filters"
+      },
       "kinds": {
         "error": "Error",
         "warning": "Warning",

@@ -35,7 +35,7 @@ watch(
     if (message) toast.error(message, { id: 'passwords-load-failed' })
   },
 )
-const selection = usePasswordsSelectionStore()
+const selection = usePasswordsSelection()
 const clipboard = usePasswordsClipboardStore()
 const actions = usePasswordsActions()
 
