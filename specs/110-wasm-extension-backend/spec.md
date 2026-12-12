@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: Draft (amended 2026-12-12: the backend gets full parity with the frame, see Clarifications)
 
 **Input**: User description (operator, 2026-12-04): phase 1 of the extension backend. A haextension may ship a
 backend as a WebAssembly component that haex-vault runs. In scope: the runtime (one engine per process, a fresh
@@ -21,6 +21,11 @@ host-side default limits. The design is
 [ADR-0004](../../docs/adr/0004-extension-protocol-split.md) and
 [ADR-0008](../../docs/adr/0008-extension-bundle-signature-and-sql-authorizer.md); the decision is recorded in
 [ADR-0030](../../docs/adr/0030-extension-backends-are-webassembly.md).
+
+**Amendment input** (operator, 2026-12-12): the backend MUST be able to do everything its extension may do through
+its permissions, and MUST NOT be able to do more. It is not limited to a short list of methods. A request that needs a
+permission the extension does not hold raises the permission dialog of the extension, as a request from the frame does.
+Whatever a backend starts must end when the user logs out of the vault or closes it.
 
 ## Background
 
@@ -39,9 +44,10 @@ does not yet offer devices; those are later phases of the same design.
 
 Three decisions from the design shape the scope:
 
-- **The backend has no rights of its own.** Every request it makes is checked against the confirmed manifest grants
-  of its extension, exactly as a request from the frame is. There is no second permission model and no second list of
-  methods.
+- **The backend has no rights of its own, and no fewer than its extension.** Every request it makes is checked
+  against the confirmed manifest grants of its extension, exactly as a request from the frame is. There is no second
+  permission model and no second list of methods: whatever the frame may call, the backend may call, with one
+  exception that guards against recursion (FR-024).
 - **Nothing is kept between invocations.** Every call starts from a clean state. Anything an extension needs to keep
   goes into its own database tables or key-value store, which the host already provides. This keeps the behaviour
   the same on a phone, where the system can end the app at any moment.
@@ -64,6 +70,21 @@ Three decisions from the design shape the scope:
   time, or finds the queue full, fails with the error class `busy`.
 - Q: What happens to running and waiting calls when the extension is updated or removed? → A: They are cancelled and
   fail with a typed error (class `cancelled`). Only then does the new version apply, or the extension is gone.
+
+### Session 2026-12-12
+
+- Q: Which host methods may a backend call? → A: All that the frame may call, with the same checks, the same prompts
+  and the same effect. The only exception is `backend.call` (FR-024). The earlier fixed list of methods (database,
+  key-value storage, log, context) is dropped, and so is the rule that excludes methods that show a window.
+- Q: Who is asked when a backend needs a permission its extension does not hold? → A: The user, with the permission
+  dialog of the extension, exactly as for the same request from the frame. In this phase an invocation is always
+  started by an open frame, which is where the dialog is raised.
+- Q: What happens to things a backend starts (a shell session, a file watch, a peer lobby, a model job)? → A: They
+  belong to the extension as if its frame had started them, and end under the same conditions. In addition, nothing a
+  backend runs or started MUST outlive the vault session: logging out, locking or closing the vault ends all of it.
+- Q: How is a method that can block (network, files, shell, mail, model) held to the wall-clock bound? → A: Every
+  such method honours the invocation's deadline and cancellation, so the bound holds for the whole invocation and not
+  only between host calls.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -103,13 +124,17 @@ Whatever the extension was not granted, the backend cannot do either, however th
 the page. The feature is only acceptable if it adds no rights. This is a security property and belongs in the first
 slice, not a later one.
 
-**Independent Test**: Run a test backend that tries every host method it can name, a table it holds no grant for, and
-a core table. Each is refused exactly as the same request from the frame would be.
+**Independent Test**: Run a test backend that tries every host method of the dispatch table, a table it holds no
+grant for, and a core table. Each gets exactly the outcome the same request from the frame gets: it passes where the
+frame's would, it prompts where the frame's would, and it is refused where the frame's would be.
 
 **Acceptance Scenarios**:
 
 1. **Given** a backend that calls a host method the frontend bridge does not offer, **When** it runs, **Then** the
    call is refused and nothing is executed.
+   1a. **Given** a backend whose extension holds the permission for a host method the frame may call (for example a
+   network request, a file read or a shell), **When** the backend calls it, **Then** it runs with the same effect as the
+   same call from the frame.
 2. **Given** a backend that reads a table of another extension it holds no grant for, **When** it runs, **Then** the
    user is asked as for the same read from the frame and the answer decides. A read of any table of haex-vault itself
    is refused whatever the answer, because no grant can reach core tables.
@@ -119,12 +144,19 @@ a core table. Each is refused exactly as the same request from the frame would b
    answer.
 4. **Given** a backend whose extension holds a confirmed grant, **When** the backend uses that grant, **Then** the
    call passes and has the same effect as the same call from the frame.
-5. **Given** a host method that opens a window of its own (a dialog, a picker), **When** a backend calls it, **Then** it is
-   refused, because a backend has no window.
+5. **Given** a host method that shows something to the user (a dialog, a picker), **When** a backend calls it during
+   an invocation started by an open frame, **Then** it is shown by that frame as if the frame had called it. If the
+   frame is closed, the call fails with a typed error and nothing is shown.
 6. **Given** a backend that passes another extension's identity in its payload, **When** it runs, **Then** the host
    still treats every request as coming from the extension the backend belongs to.
 7. **Given** a backend that calls `backend.call` through the host function, **When** it runs, **Then** the call is
    refused as a method that does not exist for backends, and no second invocation starts.
+8. **Given** a backend that started a shell session, a file watch or a model job, **When** the user logs out of the
+   vault, locks it or closes it, **Then** the invocation, if it still runs, is cancelled and everything the backend
+   started has ended before the vault finishes closing.
+9. **Given** a backend blocked in a slow host call (a network request that does not answer), **When** the wall-clock
+   bound passes, **Then** the call is ended and the invocation fails with the `timeout` class within the bound of
+   SC-002.
 
 ---
 
@@ -194,6 +226,15 @@ is refused with a specific reason.
   something the payload names.
 - The component is valid on one platform and not on another. Because the same file is used everywhere, this should
   not happen; if the host cannot load it, install or first call fails with the reason.
+- A backend calls a host method that has an effect outside the invocation (send a mail, write a file) and the
+  invocation is repeated after a permission prompt (FR-023). The host does not undo the effect; the repeat runs the
+  backend again from the start. The author rule applies: request what may prompt before the first effect, or make
+  effects idempotent.
+- A backend starts something that goes on after the invocation (a file watch, a shell session). It belongs to the
+  extension, as if the frame had started it. Events and output reach the frame the way they do for a frame-started one;
+  the backend is not running and receives nothing.
+- The frame that started the invocation closes while the backend runs. Host calls that need the frame fail with a typed
+  error; the invocation itself ends as bounded by FR-014.
 - A database statement a backend sends is refused. The backend sees an error result for that one call and may go on;
   what the database rules guarantee for a refused statement is unchanged.
 - The host's default limits are lower than what an extension's request asks for. The request is recorded and the
@@ -221,10 +262,17 @@ is refused with a specific reason.
   from the frame) and which returns a result or an error.
 - **FR-008**: The backend MUST be able to call the host through one generic function that takes a method name and a
   JSON parameter string and returns a JSON result or an error.
-- **FR-009**: That function MUST go through the same deny-by-default dispatch as the frontend bridge. A method not in
-  the dispatch table MUST be refused, and no method MUST exist for backends that does not exist for frames.
-- **FR-010**: Methods that open a window or interface of their own (dialogs, pickers, anything a method shows) MUST
-  NOT be available to a backend. The permission prompt of FR-012 is the host's own and is not such a method.
+- **FR-009**: That function MUST go through the same deny-by-default dispatch as the frontend bridge. Every method the
+  frame may call MUST be available to a backend with the same behaviour, the same checks and the same prompts, with
+  the single exception of FR-024. A method not in the dispatch table MUST be refused, and no method MUST exist for
+  backends that does not exist for frames.
+- **FR-010**: Methods that show something to the user or act on the frame (dialogs, pickers, notifications, header,
+  tab attention, events) MUST be available to a backend and MUST act on the frame that started the invocation, as if
+  that frame had called them. If that frame is no longer open, such a call MUST fail with a typed error and MUST NOT
+  show anything. [NEEDS CLARIFICATION: a dialog or picker waits for the user, who needs longer than the wall-clock
+  bound. Does the time the user takes not count against FR-014 (as FR-023 says for permission prompts, which end the
+  call), does the method count against it and so practically fail, or does it end the invocation like a prompt and let
+  the caller repeat?]
 - **FR-011**: Every request from a backend MUST be checked against the confirmed manifest grants of its extension,
   with the same checks as a request from its frame, including the two-layer check on database statements. A backend
   MUST NOT have any right its extension does not have.
@@ -264,7 +312,20 @@ is refused with a specific reason.
   and repeats the call after the answer, as a new invocation. No limit of an invocation runs for the time the user
   takes. If the extension's frame is closed while the prompt is open, the prompt MUST be withdrawn.
 - **FR-024**: A backend MUST NOT be able to start an invocation of any backend, its own included. The call from the
-  frame (`backend.call`) MUST NOT be available through the host function.
+  frame (`backend.call`) MUST NOT be available through the host function. It is the only method of the dispatch table
+  that the frame has and the backend lacks.
+- **FR-025**: The difference between the methods of the frame and those of a backend MUST be pinned by a test: a method
+  added to the dispatch table is available to backends without further action, and the test MUST fail if the list of
+  methods a backend lacks grows beyond `backend.call`.
+- **FR-026**: Every host method that can block (network, file system, shell, peers, mail, model, anything that waits on
+  an outside party or on the user) MUST honour the invocation's wall-clock deadline and cancellation. A blocked call
+  MUST end in time, release what it held, and make the invocation end with the class that names the bound or the
+  cancellation. The deadline MUST NOT be checked only after the host call returns.
+- **FR-027**: Whatever a backend starts through a host method (a shell session, a file watch, a peer lobby, a model
+  job, a notification) MUST belong to the extension and MUST end under the same conditions as when the frame starts
+  it. In addition, when the user logs out of the vault, locks it or closes it, every running and waiting invocation
+  MUST be cancelled and everything a backend started MUST end, before the vault finishes closing. No invocation and
+  nothing it started MUST outlive the vault session.
 
 ### Key Entities
 
@@ -286,10 +347,11 @@ is refused with a specific reason.
   call needs no change to haex-vault itself.
 - **SC-002**: A backend that never returns ends with a timeout error within one second of the wall-clock limit, and
   the vault's interface stays responsive for the whole time.
-- **SC-003**: A test backend gets nothing its extension could not get from its frame. In a corpus of bypass attempts
-  (methods not offered, core tables, window-only methods, forged identity), none succeeds. For requests the user can
-  grant (a foreign table, an undeclared permission) none succeeds without the user's answer. The same corpus gives
-  the same outcome when the frame sends the requests.
+- **SC-003**: A test backend gets exactly what its extension gets from its frame: not more and not less. In a corpus
+  of bypass attempts (methods not offered, core tables, forged identity, `backend.call`), none succeeds. For requests
+  the user can grant (a foreign table, an undeclared permission) none succeeds without the user's answer. For every
+  method of the dispatch table other than `backend.call`, the same request gives the same outcome when the frame sends
+  it and when a backend sends it.
 - **SC-004**: After an invocation that failed, timed out or ran out of memory, the next invocation of the same
   extension and of every other extension runs normally.
 - **SC-005**: Two consecutive calls to the same backend show no data kept in memory between them, in every test.
@@ -301,6 +363,11 @@ is refused with a specific reason.
   before the phase is closed.
 - **SC-009**: Under a burst of calls above the limits, every call ends with a result or a typed error, none is lost,
   and calls of one extension never delay the calls of another beyond the device-wide bound.
+- **SC-010**: With a backend invocation blocked in a host call and with a shell session, a file watch and a model job
+  started by a backend, logging out or closing the vault ends all of them, and the vault finishes closing within its
+  normal limits.
+- **SC-011**: A host call that never answers ends with the `timeout` class within one second of the wall-clock limit,
+  for every method that can block.
 
 ## Assumptions
 
@@ -318,10 +385,13 @@ is refused with a specific reason.
 - The user is asked about a backend in two ways in this phase: at install, with the permissions the manifest
   declares, and during a call from the frame, when the backend needs one it did not declare. The resource part of the
   permission dialog and the per-device settings arrive with a later phase. Invocations without a frame call
-  (background triggers, agent tools without a window) are a later phase and will ask nothing, because nobody is there
-  to answer; only what the manifest declares or the user remembered will pass for them.
-- The existing dispatch table is reused as it is. Which of its methods make sense for a backend is decided in
-  planning, by removing the ones that need a window; no new method is added for backends other than `backend.call`
+  (background triggers, agent tools without a window) are a later phase. The operator's direction (2026-12-12) for
+  them is that a request needing a permission raises the extension's window and the same dialog there, and is not
+  silently refused; that phase's own spec decides how. Until then only what the manifest declares or the user
+  remembered passes for them.
+- The existing dispatch table is reused as it is, and all of it is available to a backend except `backend.call`.
+  Planning decides how each method that can block or waits for the user (FR-010, FR-026) meets the invocation's
+  bounds; it does not decide which methods a backend gets. No method is added for backends other than `backend.call`
   from the frame.
 - The interface version starts at the first one; its name, its versioning rule and how the vault-sdk exposes it are
   decided in planning.
