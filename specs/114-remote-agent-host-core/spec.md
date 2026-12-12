@@ -34,8 +34,8 @@ interface yet.
 ### Session 2026-12-06 (operator, after the analysis of spec 114)
 
 - Q: How is every event kept inside a recovery page (an event body of at most `MAX_RECOVERY_ITEM_BYTES`)? → A: Field caps
-  plus a build-time check: `title` and `branch` at most 256 bytes, a request's prompt preview at most 4 KiB, its options
-  preview at most 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is still over
+  plus a build-time check: `title` and `branch` at most 256 bytes, a request's prompt preview at most 2 KiB, its options
+  preview at most 2 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is still over
   `MAX_RECOVERY_ITEM_BYTES` is reduced to a preview plus its `outputId`.
 - Q: What keeps `results` and `command_log` from growing without limit under periodic `list` polling? → A: Results are
   removed after 30 days, and for `list`, `resultHistory`, `history` and `output` only the outcome and the cursor are kept;
@@ -337,7 +337,7 @@ without repeating the spike.
   restarts. The store is not vault data and is never synced.
 - **FR-016**: Large outputs MUST be stored whole, up to `OUTPUT_MAX_BYTES` (200 MiB, the chat's file limit); a longer one
   is stored cut and its result says so. The event carries a shortened result with a mark that more exists, and `output`
-  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes in the result. A
+  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (3 KiB) comes in the result. A
   larger one is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded only when it is fetched; the
   result carries `size`, the plaintext `sha256` and a file reference (`url`, ciphertext `sha256`, `key`), so that a
   controller decrypts and checks it with the chat's reader. The file key, hashes and place are stored before the first
@@ -351,7 +351,7 @@ without repeating the spike.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
   and marked. The body of every event, result and list entry MUST be at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so
   that a recovery page can always carry it. The variable fields have caps: `title` and `branch` 256 bytes, a request's prompt
-  preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
+  preview 2 KiB and its options preview 2 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
   still over the limit is reduced to a preview plus its `outputId`. Whenever a request's prompt or options preview is
   shortened, the complete request (prompt and options) MUST be stored and fetchable with `output` (FR-016) through its
   marked `outputId` reference. A complete serialized request larger than `OUTPUT_MAX_BYTES` cannot be fetched whole;

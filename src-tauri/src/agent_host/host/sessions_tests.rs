@@ -271,6 +271,13 @@ async fn escaped_step_text_stays_within_the_serialized_recovery_cap() {
         "history must fit the item after JSON escaping and wrapper fields"
     );
     assert_eq!(step.body["truncated"], true);
+    let output_id = step.body["outputId"].as_str().expect("full text output id");
+    assert_eq!(
+        host.store
+            .transaction(|tx| tx.output_data(&id, output_id))
+            .expect("the full step text is stored"),
+        vec![0; STEP_TEXT_BYTES]
+    );
 }
 
 #[tokio::test(start_paused = true)]
