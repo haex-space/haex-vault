@@ -146,7 +146,7 @@ jobs:
 
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -352,7 +352,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -486,7 +486,7 @@ jobs:
 
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'default'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -620,7 +620,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -837,7 +837,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1020,7 +1020,7 @@ jobs:
 
       - name: Set up Node.js
         if: matrix.features == 'default'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1072,7 +1072,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1236,17 +1236,14 @@ jobs:
   # Spec 044 (T007, research R4): may haex-vault's web view fetch from a server on 127.0.0.1 on Windows
   # and macOS? Local Network Access in WebView2 could forbid it. The probe build reports one line and
   # exits; `scripts/run-platform-probe.ts` judges it. Not a required check until it has run green.
-  # Split into two parts per OS, each with its own build and time limit (one cache per OS): with a cold cache
-  # the macOS build alone took 37 minutes and the tests 30 or more, so one job ran into its
-  # 90-minute limit. `probe` builds and runs the probe; `tests` runs the spec 065 agent browser
-  # tests, the spec 064 drives tests and the spec 109 stream tests, then the clippy over the OS
-  # backend. Agent browser and drives were two parts before; both compile the same test binary of
-  # the crate, which took up to 75 minutes on macOS, and the hosted runners allow only about five
-  # macOS jobs at a time for the whole repository, so one part per pull request frees a slot.
+  # Split into three parts per OS, each with its own build and time limit (one cache per OS): with a cold cache
+  # the macOS build alone took 37 minutes and the agent browser tests 30, so one job ran into its
+  # 90-minute limit. `probe` builds and runs the probe, `agent-browser` runs the spec 065 tests,
+  # `drives` runs the spec 064 drives tests and the clippy over the OS backend.
   #
-  # The macOS cache (1.2 GB, saved by `tests` on main) is the least recently used one and falls to
-  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: the agent browser
-  # part spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
+  # The macOS cache (1.2 GB, saved by `drives` on main) is the least recently used one and falls to
+  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: `agent-browser`
+  # spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
   # failed the release run of v3.2.0 (it also failed main's CI on 2026-11-30 and 2026-12-01). A cold
   # macOS part gets 240 minutes; Windows needs about 70 and keeps the short limit that catches a hang.
   platform-probe:
@@ -1254,12 +1251,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.platform == 'true'
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 150 }}
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        part: [probe, tests]
+        part: [probe, agent-browser, drives]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1267,7 +1264,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1294,7 +1291,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: 1.98.1
-          # The tests part lints the OS backend (spec 064 T069, T073).
+          # The drives part lints the OS backend (spec 064 T069, T073).
           components: clippy
 
       - name: Cache cargo build
@@ -1302,11 +1299,11 @@ jobs:
         with:
           workspaces: src-tauri
           # All parts build the same dependencies in the release profile with the same features,
-          # so they share one cache per OS; `tests` compiles the most (tests and clippy), so it
+          # so they share one cache per OS; `drives` compiles the most (tests and clippy), so it
           # saves it. Six caches of 1.3 GB each did not fit the 10 GB quota of the repository
           # next to the Android and Linux ones, and the runner found none.
           shared-key: platform-probe-${{ matrix.os }}
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'tests' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'drives' }}
 
       # Spec 066 (T001): the native sherpa-onnx libraries the `voice` feature links, checked
       # against their pinned SHA-256 (scripts/lib/sherpaOnnxArchives.ts); cargo takes them from
@@ -1330,32 +1327,37 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
           node scripts/run-platform-probe.ts "$binary"
 
-      # One `cargo test` for the unit tests of all three specs: compiling the crate's tests in the
-      # release profile takes up to an hour and a half, and every separate invocation after a
-      # clippy run compiled them again. The tests go first, clippy last.
-      # Spec 065 (T030): the agent browser's pipe on Windows (`lpReserved2`) and macOS, against the
-      # runner's own Chrome; the tests say so and stop when a runner has none.
-      # Spec 064 (T069, T073): the drives (the fixture tests, on macOS also the real `diskutil` of
-      # the runner).
-      # Spec 109: the streams of files at the operating system's own file calls: positional reads
-      # (`seek_read` on Windows), the identity of an open file, the media server's scope and the
-      # limit. The end-to-end scenario runs on Linux only; this is what Windows and macOS check.
-      # The same profile and features as the probe build; the runner's default shell, because under
-      # Git Bash `perl` is Git's MSYS Perl (see the probe build).
-      - name: Agent browser, drives and stream unit tests
-        if: matrix.part == 'tests'
+      # Spec 065 (T030): the agent browser's pipe on Windows (`lpReserved2`) and macOS, against
+      # the runner's own Chrome; the tests say so and stop when a runner has none. The same
+      # profile and features as the probe build; the runner's default shell for the same Perl
+      # reason as the build.
+      - name: Agent browser unit tests
+        if: matrix.part == 'agent-browser'
         run: >-
-          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
-          "agent_browser::" "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "agent_browser::"
 
       - name: Agent browser profile test
-        if: matrix.part == 'tests'
+        if: matrix.part == 'agent-browser'
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
 
-      # Clippy over the OS backends, which no Linux job compiles. A step of its own: PowerShell
-      # fails a step only on its last command's exit code.
+      # Spec 064 (T069, T073), spec 109: the drives (the fixture tests, on macOS also the real
+      # `diskutil` of the runner) and the streams of files at the operating system's own file
+      # calls: positional reads (`seek_read` on Windows), the identity of an open file, the media
+      # server's scope and the limit. The end-to-end scenario runs on Linux only; this is what
+      # Windows and macOS check. One `cargo test` for all four filters: compiling the crate's
+      # tests in the release profile takes one to one and a half hours, and every separate
+      # invocation after a clippy run compiled it again. The tests go first, clippy follows.
+      - name: Drives and stream tests
+        if: matrix.part == 'drives'
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
+          "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
+
+      # Clippy over the OS backends, which no Linux job compiles. The runner's default shell, as
+      # above (PowerShell fails a step only on its last command's exit code, so the tests are their
+      # own step).
       - name: Drives clippy
-        if: matrix.part == 'tests'
+        if: matrix.part == 'drives'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
 
   # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
@@ -1375,7 +1377,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1442,7 +1444,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 

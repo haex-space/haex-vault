@@ -11,7 +11,7 @@ real devices (Linux, macOS, Windows, Android) without doing anything by hand. It
 check failed and why, so a failure can be followed up. Decisions of the operator: it uses the app's existing diagnostic
 log (spec 098); dangerous or far-reaching actions are hidden behind the existing developer mode (spec 017 US12) and a
 developer page, as Android has developer options; the suite runs only in a test vault: a published one (a vault file with known entries and
-a well-known passphrase, for tests only) or a vault the person declares a test vault on the developer page (also one that syncs), to test their own
+a passphrase generated for that build, delivered with the artifact) or a vault the person declares a test vault on the developer page (also one that syncs), to test their own
 configuration and data state; the suite writes nothing that syncs, so nothing reaches another device; a test extension, installed like any extension, runs checks from inside a real extension frame. Out of
 scope: running in a vault that is not a test vault, and replacing the CI end-to-end harness.
 
@@ -22,7 +22,7 @@ scope: running in a vault that is not a test vault, and replacing the CI end-to-
 - The diagnostic log of spec 098 is the log of the self-test; there is no log of its own.
 - Developer mode stays the gate for what is dangerous or far-reaching, and the self-test gets a developer page, as Android
   has developer options.
-- The self-test runs in a test vault only: the published one (known entries, a well-known passphrase, never personal data) or one the person declared.
+- The self-test runs in a test vault only: the published one (known entries, a build-generated passphrase delivered with its artifact, never personal data) or one the person declared.
 - A test extension, installed like any extension, runs the checks that need a real extension frame.
 - The platform probe (spec 044, spec 109) is the seed: its steps move into the suite.
 - Q: How is a test vault recognised? → A: First answer (same day): only the vault the project publishes, by its identity
@@ -103,7 +103,7 @@ that the saved file holds the same results as the page.
 
 A person who opens an ordinary vault, with developer mode on, cannot start the self-test there: the start is refused with
 a message that says why, and nothing is read, written or run. Two kinds of vault are test vaults. The **published** one is
-a vault file built for tests, with known entries and a well-known passphrase; anyone can open it on their own device. A
+a vault file built for tests, with known entries and a passphrase generated for that build and delivered with its artifact; anyone can open it on their own device. A
 **declared** one is a vault the person declared a test vault themselves (story 6). Both show on
 screen that they are test vaults. The published one never syncs, links or shares; a declared one keeps whatever sync it
 had.
@@ -121,7 +121,7 @@ linking and sharing are refused, and that a banner names it a test vault.
    **Then** it is refused with a reason and no check runs.
 2. **Given** the published test vault is open, **When** the person looks for sync, linking or sharing, **Then** each is
    refused or absent, and the vault never opens a connection for them.
-3. **Given** the published test vault and its published passphrase, **When** anyone opens it on any supported system,
+3. **Given** the published test vault artifact and its paired passphrase, **When** anyone opens it on any supported system,
    **Then** it opens and holds exactly the documented entries.
 4. **Given** a run changed a test vault, **When** the next run starts, **Then** it starts from the known state again (for
    the published one); a declared vault is not reset, because the run changed none of its entries.
@@ -296,7 +296,7 @@ private channel and check that what reaches the mailbox cannot be read without t
 - **FR-002**: The self-test MUST run only in a test vault: the published one, or one the person declared. In any other
   vault the start MUST be refused with a reason, and nothing MUST be read from it, written to it or run.
 - **FR-003**: The published test vault MUST be a vault file built for tests only: its entries and settings are known and
-  documented, it holds no personal data, and it has a well-known passphrase that is published. It MUST be possible to
+  documented, it holds no personal data, and it has a build-generated passphrase delivered with its artifact. It MUST be possible to
   rebuild it from the project and to verify a copy against a published fingerprint. It MUST open on every supported
   system.
 - **FR-004**: The published test vault MUST never sync, link to another device or share, and the actions for these MUST
@@ -369,7 +369,7 @@ private channel and check that what reaches the mailbox cannot be read without t
 ### Key Entities
 
 - **Test vault**: A vault the self-test may run in. Either the **published** one (a vault file built for tests: known
-  entries and settings, a published passphrase and fingerprint, the test extension installed, never synced, linked or
+  entries and settings, a build-generated passphrase delivered with the artifact and a fingerprint, the test extension installed, never synced, linked or
   shared) or a **declared** one (any vault a person declared a test vault, one that syncs included).
 - **Declaration**: The mark that a vault is a test vault, stored in the vault file in storage that does not sync.
 - **Suite**: A named group of checks (for example the platform checks, the file streams) that can be run alone.
@@ -392,7 +392,7 @@ private channel and check that what reaches the mailbox cannot be read without t
   without running the check again.
 - **SC-003**: In a vault that is neither the published test vault nor declared, starting the self-test runs no check, and
   the vault file is byte for byte the same before and after the attempt.
-- **SC-004**: The published test vault opens on Linux, macOS, Windows and Android with the published passphrase, holds
+- **SC-004**: The published test vault opens on Linux, macOS, Windows and Android with the passphrase paired with its artifact, holds
   exactly the documented entries, and opens no connection for sync, linking or sharing.
 - **SC-005**: A maintainer merges the reports of at least four devices (one per system) with one command and gets one table
   with each check in a row and each device in a column.
@@ -418,7 +418,7 @@ private channel and check that what reaches the mailbox cannot be read without t
 - The first suites are the checks of the platform probe and the file streams of spec 109; later specs add suites. This
   spec fixes the framework, the test vault, the test extension, the page and the merging of reports.
 - The published test vault is imported or opened like any vault file; no new way to open a vault is needed. Its
-  passphrase is published on purpose and protects nothing. A declared vault keeps its own passphrase.
+  generated passphrase is distributed only with its artifact, not committed to git. A declared vault keeps its own passphrase.
 - Developer mode stays a setting of the device (spec 017 US12); the test vault is an additional requirement and not a
   second developer switch.
 - The test extension is signed and installed through the normal extension install, so the extension trust

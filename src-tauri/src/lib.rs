@@ -52,6 +52,7 @@ pub mod prompt_park;
 pub mod providers;
 pub mod remote_storage;
 pub mod report;
+pub mod selftest;
 pub mod state;
 pub mod state_utils;
 pub mod storage;

@@ -35,19 +35,18 @@ that differs is not the published one, the edge case of the spec). The fingerpri
 builds and systems, which a file hash is not.
 
 **Alternatives**: A stored "this is a test vault" setting: rejected by the operator (FR-005). A signature over the vault:
-needs a key that protects something, and the passphrase is public anyway.
+needs a key that protects something; identity and content fingerprint are enough for this test-only artifact.
 
 ## R3. Where the published vault comes from, and the constitution
 
-**Decision**: The file is **not committed**. `src-tauri/examples/build_test_vault.rs` builds it deterministically from a
-public seed (identity, device names, the known entries, the test extension installed from its bundle, a published
-passphrase), prints the content fingerprint, and a CI job builds it, checks that the fingerprint equals the constant in the
-app and uploads it as a workflow artifact; the release attaches it. The passphrase is a documented test value. A new ADR
-(`0030`, a task of the first stage) records that, following ADR 0012.
+**Decision**: The encrypted file and its passphrase are **not committed**. `src-tauri/examples/build_test_vault.rs` builds
+deterministic content from a public seed (identity, device names, the known entries, and the test extension installed from
+its bundle), generates a fresh passphrase for that build, and prints the content fingerprint. CI checks the fingerprint
+against the constant in the app and uploads the vault with its passphrase as one workflow artifact; the release attaches
+that artifact. The passphrase is never written to tracked files or logs. ADR 0031 records this boundary.
 
-**Rationale**: Principle I forbids committing passwords and encrypted secret blobs. A vault file is both. ADR 0012 already
-established the pattern for test keys derived from a public seed; the passphrase is the same case (protects nothing, says so,
-used only in tests). Not committing the file keeps the literal rule and costs one CI job.
+**Rationale**: Principle I forbids committing passwords and encrypted secret blobs, including test credentials. Keeping the
+generated passphrase with the artifact lets anyone who downloads it open the vault without putting a password in git.
 
 ## R4. Declaration and the state of the self-test
 
@@ -219,7 +218,7 @@ declaration with its confirmation.
 
 ## R18. Results, deletion and spec 112
 
-**Decision**: The core tables and report folder (`<vault>/selftest/`) are the clearable `self-test` kind of spec 112.
+**Decision**: The core tables `selftest_runs_no_sync` and `selftest_results_no_sync` and the report folder (`<vault>/selftest/`) are the clearable `self-test` kind of spec 112; `selftest_state_no_sync` is the protected kind `self-test-state`, because a deletion removes every row of every table of its kind and would end the declaration. The kind `self-test` has an owner that refuses while a run is active (`busy`).
 The extension's result table is a temporary buffer: the app deletes each run's rows after harvesting them, leaving only the
 core copy. Startup cleanup clears leftover buffer rows for interrupted runs; deleting one run also clears any matching
 buffer rows. Deleting all results is the registry's `local_data_clear("self-test")`. Deleting one run is a `DELETE` by run id
@@ -242,3 +241,59 @@ published one).
 - The haex-crdt tables the replica reads for outbound changes (R10).
 - Where the embedded bundle is stored in the app's resources and how its size counts against the installers.
 - The endpoint and public key of the mailbox, from the server repository (R14).
+
+## Answers to the open points (2026-12-11)
+
+Found while writing stage A. Each answer names the file and function the code tasks cite.
+
+### A1. Entry points that sync, link or share (R2, T004)
+
+The refusals of the published vault go at these places. Each has one decision point, so the gate is a single check at its
+start and not a scatter through the code.
+
+| Doing                       | Where it starts                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Sync service of the session | `sync::start_for_active_instance` (`sync/service/active_instance.rs`), called from `instances/session_services.rs` |
+| Link this vault to a device | `link_code_create`, `link_confirm` (`sync/commands/link.rs`): this vault is the host                               |
+| Join another vault          | `link_join_start`, `link_join_resume_after_restart`, `link_join_resume_now` (`sync/commands/link.rs`)              |
+| Server lists                | `sync_servers_set` (`sync/commands/server_lists.rs`): the lists the sync dials                                     |
+| Admit or remove a device    | `admission_decide`, `device_remove` (`sync/commands/membership.rs`)                                                |
+| Share files                 | `file_share_save` (`files/share/commands.rs`), and serving to a peer (`files/peer/serve/`)                         |
+| Sync rules (files)          | `file_sync::service::start_for_active_instance` (`instances/session_services.rs`)                                  |
+
+The published vault is recognised before the session services start, so the first row is a skip, not a refusal at each
+network call. Stage B re-runs `grep` for `#[tauri::command]` in `sync/`, `files/`, `contacts/` and `chat/` when it wires the
+refusals, because spec 110 and later specs may add entries.
+
+### A2. What the sync would send (R10, T005)
+
+`serve_pull(replica, &Vector::new())` alone is not a sufficient snapshot. `serve_pull_with_budget` first reads every
+synced table with `scan_table_for_local_changes`, then `without_capped_rows` drops what a pull may not serve yet: every
+change above the served cap (`Replica::served`, the progress held below every group parked by the inbound sync), and all
+cells of a row that has both a servable cell and a cell above the cap. A local write into such a row would leave that
+snapshot unchanged and be sent only later.
+
+So the digest of stage E is a SHA-256 over the changes of `scan_table_for_local_changes` for each synced table, called as
+`serve_pull_with_budget` calls it but without `without_capped_rows` and without a cursor (table, row key, column, value,
+hlc; the delete log included), taken before and after a run. It does not read the parked groups themselves: they are
+received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables of the self-test are outside
+it by name. T041-T042 cover the state in which a parked group holds the cap.
+
+### A3. Calling the test extension as a tool (R7, T006)
+
+The permission prompt of the agent sits in the chat's tool pipeline (`chat/tools/permission.rs`, `always_ask`), not in
+`ExtensionTool::call` (`extensions/agent_tools/tool.rs`). So the app calls `selftest.run` through an `ExtensionTool`
+that it builds itself from the extension's definition (`agent_tools::defs`), with a `Links` implementation that opens the
+frame of the test extension (`Links::open`), and so no prompt appears. The limits stay those of an agent call: the result is
+capped at 64 KiB (`MAX_RESULT_BYTES`), and the timeout is set with `ExtensionTool::with_timeout` to the deadline of the
+suite, not the 60 s default. Any installed extension that follows the published test-extension contract may be called this
+way, and only while the gate of `eligibility.rs` says `Published` or `Declared`. Results remain untrusted and carry the
+extension id and name, as required by FR-011.
+
+### A4. Where the bundle of the test extension lives (R7, T007)
+
+As the e2e fixtures do (ADR 0012, `src-tauri/tests/extension_e2e_fixtures.rs`): a signed `selftest.xt` is committed under
+`src-tauri/src/selftest/bundle/`, signed with a key from a public seed that names its purpose, built from
+`extensions/selftest/` by a script (`HAEX_WRITE_SELFTEST_BUNDLE=1`), and embedded with `include_bytes!`. A test fails when
+the sources and the committed bundle differ. It adds the size of the bundle (tens of KiB, the e2e fixtures are 2 to 65 KiB)
+to every installer, and nothing else: no tauri `resources` entry is needed.
