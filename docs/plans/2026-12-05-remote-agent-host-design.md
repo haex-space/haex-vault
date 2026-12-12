@@ -120,20 +120,29 @@ same project folder are flagged: they can overwrite each other's files.
 
 **Control levels.** Verified against Claude Code 2.1.305 and Codex 0.147.0 (help output, not behaviour).
 
-| Level          | Session                                                                                               | Observe                                                                    | Answer / approve           | New instruction                        | Steer while running                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| **1 Led**      | started by the host (headless stream-json or app-server), or taken over via `--bg` / Codex app-server | live, complete                                                             | yes                        | any time                               | yes: interrupt, stop, redirect                                 |
-| **2 Attached** | started by hand in VS Code or CLI, announced by a hook                                                | hooks plus the transcript file (`~/.claude/projects`, `~/.codex/sessions`) | yes, via a permission hook | delivered at the next stop (stop hook) | at tool boundaries only (a hook can refuse the next tool call) |
-| **3 Visible**  | no hook                                                                                               | read the transcript                                                        | no                         | no                                     | no                                                             |
+| Level          | Session                                                                                                                  | Observe                                                                    | Answer / approve           | New instruction                        | Steer while running                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | -------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| **1 Led**      | started by the host (headless stream-json or its own Codex app-server), or a closed Claude session taken over via `--bg` | live, complete                                                             | yes                        | any time                               | yes: interrupt, stop, redirect                                 |
+| **2 Attached** | started by hand in VS Code or CLI, announced by a hook                                                                   | hooks plus the transcript file (`~/.claude/projects`, `~/.codex/sessions`) | yes, via a permission hook | delivered at the next stop (stop hook) | at tool boundaries only (a hook can refuse the next tool call) |
+| **3 Visible**  | no hook                                                                                                                  | read the transcript                                                        | no                         | no                                     | no                                                             |
 
 Facts the levels rest on: `claude --bg` with `attach`, `logs`, `stop`; `claude agents --json` lists
 interactive and background sessions; `--bg --resume <id>` continues a session in the background under the
 same id, or starts a copy and says so; `--permission-prompt-tool` and stream-json exist. Codex has
 `app-server --listen ws://|unix://`, `remote-control start|pair`, and a TUI `--remote <ADDR>` with a bearer
-token. [Guessing]: whether the Codex extension of VS Code can attach to the same app-server.
+token.
 
-Open risk at level 2, [Guessing]: a hook has a time limit; after it the agent may fall back to the prompt
-in the terminal and a late answer from the phone is lost. Level 1 waits as long as needed.
+Checked in behaviour on 2026-12-10 (spec 114 research, S2 to S4), which changes the table above:
+
+- `--bg --resume` of a Claude session that is still open makes a copy; only a closed session continues under
+  its own id. Taking over an open session from the phone is therefore a copy, linked to the original.
+- The Codex extension of VS Code runs its own app-server and cannot be pointed at the host's. Codex sessions
+  started in VS Code are watched from their stored threads only: no live events, no answers. Sessions the
+  host starts on its own app-server are led, and the TUI attaches to them with `codex --remote`.
+- A permission hook waits at least an hour when its `timeout` is set (the default ends after minutes). When
+  it runs out, nothing is denied: the request falls back to the person at the machine. In VS Code the local
+  dialog and the hook run side by side and the first answer wins; in a terminal the dialog is hidden while
+  the hook waits, so the host's hook ends early when no phone is connected.
 
 **Worktrees.** A session started from the phone runs in a git worktree by default
 (`.worktrees/<name>`, as in this repository), which the person can switch off at start. A folder that is
@@ -207,6 +216,11 @@ change that.
 **Decision for version 1:** the chat's route only. The foreground service ("agent watch") follows as its own
 step once a spike shows it holds on the operator's phone; a push service only if neither is enough.
 
+Measured 2026-12-10 (spec 114 research, S5, phone on USB with Doze forced): without a foreground service the app
+loses the relay connection 5 seconds after it leaves the screen, Doze or not; with one, the connection held an
+hour of deep Doze and events arrived in about 220 ms. A run with the phone unplugged is still to be done before
+the agent watch is built.
+
 **Cross-cutting topic, not solved here.** File sync loses its connection in Doze too. Two parts, with
 different answers: _waking and catching up_ (chat, agents, small messages) needs a signal that wakes the app
 briefly, then a catch-up from the relays; _long transfers_ (file sync) needs run time as well. One waking
@@ -253,7 +267,7 @@ Each step is its own pull request.
 ## 11. Open questions
 
 1. How much of `chat/peer/` carries over to a participant without a vault identity (2).
-2. Whether the Codex extension of VS Code can attach to an app-server (4).
-3. Hook time limit at level 2 (4).
+2. ~~Whether the Codex extension of VS Code can attach to an app-server (4).~~ No (spec 114 research S4).
+3. ~~Hook time limit at level 2 (4).~~ At least an hour with `timeout` set (spec 114 research S2).
 4. Background and waking on Android and iOS, together with file sync (7).
 5. Length of the verification code, and whether the one-use secret is shown as words or a QR code (6).
