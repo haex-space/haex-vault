@@ -38,6 +38,7 @@ jobs:
   # Everything runs on every push to `main`, manual run and release run, documentation-only
   # changes included. Outputs:
   #   non_docs  the quick checks run (always true; the output stays for the job dependencies)
+  #   rust      Rust checks run when a PR changes files outside docs/spec/workflow policy
   #   full      the heavy suites run
   #   platform  the Windows and macOS probes run: `full`, and on a pull request only when it
   #             touches what they exercise (they compile the whole crate in the release profile
@@ -47,6 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       non_docs: ${{ steps.detect.outputs.non_docs }}
+      rust: ${{ steps.detect.outputs.rust }}
       full: ${{ steps.detect.outputs.full }}
       platform: ${{ steps.detect.outputs.platform }}
     steps:
@@ -66,6 +68,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
             {
               echo 'non_docs=true'
+              echo 'rust=true'
               echo 'full=true'
               echo 'platform=true'
             } >> "$GITHUB_OUTPUT"
@@ -73,6 +76,14 @@ jobs:
           fi
 
           echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+          rust=false
+          while IFS= read -r path; do
+            case "$path" in
+              .github/*|docs/*|specs/*|.spaex/*|*.md) ;;
+              *) rust=true; break ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
           echo "full=$HAS_FULL_LABEL" >> "$GITHUB_OUTPUT"
           if [ "$HAS_FULL_LABEL" != true ]; then
             echo 'platform=false' >> "$GITHUB_OUTPUT"
@@ -363,7 +374,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.non_docs == 'true'
+    if: needs.changes.outputs.rust == 'true'
     timeout-minutes: 90
     strategy:
       fail-fast: false
