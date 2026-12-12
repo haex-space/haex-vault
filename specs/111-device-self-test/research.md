@@ -267,11 +267,17 @@ refusals, because spec 110 and later specs may add entries.
 
 ### A2. What the sync would send (R10, T005)
 
-The self-test digest covers all pending local CRDT writes and progress vectors, including changes in parked groups beyond
-a per-transfer cap. `serve_pull(replica, &Vector::new())` alone is not a sufficient snapshot: `serve_pull_with_budget`
-omits changes above its served cap and can omit all cells of a row that contains both sent and capped cells. The digest
-must read the replica's dirty-table and change-log paths plus parked-group storage before any transfer cap is applied.
-T041-T042 must prove it changes for a write hidden by a parked group. `_no_sync` tables of the self-test are outside it.
+`serve_pull(replica, &Vector::new())` alone is not a sufficient snapshot. `serve_pull_with_budget` first reads every
+synced table with `scan_table_for_local_changes`, then `without_capped_rows` drops what a pull may not serve yet: every
+change above the served cap (`Replica::served`, the progress held below every group parked by the inbound sync), and all
+cells of a row that has both a servable cell and a cell above the cap. A local write into such a row would leave that
+snapshot unchanged and be sent only later.
+
+So the digest of stage E is a SHA-256 over the changes of `scan_table_for_local_changes` for each synced table, called as
+`serve_pull_with_budget` calls it but without `without_capped_rows` and without a cursor (table, row key, column, value,
+hlc; the delete log included), taken before and after a run. It does not read the parked groups themselves: they are
+received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables of the self-test are outside
+it by name. T041-T042 cover the state in which a parked group holds the cap.
 
 ### A3. Calling the test extension as a tool (R7, T006)
 

@@ -23,7 +23,7 @@ devices (P3).
 
 **State of the neighbours (2026-12-10)**: spec 112 is on `main` (registry with the kind `self-test`, `LocalFolder::
 SelfTestScratch` and `SelfTestReports`, `barrier::writers_allowed`, `clear_tables::compact`, `local_data_clear`). Migrations
-`0074` and `0075` are taken; the next free number is chosen when T003 is written. ADR `0030` is taken, so the ADR of T001 is
+`0074` and `0075` were taken; T003 took `0076`. ADR `0030` is taken, so the ADR of T001 is
 `0031`. The scrub rule is built by spec 117 (`src-tauri/src/report/scrub.rs`, its T034/T035); G needs it.
 
 ## Pull requests
@@ -46,7 +46,7 @@ A). I is last.
 
 ## Phase 1: Setup
 
-- [x] T001 Write `docs/adr/0031-public-test-vault-passphrase.md` (follows ADR 0012): each build generates a passphrase for
+- [x] T001 Write `docs/adr/0031-test-vault-passphrase-per-build.md`: each build generates a passphrase for
       the published test vault, delivers it only with the matching artifact, and never commits it or the encrypted vault
       (research R3, constitution I). This is the condition of the constitution check.
 - [x] T002 [P] Create the module `src-tauri/src/selftest/mod.rs` (state type `SelfTest` with the one-run guard, the event
@@ -221,8 +221,8 @@ names the device, the saved file holds the page's results; a forced failure skip
       a run in a vault that syncs (SC-009); a deliberate write to a synced table by a test check changes it, including when
       a parked group holds the transport cap, so the test proves the digest covers changes that will be sent later.
 - [ ] T042 [US6] Implement `sync_digest.rs` until T041 passes and make the runner take the digest before and after and fail
-      the run when they differ. The digest covers all pending local CRDT writes and progress, including parked groups, before
-      per-transfer caps are applied.
+      the run when they differ. The digest is the one of research A2: every synced cell as the scan reads it, before the served
+      cap drops any.
 - [ ] T043 [P] [US6] Test in `src-tauri/src/selftest/report_content_tests.rs`: a vault seeded with known secrets runs the
       whole engine; none of them is in the report or in its log lines (SC-011); the same run makes no outgoing network call (FR-020: a fake
       endpoint counts zero requests).
