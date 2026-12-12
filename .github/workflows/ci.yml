@@ -296,7 +296,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -315,7 +315,10 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       # The default test binary combines Wasmtime with several native engines; keep
       # Cargo's parallel native/Rust compilation within the hosted runner's memory.
-      CARGO_BUILD_JOBS: 2
+      # Compiling the `haex` crate alone takes one rustc up to ~9.6 GB, and `cargo test` builds it
+      # twice (library and test harness). Two at once exhausted the 16 GB runner, which then
+      # stopped with "received a shutdown signal"; the default leg therefore builds one at a time.
+      CARGO_BUILD_JOBS: ${{ matrix.features == 'default' && 1 || 2 }}
       LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/target/sherpa-onnx-prebuilt/sherpa-onnx-v2.0.1-linux-x64-shared-lib/lib
     steps:
       - name: Check out repository
@@ -443,6 +446,17 @@ jobs:
           mkdir -p /tmp/cores
           sudo sysctl -q -w kernel.core_pattern='/tmp/cores/core.%p.%E'
           ulimit -c unlimited
+          # Spec 118 (FR-006): the job has died with "The runner has received a shutdown signal"
+          # in the middle of the build, and the log said nothing about why. Print memory and disk
+          # every 15 seconds, so the last lines of a killed job show whether the runner ran out of
+          # either; the largest process shows what used it.
+          (
+            while sleep 15; do
+              echo "[resources] $(free -m | awk 'NR==2 {print "mem used=" $3 "M avail=" $7 "M"}') $(free -m | awk 'NR==3 {print "swap used=" $3 "M"}') disk free=$(df -m / | awk 'NR==2 {print $4}')M top=$(ps -eo rss=,comm= --sort=-rss | head -1 | awk '{print $2 " " int($1/1024) "M"}')"
+            done
+          ) &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true' EXIT
           cargo test --manifest-path src-tauri/Cargo.toml ${{ matrix.flags }}
 
       - name: Backtrace of a crashed test binary
