@@ -151,7 +151,7 @@ fn the_pure_check_uses_its_supplied_time_and_intake_applies_the_high_water_mark(
 }
 
 #[test]
-fn the_sealed_limit_is_the_chats_wrap_limit() {
+fn the_sealed_limit_is_the_smallest_gift_wrap_a_relay_took() {
     // The order of the sizes is checked when the constants are compiled (`limits.rs`).
-    assert_eq!(MAX_SEALED_BYTES, 60 * 1024);
+    assert_eq!(MAX_SEALED_BYTES, 32 * 1024);
 }

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: In implementation (spec, plan and the protocol slice are merged)
+**Status**: Implemented (steps 0 and 1 of the design; steps 2 to 6 are their own specs)
 
 **Input**: User description (operator, 2026-12-05): steps 0 and 1 of
 [the remote agent host design](../../docs/plans/2026-12-05-remote-agent-host-design.md). Step 0 is the spikes that settle the
@@ -34,8 +34,8 @@ interface yet.
 ### Session 2026-12-06 (operator, after the analysis of spec 114)
 
 - Q: How is every event kept inside a recovery page (an event body of at most `MAX_RECOVERY_ITEM_BYTES`)? → A: Field caps
-  plus a build-time check: `title` and `branch` at most 256 bytes, a request's prompt preview at most 4 KiB, its options
-  preview at most 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is still over
+  plus a build-time check: `title` and `branch` at most 256 bytes, a request's prompt preview at most 2 KiB, its options
+  preview at most 2 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is still over
   `MAX_RECOVERY_ITEM_BYTES` is reduced to a preview plus its `outputId`.
 - Q: What keeps `results` and `command_log` from growing without limit under periodic `list` polling? → A: Results are
   removed after 30 days, and for `list`, `resultHistory`, `history` and `output` only the outcome and the cursor are kept;
@@ -94,6 +94,14 @@ interface yet.
 - Q: What does a controller get when the host restarts while the upload for its fetch runs? → A: A result `refused` with
   reason `hostRestarted`, appended by the recovery for every fetch still waiting, so every command keeps exactly one
   result. A failed upload is refused `blobUnavailable`.
+
+### Session 2026-12-10 (operator, before the polish PR, T069)
+
+- Q: How is what a sender not on the list can cost the host bounded, when keys are free to mint? → A: Such a sender gets
+  the `notAllowed` result only for its first command. The first `UNLISTED_SENDERS_MAX` (32) senders recorded each get one
+  individual row and one result, even if the row limit fills before that sender's first command; every later sender is
+  counted in one shared row and gets no result. Messages that are no command count the same way. At most 32 results and
+  33 rows, whatever is sent.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -251,6 +259,8 @@ without repeating the spike.
 - A `history` request whose `after` sequence is greater than the session's latest sequence is refused as
   `rangeBeyondLatest`; an unknown session is refused as `unknownSession`. Neither case crashes the host.
 - A message of an unknown type: logged and ignored, never fatal.
+- A flood of commands from senders not on the list, each under a new key: at most 32 `notAllowed` results and 33 log rows
+  in all (FR-009, FR-010); senders on the list are not affected.
 - The host restarts while an accepted command is being delivered to an agent and cannot know whether it took effect: the
   session ends with state `error`, and the host does not replay the command.
 - The agent prints a malformed line: it is recorded as raw output in the transcript and the session goes on.
@@ -306,17 +316,24 @@ without repeating the spike.
   commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
   `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
   command, its refusal `storeUnavailable` is held and sent once the store can safely allocate a result sequence; a refusal
-  that is not held, or is lost in a restart, is the one exception to "exactly one result" (FR-018).
+  that is not held, or is lost in a restart, and a command of a sender not on the list beyond its first (FR-009), are the
+  exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
-  others. Where the list comes from in production (the signed device list) is step 3; here it is configured.
+  others, within a bound: the first `UNLISTED_SENDERS_MAX` (32) senders not on the list that are recorded each get the
+  `notAllowed` result only for their first command, even if the limit has since filled; later senders and every later
+  command from a recorded sender get no result. Where the list comes from in production (the signed device list) is step 3; here it is
+  configured.
 - **FR-010**: The host MUST write a local log of every command: sender, time, session, command type, outcome. Log rows of
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
   because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first. A command whose `storeUnavailable`
-  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it.
+  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it. Messages of senders not on
+  the list are not logged row by row: each such sender has one row with a count, its first and last time and the type of
+  its last message, for at most `UNLISTED_SENDERS_MAX` senders; the messages of every further sender are counted in one
+  shared row. These rows are kept until the person deletes them.
 
 **Sessions and questions**
 
@@ -337,7 +354,7 @@ without repeating the spike.
   restarts. The store is not vault data and is never synced.
 - **FR-016**: Large outputs MUST be stored whole, up to `OUTPUT_MAX_BYTES` (200 MiB, the chat's file limit); a longer one
   is stored cut and its result says so. The event carries a shortened result with a mark that more exists, and `output`
-  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (8 KiB) comes in the result. A
+  fetches the whole output with one command. An output of at most `OUTPUT_INLINE_BYTES` (3 KiB) comes in the result. A
   larger one is encrypted as an HXCF v1 file (spec 072, `contracts/blossom.md`) and uploaded only when it is fetched; the
   result carries `size`, the plaintext `sha256` and a file reference (`url`, ciphertext `sha256`, `key`), so that a
   controller decrypts and checks it with the chat's reader. The file key, hashes and place are stored before the first
@@ -351,7 +368,7 @@ without repeating the spike.
 - **FR-017**: No event MUST exceed the size limit set from the result of the relay spike; an event that would is shortened
   and marked. The body of every event, result and list entry MUST be at most `MAX_RECOVERY_ITEM_BYTES` when it is built, so
   that a recovery page can always carry it. The variable fields have caps: `title` and `branch` 256 bytes, a request's prompt
-  preview 4 KiB and its options preview 4 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
+  preview 2 KiB and its options preview 2 KiB, each shortened at a UTF-8 boundary and marked `truncated`; a body that is
   still over the limit is reduced to a preview plus its `outputId`. Whenever a request's prompt or options preview is
   shortened, the complete request (prompt and options) MUST be stored and fetchable with `output` (FR-016) through its
   marked `outputId` reference. A complete serialized request larger than `OUTPUT_MAX_BYTES` cannot be fetched whole;

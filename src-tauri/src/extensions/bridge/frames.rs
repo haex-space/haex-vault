@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
+use url::Url;
 use uuid::Uuid;
 
 use super::header_icons::HeaderChannel;
@@ -42,6 +43,7 @@ pub struct FrameSession {
     pub frame: String,
     pub extension_id: Uuid,
     pub source: FrameSource,
+    pub dev_origin: Option<String>,
     pub tab_id: String,
     /// Start token in the frame URL; HTML of the extension is served only with it.
     pub token: String,
@@ -93,12 +95,17 @@ impl FrameRegistry {
 
     /// Opens the session of a frame that runs the stored bundle `bundle_id`.
     pub fn open(&self, extension_id: Uuid, bundle_id: Uuid, tab_id: &str) -> Arc<FrameSession> {
-        self.open_with(extension_id, FrameSource::Bundle(bundle_id), tab_id)
+        self.open_with(extension_id, FrameSource::Bundle(bundle_id), tab_id, None)
     }
 
     /// Opens the session of a frame that shows a development server.
-    pub fn open_dev(&self, extension_id: Uuid, tab_id: &str) -> Arc<FrameSession> {
-        self.open_with(extension_id, FrameSource::DevServer, tab_id)
+    pub fn open_dev(
+        &self,
+        extension_id: Uuid,
+        tab_id: &str,
+        dev_origin: Option<String>,
+    ) -> Arc<FrameSession> {
+        self.open_with(extension_id, FrameSource::DevServer, tab_id, dev_origin)
     }
 
     fn open_with(
@@ -106,6 +113,7 @@ impl FrameRegistry {
         extension_id: Uuid,
         source: FrameSource,
         tab_id: &str,
+        dev_origin: Option<String>,
     ) -> Arc<FrameSession> {
         let session = Arc::new(FrameSession {
             lifecycle: Mutex::new(()),
@@ -113,6 +121,7 @@ impl FrameRegistry {
             frame: token::mint(),
             extension_id,
             source,
+            dev_origin,
             tab_id: tab_id.to_owned(),
             token: token::mint(),
             opened_at: Instant::now(),
@@ -134,6 +143,21 @@ impl FrameRegistry {
         session.end();
         session.mcp.close();
         Some(session)
+    }
+
+    pub fn allows_dev_navigation(&self, target: &Url) -> bool {
+        if target.scheme() != "http"
+            || !matches!(target.host_str(), Some("localhost" | "127.0.0.1"))
+            || !target.username().is_empty()
+            || target.password().is_some()
+        {
+            return false;
+        }
+        let origin = target.origin().ascii_serialization();
+        self.sessions().values().any(|session| {
+            session.source == FrameSource::DevServer
+                && session.dev_origin.as_deref() == Some(origin.as_str())
+        })
     }
 
     pub fn get(&self, frame: &str) -> Option<Arc<FrameSession>> {
