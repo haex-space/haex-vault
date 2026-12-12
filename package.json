@@ -45,6 +45,7 @@
     "check:message-history": "node --test scripts/check-message-history.ts",
     "check:local-data": "node --test scripts/check-local-data.ts scripts/check-local-data-texts.ts scripts/check-local-data-folders.ts",
     "check:agent-memory": "node --test scripts/check-agent-memory.ts",
+    "check:markdown": "node --test scripts/check-markdown.ts",
     "check:cli-tools-catalog": "node --test scripts/check-cli-tools-catalog.ts",
     "check:cli-tools": "node --test scripts/check-cli-tools.ts",
     "check:assistant": "node --test scripts/check-assistant-*.ts",

@@ -65,7 +65,11 @@ pub async fn extension_frame_open(
         .map_err(|e| HaexError::ExtensionNotReady {
             status: format!("start task: {e}"),
         })??;
-        let session = state.extensions().frames.open_dev(extension_id, &tab_id);
+        let session =
+            state
+                .extensions()
+                .frames
+                .open_dev(extension_id, &tab_id, Some(project.url.clone()));
         return Ok(FrameOpened {
             frame: session.frame.clone(),
             url: format!("{}/", project.url),
