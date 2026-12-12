@@ -233,14 +233,15 @@ without a toast and an extension error are listed (quickstart M2).
 **Independent Test**: with all kinds and sources present, each filter and the search narrow the list alone and together;
 an empty result offers "Filter zurücksetzen" (quickstart M3).
 
-- [ ] T030 [P] [US3] Add filter cases to `src-tauri/src/message_history/merge_tests.rs` first: kinds (empty = all),
+- [x] T030 [P] [US3] Add filter cases to `src-tauri/src/message_history/merge_tests.rs` first: kinds (empty = all),
       sources (empty = all), text "contains, case ignored, over title, text and origin", all combined, with paging
-- [ ] T031 [US3] Implement the filters in `merge.rs` and pass `MessageHistoryQuery` through in `commands.rs` until T030
+      (kept in `merge_filter_tests.rs`, a child module of `merge_tests.rs`, for the 500-line limit)
+- [x] T031 [US3] Implement the filters in `merge.rs` and pass `MessageHistoryQuery` through in `commands.rs` until T030
       passes; `limit` "clamped to 1…200"
-- [ ] T032 [P] [US3] Build `src/components/settings/MessageHistoryFilters.vue`: `SettingsMultiSelect` for kinds,
+- [x] T032 [P] [US3] Build `src/components/settings/MessageHistoryFilters.vue`: `SettingsMultiSelect` for kinds,
       `SettingsMultiSelect` for the source (toasts, log lines, extension logs; empty = all), `UiInput` with `prepend-icon` `Search` for the text (debounced); the filters live
       in a session-scoped store or `useState` so they survive leaving the page (US3 scenario 4)
-- [ ] T033 [US3] Wire the filters into `MessageHistoryView.vue`; an empty result shows the empty line with "Filter
+- [x] T033 [US3] Wire the filters into `MessageHistoryView.vue`; an empty result shows the empty line with "Filter
       zurücksetzen"; add the filter steps to the e2e scenario
 
 ---

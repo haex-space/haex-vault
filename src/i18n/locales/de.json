@@ -2274,6 +2274,21 @@
       "loading": "Meldungen werden geladen …",
       "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
       "older": "Ältere laden",
+      "filters": {
+        "title": "Filter",
+        "kinds": "Art",
+        "sources": "Quelle",
+        "search": "Suche",
+        "searchPlaceholder": "Text oder Herkunft",
+        "all": "Alle",
+        "sourceNames": {
+          "toast": "Meldungen der App",
+          "log": "Protokollzeilen",
+          "extension": "Erweiterungsprotokolle"
+        },
+        "noMatch": "Kein Eintrag passt zu den Filtern.",
+        "reset": "Filter zurücksetzen"
+      },
       "kinds": {
         "error": "Fehler",
         "warning": "Warnung",

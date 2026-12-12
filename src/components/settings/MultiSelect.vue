@@ -4,7 +4,8 @@
  * "Alle" stands for no choice at all and is what an empty selection shows: choosing it clears the
  * others, choosing another choice drops it, and removing the last choice is "Alle" again. The
  * list stays open while the user ticks. Attributes such as `id` and `data-testid` go to the
- * trigger, which a row's `<label for>` then names; a `class` sets the trigger's width.
+ * trigger, which a row's `<label for>` then names; a `class` sets the trigger's width. `label`
+ * names a value where the value itself is not the text to show (a kind, a source).
  */
 defineOptions({ inheritAttrs: false })
 
@@ -15,6 +16,8 @@ const props = defineProps<{
   /** The text of the choice that stands for everything. */
   allLabel: string
   disabled?: boolean
+  /** The text of a value; the value itself without it. */
+  label?: (value: string) => string
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>()
@@ -26,8 +29,12 @@ const triggerAttrs = computed(() => {
 })
 const width = computed(() => (attrs.class as string | undefined) ?? 'w-56')
 
+const nameOf = (value: string) => props.label?.(value) ?? value
+
 const shown = computed(() =>
-  props.modelValue.length === 0 ? props.allLabel : props.modelValue.join(', '),
+  props.modelValue.length === 0
+    ? props.allLabel
+    : props.modelValue.map(nameOf).join(', '),
 )
 
 function toggle(value: string, on: boolean) {
@@ -80,7 +87,7 @@ function toggle(value: string, on: boolean) {
         @update:model-value="(on: boolean) => toggle(option, on)"
         @select.prevent
       >
-        {{ option }}
+        {{ nameOf(option) }}
       </ShadcnDropdownMenuCheckboxItem>
     </ShadcnDropdownMenuContent>
   </ShadcnDropdownMenu>
