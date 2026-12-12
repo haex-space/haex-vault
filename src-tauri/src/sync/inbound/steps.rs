@@ -29,9 +29,9 @@ impl Group {
     }
 }
 
-/// Splits `groups` into steps of at least `size` groups, each applied in a transaction of its
-/// own, so a close waits for one step at most ([`super::Inbox::receive`]). A step also ends after
-/// a group that writes the registry of extensions: haex-crdt classifies a call's groups before it
+/// Splits `groups` into steps of at most `size` groups, each applied in a transaction of its
+/// own, so a close waits for one step at most ([`super::Inbox::receive`]). A step also ends early,
+/// after a group that writes the registry of extensions: haex-crdt classifies a call's groups before it
 /// writes any of them, and the holds of an extension depend on what that group wrote (its
 /// removal, the migrations of a newer version). The next step reads it
 /// ([`crate::sync::hold_policy`]).

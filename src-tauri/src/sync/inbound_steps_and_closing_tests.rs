@@ -109,6 +109,28 @@ fn a_close_between_steps_keeps_what_was_applied_and_the_next_pull_fetches_the_re
     assert_eq!(threads(), i64::try_from(count).expect("count"));
 }
 
+#[test]
+fn a_close_during_the_last_step_stops_the_pull_before_it_finishes() {
+    let a = Device::new();
+    write_thread(&a, "t0", "chat");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Arc::new(open_vault(dir.path()));
+    let gate = crate::vault_gate::VaultGate::new();
+    let closing = Replica::tracked(Arc::clone(&db), gate.clone());
+    AFTER_STEP.set(Some(Box::new(move || {
+        gate.request_close();
+    })));
+
+    // One step on the last page: no later loop turn would notice the close.
+    let result = pull_into(&closing, &a, PAGE_BUDGET);
+    AFTER_STEP.set(None);
+
+    assert!(
+        matches!(result, Err(InboundError::Closing(_))),
+        "{result:?}"
+    );
+}
+
 #[tokio::test]
 async fn the_close_waits_for_held_work() {
     let gate = crate::vault_gate::VaultGate::new();

@@ -7,9 +7,10 @@
 //! Retrying once at the end of every pull that leaves something held covers both. Nothing held,
 //! nothing to do.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
-use haex_crdt::Database;
+use haex_crdt::{Database, HeldGroup};
+use uuid::Uuid;
 
 use super::grouping::changed_table_name;
 use crate::sync::security_log;
@@ -43,12 +44,16 @@ pub(crate) fn retry_after_pull(db: &Database) -> Released {
         }
     };
     security_log::refused_groups(&outcome.refused, security_log::EARLIER_DELIVERY);
+    // Looked up once: a large backlog released at once would otherwise be scanned per group.
+    let held: HashMap<(Uuid, &str), &HeldGroup> = held
+        .iter()
+        .map(|h| ((h.origin, h.hlc.as_str()), h))
+        .collect();
     let tables = outcome
         .released
         .iter()
         .flat_map(|group| {
-            held.iter()
-                .find(|h| h.origin == group.origin && h.hlc == group.hlc)
+            held.get(&(group.origin, group.hlc.as_str()))
                 .into_iter()
                 .flat_map(|h| &h.tables)
         })
