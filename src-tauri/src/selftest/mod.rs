@@ -1,0 +1,51 @@
+//! The device self-test (spec 111): checks that run inside the running vault on a real device and
+//! report what works and what does not.
+//!
+//! Which vault may run it is decided before anything is read ([`eligibility`]): the published test
+//! vault (stage B) or a vault the person declared ([`declaration`]). The state, the runs and the
+//! results live in three `_no_sync` tables of the vault file ([`store`]); nothing here writes to a
+//! table that syncs. One run at a time ([`guard`]).
+
+pub mod commands;
+pub mod declaration;
+pub mod eligibility;
+pub mod guard;
+pub mod owner;
+pub mod published;
+pub mod store;
+pub mod suite;
+
+/// The kind of the runs, results and saved reports in the registry of spec 112.
+pub const KIND: &str = "self-test";
+
+/// One result as it arrives: `{ runId, result }`.
+pub const EVENT_PROGRESS: &str = "selftest://progress";
+/// A run started, ended, was stopped or was found interrupted: `{ runId, state }`.
+pub const EVENT_STATE: &str = "selftest://state";
+/// The checks the window has to run itself: `{ runId, checks }`.
+pub const EVENT_WINDOW_CHECKS: &str = "selftest://window-checks";
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod commands_tests;
+#[cfg(test)]
+#[path = "declaration_tests.rs"]
+mod declaration_tests;
+#[cfg(test)]
+#[path = "eligibility_tests.rs"]
+mod eligibility_tests;
+#[cfg(test)]
+#[path = "guard_tests.rs"]
+mod guard_tests;
+#[cfg(test)]
+#[path = "owner_tests.rs"]
+mod owner_tests;
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod store_tests;
+#[cfg(test)]
+#[path = "suite_tests.rs"]
+mod suite_tests;
+#[cfg(test)]
+#[path = "test_support.rs"]
+pub(crate) mod test_support;
