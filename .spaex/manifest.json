@@ -19,11 +19,13 @@
         "com.github.haexmas.atoms.plan-reuse",
         "com.github.haexmas.atoms.ponytail",
         "com.github.haexmas.atoms.repo-safety",
+        "com.github.haexmas.atoms.review-comment-labels",
+        "com.github.haexmas.atoms.review-discipline",
         "com.github.haexmas.atoms.spaex-constitution",
         "com.github.haexmas.atoms.speckit",
         "com.github.haexmas.atoms.ui-design"
       ],
-      "revision": "df051718c61f4bd8bd0e4972ba6a7535cb49109e",
+      "revision": "ef68e4f6a5459476f1b259e33076b4dec9e76c6b",
       "source": "https://github.com/haexmas/atoms"
     }
   ],
