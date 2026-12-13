@@ -171,8 +171,8 @@ async fn read_trust<R: AsyncRead + Unpin + Send>(
                 .map_err(|_| LinkError::Protocol("invalid device-list history"))?;
             Ok((vault_pubkey, lists))
         }
-        LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
-        _ => return Err(LinkError::Protocol("expected the vault's device lists")),
+        LinkMessage::Abort { reason } => Err(LinkError::Aborted(reason)),
+        _ => Err(LinkError::Protocol("expected the vault's device lists")),
     }
 }
 
