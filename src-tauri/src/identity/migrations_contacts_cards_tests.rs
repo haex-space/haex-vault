@@ -1,6 +1,9 @@
 //! Migration tests for `0043_contacts_cards_hash` (spec 060 research R5, data-model.md): the cards
 //! of other vaults are keyed by their hash, several may belong to one vault, the table is tracked
-//! and has no UNIQUE constraint, and an upgrade drops the rows of the old table on purpose.
+//! and has no UNIQUE constraint.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -10,7 +13,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{migration_source_before, open, table_exists};
+use super::migrations_tests::{open, table_exists};
 use crate::identity::haex_migration_source;
 
 const TABLE: &str = "haex_contacts_cards";
@@ -110,36 +113,6 @@ async fn migration_0043_gives_a_fresh_vault_the_hash_keyed_table() {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(dir.path(), "cards-fresh", true, haex_migration_source());
         assert_shape(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0043_drops_the_rows_of_the_old_table_on_purpose() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "cards-upgrade",
-            true,
-            migration_source_before("0043_contacts_cards_hash"),
-        );
-        insert_contact(&old, "c1");
-        old.write(|tx| {
-            tx.execute(
-                "INSERT INTO haex_contacts_cards (vault_pubkey, contact_id, card, issued_at, \
-                 received_at) VALUES ('pk', 'c1', x'00', 't', 't')",
-                &[],
-            )?;
-            Ok(())
-        })
-        .expect("insert an old-shape card");
-        assert_eq!(count(&old), 1);
-        drop(old);
-        let db = open(dir.path(), "cards-upgrade", false, haex_migration_source());
-        assert_shape(&db);
-        assert_eq!(count(&db), 0, "the old rows cannot get a hash in SQL");
     })
     .await
     .expect("join");

@@ -1,7 +1,10 @@
-//! Migration tests for `0069_agent_memory` (spec 097, data-model.md, T002): a fresh vault and a vault
-//! from the schema before end with `haex_agent_memory_pages` and the two new columns of
-//! `chat_threads`; the table is tracked by haex-crdt, carries neither a UNIQUE constraint nor a
-//! foreign key, and a write and a delete reach the sync.
+//! Migration tests for `0069_agent_memory` (spec 097, data-model.md, T002): a fresh vault ends with
+//! `haex_agent_memory_pages` and the two new columns of `chat_threads`; the table is tracked by
+//! haex-crdt, carries neither a UNIQUE constraint nor a foreign key, and a write and a delete reach
+//! the sync.
+//!
+//! The upgrade from the schema before it is no longer tested: haex-crdt 0.6 does not open a vault
+//! built from a truncated migration set (spec 118).
 
 // These tests read `sqlite_master` and `pragma_*` directly, which the CRDT write path does not
 // expose.
@@ -11,7 +14,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
 use super::migrations_extensions_tests::{has_hlc_column, unique_indexes};
-use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
+use super::migrations_tests::{column_names, open, table_exists};
 use crate::identity::haex_migration_source;
 
 const TABLE: &str = "haex_agent_memory_pages";
@@ -74,45 +77,6 @@ async fn migration_0069_gives_a_fresh_vault_the_memory() {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = open(dir.path(), "memory-fresh", true, haex_migration_source());
         assert_schema(&db);
-    })
-    .await
-    .expect("join");
-}
-
-#[tokio::test]
-async fn migration_0069_upgrades_a_vault_and_keeps_its_threads() {
-    tokio::task::spawn_blocking(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let old = open(
-            dir.path(),
-            "memory-upgrade",
-            true,
-            migration_source_before("0069_agent_memory"),
-        );
-        assert!(!table_exists(&old, TABLE));
-        old.write(|tx| {
-            tx.execute(
-                "INSERT INTO chat_threads (id, title, created_at, updated_at) \
-                 VALUES ('t1', 'Alt', 1, 1)",
-                params![],
-            )?;
-            Ok(())
-        })
-        .expect("seed a thread");
-        drop(old);
-
-        let db = open(dir.path(), "memory-upgrade", false, haex_migration_source());
-        assert_schema(&db);
-        let (title, toc, foreign): (String, Option<String>, Option<i64>) = db
-            .with_connection(|conn| {
-                Ok(conn.query_row(
-                    "SELECT title, memory_toc, memory_foreign_at FROM chat_threads WHERE id = 't1'",
-                    [],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-                )?)
-            })
-            .expect("read the thread");
-        assert_eq!((title.as_str(), toc, foreign), ("Alt", None, None));
     })
     .await
     .expect("join");
