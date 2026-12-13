@@ -16,6 +16,7 @@ pub mod published;
 pub mod runner;
 pub mod store;
 pub mod suite;
+pub mod suites;
 
 /// The kind of the runs, results and saved reports in the registry of spec 112.
 pub const KIND: &str = "self-test";

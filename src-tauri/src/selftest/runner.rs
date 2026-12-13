@@ -169,6 +169,14 @@ async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) ->
             let row = row_of(seq, suite, check, &outcome, measure, judged, duration_ms);
             host.record(&plan.run_id, &row).await?;
             walk.seq = seq;
+            if matches!(
+                outcome,
+                Outcome::Passed | Outcome::PassedWithDetail { .. } | Outcome::Measurement { .. }
+            ) {
+                walk.sound.insert(check.id);
+            }
+            count(&mut walk.summary, &outcome);
+            walk.seq = seq;
             if matches!(outcome, Outcome::Passed | Outcome::Measurement { .. }) {
                 walk.sound.insert(check.id);
             }
@@ -243,7 +251,7 @@ struct Measure {
 
 fn count(summary: &mut Summary, outcome: &Outcome) {
     match outcome {
-        Outcome::Passed => summary.passed += 1,
+        Outcome::Passed | Outcome::PassedWithDetail { .. } => summary.passed += 1,
         Outcome::Failed { .. } => summary.failed += 1,
         Outcome::Skipped { .. } => summary.skipped += 1,
         Outcome::NotApplicable { .. } => summary.not_applicable += 1,
@@ -261,7 +269,9 @@ fn row_of(
     duration_ms: i64,
 ) -> ResultRow {
     let (detail, tried) = match outcome {
-        Outcome::Passed | Outcome::Measurement { .. } => (None, None),
+        Outcome::Passed => (None, None),
+        Outcome::PassedWithDetail { detail } => (Some(detail.clone()), None),
+        Outcome::Measurement { .. } => (None, None),
         Outcome::Failed { tried, seen } => (Some(seen.clone()), Some(tried.clone())),
         Outcome::Skipped { reason } | Outcome::NotApplicable { reason } => {
             (Some(reason.clone()), None)

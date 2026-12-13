@@ -131,7 +131,7 @@ pub(super) fn check(
         name: id,
         depends_on,
         deadline: Duration::from_secs(5),
-        run,
+        run: Box::new(run),
     }
 }
 

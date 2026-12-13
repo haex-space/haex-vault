@@ -14,7 +14,7 @@ fn check(id: &'static str, depends_on: &'static [&'static str]) -> Check {
         name: id,
         depends_on,
         deadline: Duration::from_secs(5),
-        run: passes,
+        run: Box::new(passes),
     }
 }
 
