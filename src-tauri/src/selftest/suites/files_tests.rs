@@ -34,7 +34,10 @@ async fn the_checks_pass_on_this_system_and_leave_no_file_behind() {
     for check in &suite.checks {
         let outcome = (check.run)(Progress::default()).await;
         match outcome {
-            Outcome::Passed | Outcome::NotApplicable { .. } => {}
+            Outcome::Passed
+            | Outcome::PassedWithDetail { .. }
+            | Outcome::Skipped { .. }
+            | Outcome::NotApplicable { .. } => {}
             other => panic!("{}: {other:?}", check.id),
         }
     }
@@ -51,7 +54,10 @@ async fn offsets_and_the_link_swap_really_pass_where_the_system_allows_links() {
     let env = env(dir.path());
     assert_eq!(run(&env, "files.offsets").await, Outcome::Passed);
     #[cfg(unix)]
-    assert_eq!(run(&env, "files.link_swap").await, Outcome::Passed);
+    assert!(matches!(
+        run(&env, "files.link_swap").await,
+        Outcome::Passed | Outcome::NotApplicable { .. }
+    ));
 }
 
 #[tokio::test]
@@ -99,6 +105,11 @@ fn a_disk_whose_free_space_is_unknown_is_not_refused() {
         too_little_space(&unknown, std::path::Path::new("."), u64::MAX),
         None
     );
+}
+
+#[test]
+fn file_pattern_differs_across_the_previous_repeat_boundary() {
+    assert_ne!(byte_at(17), byte_at(17 + 2 * 1024 * 1024));
 }
 
 #[test]

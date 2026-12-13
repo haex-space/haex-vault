@@ -10,10 +10,17 @@ pub fn run() -> Result<String, String> {
     vectors::check(vectors::V1).map(|count| format!("{count} checks passed"))
 }
 
-fn encrypted(_: Progress) -> CheckFuture {
-    Box::pin(async {
-        match tokio::task::spawn_blocking(run).await {
-            Ok(Ok(_)) => Outcome::Passed,
+fn encrypted(progress: Progress) -> CheckFuture {
+    Box::pin(async move {
+        let blocking_progress = progress.clone();
+        progress.step("running the encrypted-folder test vectors");
+        match tokio::task::spawn_blocking(move || {
+            blocking_progress.step("checking encrypted-folder vectors");
+            run()
+        })
+        .await
+        {
+            Ok(Ok(detail)) => Outcome::PassedWithDetail { detail },
             Ok(Err(seen)) => Outcome::Failed {
                 tried: "ran the test vectors of encrypted folders".to_owned(),
                 seen,

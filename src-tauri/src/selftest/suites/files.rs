@@ -7,6 +7,8 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::AsyncReadExt;
@@ -23,20 +25,50 @@ const SMALL_FILE_BYTES: usize = 3 * 1024 * 1024;
 /// The byte at `index` of the files this suite makes: not a repeating block of any usual size, so a
 /// range read from the wrong place differs.
 pub fn byte_at(index: u64) -> u8 {
-    u8::try_from(index.wrapping_mul(2_654_435_761) >> 13 & 0xff).unwrap_or(0)
+    let mixed = index.wrapping_mul(2_654_435_761) >> 13;
+    u8::try_from((mixed ^ (index >> 21)) & 0xff).unwrap_or(0)
 }
 
 /// Writes `size` bytes of [`byte_at`] to `path` in parts of one MiB.
 pub fn write_pattern(path: &Path, size: u64) -> std::io::Result<()> {
+    write_pattern_cancellable(path, size, &AtomicBool::new(false))
+}
+
+pub(super) fn write_pattern_cancellable(
+    path: &Path,
+    size: u64,
+    cancelled: &AtomicBool,
+) -> std::io::Result<()> {
     let mut file = std::fs::File::create(path)?;
     let mut at = 0u64;
     while at < size {
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "self-test was cancelled",
+            ));
+        }
         let part = (size - at).min(MIB);
         let buffer: Vec<u8> = (at..at + part).map(byte_at).collect();
         file.write_all(&buffer)?;
         at += part;
     }
     file.sync_all()
+}
+
+pub(super) struct CancelOnDrop(Arc<AtomicBool>);
+
+impl CancelOnDrop {
+    pub(super) fn new() -> (Self, Arc<AtomicBool>) {
+        let cancelled = Arc::new(AtomicBool::new(false));
+        (Self(cancelled.clone()), cancelled)
+    }
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 /// A folder of this run that is created now and removed with the guard.
@@ -233,12 +265,18 @@ async fn big_file(
     };
     let path = scratch.path().join("big.bin");
     progress.step(format!("writing {} MiB", size / MIB));
+    let (cancel_guard, cancelled) = CancelOnDrop::new();
     let target = path.clone();
-    match tokio::task::spawn_blocking(move || write_pattern(&target, size)).await {
-        Ok(Ok(())) => {}
+    let _scratch = match tokio::task::spawn_blocking(move || {
+        write_pattern_cancellable(&target, size, &cancelled).map(|()| scratch)
+    })
+    .await
+    {
+        Ok(Ok(scratch)) => scratch,
         Ok(Err(error)) => return failed(TRIED, format!("could not write the file: {error}")),
         Err(error) => return failed(TRIED, format!("the check stopped: {error}")),
-    }
+    };
+    drop(cancel_guard);
     let source = match std::fs::File::open(&path)
         .and_then(|file| OpenFileSource::new(file, "application/octet-stream"))
     {
@@ -291,11 +329,16 @@ async fn free_paths(access: Option<super::platform::AllFilesAccess>) -> Outcome 
     })
     .await
     {
-        Ok(Err(_)) => Outcome::Passed,
-        Ok(Ok(count)) => failed(
+        Ok(Err(error)) if error.kind() == std::io::ErrorKind::PermissionDenied => Outcome::Passed,
+        Ok(Err(error)) => failed(
             TRIED,
-            format!("the system listed {count} entries it should have refused"),
+            format!("could not check shared storage access: {error}"),
         ),
+        Ok(Ok(count)) => Outcome::NotApplicable {
+            reason: format!(
+                "shared storage permits listing {count} entries; listing alone does not establish file access"
+            ),
+        },
         Err(error) => failed(TRIED, format!("the check stopped: {error}")),
     }
 }

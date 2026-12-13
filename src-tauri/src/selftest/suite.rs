@@ -40,6 +40,10 @@ impl Progress {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Passed,
+    /// A passing check with the detail it observed.
+    PassedWithDetail {
+        detail: String,
+    },
     /// `tried` is what the check did, `seen` what it found instead of what it expected.
     Failed {
         tried: String,
@@ -66,6 +70,7 @@ impl Outcome {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Passed => "passed",
+            Self::PassedWithDetail { .. } => "passed",
             Self::Failed { .. } => "failed",
             Self::Skipped { .. } => "skipped",
             Self::NotApplicable { .. } => "not_applicable",
