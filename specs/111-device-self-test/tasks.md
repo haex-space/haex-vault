@@ -168,12 +168,12 @@ names the device, the saved file holds the page's results; a forced failure skip
 - [x] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
       `selftest://window-checks`, takes the steps back through `selftest_window_steps`, a window that does not answer in
       time is a failed check that says where it stopped; move the web-view steps of `src/lib/platformProbe*.ts` behind it.
-- [ ] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
+- [x] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
       name, suite, outcome, duration and detail, for a failure what was tried and seen, per run the times, the summary,
       `vaultKind` and the environment of the schema (`os`, `webView`, `appVersion`, `deviceModel`, `memoryBytes`,
       `freeBytes`, `referenceDevice`), the text rendering lists the environment, then the failed checks, then the rest, and
       the JSON matches [contracts/report-schema.md](contracts/report-schema.md) version 1.
-- [ ] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
+- [x] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
       `diagnostic_log::rotation::files_oldest_first` between the run's start and end (R9); every step logs through `log`
       with target `selftest` and the run id in the line; the run raises the level to verbose and restores it at the end
       (stored in `level_before`); a test checks every report holds the environment and log lines (SC-007).

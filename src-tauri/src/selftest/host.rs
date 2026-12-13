@@ -6,9 +6,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use uuid::Uuid;
 
+use super::declaration;
 use super::eligibility::{self, Eligibility};
+use super::report::Environment;
+use super::run_log::{LogLevelControl, TARGET};
 use super::runner::RunHost;
 use super::store::{self, NewRun, ResultRow, RunEnd};
+use crate::diagnostic_log::level::LogLevel;
 use crate::error::Result;
 use crate::extensions::dev;
 use crate::vault_gate::VaultDb;
@@ -29,11 +33,36 @@ pub struct VaultHost {
     db: VaultDb,
     device: Uuid,
     emit: Emit,
+    level: Arc<dyn LogLevelControl>,
+    /// What the device is; stored with the run when it ends.
+    environment: Environment,
 }
 
 impl VaultHost {
-    pub fn new(db: VaultDb, device: Uuid, emit: Emit) -> Self {
-        Self { db, device, emit }
+    pub fn new(
+        db: VaultDb,
+        device: Uuid,
+        emit: Emit,
+        level: Arc<dyn LogLevelControl>,
+        environment: Environment,
+    ) -> Self {
+        Self {
+            db,
+            device,
+            emit,
+            level,
+            environment,
+        }
+    }
+
+    /// Puts the log level back to what it was before the run, then forgets it. A level that was
+    /// verbose already is left alone.
+    async fn restore_level(&self) -> Result<()> {
+        let state = self.db.read(|q| declaration::read_state(q)).await?;
+        if state.level_before.as_deref().and_then(LogLevel::parse) == Some(LogLevel::Standard) {
+            self.level.set(LogLevel::Standard).await?;
+        }
+        self.db.write(declaration::clear_active_run).await
     }
 
     async fn developer_mode_now(&self) -> Result<bool> {
@@ -63,7 +92,19 @@ impl RunHost for VaultHost {
 
     async fn begin(&self, run: &NewRun) -> Result<()> {
         let new = run.clone();
-        self.db.write(move |tx| store::insert_run(tx, &new)).await?;
+        let before = self.level.current();
+        self.db
+            .write(move |tx| {
+                store::insert_run(tx, &new)?;
+                declaration::mark_run_active(tx, &new.run_id, before.as_str())
+            })
+            .await?;
+        if before != LogLevel::Verbose {
+            // A log that cannot be raised costs the report its detail lines, not the run.
+            if let Err(error) = self.level.set(LogLevel::Verbose).await {
+                log::warn!(target: TARGET, "could not raise the log level: {error}");
+            }
+        }
         (self.emit)(HostEvent::State {
             run_id: run.run_id.clone(),
             state: "running".to_owned(),
@@ -84,10 +125,15 @@ impl RunHost for VaultHost {
     }
 
     async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()> {
-        let (id, stored) = (run_id.to_owned(), end.clone());
+        let mut stored = end.clone();
+        if stored.environment_json.is_none() {
+            stored.environment_json = serde_json::to_string(&self.environment).ok();
+        }
+        let id = run_id.to_owned();
         self.db
             .write(move |tx| store::finish_run(tx, &id, &stored))
             .await?;
+        self.restore_level().await?;
         (self.emit)(HostEvent::State {
             run_id: run_id.to_owned(),
             state: end.state.clone(),

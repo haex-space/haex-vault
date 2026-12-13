@@ -3,16 +3,21 @@
 
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
 use uuid::Uuid;
 
 use super::declaration;
 use super::guard::RunGuard;
 use super::host::{HostEvent, VaultHost};
+use super::report::Environment;
+use super::run_log::LogLevelControl;
 use super::runner::{start, RunPlan};
 use super::runner_tests::{check, suite};
 use super::store::{list_runs, read_results, read_run};
 use super::suite::{CheckFuture, Outcome, Progress};
 use super::test_support::turn_async;
+use crate::diagnostic_log::level::LogLevel;
+use crate::error::Result;
 use crate::extensions::dev;
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::known_devices;
@@ -32,11 +37,75 @@ fn vault() -> (tempfile::TempDir, VaultDb, Uuid) {
     (dir, vault, device)
 }
 
-fn host(vault: &VaultDb, device: Uuid) -> (VaultHost, Arc<Mutex<Vec<HostEvent>>>) {
+/// A log level that is only a value, and remembers every level it was set to.
+struct FakeLevel {
+    now: Mutex<LogLevel>,
+    sets: Mutex<Vec<LogLevel>>,
+}
+
+impl FakeLevel {
+    fn at(level: LogLevel) -> Arc<Self> {
+        Arc::new(Self {
+            now: Mutex::new(level),
+            sets: Mutex::new(Vec::new()),
+        })
+    }
+}
+
+#[async_trait]
+impl LogLevelControl for FakeLevel {
+    fn current(&self) -> LogLevel {
+        *self.now.lock().unwrap()
+    }
+
+    async fn set(&self, level: LogLevel) -> Result<()> {
+        *self.now.lock().unwrap() = level;
+        self.sets.lock().unwrap().push(level);
+        Ok(())
+    }
+}
+
+fn environment() -> Environment {
+    Environment {
+        os: "linux".to_owned(),
+        os_version: "6".to_owned(),
+        arch: "x86_64".to_owned(),
+        web_view: "WebKitGTK".to_owned(),
+        web_view_version: "2".to_owned(),
+        app_version: "3".to_owned(),
+        device_model: None,
+        memory_bytes: 1,
+        free_bytes: 2,
+        reference_device: false,
+    }
+}
+
+fn host_at(
+    vault: &VaultDb,
+    device: Uuid,
+    level: &Arc<FakeLevel>,
+) -> (VaultHost, Arc<Mutex<Vec<HostEvent>>>) {
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&events);
     let emit = Arc::new(move |event| sink.lock().unwrap().push(event));
-    (VaultHost::new(vault.clone(), device, emit), events)
+    let level: Arc<dyn LogLevelControl> = level.clone();
+    (
+        VaultHost::new(vault.clone(), device, emit, level, environment()),
+        events,
+    )
+}
+
+fn host(vault: &VaultDb, device: Uuid) -> (VaultHost, Arc<Mutex<Vec<HostEvent>>>) {
+    host_at(vault, device, &FakeLevel::at(LogLevel::Standard))
+}
+
+fn declared(vault: &VaultDb, device: Uuid) {
+    vault
+        .write_blocking(move |tx| {
+            dev::set_mode(tx, device, true).map_err(haex_crdt::Error::from)?;
+            declaration::declare(tx, false, 1)
+        })
+        .expect("declare");
 }
 
 fn plan<'a>(suites: &'a [super::suite::Suite]) -> RunPlan<'a> {
@@ -120,4 +189,64 @@ async fn a_refused_start_writes_no_row_and_tells_nobody() {
     assert!(refused.is_err());
     assert!(vault.read_blocking(|q| list_runs(q)).unwrap().is_empty());
     assert!(events.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_run_raises_the_log_to_verbose_and_restores_it_and_keeps_the_environment() {
+    let _turn = turn_async().await;
+    let (_dir, vault, device) = vault();
+    declared(&vault, device);
+    let level = FakeLevel::at(LogLevel::Standard);
+    let (host, _) = host_at(&vault, device, &level);
+    // While the check runs the state row names the run and the level to go back to.
+    let watched = vault.clone();
+    let seen = Arc::new(Mutex::new(None));
+    let to_seen = Arc::clone(&seen);
+    let during = move |_: Progress| -> CheckFuture {
+        let (vault, to_seen) = (watched.clone(), Arc::clone(&to_seen));
+        Box::pin(async move {
+            *to_seen.lock().unwrap() =
+                Some(vault.read_blocking(|q| declaration::read_state(q)).unwrap());
+            Outcome::Passed
+        })
+    };
+    let mut watcher = check("platform.a", &[], passes);
+    watcher.run = Box::new(during);
+    let suites = [suite("platform", vec![watcher])];
+
+    start(&host, &RunGuard::new(), plan(&suites))
+        .await
+        .expect("run");
+
+    let during = seen.lock().unwrap().clone().expect("the check ran");
+    assert_eq!(during.active_run.as_deref(), Some("run-1"));
+    assert_eq!(during.level_before.as_deref(), Some("standard"));
+    assert_eq!(
+        *level.sets.lock().unwrap(),
+        [LogLevel::Verbose, LogLevel::Standard]
+    );
+    let (after, run) = vault
+        .read_blocking(|q| Ok((declaration::read_state(q)?, read_run(q, "run-1")?)))
+        .expect("read");
+    assert_eq!((after.active_run, after.level_before), (None, None));
+    let stored: Environment =
+        serde_json::from_str(&run.unwrap().environment_json.expect("environment")).expect("json");
+    assert_eq!(stored, environment());
+}
+
+#[tokio::test]
+async fn a_log_that_was_verbose_already_is_left_as_it_was() {
+    let _turn = turn_async().await;
+    let (_dir, vault, device) = vault();
+    declared(&vault, device);
+    let level = FakeLevel::at(LogLevel::Verbose);
+    let (host, _) = host_at(&vault, device, &level);
+    let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
+
+    start(&host, &RunGuard::new(), plan(&suites))
+        .await
+        .expect("run");
+
+    assert!(level.sets.lock().unwrap().is_empty());
+    assert_eq!(level.current(), LogLevel::Verbose);
 }

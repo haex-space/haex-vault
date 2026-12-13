@@ -10,10 +10,12 @@ use std::collections::HashSet;
 use std::time::Instant;
 
 use async_trait::async_trait;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::eligibility::{Eligibility, Refusal};
 use super::guard::RunGuard;
+use super::run_log::{tag, TARGET};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, Outcome, Progress, Suite};
 use crate::diagnostic_log::now_ms;
@@ -45,8 +47,9 @@ pub struct RunPlan<'a> {
 }
 
 /// Counts per outcome; stored as `summary_json` and shown in the report.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
 pub struct Summary {
     pub passed: u32,
     pub failed: u32,
@@ -81,6 +84,8 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
         }
     }
     let _running = guard.begin(&plan.run_id)?;
+    let tag = tag(&plan.run_id);
+    log::info!(target: TARGET, "{tag} started, vault {}, reference device {}", plan.vault_kind, plan.reference_device);
     host.begin(&NewRun {
         run_id: plan.run_id.clone(),
         started_at_ms: now_ms(),
@@ -101,6 +106,7 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
         summary.note = Some(STOPPED_NOTE.to_owned());
     }
     let summary_json = serde_json::to_string(&summary).ok();
+    log::info!(target: TARGET, "{tag} ended {state}: {} passed, {} failed", summary.passed, summary.failed);
     host.finish(
         &plan.run_id,
         &RunEnd {
@@ -178,6 +184,13 @@ async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) ->
                 measure,
                 judged,
                 duration_ms,
+            );
+            log::info!(
+                target: TARGET,
+                "{} {} {} in {duration_ms} ms",
+                tag(&plan.run_id),
+                check.id,
+                outcome.name()
             );
             host.record(&plan.run_id, &row).await?;
         }
