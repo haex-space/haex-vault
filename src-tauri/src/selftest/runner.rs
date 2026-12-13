@@ -165,7 +165,10 @@ async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) ->
                 let (outcome, measure, judged) = judge(outcome, plan.reference_device);
                 (outcome, measure, judged, duration_ms)
             };
-            walk.seq += 1;
+            let seq = walk.seq + 1;
+            let row = row_of(seq, suite, check, &outcome, measure, judged, duration_ms);
+            host.record(&plan.run_id, &row).await?;
+            walk.seq = seq;
             if matches!(
                 outcome,
                 Outcome::Passed | Outcome::PassedWithDetail { .. } | Outcome::Measurement { .. }
@@ -173,16 +176,11 @@ async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) ->
                 walk.sound.insert(check.id);
             }
             count(&mut walk.summary, &outcome);
-            let row = row_of(
-                walk.seq,
-                suite,
-                check,
-                &outcome,
-                measure,
-                judged,
-                duration_ms,
-            );
-            host.record(&plan.run_id, &row).await?;
+            walk.seq = seq;
+            if matches!(outcome, Outcome::Passed | Outcome::Measurement { .. }) {
+                walk.sound.insert(check.id);
+            }
+            count(&mut walk.summary, &outcome);
         }
     }
     Ok(())
