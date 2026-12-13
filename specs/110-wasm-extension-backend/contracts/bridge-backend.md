@@ -98,7 +98,7 @@ Tauri commands and one event, not bridge methods: a frame cannot call them.
 | `extension_frame_close {frame, keep?}`                        | `keep` defaults to `false` (end everything, as before). With `keep: true`, the last frame of an extension with a backend leaves its keepable activity running. Model jobs of the frame always end. A running invocation of the frame always ends with `cancelled`. |
 | `extension_background_activity_list {}`                       | `[{extensionId, extensionName, kind, id, startedAt}]` of everything kept or running without a frame.                                                                                                                                                               |
 | `extension_background_activity_end {extensionId, kind?, id?}` | Ends one item, all items of a kind, or all of the extension, through the registry that owns it. Idempotent.                                                                                                                                                        |
-| event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt}]}` whenever the set of an extension changes.                                                                                                                                                               |
+| event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt, keepable}]}` whenever the set of an extension changes. Chooser-authorized file watches and model jobs have `keepable: false`. |
 
 A new frame of the same extension does not take kept items over in this phase.
 
@@ -107,7 +107,7 @@ A new frame of the same extension does not take kept items over in this phase.
 - Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` and every name in it exists in `METHODS`. For every
   name of `METHODS` not in it, `call_as_backend` does not answer `8000`.
 - The bypass corpus (SC-003), once through the frame and once through a fixture component: method not in the table,
-  foreign table, core table, a forged identity in the payload, `extension_backend_call`. Same outcome both ways, and the
+  foreign table, core table and a forged identity in the payload. Each case has the same outcome both ways, and the
   outcome for a grantable request waits on the user's answer.
 - A per-method table run (SC-003): for every method of `METHODS` except `extension_backend_call`, the same request gives
   the same outcome (result, prompt `1004`, denial `1002`, validation error) from the frame and from a fixture component.
@@ -115,7 +115,8 @@ A new frame of the same extension does not take kept items over in this phase.
   frame receiving `1004`; then a repeat after a granted answer that returns the result; then after a denial that ends
   with `1002`.
 - The author rule: a fixture that writes before it asks, to show the write happens twice.
-- Recursion: a fixture that calls `extension_backend_call` through `host.call` gets `8000` and starts nothing.
+- Recursion is a separate case: a fixture that calls `extension_backend_call` through `host.call` gets `8000` and
+  starts nothing; a frame call to the same method starts the requested invocation and is not part of the parity corpus.
 - Bounded host calls (SC-011): for a method that blocks on an outside party (a stalled fixture standing in for
   `extension_web_fetch`, one for mail, one for peers), the invocation ends with `timeout` within one second of the
   wall-clock limit while the worker is still running.

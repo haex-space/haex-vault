@@ -515,11 +515,12 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       `extension_filesystem_read_file`, a shell method and `extension_dialog_confirm` now expect the same outcome the frame
       path gives (compare the error code, or the result, of `dispatch::call` and of the component for the same request);
       keep the core-table, foreign-table, forged-identity and recursion cases; add the per-method table of
-      `contracts/bridge-backend.md` §3: for the methods that are safe to run in a test (a fixed list in the test: database,
-      key-value, log, context, `extension_filesystem_read_file`/`exists`/`stat`, `extension_web_fetch` against the test
-      server of `web_tests.rs`, `extension_dialog_confirm`, a shell list), run the same request through both paths and assert
-      the same code or result. The name-level parity of all other methods is T066's `backend_allows`. A method whose outcome legitimately differs (the prompt is raised after the invocation, R7) is compared by
-      code only. See the changed cases fail before T067 and pass after it.
+      `contracts/bridge-backend.md` §3 for every method except `extension_backend_call`. Run the same request through
+      both paths, using fixtures or controlled substitutes for external boundaries such as network, shell, mail, peers,
+      files and dialogs; do not rely on T066's name-level `backend_allows` check for outcome parity. A method whose
+      outcome legitimately differs because the permission prompt is raised after the invocation (R7) is compared by
+      code only. Keep the valid frame recursion call (it starts its requested invocation) separate from the backend
+      refusal assertion (8000). See the changed cases fail before T067 and pass after it.
 - [ ] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
       grant to read a file in a temp folder reads it through `extension_filesystem_read_file` and gets the frame's bytes; the
       same component without the grant ends with the 1004 of the frame and the open question in `host.permissions`; a
@@ -531,17 +532,22 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 - [ ] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
       function as a parameter so a test can pass a stalled one): `INLINE` equals exactly the list of T063 (hard-coded);
       an inline method runs on the calling thread and a non-inline one on another; a stalled method ends the invocation
-      with the `timeout` class within 1 s of the clock's deadline while the worker still runs (SC-011); setting the cancel
-      flag ends the wait with `cancelled` within 50 ms; closing the frame session ends it with `cancelled` (FR-029); the worker's late result is
-      dropped and does not reach the next call; a method inside `user_wait` does not end at the clock's deadline, the
-      clock is moved forward by the time waited, and the answer is returned (acceptance 10); a wait past
-      `RunBounds.user_wait` (shortened in the test) ends with `timeout` (acceptance 11); a cancel during a user wait ends
-      it at once. See it fail.
+      with the `timeout` class within 1 s of the clock's deadline while the worker runs to its own bound (SC-011); setting
+      the cancel flag ends the wait with `cancelled` within 50 ms and cooperatively releases the worker's tracked context
+      before the drain window expires; closing the frame session ends it with `cancelled` (FR-029); the worker's late
+      result is dropped and does not reach the next call; a method inside `user_wait` does not end at the clock's deadline,
+      the guard records its full duration even if the wait begins and ends between runner polls, the clock is moved forward
+      by the accumulated wait duration before checking it, and the answer is returned (acceptance 10); a wait past
+      `RunBounds.user_wait` (shortened in the test) ends with `timeout` (acceptance 11); cancelling
+      `extension_password_update` between its read and write prevents the write and the update drain waits until its worker
+      releases the tracked context; a cancel during a user wait ends it at once. See it fail.
 - [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
       `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
       `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
-      `pub fn user_wait<R>(work: impl FnOnce() -> R) -> R`, a no-op outside a scope. Add `user_wait: Duration` (300 s) to
-      `RunBounds` in `backend/limits.rs`. Route `SessionBridge::call` in `backend/host_call.rs` through `HostRunner`.
+      `pub fn user_wait<R>(work: impl FnOnce() -> R) -> R`, a no-op outside a scope; the guard records each wait's elapsed
+      duration when it ends, and the runner adds accumulated durations to the deadline before checking it. Add
+      `user_wait: Duration` (300 s) to `RunBounds` in `backend/limits.rs`. Route `SessionBridge::call` in
+      `backend/host_call.rs` through `HostRunner`.
       For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
       split this into its own PR before the rest). Make T070 pass.
 - [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
@@ -560,9 +566,10 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       user-wait bound with `timeout`, and a late answer from the fake does not change the result of the next call. Say in
       the module comment that the operating system's picker is not withdrawn.
 - [ ] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
-      stalled worker, and a shell session, a file watch and a model job each started by a component, run
+      cancellation-aware worker, and a shell session, a file watch and a model job each started by a component, run
       `gate.request_close()` plus `drain_with` (shortened windows) and assert `DrainOutcome::Drained`, that the invocation
-      ended with `cancelled`, and that the shell, watch and job are gone (use the registries' counts:
+      ended with `cancelled`, the worker released its cloned `CallContext` and tracked `VaultDb` within the drain window,
+      and the shell, watch and job are gone (use the registries' counts:
       `host.shells`, `host.fs.watches`, `JobRegistry`). Add to `backend/gate_tests.rs`: after `cancel_all` a new `enter`
       is refused with `Cancelled`. See them fail.
 - [ ] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
@@ -613,16 +620,19 @@ T091 and T093, then quickstart 4a.
       can run without a frame (what happens to its output or events), and whether it changes state in a way that needs an event.
       It checks that the kinds FR-030 settles (shell, file watch, peer lobby and mail watch kept; model job always ended) can run without a frame as assumed, and is the input of T085. A kind that cannot is reported to the operator before T085.
 - [ ] T084 [P] [US5] Write `src-tauri/src/extensions/background_tests.rs` first: `background_activity(extension_id)` lists a started
-      shell, a file watch, a peer lobby, a mail watch and a model job (fakes from the existing test supports) with kind, id and
-      start time; ending one removes it; the change event is emitted on start and on end with `hasBackend`; an extension
+      shell, ordinary and chooser-authorized file watches, a peer lobby, a mail watch and a model job (fakes from the existing
+      test supports) with kind, id, start time and `keepable`; chooser-authorized file watches and model jobs are not keepable;
+      ending one removes it; the change event is emitted on start and on end with `hasBackend`; an extension
       without activity gives an empty list. Register in `extensions/mod.rs`. See it fail.
 - [ ] T085 [US5] Create `src-tauri/src/extensions/background.rs`: `Activity`, `ExtensionHost::background_activity`, and the emit of
       `extension-background-activity` from the places where each registry starts and ends an item (the smallest hook each
       registry already has; no second owner). Make T084 pass.
 - [ ] T086 [P] [US5] Write `src-tauri/src/extensions/commands/frames_close_tests.rs` first (`extension_frame_close`): `keep: false`
       ends everything as today; `keep: true` on the last frame of an extension with a backend leaves the keepable kinds
-      running and ends the model jobs of the frame; `keep: true` with another frame still open changes nothing; an extension
-      without a backend ignores `keep`; reload (`extension_frame_reloaded`) asks nothing and ends nothing. See it fail.
+      running and ends the model jobs of the frame; `keep: true` with another frame still open changes nothing; chooser-
+      authorized file watches end with their frame and are never kept; model jobs end with their frame and do not trigger the
+      question by themselves; an extension without a backend ignores `keep`; reload (`extension_frame_reloaded`) asks
+      nothing and ends nothing. See it fail.
 - [ ] T087 [US5] Cancel an invocation when its frame closes (FR-029): in `backend/invoke.rs` the epoch callback also checks
       `ctx.session.is_open()` (one atomic read) and traps `Cancelled`; `host_runner.rs` already leaves its wait on a closed
       frame and now answers `cancelled`. Test in `invoke_tests.rs`: a looping component whose frame closes ends with
@@ -634,8 +644,11 @@ T091 and T093, then quickstart 4a.
       or all of an extension, is idempotent, and refuses an unknown extension id with the repository's usual error. See it fail.
 - [ ] T090 [US5] Implement both commands in `commands/` and register them in the invoke handler (`lib.rs`); they need a vault
       session, so they are not in `APP_SCOPED_COMMANDS`. Make T089 pass.
-- [ ] T091 [P] [US5] Write the vitest cases first for `src/composables/useExtensionFrame.ts` (next to its existing tests): the close
-      guard is registered only while the activity event says the extension has a backend and keepable activity; the guard's
+- [ ] T091 [P] [US5] Write the vitest cases first for `src/composables/useExtensionFrame.ts` (next to its existing tests): register
+      the activity event listener before loading `extension_background_activity_list`; reconcile the loaded snapshot with
+      events received while it loads so an activity start before listener registration cannot be missed and a stale snapshot
+      cannot overwrite a newer event. The close guard is registered only while the current activity says the extension has
+      a backend and keepable activity; the guard's
       `choices` are end and keep; confirming with keep calls `extension_frame_close` with `keep: true`, with end with
       `false`; reload does not run the guard; the existing unsaved-changes guard (`closeGuard` effect) still works and the two
       are combined into the one guard the tab holds (a tab has a single guard slot).
@@ -699,8 +712,9 @@ the format cannot sign.
 closing frame is cancelled), which is testable without UI; the question and the list (T091-T093) follow.
 
 **Amendment (Phase 11).** Parity without bounds is unsafe to ship, so the order is the clock (T063-T065), the runner
-(T070-T071), then parity on (T066-T069), then the user waits (T072-T074) and the close (T075-T077). The smallest
-shippable slice is T063-T071 plus T066-T069 together. Release them in one PR.
+(T070-T071), user-wait handling (T072-T074), then parity on (T066-T069) and the close (T075-T077). The smallest
+shippable slice includes T063-T074 and T066-T069 together; do not release parity before user-wait handling, because a
+dialog answered after the invocation deadline must return its answer (FR-028). Release them in one PR.
 
 **Checkpoints.** After T003: go or stop on Android. After T029: show the operator a frame calling a fixture through the real
 bridge with a prompt and a refusal. After T037: run the whole bypass and bound corpus. After T054: a real signed bundle runs

@@ -387,16 +387,20 @@ changing every call site.
    after any call that ends past the deadline.
 3. The worker is **not killed**: a blocking thread cannot be. It runs to the end of its own bound (every blocking method
    has one: the ones read so far are `MAIL_TIMEOUT`, `INVITE_DIAL_LIMIT`, the 300 s of the dialogs and the shell's stall
-   limit, and the inventory task of the plan checks the rest) and its result is dropped. It
-   holds a `VaultDb` clone, so the vault's drain counts it, and R14 makes the waits that matter end at once.
+   limit, and the inventory task of the plan checks the rest) and its result is dropped. Cancellation must also stop a
+   worker before it commits a side effect: handlers with a read-then-write sequence check cancellation immediately
+   before the write, and any worker holding a resource tracked by a drain releases it before reporting completion. The
+   extension's update/disable drain waits for these workers, so an old-grant write cannot land after the new state
+   applies. The vault close likewise waits for tracked worker resources to be released.
 
 **Why not change `block_on` and the handlers.** Racing a future inside `block_on` cannot produce the future's output on
 interrupt, and passing the deadline into 60 call sites is a large diff for the same guarantee. The runner is one
 file, reads no handler, and covers methods added later.
 
 **Cost.** One thread hop per non-inline call (microseconds against calls that wait on the network or the user).
-Effects of a call whose result is dropped still happen (a file written after the invocation timed out); the frame has
-the same property when its own caller gives up, and the author rule of R7 applies.
+Effects completed before cancellation are not rolled back; a handler MUST NOT commit a side effect after observing
+cancellation. Read-then-write handlers check the flag immediately before the write, and update/disable drains wait for
+the worker to release its tracked context before applying the new state.
 
 **Alternatives.** Run every call on a worker: simpler, but adds a hop to the database calls that make up most of the
 traffic. Thread-local interrupt flag read by `block_on` and `recv_timeout`: cancels the worker early but needs the
@@ -409,9 +413,10 @@ deadline), read by the epoch callback, `host_call`, the scheduler and `CallConte
 `Option<Arc<InvocationClock>>`; its readers call `clock.deadline()`). A call that waits for the user marks the worker's
 scope with `user_waiting` through `blocking::user_wait(|| ...)` (a guard around the three channel waits and around the
 `Dialogs` calls of `fs/dialogs.rs`). The runner sees the flag and, instead of comparing the clock, watches the wait's
-own bound `RunBounds.user_wait` (300 s, the value the dialogs already use) and the cancel flag. When the call returns,
-the runner moves the clock's deadline forward by the time spent waiting. Fuel is not touched: the guest does not run
-while it waits.
+own bound `RunBounds.user_wait` (300 s, the value the dialogs already use) and the cancel flag. The guard records the
+duration when each wait ends; the runner adds all recorded durations to the deadline before checking it. Polling the
+`user_waiting` flag alone is insufficient because a wait may begin and end between polls. Fuel is not touched: the guest
+does not run while it waits.
 
 **Withdrawal.** The three dialogs of haex-vault already end on the frame's end and resolve their pending entry after a
 timeout. `blocking::user_wait` also lets them end on the invocation's cancel flag (a short `recv_timeout` loop reading
@@ -469,16 +474,19 @@ two-way confirm (close or stay).
 
 **Decision.**
 
-1. **Host.** `ExtensionHost` gets `background_activity(extension_id) -> Vec<Activity>` (kind, id, started at) built from
-   the registries that already own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`, `model_jobs`), and emits
-   `extension-background-activity` `{extensionId, items}` to haex-vault's window whenever the set changes, so the
-   frontend never has to ask at close time.
+1. **Host.** `ExtensionHost` gets `background_activity(extension_id) -> Vec<Activity>` (kind, id, started at, keepable)
+   built from the registries that already own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`, `model_jobs`),
+   and emits `extension-background-activity` `{extensionId, hasBackend, items}` to haex-vault's window whenever the set
+   changes, so the frontend never has to ask at close time. A file watch authorized by a frame's chooser has
+   `keepable: false`; it ends with that frame. Model jobs also have `keepable: false`.
 2. **Close.** `extension_frame_close` gains `keep: bool` (default `false`, which is today's behaviour for every existing
-   caller). When the extension has a backend, the frame is the last, and `keep` is `true`, the keepable kinds are not
-   ended; model jobs of the frame still are (their result has nowhere to go). A running backend invocation of the
+   caller). When the extension has a backend, the frame is the last, and `keep` is `true`, only activity marked
+   `keepable` is preserved; chooser-authorized file watches and model jobs end with the frame. A running backend invocation of the
    closing frame is cancelled by its frame's end in every case (FR-029).
-3. **Question.** The frame composable registers a close guard while the activity event says the extension has
-   keepable activity and a backend. `CloseGuardResult` gets an optional `choices` (end, keep) that
+3. **Question.** The frame composable registers an event listener and loads an activity snapshot when it mounts. It
+   reconciles the snapshot with events received during the load so an earlier activity start cannot be missed. The
+   composable registers a close guard only while the current activity says the extension has keepable activity and a
+   backend. `CloseGuardResult` gets an optional `choices` (end, keep) that
    `CloseConfirm.vue` renders as two confirming buttons beside cancel; `confirmAsync` receives the choice, and
    `closeAsync` passes it as `keep`. A guard with no `choices` behaves as today. Reload calls `closeAsync` directly and
    does not run the guard, so it never asks; disable, update and removal end everything in the host as before.
