@@ -614,8 +614,9 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
-    # The scenarios of one shard add up to about 30 minutes on a runner, the build comes on top.
-    timeout-minutes: 70
+    # A full shard has reached the 45-minute scenario-run cap before its last scenario; leave room
+    # for the build and runner setup when allowing up to 60 minutes for scenarios.
+    timeout-minutes: 90
     # Two shards (`--shard i/2` takes every second scenario): the whole suite no longer fits the
     # run limit of one job, and the scenarios past it were skipped without a failing scenario.
     strategy:
@@ -792,13 +793,13 @@ jobs:
           path: ~/.cache/haex-e2e/models
           key: e2e-model-qwen3-0.6b-9acfc1e001311f34
 
-      # The run limit (default 30 minutes) was reached by the suite as it grew:
-      # the last scenarios were skipped on a run that had no failing scenario.
+      # The run limit (default 30 minutes) was reached by the suite as it grew. Keep the 60-minute
+      # limit below the job timeout so the last scenarios finish before the runner is stopped.
       - name: Run the end-to-end suite
         env:
           E2E_SCENARIO_FILTER: ${{ inputs.e2e_scenario }}
         run: |
-          args=(--run-timeout 2700 --shard '${{ matrix.shard }}/2')
+          args=(--run-timeout 3600 --shard '${{ matrix.shard }}/2')
           if [ -n "$E2E_SCENARIO_FILTER" ]; then args+=(--grep "$E2E_SCENARIO_FILTER"); fi
           corepack pnpm test:e2e "${args[@]}"
 
@@ -1070,7 +1071,7 @@ jobs:
     needs: [changes, android-build]
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
