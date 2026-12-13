@@ -3,7 +3,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use async_trait::async_trait;
 use uuid::Uuid;
 
 use super::declaration;
@@ -15,9 +14,8 @@ use super::runner::{start, RunPlan};
 use super::runner_tests::{check, suite};
 use super::store::{list_runs, read_results, read_run};
 use super::suite::{CheckFuture, Outcome, Progress};
-use super::test_support::turn_async;
+use super::test_support::{turn_async, FakeLevel};
 use crate::diagnostic_log::level::LogLevel;
-use crate::error::Result;
 use crate::extensions::dev;
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::known_devices;
@@ -35,34 +33,6 @@ fn vault() -> (tempfile::TempDir, VaultDb, Uuid) {
         .unwrap()[0]
         .vault_device_uuid;
     (dir, vault, device)
-}
-
-/// A log level that is only a value, and remembers every level it was set to.
-struct FakeLevel {
-    now: Mutex<LogLevel>,
-    sets: Mutex<Vec<LogLevel>>,
-}
-
-impl FakeLevel {
-    fn at(level: LogLevel) -> Arc<Self> {
-        Arc::new(Self {
-            now: Mutex::new(level),
-            sets: Mutex::new(Vec::new()),
-        })
-    }
-}
-
-#[async_trait]
-impl LogLevelControl for FakeLevel {
-    fn current(&self) -> LogLevel {
-        *self.now.lock().unwrap()
-    }
-
-    async fn set(&self, level: LogLevel) -> Result<()> {
-        *self.now.lock().unwrap() = level;
-        self.sets.lock().unwrap().push(level);
-        Ok(())
-    }
 }
 
 fn environment() -> Environment {

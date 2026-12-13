@@ -124,6 +124,17 @@ pub fn finish_run(
     Ok(())
 }
 
+/// Marks every run still `running` as `interrupted`; returns how many there were. A run is still
+/// `running` at a start only when the app ended while it went.
+pub fn interrupt_running(tx: &mut CrdtTransaction<'_>, now_ms: i64) -> haex_crdt::Result<usize> {
+    writers_allowed()?;
+    tx.execute(
+        "UPDATE selftest_runs_no_sync SET state = 'interrupted', ended_at_ms = ?1 \
+         WHERE state = 'running'",
+        params![now_ms],
+    )
+}
+
 /// Writes one result of a run as it arrives.
 pub fn insert_result(
     tx: &mut CrdtTransaction<'_>,

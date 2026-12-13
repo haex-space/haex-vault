@@ -6,6 +6,7 @@
 //! results live in three `_no_sync` tables of the vault file ([`store`]); nothing here writes to a
 //! table that syncs. One run at a time ([`guard`]).
 
+pub mod cleanup;
 pub mod commands;
 pub mod declaration;
 pub mod eligibility;
@@ -31,6 +32,9 @@ pub const EVENT_STATE: &str = "selftest://state";
 /// The checks the window has to run itself: `{ runId, checks }`.
 pub const EVENT_WINDOW_CHECKS: &str = "selftest://window-checks";
 
+#[cfg(test)]
+#[path = "cleanup_tests.rs"]
+mod cleanup_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod commands_tests;
