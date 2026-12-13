@@ -5,10 +5,10 @@
 //! smallest cursor the receiver named and keeps, per cell, what lies beyond
 //! the receiver's cursor for the cell's origin. It serves nothing beyond
 //! its own progress read before the scan (see [`crate::sync::replica`]), held
-//! below every group it parked ([`Replica::served`]), so the receiver can take
+//! below every group it holds ([`Replica::served`]), so the receiver can take
 //! that progress over once it applied every page.
-//! Cells are sorted by HLC across all origins and packed into pages that
-//! never share a transaction group.
+//! Cells are sorted by delivery HLC across all origins and packed into pages
+//! that never share a transaction group.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -93,6 +93,9 @@ struct RowScan {
     earliest: Vector,
 }
 
+/// The scanned cells this pull serves: a row with cells both below and beyond the served cap is
+/// left out whole, and the cap of its origins drops to just below its earliest cell, so the
+/// receiver never takes over half a row. Compared by delivery HLC, as [`wanted`] does.
 fn without_capped_rows(
     scanned: Vec<ColumnChange>,
     theirs: &Vector,
@@ -100,10 +103,10 @@ fn without_capped_rows(
 ) -> Vec<ColumnChange> {
     let mut rows: HashMap<RowKey, RowScan> = HashMap::new();
     for change in &scanned {
-        let Some(origin) = progress::origin_of(&change.hlc_timestamp) else {
+        let hlc = change.delivery_hlc();
+        let Some(origin) = progress::origin_of(hlc) else {
             continue;
         };
-        let hlc = change.hlc_timestamp.as_str();
         if !progress::is_beyond(hlc, theirs.get(&origin)) {
             continue;
         }
@@ -133,7 +136,7 @@ fn without_capped_rows(
         }
         capped.insert(key.clone());
         for (origin, earliest) in &row.earliest {
-            let Some(below) = progress::just_below(earliest) else {
+            let Some(below) = haex_crdt::hlc_just_below(earliest) else {
                 continue;
             };
             if served
@@ -172,12 +175,13 @@ fn scan_cursor(theirs: &Vector, served: &Vector) -> Option<String> {
         .and_then(|cursor| cursor.split_once('/').map(|(time, _)| format!("{time}/")))
 }
 
-/// Whether the receiver lacks `change` and this pull may serve it.
+/// Whether the receiver lacks `change` and this pull may serve it. Progress counts delivery
+/// stamps: a change shipped again counts under the HLC it is shipped under (spec 118, FR-012).
 fn wanted(change: &ColumnChange, theirs: &Vector, served: &Vector) -> bool {
-    let Some(origin) = progress::origin_of(&change.hlc_timestamp) else {
+    let hlc = change.delivery_hlc();
+    let Some(origin) = progress::origin_of(hlc) else {
         return false;
     };
-    let hlc = change.hlc_timestamp.as_str();
     progress::is_beyond(hlc, theirs.get(&origin))
         && served
             .get(&origin)
@@ -188,7 +192,7 @@ impl Outbox {
     fn new(changes: Vec<ColumnChange>, served: Vector, budget: usize) -> Self {
         let mut changes: Vec<Change> = changes.iter().map(Change::from_column).collect();
         changes.sort_by(|a, b| {
-            compare_hlc_strings(&a.hlc, &b.hlc)
+            compare_hlc_strings(a.delivery_hlc(), b.delivery_hlc())
                 .then_with(|| a.table.cmp(&b.table))
                 .then_with(|| a.row_pks.cmp(&b.row_pks))
                 .then_with(|| a.column.cmp(&b.column))
@@ -197,7 +201,11 @@ impl Outbox {
         for change in changes {
             let parts = change.split(budget);
             match groups.back_mut() {
-                Some(group) if group.front().is_some_and(|c| c.hlc == parts[0].hlc) => {
+                Some(group)
+                    if group
+                        .front()
+                        .is_some_and(|c| c.delivery_hlc() == parts[0].delivery_hlc()) =>
+                {
                     group.extend(parts)
                 }
                 _ => groups.push_back(parts.into()),

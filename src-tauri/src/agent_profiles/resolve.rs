@@ -13,10 +13,16 @@ use crate::storage::query::Query;
 /// - The active profile when `subject` is a member of it, or its provider is (spec 083 PR M); every
 ///   subject is in "Standard".
 /// - Else "Standard": a subject in no active profile has the same rights as any other.
+/// - An external agent (`Subject::Agent`) is judged by its one profile alone and never by the active
+///   one (spec 083 FR-006, revised 2026-12-10): no row is "Standard", one row that profile, several
+///   rows (two devices chose at once) or one this build cannot read: `None`, no right.
 /// - An active profile whose row is gone (deleted on another device, not synced yet): "Standard".
 /// - A value of the active profile, or a member row of the subject, this build cannot read while a
 ///   profile other than "Standard" is active: `None`, no right (FR-012), never a wider one.
 fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
+    if matches!(subject, Subject::Agent(_)) {
+        return agent_profile(q, subject);
+    }
     let active = match store::active(q)? {
         store::Active::Unset => STANDARD_PROFILE_ID,
         store::Active::Unreadable => return Ok(None),
@@ -44,6 +50,18 @@ fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<U
         }));
     }
     Ok(Some(STANDARD_PROFILE_ID))
+}
+
+/// The one profile of an external agent, `None` when it has two or a row this build cannot read.
+fn agent_profile(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
+    let memberships = store::memberships(q, subject)?;
+    if memberships.unreadable || memberships.profiles.len() > 1 {
+        return Ok(None);
+    }
+    Ok(Some(match memberships.profiles.first() {
+        Some(profile) if store::profile(q, *profile)?.is_some() => *profile,
+        _ => STANDARD_PROFILE_ID,
+    }))
 }
 
 /// The profile a remembered browser permission may update. Unlike the display lookup, this
@@ -114,22 +132,6 @@ pub fn profile_of(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<(U
         }
     }
     Ok((STANDARD_PROFILE_ID, store::STANDARD_NAME.to_owned()))
-}
-
-/// What `profile` would give an agent that is a member of it: its own rights while it is the active
-/// profile, else those of "Standard". The registration question shows this for the profile the
-/// user picks.
-pub fn rights_if_member(q: &mut impl Query, profile: Uuid) -> haex_crdt::Result<Rights> {
-    let active = match store::active(q)? {
-        store::Active::Unset => STANDARD_PROFILE_ID,
-        store::Active::Unreadable => return Ok(Rights::default()),
-        store::Active::Profile(id) => id,
-    };
-    if profile == active || profile == STANDARD_PROFILE_ID {
-        profile_rights(q, profile)
-    } else {
-        standard_rights(q)
-    }
 }
 
 /// The rights of a profile; one that has no row counts as "Standard".

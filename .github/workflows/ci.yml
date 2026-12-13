@@ -2,7 +2,10 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # `labeled`: adding the label `full-ci` starts the run that includes the heavy suites. Any other
+    # label restarts the run as well, with the same result; one run per commit keeps every required
+    # check a single, unambiguous result.
+    types: [opened, synchronize, reopened, labeled]
   # Direct pushes to main run the same full suite as pull requests.
   push:
     branches: [main]
@@ -28,22 +31,97 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Every CI event runs the full check set. Keep this output for existing job
-  # dependencies; it is always true so documentation changes receive the same checks.
+  # Pull requests get the quick checks (documentation, frontend, Rust, Android build and clippy).
+  # The heavy suites (desktop and Android end-to-end, the platform probes) take hours of runner
+  # time, and the hosted runners are shared by every open pull request, so a pull request runs
+  # them only with the label `full-ci`: put it on the pull request that is next in line.
+  # Everything runs on every push to `main`, manual run and release run, documentation-only
+  # changes included. Outputs:
+  #   non_docs  the quick checks run (always true; the output stays for the job dependencies)
+  #   rust      Rust checks run when a PR changes files outside docs/spec/workflow policy
+  #   full      the heavy suites run
+  #   platform  the Windows and macOS probes run: `full`, and on a pull request only when it
+  #             touches what they exercise (they compile the whole crate in the release profile
+  #             on slow runners and take one to three hours)
   changes:
-    name: Enable full check set
+    name: Classify changes
     runs-on: ubuntu-24.04
     outputs:
       non_docs: ${{ steps.detect.outputs.non_docs }}
+      rust: ${{ steps.detect.outputs.rust }}
+      full: ${{ steps.detect.outputs.full }}
+      platform: ${{ steps.detect.outputs.platform }}
     steps:
-      - name: Enable the full check set
+      - name: Check out pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect what the platform probes exercise
         id: detect
-        run: echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            {
+              echo 'non_docs=true'
+              echo 'rust=true'
+              echo 'full=true'
+              echo 'platform=true'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+          rust=false
+          while IFS= read -r path; do
+            case "$path" in
+              .github/*|docs/*|specs/*|.spaex/*|*.md) ;;
+              *) rust=true; break ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "full=$HAS_FULL_LABEL" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_FULL_LABEL" != true ]; then
+            echo 'platform=false' >> "$GITHUB_OUTPUT"
+            echo 'Quick checks only. Add the label `full-ci` to run end-to-end, Android end-to-end and the platform probes.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # The parts of the crate the probes build and test (files and drives, streams, the agent
+          # browser, voice, the platform layer, the probe itself), and what builds them.
+          platform=false
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/src/files/*|src-tauri/src/extensions/*|src-tauri/src/agent_browser/*) platform=true ;;
+              src-tauri/src/stt/*|src-tauri/src/tts/*|src-tauri/src/audio/*|src-tauri/src/platform/*) platform=true ;;
+              src-tauri/src/platform_probe*|src-tauri/tests/agent_browser_*|src-tauri/plugins/*) platform=true ;;
+              src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/build.rs|src-tauri/tauri*.json) platform=true ;;
+              src-tauri/Info.plist|src-tauri/windows-app-manifest.xml|src-tauri/capabilities/*) platform=true ;;
+              scripts/run-platform-probe.ts|scripts/fetch-sherpa-onnx.ts|scripts/lib/sherpaOnnxArchives.ts) platform=true ;;
+              .github/workflows/ci.yml) platform=true ;;
+            esac
+            [ "$platform" = true ] && break
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+
+          # Code for one operating system lives anywhere in the crate: a changed platform `cfg`
+          # also sends the pull request through the probes. `grep -c` reads all of its input, so
+          # `git diff` never meets a closed pipe.
+          if [ "$platform" = false ]; then
+            cfg_lines=$(git diff -U0 "$BASE_SHA...$GITHUB_SHA" -- 'src-tauri/*.rs' \
+              | grep -Ec '^[+-].*cfg.*(windows|macos|target_os|target_family|unix)' || true)
+            if [ "$cfg_lines" -gt 0 ]; then platform=true; fi
+          fi
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
 
   documentation:
     name: Documentation consistency
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.non_docs == 'true'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +146,7 @@ jobs:
 
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -215,6 +293,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:e2e-exclusions
 
+      - name: Check the markdown of models and agents
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:markdown
+
       # Neither `typecheck` nor `lint` parses template expressions, so an
       # SFC the build cannot compile passes both — one did, and broke
       # `pnpm generate` on main unnoticed. This compiles every template
@@ -270,7 +352,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -288,6 +370,22 @@ jobs:
       - name: Verify the bundle Tauri ships was produced
         run: test -d .output/public/_nuxt
 
+  # A matrix job skipped by its `if` reports its unexpanded name (`Rust checks (${{ matrix.features }})`),
+  # so the required checks `Rust checks (default)` and `Rust checks (no-default)` would never be
+  # reported and the pull request would wait for them forever. When the pull request changes no
+  # code, these two report them instead.
+  rust-not-needed:
+    name: Rust checks (${{ matrix.features }})
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.rust != 'true'
+    strategy:
+      matrix:
+        features: [default, no-default]
+    steps:
+      - name: Report the Rust checks as not needed
+        run: echo "No code changed; the Rust checks were not run."
+
   rust:
     # Two feature sets, two runners, in parallel. Previously one job ran
     # all four cargo invocations back to back and took 19m42s; the
@@ -296,6 +394,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.rust == 'true'
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -317,8 +416,10 @@ jobs:
       # Cargo's parallel native/Rust compilation within the hosted runner's memory.
       # Compiling the `haex` crate alone takes one rustc up to ~9.6 GB, and `cargo test` builds it
       # twice (library and test harness). Two at once exhausted the 16 GB runner, which then
-      # stopped with "received a shutdown signal"; the default leg therefore builds one at a time.
-      CARGO_BUILD_JOBS: ${{ matrix.features == 'default' && 1 || 2 }}
+      # stopped with "received a shutdown signal". The no-default leg ended the same way on two
+      # pull requests ("runner lost communication", after 56 minutes, no log), so both legs build
+      # one crate at a time.
+      CARGO_BUILD_JOBS: 1
       LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/target/sherpa-onnx-prebuilt/sherpa-onnx-v2.0.1-linux-x64-shared-lib/lib
     steps:
       - name: Check out repository
@@ -401,7 +502,7 @@ jobs:
 
       - name: Set up Node.js
         if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'default'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -509,6 +610,8 @@ jobs:
     # runs the command unchanged here.
     name: End-to-end suite shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
     # The scenarios of one shard add up to about 30 minutes on a runner, the build comes on top.
@@ -533,7 +636,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -716,13 +819,21 @@ jobs:
     # Keep the required branch-protection check stable while the implementation runs in shards.
     name: End-to-end suite
     runs-on: ubuntu-24.04
-    needs: e2e-shards
+    needs: [changes, e2e-shards]
     if: always()
     steps:
+      # A pull request without the label `full-ci` does not run the shards; the check then passes
+      # so that the pull request is not blocked on a suite it did not ask for.
       - name: Require every shard to pass
         env:
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS_RESULT: ${{ needs.e2e-shards.result }}
-        run: test "$SHARDS_RESULT" = success
+        run: |
+          if [ "$FULL" != true ]; then
+            echo "End-to-end suite not requested (label full-ci)."
+            exit 0
+          fi
+          test "$SHARDS_RESULT" = success
 
   # Spec 043 (research R15, contracts/ci.md): haex-vault for Android. The CI sets up its own Android
   # environment instead of the Nix devShell; `pnpm check:android-versions` (job documentation)
@@ -742,7 +853,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -925,7 +1036,7 @@ jobs:
 
       - name: Set up Node.js
         if: matrix.features == 'default'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -956,7 +1067,8 @@ jobs:
   # shards. Scenarios that do not run on Android are listed in scripts/e2e/platform-exclusions.ts.
   android-e2e:
     name: Android end-to-end (${{ matrix.shard }}/3)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -976,7 +1088,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1153,6 +1265,8 @@ jobs:
   platform-probe:
     name: Platform probe (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
     strategy:
       fail-fast: false
@@ -1166,7 +1280,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1242,38 +1356,25 @@ jobs:
         if: matrix.part == 'agent-browser'
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
 
-      # Spec 064 (T069): the drives on macOS: the fixture tests and the real `diskutil` of the runner,
-      # then clippy over the macOS backend, which no Linux job compiles.
-      - name: Drives tests and clippy (macOS)
-        if: matrix.part == 'drives' && runner.os == 'macOS'
-        run: |
-          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::local::drives::"
-          cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
+      # Spec 064 (T069, T073), spec 109: the drives (the fixture tests, on macOS also the real
+      # `diskutil` of the runner) and the streams of files at the operating system's own file
+      # calls: positional reads (`seek_read` on Windows), the identity of an open file, the media
+      # server's scope and the limit. The end-to-end scenario runs on Linux only; this is what
+      # Windows and macOS check. One `cargo test` for all four filters: compiling the crate's
+      # tests in the release profile takes one to one and a half hours, and every separate
+      # invocation after a clippy run compiled it again. The tests go first, clippy follows.
+      - name: Drives and stream tests
+        if: matrix.part == 'drives'
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
+          "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
 
-      # Spec 064 (T073): the same for the Windows backend; the runner's default shell, as above, in
-      # two steps, as PowerShell fails a step only on its last command's exit code.
-      - name: Drives tests (Windows)
-        if: matrix.part == 'drives' && runner.os == 'Windows'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::local::drives::"
-
-      - name: Drives clippy (Windows)
-        if: matrix.part == 'drives' && runner.os == 'Windows'
+      # Clippy over the OS backends, which no Linux job compiles. The runner's default shell, as
+      # above (PowerShell fails a step only on its last command's exit code, so the tests are their
+      # own step).
+      - name: Drives clippy
+        if: matrix.part == 'drives'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
-
-      # Spec 109: the streams of files at the operating system's own file calls: positional reads
-      # (`seek_read` on Windows), the identity of an open file, the media server's scope and the
-      # limit. The end-to-end scenario runs on Linux only; this is what Windows and macOS check.
-      - name: 'Stream tests: extension filesystem'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "extensions::fs::streams"
-
-      - name: 'Stream tests: open file source'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::streaming_open"
-
-      - name: 'Stream tests: media server'
-        if: matrix.part == 'drives'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "files::media"
 
   # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
   # the frame step covers all four systems. Only the `probe` part: the agent browser and the drives
@@ -1281,6 +1382,8 @@ jobs:
   # libraries. The cache is only read; the Linux jobs' own caches stay the ones that are saved.
   platform-probe-linux:
     name: Platform probe (linux)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -1290,7 +1393,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1346,7 +1449,8 @@ jobs:
   # `android-e2e`. The web view's version is in the job log and in the probe's user agent.
   platform-probe-android:
     name: Platform probe (android)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1356,7 +1460,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.19.0
 
@@ -1392,18 +1496,25 @@ jobs:
           disable-animations: true
           script: scripts/ci/android-platform-probe.sh ${{ runner.temp }}/apk/x86_64/debug/app-x86_64-debug.apk
 
-  # Keep the required Android check stable while requiring every Android job on every CI event.
+  # Keep the required Android check stable. The build and the clippy runs must pass whenever the
+  # quick checks run; the end-to-end shards must pass when the heavy suites were requested.
   android:
     name: Android
     if: always()
-    needs: [android-build, android-lint, android-e2e]
+    needs: [changes, android-build, android-lint, android-e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All Android jobs passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NON_DOCS: ${{ needs.changes.outputs.non_docs }}
+          FULL: ${{ needs.changes.outputs.full }}
+          BUILD: ${{ needs.android-build.result }}
+          LINT: ${{ needs.android-lint.result }}
+          E2E: ${{ needs.android-e2e.result }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
-          done
+          echo "non_docs=$NON_DOCS full=$FULL build=$BUILD lint=$LINT e2e=$E2E"
+          [ "$NON_DOCS" = true ] || exit 0
+          [ "$BUILD" = success ] && [ "$LINT" = success ] || exit 1
+          if [ "$FULL" = true ]; then
+            [ "$E2E" = success ] || exit 1
+          fi

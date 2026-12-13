@@ -81,3 +81,20 @@ fn a_session_counts_the_tool_calls_in_flight() {
     drop(second);
     assert_eq!(session.mcp.calls_in_flight(), 0);
 }
+
+#[test]
+fn development_navigation_is_limited_to_a_registered_session_origin() {
+    let frames = FrameRegistry::default();
+    let session = frames.open_dev(
+        Uuid::new_v4(),
+        "tab-1",
+        Some("http://localhost:5173".to_owned()),
+    );
+
+    assert!(frames.allows_dev_navigation(&Url::parse("http://localhost:5173/page").unwrap()));
+    assert!(!frames.allows_dev_navigation(&Url::parse("http://localhost:5174/page").unwrap()));
+    assert!(!frames.allows_dev_navigation(&Url::parse("http://127.0.0.1:5173/page").unwrap()));
+
+    frames.close(&session.frame);
+    assert!(!frames.allows_dev_navigation(&Url::parse("http://localhost:5173/page").unwrap()));
+}

@@ -6,6 +6,7 @@ use super::super::totp::{self};
 use super::super::{clock, snapshots, tags};
 use super::invalid;
 use crate::error::Result;
+use crate::sync::row_ids::row_id_sql;
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
@@ -105,7 +106,11 @@ pub fn create_item_as(
     }
     if let Some(group) = group_id {
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, ?2)",
+            concat!(
+                "INSERT INTO haex_passwords_group_items (id, item_id, group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, ?2)"
+            ),
             params![id, group],
         )?;
     }

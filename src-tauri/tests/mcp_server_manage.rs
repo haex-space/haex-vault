@@ -93,6 +93,17 @@ async fn a_registration_without_a_connection_for_ninety_days_expires() {
     let _ = helper.await;
     let id = fx.agent_id("sleepy").await;
     let device = fx.device;
+    let own_profile = fx
+        .db
+        .read(move |q| {
+            haex_lib::agent_profiles::resolve::profile_of(
+                q,
+                &haex_lib::agent_profiles::Subject::Agent(id),
+            )
+        })
+        .await
+        .expect("its profile")
+        .0;
     let long_ago = now_millis() - EXPIRES_AFTER_MILLIS - 1000;
     fx.db
         .write(move |tx| {
@@ -109,8 +120,8 @@ async fn a_registration_without_a_connection_for_ninety_days_expires() {
     let (question_id, question) = fx.next_question().await;
     assert_eq!(
         question.profile_id,
-        haex_lib::agent_profiles::STANDARD_PROFILE_ID.to_string(),
-        "the question adds a profile; the agent keeps the memberships it has"
+        own_profile.to_string(),
+        "the question preselects the profile the agent keeps"
     );
     assert!(
         tool_names(&again).await.is_empty(),

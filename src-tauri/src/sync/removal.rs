@@ -71,82 +71,80 @@ pub fn remove_device(
     let _exchange = replica.exchange();
     let progress = replica.progress()?;
     let (own, target) = (own.clone(), *target);
-    replica
-        .db()
-        .write(|tx| {
-            let fail = |error: RemovalError| haex_crdt::Error::consumer(error);
-            let vault_secret =
-                keys::vault_secret(tx)?.ok_or_else(|| fail(RemovalError::NotMainDevice))?;
-            let vault = keys::vault_pubkey(tx)?.ok_or_else(|| fail(RemovalError::NoDeviceList))?;
-            let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
-            let effective = device_list::effective(&valid)
-                .ok_or_else(|| fail(RemovalError::NoDeviceList))?
-                .clone();
-            if !effective.list.is_main(&own.device_pubkey) {
-                return Err(fail(RemovalError::NotMainDevice));
-            }
-            let entry = effective
+    crate::sync::column_signer::write_and_reload(replica.db(), |tx| {
+        let fail = |error: RemovalError| haex_crdt::Error::consumer(error);
+        let vault_secret =
+            keys::vault_secret(tx)?.ok_or_else(|| fail(RemovalError::NotMainDevice))?;
+        let vault = keys::vault_pubkey(tx)?.ok_or_else(|| fail(RemovalError::NoDeviceList))?;
+        let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
+        let effective = device_list::effective(&valid)
+            .ok_or_else(|| fail(RemovalError::NoDeviceList))?
+            .clone();
+        if !effective.list.is_main(&own.device_pubkey) {
+            return Err(fail(RemovalError::NotMainDevice));
+        }
+        let entry = effective
+            .list
+            .device(&target)
+            .cloned()
+            .ok_or_else(|| fail(RemovalError::UnknownDevice))?;
+
+        let limit_hlc = progress
+            .get(&entry.vault_device_uuid)
+            .cloned()
+            .unwrap_or_else(|| "0/0".to_string());
+        let mut removed = effective.list.removed.clone();
+        removed.push(RemovedDevice {
+            device_pubkey: target,
+            vault_device_uuid: entry.vault_device_uuid,
+            limit_hlc: limit_hlc.clone(),
+            removed_at: now_ms,
+        });
+        let next = DeviceList {
+            generation: effective.list.generation + 1,
+            base_list_hash: Some(effective.hash),
+            issued_by: own.device_pubkey,
+            issued_at: now_ms,
+            devices: effective
                 .list
-                .device(&target)
-                .cloned()
-                .ok_or_else(|| fail(RemovalError::UnknownDevice))?;
-
-            let limit_hlc = progress
-                .get(&entry.vault_device_uuid)
-                .cloned()
-                .unwrap_or_else(|| "0/0".to_string());
-            let mut removed = effective.list.removed.clone();
-            removed.push(RemovedDevice {
-                device_pubkey: target,
-                vault_device_uuid: entry.vault_device_uuid,
-                limit_hlc: limit_hlc.clone(),
-                removed_at: now_ms,
-            });
-            let next = DeviceList {
-                generation: effective.list.generation + 1,
-                base_list_hash: Some(effective.hash),
-                issued_by: own.device_pubkey,
-                issued_at: now_ms,
-                devices: effective
-                    .list
-                    .devices
-                    .iter()
-                    .filter(|d| d.device_pubkey != target)
-                    .cloned()
-                    .collect(),
-                removed,
-                ..effective.list.clone()
-            };
-            next.check_structure().map_err(haex_crdt::Error::consumer)?;
-            let signed =
-                device_list::sign_list(next, &vault_secret).map_err(haex_crdt::Error::consumer)?;
-            device_list::insert(tx, &signed)?;
-            crate::contacts::card::own_card::refresh_quietly(tx);
-
-            // One generation above every one the vault ever had, wrapped for
-            // the devices of the new list only.
-            let key_generation = content_keys::load_generations(tx)?
+                .devices
                 .iter()
-                .map(|g| u64::try_from(g.generation).unwrap_or(0))
-                .max()
-                .unwrap_or(0)
-                + 1;
-            let key = ContentKey::generate(key_generation);
-            content_keys::issue_generation(tx, &key, &signed, &own, now_ms)?;
+                .filter(|d| d.device_pubkey != target)
+                .cloned()
+                .collect(),
+            removed,
+            ..effective.list.clone()
+        };
+        next.check_structure().map_err(haex_crdt::Error::consumer)?;
+        let signed =
+            device_list::sign_list(next, &vault_secret).map_err(haex_crdt::Error::consumer)?;
+        device_list::insert(tx, &signed)?;
+        crate::contacts::card::own_card::refresh_quietly(tx);
 
-            tx.execute(
-                "DELETE FROM device_presence_no_sync WHERE device_pubkey = ?1",
-                params![target.as_slice()],
-            )?;
-            Ok(Removal {
-                list_generation: signed.list.generation,
-                list_hash: signed.hash,
-                key_generation,
-                limit_hlc,
-                endpoint_id: entry.endpoint_id,
-            })
+        // One generation above every one the vault ever had, wrapped for
+        // the devices of the new list only.
+        let key_generation = content_keys::load_generations(tx)?
+            .iter()
+            .map(|g| u64::try_from(g.generation).unwrap_or(0))
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let key = ContentKey::generate(key_generation);
+        content_keys::issue_generation(tx, &key, &signed, &own, now_ms)?;
+
+        tx.execute(
+            "DELETE FROM device_presence_no_sync WHERE device_pubkey = ?1",
+            params![target.as_slice()],
+        )?;
+        Ok(Removal {
+            list_generation: signed.list.generation,
+            list_hash: signed.hash,
+            key_generation,
+            limit_hlc,
+            endpoint_id: entry.endpoint_id,
         })
-        .map_err(unwrap_error)
+    })
+    .map_err(unwrap_error)
 }
 
 impl From<RemovalError> for crate::error::HaexError {

@@ -14,6 +14,7 @@ use super::sets::Sets;
 use super::{clock, TRASH_GROUP_ID, WALLET_GROUP_ID};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 fn invalid(reason: &str) -> HaexError {
     HaexError::InvalidInput {
@@ -355,7 +356,11 @@ fn move_item(tx: &mut CrdtTransaction<'_>, item_id: &str, to: Option<&str>) -> R
     match current {
         None => {
             tx.execute(
-                "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, ?2)",
+                concat!(
+                    "INSERT INTO haex_passwords_group_items (id, item_id, group_id) VALUES (",
+                    row_id_sql!("haex_passwords_group_items", "?1"),
+                    ", ?1, ?2)"
+                ),
                 params![item_id, to],
             )?;
         }

@@ -243,7 +243,7 @@ fn an_installed_extension_or_foreign_tables_of_the_prefix_refuse_loading() {
     );
 
     s.sql(&format!(
-        "CREATE TABLE \"{}__other__pages\" (id TEXT PRIMARY KEY)",
+        "CREATE TABLE \"{}__other__pages\" (id TEXT PRIMARY KEY NOT NULL)",
         key()
     ));
     let tables = project(&manifest(&key(), "other"), "localhost");
@@ -258,7 +258,7 @@ fn dev_frame(s: &Setup, id: Uuid) -> CallContext {
     let host = Arc::new(ExtensionHost::default());
     CallContext {
         db: s.vault.clone(),
-        session: host.frames.open_dev(id, "tab"),
+        session: host.frames.open_dev(id, "tab", None),
         host,
         device: s.device,
         backend_deadline: None,
