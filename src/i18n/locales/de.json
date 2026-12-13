@@ -2284,6 +2284,20 @@
       "loading": "Meldungen werden geladen …",
       "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
       "older": "Ältere laden",
+      "ticket": {
+        "open": "Ticket öffnen",
+        "preview": "Was geteilt wird",
+        "title": "Titel",
+        "linkBody": "Text, den das Formular erhält",
+        "shortened": "Der ganze Text ist zu lang für das Formular. „Öffentliches Ticket“ kopiert ihn vorher; füge ihn dort ins Textfeld ein:",
+        "ways": "Ein Fehler in HaexVault gehört in ein öffentliches Ticket. Eine Sicherheitslücke gehört nie in ein öffentliches Ticket: Melde sie privat, der Text wird dafür kopiert.",
+        "public": "Öffentliches Ticket",
+        "copy": "Kopieren",
+        "copied": "Ticket kopiert",
+        "pasteHint": "Ganzer Text kopiert. Füge ihn ins Textfeld des Tickets ein.",
+        "security": "Sicherheitslücke privat melden",
+        "securityCopied": "Text kopiert. Füge ihn in die private Meldung ein."
+      },
       "filters": {
         "title": "Filter",
         "kinds": "Art",

@@ -163,6 +163,7 @@ macro_rules! command_list_with {
         message_history::commands::message_history_list,
         message_history::commands::message_history_around,
         message_history::commands::message_history_reach,
+        message_history::commands::message_history_ticket,
         selftest::commands::selftest_status,
         selftest::commands::selftest_declare,
         selftest::commands::selftest_undeclare,

@@ -253,7 +253,7 @@ an empty result offers "Filter zurücksetzen" (quickstart M3).
 **Independent Test**: an error toast that holds seeded personal strings gives a preview without them; the public ticket
 opens prefilled (quickstart M5, M6).
 
-- [ ] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
+- [x] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
       (Linux, macOS, Windows with `\` and `/`, Android app data path) becomes `~`; the user name as a word is removed,
       not inside other words and becomes `<user>`; host and device name become `<host>`; where two values overlap the
       longer one is replaced first; IPv4 and IPv6 addresses become `<address>`;
@@ -262,10 +262,10 @@ opens prefilled (quickstart M5, M6).
       other words, and a name of one character is not searched for in running text but a path segment equal to it
       (`/srv/a/report.txt`, `C:\srv\a\x`) becomes `<user>`;
       the inputs are arguments (`ScrubValues`), so Windows cases run on Linux
-- [ ] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
+- [x] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
       folder, the account's user name, `hardware::hostname::suggested_alias()` and the sysinfo host name; `scrub(text,
 &values)`) until T034 passes
-- [ ] T036 [P] [US4] Write `src-tauri/src/report/ticket_tests.rs` first: the draft holds title
+- [x] T036 [P] [US4] Write `src-tauri/src/report/ticket_tests.rs` first: the draft holds title
       `[<kind>] <first 80 characters>`, environment (app version, build kind, architecture, OS name and version, log
       level; no device or vault name), the entry and its neighbours in a fenced block; every field is scrubbed; the link
       targets `https://github.com/haex-space/haex-vault/issues/new` with `title`, `body`, `labels=bug`, URL-encoded; when
@@ -274,10 +274,10 @@ opens prefilled (quickstart M5, M6).
       encodes to many bytes (the entry's text is cut with the mark, the full draft stays in `body`); the link's decoded
       `title` and `body` parameters equal `title` and `linkBody` (FR-010a), and `linkBody` equals `body` when not shortened;
       `securityLink` is the private vulnerability report URL
-- [ ] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
+- [x] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
       `cfg!(debug_assertions)`, `std::env::consts::ARCH`, `sysinfo::System::long_os_version()`; the repository address is
       one constant) until T036 passes; add `message_history_ticket` to `commands.rs` and register it
-- [ ] T038 [US4] Extend `MessageHistorySheet.vue` with "Ticket öffnen": the preview of `message_history_ticket` (what
+- [x] T038 [US4] Extend `MessageHistorySheet.vue` with "Ticket öffnen": the preview of `message_history_ticket` (what
       will be shared: `title` and `linkBody` in full, and `body` in full as the text for the clipboard when `shortened`;
       FR-010a), "Öffentliches Ticket" (`openUrl(link)`; when `shortened`, copy `body` first and say to paste it),
       "Kopieren" (same text as the preview), and the hint that a security finding never goes into a public ticket with
