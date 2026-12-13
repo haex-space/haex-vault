@@ -43,6 +43,8 @@ export interface RecorderDeps {
 export interface Recorder {
   /** The vault session's token, or null before the unlock and after the close. */
   setSession(token: string | null): void
+  /** Forget active toast state after the saved history is cleared in this session. */
+  reset(): void
   /** A toast was shown or changed. */
   seen(toast: SeenToast): void
   /** A toast was dismissed. */
@@ -51,6 +53,7 @@ export interface Recorder {
 
 /** The same toast within this time of the last entry raises its count (research R2). */
 export const REPEAT_WINDOW_MS = 10_000
+export const MESSAGE_HISTORY_CLEARED_EVENT = 'haex:message-history-cleared'
 /** The prefix of a toast id the extension host gives: `ext:<extensionId>:…` (research R4). */
 const EXTENSION_PREFIX = 'ext:'
 const COMPONENT = '[component]'
@@ -161,15 +164,23 @@ export function createRecorder(deps: RecorderDeps): Recorder {
     send(entry)
   }
 
+  const reset = () => {
+    // Toasts already visible at the time of a reset belong to the deleted history. Ignore later
+    // changes to those ids, while allowing the next toast to start a fresh entry.
+    for (const id of tracked.keys()) outside.add(id)
+    tracked = new Map()
+    lastEntry = null
+  }
+
   return {
     setSession(token) {
       if (token === session) return
       session = token
       // A new vault starts with nothing tracked; what is on screen now stays out.
-      for (const id of tracked.keys()) outside.add(id)
-      tracked = new Map()
-      lastEntry = null
+      reset()
     },
+
+    reset,
 
     seen(toast) {
       if (outside.has(toast.id)) return

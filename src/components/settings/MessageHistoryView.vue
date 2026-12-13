@@ -122,7 +122,7 @@ const reachLines = computed(() => {
 
 /** After "Verlauf leeren": the list and the reach read anew. */
 function afterClear() {
-  void loadNewestAsync()
+  void loadNewestAsync(true)
   void loadReachAsync()
 }
 

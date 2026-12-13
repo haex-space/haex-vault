@@ -9,6 +9,7 @@
 import { toast } from 'vue-sonner'
 import type { LocalDataReport } from '@bindings/LocalDataReport'
 import { useActionOrThrow } from '~/composables/useActionOrThrow'
+import { MESSAGE_HISTORY_CLEARED_EVENT } from '~/lib/messageHistory'
 
 /** The kinds of spec 112 that "Verlauf leeren" deletes. */
 const KINDS = ['message-history', 'diagnostic-log']
@@ -30,6 +31,7 @@ async function clearAsync() {
       kindIds: KINDS,
       includeShared: false,
     })) as LocalDataReport[]
+    window.dispatchEvent(new Event(MESSAGE_HISTORY_CLEARED_EVENT))
     const left = reports.flatMap((report) =>
       report.left.map((item) => `${item.what}: ${item.why}`),
     )
