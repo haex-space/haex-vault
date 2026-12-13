@@ -169,7 +169,8 @@ pub(crate) fn result_of(row: &ResultRow) -> ReportResult {
         value: row.value,
         unit: row.unit.clone(),
         target: row.target,
-        judged: (row.outcome == "measurement").then_some(row.judged),
+        judged: (row.value.is_some() || row.unit.is_some() || row.target.is_some() || row.judged)
+            .then_some(row.judged),
         source: row.source.clone(),
         source_name: None,
     }

@@ -91,6 +91,12 @@ impl RunHost for VaultHost {
     }
 
     async fn begin(&self, run: &NewRun) -> Result<()> {
+        // A previous run may have been interrupted while the log level was being restored.
+        // Never replace that recovery marker with the level observed now.
+        let state = self.db.read(|q| declaration::read_state(q)).await?;
+        if state.active_run.is_some() || state.level_before.is_some() {
+            self.restore_level().await?;
+        }
         let new = run.clone();
         let before = self.level.current();
         self.db
@@ -130,14 +136,21 @@ impl RunHost for VaultHost {
             stored.environment_json = serde_json::to_string(&self.environment).ok();
         }
         let id = run_id.to_owned();
-        self.db
+        let stored = self
+            .db
             .write(move |tx| store::finish_run(tx, &id, &stored))
-            .await?;
-        self.restore_level().await?;
-        (self.emit)(HostEvent::State {
-            run_id: run_id.to_owned(),
-            state: end.state.clone(),
-        });
+            .await;
+        // Try both independent operations. A failed database write must not leave the log
+        // verbose, and a failed restoration must not hide an already committed terminal state.
+        let restored = self.restore_level().await;
+        if stored.is_ok() {
+            (self.emit)(HostEvent::State {
+                run_id: run_id.to_owned(),
+                state: end.state.clone(),
+            });
+        }
+        stored?;
+        restored?;
         Ok(())
     }
 }

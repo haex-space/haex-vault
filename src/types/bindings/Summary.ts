@@ -3,8 +3,8 @@
 /**
  * Counts per outcome; stored as `summary_json` and shown in the report.
  */
-export type Summary = { passed: number, failed: number, skipped: number, notApplicable: number, measurements: number, 
+export type Summary = { passed: number, failed: number, skipped: number, notApplicable: number, measurements: number,
 /**
  * Why the run ended early, when it did.
  */
-note: string | null, };
+note?: string, };

@@ -178,7 +178,8 @@ async fn a_deleted_run_and_its_results_are_gone_the_others_stay_and_the_log_is_u
     let roots = roots(dir.path());
     let guard = RunGuard::new();
 
-    let report = delete_run(&ClearEnv::standard(&vault, &roots), &guard, "gone").expect("deleted");
+    let report =
+        delete_run(&ClearEnv::standard(&vault, &roots), &guard, "gone", None).expect("deleted");
 
     assert_eq!(report.kind_id, "self-test");
     assert!(report.left.is_empty(), "{report:?}");
@@ -211,7 +212,7 @@ async fn a_run_cannot_be_deleted_while_a_run_is_active() {
     let guard = RunGuard::new();
     let _running = guard.begin("r2").expect("a run");
 
-    let refused = delete_run(&ClearEnv::standard(&vault, &roots), &guard, "r1");
+    let refused = delete_run(&ClearEnv::standard(&vault, &roots), &guard, "r1", None);
 
     assert!(
         matches!(refused, Err(HaexError::LocalDataBusy { .. })),

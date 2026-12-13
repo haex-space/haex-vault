@@ -4,15 +4,15 @@ import type { Environment } from "./Environment";
 import type { ReportResult } from "./ReportResult";
 import type { Summary } from "./Summary";
 
-export type Report = { schema: number, runId: string, 
+export type Report = { schema: number, runId: string,
 /**
  * `published` or `custom`.
  */
-vaultKind: string, 
+vaultKind: string,
 /**
  * RFC 3339, UTC.
  */
-startedAt: string, endedAt: string, 
+startedAt: string, endedAt: string,
 /**
  * `done`, `stopped` or `interrupted`.
  */

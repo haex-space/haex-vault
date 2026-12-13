@@ -23,7 +23,6 @@ use super::store::{self, RunSummary};
 use super::suites::{self, platform::AllFilesAccess, Env};
 use super::window_checks::{
     Ask, WindowLink, WindowMedia, WindowRequest, WindowStep, ANSWER_WAIT, FIXTURES, INBOX,
-    MEDIA_TAB,
 };
 use super::{EVENT_PROGRESS, EVENT_STATE, EVENT_WINDOW_CHECKS};
 use crate::error::{HaexError, Result};
@@ -100,14 +99,14 @@ fn all_files_access(_: &AppHandle) -> Option<AllFilesAccess> {
 }
 
 /// Serves the files the window plays and returns where.
-fn serve_media(media: &MediaServer) -> WindowMedia {
+fn serve_media(media: &MediaServer, tab: &str) -> WindowMedia {
     let url = |name: &str| {
         FIXTURES
             .iter()
             .find(|(fixture, _, _)| *fixture == name)
             .map(|(_, bytes, content_type)| {
                 media.register(
-                    MEDIA_TAB,
+                    tab,
                     Arc::new(BytesSource::new(Arc::from(*bytes), *content_type)),
                 )
             })
@@ -132,7 +131,11 @@ async fn current_environment(db: &VaultDb, scratch_root: &std::path::Path) -> Re
         .read(|q| declaration::read_state(q))
         .await?
         .reference_device;
-    let free = crate::models::download_check::free_bytes(scratch_root).unwrap_or(0);
+    let existing = scratch_root
+        .ancestors()
+        .find(|path| path.is_dir())
+        .unwrap_or(scratch_root);
+    let free = crate::models::download_check::free_bytes(existing).unwrap_or(0);
     Ok(Environment::current(None, free, reference))
 }
 
@@ -184,8 +187,11 @@ pub async fn selftest_start(
         .reference_device;
     let published = db.read(|q| published::is_published(q)).await?;
 
+    // Validate the request before registering media grants in the shared media server.
+    select(suites::all(&Env::default()), &suites)?;
+
     let media = media.inner().clone();
-    let files = serve_media(&media);
+    let files = serve_media(&media, &run_id);
     let ask: Ask = {
         let app = app.clone();
         Arc::new(move |request: WindowRequest| {
@@ -218,8 +224,9 @@ pub async fn selftest_start(
     ));
 
     let ended = media.clone();
+    let media_tab = run_id.clone();
     let cleanup = move || {
-        ended.release_tab(MEDIA_TAB);
+        ended.release_tab(&media_tab);
         if let Err(error) = std::fs::remove_dir_all(&scratch) {
             if error.kind() != std::io::ErrorKind::NotFound {
                 log::warn!(target: super::run_log::TARGET, "the scratch folder stayed: {error}");
@@ -229,7 +236,7 @@ pub async fn selftest_start(
     let chosen = select(suites::all(&env), &suites)?;
     let kind = if published { "published" } else { "custom" };
     if let Err(refused) = begin_run(host, &RUN, &run_id, kind, reference, chosen, cleanup).await {
-        media.release_tab(MEDIA_TAB);
+        media.release_tab(&run_id);
         return Err(refused);
     }
     Ok(StartedRun { run_id })
@@ -294,6 +301,12 @@ pub async fn selftest_report_save(
     state: State<'_, AppState>,
     run_id: String,
 ) -> Result<SavedReport> {
+    let _saving = RUN
+        .begin("report-save")
+        .map_err(|_| HaexError::LocalDataBusy {
+            kind_id: super::KIND.to_owned(),
+            reason: "a self-test run or delete is active".to_owned(),
+        })?;
     let db = active_database(&state)?;
     let report = report_of(&app, &state, &db, &run_id).await?;
     let roots = roots(&app, &state).await?;
@@ -319,8 +332,17 @@ pub async fn selftest_delete_run(
 ) -> Result<LocalDataReport> {
     let db = active_database(&state)?;
     let roots = roots(&app, &state).await?;
+    let report_folder = LocalFolder::SelfTestReports
+        .path(&roots)
+        .ok_or(HaexError::NoActiveInstance)?;
+    let report_folder_for_delete = report_folder.clone();
     let report = tokio::task::spawn_blocking(move || {
-        delete_run(&ClearEnv::standard(&db, &roots), &RUN, &run_id)
+        delete_run(
+            &ClearEnv::standard(&db, &roots),
+            &RUN,
+            &run_id,
+            Some(&report_folder_for_delete),
+        )
     })
     .await
     .map_err(io_error)??;

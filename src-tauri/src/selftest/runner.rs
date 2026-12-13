@@ -58,6 +58,7 @@ pub struct Summary {
     pub measurements: u32,
     /// Why the run ended early, when it did.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub note: Option<String>,
 }
 

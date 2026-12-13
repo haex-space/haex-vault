@@ -3,19 +3,19 @@
 /**
  * One check as the report shows it.
  */
-export type ReportResult = { suite: string, checkId: string, name: string, 
+export type ReportResult = { suite: string, checkId: string, name: string,
 /**
  * `passed`, `failed`, `skipped`, `notApplicable` or `measurement`.
  */
-outcome: string, durationMs: number, detail: string | null, 
+outcome: string, durationMs: number, detail: string | null,
 /**
  * For a failure: what was tried.
  */
-tried: string | null, value: number | null, unit: string | null, target: number | null, 
+tried: string | null, value: number | null, unit: string | null, target: number | null,
 /**
  * Only for a measurement: whether it counted against the target (a reference device).
  */
-judged: boolean | null, 
+judged: boolean | null,
 /**
  * `app`, or the extension that delivered the result.
  */

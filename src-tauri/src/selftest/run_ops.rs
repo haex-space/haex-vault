@@ -110,15 +110,42 @@ pub async fn begin_run(
 /// Deletes one run with its results, for good: the rows go, then the vault file is compacted so no
 /// trace stays in its free pages (SC-014). Refused while a run is active. The diagnostic log is not
 /// touched (FR-024).
-pub fn delete_run(env: &ClearEnv<'_>, guard: &RunGuard, run_id: &str) -> Result<LocalDataReport> {
-    if guard.active().is_some() {
-        return Err(HaexError::LocalDataBusy {
+pub fn delete_run(
+    env: &ClearEnv<'_>,
+    guard: &RunGuard,
+    run_id: &str,
+    reports: Option<&Path>,
+) -> Result<LocalDataReport> {
+    let _deleting = guard
+        .begin("delete-run")
+        .map_err(|_| HaexError::LocalDataBusy {
             kind_id: KIND.to_owned(),
-            reason: "a self-test run is active".to_owned(),
-        });
+            reason: "a self-test run or report operation is active".to_owned(),
+        })?;
+    if reports.is_some()
+        && !run_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return Err(invalid("the run id is not a plain name".to_owned()));
     }
     let target = authorize(KIND)?;
-    clear_rows(env, &target, &|conn| store::delete_run_rows(conn, run_id))
+    let report = clear_rows(env, &target, &|conn| store::delete_run_rows(conn, run_id))?;
+    if let Some(folder) = reports {
+        for extension in ["json", "txt"] {
+            let path = folder.join(format!("{run_id}.{extension}"));
+            match std::fs::remove_file(path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    return Err(HaexError::Io {
+                        reason: error.to_string(),
+                    })
+                }
+            }
+        }
+    }
+    Ok(report)
 }
 
 /// The report of a finished run: its rows, its environment and the log lines of its time.

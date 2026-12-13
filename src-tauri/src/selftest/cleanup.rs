@@ -57,14 +57,16 @@ pub async fn at_start(
         .await?;
 
     let folder = scratch.to_path_buf();
-    let scratch_removed = tokio::task::spawn_blocking(move || empty_folder(&folder))
+    let scratch_result = tokio::task::spawn_blocking(move || empty_folder(&folder))
         .await
         .map_err(|error| HaexError::InvalidInput {
             reason: format!("the scratch folder could not be emptied: {error}"),
-        })?
-        .map_err(|error| HaexError::InvalidInput {
-            reason: format!("the scratch folder could not be emptied: {error}"),
-        })?;
+        })
+        .and_then(|result| {
+            result.map_err(|error| HaexError::InvalidInput {
+                reason: format!("the scratch folder could not be emptied: {error}"),
+            })
+        });
 
     let state = db.read(|q| declaration::read_state(q)).await?;
     let mut level_restored = false;
@@ -77,6 +79,7 @@ pub async fn at_start(
     if state.active_run.is_some() || state.level_before.is_some() {
         db.write(declaration::clear_active_run).await?;
     }
+    let scratch_removed = scratch_result?;
     Ok(Cleaned {
         runs_interrupted,
         scratch_removed,
@@ -87,6 +90,14 @@ pub async fn at_start(
 /// [`at_start`] for the vault that just opened. It never fails the open: what it could not put
 /// right is logged and tried again at the next start.
 pub async fn run_at_start(app: &tauri::AppHandle, state: &crate::state::AppState) {
+    // Keep run admission closed until interrupted-run cleanup and log restoration finish.
+    let _startup = match super::guard::RUN.begin("startup-cleanup") {
+        Ok(running) => running,
+        Err(error) => {
+            log::warn!(target: TARGET, "self-test cleanup skipped: {error}");
+            return;
+        }
+    };
     let Ok(db) = state.database() else {
         return;
     };
