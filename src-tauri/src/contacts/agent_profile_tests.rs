@@ -34,21 +34,24 @@ async fn always_allow_of_an_agent_is_written_into_its_profile_not_into_standard(
 
 #[tokio::test]
 async fn an_answer_given_after_the_profile_changed_holds_for_the_call_only() {
-    use crate::agent_profiles::{store, STANDARD_PROFILE_ID};
+    use crate::agent_profiles::{store, Subject, STANDARD_PROFILE_ID};
     let (v, agent, profile) = member_of_active_profile().await;
     ContactsService::new(v.db.clone())
         .create(&Caller::User, &[], person("Ben", vec![]))
         .await
         .unwrap();
-    // The user switches the active profile while the question is open, then answers.
+    // The user moves the agent to another profile while the question is open, then answers. (The
+    // active profile is not the agent's own, so switching it would change nothing for the agent.)
     let prompt = PermissionPrompt::with_timeout(Duration::from_secs(5));
     let (db, answering) = (v.db.clone(), prompt.clone());
     prompt.set_emitter(Arc::new(move |request| {
         let (db, answering, id) = (db.clone(), answering.clone(), request.request_id.clone());
         tokio::spawn(async move {
-            db.write(|tx| store::set_active(tx, STANDARD_PROFILE_ID))
-                .await
-                .unwrap();
+            db.write(move |tx| {
+                store::set_agent_profile(tx, &Subject::Agent(agent), STANDARD_PROFILE_ID)
+            })
+            .await
+            .unwrap();
             answering.answer(
                 &id,
                 FilesAgentAnswer {
