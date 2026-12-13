@@ -2,7 +2,10 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # `labeled`: adding the label `full-ci` starts the run that includes the heavy suites. Any other
+    # label restarts the run as well, with the same result; one run per commit keeps every required
+    # check a single, unambiguous result.
+    types: [opened, synchronize, reopened, labeled]
   # Direct pushes to main run the same full suite as pull requests.
   push:
     branches: [main]
@@ -28,16 +31,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Every CI event runs the full check set, documentation changes included (`non_docs` is always
-  # true; the output stays for the job dependencies). The one exception is the Windows and macOS
-  # platform probes: they compile the whole crate in the release profile on slow runners and take
-  # one to three hours, so a pull request runs them only when it touches what they exercise.
-  # Pushes to `main`, manual runs and release runs always run them.
+  # Pull requests get the quick checks (documentation, frontend, Rust, Android build and clippy).
+  # The heavy suites (desktop and Android end-to-end, the platform probes) take hours of runner
+  # time, and the hosted runners are shared by every open pull request, so a pull request runs
+  # them only with the label `full-ci`: put it on the pull request that is next in line.
+  # Everything runs on every push to `main`, manual run and release run, documentation-only
+  # changes included. Outputs:
+  #   non_docs  the quick checks run (always true; the output stays for the job dependencies)
+  #   rust      Rust checks run when a PR changes files outside docs/spec/workflow policy
+  #   full      the heavy suites run
+  #   platform  the Windows and macOS probes run: `full`, and on a pull request only when it
+  #             touches what they exercise (they compile the whole crate in the release profile
+  #             on slow runners and take one to three hours)
   changes:
     name: Classify changes
     runs-on: ubuntu-24.04
     outputs:
       non_docs: ${{ steps.detect.outputs.non_docs }}
+      rust: ${{ steps.detect.outputs.rust }}
+      full: ${{ steps.detect.outputs.full }}
       platform: ${{ steps.detect.outputs.platform }}
     steps:
       - name: Check out pull request
@@ -51,11 +63,31 @@ jobs:
         id: detect
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
-          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
-
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            echo 'platform=true' >> "$GITHUB_OUTPUT"
+            {
+              echo 'non_docs=true'
+              echo 'rust=true'
+              echo 'full=true'
+              echo 'platform=true'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo 'non_docs=true' >> "$GITHUB_OUTPUT"
+          rust=false
+          while IFS= read -r path; do
+            case "$path" in
+              .github/*|docs/*|specs/*|.spaex/*|*.md) ;;
+              *) rust=true; break ;;
+            esac
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "full=$HAS_FULL_LABEL" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_FULL_LABEL" != true ]; then
+            echo 'platform=false' >> "$GITHUB_OUTPUT"
+            echo 'Quick checks only. Add the label `full-ci` to run end-to-end, Android end-to-end and the platform probes.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -89,6 +121,7 @@ jobs:
     name: Documentation consistency
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.non_docs == 'true'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -337,6 +370,22 @@ jobs:
       - name: Verify the bundle Tauri ships was produced
         run: test -d .output/public/_nuxt
 
+  # A matrix job skipped by its `if` reports its unexpanded name (`Rust checks (${{ matrix.features }})`),
+  # so the required checks `Rust checks (default)` and `Rust checks (no-default)` would never be
+  # reported and the pull request would wait for them forever. When the pull request changes no
+  # code, these two report them instead.
+  rust-not-needed:
+    name: Rust checks (${{ matrix.features }})
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.rust != 'true'
+    strategy:
+      matrix:
+        features: [default, no-default]
+    steps:
+      - name: Report the Rust checks as not needed
+        run: echo "No code changed; the Rust checks were not run."
+
   rust:
     # Two feature sets, two runners, in parallel. Previously one job ran
     # all four cargo invocations back to back and took 19m42s; the
@@ -345,6 +394,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
+    if: needs.changes.outputs.rust == 'true'
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -560,6 +610,8 @@ jobs:
     # runs the command unchanged here.
     name: End-to-end suite shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
     # The scenarios of one shard add up to about 30 minutes on a runner, the build comes on top.
@@ -767,13 +819,21 @@ jobs:
     # Keep the required branch-protection check stable while the implementation runs in shards.
     name: End-to-end suite
     runs-on: ubuntu-24.04
-    needs: e2e-shards
+    needs: [changes, e2e-shards]
     if: always()
     steps:
+      # A pull request without the label `full-ci` does not run the shards; the check then passes
+      # so that the pull request is not blocked on a suite it did not ask for.
       - name: Require every shard to pass
         env:
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS_RESULT: ${{ needs.e2e-shards.result }}
-        run: test "$SHARDS_RESULT" = success
+        run: |
+          if [ "$FULL" != true ]; then
+            echo "End-to-end suite not requested (label full-ci)."
+            exit 0
+          fi
+          test "$SHARDS_RESULT" = success
 
   # Spec 043 (research R15, contracts/ci.md): haex-vault for Android. The CI sets up its own Android
   # environment instead of the Nix devShell; `pnpm check:android-versions` (job documentation)
@@ -1007,7 +1067,8 @@ jobs:
   # shards. Scenarios that do not run on Android are listed in scripts/e2e/platform-exclusions.ts.
   android-e2e:
     name: Android end-to-end (${{ matrix.shard }}/3)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -1321,6 +1382,8 @@ jobs:
   # libraries. The cache is only read; the Linux jobs' own caches stay the ones that are saved.
   platform-probe-linux:
     name: Platform probe (linux)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -1386,7 +1449,8 @@ jobs:
   # `android-e2e`. The web view's version is in the job log and in the probe's user agent.
   platform-probe-android:
     name: Platform probe (android)
-    needs: android-build
+    needs: [changes, android-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1432,18 +1496,25 @@ jobs:
           disable-animations: true
           script: scripts/ci/android-platform-probe.sh ${{ runner.temp }}/apk/x86_64/debug/app-x86_64-debug.apk
 
-  # Keep the required Android check stable while requiring every Android job on every CI event.
+  # Keep the required Android check stable. The build and the clippy runs must pass whenever the
+  # quick checks run; the end-to-end shards must pass when the heavy suites were requested.
   android:
     name: Android
     if: always()
-    needs: [android-build, android-lint, android-e2e]
+    needs: [changes, android-build, android-lint, android-e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All Android jobs passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NON_DOCS: ${{ needs.changes.outputs.non_docs }}
+          FULL: ${{ needs.changes.outputs.full }}
+          BUILD: ${{ needs.android-build.result }}
+          LINT: ${{ needs.android-lint.result }}
+          E2E: ${{ needs.android-e2e.result }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
-          done
+          echo "non_docs=$NON_DOCS full=$FULL build=$BUILD lint=$LINT e2e=$E2E"
+          [ "$NON_DOCS" = true ] || exit 0
+          [ "$BUILD" = success ] && [ "$LINT" = success ] || exit 1
+          if [ "$FULL" = true ]; then
+            [ "$E2E" = success ] || exit 1
+          fi
