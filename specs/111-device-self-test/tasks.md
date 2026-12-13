@@ -154,7 +154,7 @@ names the device, the saved file holds the page's results; a forced failure skip
       on any other (SC-008); the report shows value and target.
 - [x] T023 [US5] Implement the judging in `runner.rs` from the reference mark of `selftest_state_no_sync` (R15), until T022
       passes.
-- [ ] T024 [P] [US1] Move the steps of `platform_probe.rs` into `src-tauri/src/selftest/suites/platform.rs`
+- [x] T024 [P] [US1] Move the steps of `platform_probe.rs` into `src-tauri/src/selftest/suites/platform.rs`
       (`encrypted_vectors` in suite `vectors`, `all_files` on Android, `speech_detection` under feature `voice`); the probe
       calls them and keeps `HAEX_PROBE` working. Tests: `platform_probe_tests.rs` keeps passing, each step maps to
       `Passed` or `Failed`, a function the system lacks is `NotApplicable` with the reason (US1 scenario 4).

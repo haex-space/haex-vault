@@ -46,7 +46,6 @@ use serde::Deserialize;
 use serde_json::json;
 use tauri::{AppHandle, Runtime};
 
-use crate::files::encrypted::format::vectors;
 use crate::files::media::MediaServer;
 use crate::files::streaming::BytesSource;
 
@@ -290,17 +289,22 @@ pub struct Report {
     pub user_agent: Option<String>,
 }
 
-/// The step [`ENCRYPTED_VECTORS_STEP`]: every check of `v1-vectors.json`, run here.
-pub fn encrypted_vectors() -> Step {
-    let (ok, detail) = match vectors::check(vectors::V1) {
-        Ok(count) => (true, format!("{count} checks passed")),
-        Err(failure) => (false, failure),
-    };
+/// A step from what a check of the self-test says: `Ok` passed, `Err` failed, both with the detail.
+fn step(name: &str, result: Result<String, String>) -> Step {
     Step {
-        name: ENCRYPTED_VECTORS_STEP.to_owned(),
-        ok,
-        detail: Some(detail),
+        name: name.to_owned(),
+        ok: result.is_ok(),
+        detail: Some(result.unwrap_or_else(|detail| detail)),
     }
+}
+
+/// The step [`ENCRYPTED_VECTORS_STEP`]: every check of `v1-vectors.json`, run here. The check
+/// itself lives in the suite `vectors` of the self-test (spec 111).
+pub fn encrypted_vectors() -> Step {
+    step(
+        ENCRYPTED_VECTORS_STEP,
+        crate::selftest::suites::vectors::run(),
+    )
 }
 
 /// The step [`ALL_FILES_STEP`] for `granted` (or why it could not be checked): without the
@@ -309,50 +313,19 @@ pub fn all_files(
     granted: Result<bool, String>,
     listing: impl FnOnce() -> std::io::Result<usize>,
 ) -> Step {
-    let (ok, detail) = match granted {
-        Ok(false) => (true, "granted: false".to_owned()),
-        Ok(true) => match listing() {
-            Ok(count) => (true, format!("granted: true; {count} entries")),
-            Err(error) => (false, format!("granted: true; the listing failed: {error}")),
-        },
-        Err(error) => (false, format!("not checked: {error}")),
-    };
-    Step {
-        name: ALL_FILES_STEP.to_owned(),
-        ok,
-        detail: Some(detail),
-    }
+    step(
+        ALL_FILES_STEP,
+        crate::selftest::suites::platform::all_files(granted, listing),
+    )
 }
 
 /// The step [`SPEECH_DETECTION_STEP`]: the pause detection finds the speech in `de_sample.wav`.
 #[cfg(feature = "voice")]
 pub fn speech_detection() -> Step {
-    use crate::assistant::vad::PauseDetector;
-
-    const MODEL: &[u8] = crate::assistant::assets::SILERO_VAD;
-    const SAMPLE: &[u8] = include_bytes!("stt/fixtures/de_sample.wav");
-
-    let run = || -> Result<String, String> {
-        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-        let model = dir.path().join("silero_vad.int8.onnx");
-        std::fs::write(&model, MODEL).map_err(|error| error.to_string())?;
-        let mut detector = PauseDetector::new(&model, 800).map_err(|error| error.to_string())?;
-        let mut utterances = detector.push(&crate::stt::fixture_wav::decode_fixture_wav(SAMPLE));
-        utterances.extend(detector.finish());
-        match utterances.len() {
-            0 => Err("no speech found in the sample".to_owned()),
-            count => Ok(format!("{count} utterances")),
-        }
-    };
-    let (ok, detail) = match run() {
-        Ok(detail) => (true, detail),
-        Err(detail) => (false, detail),
-    };
-    Step {
-        name: SPEECH_DETECTION_STEP.to_owned(),
-        ok,
-        detail: Some(detail),
-    }
+    step(
+        SPEECH_DETECTION_STEP,
+        crate::selftest::suites::platform::speech_detection(),
+    )
 }
 
 /// The exit code for a report: 0 only when there is at least one step and every step passed.
