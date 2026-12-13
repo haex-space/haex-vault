@@ -25,6 +25,7 @@ export function skipReasonFor(
   options: ScenarioOptions,
   env: E2EEnv,
 ): string | undefined {
+  if (options.skip !== undefined) return options.skip
   if (options.needs?.phone && env.android === undefined)
     return 'runs only on a phone (spec 043)'
   if (options.needs?.container && !containerRuntimeAvailable())

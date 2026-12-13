@@ -39,6 +39,22 @@ describe('runScenario', () => {
       )
     }))
 
+  it('skips a scenario that names a reason and never runs its body', () =>
+    withRunDir(async (runDir) => {
+      let ran = false
+      const result = await runScenario(
+        'named-skip',
+        { skip: 'waiting for a vector' },
+        async () => {
+          ran = true
+        },
+        depsFor(runDir),
+      )
+      assert.equal(ran, false)
+      assert.equal(result.status, 'skipped')
+      assert.equal(result.skipReason, 'waiting for a vector')
+    }))
+
   it('runs a scenario whose need matches the application', () =>
     withRunDir(async (runDir) => {
       const result = await runScenario(

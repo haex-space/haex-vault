@@ -17,6 +17,14 @@ export const reachableFromDevice = (port: number): void => reachFromDevice(port)
 export const privateNetworkAddress = (): string => findPrivateNetworkAddress()
 
 /** A fixture bundle: `vectors/<name>.xt` from the shared vectors or `e2e/<name>.xt`. */
+/**
+ * Why the scenarios that install the vault-sdk vector `good-notes-like` are skipped: its `tags` table has
+ * a two-column key, which haex-crdt 0.6 refuses (spec 118). Remove the skip when vault-sdk ships the vector
+ * with an `id` key.
+ */
+export const COMPOSITE_KEY_VECTOR =
+  'good-notes-like keys a table by two columns, which haex-crdt 0.6 refuses (spec 118)'
+
 export function fixture(kind: 'vectors' | 'e2e', name: string): string {
   const folder = kind === 'vectors' ? 'extension_bundles' : 'extension_e2e'
   return fileURLToPath(

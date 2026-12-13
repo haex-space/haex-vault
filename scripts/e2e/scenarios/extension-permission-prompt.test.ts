@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap } from '../lib/flows.ts'
 import {
+  COMPOSITE_KEY_VECTOR,
   fixture,
   install,
   openFromLauncher,
@@ -12,10 +13,12 @@ import {
 const NOTES_KEY =
   '3614253f84ba66a8faa168d317a6979992979a3e7ad15ae83ca2823f5ca97d34'
 
+const options = { timeoutMs: 300_000, skip: COMPOSITE_KEY_VECTOR }
+
 // Spec 017, US3, T072 (quickstart §4): reading another extension's table asks the user; "Erlauben"
 // without "Merken" holds for this run, with "Merken" it survives a restart, "Verweigern" answers
 // 1002, and revoking in the settings asks again.
-scenario('extension-permission-prompt', { timeoutMs: 300_000 }, async (ctx) => {
+scenario('extension-permission-prompt', options, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const device = group.device('anna/laptop')
   let page = device.page

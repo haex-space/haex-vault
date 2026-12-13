@@ -84,6 +84,8 @@ export interface ScenarioOptions {
     luks?: boolean
   }
   timeoutMs?: number
+  /** Skips the scenario with this reason, for one that cannot pass until something outside this repo ships. */
+  skip?: string
 }
 
 export interface StartInstanceRequest {

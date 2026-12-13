@@ -3,6 +3,7 @@ import { scenario } from '../lib/scenario.ts'
 import { setSessionRestore } from '../lib/settings.ts'
 import {
   backInTab,
+  COMPOSITE_KEY_VECTOR,
   fixture,
   frameOf,
   inFrame,
@@ -13,11 +14,13 @@ import {
   start,
 } from '../lib/extensions.ts'
 
+const options = { timeoutMs: 300_000, skip: COMPOSITE_KEY_VECTOR }
+
 // Spec 017, US1, T051 (quickstart §2): manipulated and pre-v2 bundles are refused; a signed bundle
 // installs, opens from the launcher in its sandboxed frame (its module script runs under the CSP),
 // talks to haex-vault over the SDK channel, navigates inside its tab with haex-vault's Back, and comes back
 // with the session after a restart.
-scenario('extension-install-open', { timeoutMs: 300_000 }, async (ctx) => {
+scenario('extension-install-open', options, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop'] } })
   const device = group.device('anna/laptop')
   const page = device.page

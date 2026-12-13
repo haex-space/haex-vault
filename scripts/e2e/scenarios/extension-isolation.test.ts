@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import {
+  COMPOSITE_KEY_VECTOR,
   fixture,
   inFrame,
   install,
@@ -10,11 +11,13 @@ import {
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const options = { timeoutMs: 180_000, skip: COMPOSITE_KEY_VECTOR }
+
 // Spec 017, US3, T073 (quickstart §5): from inside an extension frame nothing of haex-vault, the
 // network or the IPC is reachable. Each attempt reports how it ended; none may succeed. A shortcut
 // forged on the shim's port does nothing while the frame has no focus, and the frame can neither
 // leave for the web nor load another extension's page without that frame's token.
-scenario('extension-isolation', { timeoutMs: 180_000 }, async (ctx) => {
+scenario('extension-isolation', options, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'e2e-extension-isolation' })
   const probe = await install(instance, fixture('e2e', 'probe'))
