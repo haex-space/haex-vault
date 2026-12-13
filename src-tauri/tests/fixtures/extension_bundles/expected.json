@@ -161,6 +161,56 @@
     "valid": false,
     "kind": "manifest_invalid"
   },
+  "good-backend.xt": {
+    "valid": true
+  },
+  "good-backend-null.xt": {
+    "valid": true
+  },
+  "bad-backend-not-object.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-unknown-key.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-component-missing.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-component-path.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-component-extension.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-component-not-in-bundle.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-world-missing.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-world-form.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-resources-unknown-key.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-resource-zero.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
+  "bad-backend-resource-string.xt": {
+    "valid": false,
+    "kind": "manifest_invalid"
+  },
   "bad-weak-key.xt": {
     "valid": false,
     "kind": "manifest_invalid"
