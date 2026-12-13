@@ -8,7 +8,7 @@
 use haex_crdt::rusqlite::params;
 
 use super::migrations_extensions_tests::has_hlc_column;
-use super::migrations_tests::{column_names, migration_source_before, open, table_exists};
+use super::migrations_tests::{column_names, open, table_exists};
 use crate::identity::haex_migration_source;
 use crate::local_data::clear_tables::{delete_rows, tables_of};
 use crate::local_data::registry::{class_of, kind_of_table};
@@ -98,12 +98,20 @@ async fn the_tables_exist_in_a_new_vault_and_are_not_tracked() {
 async fn a_vault_from_before_the_migration_gets_the_tables() {
     tokio::task::spawn_blocking(|| {
         let dir = tempfile::tempdir().expect("tempdir");
-        let db = open(
-            dir.path(),
-            "selftest",
-            true,
-            migration_source_before("0076_selftest"),
-        );
+        let db = open(dir.path(), "selftest", true, haex_migration_source());
+        // A vault from before the migration has no tables of it and no journal row: take them
+        // away through the raw connection and open the vault again.
+        db.with_connection(|conn| {
+            for table in [RESULTS, RUNS, STATE] {
+                conn.execute(&format!("DROP TABLE {table}"), [])?;
+            }
+            conn.execute(
+                "DELETE FROM haex_app_migrations_no_sync WHERE migration_name = ?1",
+                params!["0076_selftest"],
+            )?;
+            Ok(())
+        })
+        .expect("rewind to before the migration");
         assert!(!table_exists(&db, STATE));
         drop(db);
 

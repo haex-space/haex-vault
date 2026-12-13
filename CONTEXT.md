@@ -477,11 +477,31 @@ _Avoid_: author, sender (the sender of a change can be a third device).
 
 **Fortschrittsstand (progress)**:
 Per origin device, the highest HLC this device has fully applied. Two devices
-compare their progress and pull what they are missing.
+compare their progress and pull what they are missing. haex-crdt keeps it
+(spec 118); it stays below a group it holds for a fresh copy or refused at a limit.
 
 **Transaktionsgruppe (transaction group)**:
 All changes that share one HLC, which is one `Database::write` transaction.
 It is never split and never applied in part.
+
+**Zurückgehaltene Gruppe (held group)** (spec 118):
+A transaction group haex-crdt keeps because it cannot apply yet: a table or
+column of an extension this device lacks, a row whose cells arrive in different
+pages, a signer no device list names yet. The crate retries it by itself. Each
+extension is its own hold scope, limited to 256 MiB.
+_Avoid_: parked group (the park system of spec 017 is gone).
+
+**Spaltensignatur (column signature)** (spec 118):
+Every value a device writes is signed with its device key. A change applies
+only when its signature verifies against a device on the device list (a removed
+device up to its limit); a refused change is a security event in the
+diagnostic log (target `haex-security`).
+
+**Inkompatible Erweiterungstabelle (incompatible extension table)** (spec 118):
+A synced table of an extension installed before the key rule, keyed by several
+columns or by one that admits `NULL`. It stays on the device out of the sync,
+and its extension does not start until a new version moves the rows into a
+table keyed by one column.
 
 **Nostr-Relay / iroh-Relay / Sync-Server**:
 Three different third parties: a Nostr-Relay carries presence messages and

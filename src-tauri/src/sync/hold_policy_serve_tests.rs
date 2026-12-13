@@ -1,25 +1,23 @@
-//! What a device that parks groups serves to others (#1336, SYNC-1): never progress past a group
+//! What a device that holds groups serves to others (#1336, SYNC-1): never progress past a group
 //! it holds back, or the puller would count the group as received and nobody sends it again.
+//! haex-crdt's `served_progress` caps it; a migration that lets the group apply lifts the cap.
+
+use haex_crdt::compare_hlc_strings;
 
 use super::*;
 use crate::sync::outbound::{serve, Served};
-use crate::sync::progress::Vector;
+use crate::sync::progress::{self, Vector};
 use crate::sync::resync::prune_absent_and_advance;
 
 fn pages(device: &Device) -> i64 {
     count(device, "SELECT COUNT(*) FROM t:pages")
 }
 
-/// The HLC of the group `device` parked.
-fn parked_hlc(device: &Device) -> String {
-    let hlcs: Vec<String> = query::read(device.db(), |r| {
-        r.query_map("SELECT hlc FROM sync_parked_groups_no_sync", &[], |row| {
-            row.get(0)
-        })
-    })
-    .expect("parked hlc");
-    assert_eq!(hlcs.len(), 1, "one parked group");
-    hlcs.into_iter().next().expect("one")
+/// The HLC of the group `device` holds.
+fn held_hlc(device: &Device) -> String {
+    let groups = device.db().held_groups().expect("held groups");
+    assert_eq!(groups.len(), 1, "one held group");
+    groups.into_iter().next().expect("one").hlc
 }
 
 fn title(device: &Device, id: &str) -> String {
@@ -49,21 +47,21 @@ fn replace_from(from: &Device, into: &Device) {
     prune_absent_and_advance(&into.replica, &kept, &served).expect("prune");
 }
 
-/// `x` wrote a page, `a` lacks the extension and parked it.
-fn x_wrote_and_a_parked() -> (Device, Device, Device) {
+/// `x` wrote a page, `a` lacks the extension and holds it.
+fn x_wrote_and_a_held() -> (Device, Device, Device) {
     let (x, a, b) = (Device::new(), Device::new(), Device::new());
     ddl(&x, PAGES);
     ddl(&b, PAGES);
     write(&x, "INSERT INTO t:pages (id, body) VALUES ('p1', 'one')");
     a.pull_from(&x);
-    assert_eq!(parked(&a).len(), 1, "a parked the group");
+    assert_eq!(held(&a).len(), 1, "a holds the group");
     (x, a, b)
 }
 
 #[test]
-fn a_pull_from_a_parking_device_does_not_count_its_parked_group_as_received() {
-    let (x, a, b) = x_wrote_and_a_parked();
-    let group = parked_hlc(&a);
+fn a_pull_from_a_holding_device_does_not_count_its_held_group_as_received() {
+    let (x, a, b) = x_wrote_and_a_held();
+    let group = held_hlc(&a);
 
     b.pull_from(&a);
     assert_eq!(
@@ -76,7 +74,7 @@ fn a_pull_from_a_parking_device_does_not_count_its_parked_group_as_received() {
         reached
             .get(&x.db().device_id())
             .is_none_or(|cursor| compare_hlc_strings(cursor, &group).is_lt()),
-        "b's progress for x stays below the parked group"
+        "b's progress for x stays below the held group"
     );
 
     b.pull_from(&x);
@@ -84,8 +82,8 @@ fn a_pull_from_a_parking_device_does_not_count_its_parked_group_as_received() {
 }
 
 #[test]
-fn groups_of_an_origin_after_a_parked_one_wait_with_it() {
-    let (x, a, b) = x_wrote_and_a_parked();
+fn groups_of_an_origin_after_a_held_one_wait_with_it() {
+    let (x, a, b) = x_wrote_and_a_held();
     write_thread(&x, "later");
     a.pull_from(&x);
     assert_eq!(threads(&a), 1, "a applies what does not need the extension");
@@ -103,25 +101,24 @@ fn groups_of_an_origin_after_a_parked_one_wait_with_it() {
 
 #[test]
 fn a_device_serves_the_group_again_once_it_applied_it() {
-    let (_x, a, b) = x_wrote_and_a_parked();
+    let (_x, a, b) = x_wrote_and_a_held();
 
     ddl(&a, PAGES);
-    replay_ready(a.db(), &|| false).expect("replay");
-    assert!(parked(&a).is_empty());
+    assert!(held(&a).is_empty());
 
     b.pull_from(&a);
     assert_eq!(pages(&b), 1);
 }
 
 #[test]
-fn a_snapshot_of_a_parking_device_does_not_prune_the_rows_it_parked() {
-    let (x, a, b) = x_wrote_and_a_parked();
+fn a_snapshot_of_a_holding_device_does_not_prune_the_rows_it_holds() {
+    let (x, a, b) = x_wrote_and_a_held();
     b.pull_from(&x);
     assert_eq!(pages(&b), 1);
 
     replace_from(&a, &b);
 
-    assert_eq!(pages(&b), 1, "a never saw the rows, it only parked them");
+    assert_eq!(pages(&b), 1, "a never applied the rows, it only holds them");
 }
 
 #[test]
@@ -135,13 +132,12 @@ fn a_capped_pull_does_not_serve_a_row_whose_later_cells_it_holds_back() {
         "UPDATE chat_threads SET title = 'later' WHERE id = 't1'",
     );
     a.pull_from(&x);
-    assert_eq!(parked(&a).len(), 1, "a parked the group");
+    assert_eq!(held(&a).len(), 1, "a holds the group");
 
     b.pull_from(&a);
     assert_eq!(threads(&b), 0, "b is not given a row a holds cells of back");
 
     ddl(&a, PAGES);
-    replay_ready(a.db(), &|| false).expect("replay");
     b.pull_from(&a);
     assert_eq!(threads(&b), 1);
     assert_eq!(title(&b, "t1"), "later");
@@ -161,20 +157,19 @@ fn a_capped_snapshot_does_not_prune_a_row_its_cap_holds_back() {
         "UPDATE chat_threads SET title = 'later' WHERE id = 't1'",
     );
     a.pull_from(&x);
-    assert_eq!(parked(&a).len(), 1, "a parked the group");
+    assert_eq!(held(&a).len(), 1, "a holds the group");
 
     replace_from(&a, &b);
     assert_eq!(threads(&b), 2, "the snapshot keeps what its cap holds back");
 
     ddl(&a, PAGES);
-    replay_ready(a.db(), &|| false).expect("replay");
     b.pull_from(&a);
     assert_eq!(title(&b, "t1"), "later");
 }
 
 #[test]
 fn a_peer_pulls_again_once_the_cap_is_lifted() {
-    let (_x, a, b) = x_wrote_and_a_parked();
+    let (_x, a, b) = x_wrote_and_a_held();
     b.pull_from(&a);
     let advertised = a.replica.served().expect("served");
     assert!(
@@ -183,7 +178,6 @@ fn a_peer_pulls_again_once_the_cap_is_lifted() {
     );
 
     ddl(&a, PAGES);
-    replay_ready(a.db(), &|| false).expect("replay");
 
     let lifted = a.replica.served().expect("served");
     assert_ne!(

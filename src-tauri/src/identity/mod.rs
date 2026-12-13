@@ -124,6 +124,9 @@ mod migrations_peer_schema_tests;
 mod migrations_selftest;
 #[cfg(test)]
 mod migrations_selftest_tests;
+mod migrations_single_column_keys;
+#[cfg(test)]
+mod migrations_single_column_keys_tests;
 pub mod migrations_storage;
 #[cfg(test)]
 mod migrations_storage_tests;

@@ -176,6 +176,9 @@ pub const FUNCTIONS: &[&str] = &[
     "jsonb_group_object",
     "->",
     "->>",
+    // haex-crdt's derived row keys (spec 118, FR-005a): a name-based UUID of its arguments, so an
+    // extension can key its own rows by their natural key. It reads nothing.
+    "crdt_derived_id",
 ];
 
 /// Whether an extension may call the function `name` (any case).

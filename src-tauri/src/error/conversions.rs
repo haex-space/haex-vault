@@ -15,12 +15,6 @@ impl From<CrdtError> for HaexError {
                 reason: e.to_string(),
             },
             CrdtError::Hlc(reason) => HaexError::CrdtHlc { reason },
-            CrdtError::SignatureVerificationFailed {
-                first_failed_change,
-            } => HaexError::CrdtSignatureVerificationFailed {
-                first_failed_change,
-            },
-            CrdtError::UnexpectedSignatureUnderNoop => HaexError::CrdtUnexpectedSignatureUnderNoop,
             CrdtError::MigrationMissingFromSource { journal, name } => {
                 HaexError::MigrationMissingFromSource {
                     journal: journal_label(journal).to_string(),

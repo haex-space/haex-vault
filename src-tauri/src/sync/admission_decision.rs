@@ -40,74 +40,70 @@ pub fn decide(
     now_ms: u64,
 ) -> Result<Decided, AdmissionError> {
     let (own, target) = (own.clone(), *target);
-    replica
-        .db()
-        .write(|tx| {
-            let fail = |error: AdmissionError| haex_crdt::Error::consumer(error);
-            let vault_secret =
-                keys::vault_secret(tx)?.ok_or_else(|| fail(AdmissionError::NotMainDevice))?;
-            let vault =
-                keys::vault_pubkey(tx)?.ok_or_else(|| fail(AdmissionError::NoDeviceList))?;
-            let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
-            let effective = device_list::effective(&valid)
-                .ok_or_else(|| fail(AdmissionError::NoDeviceList))?
-                .clone();
-            if !effective.list.is_main(&own.device_pubkey) {
-                return Err(fail(AdmissionError::NotMainDevice));
-            }
-            let request =
-                load_request(tx, &target)?.ok_or_else(|| fail(AdmissionError::NoRequest))?;
-            if !admit {
-                tx.execute(
-                    "UPDATE admission_requests SET state = ?2 WHERE device_pubkey = ?1",
-                    params![target.as_slice(), REJECTED],
-                )?;
-                return Ok(Decided::Refused);
-            }
+    crate::sync::column_signer::write_and_reload(replica.db(), |tx| {
+        let fail = |error: AdmissionError| haex_crdt::Error::consumer(error);
+        let vault_secret =
+            keys::vault_secret(tx)?.ok_or_else(|| fail(AdmissionError::NotMainDevice))?;
+        let vault = keys::vault_pubkey(tx)?.ok_or_else(|| fail(AdmissionError::NoDeviceList))?;
+        let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
+        let effective = device_list::effective(&valid)
+            .ok_or_else(|| fail(AdmissionError::NoDeviceList))?
+            .clone();
+        if !effective.list.is_main(&own.device_pubkey) {
+            return Err(fail(AdmissionError::NotMainDevice));
+        }
+        let request = load_request(tx, &target)?.ok_or_else(|| fail(AdmissionError::NoRequest))?;
+        if !admit {
+            tx.execute(
+                "UPDATE admission_requests SET state = ?2 WHERE device_pubkey = ?1",
+                params![target.as_slice(), REJECTED],
+            )?;
+            return Ok(Decided::Refused);
+        }
 
-            if effective.list.device(&target).is_some() {
-                delete_request(tx, &target)?;
-                return Ok(Decided::AlreadyListed);
-            }
-            if effective.list.removes(&target) || request.verify().is_err() {
-                delete_request(tx, &target)?;
-                return Ok(Decided::Dropped);
-            }
-            let held = envelopes::held_keys(tx)?;
-            let newest = held
-                .first()
-                .ok_or_else(|| fail(AdmissionError::NoContentKey))?;
-            let mut devices = effective.list.devices.clone();
-            devices.push(ListedDevice {
-                device_pubkey: request.device,
-                endpoint_id: request.endpoint,
-                role: Role::Linked,
-                vault_device_uuid: request.vault_device_uuid,
-                name_sealed: content_keys::seal_name(newest, &request.device, &request.name),
-                added_at: now_ms,
-            });
-            let next = DeviceList {
-                generation: effective.list.generation + 1,
-                base_list_hash: Some(effective.hash),
-                issued_by: own.device_pubkey,
-                issued_at: now_ms,
-                devices,
-                ..effective.list.clone()
-            };
-            next.check_structure().map_err(haex_crdt::Error::consumer)?;
-            let signed =
-                device_list::sign_list(next, &vault_secret).map_err(haex_crdt::Error::consumer)?;
-            device_list::insert(tx, &signed)?;
-            crate::contacts::card::own_card::refresh_quietly(tx);
-            let wrapped = envelopes::envelopes_for(&held, &signed, &own, &request.device)?;
-            envelopes::insert_envelopes(tx, &wrapped)?;
+        if effective.list.device(&target).is_some() {
             delete_request(tx, &target)?;
-            Ok(Decided::Admitted {
-                list_generation: signed.list.generation,
-                endpoint_id: request.endpoint,
-            })
+            return Ok(Decided::AlreadyListed);
+        }
+        if effective.list.removes(&target) || request.verify().is_err() {
+            delete_request(tx, &target)?;
+            return Ok(Decided::Dropped);
+        }
+        let held = envelopes::held_keys(tx)?;
+        let newest = held
+            .first()
+            .ok_or_else(|| fail(AdmissionError::NoContentKey))?;
+        let mut devices = effective.list.devices.clone();
+        devices.push(ListedDevice {
+            device_pubkey: request.device,
+            endpoint_id: request.endpoint,
+            role: Role::Linked,
+            vault_device_uuid: request.vault_device_uuid,
+            name_sealed: content_keys::seal_name(newest, &request.device, &request.name),
+            added_at: now_ms,
+        });
+        let next = DeviceList {
+            generation: effective.list.generation + 1,
+            base_list_hash: Some(effective.hash),
+            issued_by: own.device_pubkey,
+            issued_at: now_ms,
+            devices,
+            ..effective.list.clone()
+        };
+        next.check_structure().map_err(haex_crdt::Error::consumer)?;
+        let signed =
+            device_list::sign_list(next, &vault_secret).map_err(haex_crdt::Error::consumer)?;
+        device_list::insert(tx, &signed)?;
+        crate::contacts::card::own_card::refresh_quietly(tx);
+        let wrapped = envelopes::envelopes_for(&held, &signed, &own, &request.device)?;
+        envelopes::insert_envelopes(tx, &wrapped)?;
+        delete_request(tx, &target)?;
+        Ok(Decided::Admitted {
+            list_generation: signed.list.generation,
+            endpoint_id: request.endpoint,
         })
-        .map_err(unwrap_error)
+    })
+    .map_err(unwrap_error)
 }
 
 /// Lets a copy of a main device enroll itself as a main device: the next

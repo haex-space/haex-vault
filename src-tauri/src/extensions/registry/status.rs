@@ -30,9 +30,9 @@ impl DeviceStatus {
     }
 }
 
-/// The error of a device whose parked sync groups of the extension reached their limit: the sync
+/// The error of a device whose held sync groups of the extension reached their limit: the sync
 /// waits for more of its data until the extension is installed there or removed with "delete data"
-/// (research R10). The sync receiver sets it; it stays while the extension is still transferring.
+/// (research R10). The sync receiver sets it when haex-crdt refuses a group at the limit; it stays while the extension is still transferring.
 pub const PARKED_LIMIT: &str = "parked_limit";
 
 /// Writes the state of `extension_id` on `device`; a row that already says the same is left alone,
@@ -95,8 +95,9 @@ pub fn set(
     Ok(())
 }
 
-/// Records on `device` that the parked sync groups of `extension_id` reached their limit, keeping
-/// the state the row has (`transferring` for a new row).
+/// Records on `device` that the held sync groups of `extension_id` reached their limit
+/// (`RefusalReason::Limit` of haex-crdt, spec 118, FR-009), keeping the state the row has
+/// (`transferring` for a new row).
 pub fn mark_parked_limit(
     tx: &mut CrdtTransaction<'_>,
     extension_id: Uuid,

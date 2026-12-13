@@ -7,6 +7,7 @@ use crate::passwords::model::AttentionKind;
 use crate::passwords::passkeys::{self, InsertOutcome};
 use crate::passwords::snapshots::{SnapshotAttachment, SnapshotData};
 use crate::passwords::{binaries, clock, tags, totp, TRASH_GROUP_ID};
+use crate::sync::row_ids::row_id_sql;
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use std::collections::HashMap;
@@ -151,8 +152,12 @@ pub(super) fn link_group(
     };
     if let Some(group) = group {
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id, trashed_from_group_id) \
-             VALUES (?1, ?2, ?3)",
+            concat!(
+                "INSERT INTO haex_passwords_group_items \
+                 (id, item_id, group_id, trashed_from_group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, ?2, ?3)"
+            ),
             params![item_id, group, from],
         )?;
     }

@@ -1,6 +1,7 @@
 //! Creating entries and what the overview and details show.
 
 use super::*;
+use crate::sync::row_ids::row_id_sql;
 
 #[test]
 fn create_item_stores_all_fields_and_returns_an_id() {
@@ -79,7 +80,11 @@ fn the_overview_carries_no_secret_note_or_value() {
             &[],
         )?;
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, 'gone')",
+            concat!(
+                "INSERT INTO haex_passwords_group_items (id, item_id, group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, 'gone')"
+            ),
             params![id],
         )?;
         Ok(())

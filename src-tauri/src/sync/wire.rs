@@ -31,8 +31,9 @@ pub const FRAME_LIMIT: usize = 4 * 1024 * 1024;
 
 /// Version of the messages below, sent in `Challenge` and `Response`. It is the first field, so
 /// the byte after the variant tag of both frames, and a side reads it before it decodes anything
-/// else of a `Challenge` (spec 059 research R2): version 2 added `Challenge::schema`.
-pub const PROTOCOL_VERSION: u8 = 2;
+/// else of a `Challenge` (spec 059 research R2): version 2 added `Challenge::schema`, version 3
+/// the column signature and the delivery stamp of every change (spec 118).
+pub const PROTOCOL_VERSION: u8 = 3;
 
 /// What the handshake compares; devices sync only with equal versions
 /// (FR-029).
