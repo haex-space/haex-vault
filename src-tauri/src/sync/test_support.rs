@@ -306,6 +306,24 @@ impl Member {
     /// genesis runs on it without permission to mint a vault. Returns the
     /// copy and what genesis found.
     pub fn copy_of(&self) -> (Member, crate::sync::genesis::SyncState) {
+        let (device, installation) = self.opened_copy();
+        let state = crate::sync::genesis::ensure_sync_state(device.db(), installation, false)
+            .expect("genesis on the copy");
+        (self.member_of_copy(device, installation), state)
+    }
+
+    /// A copy opened as in [`Member::copy_of`], but where the process ended after the bootstrap
+    /// created the installation's keys and before genesis ran: the keys are in the file, the open
+    /// no longer knows that it created them, and no genesis has run on the copy.
+    pub fn copy_after_a_restart(&self) -> (Member, uuid::Uuid) {
+        let (device, installation) = self.opened_copy();
+        if let Some(signer) = DeviceSigner::of(device.db()) {
+            signer.take_created_key(installation);
+        }
+        (self.member_of_copy(device, installation), installation)
+    }
+
+    fn opened_copy(&self) -> (Device, uuid::Uuid) {
         #[allow(clippy::disallowed_methods)]
         self.device
             .db()
@@ -329,22 +347,21 @@ impl Member {
         let installation =
             crate::identity::read_or_mint_installation_uuid(&installation_id_path(device.dir()))
                 .expect("installation id");
-        let state = crate::sync::genesis::ensure_sync_state(device.db(), installation, false)
-            .expect("genesis on the copy");
+        (device, installation)
+    }
+
+    fn member_of_copy(&self, device: Device, installation: uuid::Uuid) -> Member {
         let keys = crate::storage::query::read(device.db(), |r| {
             crate::sync::keys::load_device_keys(r, installation)
         })
         .expect("read keys")
         .expect("the copy has keys of its own");
-        (
-            Member {
-                device,
-                keys,
-                vault: self.vault,
-                installation,
-            },
-            state,
-        )
+        Member {
+            device,
+            keys,
+            vault: self.vault,
+            installation,
+        }
     }
 
     /// Issues the next list generation on this main device, built by `edit`
