@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import type { ScenarioContext } from '../lib/scenario.ts'
-import {
-  createAndUnlock,
-  openLauncher,
-  unwrap,
-  waitForWorkspace,
-} from '../lib/flows.ts'
+import { createAndUnlock, unwrap, waitForWorkspace } from '../lib/flows.ts'
 import { typeChecked, valueOf } from '../lib/fields.ts'
-import { PROCESS_END_LIMIT_MS } from '../lib/close-promises.ts'
 import {
   KEY,
   openSettings,
@@ -22,52 +16,28 @@ import {
   openFromLauncher,
   probeRequest,
 } from '../lib/extensions.ts'
-
-type Instance = Awaited<ReturnType<ScenarioContext['startInstance']>>
+import {
+  listed,
+  lock,
+  openMessages,
+  toastsOf,
+  waitForToastsGone,
+  WARNING_TOAST,
+  type Instance,
+  type Listed,
+} from '../lib/message-history.ts'
 
 const VAULT = 'e2e-message-history'
-const WARNING_TOAST = '[data-sonner-toast][data-type="warning"]'
-const TOASTS_GONE_MS = 30_000
 /** A real line of the diagnostic log (origin `ui`), written just before the error toast. */
 const CAUSE = 'e2e-message-history: the cause of the next error'
 const EXTENSION_ERROR = 'e2e-message-history: the probe failed'
 /** A search no entry matches. */
 const NO_MATCH = 'e2e-message-history: nowhere to be found'
 
-interface Listed {
-  kind: string
-  text: string
-  source?: string
-  /** The name of the extension that wrote it. */
-  origin?: string
-}
-
 interface Neighbour {
   source: string
   current: boolean
   text: string
-}
-
-/** Closes the vault, which ends the app (spec 013), and lets go of the driver. */
-async function lock(instance: Instance): Promise<void> {
-  await openLauncher(instance)
-  await instance.press('lock-instance')
-  await instance.waitForEnd(PROCESS_END_LIMIT_MS)
-  await instance.stop()
-}
-
-function toastsOf(instance: Instance, selector: string): Promise<string[]> {
-  return instance.exec<string[]>(
-    `return [...document.querySelectorAll(arguments[0])].map((toast) => toast.textContent || '')`,
-    [selector],
-  )
-}
-
-/** The entries of "Meldungen" as listed: their kind and their text. */
-function listed(instance: Instance): Promise<Listed[]> {
-  return instance.exec<Listed[]>(
-    `return [...document.querySelectorAll('[data-testid="message-history-entry"]')].map((entry) => ({ kind: entry.dataset.kind ?? '', source: entry.dataset.source ?? '', text: (entry.textContent ?? '').trim() }))`,
-  )
 }
 
 /** The neighbours the open sheet lists. */
@@ -87,15 +57,6 @@ function openEntry(
     `const entry = [...document.querySelectorAll('[data-testid="message-history-entry"]')].find((e) => e.dataset.kind === arguments[0] && (e.textContent ?? '').includes(arguments[1])); entry?.click(); return Boolean(entry)`,
     [kind, text],
   )
-}
-
-async function openMessages(instance: Instance): Promise<void> {
-  const opened = await runAction(instance, 'wm.app.open', {
-    appId: 'system.settings',
-    at: '/general/messages',
-  })
-  assert.ok(opened.ok, JSON.stringify(opened))
-  await waitForLocation(instance, 'general.messages')
 }
 
 /** Ticks `value` in the filter select `hook` and closes its list. */
@@ -185,18 +146,6 @@ async function assertFilters(
   await assertListed(ctx, instance, expected, absent)
   assert.equal(await valueOf(instance, 'message-history-search'), '')
   ctx.step('the reset brings the full list back')
-}
-
-/** Waits until every toast of the three kinds is gone from the screen. */
-async function waitForToastsGone(ctx: ScenarioContext, instance: Instance) {
-  await ctx.waitFor(
-    'the toasts to be gone from the screen',
-    async () =>
-      (await errorToasts(instance)).length === 0 &&
-      (await successToasts(instance)).length === 0 &&
-      (await toastsOf(instance, WARNING_TOAST)).length === 0,
-    { timeoutMs: TOASTS_GONE_MS },
-  )
 }
 
 /** Asserts that every expected toast is listed with its kind, and the unexpected one is not. */

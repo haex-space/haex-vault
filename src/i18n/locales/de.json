@@ -2284,6 +2284,16 @@
       "loading": "Meldungen werden geladen …",
       "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
       "older": "Ältere laden",
+      "clear": {
+        "action": "Verlauf leeren",
+        "description": "Gespeicherte Meldungen der App und Diagnose-Protokoll dieses Geräts löschen",
+        "title": "Verlauf leeren?",
+        "body": "Die gespeicherten Meldungen der App und das Diagnose-Protokoll dieser Vault werden auf diesem Gerät endgültig gelöscht. Die Protokolle der Erweiterungen bleiben.",
+        "cancel": "Abbrechen",
+        "confirm": "Endgültig löschen",
+        "partly": "Der Verlauf wurde nicht ganz geleert",
+        "failed": "Der Verlauf konnte nicht geleert werden"
+      },
       "filters": {
         "title": "Filter",
         "kinds": "Art",

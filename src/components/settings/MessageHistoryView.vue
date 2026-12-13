@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Allgemein → Meldungen" (spec 117 US1–US3): every toast shown in this vault on this device, the
+ * "Allgemein → Meldungen" (spec 117 US1–US3, US5): every toast shown in this vault on this device, the
  * lines of the diagnostic log and the entries of the extension logs, newest first, also after a
  * restart; an entry opens with what happened around it. The filters apply in the backend, to the
  * whole history; changing one reads the list anew. New entries come in while the page is open: on the backend's event
@@ -119,6 +119,12 @@ const reachLines = computed(() => {
         : new Date(found[source]).toLocaleString(),
   }))
 })
+
+/** After "Verlauf leeren": the list and the reach read anew. */
+function afterClear() {
+  void loadNewestAsync()
+  void loadReachAsync()
+}
 
 function openEntry(entry: MessageHistoryEntry) {
   opened.value = entry
@@ -324,6 +330,14 @@ onBeforeUnmount(() => {
       <span>{{ line.label }}</span>
       <span class="text-muted-foreground">{{ line.since }}</span>
     </li>
+  </SettingsGroup>
+  <SettingsGroup data-testid="message-history-clear-group">
+    <SettingsRow
+      :title="t('settings.messageHistory.clear.action')"
+      :description="t('settings.messageHistory.clear.description')"
+    >
+      <SettingsMessageHistoryClear @cleared="afterClear" />
+    </SettingsRow>
   </SettingsGroup>
   <SettingsMessageHistorySheet v-model:open="sheetOpen" :entry="opened" />
 </template>

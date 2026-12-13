@@ -2284,6 +2284,16 @@
       "loading": "Loading messages …",
       "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
       "older": "Load older",
+      "clear": {
+        "action": "Clear history",
+        "description": "Delete the app's kept messages and the diagnostic log of this device",
+        "title": "Clear the history?",
+        "body": "The app's kept messages and the diagnostic log of this vault are deleted permanently on this device. The extension logs stay.",
+        "cancel": "Cancel",
+        "confirm": "Delete permanently",
+        "partly": "The history was not cleared completely",
+        "failed": "The history could not be cleared"
+      },
       "filters": {
         "title": "Filters",
         "kinds": "Kind",

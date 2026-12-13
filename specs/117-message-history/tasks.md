@@ -287,20 +287,24 @@ opens prefilled (quickstart M5, M6).
 
 ---
 
-## Phase 7: User Story 5 – Clear the history (Priority: P3) ⏸ waits for spec 112 US2
+## Phase 7: User Story 5 – Clear the history (Priority: P3)
 
 **Goal**: "Verlauf leeren" deletes the kept toasts and empties the diagnostic log of this device.
 
 **Independent Test**: fill, clear, confirm: the page is empty and stays empty after a restart; new toasts appear again
 (quickstart M8, SC-007).
 
-- [ ] T039 [US5] Check that spec 112 US2 (T023/T024 of `specs/112-device-local-data/tasks.md`) is merged and that its
+- [x] T039 [US5] Check that spec 112 US2 (T023/T024 of `specs/112-device-local-data/tasks.md`) is merged and that its
       deletion of the kind `diagnostic-log` makes the attached sink reopen its file; if not, stop and report
-- [ ] T040 [US5] Add "Verlauf leeren" to `MessageHistoryView.vue`: `ShadcnAlertDialog` naming the scope (kept toasts and
+- [x] T040 [US5] Add "Verlauf leeren" to `MessageHistoryView.vue`: `ShadcnAlertDialog` naming the scope (kept toasts and
       diagnostic log of this device; extension logs stay) and that it is permanent; the destructive `UiButton` calls spec
       112's deletion for `message-history` and `diagnostic-log`; a failure is an error toast; the list reloads
-- [ ] T041 [US5] Extend the e2e scenario: clear, assert no toast and no log line from before the clearing is listed (the
+- [x] T041 [US5] Extend the e2e scenario: clear, assert no toast and no log line from before the clearing is listed (the
       extension entry of T029 still is), restart, assert the same, show a toast, assert it is listed
+      (built as its own scenario `message-history-clear.test.ts`, with the shared helpers in
+      `scripts/e2e/lib/message-history.ts`, so neither scenario file passes the 500-line limit; T039 checked on main
+      2026-12-13: `local_data_clear_all` deletes the confirmed kinds and `diagnostic_log::clear` (spec 112 T031) reopens
+      the sink's file)
 
 ---
 
