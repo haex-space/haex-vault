@@ -174,13 +174,17 @@ async fn a_member_row_with_the_id_of_the_subject_alone_stays_a_membership_and_is
     let v = vault();
     let (profile, other, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
     let (s, legacy) = (subject.clone(), super::legacy_member_id(&subject));
-    let legacy_id = legacy.clone();
+    let (legacy_id, derived_id) = (legacy.clone(), super::member_id(&subject, profile));
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Alt")?;
         store::create_profile(tx, other, "Neu")?;
         tx.execute(
             "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
             params![legacy_id, s.key(), profile.to_string()],
+        )?;
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+            params![derived_id, s.key(), profile.to_string()],
         )?;
         Ok(())
     })
@@ -199,12 +203,14 @@ async fn a_member_row_with_the_id_of_the_subject_alone_stays_a_membership_and_is
     v.db.write(move |tx| store::add_member(tx, &s, profile))
         .await
         .expect("add again");
-    assert_eq!(member_ids(&v).await.expect("rows"), vec![legacy.clone()]);
+    let mut same_profile_rows = vec![legacy.clone(), super::member_id(&subject, profile)];
+    same_profile_rows.sort();
+    assert_eq!(member_ids(&v).await.expect("rows"), same_profile_rows);
     let s = subject.clone();
     v.db.write(move |tx| store::add_member(tx, &s, other))
         .await
         .expect("add another");
-    assert_eq!(member_ids(&v).await.expect("rows").len(), 2);
+    assert_eq!(member_ids(&v).await.expect("rows").len(), 3);
 
     // Removing it deletes the row that holds it, so the removal is an ordinary delete that syncs.
     let s = subject.clone();
@@ -214,6 +220,37 @@ async fn a_member_row_with_the_id_of_the_subject_alone_stays_a_membership_and_is
     let after = memberships_of(&v, &subject).await.expect("read");
     assert_eq!(after.profiles, vec![other]);
     assert!(!member_ids(&v).await.expect("rows").contains(&legacy));
+}
+
+#[tokio::test]
+async fn assigning_a_deleted_profile_keeps_the_existing_assignment() {
+    let v = vault();
+    let (kept, deleted, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
+    let stored_subject = subject.clone();
+    v.db.write(move |tx| {
+        store::create_profile(tx, kept, "Vorhanden")?;
+        store::create_profile(tx, deleted, "Gelöscht")?;
+        store::set_agent_profile(tx, &stored_subject, kept)
+    })
+    .await
+    .expect("set up");
+    v.db.write(move |tx| {
+        store::delete_profile(tx, deleted)
+            .map(|_| ())
+            .map_err(Into::into)
+    })
+    .await
+    .expect("delete selected profile");
+
+    let selected_subject = subject.clone();
+    let result =
+        v.db.write(move |tx| store::set_agent_profile(tx, &selected_subject, deleted))
+            .await;
+    assert!(result.is_err(), "a deleted profile cannot be selected");
+    assert_eq!(
+        memberships_of(&v, &subject).await.expect("read").profiles,
+        vec![kept]
+    );
 }
 
 #[tokio::test]

@@ -74,7 +74,7 @@ pub(crate) fn setup() -> Setup {
     let (dir, db) = open_test_vault();
     let vault = VaultGate::new().vault_db(Arc::new(db.clone())).unwrap();
     for ddl in [
-        "CREATE TABLE t:pages (id TEXT PRIMARY KEY, body TEXT, n INTEGER, data BLOB)",
+        "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT, n INTEGER, data BLOB)",
         "CREATE TABLE t:cache_no_sync (key TEXT PRIMARY KEY, value TEXT)",
     ] {
         create(&vault, t(ddl));
@@ -93,7 +93,7 @@ pub(crate) fn setup_reading_foreign() -> Setup {
     let mut s = setup();
     create(
         &s.vault,
-        tf("CREATE TABLE f:events (id TEXT PRIMARY KEY, title TEXT)"),
+        tf("CREATE TABLE f:events (id TEXT PRIMARY KEY NOT NULL, title TEXT)"),
     );
     let insert = tf("INSERT INTO f:events (id, title) VALUES ('e1', 'kept')");
     s.vault

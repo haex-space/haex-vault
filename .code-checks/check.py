@@ -50,7 +50,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from commit_msg import message_findings
+from commit_msg import git_cleanup, message_findings
 
 CONFIG_NAME = ".code-checks.json"
 MAX_LINES = 500
@@ -94,23 +94,36 @@ _JS_REGEX_AFTER = re.compile(
 _JS_CONTROL_HEADER = re.compile(rb"(?:^|[^\w$])(?:if|while|for(?:\s+await)?|with|switch|catch)$")
 
 
+def _end_before_space(data: bytes, end: int) -> int:
+    """``len(data[:end].rstrip())`` without copying the prefix."""
+    while end and data[end - 1] in b" \t\n\r\x0b\x0c":
+        end -= 1
+    return end
+
+
 def _js_regex_after_control_header(data: bytes, index: int) -> bool:
-    prefix = data[:index].rstrip()
-    if not prefix.endswith(b")"):
+    end = _end_before_space(data, index)
+    if end == 0 or data[end - 1] != ord(")"):
         return False
     depth = 0
-    for position in range(len(prefix) - 1, -1, -1):
-        depth += (prefix[position] == ord(")")) - (prefix[position] == ord("("))
+    for position in range(end - 1, -1, -1):
+        depth += (data[position] == ord(")")) - (data[position] == ord("("))
         if depth == 0:
-            return _JS_CONTROL_HEADER.search(prefix[:position].rstrip()) is not None
+            keyword_end = _end_before_space(data, position)
+            for_end = _end_before_space(data, keyword_end - 5)
+            start = max(0, for_end - 4) if data[keyword_end - 5:keyword_end] == b"await" else max(0, keyword_end - 32)
+            return _JS_CONTROL_HEADER.search(data, start, keyword_end) is not None
     return False
 
 
 def _js_regex_end(data: bytes, index: int) -> int | None:
     """End of a regex literal at ``index``, or None if the slash is not one."""
-    if data[index + 1:index + 2] in (b"/", b"*") or (
-        not _js_regex_after_control_header(data, index)
-        and not _JS_REGEX_AFTER.search(data[max(0, index - 12):index].rstrip())
+    if data[index + 1:index + 2] in (b"/", b"*"):
+        return None
+    before = data[max(0, index - 12):index].rstrip()
+    # `i++ / 2` and `i-- / 2` divide: a postfix operator ends an operand, it does not start one.
+    if before.endswith((b"++", b"--")) or (
+        not _js_regex_after_control_header(data, index) and not _JS_REGEX_AFTER.search(before)
     ):
         return None
     in_class, position = False, index + 1
@@ -410,7 +423,7 @@ def _message_findings(message_file: str | None, commits: str | None) -> list[str
     except CheckError:
         if commits:
             raise
-        conventional = False  # a message file checked outside a repository
+        root, conventional = None, False  # a message file checked outside a repository
     else:
         conventional = _load_config(root, staged=True).get("conventional_commits", False)
     if message_file:
@@ -418,7 +431,9 @@ def _message_findings(message_file: str | None, commits: str | None) -> list[str
             message = Path(message_file).read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             raise CheckError(f"cannot read the commit message: {exc}") from exc
-        return message_findings(message, conventional=conventional, autosquash=True)
+        return message_findings(
+            message, conventional=conventional, autosquash=True, **git_cleanup(root)
+        )
     return [
         f"{commit[:9]}: {finding}"
         for commit in _git(root, "rev-list", "--reverse", commits, "--").split()

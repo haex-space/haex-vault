@@ -27,7 +27,7 @@ export function usePasswordsListKeys(options: {
   openCopy: (request: CopyRequest) => void
 }) {
   const { area, list, visibleIds, isFolder } = options
-  const selection = usePasswordsSelectionStore()
+  const selection = usePasswordsSelection()
   const clipboard = usePasswordsClipboardStore()
   const actions = usePasswordsActions()
   const searchOpen = inject(WM_SEARCH_OPEN, null)

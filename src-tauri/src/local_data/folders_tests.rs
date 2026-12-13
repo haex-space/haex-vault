@@ -26,7 +26,7 @@ fn every_folder_belongs_to_a_kind_that_exists() {
 #[test]
 fn the_list_of_folders_is_the_list_of_the_data_model() {
     let kinds: Vec<_> = LocalFolder::ALL.iter().map(|f| (f, f.kind_id())).collect();
-    assert_eq!(kinds.len(), 11);
+    assert_eq!(kinds.len(), 12);
     let mut distinct = LocalFolder::ALL.to_vec();
     distinct.dedup();
     assert_eq!(distinct.len(), LocalFolder::ALL.len(), "no folder twice");
@@ -56,6 +56,7 @@ fn the_shared_folders_do_not_need_a_vault() {
         LocalFolder::ExtensionFileScratch,
         LocalFolder::SelfTestScratch,
         LocalFolder::InstallationId,
+        LocalFolder::AgentHost,
     ];
     for folder in shared {
         assert!(folder.path(&roots(None)).is_some(), "{folder:?}");
@@ -98,4 +99,17 @@ fn the_scope_of_a_folder_is_the_scope_of_its_kind() {
     assert_eq!(LocalFolder::Models.scope(), Scope::Shared);
     assert_eq!(LocalFolder::Thumbnails.scope(), Scope::Shared);
     assert_eq!(LocalFolder::InstallationId.scope(), Scope::Shared);
+    assert_eq!(LocalFolder::AgentHost.scope(), Scope::Shared);
+}
+
+#[test]
+fn the_agent_host_store_is_a_protected_folder_beside_the_vaults() {
+    assert_eq!(
+        LocalFolder::AgentHost.path(&roots(None)),
+        Some(PathBuf::from("/data/agent-host"))
+    );
+    assert_eq!(
+        crate::local_data::registry::class_of(&LocalFolder::AgentHost.kind()),
+        Some(crate::local_data::Class::Protected)
+    );
 }

@@ -15,6 +15,7 @@ use uuid::Uuid;
 use super::model::{SnapshotCodeView, SnapshotPassView};
 use crate::error::Result;
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 /// One code of a state.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -161,8 +162,12 @@ pub(super) fn restore(
         )?;
     } else {
         tx.execute(
-            "INSERT INTO haex_passwords_pass_details \
-             (item_id, pass_kind, start_date, start_at, start_zone) VALUES (?1, ?2, ?3, ?4, ?5)",
+            concat!(
+                "INSERT INTO haex_passwords_pass_details \
+                 (id, item_id, pass_kind, start_date, start_at, start_zone) VALUES (",
+                row_id_sql!("haex_passwords_pass_details", "?1"),
+                ", ?1, ?2, ?3, ?4, ?5)"
+            ),
             params![
                 item_id,
                 kind,

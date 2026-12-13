@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::storage::query;
 use crate::sync::device_list::DeviceList;
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{
@@ -23,7 +22,6 @@ use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::resume_record::{self, ResumeRecord};
 use crate::sync::link::status::LinkProgress;
 use crate::sync::link::wire::{read_message, LinkMessage};
-use crate::sync::progress;
 use crate::sync::replica::Replica;
 use crate::sync::wire::{write_value, WireError, HANDSHAKE_FRAME_LIMIT};
 
@@ -59,9 +57,7 @@ where
         return Err(LinkError::BadProof);
     }
     let replica = Arc::clone(join.replica);
-    let vector =
-        tokio::task::spawn_blocking(move || query::read(replica.db(), |r| progress::stored(r)))
-            .await??;
+    let vector = tokio::task::spawn_blocking(move || replica.db().progress()).await??;
     let nonce_n = *keys::random_bytes::<32>();
     let hello = ResumeHello {
         link_id: record.link_id,
@@ -112,6 +108,7 @@ where
     }
     join.reached_proof
         .store(true, std::sync::atomic::Ordering::SeqCst);
+    let trusted_vault = super::trust::receive_trust(send, recv, join.replica).await?;
 
     // What the vault held before this connection counts as done, and the total only grows: a
     // host whose data grew while the link was paused raises it without taking progress back.
@@ -128,6 +125,7 @@ where
         recv,
         join.replica,
         total_remaining,
+        record.host_endpoint,
         &mut |connection: LinkProgress| {
             let shown = LinkProgress {
                 done: before + connection.done,
@@ -155,6 +153,7 @@ where
         snapshot,
         record.resume_secret,
         peer_device,
+        trusted_vault,
     )
     .await
 }

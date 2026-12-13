@@ -126,6 +126,19 @@ pub enum LinkMessage {
         total_remaining: u64,
         mac_h: [u8; 32],
     },
+    /// H → N: right after the accepted decision, and right after `ResumeAccept` on a
+    /// continuation, the vault's identity key and every device list it signed, so N can check the
+    /// signatures of the snapshot from its first page (spec 118, contracts/link-trust.md).
+    Trust {
+        vault_pubkey: [u8; 32],
+        lists: Vec<crate::sync::device_list::StoredList>,
+    },
+    /// H → N: a bounded chunk of the serialized trust history. `complete` marks the final chunk.
+    TrustChunk {
+        vault_pubkey: [u8; 32],
+        bytes: Vec<u8>,
+        complete: bool,
+    },
 }
 
 /// Reads the next message of the link. The base timeout detects a silent peer; larger frames get

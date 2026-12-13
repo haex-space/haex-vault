@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use crate::identity::VAULT_SCOPE_UUID;
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 /// Scope of a preference row: vault-wide (sentinel-backed) or a
 /// specific device.
@@ -130,7 +131,11 @@ pub fn insert_or_update(
         )
     } else {
         tx.execute(
-            "INSERT INTO preferences (vault_device_uuid, key, value) VALUES (?1, ?2, ?3)",
+            concat!(
+                "INSERT INTO preferences (id, vault_device_uuid, key, value) VALUES (",
+                row_id_sql!("preferences", "?1, ?2"),
+                ", ?1, ?2, ?3)"
+            ),
             params![uuid_str, key, value],
         )
     }

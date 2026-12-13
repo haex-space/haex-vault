@@ -150,6 +150,7 @@ pub(in crate::sync::link) async fn break_link(
             cut: Arc::clone(&flag),
         };
         let mut recv = host_recv;
+        let cancel = tokio_util::sync::CancellationToken::new();
         run(
             &mut send,
             &mut recv,
@@ -164,6 +165,7 @@ pub(in crate::sync::link) async fn break_link(
                 }
             },
             &mut LinkTimings::default(),
+            &cancel,
         )
         .await
     };

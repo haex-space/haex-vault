@@ -184,7 +184,11 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
                 left_standard.insert(subject);
             }
             id if names.contains_key(&id) => {
-                assigned.entry(subject).or_default().push(id);
+                // Two rows of one membership (a legacy row and a derived one) count once.
+                let profiles = assigned.entry(subject).or_default();
+                if !profiles.contains(&id) {
+                    profiles.push(id);
+                }
             }
             _ => {}
         }
@@ -292,16 +296,30 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
             continue;
         }
         let subject = Subject::Agent(id);
-        let (profile_id, profile_name) = applying_of(&chain_of(&subject, None));
+        // An external agent is in one profile whichever is active, as `resolve::profile_of`
+        // decides it: "Standard" when it has none, two or a row this build cannot read.
+        let own = assigned
+            .get(&subject.key())
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let one = match own {
+            [only] if !unreadable.contains(&subject.key()) => Some(*only),
+            _ => None,
+        };
+        let applying = one.unwrap_or(STANDARD_PROFILE_ID);
         subjects.push(AgentSubjectView {
             subject: subject.key(),
             kind: SubjectKind::External,
             name,
             device: devices.get(&device).cloned().flatten(),
-            profile_id,
-            profile_name,
+            profile_id: applying.to_string(),
+            profile_name: names
+                .get(&applying)
+                .cloned()
+                .unwrap_or_else(|| store::STANDARD_NAME.to_owned()),
             profiles: profiles_of(&subject.key()),
-            in_standard: true,
+            // "Standard" holds the external agents that are in no other profile.
+            in_standard: own.is_empty(),
             available: true,
             status: Some(status),
             missing: false,

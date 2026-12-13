@@ -151,6 +151,62 @@ fn enrolling_happens_once() {
     assert_eq!(effective_of(&copy).list.generation, 2);
 }
 
+/// The bootstrap stores the keys before genesis runs; an open that ended in between leaves them in
+/// the file, and the next open still has to enroll the copy (spec 118, FR-015).
+#[test]
+fn keys_left_by_an_interrupted_open_still_enroll_a_copy_of_a_main_device() {
+    let main = Member::genesis();
+    let (copy, installation) = main.copy_after_a_restart();
+    assert_eq!(effective_of(&copy).list.generation, 1, "not enrolled yet");
+
+    let state = crate::sync::genesis::ensure_sync_state(copy.device.db(), installation, false)
+        .expect("genesis after the restart");
+
+    assert!(state.is_main && state.enrolled_as_copy);
+    assert!(effective_of(&copy)
+        .list
+        .device(&copy.keys.device_pubkey)
+        .is_some());
+}
+
+#[test]
+fn keys_left_by_an_interrupted_open_do_not_enroll_a_copy_of_a_linked_device() {
+    let (_main, linked) = main_and_linked();
+    let (copy, installation) = linked.copy_after_a_restart();
+
+    let state = crate::sync::genesis::ensure_sync_state(copy.device.db(), installation, false)
+        .expect("genesis after the restart");
+
+    assert!(!state.is_main && !state.enrolled_as_copy);
+    let list = effective_of(&copy);
+    assert_eq!(list.list.generation, 2, "the list is the source's");
+    assert!(needs_request(&list, &copy.keys.device_pubkey));
+}
+
+#[test]
+fn keys_left_by_an_interrupted_open_do_not_enroll_a_device_the_list_removed() {
+    let main = Member::genesis();
+    let (copy, installation) = main.copy_after_a_restart();
+    let removed = device_list::RemovedDevice {
+        device_pubkey: copy.keys.device_pubkey,
+        vault_device_uuid: copy.device.db().device_id(),
+        limit_hlc: String::new(),
+        removed_at: NOW,
+    };
+    main.issue_list(|mut list| {
+        list.removed.push(removed);
+        list
+    });
+    copy.device.pull_from(&main.device);
+    assert!(effective_of(&copy).list.removes(&copy.keys.device_pubkey));
+
+    let state = crate::sync::genesis::ensure_sync_state(copy.device.db(), installation, false)
+        .expect("genesis after the restart");
+
+    assert!(!state.enrolled_as_copy);
+    assert_eq!(effective_of(&copy).list.generation, 2, "no list of its own");
+}
+
 #[test]
 fn the_envelope_for_the_copy_opens_with_its_own_key() {
     let main = Member::genesis();

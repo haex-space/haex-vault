@@ -31,6 +31,7 @@ pub const KINDS: &[KindDef] = &[
     kind("diagnostic-log", Vault, Clearable),
     kind("message-history", Vault, Clearable),
     kind("self-test", Vault, Clearable),
+    kind("self-test-state", Vault, Protected),
     kind("extension-logs", Vault, Clearable),
     kind("agent-log", Vault, Clearable),
     kind("dev-extensions", Vault, Clearable),
@@ -54,6 +55,7 @@ pub const KINDS: &[KindDef] = &[
     kind("agent-browser", Vault, Protected),
     kind("storage-tests", Vault, Protected),
     kind("crdt-state", Vault, Protected),
+    kind("agent-host", Shared, Protected),
     kind("installation", Shared, Protected),
     kind("other-files", Shared, Protected),
 ];
@@ -61,6 +63,9 @@ pub const KINDS: &[KindDef] = &[
 /// Every device-local table of the app and the kind it belongs to.
 pub const TABLES: &[(&str, &str)] = &[
     ("haex_message_history_no_sync", "message-history"),
+    ("selftest_runs_no_sync", "self-test"),
+    ("selftest_results_no_sync", "self-test"),
+    ("selftest_state_no_sync", "self-test-state"),
     ("extension_logs_no_sync", "extension-logs"),
     ("haex_mcp_agent_log_no_sync", "agent-log"),
     ("dev_extensions_no_sync", "dev-extensions"),
@@ -92,8 +97,10 @@ pub const TABLES: &[(&str, &str)] = &[
     ("haex_maintenance_no_sync", "migration-journals"),
     ("haex_app_migrations_no_sync", "migration-journals"),
     ("haex_crdt_migrations_no_sync", "migration-journals"),
-    ("sync_progress_no_sync", "sync-state"),
-    ("sync_parked_groups_no_sync", "sync-state"),
+    // haex-crdt 0.6 keeps held groups and the progress per origin itself (spec 118).
+    ("haex_crdt_held_groups_no_sync", "sync-state"),
+    ("haex_crdt_held_rows_no_sync", "sync-state"),
+    ("haex_crdt_origin_progress_no_sync", "sync-state"),
     ("haex_sync_rules_no_sync", "sync-rules"),
     ("haex_sync_rule_files_no_sync", "sync-rules"),
     ("haex_sync_rule_pending_no_sync", "sync-rules"),
@@ -108,6 +115,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("storage_tests_no_sync", "storage-tests"),
     ("haex_crdt_configs_no_sync", "crdt-state"),
     ("haex_crdt_dirty_tables_no_sync", "crdt-state"),
+    ("haex_crdt_resend_no_sync", "crdt-state"),
 ];
 
 /// The definition of a kind of the app, `None` for an extension's kind or an unknown id.

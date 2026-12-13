@@ -54,11 +54,10 @@ streams; about 40 checks; a report of some hundred KiB with log lines.
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-- **I. No secrets in git**: The published test vault has a well-known passphrase on purpose, and the vault file is an
-  encrypted blob. Neither may be committed as such. Decision: the file is **never committed**; it is built by a script and
-  by CI and published as a release asset, and the passphrase (which protects nothing, by design) is documented as a public
-  test value in an ADR that follows ADR 0012 (public test signing keys). The ADR is a task of the first stage. The project's public key
-  for the mailbox is a public key, not key material.
+- **I. No secrets in git**: The published test vault is encrypted and uses a generated passphrase. Neither is committed.
+  CI builds the artifact and distributes the passphrase only alongside it; no password is recorded in source, docs or
+  workflow configuration. ADR 0031 records this boundary. The project's public key for the mailbox is a public key, not
+  key material.
 - **II, III, IV**: No local paths and no cross-repository reference without a pinned revision. The mailbox contract names its
   repository and a pinned revision when the server side exists.
 - **V, VI**: No new allowlist entry, no change of instructions.
@@ -114,7 +113,7 @@ src/lib/settings/registry.ts                      # category `developer`, shown 
 src/lib/selftest.ts                               # pure: grouping, summary, the confirmation texts
 extensions/selftest/                              # the test extension's sources (manifest, frame page, checks)
 scripts/merge-selftest-reports.ts                 # the merge of several devices
-docs/adr/0030-public-test-vault-passphrase.md     # follows ADR 0012
+docs/adr/0031-test-vault-passphrase-per-build.md  # a generated passphrase, never committed
 scripts/e2e/scenarios/selftest-*.test.ts
 ```
 

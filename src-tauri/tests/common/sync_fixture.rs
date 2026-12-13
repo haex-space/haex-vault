@@ -191,6 +191,16 @@ pub async fn join(main: &Instance, nostr_relay: &str) -> Instance {
     let config = vault_config(PASSPHRASE, &db_path, &installation_id_file, true);
     let db = Arc::new(Database::open(config).expect("open empty database"));
 
+    // What a link's `Trust` message gives the new device before the snapshot (spec 118, FR-016):
+    // the vault key and main's device lists, so it can check the changes it pulls.
+    let lists =
+        haex_lib::storage::query::read(&main.database(), |r| sync::device_list::load_all(r))
+            .expect("main's device lists");
+    sync::column_signer::DeviceSigner::of(&db)
+        .expect("the vault's signature provider")
+        .trust_lists(&main.vault, &lists)
+        .expect("main's lists are valid");
+
     pull_all(main, &db);
     let keys = db
         .write(|tx| sync::keys::ensure_device_keys(tx, installation_uuid, 2))
@@ -246,6 +256,9 @@ pub async fn join(main: &Instance, nostr_relay: &str) -> Instance {
         })
         .await
         .expect("issue linked device's list and content key");
+    // A real link stores the list through `column_signer::write_and_reload`, so main trusts the
+    // new device at once (spec 118, FR-014); this stand-in does the same.
+    sync::column_signer::refresh(&main.database()).expect("main trusts the linked device");
 
     pull_all(main, &db);
     db.write(|tx| {

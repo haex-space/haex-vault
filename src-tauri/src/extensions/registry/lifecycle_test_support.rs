@@ -150,9 +150,10 @@ impl Node {
             .unwrap_or(0)
     }
 
-    pub(super) fn parked(&self) -> i64 {
-        self.count("SELECT COUNT(*) FROM sync_parked_groups_no_sync")
-            .unwrap_or(0)
+    /// The groups haex-crdt holds on this device for tables it lacks.
+    pub(super) fn held(&self) -> i64 {
+        i64::try_from(self.device.db().held_groups().expect("held groups").len())
+            .unwrap_or(i64::MAX)
     }
 }
 

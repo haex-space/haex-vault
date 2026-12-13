@@ -366,6 +366,7 @@ fn notes_table() -> String {
 }
 
 #[test]
+#[ignore = "spec 118: the vault-sdk vector good-notes-like.xt keys a table by PRIMARY KEY(note_id, tag), which haex-crdt 0.6 refuses; back on once vault-sdk ships the vector with an id key"]
 fn the_sdk_registers_the_bundle_migrations_and_then_reads_and_writes_its_tables() {
     let s = setup();
     let registered = call(

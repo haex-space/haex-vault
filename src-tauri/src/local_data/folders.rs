@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::registry::kind_def;
 use super::{KindId, Scope};
+use crate::agent_host::host::store::FOLDER as AGENT_HOST_FOLDER;
 use crate::chat::pasted_attachments::STAGING_FOLDER;
 use crate::files::thumbnails::CACHE_FOLDER;
 use crate::identity::installation_id_path;
@@ -96,11 +97,13 @@ pub enum LocalFolder {
     SelfTestReports,
     /// `<AppLocalData>/installation id`: the identity of this device to its own vaults.
     InstallationId,
+    /// `<AppLocalData>/agent-host/`: the store of the remote agent host (spec 114).
+    AgentHost,
 }
 
 impl LocalFolder {
     /// Every folder, in the order of data-model.md.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::VaultLogs,
         Self::Models,
         Self::Thumbnails,
@@ -112,6 +115,7 @@ impl LocalFolder {
         Self::SelfTestScratch,
         Self::SelfTestReports,
         Self::InstallationId,
+        Self::AgentHost,
     ];
 
     /// The kind this folder belongs to. Exhaustive: a new variant needs a kind to compile.
@@ -129,6 +133,7 @@ impl LocalFolder {
             Self::SelfTestScratch => "cache",
             Self::SelfTestReports => "self-test",
             Self::InstallationId => "installation",
+            Self::AgentHost => "agent-host",
         }
     }
 
@@ -151,7 +156,11 @@ impl LocalFolder {
             Self::LogSnapshot => Some(LOG_SNAPSHOT_FOLDER),
             Self::ExtensionFileScratch => Some(EXTENSION_FILES_FOLDER),
             Self::SelfTestScratch => Some(SELF_TEST_SCRATCH_FOLDER),
-            Self::VaultLogs | Self::SelfTestReports | Self::Models | Self::InstallationId => None,
+            Self::VaultLogs
+            | Self::SelfTestReports
+            | Self::Models
+            | Self::InstallationId
+            | Self::AgentHost => None,
         }
     }
 
@@ -185,6 +194,7 @@ impl LocalFolder {
                 .map(|name| roots.vaults.subfolder(name, SELF_TEST_REPORTS_FOLDER)),
             Self::Models => Some(roots.vaults.root().join(MODELS_DIRECTORY)),
             Self::InstallationId => Some(installation_id_path(roots.vaults.root())),
+            Self::AgentHost => Some(roots.vaults.root().join(AGENT_HOST_FOLDER)),
             // Under the cache folder: answered by `cache_name` above.
             Self::Thumbnails
             | Self::PastedAttachments

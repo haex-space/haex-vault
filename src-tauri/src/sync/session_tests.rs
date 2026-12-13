@@ -4,10 +4,9 @@ use haex_crdt::{AuthContext, Authorization, GuardedWriteOptions, SqlGuard};
 
 use super::*;
 use crate::extensions::sql::test_support::t;
-use crate::sync::inbound::park::replay_ready;
 use crate::sync::test_support::Device;
 
-const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY, body TEXT)";
+const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
 
 fn ddl(device: &Device, sql: &str) {
     let guard = SqlGuard {
@@ -51,8 +50,8 @@ async fn the_advertised_progress_follows_a_lifted_cap() {
         "a advertises the cap, not its stored progress"
     );
 
+    // The migration is a schema-mode write: haex-crdt applies what it held right after it.
     ddl(&a, PAGES);
-    replay_ready(a.db(), &|| false).expect("replay");
 
     let lifted = own_progress(&a.replica).await.expect("progress");
     assert_ne!(
