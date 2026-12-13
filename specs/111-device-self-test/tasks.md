@@ -158,12 +158,12 @@ names the device, the saved file holds the page's results; a forced failure skip
       (`encrypted_vectors` in suite `vectors`, `all_files` on Android, `speech_detection` under feature `voice`); the probe
       calls them and keeps `HAEX_PROBE` working. Tests: `platform_probe_tests.rs` keeps passing, each step maps to
       `Passed` or `Failed`, a function the system lacks is `NotApplicable` with the reason (US1 scenario 4).
-- [ ] T025 [P] [US1] Write the `files` suite (`suites/files.rs`: open, read at offsets, a link swap, the refusal on a system
+- [x] T025 [P] [US1] Write the `files` suite (`suites/files.rs`: open, read at offsets, a link swap, the refusal on a system
       without free paths; too little free space skips the big-file checks with the reason and the free space) with
       `suites/files_tests.rs` first.
-- [ ] T026 [P] [US1] Write the `media` suite (`suites/media.rs`: the media server's range requests and tokens) with
+- [x] T026 [P] [US1] Write the `media` suite (`suites/media.rs`: the media server's range requests and tokens) with
       `suites/media_tests.rs` first.
-- [ ] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
+- [x] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
       with the target of spec 109) with `suites/memory_tests.rs` first.
 - [ ] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
       `selftest://window-checks`, takes the steps back through `selftest_window_steps`, a window that does not answer in
