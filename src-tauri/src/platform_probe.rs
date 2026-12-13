@@ -324,7 +324,9 @@ pub fn all_files(
 pub fn speech_detection() -> Step {
     step(
         SPEECH_DETECTION_STEP,
-        crate::selftest::suites::platform::speech_detection(),
+        crate::selftest::suites::platform::speech_detection(
+            &crate::selftest::suite::Progress::default(),
+        ),
     )
 }
 
