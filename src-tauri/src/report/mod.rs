@@ -2,3 +2,6 @@
 //!
 //! One implementation for both features: whatever leaves the device as a bug ticket passes the same
 //! scrubbing and is shaped by the same draft.
+
+pub mod scrub;
+pub mod ticket;
