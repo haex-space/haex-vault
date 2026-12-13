@@ -67,7 +67,7 @@ impl Fixture {
     pub async fn give_rights(&self, agent: Uuid, rights: Rights) {
         let profile = self.profile(rights).await;
         self.db
-            .write(move |tx| store::add_member(tx, &Subject::Agent(agent), profile))
+            .write(move |tx| store::set_agent_profile(tx, &Subject::Agent(agent), profile))
             .await
             .expect("assigned");
         self.announce_profiles();

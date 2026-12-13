@@ -82,10 +82,9 @@ The label of an `Agent` follows `haex_mcp_agents.kind` (`external` is an Externe
 
 ```text
 rights_of(subject):
-  if subject is an external agent:                   -- the active profile is not read
-    rows = its member rows
-    if rows.len() > 1: return no_rights()            -- unreadable, FR-012
-    profile = rows[0].profile if there is a row and that profile exists, else STANDARD
+  if subject is an external agent:
+    rows = its member rows; 0 -> STANDARD, 1 -> that profile (STANDARD when it no longer exists), >1 -> no right
+    -- the active profile is not read
   else:
     active  = the preference agent_profile.active, else STANDARD
     profile = active if subject has a member row with it (or active is STANDARD) and that profile exists, else STANDARD
@@ -176,14 +175,12 @@ doubled. The migration adds the non-unique index `haex_agent_profile_members_sub
 nothing else. The active profile starts as "Standard". `HAEX_TRIGGER_VERSION` rises to 37, so a device on an older version is refused by the
 sync handshake, as for any schema change.
 
-## Migration to one profile per external agent (revised 2026-12-10)
+## Existing agents with multiple profile rows (revised 2026-12-11)
 
-An idempotent maintenance step on open, like the reset below, with no state of its own: for each external agent with more
-than one member row, keep the membership that applies to it today (the active profile when it has a row with it, else none,
-which is "Standard") and delete the other rows. The rights of no agent change by it. It runs where the vault is already
-open and writes ordinary deletes, so every device applies them; a device that has not run it yet reads several rows as
-unreadable, so for an agent it gives no right until it has synced, never more (FR-012). The existing `legacy_member_id`
-reader stays.
+Opening a vault does not rewrite these rows. An external agent with more than one profile membership has no rights until
+the user explicitly picks one profile; that write replaces the ambiguous memberships with the selected one (or removes
+all rows for "Standard"). The resolver treats multiple rows as unreadable in the meantime, so opening the vault never
+silently chooses a profile or grants rights. The existing `legacy_member_id` reader stays.
 
 ## The reset
 
