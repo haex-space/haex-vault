@@ -166,15 +166,7 @@ async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) ->
                 (outcome, measure, judged, duration_ms)
             };
             let seq = walk.seq + 1;
-            let row = row_of(
-                seq,
-                suite,
-                check,
-                &outcome,
-                measure,
-                judged,
-                duration_ms,
-            );
+            let row = row_of(seq, suite, check, &outcome, measure, judged, duration_ms);
             host.record(&plan.run_id, &row).await?;
             walk.seq = seq;
             if matches!(outcome, Outcome::Passed | Outcome::Measurement { .. }) {
