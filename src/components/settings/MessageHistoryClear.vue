@@ -9,12 +9,11 @@
 import { toast } from 'vue-sonner'
 import type { LocalDataReport } from '@bindings/LocalDataReport'
 import { useActionOrThrow } from '~/composables/useActionOrThrow'
-import { MESSAGE_HISTORY_CLEARED_EVENT } from '~/lib/messageHistory'
 
 /** The kinds of spec 112 that "Verlauf leeren" deletes. */
 const KINDS = ['message-history', 'diagnostic-log']
 
-const emit = defineEmits<{ cleared: [] }>()
+const emit = defineEmits<{ cleared: [didClear: boolean] }>()
 
 const { t } = useI18n()
 const { errString } = useErrorString()
@@ -26,12 +25,13 @@ async function clearAsync() {
   // A second press while the deletion runs does nothing.
   if (busy.value) return
   busy.value = true
+  let didClear = false
   try {
     const reports = (await clearKinds({
       kindIds: KINDS,
       includeShared: false,
     })) as LocalDataReport[]
-    window.dispatchEvent(new Event(MESSAGE_HISTORY_CLEARED_EVENT))
+    didClear = true
     const left = reports.flatMap((report) =>
       report.left.map((item) => `${item.what}: ${item.why}`),
     )
@@ -47,7 +47,7 @@ async function clearAsync() {
   } finally {
     busy.value = false
     open.value = false
-    emit('cleared')
+    emit('cleared', didClear)
   }
 }
 </script>

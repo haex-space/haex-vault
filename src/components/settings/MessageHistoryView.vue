@@ -16,6 +16,7 @@ import type { MessageHistoryPage } from '@bindings/MessageHistoryPage'
 import type { MessageHistoryQuery } from '@bindings/MessageHistoryQuery'
 import type { MessageHistoryReach } from '@bindings/MessageHistoryReach'
 import type { DiagnosticLogStatus } from '@bindings/DiagnosticLogStatus'
+import { MESSAGE_HISTORY_CLEARED_EVENT } from '~/lib/messageHistory'
 import {
   cursorOf,
   drainNewer,
@@ -121,7 +122,8 @@ const reachLines = computed(() => {
 })
 
 /** After "Verlauf leeren": the list and the reach read anew. */
-function afterClear() {
+function afterClear(didClear: boolean) {
+  if (didClear) window.dispatchEvent(new Event(MESSAGE_HISTORY_CLEARED_EVENT))
   void loadNewestAsync(true)
   void loadReachAsync()
 }
