@@ -10,8 +10,10 @@ pub mod commands;
 pub mod declaration;
 pub mod eligibility;
 pub mod guard;
+pub mod host;
 pub mod owner;
 pub mod published;
+pub mod runner;
 pub mod store;
 pub mod suite;
 
@@ -38,8 +40,17 @@ mod eligibility_tests;
 #[path = "guard_tests.rs"]
 mod guard_tests;
 #[cfg(test)]
+#[path = "host_tests.rs"]
+mod host_tests;
+#[cfg(test)]
+#[path = "measurement_tests.rs"]
+mod measurement_tests;
+#[cfg(test)]
 #[path = "owner_tests.rs"]
 mod owner_tests;
+#[cfg(test)]
+#[path = "runner_tests.rs"]
+mod runner_tests;
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod store_tests;

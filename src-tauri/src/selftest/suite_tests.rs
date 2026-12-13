@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use super::suite::{validate, Check, CheckFuture, Outcome, Suite};
+use super::suite::{validate, Check, CheckFuture, Outcome, Progress, Suite};
 
-fn passes() -> CheckFuture {
+fn passes(_: Progress) -> CheckFuture {
     Box::pin(async { Outcome::Passed })
 }
 
@@ -91,5 +91,17 @@ fn an_outcome_names_itself_for_the_store() {
 #[tokio::test]
 async fn a_check_runs_and_gives_its_outcome() {
     let check = check("platform.a", &[]);
-    assert_eq!((check.run)().await, Outcome::Passed);
+    assert_eq!((check.run)(Progress::default()).await, Outcome::Passed);
+}
+
+#[test]
+fn progress_remembers_the_last_step() {
+    let progress = Progress::default();
+    assert_eq!(progress.last(), None);
+    progress.step("opening the file");
+    progress.step("reading at 4096");
+    assert_eq!(progress.last().as_deref(), Some("reading at 4096"));
+    let shared = progress.clone();
+    shared.step("closing");
+    assert_eq!(progress.last().as_deref(), Some("closing"));
 }

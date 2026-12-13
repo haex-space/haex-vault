@@ -1,6 +1,8 @@
 //! Tests of the runs and results store (spec 111 T009).
 
-use std::sync::{Arc, MutexGuard};
+use std::sync::Arc;
+
+use tokio::sync::MutexGuard;
 
 use super::store::*;
 use crate::local_data::{barrier, KindId};

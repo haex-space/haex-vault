@@ -1,0 +1,292 @@
+//! The run engine (spec 111 R5): walks the checks in order, skips what depends on something that
+//! did not pass, stops a check at its deadline, turns a measurement into a verdict on a reference
+//! device (R15) and writes each result as it arrives.
+//!
+//! The runner knows the vault and the window only through [`RunHost`], so it is tested without
+//! either. The order of a start is fixed: the gate first, then the one-run guard, then the first
+//! row is written. A refused start leaves no trace.
+
+use std::collections::HashSet;
+use std::time::Instant;
+
+use async_trait::async_trait;
+use serde::Serialize;
+
+use super::eligibility::{Eligibility, Refusal};
+use super::guard::RunGuard;
+use super::store::{NewRun, ResultRow, RunEnd};
+use super::suite::{Check, Outcome, Progress, Suite};
+use crate::diagnostic_log::now_ms;
+use crate::error::{HaexError, Result};
+
+/// What the runner needs from the world around it.
+#[async_trait]
+pub trait RunHost: Send + Sync {
+    /// Whether developer mode is on now; asked before every check.
+    async fn developer_mode(&self) -> bool;
+    /// The answer of the gate.
+    async fn eligibility(&self) -> Result<Eligibility>;
+    /// Writes the run in state `running`.
+    async fn begin(&self, run: &NewRun) -> Result<()>;
+    /// Stores one result and tells the page.
+    async fn record(&self, run_id: &str, row: &ResultRow) -> Result<()>;
+    /// Writes how the run ended and tells the page.
+    async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()>;
+}
+
+/// What to run.
+pub struct RunPlan<'a> {
+    pub run_id: String,
+    /// `published` or `custom`.
+    pub vault_kind: String,
+    pub suites: &'a [Suite],
+    /// Whether this device is marked as a reference device.
+    pub reference_device: bool,
+}
+
+/// Counts per outcome; stored as `summary_json` and shown in the report.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    pub passed: u32,
+    pub failed: u32,
+    pub skipped: u32,
+    pub not_applicable: u32,
+    pub measurements: u32,
+    /// Why the run ended early, when it did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// How a run ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunResult {
+    /// `done` or `stopped`.
+    pub state: &'static str,
+    pub summary: Summary,
+}
+
+const STOPPED_NOTE: &str = "developer mode was switched off during the run";
+
+/// Runs `plan` to its end. Refused with the reason when the gate says no or another run holds
+/// `guard`; nothing is written then.
+pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> Result<RunResult> {
+    match host.eligibility().await? {
+        Eligibility::Declared => {}
+        Eligibility::Refused(Refusal::DeveloperModeOff) => {
+            return Err(refused("developer mode is off"))
+        }
+        Eligibility::Refused(Refusal::NotATestVault) => {
+            return Err(refused("this vault is not a test vault"))
+        }
+    }
+    let _running = guard.begin(&plan.run_id)?;
+    host.begin(&NewRun {
+        run_id: plan.run_id.clone(),
+        started_at_ms: now_ms(),
+        vault_kind: plan.vault_kind.clone(),
+    })
+    .await?;
+
+    let mut walk = Walk::default();
+    let outcome = walk_checks(host, &plan, &mut walk).await;
+    // The run is finished even when a result could not be stored; the error is returned after.
+    let state = if walk.stopped || outcome.is_err() {
+        "stopped"
+    } else {
+        "done"
+    };
+    let mut summary = walk.summary;
+    if walk.stopped {
+        summary.note = Some(STOPPED_NOTE.to_owned());
+    }
+    let summary_json = serde_json::to_string(&summary).ok();
+    host.finish(
+        &plan.run_id,
+        &RunEnd {
+            ended_at_ms: now_ms(),
+            state: state.to_owned(),
+            summary_json,
+            environment_json: None,
+        },
+    )
+    .await?;
+    outcome?;
+    Ok(RunResult { state, summary })
+}
+
+fn refused(reason: &str) -> HaexError {
+    HaexError::InvalidInput {
+        reason: format!("the self-test cannot start: {reason}"),
+    }
+}
+
+#[derive(Default)]
+struct Walk {
+    summary: Summary,
+    stopped: bool,
+    seq: i64,
+    /// Ids of the checks that passed or were measured: what a dependant may rely on.
+    sound: HashSet<&'static str>,
+}
+
+async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) -> Result<()> {
+    for suite in plan.suites {
+        for check in &suite.checks {
+            if !walk.stopped && !host.developer_mode().await {
+                walk.stopped = true;
+            }
+            let (outcome, measure, judged, duration_ms) = if walk.stopped {
+                (
+                    Outcome::Skipped {
+                        reason: STOPPED_NOTE.to_owned(),
+                    },
+                    None,
+                    false,
+                    0,
+                )
+            } else if let Some(dependency) = check
+                .depends_on
+                .iter()
+                .find(|id| !walk.sound.contains(**id))
+            {
+                (
+                    Outcome::Skipped {
+                        reason: format!("{dependency} did not pass"),
+                    },
+                    None,
+                    false,
+                    0,
+                )
+            } else {
+                let started = Instant::now();
+                let outcome = run_check(check).await;
+                let duration_ms = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
+                let (outcome, measure, judged) = judge(outcome, plan.reference_device);
+                (outcome, measure, judged, duration_ms)
+            };
+            walk.seq += 1;
+            if matches!(outcome, Outcome::Passed | Outcome::Measurement { .. }) {
+                walk.sound.insert(check.id);
+            }
+            count(&mut walk.summary, &outcome);
+            let row = row_of(
+                walk.seq,
+                suite,
+                check,
+                &outcome,
+                measure,
+                judged,
+                duration_ms,
+            );
+            host.record(&plan.run_id, &row).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Runs one check, and stops it at its deadline.
+async fn run_check(check: &Check) -> Outcome {
+    let progress = Progress::default();
+    match tokio::time::timeout(check.deadline, (check.run)(progress.clone())).await {
+        Ok(outcome) => outcome,
+        Err(_) => Outcome::Failed {
+            tried: check.name.to_owned(),
+            seen: format!(
+                "did not finish within {} ms; stopped at: {}",
+                check.deadline.as_millis(),
+                progress
+                    .last()
+                    .unwrap_or_else(|| "before its first step".to_owned())
+            ),
+        },
+    }
+}
+
+/// A measurement that has a target is judged on a reference device: within the target passes, over
+/// it fails. Anywhere else it stays a measurement. The value, the unit and the target stay with a
+/// judged result, so the report can show them.
+fn judge(outcome: Outcome, reference_device: bool) -> (Outcome, Option<Measure>, bool) {
+    let Outcome::Measurement {
+        value,
+        unit,
+        target,
+    } = outcome
+    else {
+        return (outcome, None, false);
+    };
+    let measure = Measure {
+        value,
+        unit: unit.clone(),
+        target,
+    };
+    match (reference_device, target) {
+        (true, Some(target)) if value <= target => (Outcome::Passed, Some(measure), true),
+        (true, Some(target)) => (
+            Outcome::Failed {
+                tried: format!("measured in {unit}"),
+                seen: format!("{value} {unit}, the target is {target} {unit}"),
+            },
+            Some(measure),
+            true,
+        ),
+        _ => (
+            Outcome::Measurement {
+                value,
+                unit,
+                target,
+            },
+            Some(measure),
+            false,
+        ),
+    }
+}
+
+struct Measure {
+    value: f64,
+    unit: String,
+    target: Option<f64>,
+}
+
+fn count(summary: &mut Summary, outcome: &Outcome) {
+    match outcome {
+        Outcome::Passed => summary.passed += 1,
+        Outcome::Failed { .. } => summary.failed += 1,
+        Outcome::Skipped { .. } => summary.skipped += 1,
+        Outcome::NotApplicable { .. } => summary.not_applicable += 1,
+        Outcome::Measurement { .. } => summary.measurements += 1,
+    }
+}
+
+fn row_of(
+    seq: i64,
+    suite: &Suite,
+    check: &Check,
+    outcome: &Outcome,
+    measure: Option<Measure>,
+    judged: bool,
+    duration_ms: i64,
+) -> ResultRow {
+    let (detail, tried) = match outcome {
+        Outcome::Passed | Outcome::Measurement { .. } => (None, None),
+        Outcome::Failed { tried, seen } => (Some(seen.clone()), Some(tried.clone())),
+        Outcome::Skipped { reason } | Outcome::NotApplicable { reason } => {
+            (Some(reason.clone()), None)
+        }
+    };
+    ResultRow {
+        seq,
+        suite: suite.id.to_owned(),
+        check_id: check.id.to_owned(),
+        name: check.name.to_owned(),
+        outcome: outcome.name().to_owned(),
+        duration_ms,
+        detail,
+        tried,
+        value: measure.as_ref().map(|m| m.value),
+        unit: measure.as_ref().map(|m| m.unit.clone()),
+        target: measure.and_then(|m| m.target),
+        judged,
+        source: "app".to_owned(),
+    }
+}
