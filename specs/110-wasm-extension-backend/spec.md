@@ -388,13 +388,14 @@ choose each answer in turn.
 
 - **FR-029**: A backend invocation MUST end with the error class `cancelled` when the frame that started it closes,
   whatever the user answers to FR-030, and a dialog of haex-vault it showed MUST be withdrawn.
-- **FR-030**: When the user closes the last frame of an extension that has a backend, and that extension still runs
-  activity (shell sessions, file watches, peer lobbies, mail watches, model jobs; whether its frame or its backend
-  started them), haex-vault MUST ask the user to choose between ending the activity, keeping it, and leaving the frame
-  open. It MUST NOT ask when nothing runs, when the extension has no backend, when the frame is only reloaded, or when the
-  frame ends because the extension is disabled, updated or removed (those end everything, FR-020). Shell
-  sessions, file watches, peer lobbies and mail watches MAY be kept. A model job delivers its result to its frame, which
-  is gone, so it MUST always end with the frame and is not part of the question.
+- **FR-030**: When the user closes the last frame of an extension that has a backend, and that extension has keepable
+  activity, haex-vault MUST ask the user to choose between ending the keepable activity, keeping it, and leaving the
+  frame open. Keepable activity is shell sessions, file watches not authorized by a frame's chooser, peer lobbies and
+  mail watches, whether the frame or its backend started them. A chooser-authorized file watch MUST end with its frame
+  and MUST NOT be offered to keep, because its grant ends with that frame. Model jobs deliver their result to the frame,
+  so they MUST always end with the frame and MUST NOT trigger the question or be offered to keep. It MUST NOT ask when
+  there is no keepable activity, when the extension has no backend, when the frame is only reloaded, or when the frame
+  ends because the extension is disabled, updated or removed (those end everything, FR-020).
 - **FR-031**: Activity the user keeps MUST run without a frame, MUST be listed in one place with its kind, its extension
   and its start time, and the user MUST be able to end each item and all of them. It MUST end when the extension is
   disabled, updated or removed and when the vault session ends (FR-027). A kept activity MUST NOT give the extension any
