@@ -165,7 +165,7 @@ names the device, the saved file holds the page's results; a forced failure skip
       `suites/media_tests.rs` first.
 - [x] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
       with the target of spec 109) with `suites/memory_tests.rs` first.
-- [ ] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
+- [x] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
       `selftest://window-checks`, takes the steps back through `selftest_window_steps`, a window that does not answer in
       time is a failed check that says where it stopped; move the web-view steps of `src/lib/platformProbe*.ts` behind it.
 - [ ] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check

@@ -17,6 +17,7 @@ pub mod runner;
 pub mod store;
 pub mod suite;
 pub mod suites;
+pub mod window_checks;
 
 /// The kind of the runs, results and saved reports in the registry of spec 112.
 pub const KIND: &str = "self-test";
@@ -61,3 +62,6 @@ mod suite_tests;
 #[cfg(test)]
 #[path = "test_support.rs"]
 pub(crate) mod test_support;
+#[cfg(test)]
+#[path = "window_checks_tests.rs"]
+mod window_checks_tests;
