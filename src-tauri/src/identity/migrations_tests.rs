@@ -194,7 +194,7 @@ const PASSWORDS_TABLES: [(&str, &[&str]); 12] = [
     ),
     (
         "haex_passwords_group_items",
-        // `id` is the derived key of 0076 (spec 118).
+        // `id` is the derived key of 0077 (spec 118).
         &["id", "item_id", "group_id", "trashed_from_group_id"],
     ),
     (
@@ -279,7 +279,7 @@ fn assert_passwords_schema(db: &Database) {
     for (table, columns) in PASSWORDS_TABLES {
         assert!(table_exists(db, table), "{table} must exist after 0022");
         // Later migrations append columns (0027 `owner`), so 0022's columns are the leading ones;
-        // 0076 put the derived key `id` first in the tables it rebuilt (spec 118).
+        // 0077 put the derived key `id` first in the tables it rebuilt (spec 118).
         let own = own_columns(db, table);
         assert_eq!(
             &own[..columns.len().min(own.len())],
@@ -311,7 +311,7 @@ fn assert_passwords_schema(db: &Database) {
                 )?)
             })
             .expect("index list");
-        // 0076 keys the group items by the derived id of their entry, which stays UNIQUE: two
+        // 0077 keys the group items by the derived id of their entry, which stays UNIQUE: two
         // devices give the same entry the same id, so it never conflicts (spec 118).
         let expected = i64::from(table == "haex_passwords_group_items");
         assert_eq!(

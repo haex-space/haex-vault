@@ -121,6 +121,9 @@ mod migrations_passwords_refs_tests;
 mod migrations_peer_schema;
 #[cfg(test)]
 mod migrations_peer_schema_tests;
+mod migrations_selftest;
+#[cfg(test)]
+mod migrations_selftest_tests;
 mod migrations_single_column_keys;
 #[cfg(test)]
 mod migrations_single_column_keys_tests;

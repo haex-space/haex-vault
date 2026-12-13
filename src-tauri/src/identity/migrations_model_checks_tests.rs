@@ -35,7 +35,7 @@ const COLUMNS: [&str; 11] = [
 fn assert_schema(db: &Database) {
     assert!(table_exists(db, TABLE), "{TABLE} exists");
     assert!(has_hlc_column(db, TABLE), "{TABLE} is tracked by haex-crdt");
-    // 0076 keys the table by the derived id of device, model and check, which stay UNIQUE: two
+    // 0077 keys the table by the derived id of device, model and check, which stay UNIQUE: two
     // devices give the same row the same id, so it never conflicts (spec 118).
     assert_eq!(
         unique_indexes(db, TABLE),
@@ -67,7 +67,7 @@ fn assert_schema(db: &Database) {
             Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
         })
         .expect("the primary key");
-    // 0076 keys the table by the derived id of device, model and check (spec 118).
+    // 0077 keys the table by the derived id of device, model and check (spec 118).
     assert_eq!(key, ["id"]);
 }
 

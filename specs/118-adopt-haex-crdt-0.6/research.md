@@ -63,7 +63,7 @@ the old key columns follow in the order of the old primary key, with their SQLit
 
 ## R3. Shape of the re-key migration
 
-**Decision.** One migration, `0076_single_column_keys`. It rebuilds each table in four steps, separated by
+**Decision.** One migration, `0077_single_column_keys`. It rebuilds each table in four steps, separated by
 `--> statement-breakpoint`:
 
 1. create `<t>_new` with `id TEXT PRIMARY KEY NOT NULL`, every old column, and `UNIQUE (<old key>)`;

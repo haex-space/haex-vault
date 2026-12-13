@@ -6,14 +6,14 @@
 //! colliding on the `UNIQUE` index of the natural key.
 //!
 //! The id is haex-crdt's `derived_id` under haex-vault's one namespace, of the table name followed
-//! by the old key columns with their SQLite types. Migration `0076_single_column_keys` computes the
+//! by the old key columns with their SQLite types. Migration `0077_single_column_keys` computes the
 //! same ids in SQL with `crdt_derived_id`.
 
 use haex_crdt::rusqlite::types::Value;
 use uuid::Uuid;
 
 /// haex-vault's namespace of derived row keys. Fixed for good: migration
-/// `0076_single_column_keys` spells it out, and every device must compute the same ids.
+/// `0077_single_column_keys` spells it out, and every device must compute the same ids.
 pub const ROW_ID_NAMESPACE: &str = "90727367-40e3-467e-aa64-f725b58307c8";
 
 /// The derived key of the row of `table` whose natural key is `values`, in the order of the old

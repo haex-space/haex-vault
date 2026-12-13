@@ -1,4 +1,4 @@
-//! SQL of migration `0076_single_column_keys` (spec 118, research R3, data-model.md).
+//! SQL of migration `0077_single_column_keys` (spec 118, research R3, data-model.md).
 //!
 //! haex-crdt 0.6 opens a vault only when every synced table is keyed by one `NOT NULL` column that
 //! is no foreign key. Seven tables were keyed by their natural key. Each is rebuilt with a new
@@ -15,8 +15,8 @@
 //! [`super::migrations::HAEX_TRIGGER_VERSION`]. The namespace below is
 //! [`crate::sync::row_ids::ROW_ID_NAMESPACE`], spelled out because a migration is frozen.
 
-/// The migration `0076_single_column_keys`; registered in [`super::migrations::haex_migration_source`].
-pub const SINGLE_COLUMN_KEYS_0076: &str = r#"CREATE TABLE preferences_new (
+/// The migration `0077_single_column_keys`; registered in [`super::migrations::haex_migration_source`].
+pub const SINGLE_COLUMN_KEYS_0077: &str = r#"CREATE TABLE preferences_new (
   id TEXT PRIMARY KEY NOT NULL,
   vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
   key TEXT NOT NULL,

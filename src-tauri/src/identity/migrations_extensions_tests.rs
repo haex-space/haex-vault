@@ -101,7 +101,7 @@ const COLUMNS: [(&str, &[&str]); 15] = [
     ),
     (
         "extension_kv",
-        // `id` is the derived key of 0076 (spec 118).
+        // `id` is the derived key of 0077 (spec 118).
         &["id", "vault_device_uuid", "extension_id", "key", "value"],
     ),
     (
@@ -204,7 +204,7 @@ fn assert_extensions_schema(db: &Database) {
         assert_eq!(own_columns(db, table), columns, "columns of {table}");
     }
     for table in SYNCED_TABLES {
-        // 0076 keys `extension_kv` by the derived id of its natural key, which stays UNIQUE:
+        // 0077 keys `extension_kv` by the derived id of its natural key, which stays UNIQUE:
         // two devices give the same key the same id, so it never conflicts (spec 118).
         let expected = i64::from(table == "extension_kv");
         assert_eq!(

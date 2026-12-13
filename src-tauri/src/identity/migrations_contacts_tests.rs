@@ -48,7 +48,7 @@ fn assert_schema(db: &Database) {
             has_hlc_column(db, table),
             "{table} reaches every own device"
         );
-        // 0076 keys the phone runs by the derived id of their device, which stays UNIQUE: two
+        // 0077 keys the phone runs by the derived id of their device, which stays UNIQUE: two
         // devices give the same device the same id, so it never conflicts (spec 118).
         let expected = i64::from(table == "haex_contacts_phone_runs");
         assert_eq!(

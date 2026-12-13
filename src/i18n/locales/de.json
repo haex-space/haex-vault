@@ -769,6 +769,11 @@
           "purpose": "Ergebnisse und gespeicherte Berichte des Selbsttests.",
           "loss": "Die Ergebnisse und gespeicherten Berichte aller Selbsttest-Läufe sind weg."
         },
+        "self-test-state": {
+          "name": "Selbsttest-Zustand",
+          "purpose": "Ob dieser Vault als Test-Vault erklärt ist, die Referenzgerät-Markierung und der laufende Durchlauf.",
+          "reason": "Das Löschen würde die Erklärung zum Test-Vault beenden, während ein Durchlauf laufen kann."
+        },
         "extension-logs": {
           "name": "Protokolle der Erweiterungen",
           "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
@@ -883,6 +888,11 @@
           "name": "Änderungsverfolgung des Vaults",
           "purpose": "Welche Tabellen sich geändert haben und wie Änderungen festgehalten werden.",
           "reason": "Das Löschen bricht die Synchronisation dieses Vaults."
+        },
+        "agent-host": {
+          "name": "Agent-Host",
+          "purpose": "Was Agenten auf diesem Gerät getan haben, wenn sie von einem anderen Gerät gesteuert wurden, und welche Befehle es angenommen hat.",
+          "reason": "Wer das löscht, ließe einen noch gültigen Befehl ein zweites Mal laufen."
         },
         "installation": {
           "name": "Identität dieser Installation",
@@ -2274,6 +2284,21 @@
       "loading": "Meldungen werden geladen …",
       "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
       "older": "Ältere laden",
+      "filters": {
+        "title": "Filter",
+        "kinds": "Art",
+        "sources": "Quelle",
+        "search": "Suche",
+        "searchPlaceholder": "Text oder Herkunft",
+        "all": "Alle",
+        "sourceNames": {
+          "toast": "Meldungen der App",
+          "log": "Protokollzeilen",
+          "extension": "Erweiterungsprotokolle"
+        },
+        "noMatch": "Kein Eintrag passt zu den Filtern.",
+        "reset": "Filter zurücksetzen"
+      },
       "kinds": {
         "error": "Fehler",
         "warning": "Warnung",

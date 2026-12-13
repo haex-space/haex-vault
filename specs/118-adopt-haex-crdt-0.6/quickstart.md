@@ -15,7 +15,7 @@ nix develop --command cargo test --manifest-path src-tauri/Cargo.toml
 
 Expected: all green, including
 
-- the migration tests of `0076_single_column_keys` (every row and value of the seven tables survives, ids equal on two
+- the migration tests of `0077_single_column_keys` (every row and value of the seven tables survives, ids equal on two
   stores, `UNIQUE` on the old key);
 - the old-vault fixture `tests/pre_rename_vault.rs` opening under 0.6.1;
 - two-store sync tests: concurrent writes of one preference converge, nothing held (SC-002);

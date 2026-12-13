@@ -31,7 +31,7 @@ The approach and its alternatives are in [research.md](research.md).
 
 **Storage**:
 
-- One new migration, `0076_single_column_keys`, rebuilds seven synced tables.
+- One new migration, `0077_single_column_keys`, rebuilds seven synced tables.
 - The crate's own tables replace `sync_parked_groups_no_sync` and `sync_progress_no_sync`. A one-time Rust step after
   open imports both old tables into the crate and then drops them only when unsigned legacy groups can be bound to
   this device's HLC origin. Otherwise it leaves both source tables intact.
@@ -39,7 +39,7 @@ The approach and its alternatives are in [research.md](research.md).
 **Testing**: `cargo test`, always run as `nix develop --command cargo …`.
 
 - Unit tests live in `*_tests.rs` beside each module, integration tests in `src-tauri/tests/`.
-- Migration tests use the table-rewind and `forget_0076` pattern in
+- Migration tests use the table-rewind and `forget_0077` pattern in
   `src-tauri/src/identity/migrations_single_column_keys_tests.rs`.
 - The real old vault in `tests/fixtures/pre_rename_vault/` checks the upgrade.
 - Sync between two stores runs through the existing `Inbox`/`Outbox` harness.
@@ -161,7 +161,7 @@ operator decided. `Cargo.lock` records the full commit SHA of that tag.
 
 - **`sync/row_ids.rs`**: the namespace of haex-vault's derived keys, and `row_id(table, values)`. No existing helper
   fits: `contacts/ids.rs` and `passwords/ids.rs` hash joined strings, which the SQL function does not reproduce.
-- **`identity/migrations_single_column_keys.rs`**: migration `0076_single_column_keys`.
+- **`identity/migrations_single_column_keys.rs`**: migration `0077_single_column_keys`.
 - **`sync/column_signer.rs`** (with `column_signer/signers.rs`): `DeviceSigner`, the `SignatureProvider`. Nothing like
   it exists. It builds on `signing.rs` and `device_list.rs`.
 - **`sync/hold_policy.rs`**: `ExtensionHolds`, the `HoldPolicy`. It takes over two parts of the park system:
@@ -228,7 +228,7 @@ accept:
 - **Namespace.** haex-vault has one namespace, and the table name is always the first value:
   `crdt_derived_id('<NS>', 'preferences', vault_device_uuid, key)`. Values keep their SQLite types. `key_id` and
   `recipient` of `vault_key_envelopes` are BLOBs.
-- **Migration `0076_single_column_keys`** rebuilds each table in four steps:
+- **Migration `0077_single_column_keys`** rebuilds each table in four steps:
   1. `CREATE TABLE <t>_new (id TEXT PRIMARY KEY NOT NULL, <old columns>, UNIQUE (<old key>))`
   2. `INSERT … SELECT crdt_derived_id(…), <columns>, haex_hlc_no_sync, haex_column_hlcs_no_sync FROM <t>`
   3. `DROP TABLE <t>`
@@ -307,7 +307,7 @@ src-tauri/
 ├── Cargo.toml                               # haex-crdt tag v0.6.1
 ├── src/identity/
 │   ├── bootstrap.rs                         # device key and signers in the hook
-│   ├── migrations.rs                        # registers 0076, trigger version 48
+│   ├── migrations.rs                        # registers 0077, trigger version 48
 │   └── migrations_single_column_keys.rs     # new
 ├── src/instances/vault_config.rs            # provider, hold policy, limits
 ├── src/sync/

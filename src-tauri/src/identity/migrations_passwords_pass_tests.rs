@@ -66,7 +66,7 @@ async fn migration_0061_gives_a_fresh_vault_the_kind_column_and_the_pass_tables(
 
         for table in [DETAILS, BARCODES] {
             assert!(table_exists(&db, table), "{table} must exist");
-            // 0076 keys the pass details by the derived id of their entry, which stays UNIQUE:
+            // 0077 keys the pass details by the derived id of their entry, which stays UNIQUE:
             // two devices give the same entry the same id, so it never conflicts (spec 118).
             let expected = usize::from(table == DETAILS);
             assert_eq!(

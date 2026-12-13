@@ -83,9 +83,9 @@ function pointerHtml(inner: string, ids: Map<string, string>): string | null {
   const shown = escapeHtml(shownParts.join('|').trim() || title)
   const id = ids.get(titleKey(title))
   if (id) {
-    return `<a href="#" data-memory-page="${escapeHtml(id)}">${shown}</a>`
+    return `<a href="#memory-page" data-memory-page="${escapeHtml(id)}">${shown}</a>`
   }
-  return `<span class="memory-missing" data-memory-missing="${escapeHtml(title)}">${shown}</span>`
+  return `<a href="#memory-missing" data-memory-missing="${escapeHtml(title)}">${shown}</a>`
 }
 
 function linkLine(line: string, ids: Map<string, string>): string {

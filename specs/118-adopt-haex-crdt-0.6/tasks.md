@@ -29,7 +29,7 @@ US1, US2, US3.
 - **Build and test** with `nix develop --command cargo …` inside the memory scope of
   spec 117 (`systemd-run --user --scope -p MemoryMax=10G`, `-j 1`). Run only the targets you touched until the Polish
   phase.
-- **Migrations are frozen.** Never edit a registered migration; `0076` is new.
+- **Migrations are frozen.** Never edit a registered migration; `0077` is new.
 - **No path of a person's machine in any committed file**; imports at the top; files below 500 lines.
 - **Commits**: Conventional Commits in English, no trailer naming an assistant. Run prettier on every touched md/json.
 
@@ -70,7 +70,7 @@ changes. The park system stays in place.
       `SELECT crdt_derived_id(<NS>, 'preferences', …)` on a crate connection, for TEXT and BLOB values; a pinned vector
       for one row of each of the seven tables
 - [X] T006 [P] Migration test in `src-tauri/src/identity/migrations_single_column_keys_tests.rs`: build a current vault,
-      take the seven tables back to their columns before 0076 through the raw connection, delete the journal row of 0076
+      take the seven tables back to their columns before 0077 through the raw connection, delete the journal row of 0077
       and open again; rows keep every value and `haex_hlc_no_sync`; each row gets the id `row_id` computes; each table
       is keyed by `id`; the old indexes exist again. (A truncated migration set cannot build the old vault: 0.6.1
       refuses its composite keys at open.)
@@ -90,7 +90,7 @@ changes. The park system stays in place.
 - [X] T010 [P] Create `src-tauri/src/sync/row_ids.rs`: the fixed namespace UUID `ROW_ID_NAMESPACE` and
       `row_id(table: &str, values: &[Value]) -> Result<String>` over `haex_crdt::derived_id`, table name as first value;
       register in `src-tauri/src/sync/mod.rs` (research R2)
-- [X] T011 Create `src-tauri/src/identity/migrations_single_column_keys.rs` with migration `0076_single_column_keys`:
+- [X] T011 Create `src-tauri/src/identity/migrations_single_column_keys.rs` with migration `0077_single_column_keys`:
       per table `CREATE TABLE <t>_new (id TEXT PRIMARY KEY NOT NULL, <old columns>, UNIQUE (<old key>))`,
       `INSERT … SELECT crdt_derived_id('<NS>', '<t>', <old key>), …, haex_hlc_no_sync, haex_column_hlcs_no_sync FROM <t>`,
       `DROP TABLE <t>`, `ALTER TABLE <t>_new RENAME TO <t>`, old indexes again (`idx_preferences_key`,

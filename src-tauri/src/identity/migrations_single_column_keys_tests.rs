@@ -1,9 +1,9 @@
-//! Upgrade test of `0076_single_column_keys` (spec 118, data-model.md).
+//! Upgrade test of `0077_single_column_keys` (spec 118, data-model.md).
 //!
 //! haex-crdt 0.6 refuses to open a store whose synced tables still have the old natural keys, so
-//! a vault from before 0076 cannot be built by opening a truncated migration set. The test builds
-//! a current vault, takes the seven tables back to their columns before 0076 through the raw
-//! connection, forgets that 0076 ran, and opens the vault again.
+//! a vault from before 0077 cannot be built by opening a truncated migration set. The test builds
+//! a current vault, takes the seven tables back to their columns before 0077 through the raw
+//! connection, forgets that 0077 ran, and opens the vault again.
 
 // The test rebuilds tables and edits the migration journal, which the CRDT write path does not
 // expose.
@@ -27,7 +27,7 @@ const TABLES: [&str; 7] = [
     "model_checks",
 ];
 
-/// Takes `table` back to its columns before 0076: every column but `id`, and no derived key.
+/// Takes `table` back to its columns before 0077: every column but `id`, and no derived key.
 fn drop_derived_key(db: &Database, table: &str) {
     let columns: Vec<String> = column_names(db, table)
         .into_iter()
@@ -45,15 +45,15 @@ fn drop_derived_key(db: &Database, table: &str) {
     .expect("rebuild without the derived key");
 }
 
-fn forget_0076(db: &Database) {
+fn forget_0077(db: &Database) {
     db.with_connection(|conn| {
         conn.execute(
             "DELETE FROM haex_app_migrations_no_sync WHERE migration_name = ?1",
-            params!["0076_single_column_keys"],
+            params!["0077_single_column_keys"],
         )?;
         Ok(())
     })
-    .expect("forget 0076");
+    .expect("forget 0077");
 }
 
 /// `(id, key, value, row HLC)` of every preference, by key.
@@ -143,7 +143,7 @@ fn an_upgraded_vault_keys_its_rows_by_the_derived_id_and_keeps_their_hlcs() {
     for table in TABLES {
         drop_derived_key(&db, table);
     }
-    forget_0076(&db);
+    forget_0077(&db);
     drop(db);
 
     let db = open(dir.path(), &passphrase, false, haex_migration_source());

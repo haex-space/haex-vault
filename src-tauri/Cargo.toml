@@ -371,6 +371,7 @@ ignore = { version = "0.4", default-features = false }
 # Spec 060 R9: `haex-vault://contact/…` links. `Cargo.lock` pins `rust-ini` 0.21.1: 0.21.3 breaks this plugin
 # (E0063), so a plain `cargo update` must not touch it.
 tauri-plugin-deep-link = "2.4.9"
+unicode-casefold = "0.2.0"
 
 [target.'cfg(unix)'.dependencies]
 # Kills a whole process group (`kill(-pgid, SIGKILL)`) so a killed
@@ -516,6 +517,12 @@ opt-level = 3
 [profile.dev.package.rayon]
 opt-level = 3
 [profile.dev.package.rayon-core]
+opt-level = 3
+# Spec 114 (T062): the randomised agent-host runs commit to SQLite and seal with the SHA-256 test
+# seal thousands of times; Debug builds of both took the suite past its one-minute budget.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.sha2]
 opt-level = 3
 
 # Spec 017 (T014, research R12/R25): wry injects Tauri's main-frame-only initialization scripts —
