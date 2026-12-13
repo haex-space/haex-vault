@@ -30,7 +30,7 @@ pub fn all_files(
 
 /// The pause detection finds the speech in `de_sample.wav`.
 #[cfg(feature = "voice")]
-pub fn speech_detection() -> Result<String, String> {
+pub fn speech_detection(progress: &Progress) -> Result<String, String> {
     use crate::assistant::vad::PauseDetector;
 
     const MODEL: &[u8] = crate::assistant::assets::SILERO_VAD;
@@ -38,8 +38,11 @@ pub fn speech_detection() -> Result<String, String> {
 
     let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
     let model = dir.path().join("silero_vad.int8.onnx");
+    progress.step("writing the speech model");
     std::fs::write(&model, MODEL).map_err(|error| error.to_string())?;
+    progress.step("loading the speech model");
     let mut detector = PauseDetector::new(&model, 800).map_err(|error| error.to_string())?;
+    progress.step("processing the speech sample");
     let mut utterances = detector.push(&crate::stt::fixture_wav::decode_fixture_wav(SAMPLE));
     utterances.extend(detector.finish());
     match utterances.len() {
@@ -50,13 +53,13 @@ pub fn speech_detection() -> Result<String, String> {
 
 /// A build without the voice feature has no speech detection to check.
 #[cfg(not(feature = "voice"))]
-pub fn speech_detection() -> Result<String, String> {
+pub fn speech_detection(_: &Progress) -> Result<String, String> {
     Err("this build has no voice control".to_owned())
 }
 
 fn outcome_of(tried: &str, result: Result<String, String>) -> Outcome {
     match result {
-        Ok(_) => Outcome::Passed,
+        Ok(detail) => Outcome::PassedWithDetail { detail },
         Err(seen) => Outcome::Failed {
             tried: tried.to_owned(),
             seen,
@@ -64,14 +67,16 @@ fn outcome_of(tried: &str, result: Result<String, String>) -> Outcome {
     }
 }
 
-fn speech(_: Progress) -> CheckFuture {
-    Box::pin(async {
+fn speech(progress: Progress) -> CheckFuture {
+    Box::pin(async move {
         if cfg!(not(feature = "voice")) {
             return Outcome::NotApplicable {
                 reason: "this build has no voice control".to_owned(),
             };
         }
-        match tokio::task::spawn_blocking(speech_detection).await {
+        let blocking_progress = progress.clone();
+        progress.step("loading the speech model and processing the sample");
+        match tokio::task::spawn_blocking(move || speech_detection(&blocking_progress)).await {
             Ok(result) => outcome_of("ran the pause detection on the built-in sample", result),
             Err(error) => Outcome::Failed {
                 tried: "ran the pause detection on the built-in sample".to_owned(),
@@ -87,7 +92,7 @@ fn all_files_check(access: Option<AllFilesAccess>) -> Check {
         name: "Access to all files",
         depends_on: &[],
         deadline: Duration::from_secs(30),
-        run: Box::new(move |_| {
+        run: Box::new(move |progress| {
             let access = access.clone();
             Box::pin(async move {
                 let Some(access) = access else {
@@ -95,8 +100,11 @@ fn all_files_check(access: Option<AllFilesAccess>) -> Check {
                         reason: "only Android has a permission for all files".to_owned(),
                     };
                 };
+                let blocking_progress = progress.clone();
+                progress.step("checking the all-files permission");
                 let result = tokio::task::spawn_blocking(move || {
                     all_files(access(), || {
+                        blocking_progress.step("listing shared storage");
                         Ok(std::fs::read_dir("/storage/emulated/0")?.count())
                     })
                 })

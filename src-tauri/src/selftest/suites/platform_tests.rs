@@ -23,7 +23,10 @@ async fn the_encrypted_vectors_pass_and_say_how_many_checks_ran() {
     assert_eq!(suite.id, "vectors");
     let detail = vectors::run().expect("the vectors pass");
     assert!(detail.ends_with("checks passed"), "{detail}");
-    assert_eq!(run(&suite, "vectors.encrypted").await, Outcome::Passed);
+    assert!(matches!(
+        run(&suite, "vectors.encrypted").await,
+        Outcome::PassedWithDetail { .. }
+    ));
 }
 
 #[test]
@@ -54,7 +57,10 @@ async fn all_files_does_not_apply_where_the_system_has_no_such_permission() {
 async fn all_files_follows_the_access_the_system_reports() {
     let granted: AllFilesAccess = Arc::new(|| Ok(false));
     let suite = platform_suite(Some(granted));
-    assert_eq!(run(&suite, "platform.all_files").await, Outcome::Passed);
+    assert!(matches!(
+        run(&suite, "platform.all_files").await,
+        Outcome::PassedWithDetail { .. }
+    ));
 
     let broken: AllFilesAccess = Arc::new(|| Err("no plugin".to_owned()));
     let suite = platform_suite(Some(broken));
@@ -67,18 +73,18 @@ async fn all_files_follows_the_access_the_system_reports() {
 #[cfg(feature = "voice")]
 #[tokio::test]
 async fn speech_detection_finds_the_sample() {
-    assert!(speech_detection().is_ok());
+    assert!(speech_detection(&Progress::default()).is_ok());
     let suite = platform_suite(None);
     assert_eq!(
         run(&suite, "platform.speech_detection").await,
-        Outcome::Passed
+        Outcome::PassedWithDetail { .. }
     );
 }
 
 #[cfg(not(feature = "voice"))]
 #[tokio::test]
 async fn speech_detection_does_not_apply_to_a_build_without_voice() {
-    assert!(speech_detection().is_err());
+    assert!(speech_detection(&Progress::default()).is_err());
     let suite = platform_suite(None);
     assert!(matches!(
         run(&suite, "platform.speech_detection").await,

@@ -11,6 +11,14 @@ use std::sync::Arc;
 
 use super::suite::Suite;
 
+fn free_bytes_nearest_existing(path: &Path) -> Option<u64> {
+    let mut existing = path;
+    while !existing.exists() {
+        existing = existing.parent()?;
+    }
+    crate::models::download_check::free_bytes(existing)
+}
+
 #[cfg(test)]
 #[path = "files_tests.rs"]
 mod files_tests;
@@ -51,7 +59,7 @@ impl Default for Env {
             all_files_access: None,
             scratch: std::env::temp_dir().join("haex-selftest"),
             big_file_bytes: BIG_FILE_BYTES,
-            free_bytes: Arc::new(crate::models::download_check::free_bytes),
+            free_bytes: Arc::new(free_bytes_nearest_existing),
             window: None,
         }
     }

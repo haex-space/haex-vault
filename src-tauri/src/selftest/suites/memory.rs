@@ -10,7 +10,7 @@ use std::time::Duration;
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use tokio::io::AsyncReadExt;
 
-use super::files::{too_little_space, write_pattern, Scratch};
+use super::files::{too_little_space, write_pattern_cancellable, CancelOnDrop, Scratch};
 use super::{Env, FreeBytes};
 use crate::files::streaming::StreamingSource;
 use crate::files::streaming_open::OpenFileSource;
@@ -54,12 +54,18 @@ async fn growth(scratch: PathBuf, size: u64, free_bytes: FreeBytes, progress: Pr
     };
     let path = scratch.path().join("big.bin");
     progress.step(format!("writing {} MiB", size / MIB));
+    let (cancel_guard, cancelled) = CancelOnDrop::new();
     let target = path.clone();
-    match tokio::task::spawn_blocking(move || write_pattern(&target, size)).await {
-        Ok(Ok(())) => {}
+    let _scratch = match tokio::task::spawn_blocking(move || {
+        write_pattern_cancellable(&target, size, &cancelled).map(|()| scratch)
+    })
+    .await
+    {
+        Ok(Ok(scratch)) => scratch,
         Ok(Err(error)) => return failed(TRIED, format!("could not write the file: {error}")),
         Err(error) => return failed(TRIED, format!("the check stopped: {error}")),
-    }
+    };
+    drop(cancel_guard);
     let source = match std::fs::File::open(&path)
         .and_then(|file| OpenFileSource::new(file, "application/octet-stream"))
     {
