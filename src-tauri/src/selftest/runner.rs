@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::eligibility::{Eligibility, Refusal};
-use super::guard::RunGuard;
+use super::guard::{RunGuard, Running};
 use super::run_log::{tag, TARGET};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, Outcome, Progress, Suite};
@@ -70,10 +70,15 @@ pub struct RunResult {
 }
 
 const STOPPED_NOTE: &str = "developer mode was switched off during the run";
+const PERSON_NOTE: &str = "stopped by the person";
 
-/// Runs `plan` to its end. Refused with the reason when the gate says no or another run holds
-/// `guard`; nothing is written then.
-pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> Result<RunResult> {
+/// Lets a run in: the gate must say yes and no other run may hold `guard`. Nothing is written when
+/// it refuses, and the guard is held only by the returned [`Running`].
+pub async fn admit<'g>(
+    host: &dyn RunHost,
+    guard: &'g RunGuard,
+    run_id: &str,
+) -> Result<Running<'g>> {
     match host.eligibility().await? {
         Eligibility::Declared => {}
         Eligibility::Refused(Refusal::DeveloperModeOff) => {
@@ -83,7 +88,19 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
             return Err(refused("this vault is not a test vault"))
         }
     }
-    let _running = guard.begin(&plan.run_id)?;
+    guard.begin(run_id)
+}
+
+/// Runs `plan` to its end. Refused with the reason when the gate says no or another run holds
+/// `guard`; nothing is written then.
+pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> Result<RunResult> {
+    let running = admit(host, guard, &plan.run_id).await?;
+    run(host, running, plan).await
+}
+
+/// Runs an admitted `plan` to its end and gives the guard back.
+pub async fn run(host: &dyn RunHost, running: Running<'_>, plan: RunPlan<'_>) -> Result<RunResult> {
+    let _running = &running;
     let tag = tag(&plan.run_id);
     log::info!(target: TARGET, "{tag} started, vault {}, reference device {}", plan.vault_kind, plan.reference_device);
     host.begin(&NewRun {
@@ -94,7 +111,7 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
     .await?;
 
     let mut walk = Walk::default();
-    let outcome = walk_checks(host, &plan, &mut walk).await;
+    let outcome = walk_checks(host, &plan, &running, &mut walk).await;
     // The run is finished even when a result could not be stored; the error is returned after.
     let state = if walk.stopped || outcome.is_err() {
         "stopped"
@@ -103,7 +120,7 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
     };
     let mut summary = walk.summary;
     if walk.stopped {
-        summary.note = Some(STOPPED_NOTE.to_owned());
+        summary.note = Some(walk.note.unwrap_or(STOPPED_NOTE).to_owned());
     }
     let summary_json = serde_json::to_string(&summary).ok();
     log::info!(target: TARGET, "{tag} ended {state}: {} passed, {} failed", summary.passed, summary.failed);
@@ -131,21 +148,32 @@ fn refused(reason: &str) -> HaexError {
 struct Walk {
     summary: Summary,
     stopped: bool,
+    /// Why the run stopped.
+    note: Option<&'static str>,
     seq: i64,
     /// Ids of the checks that passed or were measured: what a dependant may rely on.
     sound: HashSet<&'static str>,
 }
 
-async fn walk_checks(host: &dyn RunHost, plan: &RunPlan<'_>, walk: &mut Walk) -> Result<()> {
+async fn walk_checks(
+    host: &dyn RunHost,
+    plan: &RunPlan<'_>,
+    running: &Running<'_>,
+    walk: &mut Walk,
+) -> Result<()> {
     for suite in plan.suites {
         for check in &suite.checks {
-            if !walk.stopped && !host.developer_mode().await {
+            if !walk.stopped && running.stop_requested() {
                 walk.stopped = true;
+                walk.note = Some(PERSON_NOTE);
+            } else if !walk.stopped && !host.developer_mode().await {
+                walk.stopped = true;
+                walk.note = Some(STOPPED_NOTE);
             }
             let (outcome, measure, judged, duration_ms) = if walk.stopped {
                 (
                     Outcome::Skipped {
-                        reason: STOPPED_NOTE.to_owned(),
+                        reason: walk.note.unwrap_or(STOPPED_NOTE).to_owned(),
                     },
                     None,
                     false,

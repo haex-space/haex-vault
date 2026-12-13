@@ -15,7 +15,9 @@ pub mod host;
 pub mod owner;
 pub mod published;
 pub mod report;
+pub mod run_commands;
 pub mod run_log;
+pub mod run_ops;
 pub mod runner;
 pub mod store;
 pub mod suite;
@@ -59,6 +61,9 @@ mod owner_tests;
 #[cfg(test)]
 #[path = "report_tests.rs"]
 mod report_tests;
+#[cfg(test)]
+#[path = "run_ops_tests.rs"]
+mod run_ops_tests;
 #[cfg(test)]
 #[path = "runner_tests.rs"]
 mod runner_tests;

@@ -185,7 +185,7 @@ names the device, the saved file holds the page's results; a forced failure skip
 - [x] T032 [US1] Implement `cleanup.rs` until T031 passes and call it at the start of the app's vault session.
       Not in this step: the published vault's fingerprint check (stage B, `published.rs`) and the buffer rows of an
       extension's interrupted run (stage H, no such rows exist yet).
-- [ ] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
+- [x] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
       `selftest_runs`, `selftest_run`, `selftest_report_save` (writes `<vault>/selftest/<run_id>.json`, `.txt` and the
       scrubbed copy when G exists), `selftest_delete_run` (`DELETE` by run id, then `clear_tables::compact`, returns the
       `LocalDataReport`) to `commands.rs` and `command_list.rs` per [contracts/commands.md](contracts/commands.md); tests

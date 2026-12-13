@@ -9,7 +9,7 @@ use async_trait::async_trait;
 
 use super::eligibility::{Eligibility, Refusal};
 use super::guard::RunGuard;
-use super::runner::{start, RunHost, RunPlan};
+use super::runner::{admit, run, start, RunHost, RunPlan};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, CheckFuture, Outcome, Progress, Suite};
 use crate::error::Result;
@@ -365,4 +365,63 @@ async fn the_summary_counts_every_outcome() {
     );
     let json = host.end().summary_json.expect("summary stored");
     assert!(json.contains("\"notApplicable\":1"), "{json}");
+}
+
+#[tokio::test]
+async fn a_stop_request_ends_the_run_at_the_next_check_with_a_note() {
+    let host = FakeHost::new();
+    let guard = RunGuard::new();
+    let suites = [suite(
+        "platform",
+        vec![
+            check("platform.a", &[], passes),
+            check("platform.b", &[], passes),
+        ],
+    )];
+    let running = admit(&host, &guard, "run-1").await.expect("admitted");
+    // The person presses stop while the first check runs.
+    assert!(guard.request_stop());
+
+    let result = run(&host, running, plan(&suites)).await.expect("run");
+
+    assert_eq!(result.state, "stopped");
+    assert_eq!(
+        outcomes(&host),
+        [
+            ("platform.a".to_owned(), "skipped".to_owned()),
+            ("platform.b".to_owned(), "skipped".to_owned()),
+        ]
+    );
+    assert!(host
+        .end()
+        .summary_json
+        .unwrap()
+        .contains("stopped by the person"));
+}
+
+#[test]
+fn a_stop_request_without_a_run_is_refused_and_a_new_run_starts_unstopped() {
+    let guard = RunGuard::new();
+    assert!(!guard.request_stop());
+    let first = guard.begin("a").expect("run");
+    assert!(guard.request_stop());
+    assert!(first.stop_requested());
+    drop(first);
+    let second = guard.begin("b").expect("run");
+    assert!(
+        !second.stop_requested(),
+        "the request of a run ended with it"
+    );
+}
+
+#[tokio::test]
+async fn a_refused_admission_holds_no_guard_and_writes_nothing() {
+    let mut host = FakeHost::new();
+    host.eligibility = Eligibility::Refused(Refusal::NotATestVault);
+    let guard = RunGuard::new();
+
+    assert!(admit(&host, &guard, "run-1").await.is_err());
+
+    assert!(guard.active().is_none());
+    assert!(host.told().is_empty());
 }

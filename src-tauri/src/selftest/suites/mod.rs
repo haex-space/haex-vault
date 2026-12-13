@@ -41,6 +41,8 @@ pub struct Env {
     /// The size of a big file.
     pub big_file_bytes: u64,
     pub free_bytes: FreeBytes,
+    /// The connection to the window for the checks only it can run; `None` leaves them out.
+    pub window: Option<Arc<crate::selftest::window_checks::WindowLink>>,
 }
 
 impl Default for Env {
@@ -50,17 +52,24 @@ impl Default for Env {
             scratch: std::env::temp_dir().join("haex-selftest"),
             big_file_bytes: BIG_FILE_BYTES,
             free_bytes: Arc::new(crate::models::download_check::free_bytes),
+            window: None,
         }
     }
 }
 
 /// Every suite of the app, in the order they run.
 pub fn all(env: &Env) -> Vec<Suite> {
-    vec![
+    let mut suites = vec![
         platform::suite(env.all_files_access.clone()),
         vectors::suite(),
         files::suite(env),
         media::suite(),
         memory::suite(env),
-    ]
+    ];
+    suites.extend(
+        env.window
+            .clone()
+            .map(crate::selftest::window_checks::suite),
+    );
+    suites
 }

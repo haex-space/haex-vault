@@ -212,6 +212,38 @@ pub fn clear_kind(
     })
 }
 
+/// Deletes some of the rows of a kind with `delete`, which the owner of the kind supplies, then compacts
+/// the vault file like [`clear_kind`] does, and says what the tables of the kind gave back. For a kind
+/// whose rows a person deletes one by one (a self-test run, spec 111 SC-014); the folders are not touched.
+pub fn clear_rows(
+    env: &ClearEnv<'_>,
+    target: &Clearable,
+    delete: &dyn Fn(&Connection) -> rusqlite::Result<()>,
+) -> Result<LocalDataReport> {
+    let _barrier = barrier::begin(&target.kind)?;
+    let tables = raw(env.db, |conn| tables_of(conn, &target.kind))?;
+    let before = (env.table_bytes)(env.db, &tables);
+    raw(env.db, delete)?;
+    let (vault_bytes, room) = vault_file_room(env);
+    let compaction = raw(env.db, |conn| {
+        Ok(compact(conn, vault_bytes, room, env.checkpoint, env.wait))
+    })?;
+    let after = (env.table_bytes)(env.db, &tables);
+    let (freed_bytes, measurement_error) = match (before, after) {
+        (Ok(before), Ok(after)) => (before.saturating_sub(after), None),
+        (Err(error), _) | (_, Err(error)) => (0, Some(error.to_string())),
+    };
+    Ok(LocalDataReport {
+        kind_id: target.kind.to_string(),
+        scope: target.scope,
+        freed_bytes,
+        measurement_error,
+        compacted: compaction.compacted,
+        needs_bytes: compaction.needs_bytes,
+        left: compaction.left,
+    })
+}
+
 struct Outcome {
     compacted: bool,
     needs_bytes: Option<u64>,

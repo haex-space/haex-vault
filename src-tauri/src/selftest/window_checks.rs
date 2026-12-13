@@ -17,6 +17,33 @@ use ts_rs::TS;
 use super::suite::{Check, Outcome, Progress, Suite};
 use crate::error::{HaexError, Result};
 
+/// The files the window plays and draws: name, bytes, media type (`src-tauri/tests/fixtures/files`).
+/// The CI's platform probe serves the same files.
+pub const FIXTURES: [(&str, &[u8], &str); 3] = [
+    (
+        "video",
+        include_bytes!("../../tests/fixtures/files/film.mp4"),
+        "video/mp4",
+    ),
+    (
+        "audio",
+        include_bytes!("../../tests/fixtures/files/ton.mp3"),
+        "audio/mpeg",
+    ),
+    (
+        "pdf",
+        include_bytes!("../../tests/fixtures/files/brief.pdf"),
+        "application/pdf",
+    ),
+];
+
+/// The tab under which the media server holds the files of a run.
+pub const MEDIA_TAB: &str = "self-test";
+
+/// The answers of the window for the run of this process.
+pub static INBOX: std::sync::LazyLock<Arc<WindowInbox>> =
+    std::sync::LazyLock::new(|| Arc::new(WindowInbox::default()));
+
 /// How long the window has to answer.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(60);
 

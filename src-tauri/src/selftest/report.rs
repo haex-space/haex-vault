@@ -153,7 +153,7 @@ fn count(results: &[ResultRow]) -> Summary {
     summary
 }
 
-fn result_of(row: &ResultRow) -> ReportResult {
+pub(crate) fn result_of(row: &ResultRow) -> ReportResult {
     let outcome = match row.outcome.as_str() {
         "not_applicable" => "notApplicable",
         other => other,

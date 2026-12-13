@@ -166,24 +166,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> std::io::Result<u16> {
     Ok(port)
 }
 
-/// The files the window plays and draws: name, bytes, media type (`src-tauri/tests/fixtures/files`).
-pub const FIXTURES: [(&str, &[u8], &str); 3] = [
-    (
-        "video",
-        include_bytes!("../tests/fixtures/files/film.mp4"),
-        "video/mp4",
-    ),
-    (
-        "audio",
-        include_bytes!("../tests/fixtures/files/ton.mp3"),
-        "audio/mpeg",
-    ),
-    (
-        "pdf",
-        include_bytes!("../tests/fixtures/files/brief.pdf"),
-        "application/pdf",
-    ),
-];
+pub use crate::selftest::window_checks::FIXTURES;
 
 /// Serves [`FIXTURES`] through `media`; returns their URLs by name.
 pub fn serve_fixtures(media: &MediaServer) -> serde_json::Value {
