@@ -211,20 +211,6 @@ async fn walk_checks(
                 walk.sound.insert(check.id);
             }
             count(&mut walk.summary, &outcome);
-            walk.seq = seq;
-            if matches!(outcome, Outcome::Passed | Outcome::Measurement { .. }) {
-                walk.sound.insert(check.id);
-            }
-            count(&mut walk.summary, &outcome);
-            let row = row_of(
-                walk.seq,
-                suite,
-                check,
-                &outcome,
-                measure,
-                judged,
-                duration_ms,
-            );
             log::info!(
                 target: TARGET,
                 "{} {} {} in {duration_ms} ms",
@@ -232,7 +218,6 @@ async fn walk_checks(
                 check.id,
                 outcome.name()
             );
-            host.record(&plan.run_id, &row).await?;
         }
     }
     Ok(())
