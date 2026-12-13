@@ -10,11 +10,14 @@
 //!    device list (generation 1, this device as main device) and the first
 //!    content key generation, wrapped for this device;
 //! 4. unwrap every content key addressed to this device;
-//! 5. in a copy of a main device's vault file (keys created just now, a list
-//!    that does not name this device, the vault secret in the file), enroll
-//!    this device as a main device and leave a notice for the user (FR-044).
-//!    A copy of a linked device has no secret: it asks for admission
-//!    ([`crate::sync::admission`]) once presence runs.
+//! 5. in a copy of a main device's vault file (a list that does not name this
+//!    device and does not remove it, the vault secret in the file), enroll this
+//!    device as a main device and leave a notice for the user (FR-044). This
+//!    does not depend on the keys having been created in this open: a process
+//!    that ended between the bootstrap storing the keys and this commit leaves
+//!    them in the file, and the next open must still enroll. A copy of a linked
+//!    device has no secret: it asks for admission ([`crate::sync::admission`])
+//!    once presence runs.
 //!
 //! Each copy of a legacy vault derives the same identity and issues its own
 //! first list; when two copies meet, the device list rules merge them
@@ -57,7 +60,8 @@ pub fn ensure_sync_state(
 ) -> haex_crdt::Result<SyncState> {
     let vault_device_uuid = db.device_id();
     let now = now_ms();
-    db.write(|tx| {
+    let signer = crate::sync::column_signer::DeviceSigner::of(db);
+    let result = crate::sync::column_signer::write_and_reload(db, |tx| {
         let Some(vault_pubkey) = keys::ensure_vault_identity(tx, allow_genesis)? else {
             return Ok(SyncState {
                 vault_pubkey: None,
@@ -67,7 +71,12 @@ pub fn ensure_sync_state(
                 enrolled_as_copy: false,
             });
         };
-        let had_keys = keys::load_device_keys(tx, installation_uuid)?.is_some();
+        // The bootstrap hook creates the key before haex-crdt signs (spec 118), so whether the
+        // installation had one before is what it recorded.
+        let created_now = signer
+            .as_ref()
+            .is_some_and(|signer| signer.created_key_for(installation_uuid));
+        let had_keys = !created_now && keys::load_device_keys(tx, installation_uuid)?.is_some();
         let device = keys::ensure_device_keys(tx, installation_uuid, now_i64(now))?;
         let vault_secret = keys::vault_secret(tx)?;
 
@@ -101,7 +110,9 @@ pub fn ensure_sync_state(
             }
         }
 
-        let enrolled_as_copy = if !had_keys && !issued_first_list {
+        let enrolled_as_copy = if issued_first_list {
+            false
+        } else {
             open_copy(
                 tx,
                 &device,
@@ -109,9 +120,8 @@ pub fn ensure_sync_state(
                 vault_pubkey,
                 vault_device_uuid,
                 now,
+                !had_keys,
             )?
-        } else {
-            false
         };
 
         let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault_pubkey);
@@ -123,15 +133,23 @@ pub fn ensure_sync_state(
             issued_first_list,
             enrolled_as_copy,
         })
-    })
+    });
+    if result.is_ok() {
+        if let Some(signer) = signer {
+            signer.take_created_key(installation_uuid);
+        }
+    }
+    result
 }
 
-/// A vault file opened by an installation that has no keys in it yet while
-/// its list does not name this device: a copy. The copy takes the computer's
-/// name while its own is still the default, so the devices tell apart. A copy
-/// of a main device's file (`secret` is there) enrolls itself as a main device
-/// and leaves the notice for the user; a copy of a linked device's file has
-/// nothing more to do here: it asks for admission once presence runs.
+/// A vault file whose list does not name this device and does not remove it:
+/// a copy. When the keys were created in this open (`fresh`) the copy takes the
+/// computer's name while its own is still the default, so the devices tell
+/// apart. A copy of a main device's file (`secret` is there) enrolls itself as
+/// a main device and leaves the notice for the user, whether or not this open
+/// created the keys (an open that ended before the commit left them behind); a
+/// copy of a linked device's file has nothing more to do here: it asks for
+/// admission once presence runs. A device the list removed never enrolls.
 fn open_copy(
     tx: &mut haex_crdt::CrdtTransaction<'_>,
     device: &keys::DeviceKeys,
@@ -139,6 +157,7 @@ fn open_copy(
     vault_pubkey: [u8; 32],
     vault_device_uuid: Uuid,
     now: u64,
+    fresh: bool,
 ) -> haex_crdt::Result<bool> {
     let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault_pubkey);
     let Some(effective) = device_list::effective(&valid).cloned() else {
@@ -147,7 +166,9 @@ fn open_copy(
     if !admission::needs_request(&effective, &device.device_pubkey) {
         return Ok(false);
     }
-    admission::adopt_computer_name(tx, vault_device_uuid)?;
+    if fresh {
+        admission::adopt_computer_name(tx, vault_device_uuid)?;
+    }
     let Some(secret) = secret else {
         return Ok(false);
     };

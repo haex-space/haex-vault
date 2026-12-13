@@ -186,8 +186,8 @@ pub fn sign_list(list: DeviceList, vault_secret: &[u8; 32]) -> Result<SignedList
     })
 }
 
-/// A `device_lists` row as read, before any check.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A `device_lists` row as read, before any check. A link carries it as it is (spec 118).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredList {
     pub hash: Vec<u8>,
     pub generation: i64,

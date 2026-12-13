@@ -313,7 +313,7 @@ async fn a_replay_is_refused_also_after_the_store_was_reopened() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_sender_not_on_the_list_is_refused_and_logged() {
+async fn a_sender_not_on_the_list_is_refused_and_counted() {
     let (host, _live) = fixture(Prep::None).await;
     let stranger = TestSeal::new(PeerKey([7; 32]));
     let envelope = host.command(MessageType::List, None, json!({ "limit": 5 }));
@@ -336,14 +336,13 @@ async fn a_sender_not_on_the_list_is_refused_and_logged() {
         ),
         "{received:?}"
     );
-    let logged = host
-        .store
-        .command_log()
-        .expect("the log")
+    assert!(host.store.command_log().expect("the log").is_empty());
+    let counted = crate::agent_host::host::unlisted::rows(&host.store)
+        .expect("the rows")
         .pop()
         .expect("a row");
-    assert_eq!(logged.sender, PeerKey([7; 32]));
-    assert_eq!(logged.reason.as_deref(), Some("notAllowed"));
+    assert_eq!(counted.sender, Some(PeerKey([7; 32])));
+    assert_eq!(counted.count, 1);
 }
 
 #[tokio::test(start_paused = true)]

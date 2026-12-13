@@ -12,6 +12,7 @@ use crate::error::{HaexError, Result};
 use crate::extensions::bundle::store::{verify_stored_bundle, BundleIds, StoredBundleState};
 use crate::extensions::bundle::{Manifest, VerifiedBundle};
 use crate::extensions::ids::TablePrefix;
+use crate::extensions::incompatible;
 use crate::extensions::protocol::{csp, prefix};
 use crate::extensions::sql::migrate::{
     apply_pending_locked, applying, check_applied_kept, MigrationError,
@@ -140,7 +141,7 @@ fn effective_in(q: &mut impl Query, extension_id: Uuid) -> Result<Effective> {
         .collect();
     // A device that applied a higher bundle keeps its migrations after a downgrade (US7-3) and
     // syncs rows with their columns; every other device runs them too, so those rows do not wait
-    // parked for a column that never comes. A retired bundle that does not verify (yet) adds none.
+    // held for a column that never comes. A retired bundle that does not verify (yet) adds none.
     let retired = retired_above(q, extension_id, &chosen)?;
     for higher in &retired {
         let Checked::Ready(higher_bundle, _) = check(q, extension_id, higher)? else {
@@ -191,6 +192,13 @@ pub(crate) fn migrate(
 pub(crate) fn dev_prefix_here(db: &VaultDb, prefix: &TablePrefix) -> Result<bool> {
     let prefix = prefix.to_string();
     db.read_blocking(move |q| Ok(crate::extensions::dev::prefixes(q)?.contains(&prefix)))
+}
+
+/// Whether the extension with the tables `prefix` owns a table out of the sync
+/// ([`incompatible::owns_one`]).
+fn owns_incompatible(db: &VaultDb, prefix: &TablePrefix) -> Result<bool> {
+    let prefix = prefix.clone();
+    db.read_blocking(move |q| incompatible::owns_one(q, &prefix))
 }
 
 /// Checks and prepares `extension_id` on `device`. Blocking: run it on a blocking thread.
@@ -271,6 +279,14 @@ fn start_inner(
             None,
         ),
         Effective::Ready(prepared) => match migrate(db, extension_id, &prepared, now_ms) {
+            // Its pending migrations ran first: a new version may have moved the rows of a table
+            // out of the sync into one keyed by `id` (spec 118, FR-005b).
+            Ok(_) if owns_incompatible(db, &prepared.own)? => (
+                DeviceStatus::MigrationFailed,
+                Some(prepared.bundle_id),
+                Some(incompatible::INCOMPATIBLE_TABLE.to_owned()),
+                None,
+            ),
             Ok(_) => {
                 let started = Started {
                     bundle_id: prepared.bundle_id,

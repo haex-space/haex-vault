@@ -72,7 +72,7 @@ fn migrations_apply_in_order_once() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     assert_eq!(migrate(&s).unwrap(), ["0000_init", "0001_tags"]);
     assert!(table_exists(&s, "t:books"));
@@ -93,7 +93,7 @@ fn two_starts_at_once_apply_a_migration_once_and_both_succeed() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     let results: Vec<_> = std::thread::scope(|scope| {
         let runs: Vec<_> = (0..2).map(|_| scope.spawn(|| migrate(&s))).collect();
@@ -110,14 +110,14 @@ fn changed_sql_under_an_applied_name_stops_the_extension() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     migrate(&s).unwrap();
     add(
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY, x TEXT)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL, x TEXT)",
     );
     assert!(matches!(migrate(&s), Err(MigrationError::Changed { .. })));
 }
@@ -129,7 +129,7 @@ fn a_migration_cannot_build_a_value_larger_than_an_answer() {
         &s,
         0,
         "0000_huge",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY, data BLOB);--> statement-breakpoint\n\
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL, data BLOB);--> statement-breakpoint\n\
          INSERT INTO t:books (id, data) VALUES ('a', zeroblob(999999999))",
     );
     assert!(matches!(migrate(&s), Err(MigrationError::Failed { .. })));
@@ -143,7 +143,7 @@ fn a_refused_or_failing_migration_applies_nothing() {
         &s,
         0,
         "0000_bad",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY);--> statement-breakpoint\nCREATE VIEW t:v AS SELECT 1",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint\nCREATE VIEW t:v AS SELECT 1",
     );
     assert!(matches!(migrate(&s), Err(MigrationError::Refused { .. })));
     assert!(!table_exists(&s, "t:books"));
@@ -153,7 +153,7 @@ fn a_refused_or_failing_migration_applies_nothing() {
         &s,
         0,
         "0000_fails",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY);--> statement-breakpoint\nCREATE TABLE t:books (id TEXT)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint\nCREATE TABLE t:books (id TEXT)",
     );
     assert!(matches!(migrate(&s), Err(MigrationError::Failed { .. })));
     assert!(!table_exists(&s, "t:books"), "rolled back as a whole");
@@ -170,7 +170,7 @@ fn a_rebuild_keeps_the_rows_and_their_hlcs() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY, title TEXT)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL, title TEXT)",
     );
     migrate(&s).unwrap();
     s.sql(
@@ -264,7 +264,7 @@ fn an_applied_migration_the_bundle_lacks_stops_it_unless_after_a_downgrade() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     add(
         &s,
@@ -273,7 +273,10 @@ fn an_applied_migration_the_bundle_lacks_stops_it_unless_after_a_downgrade() {
         "ALTER TABLE t:books ADD COLUMN tag TEXT",
     );
     migrate(&s).unwrap();
-    let older = [("0000_init", "CREATE TABLE t:books (id TEXT PRIMARY KEY)")];
+    let older = [(
+        "0000_init",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
+    )];
     assert!(matches!(
         kept_check(&s, &older, false),
         Err(MigrationError::Missing { .. })
@@ -281,7 +284,7 @@ fn an_applied_migration_the_bundle_lacks_stops_it_unless_after_a_downgrade() {
     assert_eq!(kept_check(&s, &older, true), Ok(()));
     let changed = [(
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY, x TEXT)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL, x TEXT)",
     )];
     assert!(matches!(
         kept_check(&s, &changed, true),
@@ -296,7 +299,7 @@ fn a_kept_migration_row_whose_sql_does_not_match_its_hash_does_not_run() {
         &s,
         0,
         "0000_init",
-        "CREATE TABLE t:books (id TEXT PRIMARY KEY)",
+        "CREATE TABLE t:books (id TEXT PRIMARY KEY NOT NULL)",
     );
     s.db.write(|tx| {
         tx.execute(
@@ -317,10 +320,13 @@ fn a_migration_may_read_an_own_table_without_naming_a_column() {
         &s,
         0,
         "0000_settings",
-        "CREATE TABLE t:settings (id TEXT PRIMARY KEY);--> statement-breakpoint
+        "CREATE TABLE t:settings (id TEXT PRIMARY KEY NOT NULL);--> statement-breakpoint
 INSERT INTO t:settings (id) SELECT 'default' WHERE NOT EXISTS (SELECT 1 FROM t:settings);--> statement-breakpoint
 INSERT INTO t:settings (id) SELECT 'n' || count(*) FROM t:settings",
     );
     assert_eq!(migrate(&s).unwrap(), ["0000_settings"]);
     assert_eq!(s.count(&t("SELECT count(*) FROM t:settings")), 2);
 }
+
+#[path = "migrate_key_rule_tests.rs"]
+mod key_rule;

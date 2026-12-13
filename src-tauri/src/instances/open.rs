@@ -214,6 +214,8 @@ pub(super) fn open_existing_database(
             // Spec 022: secure_delete, legacy cleanup and the one-time VACUUM, before the
             // frontend sees the vault. Logs and carries on on failure.
             crate::storage::maintenance::run_after_open(&db);
+            // Spec 118: parked groups and progress of the old sync move into haex-crdt.
+            crate::sync::legacy_park_import::run_after_open(&db);
             // Spec 024: vault identity, device keys, first device list and content key.
             crate::sync::genesis::run_after_open(&db, installation_id_file, false);
             // Spec 069: a vault from before the marketplace gets the preset (research R10).

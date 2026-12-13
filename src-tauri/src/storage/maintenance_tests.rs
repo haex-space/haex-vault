@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use haex_crdt::rusqlite::params;
-use haex_crdt::{Database, DatabaseConfig, NoopSignatureProvider, SqlCipherKey};
+use haex_crdt::{Database, DatabaseConfig, SqlCipherKey, TestSigner};
 use uuid::Uuid;
 
 use super::maintenance::{
@@ -35,11 +35,13 @@ fn open_test_vault(passphrase: &str) -> (tempfile::TempDir, Database, Uuid) {
         key: SqlCipherKey::new(passphrase),
         create_if_missing: true,
         bootstrap: Arc::new(HaexBootstrap::new(install_path.clone())),
-        signature_provider: Arc::new(NoopSignatureProvider),
+        signature_provider: Arc::new(TestSigner::new(&uuid::Uuid::new_v4().to_string())),
         migration_source: haex_migration_source(),
         trigger_version: HAEX_TRIGGER_VERSION,
         max_transaction_bytes: haex_crdt::MAX_CRDT_TRANSACTION_BYTES,
         max_value_bytes: haex_crdt::MAX_VALUE_BYTES,
+        hold_limits: haex_crdt::HoldLimits::default(),
+        hold_policy: std::sync::Arc::new(haex_crdt::NoHoldPolicy),
     })
     .expect("open test vault");
     let installation_uuid =

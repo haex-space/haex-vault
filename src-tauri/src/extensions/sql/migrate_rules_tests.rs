@@ -25,7 +25,7 @@ PRAGMA foreign_keys=ON;";
 #[test]
 fn own_tables_references_columns_and_data_are_allowed() {
     for ok in [
-        "CREATE TABLE t:pages (id TEXT PRIMARY KEY, book TEXT REFERENCES t:books(id))",
+        "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, book TEXT REFERENCES t:books(id))",
         "CREATE TABLE t:a (id TEXT, FOREIGN KEY (id) REFERENCES t:b(id) ON DELETE CASCADE)",
         "CREATE TABLE t:cache_no_sync (k TEXT PRIMARY KEY)",
         "ALTER TABLE t:pages ADD COLUMN orientation TEXT DEFAULT 'portrait' NOT NULL",

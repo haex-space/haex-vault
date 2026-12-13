@@ -1,7 +1,7 @@
 use haex_crdt::rusqlite::params;
 
 use super::*;
-use crate::storage::query;
+use crate::storage::query::{self, Query};
 use crate::sync::replica::synced_tables;
 use crate::sync::test_support::Device;
 
@@ -84,26 +84,6 @@ fn a_write_to_a_device_local_table_does_not_move_own_progress() {
         device.replica.progress().expect("progress").get(&own),
         before.get(&own)
     );
-}
-
-#[test]
-fn stored_progress_only_rises() {
-    let device = Device::new();
-    let origin = Uuid::new_v4();
-    let low = "7000000000000000000/1".to_string();
-    let high = "7000000000000000009/1".to_string();
-    let advance_to = |hlc: &str| {
-        device
-            .db()
-            .write(|tx| advance(tx, &Vector::from([(origin, hlc.to_string())])))
-            .expect("advance");
-    };
-
-    advance_to(&high);
-    advance_to(&low);
-
-    let stored = query::read(device.db(), |r| stored(r)).expect("stored");
-    assert_eq!(stored.get(&origin), Some(&high));
 }
 
 #[test]

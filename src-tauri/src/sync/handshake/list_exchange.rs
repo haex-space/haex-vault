@@ -131,7 +131,7 @@ pub(super) async fn store_pushed(
     }
     let writer = Arc::clone(replica);
     tokio::task::spawn_blocking(move || {
-        writer.db().write(|tx| {
+        crate::sync::column_signer::write_and_reload(writer.db(), |tx| {
             for signed in &fresh {
                 device_list::insert(tx, signed)?;
             }

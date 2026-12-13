@@ -75,6 +75,7 @@ impl Setup {
 }
 
 #[test]
+#[ignore = "spec 118: the vault-sdk vector good-notes-like.xt keys a table by PRIMARY KEY(note_id, tag), which haex-crdt 0.6 refuses; back on once vault-sdk ships the vector with an id key"]
 fn a_complete_bundle_starts_and_is_ready_here() {
     let setup = installed("good-notes-like.xt");
     let started = setup.start().unwrap();
@@ -88,6 +89,7 @@ fn a_complete_bundle_starts_and_is_ready_here() {
 }
 
 #[test]
+#[ignore = "spec 118: the vault-sdk vector good-notes-like.xt keys a table by PRIMARY KEY(note_id, tag), which haex-crdt 0.6 refuses; back on once vault-sdk ships the vector with an id key"]
 fn the_frames_policy_names_the_extensions_part_of_the_server_when_the_host_has_one() {
     let setup = installed("good-notes-like.xt");
     let origin = "http://127.0.0.1:41873";

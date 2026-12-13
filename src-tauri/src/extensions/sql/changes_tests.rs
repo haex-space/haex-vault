@@ -223,7 +223,7 @@ fn each_open_extension_hears_what_it_may_read_and_a_migration_its_new_table() {
     // A migration of minimal: its journal row is all the commit report shows.
     let mut known = vault.read_blocking(|q| schema(q)).unwrap();
     let created = format!("{}later", minimal.prefix);
-    let sql = format!("CREATE TABLE \"{created}\" (id TEXT PRIMARY KEY)");
+    let sql = format!("CREATE TABLE \"{created}\" (id TEXT PRIMARY KEY NOT NULL)");
     db.write(|tx| tx.execute(&sql, &[]).map(drop)).unwrap();
     handle(
         &vault,

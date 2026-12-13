@@ -31,13 +31,16 @@ spec 016); they are CI only.
 - **M2 Configure once (US2, FR-016)**: open KI → Agentenprofile → Standard, set the browser to "Lesen". Every agent in
   "Standard" has it from its next call; a new agent has it too. Then widen it to "Lesen und ändern": it applies at
   once, with no question; so does every other right.
-- **M3 Several profiles, one active (FR-006, FR-006a, SC-003)**: add an agent that is in "Vorsichtig" to a third profile
-  from the third profile's page: it stays in "Vorsichtig" too, and both pages list it. Make "Vorsichtig" active in the list
-  of profiles (no question), then the third profile: the agent has the rights of
-  whichever is active, an agent that is in neither has those of "Standard". Delete a profile with two members: the page
-  names "2", afterwards neither is a member; if it was active, "Standard" is.
-- **M4 Registration (US4, FR-013)**: connect an unregistered agent. The question shows the rights of "Standard" kind
-  by kind (read only) and a field "Agentenprofil"; registering with "Vorsichtig" puts it there. An Abo-Agent registered
+- **M3 Several profiles, one active (FR-006, FR-006a, SC-003)**: add a local model that is in "Vorsichtig" to a third
+  profile from the third profile's page: it stays in "Vorsichtig" too, and both pages list it. Make "Vorsichtig" active in
+  the list of profiles (no question), then the third profile: the model has the rights of whichever is active, a model that
+  is in neither has those of "Standard". Add an external agent that is in "Vorsichtig" to the third profile: the page says
+  it leaves "Vorsichtig", and it has the rights of the third profile whichever profile is active. Delete a profile with two
+  members: the page names "2", afterwards neither is a member (an external agent is in "Standard"); if it was active,
+  "Standard" is.
+- **M4 Registration (US4, FR-013)**: connect an unregistered agent. The question shows a dropdown "Agentenprofil"
+  ("Standard" chosen) and, collapsed, the rights of the chosen profile kind by kind (read only); choosing "Vorsichtig"
+  shows its rights, whichever profile is active, and registering puts the agent there. An Abo-Agent registered
   in the chat shows the same field and the text says "Abo-Agent".
 - **M5 Local agent per model (US5, SC-006)**: create "Lokal" with passwords on; assign the local model, not the
   API model. In the agent browser, ask the local agent with the local model to fill a login: it may; with the API
@@ -51,8 +54,9 @@ spec 016); they are CI only.
   local agent are in "Standard" with the factory rights (reading, no browser, no passwords, no commands); the agents are
   still registered (same credential, approval mode and blocks) and connect without a new question; the two old local
   agent preferences are gone. Create a profile, assign the agent, restart: the profile and the assignment are untouched.
-- **M8 Two devices (SC-003)**: on two synced devices add the same agent to two different profiles at the same time:
-  after sync it is a member of both. Set two different active profiles at the same time: after sync one is active, the
+- **M8 Two devices (SC-003)**: on two synced devices add the same local model to two different profiles at the same time:
+  after sync it is a member of both. Put the same external agent into two different profiles at the same time: after sync
+  it has no right and its entry says so, until the user picks one. Set two different active profiles at the same time: after sync one is active, the
   later change.
 - **M8b A change from another device (FR-011)**: an agent connected on device A, in "Vorsichtig". On device B, turn
   the browser off in "Vorsichtig". After the sync, without reconnecting, the agent on A no longer lists the browser

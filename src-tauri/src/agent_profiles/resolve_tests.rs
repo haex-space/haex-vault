@@ -1,5 +1,6 @@
 //! Tests for the resolver (spec 083 T009, data-model.md "Resolution"): the active profile applies to
-//! the subjects that are members of it, "Standard" to everyone else.
+//! the subjects that are members of it, "Standard" to everyone else (an external agent: see
+//! `resolve_external_tests.rs`).
 
 use haex_crdt::rusqlite::params;
 use uuid::Uuid;
@@ -56,8 +57,8 @@ async fn a_member_has_the_rights_of_the_active_profile_and_others_have_those_of_
     let v = vault();
     let (profile, member, other) = (
         Uuid::new_v4(),
-        Subject::Agent(Uuid::new_v4()),
-        Subject::Agent(Uuid::new_v4()),
+        Subject::Model(Uuid::new_v4().to_string()),
+        Subject::Model(Uuid::new_v4().to_string()),
     );
     let m = member.clone();
     v.db.write(move |tx| {
@@ -124,7 +125,7 @@ async fn a_profile_that_is_not_active_gives_its_members_the_rights_of_standard()
 #[tokio::test]
 async fn an_active_profile_that_is_gone_means_standard() {
     let v = vault();
-    let (gone, subject) = (Uuid::new_v4(), Subject::Agent(Uuid::new_v4()));
+    let (gone, subject) = (Uuid::new_v4(), Subject::Model(Uuid::new_v4().to_string()));
     let s = subject.clone();
     v.db.write(move |tx| {
         // The active value and the member row point at a profile that has no row (deleted
@@ -144,7 +145,7 @@ async fn an_active_profile_that_is_gone_means_standard() {
 #[tokio::test]
 async fn a_member_row_this_build_cannot_read_gives_no_right_while_another_profile_is_active() {
     let v = vault();
-    let (profile, subject) = (Uuid::new_v4(), Subject::Agent(Uuid::new_v4()));
+    let (profile, subject) = (Uuid::new_v4(), Subject::Model(Uuid::new_v4().to_string()));
     let (s, key) = (subject.clone(), subject.key());
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Streng")?;
@@ -186,7 +187,7 @@ async fn a_member_row_this_build_cannot_read_gives_no_right_while_another_profil
 #[tokio::test]
 async fn an_unreadable_membership_overrides_a_valid_active_membership() {
     let v = vault();
-    let (profile, subject) = (Uuid::new_v4(), Subject::Agent(Uuid::new_v4()));
+    let (profile, subject) = (Uuid::new_v4(), Subject::Model(Uuid::new_v4().to_string()));
     let (s, key) = (subject.clone(), subject.key());
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Aktiv")?;
@@ -211,9 +212,9 @@ async fn an_unreadable_membership_overrides_a_valid_active_membership() {
 #[tokio::test]
 async fn an_active_membership_id_that_names_another_subject_fails_closed() {
     let v = vault();
-    let (profile, subject) = (Uuid::new_v4(), Subject::Agent(Uuid::new_v4()));
+    let (profile, subject) = (Uuid::new_v4(), Subject::Model(Uuid::new_v4().to_string()));
     let expected_id = member_id(&subject, profile);
-    let wrong_subject = Subject::Agent(Uuid::new_v4());
+    let wrong_subject = Subject::Model(Uuid::new_v4().to_string());
     let wrong_key = wrong_subject.key();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Aktiv")?;

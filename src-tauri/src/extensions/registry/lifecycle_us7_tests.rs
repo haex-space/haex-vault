@@ -97,7 +97,7 @@ fn kept_data_reaches_a_device_added_after_the_removal() {
     b.pull(&a);
     assert!(b.has_items());
     assert_eq!(b.count("SELECT COUNT(*) FROM `{t}`"), Some(1));
-    assert_eq!(b.parked(), 0);
+    assert_eq!(b.held(), 0);
     let entry = listed(&b, ext).expect("kept data is listed");
     assert_eq!(entry.state, "removed");
     assert!(entry.kept_data_bytes.is_some_and(|bytes| bytes > 0));

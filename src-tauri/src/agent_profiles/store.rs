@@ -25,6 +25,9 @@ pub enum StoreError {
     /// "Standard" cannot be renamed or deleted (FR-001).
     #[error("the profile Standard cannot be renamed or deleted")]
     StandardFixed,
+    /// The selected profile was deleted before the assignment transaction.
+    #[error("the selected profile no longer exists")]
+    ProfileMissing,
     #[error(transparent)]
     Db(#[from] haex_crdt::Error),
 }
@@ -232,7 +235,7 @@ pub fn memberships(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<M
             {
                 if profile == STANDARD_PROFILE_ID {
                     memberships.left_standard = true;
-                } else {
+                } else if !memberships.profiles.contains(&profile) {
                     memberships.profiles.push(profile);
                 }
             }
@@ -308,6 +311,33 @@ pub fn add_member(
         return Ok(());
     }
     insert_member(tx, subject, profile)
+}
+
+/// Puts an external agent into `profile` and nowhere else (spec 083 FR-006, revised 2026-12-10):
+/// every membership of the subject in another profile is deleted and the one in `profile` is
+/// written, in the one write the caller runs. "Standard" has no row, so choosing it leaves the
+/// subject with none. A membership it has already is kept as it is, never deleted and written
+/// again: a delete and an insert of the same id is an insert a later sync would take for newer
+/// than the delete (see the note on legacy rows in the module docs).
+pub fn set_agent_profile(
+    tx: &mut CrdtTransaction<'_>,
+    subject: &Subject,
+    profile: Uuid,
+) -> haex_crdt::Result<()> {
+    if profile != STANDARD_PROFILE_ID && self::profile(tx, profile)?.is_none() {
+        return Err(StoreError::ProfileMissing.into());
+    }
+    let kept = if profile == STANDARD_PROFILE_ID {
+        String::new()
+    } else {
+        profile.to_string()
+    };
+    tx.execute(
+        "DELETE FROM haex_agent_profile_members \
+         WHERE subject = ?1 AND profile_id <> ?2 AND profile_id <> ?3",
+        params![subject.key(), kept, STANDARD_PROFILE_ID.to_string()],
+    )?;
+    add_member(tx, subject, profile)
 }
 
 /// Writes the membership unless the subject has it already, whatever the id of the row that holds

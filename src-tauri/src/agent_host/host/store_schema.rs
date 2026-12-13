@@ -2,7 +2,7 @@
 
 /// The version written to `meta` when the store is created. A store of another version is not
 /// opened: nothing here migrates yet.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 /// Creates every table that does not exist. Times are milliseconds since the Unix epoch; keys are
 /// the 32 raw bytes of a device public key.
@@ -108,10 +108,18 @@ CREATE TABLE IF NOT EXISTS command_log (
     outcome    TEXT NOT NULL,
     reason     TEXT
 );
+CREATE TABLE IF NOT EXISTS unlisted_senders (
+    sender    BLOB PRIMARY KEY,
+    first_at  INTEGER NOT NULL,
+    last_at   INTEGER NOT NULL,
+    last_type TEXT NOT NULL,
+    count     INTEGER NOT NULL,
+    answered  INTEGER NOT NULL
+);
 ";
 
 /// The tables the data model names, in the order of its table.
-pub const TABLE_NAMES: [&str; 12] = [
+pub const TABLE_NAMES: [&str; 13] = [
     "meta",
     "sessions",
     "events",
@@ -124,4 +132,5 @@ pub const TABLE_NAMES: [&str; 12] = [
     "nonces",
     "outbox",
     "command_log",
+    "unlisted_senders",
 ];

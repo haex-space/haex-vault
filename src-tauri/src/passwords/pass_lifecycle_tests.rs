@@ -13,6 +13,7 @@ use super::model::{ItemInput, Target, TargetKind};
 use super::test_support::open_test_vault;
 use super::{items, trash};
 use crate::error::HaexError;
+use crate::sync::row_ids::row_id_sql;
 
 fn write<R>(
     db: &Database,
@@ -58,8 +59,12 @@ fn pass(db: &Database, title: &str, parent: Option<&str>) -> String {
     );
     exec(
         db,
-        "INSERT INTO haex_passwords_pass_details (item_id, pass_kind, start_date, parent_id, source_id) \
-         VALUES (?1, 'voucher', '2030-01-01', ?2, 'pass.example/42')",
+        concat!(
+            "INSERT INTO haex_passwords_pass_details \
+             (id, item_id, pass_kind, start_date, parent_id, source_id) VALUES (",
+            row_id_sql!("haex_passwords_pass_details", "?1"),
+            ", ?1, 'voucher', '2030-01-01', ?2, 'pass.example/42')"
+        ),
         &[&id, &parent],
     );
     exec(
