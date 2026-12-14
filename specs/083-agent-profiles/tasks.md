@@ -540,6 +540,39 @@ K2 files.
 
 ---
 
+## Phase 17: One profile each, no active profile (PR N, R15, FR-006, FR-034, FR-036)
+
+- [x] T114 [N] Spec, data-model, contract, quickstart, research R15 and plan (this revision), and the notes in spec 102 where it
+      names the path "model not offered by the active profile".
+- [ ] T115 [N] Rust, store. First (R15, assumption to verify): a test that two replicas writing different profiles to one subject's
+      row end on the later write; if the sync test helpers cannot do this, build that first. Then: `member_id(subject)` is the id of every new row (`legacy_member_id` goes); `store::set_membership` is an
+      upsert of the subject's row (insert, else update `profile_id`) that deletes the subject's other rows, "Standard" is a row naming
+      `STANDARD_PROFILE_ID`; the readers find rows by `subject`, two rows read as "Standard"; `chain` and `effective_memberships` give a
+      model its provider's membership only (no union, no `left_standard`). Tests: two replicas write different profiles for one
+      subject and converge on the later write (with a two-replica test helper; check first whether one exists), a row with an old id is read and replaced on
+      the next write, two rows read as "Standard", a model has no row. `HAEX_TRIGGER_VERSION` rises by one (data-model, end of "Migration to
+      one profile each").
+- [ ] T116 [N] Rust, resolver and commands: `resolve::applying` and `model_available` lose the active profile, `inStandard` and
+      `available` leave `AgentSubjectView`, `agent_profile_active_get/set` and the preference `agent_profile.active` (and its key in the MCP
+      feed filter) are removed, `agent_membership_set` takes `agent:` and `provider:` subjects only (`subject_unknown`), `agent_profile_delete`
+      puts members into "Standard" without an active profile; `chat::send::start_turn` refuses no model and `chat.error.modelNotInProfile`
+      goes; `DelegateHub::server_for` loses the path "model not offered by the active profile" (spec 102). The profile of a model is its
+      provider's wherever it is read: a remembered answer is written into it (FR-015), the chat notice names it (FR-026), the pass of
+      an Abo-Agent's start resolves to it (FR-027, FR-028); one test per place. Regenerate the bindings.
+- [ ] T117 [N] Rust, maintenance step (FR-036, R15; the "before" rights come from a step-local copy of the old resolver, data-model step 0): deletes model memberships, all memberships of an agent or provider that has more than
+      one, and the preference; computes the rights of every external agent and model before and after and records a device-local
+      notice with the count when any differ. Tests: a model in "Lokal" under a provider in "Standard" (rights change, notice), a
+      provider in two profiles falls to "Standard", a single membership stays, a second run changes nothing and shows no notice, a late
+      device does not bring back a removed membership.
+- [ ] T118 [N] Frontend: remove `ComposerProfileSelect`, `unavailableModelIds`, the "active" marker and the buttons that make a profile
+      active, the action `settings.agents.profiles.activate`; the member list of a profile shows external agents and providers (each
+      with a bin and the line "leaves <profile>" when added) and a provider's models read only; the one-time notice of T117; i18n
+      de/en; `check:agent-profiles`, `check:mcp-actions`, `check:settings`.
+- [ ] T119 [N] Quickstart M-Abo, M3, M8 and M10 by hand, `agent-profiles.test.ts` (e2e) for one profile per provider and the later write
+      winning; `analyze` over the revised documents before T115 starts.
+
+---
+
 ## Dependencies and order
 
 - **Phase 1 then Phase 2** block everything. PR A is T003 to T015.
@@ -547,6 +580,8 @@ K2 files.
   pages. **US4** needs the foundation only. **US5** needs the foundation, US1's subjects (T016, T017) and the live refresh (T018).
   **US6** needs the foundation and T018 for external agents (T059, T060) and can ship as PR B before any UI; its built-in part is in T051 (PR C). **US7** is evidence after T010 and T054.
 - **Phase 10** is last, except T066, which is part of PR B; T072 must not land before PR B and PR C.
+- **Phase 17** (PR N) comes after PR M: T115 first (the store), then T116 and T117 (they read it), T118 last; the update (T117) must ship
+  with T115 and T116, or a device would read old rows by the old rules.
 - Delivery as in plan.md: A (T003 to T009, T012, T015, and the trigger of T018 that already landed), B (T010, T016 to T049, T059 to T062,
   T066: the switch and the pages), C (T050 to T058, T063, T071: the local agent), E (T067 to T070, T072), G (T073 to T076: fixes after the first manual check), H (T078 to T088: several profiles per agent, one active), I (T089 to T094: models of the active profile in the chat, no confirmations), J (T095 to T103: Abo-Agents and local models are one kind).
 

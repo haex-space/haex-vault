@@ -9,22 +9,20 @@ profile or an assignment (spec 021 FR-016). Errors reach the user as toasts; the
 
 ## Commands
 
-| Command                    | Arguments                        | Result               | Notes                                                                                                                                                                                               |
-| -------------------------- | -------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent_profiles_list`      | none                             | `AgentProfileView[]` | `{ id, name, isStandard, isActive, memberCount }`, the count vault wide (data-model.md, Member count); "Standard" first, then by name                                                               |
-| `agent_profile_get`        | `{ id }`                         | `AgentProfileDetail` | `{ id, name, isStandard, rights: Rights, members: AgentSubjectView[] }`                                                                                                                             |
-| `agent_profile_create`     | `{ name }`                       | `AgentProfileView`   | rights start empty; error `name_empty`; a name may repeat (Q4)                                                                                                                                      |
-| `agent_profile_rename`     | `{ id, name }`                   | none                 | error `standard_fixed`, `name_empty`                                                                                                                                                                |
-| `agent_profile_delete`     | `{ id }`                         | `{ moved: number }`  | error `standard_fixed`; removes its memberships (`moved` counts them) and makes "Standard" active if it was; one write                                                                              |
-| `agent_profile_rights_set` | `{ id, rights: Rights }`         | none                 | `grants::validate` first (guardrails, plain http, blocked all); refreshes live sessions                                                                                                             |
-| `agent_membership_set`     | `{ subject, profileId, member }` | none                 | adds or removes one membership (replaces `agent_assign`, PR H); "Standard": agents have none (`standard_fixed`), a model can leave it and come back (FR-006b); unknown profile is `profile_missing` |
-| `agent_profile_active_get` | none                             | `{ profileId }`      | the active profile; "Standard" when unset or gone                                                                                                                                                   |
-| `agent_profile_active_set` | `{ profileId }`                  | none                 | makes a profile active; unknown profile is `profile_missing`; refreshes live sessions                                                                                                               |
-| `agent_subjects_list`      | none                             | `AgentSubjectView[]` | the agents of every device and the built-in models, each `{ subject, kind, name, device, profileId, profileName, status? }`                                                                         |
+| Command                    | Arguments                        | Result               | Notes                                                                                                                                                                                                                                                                                 |
+| -------------------------- | -------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_profiles_list`      | none                             | `AgentProfileView[]` | `{ id, name, isStandard, memberCount }` (no `isActive`, revised 2026-12-12), the count vault wide (data-model.md, Member count); "Standard" first, then by name                                                                                                                       |
+| `agent_profile_get`        | `{ id }`                         | `AgentProfileDetail` | `{ id, name, isStandard, rights: Rights, members: AgentSubjectView[] }`                                                                                                                                                                                                               |
+| `agent_profile_create`     | `{ name }`                       | `AgentProfileView`   | rights start empty; error `name_empty`; a name may repeat (Q4)                                                                                                                                                                                                                        |
+| `agent_profile_rename`     | `{ id, name }`                   | none                 | error `standard_fixed`, `name_empty`                                                                                                                                                                                                                                                  |
+| `agent_profile_delete`     | `{ id }`                         | `{ moved: number }`  | error `standard_fixed`; removes its memberships (`moved` counts them); one write                                                                                                                                                                                                      |
+| `agent_profile_rights_set` | `{ id, rights: Rights }`         | none                 | `grants::validate` first (guardrails, plain http, blocked all); refreshes live sessions                                                                                                                                                                                               |
+| `agent_membership_set`     | `{ subject, profileId, member }` | none                 | adds or removes one membership (replaces `agent_assign`, PR H); only `agent:` and `provider:` subjects, a `model:` subject is `subject_unknown` (revised 2026-12-12); "Standard" has none (`standard_fixed`), removing puts the subject into it; unknown profile is `profile_missing` |
+| `agent_subjects_list`      | none                             | `AgentSubjectView[]` | the agents of every device and the built-in models, each `{ subject, kind, name, device, profileId, profileName, status? }`                                                                                                                                                           |
 
-For an external agent `agent_membership_set` with `member: true` deletes its other memberships in the same write (FR-006, revised 2026-12-10), so its `profiles` has at most one entry.
+For an external agent or a provider `agent_membership_set` with `member: true` deletes its other memberships in the same write (FR-006, revised 2026-12-12), so its `profiles` has at most one entry. `agent_profile_active_get` and `agent_profile_active_set` are removed (FR-006a); so are the bindings that carried an active profile.
 
-`AgentSubjectView` carries `profiles: { id, name }[]` (the memberships, "Standard" not among them), `profileId`/`profileName` (the profile that applies to it now), `inStandard` and `available` (PR I: whether a model is in "Standard", and whether the chat offers it now, FR-006b; always `true` for an agent). `AgentSubjectView.kind` is `external`, `subscription` (Abo-Agent) or `builtin`. `device` is the alias of the device
+`AgentSubjectView` carries `profiles: { id, name }[]` (the membership, at most one, "Standard" not among them) and `profileId`/`profileName` (the profile that applies to it: for a model that of its provider). `inStandard` and `available` are removed (FR-006b). `AgentSubjectView.kind` is `external`, `subscription` (Abo-Agent) or `builtin`. `device` is the alias of the device
 an agent is registered on (absent for a model). `status` is present for registered agents (`registered`, `expired`,
 `blocked`). A model that is assigned but not offered any more is listed with `missing: true` so it can be removed
 (FR-008). `local: true` marks a model of the local provider (downloaded or imported on any device of the vault, whatever the
@@ -60,8 +58,7 @@ state of its file here); the agent page lists those as rows.
 | `settings.agents.profiles.rename`     | `{ id, name }`                                                                                               | write       | `agent_profile_rename`     |
 | `settings.agents.profiles.delete`     | `{ id }`                                                                                                     | destructive | `agent_profile_delete`     |
 | `settings.agents.profiles.rights.set` | `{ id, rights }`, `rights` with the schema of today's `grants.set` plus `requests` and `blocked` site levels | write       | `agent_profile_rights_set` |
-| `settings.agents.profiles.activate`   | `{ profileId }`                                                                                              | write       | `agent_profile_active_set` |
-| `settings.agents.profiles.assign`     | `{ subject, profileId, member }` (PR H: adds or removes one membership)                                      | write       | `agent_assign`             |
+| `settings.agents.profiles.assign`     | `{ subject, profileId, member }` (PR H: adds or removes one membership; `agent:` and `provider:` only)       | write       | `agent_assign`             |
 
 The schema of `rights.set` reuses the schema object of the removed `grants.set` and of
 `settings.agentBrowser.builtin.set`; `scripts/check-mcp-actions.ts` keeps its test that everything the editor emits is
@@ -78,11 +75,10 @@ browser session, as a change of its rights by hand did before.
 
 ## Chat
 
-`chat::send::start_turn` refuses a turn whose model is not offered (FR-006b) with `InvalidInput` and the language key
-`chat.error.modelNotInProfile` as its reason, before it stores anything; `useErrorString` shows the text. The composer's settings
-(`ComposerSettingsPopover`, `ComposerSettingsDrawer`) get the select `ComposerProfileSelect` ("Agentenprofil", FR-006c), which
-reads the store `agentProfiles` and runs `settings.agents.profiles.activate`; the model list is filtered by
-`unavailableModelIds` of the same store.
+Revised 2026-12-12 (FR-006b, FR-006c): `chat::send::start_turn` no longer refuses a model for a profile, and the language key
+`chat.error.modelNotInProfile` is removed. The select `ComposerProfileSelect` in `ComposerSettingsPopover` and
+`ComposerSettingsDrawer`, the action `settings.agents.profiles.activate` and `unavailableModelIds` of the store `agentProfiles`
+are removed; the chat offers every model.
 
 ## Chat notice
 
