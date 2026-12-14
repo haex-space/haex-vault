@@ -75,10 +75,10 @@ async fn all_files_follows_the_access_the_system_reports() {
 async fn speech_detection_finds_the_sample() {
     assert!(speech_detection(&Progress::default()).is_ok());
     let suite = platform_suite(None);
-    assert_eq!(
+    assert!(matches!(
         run(&suite, "platform.speech_detection").await,
         Outcome::PassedWithDetail { .. }
-    );
+    ));
 }
 
 #[cfg(not(feature = "voice"))]
