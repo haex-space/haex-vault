@@ -310,10 +310,7 @@
     if (rejectPressed) {
       // Do not report a direct reject as successful just because click() returned. Some pages
       // keep the banner when a choice was not accepted; wait until the button leaves the page.
-      if (
-        !rejectPressed.isConnected ||
-        !visible(rejectPressed)
-      ) {
+      if (!rejectPressed.isConnected || !visible(rejectPressed)) {
         done('declined', 'consent:declined')
       } else if (
         performance.now() - rejectPressedAt > GIVE_UP_MS &&
@@ -327,10 +324,7 @@
       const now = performance.now()
       if (!enabled(found.reject)) {
         bannerSince ||= now
-        if (
-          now - bannerSince > GIVE_UP_MS &&
-          consent.state !== 'open'
-        ) {
+        if (now - bannerSince > GIVE_UP_MS && consent.state !== 'open') {
           done('open', 'consent:open')
         }
         return
