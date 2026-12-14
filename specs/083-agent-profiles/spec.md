@@ -538,15 +538,18 @@ converted; the user sets profiles anew. Who is registered stays.
 
 **One profile each: the update (decided 2026-12-12)**
 
-- **FR-036** (revised 2026-12-12): The update to one profile each MUST convert what exists, once, with no marker that it ran
-  (the notice below is device-local and only a result of it), and the same on every device. It MUST raise the sync trigger
+- **FR-036** (revised 2026-12-12): The update to one profile each MUST convert what exists, once, with no migration marker,
+  and the same on every device. Notice state is device-local and separate from the migration: only a device whose execution
+  deletes membership rows and changes rights records the notice; it is shown once and dismissal is persisted locally. A
+  device that only receives synced deletes does not record it. It MUST raise the sync trigger
   version so that a build that still knows an active profile does not sync with the vault. It only deletes, never writes a membership, so no device can bring a removed one back:
   (a) every membership of a model is deleted, so the model has the rights of the profile of its provider, which can be less
   or more than before; (b) every external agent and every provider with **more than one** membership has all of them
   deleted and so is in "Standard" (decided 2026-12-12; this can be less or more than the profile that applied to it), while
   one with a single membership keeps it; (c) the preference `agent_profile.active` is deleted. A membership row of an
   agent or provider that names "Standard" stays and means "Standard". When the update changes the rights of at least one
-  external agent or model, the user MUST be told once, on KI → Agentenprofile of the device that ran the step, how many
+  external agent or model, the user MUST be told once, on KI → Agentenprofile of the device whose execution deleted the
+  membership rows, how many
   agents and models have other rights now, and can dismiss it; when none changed nothing is shown.
 
 ### Key Entities

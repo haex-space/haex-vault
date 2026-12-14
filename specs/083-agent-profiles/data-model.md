@@ -52,15 +52,17 @@ rules (`request:<site>`).
   provider row is not here has "Standard".
 - **The chat offers every model** (revised 2026-12-12, FR-006b): `resolve::model_available`, `AgentSubjectView.available`,
   `inStandard` and the refusal `chat.error.modelNotInProfile` in `chat::send::start_turn` are removed.
-- **Member count**: the member rows of the profile in the vault, counting external agents, and models through their
-  provider (a provider itself is not counted). For "Standard": every external agent row of every device (`haex_mcp_agents`
-  is synced) with no member row or with a member row naming "Standard" or a profile that is gone, every agent that registers
-  later, and every model of a provider in the same state.
+- **Member count**: count subjects by their resolved profile, counting external agents, and models through their provider
+  (a provider itself is not counted). For "Standard", this includes subjects with no member row, a single row naming
+  "Standard" or a deleted profile, or multiple rows (which resolve to "Standard"), every agent that registers later, and
+  every model of a provider in the same state.
 - **Dangling profile**: a member row whose `profile_id` has no profile row counts as "Standard". So a profile deleted on one
   device while another moves a subject into it ends in "Standard" for that subject, with no rule of its own.
 - **Which writes delete** (revised 2026-12-12): the user's choice of a profile for a subject, "Standard" included, is an upsert
   of its row. Deleting a profile, revoking an agent and the maintenance step delete rows; nothing else does.
-- **Unreadable rows**: a grant row with an unknown group, level or key is skipped (less, never more). PR A makes the
+- **Unreadable rows**: a grant row with an unknown group, level or key is skipped (less, never more). A membership row that
+  cannot be read is also fail-closed and grants no rights; this is distinct from a readable row naming a deleted profile,
+  which resolves to "Standard". Multiple readable membership rows resolve to "Standard" (FR-006). PR A makes the
   shared converter strict where it is not today: `commands` only with the empty key, `operate` only with a key of
   `OPERATE_SCOPES` (research R9).
 - **Delete a profile**: in one write, delete its grant rows, delete its member rows (the subjects are in "Standard"
@@ -92,7 +94,8 @@ rights_of(subject):
         | the provider of the model's row in `models` -- a model, an Abo-Agent's model too
         | none                                        -- a model whose provider row is not here
   rows = owner's member rows                         -- none when owner is none
-  profile = rows[0].profile_id if rows.len() == 1 and that profile exists, else STANDARD   -- two rows: STANDARD (FR-006)
+  if any membership row is unreadable: return no_rights()
+  profile = rows[0].profile_id if rows.len() == 1 and that profile exists, else STANDARD   -- readable multiple rows or dangling profile: STANDARD
   if profile == STANDARD and it has no profile row: return default_rights()
   return grant_rows::rights_of(rows of profile)      -- unknown rows skipped
 ```
@@ -187,8 +190,10 @@ silently chooses a profile or grants rights. The existing `legacy_member_id` rea
 
 ## Migration to one profile each (revised 2026-12-12)
 
-An idempotent maintenance step on open, like the two below it, with no marker that it ran (the notice below is device-local
-and only a result of it). In one write
+An idempotent maintenance step on open, like the two below it, with no migration marker. The notice is separate device-local
+UI state: it is recorded only on a device where this step itself changes rights, shown once, and its dismissal is persisted
+locally so reopening the vault cannot record or show it again. A device that only receives the synced deletes does not record
+the notice. In one write
 (ordinary CRDT deletes, so every device converges), in this order, computing the rights of every model before and after:
 
 0. Compute, with a function local to this step that keeps the old rule (the preference `agent_profile.active`, the member rows
@@ -200,10 +205,10 @@ and only a result of it). In one write
 2. Delete every `model:` member row. (Rows of a provider or agent that name "Standard", the "not in Standard" marker of
    FR-006b of 2026-11-07 included, stay and read as "Standard".)
 3. Delete the preference `agent_profile.active`.
-4. When the rights of at least one external agent or model differ before and after steps 1 and 2, record a device-local
-   notice with the number of agents and models changed; KI → Agentenprofile shows it until the user dismisses it (FR-036).
-   Nothing changed produces nothing; a device that finds nothing left to do records nothing, so only the device that ran the
-   step shows it.
+4. When this execution deletes membership rows and the rights of at least one external agent or model differ before and
+   after steps 1 and 2, record a device-local notice with the number of agents and models changed. KI → Agentenprofile shows
+   it once; dismissal is persisted in that device-local notice state. Nothing changed produces no notice. A device that only
+   receives the synced deletes records no notice.
 
 The step only deletes and never writes a membership, so a device that runs it late cannot bring back a membership another
 device removed or changed (the reason the legacy rows were never rewritten, below). A subject with a single row keeps it,

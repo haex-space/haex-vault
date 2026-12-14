@@ -55,10 +55,11 @@ spec 016); they are CI only.
 - **M8 Two devices (SC-003, FR-006)**: on two synced devices put the same external agent into two different profiles at the
   same time: after sync both devices show the profile of the later write, the agent has its rights, and there is no message.
   Do the same with a provider: its models have the rights of the later write.
-- **M10 Update to one profile each (FR-036, SC-007)**: on a vault from before 2026-12-12 with a model in "Lokal" while its
-  provider is in "Standard", a provider in two profiles, a model that was taken out of "Standard" and an active profile other
-  than "Standard": after the update no model has a member row, the provider in two profiles is in "Standard", a provider in
-  one profile keeps it, the preference `agent_profile.active` is gone, and KI → Agentenprofile says once how many models have other rights (the model
+- **M10 Update to one profile each (FR-036, SC-007)**: on a vault from before 2026-12-12 with "Lokal" active, a model in
+  "Lokal" while its provider is in "Standard", and "Lokal" rights different from "Standard"; also include a provider in
+  two profiles and a model that was taken out of "Standard": after the update no
+  model has a member row, the provider in two profiles is in "Standard", a provider in one profile keeps it, the preference
+  `agent_profile.active` is gone, and KI → Agentenprofile says once how many agents and models have other rights (the model
   of "Lokal" has those of its provider now). Restart: nothing is told again.
 - **M8b A change from another device (FR-011)**: an agent connected on device A, in "Vorsichtig". On device B, turn
   the browser off in "Vorsichtig". After the sync, without reconnecting, the agent on A no longer lists the browser
