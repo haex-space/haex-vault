@@ -35,13 +35,14 @@ function loadVaultLock(closeAsync: () => Promise<void>) {
     },
     {
       useWindowManagerStore: () => ({
-        flushAsync: async () => {
-          calls.push('flush')
+        snapshotForClose: () => {
+          calls.push('snapshot')
+          return { activeWorkspaceId: 'latest' }
         },
       }),
       useInstance: () => ({
-        closeAsync: async () => {
-          calls.push('close')
+        closeAsync: async (session: { activeWorkspaceId: string }) => {
+          calls.push(`close:${session.activeWorkspaceId}`)
           await closeAsync()
         },
       }),
@@ -50,12 +51,12 @@ function loadVaultLock(closeAsync: () => Promise<void>) {
   return { calls, ...composable.useVaultLock() }
 }
 
-test('useVaultLock flushes the layout, then asks for the close once and does nothing else', async () => {
+test('useVaultLock passes the latest layout to close and does nothing else', async () => {
   const { calls, lock } = loadVaultLock(async () => {})
 
   await lock()
 
-  assert.deepEqual(calls, ['flush', 'close'])
+  assert.deepEqual(calls, ['snapshot', 'close:latest'])
 })
 
 test('useVaultLock swallows a rejected close and shows no error', async () => {
@@ -65,7 +66,7 @@ test('useVaultLock swallows a rejected close and shows no error', async () => {
 
   await lock()
 
-  assert.deepEqual(calls, ['flush', 'close'])
+  assert.deepEqual(calls, ['snapshot', 'close:latest'])
 })
 
 // US4 frontend errors (T066/T074, contracts/frontend-surface.md): `useErrorString` maps the three
