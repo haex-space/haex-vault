@@ -47,13 +47,13 @@ is the user's decision once per kind of access, not once per agent.)
   exactly one profile**, "Standard" until the user picks another. A model is a member of nothing itself: it has the rights
   of the profile of its provider, and so has an Abo-Agent's model. There is **no active profile**: whichever model the chat
   uses, and whichever agent calls over MCP, has the rights of its own profile, always. The chat offers every model.
-  - *Why.* One switch for the whole vault governed the chat and was at the same time the wrong switch for programs that
+  - _Why._ One switch for the whole vault governed the chat and was at the same time the wrong switch for programs that
     connect from outside (the case of 2026-12-10). With one profile each, the rights of every agent and model are fixed,
     readable on the profile's page and independent of what was switched last, and two devices have no switch to set at once.
-  - *What it costs.* The case of 2026-11-06, the same model in a "sensibel" and an "offen" profile and the user picking one
+  - _What it costs._ The case of 2026-11-06, the same model in a "sensibel" and an "offen" profile and the user picking one
     for what they are doing, is gone. To treat a provider differently for a while, the user moves it to another profile,
     which is one choice.
-  - *No profile per single model* (decided 2026-12-12). The rights say how far a program may go on the user's data, which
+  - _No profile per single model_ (decided 2026-12-12). The rights say how far a program may go on the user's data, which
     is trust in the party that runs the model, so it is a property of the provider. The one real counter case is an
     aggregator such as OpenRouter with very different models behind one provider; an exception per model can be added
     later without changing this.

@@ -8,18 +8,18 @@ No `vault_device_uuid`, no UNIQUE besides the primary key (a conflict halts the 
 (deletes are explicit CRDT deletes in the same write, so each leaves its marker; `passwords/trash.rs` is the
 precedent). `HAEX_TRIGGER_VERSION` 34 to 35, with a line in its history comment.
 
-| Table                        | Column        | Type                     | Meaning                                                                        |
-| ---------------------------- | ------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| `haex_agent_profiles`        | `id`          | TEXT PK                  | UUID; `STANDARD_PROFILE_ID` for "Standard"                                     |
-|                              | `name`        | TEXT NOT NULL            | shown name; for "Standard" the label is translated, the stored name is ignored |
-| `haex_agent_profile_grants`  | `id`          | TEXT PK                  | UUIDv5 of `{profile}:{group}:{key}`                                            |
-|                              | `profile_id`  | TEXT NOT NULL            | the profile                                                                    |
-|                              | `grant_group` | TEXT NOT NULL            | `operate`, `browser`, `passwords`, `extension`, `commands`                     |
-|                              | `grant_key`   | TEXT NOT NULL DEFAULT '' | as in `haex_mcp_agent_grants`                                                  |
-|                              | `level`       | TEXT NOT NULL            | as in `haex_mcp_agent_grants`                                                  |
-|                              | `scope_tags`  | TEXT                     | as in `haex_mcp_agent_grants`                                                  |
-| `haex_agent_profile_members` | `id`          | TEXT PK                  | UUIDv5 of the subject alone (`member_id(subject)`); again so since 2026-12-12, FR-006 |
-|                              | `subject`     | TEXT NOT NULL            | `agent:<haex_mcp_agents.id>` or `provider:<provider id>` (revised 2026-12-12: no `model:`) |
+| Table                        | Column        | Type                     | Meaning                                                                                       |
+| ---------------------------- | ------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `haex_agent_profiles`        | `id`          | TEXT PK                  | UUID; `STANDARD_PROFILE_ID` for "Standard"                                                    |
+|                              | `name`        | TEXT NOT NULL            | shown name; for "Standard" the label is translated, the stored name is ignored                |
+| `haex_agent_profile_grants`  | `id`          | TEXT PK                  | UUIDv5 of `{profile}:{group}:{key}`                                                           |
+|                              | `profile_id`  | TEXT NOT NULL            | the profile                                                                                   |
+|                              | `grant_group` | TEXT NOT NULL            | `operate`, `browser`, `passwords`, `extension`, `commands`                                    |
+|                              | `grant_key`   | TEXT NOT NULL DEFAULT '' | as in `haex_mcp_agent_grants`                                                                 |
+|                              | `level`       | TEXT NOT NULL            | as in `haex_mcp_agent_grants`                                                                 |
+|                              | `scope_tags`  | TEXT                     | as in `haex_mcp_agent_grants`                                                                 |
+| `haex_agent_profile_members` | `id`          | TEXT PK                  | UUIDv5 of the subject alone (`member_id(subject)`); again so since 2026-12-12, FR-006         |
+|                              | `subject`     | TEXT NOT NULL            | `agent:<haex_mcp_agents.id>` or `provider:<provider id>` (revised 2026-12-12: no `model:`)    |
 |                              | `profile_id`  | TEXT NOT NULL            | the profile the subject is a member of; `STANDARD_PROFILE_ID` is allowed and means "Standard" |
 
 **There is no active profile** (revised 2026-12-12, FR-006a). The vault preference `agent_profile.active` is no longer written
@@ -104,16 +104,16 @@ step and dispatch of each call (`chat/tools/offer.rs`, `chat/turn/`). For the lo
 
 ## State changes
 
-| Change                                 | Writes                                                                                       | Then                                    |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
-| create profile                         | profile row                                                                                  | feed (below)                            |
-| rename                                 | profile row                                                                                  | feed                                    |
-| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time)         | feed; an agent change event for pages   |
+| Change                                 | Writes                                                                                                                                      | Then                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| create profile                         | profile row                                                                                                                                 | feed (below)                            |
+| rename                                 | profile row                                                                                                                                 | feed                                    |
+| set rights of a profile                | delete and insert its grant rows (and the profile row for "Standard" the first time)                                                        | feed; an agent change event for pages   |
 | add a subject to P / remove it         | upsert of the subject's row (`member_id(subject)`) with P, after deleting its other rows; remove is an upsert with "Standard", not a delete | feed; an agent change event for pages   |
-| delete a profile                       | see Rules: a delete of the member rows that name it (a revoke of an agent deletes its row too) | feed; an agent change event for pages   |
-| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                           | feed                                    |
-| agent registers                        | the member row of the profile the user chose (none for "Standard", the default)              | feed                                    |
-| any of the three tables by sync        | the rows another device wrote                                                                | feed; the pages reload from their event |
+| delete a profile                       | see Rules: a delete of the member rows that name it (a revoke of an agent deletes its row too)                                              | feed; an agent change event for pages   |
+| remember (website, fill, request rule) | rows of the profile of the subject (browser group)                                                                                          | feed                                    |
+| agent registers                        | the member row of the profile the user chose (none for "Standard", the default)                                                             | feed                                    |
+| any of the three tables by sync        | the rows another device wrote                                                                                                               | feed; the pages reload from their event |
 
 Adding an external agent or a provider to P also deletes its other member rows in the same write (see "One profile per external agent and per provider" above). Only `agent:` and `provider:` subjects can be added; `subject_unknown` for a `model:` subject.
 
