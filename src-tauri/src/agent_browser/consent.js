@@ -312,8 +312,7 @@
       // keep the banner when a choice was not accepted; wait until the button leaves the page.
       if (
         !rejectPressed.isConnected ||
-        !visible(rejectPressed) ||
-        !found.banner
+        !visible(rejectPressed)
       ) {
         done('declined', 'consent:declined')
       } else if (
@@ -325,9 +324,20 @@
       return
     }
     if (found.reject) {
+      const now = performance.now()
+      if (!enabled(found.reject)) {
+        bannerSince ||= now
+        if (
+          now - bannerSince > GIVE_UP_MS &&
+          consent.state !== 'open'
+        ) {
+          done('open', 'consent:open')
+        }
+        return
+      }
       found.reject.click()
       rejectPressed = found.reject
-      rejectPressedAt = performance.now()
+      rejectPressedAt = now
       pressedAt = rejectPressedAt
       return
     }
