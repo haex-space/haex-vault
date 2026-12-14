@@ -432,6 +432,9 @@ jobs:
       - name: Install Linux build dependencies
         if: needs.changes.outputs.non_docs == 'true'
         run: |
+          # This job installs only Ubuntu packages; GitHub's optional Microsoft feed can return
+          # 403 and fail apt-get update even though every required Ubuntu index is available.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           # The hosted runner's Azure mirror occasionally stalls for minutes. Use
           # Ubuntu's public mirror so transient regional mirror outages do not
           # fail the job before the build starts.
