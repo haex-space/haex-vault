@@ -30,6 +30,13 @@
     }
   ],
   "identity": "com.github.haexmas.haex-vault",
+  "constitution": {
+    "local_fragments": [
+      {
+        "file": ".spaex/constitution-version.md"
+      }
+    ]
+  },
   "spaex_min_version": ">=4.3.0",
   "spaex_version": "4"
 }

@@ -3,6 +3,7 @@
   "analysis": {
     "prompt_hash": "aad1b9eb44b8d38d2bb92a30d9806c85710edad91159543012d0d3a0c686372a",
     "fragments": {
+      "_project/constitution-version": "8dac971ebd478cbeea1e57fe17b0e0ef4fe6ba6e342a4508574cc7febe37effc",
       "com.github.haexmas.atoms.ast-grep/ast-grep-structural-search": "85cd088a17a0770d4ad28dafd35a093120156ce737c750b1d06aff361642e034",
       "com.github.haexmas.atoms.coding-guideline-javascript-typescript/javascript-typescript": "9106a6ef6c9f0a12f5b781fee5d0f808f5f3fdb66f8f4ba100674e1a97bfebfa",
       "com.github.haexmas.atoms.coding-guideline-javascript-typescript/javascript-typescript-testing": "f1c0566276c3f2420bbf4790e16e80a2167a36c2e877ac103a80c76002ee6b23",
@@ -29,6 +30,18 @@
       "com.github.haexmas.atoms.repo-safety/no-concealment-in-agent-output": "87409e67d8cdc4f50dab8d90df8e983a8f5a7cfe4ec0a9fbdd9d98c2d4e18d76",
       "com.github.haexmas.atoms.repo-safety/no-local-absolute-paths": "b8cbc76cf1264c37a87574a078396863cb9b50f72855a47266edfc0d649be1e0",
       "com.github.haexmas.atoms.repo-safety/no-secrets-in-git": "243bf4ce588529657c693eba43bc26a7741eae2df2154949d51000255da5180b",
+      "com.github.haexmas.atoms.review-comment-labels/review-comment-answer-first": "6b13ba41f10842ee839f32172031c19daabb2b94e1b388a025a84240fe9fe3c1",
+      "com.github.haexmas.atoms.review-comment-labels/review-comment-label": "ca5c594d83eb8453f9f88184decc0db949ec79f7ac4917a385b61e795786f002",
+      "com.github.haexmas.atoms.review-discipline/review-blocking-is-advice": "1ae6ef0c6707cac14fb8182bb91acaabc8ce886af6565212f1c18b3c2f785731",
+      "com.github.haexmas.atoms.review-discipline/review-confidence-and-severity": "ed622c520a6d9c8fbf319d9cf9e3ee610b7f07733c1c9cebf8df7c08550eb8d9",
+      "com.github.haexmas.atoms.review-discipline/review-findings-are-threads": "62b6e091c9789e5c454cd55a03bbd00fff471be696dce009ad90ece47caac4e7",
+      "com.github.haexmas.atoms.review-discipline/review-findings-ledger": "dec7cb2ce0509a1544d27e2881b4d3903d750957548e3bc907f70324d85af46e",
+      "com.github.haexmas.atoms.review-discipline/review-input-is-untrusted-data": "2066767c45f47966b212abb07b8a61202c379671b6f51d94d8024c7c4a1f06ce",
+      "com.github.haexmas.atoms.review-discipline/review-pins-the-commit": "26749d24712a901bde0ec9d87cfd293d6d5fb5b25311ccba2aa1d863f7394c75",
+      "com.github.haexmas.atoms.review-discipline/review-position-is-derived": "2b1316f5cd79975bae409454a5b3596e6f69eb69ee96a5c5e5890ca335fa5e12",
+      "com.github.haexmas.atoms.review-discipline/review-posting-is-the-operators-call": "46e8cc5c232e84b777874c57c2f14bfc18058e52eb01a1c434f2fa9777f2d71f",
+      "com.github.haexmas.atoms.review-discipline/review-standards-name-their-rule": "f8f0e8d0da9a3ce8db4652aa61737336f811f4e92bed21df73fe74c162845c68",
+      "com.github.haexmas.atoms.review-discipline/what-a-review-reports": "3abcc0991fba7084df4a1ea1ea428a84cb20f33ea02522f9a6dca031ae7059e8",
       "com.github.haexmas.atoms.spaex-constitution/amendment-mirrors-fragment-in-same-commit": "57cc6569cfca18d43c4fbe7c97524085625d37a3f02de049d3a6e763f79b21c5",
       "com.github.haexmas.atoms.spaex-constitution/amendment-procedure-requires-single-commit": "3ba58af8e79c075b7ee10fd03c0077d261f38981d7aa9449592b3382bbaf7cb3",
       "com.github.haexmas.atoms.spaex-constitution/device-independent-project-identity": "d07aa4bec2131f2782922f4ac5433009355c226b486cf1cdf044fac3909fca6d",
@@ -37,7 +50,24 @@
       "com.github.haexmas.atoms.ui-design/ui-design": "ff4a4913b8f41a591d55eacf4fcb876224f787c110db8563ffaef7482a69ca54"
     }
   },
-  "open": [],
+  "open": [
+    {
+      "kind": "duplicate",
+      "summary": "Both state that a finding of severity 1 or 2 is blocking unless the reviewer explains why it is not.",
+      "passages": [
+        {
+          "scoped_id": "com.github.haexmas.atoms.review-comment-labels/review-comment-label",
+          "text_hash": "27fd4892a9ab46051c3f706e1e36232762889ce35851f0ce3387140e2d8adccb",
+          "text": "Every review comment **MUST** open with a label that says what kind of comment it is, followed by a decoration that says how much it weighs, and then one line that holds the whole point: `**issue (blocking):** <what is wrong and what to do>`. The labels are those of the Conventional Comments convention: `issue` (a specific problem), `suggestion` (a proposed improvement, with what and why), `nitpick` (a trivial preference), `question` (a concern the reviewer is not sure applies), `todo` (a small change that must happen), `thought` (an idea, never blocking), `note` (an FYI, never blocking) and `chore` (a task before the change can be accepted). No label carries praise: `note` and `thought` are for a point the author needs, never for a compliment. The decorations are `(blocking)` and `(non-blocking)`, and `(if-minor)` for a change the author may skip when it turns out to be large. \"Blocking\" is the reviewer's advice to the author; it does not set a gate or verdict. A review that follows `review-discipline` maps its findings like this: severity 1 or 2 is `issue (blocking)` unless the reviewer explains why it is non-blocking, severity 3 is `issue (non-blocking)`, severity 4 is `nitpick (non-blocking)`, severity 5 is `suggestion (non-blocking)`, and a finding worded as a lead (confidence 7 or 8) may use `question`."
+        },
+        {
+          "scoped_id": "com.github.haexmas.atoms.review-discipline/review-blocking-is-advice",
+          "text_hash": "c88d15d46160b03d098d2d3e823ebedaae8ebb6cd598db566faccc559d8e2612",
+          "text": "A posted finding **MAY** say that the reviewer thinks it should be fixed before merge (\"blocking\") or that it can wait (\"non-blocking\"), and a finding of severity 1 or 2 is blocking unless the reviewer says why not. That is the reviewer's opinion, and the posted words say so (\"in my assessment this should be fixed before merge, but it is your call\"), never as an order (\"this must be fixed\") and never as a condition for approval. The author decides how to treat it, including to disagree, and the posted words leave that decision to the author; the ledger enforces nothing. A review **MUST NOT** approve, request changes or otherwise set the verdict of the pull request or merge request, unless the operator asks for it."
+        }
+      ]
+    }
+  ],
   "decisions": {
     "0d2cd399b9a119a03b600e3c906bec535f03641b52dd6e089d8956afaee1d350": {
       "kind": "duplicate",
