@@ -6,14 +6,23 @@
 //! results live in three `_no_sync` tables of the vault file ([`store`]); nothing here writes to a
 //! table that syncs. One run at a time ([`guard`]).
 
+pub mod cleanup;
 pub mod commands;
 pub mod declaration;
 pub mod eligibility;
 pub mod guard;
+pub mod host;
 pub mod owner;
 pub mod published;
+pub mod report;
+pub mod run_commands;
+pub mod run_log;
+pub mod run_ops;
+pub mod runner;
 pub mod store;
 pub mod suite;
+pub mod suites;
+pub mod window_checks;
 
 /// The kind of the runs, results and saved reports in the registry of spec 112.
 pub const KIND: &str = "self-test";
@@ -25,6 +34,9 @@ pub const EVENT_STATE: &str = "selftest://state";
 /// The checks the window has to run itself: `{ runId, checks }`.
 pub const EVENT_WINDOW_CHECKS: &str = "selftest://window-checks";
 
+#[cfg(test)]
+#[path = "cleanup_tests.rs"]
+mod cleanup_tests;
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod commands_tests;
@@ -38,8 +50,23 @@ mod eligibility_tests;
 #[path = "guard_tests.rs"]
 mod guard_tests;
 #[cfg(test)]
+#[path = "host_tests.rs"]
+mod host_tests;
+#[cfg(test)]
+#[path = "measurement_tests.rs"]
+mod measurement_tests;
+#[cfg(test)]
 #[path = "owner_tests.rs"]
 mod owner_tests;
+#[cfg(test)]
+#[path = "report_tests.rs"]
+mod report_tests;
+#[cfg(test)]
+#[path = "run_ops_tests.rs"]
+mod run_ops_tests;
+#[cfg(test)]
+#[path = "runner_tests.rs"]
+mod runner_tests;
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod store_tests;
@@ -49,3 +76,6 @@ mod suite_tests;
 #[cfg(test)]
 #[path = "test_support.rs"]
 pub(crate) mod test_support;
+#[cfg(test)]
+#[path = "window_checks_tests.rs"]
+mod window_checks_tests;

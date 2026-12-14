@@ -4,8 +4,10 @@
 //! Every write asks the write barrier of spec 112 for the kind `self-test` first, so a deletion of
 //! the kind never races a run that is still writing results.
 
-use haex_crdt::rusqlite::params;
+use haex_crdt::rusqlite::{self, params, Connection};
 use haex_crdt::CrdtTransaction;
+use serde::Serialize;
+use ts_rs::TS;
 
 use super::KIND;
 use crate::error::HaexError;
@@ -64,12 +66,16 @@ pub struct ResultRow {
 }
 
 /// A run in the list, with the space its rows take.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
 pub struct RunSummary {
     pub run_id: String,
+    #[ts(type = "number")]
     pub started_at_ms: i64,
     pub state: String,
     pub vault_kind: String,
+    #[ts(type = "number")]
     pub bytes: i64,
 }
 
@@ -122,6 +128,47 @@ pub fn finish_run(
         ],
     )?;
     Ok(())
+}
+
+/// Notes the file a report was saved to.
+pub fn set_report_file(
+    tx: &mut CrdtTransaction<'_>,
+    run_id: &str,
+    path: &str,
+) -> haex_crdt::Result<()> {
+    writers_allowed()?;
+    tx.execute(
+        "UPDATE selftest_runs_no_sync SET report_file = ?2 WHERE run_id = ?1",
+        params![run_id, path],
+    )?;
+    Ok(())
+}
+
+/// Deletes a run and its results on the raw connection, in one transaction. The caller holds the
+/// deletion barrier of the kind (`local_data::clear::clear_rows`), so nothing writes meanwhile.
+#[allow(clippy::disallowed_methods)]
+pub fn delete_run_rows(conn: &Connection, run_id: &str) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "DELETE FROM selftest_results_no_sync WHERE run_id = ?1",
+        params![run_id],
+    )?;
+    tx.execute(
+        "DELETE FROM selftest_runs_no_sync WHERE run_id = ?1",
+        params![run_id],
+    )?;
+    tx.commit()
+}
+
+/// Marks every run still `running` as `interrupted`; returns how many there were. A run is still
+/// `running` at a start only when the app ended while it went.
+pub fn interrupt_running(tx: &mut CrdtTransaction<'_>, now_ms: i64) -> haex_crdt::Result<usize> {
+    writers_allowed()?;
+    tx.execute(
+        "UPDATE selftest_runs_no_sync SET state = 'interrupted', ended_at_ms = ?1 \
+         WHERE state = 'running'",
+        params![now_ms],
+    )
 }
 
 /// Writes one result of a run as it arrives.

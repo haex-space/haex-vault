@@ -26,7 +26,9 @@
   const WATCH_MS = 15000
   const NONE_MS = 900
   // How long a banner without a way to reject stays before the agent is told it stays.
-  const GIVE_UP_MS = 1200
+  // Some pages enable their reject button only after a short delay. Wait long enough for that
+  // state change before reporting a banner as one the agent cannot decline.
+  const GIVE_UP_MS = 2500
   // How long a save button may stay unavailable, after everything that can be declined was, before
   // the panel counts as a consent wall.
   const WALL_MS = 1500
@@ -300,12 +302,37 @@
 
   let openedSettings = false
   let bannerSince = 0
+  let rejectPressed = null
+  let rejectPressedAt = 0
   const attempt = () => {
     if (consent.state === 'declined' || consent.stopped) return
     const found = look()
+    if (rejectPressed) {
+      // Do not report a direct reject as successful just because click() returned. Some pages
+      // keep the banner when a choice was not accepted; wait until the button leaves the page.
+      if (!rejectPressed.isConnected || !visible(rejectPressed)) {
+        done('declined', 'consent:declined')
+      } else if (
+        performance.now() - rejectPressedAt > GIVE_UP_MS &&
+        consent.state !== 'open'
+      ) {
+        done('open', 'consent:open')
+      }
+      return
+    }
     if (found.reject) {
+      const now = performance.now()
+      if (!enabled(found.reject)) {
+        bannerSince ||= now
+        if (now - bannerSince > GIVE_UP_MS && consent.state !== 'open') {
+          done('open', 'consent:open')
+        }
+        return
+      }
       found.reject.click()
-      done('declined', 'consent:declined')
+      rejectPressed = found.reject
+      rejectPressedAt = now
+      pressedAt = rejectPressedAt
       return
     }
     if (found.panel) {
