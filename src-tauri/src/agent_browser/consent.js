@@ -324,6 +324,16 @@
     }
     if (found.reject) {
       found.reject.click()
+      // Some buttons update the page synchronously. Publish success in the same
+      // turn so a page read cannot observe the choice while consent is still open.
+      if (
+        !found.reject.isConnected ||
+        !visible(found.reject) ||
+        !look().banner
+      ) {
+        done('declined', 'consent:declined')
+        return
+      }
       rejectPressed = found.reject
       rejectPressedAt = performance.now()
       pressedAt = rejectPressedAt
