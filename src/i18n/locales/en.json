@@ -2284,6 +2284,20 @@
       "loading": "Loading messages …",
       "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
       "older": "Load older",
+      "ticket": {
+        "open": "Open ticket",
+        "preview": "What will be shared",
+        "title": "Title",
+        "linkBody": "Text the form receives",
+        "shortened": "The full text is too long for the form. “Public ticket” copies it first; paste it into the form's text field:",
+        "ways": "A bug in HaexVault belongs in a public ticket. A security issue never belongs in a public ticket: report it privately, the text is copied for that.",
+        "public": "Public ticket",
+        "copy": "Copy",
+        "copied": "Ticket copied",
+        "pasteHint": "Full text copied. Paste it into the ticket's text field.",
+        "security": "Report security issue privately",
+        "securityCopied": "Text copied. Paste it into the private report."
+      },
       "filters": {
         "title": "Filters",
         "kinds": "Kind",

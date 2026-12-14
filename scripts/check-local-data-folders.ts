@@ -19,6 +19,8 @@ const ALLOWED: Record<string, string> = {
   'files/picked.rs': 'lists the roots a picked path may lie in, no storage',
   'files/local/places.rs':
     'lists the roots the file browser denies, no storage',
+  'message_history/commands.rs':
+    'reads the Android home path only to scrub device-private paths from exported reports',
 }
 
 function* rustFiles(dir: string): Generator<string> {

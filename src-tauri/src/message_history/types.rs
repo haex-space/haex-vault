@@ -165,3 +165,34 @@ pub struct MessageHistoryReach {
     #[ts(type = "number | null")]
     pub extensions: Option<i64>,
 }
+
+/// The entry a ticket is drafted from (`contracts/commands.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct MessageHistoryEntryRef {
+    pub source: MessageHistorySource,
+    pub key: String,
+    /// Unix milliseconds.
+    #[ts(type = "number")]
+    pub at: i64,
+}
+
+/// The draft of a bug ticket (research R10, R11); every text has passed `report::scrub`. Nothing is
+/// opened or sent by building it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct MessageHistoryTicket {
+    pub title: String,
+    pub environment: String,
+    /// The full draft: for "Kopieren" and the preview.
+    pub body: String,
+    /// The body the link carries: `body`, or its short form when `shortened`.
+    pub link_body: String,
+    /// The new-issue form with `title` and `linkBody`, at most 7 000 characters.
+    pub link: String,
+    /// The link holds the short body; the full one is to be pasted.
+    pub shortened: bool,
+    /// The repository's private vulnerability report, for a security finding.
+    pub security_link: String,
+}

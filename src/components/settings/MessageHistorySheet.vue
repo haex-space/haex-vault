@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One entry of "Meldungen" opened (spec 117 US2): its full text, a copy of it, and what happened
- * around it, the entries of every source from 10 seconds before to 10 seconds after it (research
+ * One entry of "Meldungen" opened (spec 117 US2, US4): its full text, a copy of it, a bug ticket
+ * drafted from it (`SettingsMessageHistoryTicket`), and what happened around it, the entries of every source from 10 seconds before to 10 seconds after it (research
  * R8), with the entry itself marked. Log and extension texts are technical detail and stand in
  * monospace.
  */
@@ -138,6 +138,8 @@ async function copyAsync() {
               {{ t('settings.messageHistory.sheet.copy') }}
             </UiButton>
           </div>
+
+          <SettingsMessageHistoryTicket :entry="entry" :copy="copyText" />
 
           <SettingsGroup
             :label="t('settings.messageHistory.sheet.around')"
