@@ -210,6 +210,39 @@ async function assertNeighbours(
   ctx.step('the cause stands next to the error', JSON.stringify(last))
 }
 
+/** Drafts a ticket from the open entry and checks the preview shows the title, the environment
+ * and the entry, before anything leaves (quickstart M5, FR-010a). The form itself is not opened. */
+async function assertTicketPreview(
+  ctx: ScenarioContext,
+  instance: Instance,
+  error: string,
+): Promise<void> {
+  await instance.click('message-history-ticket')
+  let shown = { title: '', body: '' }
+  try {
+    await ctx.waitFor('the ticket preview', async () => {
+      shown = await instance.exec<{ title: string; body: string }>(
+        `const text = (hook) => document.querySelector('[data-testid="' + hook + '"]')?.textContent ?? ''; return { title: text('message-history-ticket-title'), body: text('message-history-ticket-link-body') }`,
+      )
+      const title = shown.title.replace(/^\[error\] /, '')
+      return (
+        shown.title.startsWith('[error] ') &&
+        title.length > 0 &&
+        error.startsWith(title) &&
+        shown.body.includes('### Environment') &&
+        shown.body.includes(title)
+      )
+    })
+  } catch (failure) {
+    throw new Error(`${String(failure)}\npreview ${JSON.stringify(shown)}`, {
+      cause: failure,
+    })
+  }
+  await instance.waitForDisplayed('message-history-ticket-public')
+  await instance.waitForDisplayed('message-history-ticket-security')
+  ctx.step('the ticket preview shows what will be shared', shown.title)
+}
+
 // Spec 117 quickstart M1, M2 and M4: every toast shown in an unlocked vault is kept and listed on
 // "Meldungen" with its kind and text once it is gone from the screen, and still after a restart; the
 // toast of a wrong passphrase, shown before the unlock, is not. The lines of the diagnostic log and
@@ -332,5 +365,6 @@ scenario(
     await assertListed(ctx, third, expected, wrong.trim())
     ctx.step('still listed after a restart')
     await assertNeighbours(ctx, third, error.trim())
+    await assertTicketPreview(ctx, third, error.trim())
   },
 )

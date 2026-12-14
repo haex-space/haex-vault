@@ -399,3 +399,54 @@ async fn the_filters_of_a_query_reach_every_source() {
     );
     assert!(page.more, "the error line of the log also matches");
 }
+
+#[tokio::test]
+async fn a_ticket_is_drafted_from_the_entry_and_its_neighbours_without_personal_details() {
+    let f = Fixture::new();
+    f.toast("Import fehlgeschlagen", 0).await;
+    f.write_log(&[(-800, Level::Warn, "could not read /home/anna/old.db")]);
+    let values = ScrubValues {
+        homes: vec!["/home/anna".to_owned()],
+        user: Some("anna".to_owned()),
+        hosts: Vec::new(),
+    };
+    let environment = Environment::of_device("standard");
+    let entry = |key: &str| MessageHistoryEntryRef {
+        source: MessageHistorySource::Toast,
+        key: key.to_owned(),
+        at: f.at(0),
+    };
+    let ticket = ticket_for(
+        &f.db,
+        f.device,
+        f.folder(),
+        entry("Import fehlgeschlagen"),
+        &environment,
+        &values,
+        f.now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(ticket.title, "[error] Import fehlgeschlagen");
+    assert!(
+        ticket.body.contains("could not read ~/old.db"),
+        "{}",
+        ticket.body
+    );
+    assert!(!ticket.body.contains("anna"));
+
+    let missing = ticket_for(
+        &f.db,
+        f.device,
+        f.folder(),
+        entry("gone"),
+        &environment,
+        &values,
+        f.now(),
+    )
+    .await;
+    assert!(
+        matches!(missing, Err(HaexError::NotFound { .. })),
+        "{missing:?}"
+    );
+}
