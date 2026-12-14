@@ -64,6 +64,38 @@ impl Query for CrdtTransaction<'_> {
     }
 }
 
+/// A plain SQLite connection behind the [`Query`] interface, for the bootstrap hook, which gets
+/// the crate's transaction before the CRDT write path exists.
+pub struct Raw<'a>(pub &'a haex_crdt::rusqlite::Connection);
+
+impl Query for Raw<'_> {
+    fn query_row<T, F>(
+        &mut self,
+        sql: &str,
+        params: &[&dyn ToSql],
+        f: F,
+    ) -> haex_crdt::Result<Option<T>>
+    where
+        F: FnOnce(&Row<'_>) -> haex_crdt::rusqlite::Result<T>,
+    {
+        Ok(self.0.query_row(sql, params, f).optional()?)
+    }
+
+    fn query_map<T, F>(
+        &mut self,
+        sql: &str,
+        params: &[&dyn ToSql],
+        f: F,
+    ) -> haex_crdt::Result<Vec<T>>
+    where
+        F: FnMut(&Row<'_>) -> haex_crdt::rusqlite::Result<T>,
+    {
+        let mut statement = self.0.prepare(sql)?;
+        let rows = statement.query_map(params, f)?;
+        Ok(rows.collect::<haex_crdt::rusqlite::Result<Vec<T>>>()?)
+    }
+}
+
 /// haex-crdt's read-only view behind the [`Query`] interface.
 pub struct Reader<'a, 'c> {
     conn: &'a ReadOnlyConnection<'c>,

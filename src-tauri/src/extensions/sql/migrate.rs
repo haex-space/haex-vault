@@ -7,14 +7,16 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use haex_crdt::db::error::DatabaseError;
 use haex_crdt::rusqlite::params;
-use haex_crdt::{GuardedWriteOptions, SqlGuard};
+use haex_crdt::{CrdtSetupError, GuardedWriteOptions, SqlGuard};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::authorizer::{self, MigrationPhase, PhaseCell, MIGRATION_JOURNAL};
 use super::exec::limits_of;
 use super::migrate_rules::{plan, Step};
+use super::parse::violation;
 use crate::extensions::default_limits::MIGRATION_TIMEOUT_MS;
 use crate::extensions::error::BridgeError;
 use crate::extensions::ids::TablePrefix;
@@ -229,12 +231,33 @@ fn apply(
             Ok(())
         },
     )
-    .map_err(|e| MigrationError::Failed {
-        name: migration.name.clone(),
-        message: e
-            .sqlite_error()
-            .map_or_else(|| e.to_string(), ToString::to_string),
+    .map_err(|e| match key_rule_violation(&e) {
+        Some(message) => MigrationError::Refused {
+            name: migration.name.clone(),
+            error: Box::new(violation(message)),
+        },
+        None => MigrationError::Failed {
+            name: migration.name.clone(),
+            message: e
+                .sqlite_error()
+                .map_or_else(|| e.to_string(), ToString::to_string),
+        },
     })
+}
+
+/// haex-crdt's refusal of a synced table whose primary key breaks its rule: one `NOT NULL` column
+/// that is no foreign key (spec 118, FR-005a). The crate checks it when it sets up the table's
+/// triggers in the migration's write, which then rolls back; its message names the table.
+fn key_rule_violation(error: &haex_crdt::Error) -> Option<String> {
+    match error {
+        haex_crdt::Error::Database(DatabaseError::CrdtSetup(
+            setup @ (CrdtSetupError::PrimaryKeyMissing { .. }
+            | CrdtSetupError::PrimaryKeyComposite { .. }
+            | CrdtSetupError::PrimaryKeyForeignKey { .. }
+            | CrdtSetupError::PrimaryKeyNullable { .. }),
+        )) => Some(setup.to_string()),
+        _ => None,
+    }
 }
 
 /// Held while migrations are read and applied: two starts at once (two tabs of a session restore)

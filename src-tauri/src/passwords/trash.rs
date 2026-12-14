@@ -19,6 +19,7 @@ use super::model::{Target, TargetKind};
 use super::{binaries, clock, TRASH_GROUP_ID, WALLET_GROUP_ID};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
+use crate::sync::row_ids::row_id_sql;
 
 fn invalid(reason: &str) -> HaexError {
     HaexError::InvalidInput {
@@ -145,8 +146,12 @@ fn trash_item(tx: &mut CrdtTransaction<'_>, item_id: &str) -> Result<()> {
         )?;
     } else {
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id, trashed_from_group_id) \
-             VALUES (?1, ?2, ?3)",
+            concat!(
+                "INSERT INTO haex_passwords_group_items \
+                 (id, item_id, group_id, trashed_from_group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, ?2, ?3)"
+            ),
             params![item_id, TRASH_GROUP_ID, from],
         )?;
     }

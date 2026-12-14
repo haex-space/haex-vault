@@ -22,4 +22,5 @@ pub mod resume_protocol;
 pub mod resume_record;
 pub mod status;
 pub mod text;
+mod trust;
 pub mod wire;

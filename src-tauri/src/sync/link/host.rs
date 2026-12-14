@@ -15,6 +15,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio_util::sync::CancellationToken;
 
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{LinkCode, Role, Transcript};
@@ -87,6 +88,7 @@ pub async fn run<W, R, F>(
     decision: F,
     mut on_progress: impl FnMut([u8; 32], LinkProgress),
     timings: &mut LinkTimings,
+    cancel: &CancellationToken,
 ) -> Result<Outcome, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
@@ -166,6 +168,21 @@ where
     let secret = host.code.session_secret(&nonce_h, &nonce_n);
     let prepared = prepare(host, joiner, as_main, *secret).await?;
     write_value(send, &LinkMessage::Decision { accepted: true }, FRAME_LIMIT).await?;
+    let trust_sent = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(LinkError::Aborted(AbortReason::Cancelled)),
+        result = super::trust::send_trust(send, host.replica) => result,
+    };
+    if let Err(error) = trust_sent {
+        // No `Plan` went out, so the joiner holds no link id to continue with: the record
+        // `prepare` stored would only linger as a paused link nobody can resume.
+        let (replica, link_id) = (Arc::clone(host.replica), prepared.link_id);
+        let _ = tokio::task::spawn_blocking(move || {
+            replica.db().write(|tx| pending::delete(tx, &link_id))
+        })
+        .await;
+        return Err(error);
+    }
 
     let replica = Arc::clone(host.replica);
     let mut outbox =
@@ -256,3 +273,6 @@ pub(super) mod resume_support;
 #[cfg(test)]
 #[path = "host_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "vanishing_joiner.rs"]
+mod vanishing_joiner;

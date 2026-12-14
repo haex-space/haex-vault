@@ -107,9 +107,9 @@ fn a_set_of_a_mebibyte_arrives_whole_or_not_at_all() {
     insert(&a, ID, &blob, &pack_hash(&blob));
 
     // Pages of 64 KiB: the row comes in parts, and the other device shows it only after the last.
-    let (theirs, floors) = b.replica.pull_vector().expect("vector");
+    let theirs = b.replica.pull_vector().expect("vector");
     let mut outbox = serve_pull_with_budget(&a.replica, &theirs, 64 * 1024).expect("serve");
-    let mut inbox = Inbox::new().refetching(floors);
+    let mut inbox = Inbox::new();
     let mut pages = 0;
     while let Some(page) = outbox.next_page() {
         let last = !page.more;

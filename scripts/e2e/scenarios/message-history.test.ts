@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import type { ScenarioContext } from '../lib/scenario.ts'
+import { createAndUnlock, unwrap, waitForWorkspace } from '../lib/flows.ts'
+import { typeChecked, valueOf } from '../lib/fields.ts'
 import {
-  createAndUnlock,
-  openLauncher,
-  unwrap,
-  waitForWorkspace,
-} from '../lib/flows.ts'
-import { typeChecked } from '../lib/fields.ts'
-import { PROCESS_END_LIMIT_MS } from '../lib/close-promises.ts'
-import { openSettings, runAction, waitForLocation } from '../lib/settings.ts'
+  KEY,
+  openSettings,
+  runAction,
+  waitForLocation,
+} from '../lib/settings.ts'
 import { errorToasts, successToasts } from '../lib/toasts.ts'
 import {
   fixture,
@@ -17,50 +16,28 @@ import {
   openFromLauncher,
   probeRequest,
 } from '../lib/extensions.ts'
-
-type Instance = Awaited<ReturnType<ScenarioContext['startInstance']>>
+import {
+  listed,
+  lock,
+  openMessages,
+  toastsOf,
+  waitForToastsGone,
+  WARNING_TOAST,
+  type Instance,
+  type Listed,
+} from '../lib/message-history.ts'
 
 const VAULT = 'e2e-message-history'
-const WARNING_TOAST = '[data-sonner-toast][data-type="warning"]'
-const TOASTS_GONE_MS = 30_000
 /** A real line of the diagnostic log (origin `ui`), written just before the error toast. */
 const CAUSE = 'e2e-message-history: the cause of the next error'
 const EXTENSION_ERROR = 'e2e-message-history: the probe failed'
-
-interface Listed {
-  kind: string
-  text: string
-  source?: string
-  /** The name of the extension that wrote it. */
-  origin?: string
-}
+/** A search no entry matches. */
+const NO_MATCH = 'e2e-message-history: nowhere to be found'
 
 interface Neighbour {
   source: string
   current: boolean
   text: string
-}
-
-/** Closes the vault, which ends the app (spec 013), and lets go of the driver. */
-async function lock(instance: Instance): Promise<void> {
-  await openLauncher(instance)
-  await instance.press('lock-instance')
-  await instance.waitForEnd(PROCESS_END_LIMIT_MS)
-  await instance.stop()
-}
-
-function toastsOf(instance: Instance, selector: string): Promise<string[]> {
-  return instance.exec<string[]>(
-    `return [...document.querySelectorAll(arguments[0])].map((toast) => toast.textContent || '')`,
-    [selector],
-  )
-}
-
-/** The entries of "Meldungen" as listed: their kind and their text. */
-function listed(instance: Instance): Promise<Listed[]> {
-  return instance.exec<Listed[]>(
-    `return [...document.querySelectorAll('[data-testid="message-history-entry"]')].map((entry) => ({ kind: entry.dataset.kind ?? '', source: entry.dataset.source ?? '', text: (entry.textContent ?? '').trim() }))`,
-  )
 }
 
 /** The neighbours the open sheet lists. */
@@ -82,25 +59,93 @@ function openEntry(
   )
 }
 
-async function openMessages(instance: Instance): Promise<void> {
-  const opened = await runAction(instance, 'wm.app.open', {
-    appId: 'system.settings',
-    at: '/general/messages',
-  })
-  assert.ok(opened.ok, JSON.stringify(opened))
-  await waitForLocation(instance, 'general.messages')
+/** Ticks `value` in the filter select `hook` and closes its list. */
+async function tick(instance: Instance, hook: string, value: string) {
+  await instance.click(hook)
+  await instance.click(`[role="menuitemcheckbox"][data-value="${value}"]`)
+  await instance.typeToFocused(KEY.escape)
 }
 
-/** Waits until every toast of the three kinds is gone from the screen. */
-async function waitForToastsGone(ctx: ScenarioContext, instance: Instance) {
-  await ctx.waitFor(
-    'the toasts to be gone from the screen',
-    async () =>
-      (await errorToasts(instance)).length === 0 &&
-      (await successToasts(instance)).length === 0 &&
-      (await toastsOf(instance, WARNING_TOAST)).length === 0,
-    { timeoutMs: TOASTS_GONE_MS },
+/** Waits until every listed entry passes `keep` and every text of `want` is listed. */
+async function assertFiltered(
+  ctx: ScenarioContext,
+  instance: Instance,
+  what: string,
+  keep: (entry: Listed) => boolean,
+  want: string[],
+): Promise<void> {
+  let last: Listed[] = []
+  try {
+    await ctx.waitFor(what, async () => {
+      last = await listed(instance)
+      return (
+        last.length > 0 &&
+        last.every(keep) &&
+        want.every((text) => last.some((entry) => entry.text.includes(text)))
+      )
+    })
+  } catch (error) {
+    throw new Error(
+      `${String(error)}\nwanted ${JSON.stringify(want)}\nlisted ${JSON.stringify(last, null, 2)}`,
+      { cause: error },
+    )
+  }
+  ctx.step(what, JSON.stringify(last))
+}
+
+/** Each filter narrows the list, a search that matches nothing offers the reset, the filters stay
+ * when the page is left, and the reset brings the full list back (quickstart M3). */
+async function assertFilters(
+  ctx: ScenarioContext,
+  instance: Instance,
+  expected: Listed[],
+  absent: string,
+): Promise<void> {
+  await tick(instance, 'message-history-kinds', 'error')
+  await assertFiltered(
+    ctx,
+    instance,
+    'only errors listed',
+    (entry) => entry.kind === 'error',
+    [EXTENSION_ERROR],
   )
+  await tick(instance, 'message-history-sources', 'extension')
+  await assertFiltered(
+    ctx,
+    instance,
+    'only extension errors listed',
+    (entry) => entry.kind === 'error' && entry.source === 'extension',
+    [EXTENSION_ERROR],
+  )
+  await tick(instance, 'message-history-kinds', '')
+  await tick(instance, 'message-history-sources', '')
+  await typeChecked(instance, 'message-history-search', CAUSE.toUpperCase())
+  await assertFiltered(
+    ctx,
+    instance,
+    'the search finds the log line without regard to case',
+    (entry) => entry.text.includes(CAUSE),
+    [CAUSE],
+  )
+  await typeChecked(instance, 'message-history-search', NO_MATCH)
+  await instance.waitForDisplayed('message-history-reset')
+  ctx.step('a search without a match offers the reset')
+
+  const left = await runAction(instance, 'wm.app.open', {
+    appId: 'system.settings',
+    at: '/general/basic',
+  })
+  assert.ok(left.ok, JSON.stringify(left))
+  await waitForLocation(instance, 'general.basic')
+  await openMessages(instance)
+  assert.equal(await valueOf(instance, 'message-history-search'), NO_MATCH)
+  await instance.waitForDisplayed('message-history-reset')
+  ctx.step('the filters stay when the page is left')
+
+  await instance.click('message-history-reset')
+  await assertListed(ctx, instance, expected, absent)
+  assert.equal(await valueOf(instance, 'message-history-search'), '')
+  ctx.step('the reset brings the full list back')
 }
 
 /** Asserts that every expected toast is listed with its kind, and the unexpected one is not. */
@@ -163,6 +208,39 @@ async function assertNeighbours(
     )
   }
   ctx.step('the cause stands next to the error', JSON.stringify(last))
+}
+
+/** Drafts a ticket from the open entry and checks the preview shows the title, the environment
+ * and the entry, before anything leaves (quickstart M5, FR-010a). The form itself is not opened. */
+async function assertTicketPreview(
+  ctx: ScenarioContext,
+  instance: Instance,
+  error: string,
+): Promise<void> {
+  await instance.click('message-history-ticket')
+  let shown = { title: '', body: '' }
+  try {
+    await ctx.waitFor('the ticket preview', async () => {
+      shown = await instance.exec<{ title: string; body: string }>(
+        `const text = (hook) => document.querySelector('[data-testid="' + hook + '"]')?.textContent ?? ''; return { title: text('message-history-ticket-title'), body: text('message-history-ticket-link-body') }`,
+      )
+      const title = shown.title.replace(/^\[error\] /, '')
+      return (
+        shown.title.startsWith('[error] ') &&
+        title.length > 0 &&
+        error.startsWith(title) &&
+        shown.body.includes('### Environment') &&
+        shown.body.includes(title)
+      )
+    })
+  } catch (failure) {
+    throw new Error(`${String(failure)}\npreview ${JSON.stringify(shown)}`, {
+      cause: failure,
+    })
+  }
+  await instance.waitForDisplayed('message-history-ticket-public')
+  await instance.waitForDisplayed('message-history-ticket-security')
+  ctx.step('the ticket preview shows what will be shared', shown.title)
 }
 
 // Spec 117 quickstart M1, M2 and M4: every toast shown in an unlocked vault is kept and listed on
@@ -269,6 +347,7 @@ scenario(
     ]
     await assertListed(ctx, second, expected, wrong.trim())
     ctx.step('the missed toasts are listed')
+    await assertFilters(ctx, second, expected, wrong.trim())
 
     await lock(second)
     const third = await ctx.startInstance({ reusesRoot: first.root })
@@ -286,5 +365,6 @@ scenario(
     await assertListed(ctx, third, expected, wrong.trim())
     ctx.step('still listed after a restart')
     await assertNeighbours(ctx, third, error.trim())
+    await assertTicketPreview(ctx, third, error.trim())
   },
 )

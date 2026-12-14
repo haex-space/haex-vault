@@ -769,6 +769,11 @@
           "purpose": "Results and saved reports of the self-test.",
           "loss": "The results and saved reports of all self-test runs are gone."
         },
+        "self-test-state": {
+          "name": "Self-test state",
+          "purpose": "Whether this vault is declared a test vault, the reference-device mark and the run in progress.",
+          "reason": "Deleting it would end the declaration of the test vault while a run may be going on."
+        },
         "extension-logs": {
           "name": "Logs of extensions",
           "purpose": "What extensions wrote to their own logs on this device.",
@@ -883,6 +888,11 @@
           "name": "Change tracking of the vault",
           "purpose": "Which tables changed and how changes are written down.",
           "reason": "Deleting it breaks the sync of this vault."
+        },
+        "agent-host": {
+          "name": "Agent host",
+          "purpose": "What agents on this device did when controlled from another device, and the commands it took.",
+          "reason": "Deleting it would let a command that is still valid run a second time."
         },
         "installation": {
           "name": "Identity of this installation",
@@ -2274,6 +2284,45 @@
       "loading": "Loading messages …",
       "empty": "No messages yet. What the app shows in this vault is listed here from now on.",
       "older": "Load older",
+      "clear": {
+        "action": "Clear history",
+        "description": "Delete the app's kept messages and the diagnostic log of this device",
+        "title": "Clear the history?",
+        "body": "The app's kept messages and the diagnostic log of this vault are deleted permanently on this device. The extension logs stay.",
+        "cancel": "Cancel",
+        "confirm": "Delete permanently",
+        "partly": "The history was not cleared completely",
+        "failed": "The history could not be cleared"
+      },
+      "ticket": {
+        "open": "Open ticket",
+        "preview": "What will be shared",
+        "title": "Title",
+        "linkBody": "Text the form receives",
+        "shortened": "The full text is too long for the form. “Public ticket” copies it first; paste it into the form's text field:",
+        "ways": "A bug in HaexVault belongs in a public ticket. A security issue never belongs in a public ticket: report it privately, the text is copied for that.",
+        "public": "Public ticket",
+        "copy": "Copy",
+        "copied": "Ticket copied",
+        "pasteHint": "Full text copied. Paste it into the ticket's text field.",
+        "security": "Report security issue privately",
+        "securityCopied": "Text copied. Paste it into the private report."
+      },
+      "filters": {
+        "title": "Filters",
+        "kinds": "Kind",
+        "sources": "Source",
+        "search": "Search",
+        "searchPlaceholder": "Text or origin",
+        "all": "All",
+        "sourceNames": {
+          "toast": "Messages of the app",
+          "log": "Log lines",
+          "extension": "Extension logs"
+        },
+        "noMatch": "No entry matches the filters.",
+        "reset": "Reset filters"
+      },
       "kinds": {
         "error": "Error",
         "warning": "Warning",
@@ -3809,7 +3858,8 @@
       "migration_missing": "This version lacks an applied migration",
       "database_unavailable": "The database was not available",
       "parked_limit": "Too much data waits for the installation; syncing this extension pauses until it is installed here or removed with “delete data”",
-      "dev_prefix_conflict": "A development version runs on this device"
+      "dev_prefix_conflict": "A development version runs on this device",
+      "incompatible_table": "A table of this version is keyed in a way the sync no longer allows; its data stays on this device until an update of the extension moves it"
     },
     "dev": {
       "badge": "Dev",
@@ -5603,7 +5653,7 @@
     },
     "standard": "Standard",
     "standardHint": "Applies to all agents without an agent profile of their own, including ones that register later.",
-    "intro": "An agent profile sets what an agent may do, for every kind of access at once. “Standard” applies to all agents: external ones, subscription agents and local models. For particular agents, create an agent profile of their own and add them to it; an agent can be in several agent profiles, but only one is active. The chat offers only the models of the active agent profile.",
+    "intro": "An agent profile sets what an agent may do, for every kind of access at once. “Standard” applies to all agents: external ones, subscription agents and local models. For particular agents, create an agent profile of their own and add them to it. An external agent is in exactly one agent profile, whose rights always apply to it. Models can be in several, but only one is active; the chat offers only the models of the active agent profile.",
     "kind": {
       "external": "External agent",
       "builtin": "Local agent",
@@ -5638,6 +5688,7 @@
       "remove": "Remove",
       "removeNamed": "Remove {name} from the agent profile",
       "addLabel": "Add an agent",
+      "moveFrom": "{name} (leaves “{from}”)",
       "add": "Choose an agent or model …"
     },
     "models": {
@@ -5650,8 +5701,9 @@
       "profile": "Member of agent profile"
     },
     "registration": {
-      "profileHint": "The agent becomes a member of this agent profile. You find more on its page later.",
-      "rightsHint": "The agent has these rights when the chosen agent profile is the active one, else those of “Standard”. Change them under AI → Agent profiles."
+      "profileHint": "The agent is in exactly this agent profile. You can change it later on the profile's page.",
+      "rightsTitle": "Rights of this agent profile",
+      "rightsHint": "The agent has these rights whichever agent profile is active. Change them under AI → Agent profiles."
     },
     "errors": {
       "name_empty": "The agent profile needs a name.",

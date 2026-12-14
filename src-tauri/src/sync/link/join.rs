@@ -138,6 +138,7 @@ where
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the host's decision")),
     }
+    let trusted_vault = super::trust::receive_trust(send, recv, join.replica).await?;
 
     let plan_total = match expect_value(recv, FRAME_LIMIT).await? {
         LinkMessage::Plan { total, link_id } => {
@@ -172,6 +173,7 @@ where
         recv,
         join.replica,
         plan_total,
+        remote_endpoint,
         &mut |progress| {
             // Only after the page is stored, and only ever up: what a continuation starts from.
             if let Err(error) = join
@@ -194,13 +196,15 @@ where
         snapshot,
         *join.code.session_secret(&nonce_h, &nonce_n),
         device_h,
+        trusted_vault,
     )
     .await
 }
 
 /// Stores what the `Transfer` carried and tells the main device. Shared by the first exchange and
-/// the continuation. `resume_secret` is the session secret of the first exchange and `peer_device`
-/// the main device's device key.
+/// the continuation. `resume_secret` is the session secret of the first exchange, `peer_device`
+/// the main device's device key and `trusted_vault` the vault key its `Trust` message named.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
     send: &mut W,
     replica: &Arc<Replica>,
@@ -209,6 +213,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
     snapshot: Snapshot,
     resume_secret: [u8; 32],
     peer_device: [u8; 32],
+    trusted_vault: [u8; 32],
 ) -> Result<Joined, LinkError> {
     let Snapshot {
         link_id,
@@ -225,6 +230,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
         secret: vault_secret.map(|s| s.0),
         resume_secret,
         peer_device,
+        trusted_vault,
     };
     let (replica, own) = (Arc::clone(replica), keys.clone());
     let as_main =
@@ -257,6 +263,7 @@ pub(super) async fn receive_snapshot<W, R>(
     recv: &mut R,
     replica: &Arc<Replica>,
     plan_total: u64,
+    host_endpoint: [u8; 32],
     on_progress: &mut impl FnMut(LinkProgress),
     timings: &mut LinkTimings,
 ) -> Result<Snapshot, LinkError>
@@ -264,7 +271,13 @@ where
     W: AsyncWrite + Unpin + Send,
     R: AsyncRead + Unpin + Send,
 {
-    let mut inbox = Inbox::new();
+    // The main device's key is on the lists the link trusts, but which entry is the sender is only
+    // known by its endpoint until the snapshot is stored (spec 118, FR-017).
+    let mut inbox = Inbox::new().from_device(format!(
+        "at endpoint {}",
+        crate::sync::keys::hex(&host_endpoint)
+    ));
+    let mut stored = 0u64;
     let mut progress = LinkProgress {
         done: 0,
         total: plan_total,
@@ -287,12 +300,12 @@ where
                 .await?;
                 inbox = back;
                 timings.page(size, waited, applying.elapsed());
-                received?;
-                let target = inbox.stored_bytes();
+                stored = stored.saturating_add(received?.stored_bytes);
+                let target = stored;
                 if target > progress.total || target < progress.done {
                     return Err(LinkError::Protocol("stored progress is outside the plan"));
                 }
-                // A page may release several earlier groups from Inbox::held. Report those bytes
+                // A page may hold the groups of several earlier ones. Report those bytes
                 // in one-page steps, each confirmed by the main device, so neither side can jump
                 // more than a page ahead of the other (spec 106 SC-007).
                 loop {
@@ -347,6 +360,7 @@ struct Received {
     secret: Option<[u8; 32]>,
     resume_secret: [u8; 32],
     peer_device: [u8; 32],
+    trusted_vault: [u8; 32],
 }
 
 /// Checks and stores the new list, the envelopes and the vault secret in one
@@ -358,75 +372,78 @@ fn store(
     received: Received,
     now_ms: u64,
 ) -> Result<bool, LinkError> {
-    replica
-        .db()
-        .write(|tx| {
-            let list_error =
-                |reason: &str| haex_crdt::Error::consumer(LinkError::List(reason.to_string()));
-            let vault = keys::vault_pubkey(tx)?
-                .ok_or_else(|| list_error("the snapshot named no vault identity"))?;
-            let signed =
-                device_list::check_pushed(&received.list_payload, &received.list_signature, &vault)
-                    .map_err(|e| list_error(&e.to_string()))?;
-            let entry = signed
-                .list
-                .device(&own.device_pubkey)
-                .ok_or_else(|| list_error("the new list does not name this device"))?;
-            if entry.endpoint_id != own.endpoint_id
-                || entry.vault_device_uuid != replica.db().device_id()
-            {
-                return Err(list_error("the new list names this device differently"));
+    crate::sync::column_signer::write_and_reload(replica.db(), |tx| {
+        let list_error =
+            |reason: &str| haex_crdt::Error::consumer(LinkError::List(reason.to_string()));
+        let vault = keys::vault_pubkey(tx)?
+            .ok_or_else(|| list_error("the snapshot named no vault identity"))?;
+        if vault != received.trusted_vault {
+            return Err(list_error(
+                "the snapshot names another vault key than the link did",
+            ));
+        }
+        let signed =
+            device_list::check_pushed(&received.list_payload, &received.list_signature, &vault)
+                .map_err(|e| list_error(&e.to_string()))?;
+        let entry = signed
+            .list
+            .device(&own.device_pubkey)
+            .ok_or_else(|| list_error("the new list does not name this device"))?;
+        if entry.endpoint_id != own.endpoint_id
+            || entry.vault_device_uuid != replica.db().device_id()
+        {
+            return Err(list_error("the new list names this device differently"));
+        }
+        let as_main = entry.role == device_list::Role::Main;
+        if as_main != received.secret.is_some() {
+            return Err(list_error("the vault secret does not fit the role"));
+        }
+        if let Some(secret) = &received.secret {
+            if signing::xonly_public_key(secret).ok() != Some(vault) {
+                return Err(list_error("the vault secret is not this vault's"));
             }
-            let as_main = entry.role == device_list::Role::Main;
-            if as_main != received.secret.is_some() {
-                return Err(list_error("the vault secret does not fit the role"));
-            }
-            if let Some(secret) = &received.secret {
-                if signing::xonly_public_key(secret).ok() != Some(vault) {
-                    return Err(list_error("the vault secret is not this vault's"));
-                }
-                keys::store_vault_secret(tx, secret)?;
-            }
-            device_list::insert(tx, &signed)?;
-            crate::contacts::card::own_card::refresh_quietly(tx);
-            envelopes::insert_envelopes(tx, &received.envelopes)?;
-            let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
-            if !valid.contains_key(&signed.hash) {
-                return Err(list_error(
-                    "the new list is not valid on top of the snapshot",
-                ));
-            }
-            if content_keys::unwrap_own_envelopes(tx, own, &valid)? == 0 {
-                return Err(list_error("no content key could be opened"));
-            }
-            // The link is stored whole: nothing is left to continue.
-            resume_record::delete(tx)?;
-            pending::store(
-                tx,
-                &Pending {
-                    link_id: received.link_id,
-                    peer_device: received.peer_device,
-                    list_hash: signed.hash,
-                    list_payload: received.list_payload.clone(),
-                    list_signature: received.list_signature,
-                    as_main,
-                    resume_secret: received.resume_secret,
-                    state: State::AwaitingPublication,
-                    created_at: i64::try_from(now_ms).unwrap_or(i64::MAX),
-                    peer_name: None,
-                    plan_total: None,
-                    plan_done: None,
-                },
-            )?;
-            Ok(as_main)
-        })
-        .map_err(|e| match e {
-            haex_crdt::Error::Consumer(inner) => match inner.downcast::<LinkError>() {
-                Ok(link) => *link,
-                Err(inner) => LinkError::Crdt(haex_crdt::Error::Consumer(inner)),
+            keys::store_vault_secret(tx, secret)?;
+        }
+        device_list::insert(tx, &signed)?;
+        crate::contacts::card::own_card::refresh_quietly(tx);
+        envelopes::insert_envelopes(tx, &received.envelopes)?;
+        let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
+        if !valid.contains_key(&signed.hash) {
+            return Err(list_error(
+                "the new list is not valid on top of the snapshot",
+            ));
+        }
+        if content_keys::unwrap_own_envelopes(tx, own, &valid)? == 0 {
+            return Err(list_error("no content key could be opened"));
+        }
+        // The link is stored whole: nothing is left to continue.
+        resume_record::delete(tx)?;
+        pending::store(
+            tx,
+            &Pending {
+                link_id: received.link_id,
+                peer_device: received.peer_device,
+                list_hash: signed.hash,
+                list_payload: received.list_payload.clone(),
+                list_signature: received.list_signature,
+                as_main,
+                resume_secret: received.resume_secret,
+                state: State::AwaitingPublication,
+                created_at: i64::try_from(now_ms).unwrap_or(i64::MAX),
+                peer_name: None,
+                plan_total: None,
+                plan_done: None,
             },
-            other => LinkError::Crdt(other),
-        })
+        )?;
+        Ok(as_main)
+    })
+    .map_err(|e| match e {
+        haex_crdt::Error::Consumer(inner) => match inner.downcast::<LinkError>() {
+            Ok(link) => *link,
+            Err(inner) => LinkError::Crdt(haex_crdt::Error::Consumer(inner)),
+        },
+        other => LinkError::Crdt(other),
+    })
 }
 
 /// Drops only stale link records on the joining side.

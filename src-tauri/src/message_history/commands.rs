@@ -1,7 +1,8 @@
 //! The commands of the message history (spec 117 `contracts/commands.md`).
 //!
 //! The list merges the kept toasts, the diagnostic log and the extension logs of this device
-//! (`merge.rs`, research R6); the filters of kind and text come with user story 3.
+//! (`merge.rs`, research R6), through the filters of kind, source and text (user story 3). A ticket
+//! is drafted from an entry and its neighbours by `report::ticket` (user story 4).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,13 +13,15 @@ use uuid::Uuid;
 use super::session::{Sessions, SESSIONS};
 use super::store::{self, Bound};
 use super::types::{
-    MessageHistoryEntry, MessageHistoryPage, MessageHistoryQuery, MessageHistoryReach,
-    MessageHistorySource, MessageHistoryToast,
+    MessageHistoryEntry, MessageHistoryEntryRef, MessageHistoryPage, MessageHistoryQuery,
+    MessageHistoryReach, MessageHistorySource, MessageHistoryTicket, MessageHistoryToast,
 };
 use super::{merge, sources};
 use crate::diagnostic_log::now_ms;
 use crate::error::{HaexError, Result};
 use crate::extensions::logs;
+use crate::report::scrub::ScrubValues;
+use crate::report::ticket::{self, Environment};
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::vault_gate::VaultDb;
@@ -83,6 +86,43 @@ pub async fn message_history_reach(
     reach(&db, device, folder, now_ms()).await
 }
 
+/// The draft of a bug ticket about `entry` and its neighbours; opens and sends nothing (research
+/// R10).
+#[tauri::command]
+pub async fn message_history_ticket(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    entry: MessageHistoryEntryRef,
+) -> Result<MessageHistoryTicket> {
+    let (db, device, folder) = open(&app, &state)?;
+    let environment = Environment::of_device(crate::diagnostic_log::status().level.as_str());
+    ticket_for(
+        &db,
+        device,
+        folder,
+        entry,
+        &environment,
+        &device_values(&app),
+        now_ms(),
+    )
+    .await
+}
+
+/// The personal details of this device; on Android the app's data folder stands for the home
+/// folder.
+fn device_values(app: &AppHandle) -> ScrubValues {
+    let values = ScrubValues::from_device();
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        if let Ok(folder) = app.path().app_data_dir() {
+            return values.with_home(folder.to_string_lossy().into_owned());
+        }
+    }
+    let _ = app;
+    values
+}
+
 /// The open vault, this device and the vault's log folder (none when it has no name).
 fn open(app: &AppHandle, state: &State<'_, AppState>) -> Result<(VaultDb, Uuid, Option<PathBuf>)> {
     let db = active_database(state)?;
@@ -130,17 +170,17 @@ pub(crate) async fn list(
     now: i64,
 ) -> Result<MessageHistoryPage> {
     let limit = query.limit.clamp(1, MAX_LIMIT) as usize;
-    let wants = |source| query.sources.is_empty() || query.sources.contains(&source);
+    let filter = merge::Filter::of(&query);
     let (with_toasts, with_extensions) = (
-        wants(MessageHistorySource::Toast),
-        wants(MessageHistorySource::Extension),
+        filter.wants(MessageHistorySource::Toast),
+        filter.wants(MessageHistorySource::Extension),
     );
     let bound = match (query.newer_than, query.older_than) {
         (Some(cursor), _) => Bound::NewerThan(cursor),
         (None, Some(cursor)) => Bound::OlderThan(cursor),
         (None, None) => Bound::Newest,
     };
-    let (records, log_readable) = if wants(MessageHistorySource::Log) {
+    let (records, log_readable) = if filter.wants(MessageHistorySource::Log) {
         match sources::read_log(folder).await {
             Some(records) => (records, true),
             None => (Vec::new(), false),
@@ -169,7 +209,7 @@ pub(crate) async fn list(
                     q, device, &bound, &names, &mut error,
                 )));
             }
-            let page = merge::page(streams, &bound, limit);
+            let page = merge::page(streams, &bound, limit, &filter);
             match error {
                 Some(error) => Err(error),
                 None => Ok(page),
@@ -236,6 +276,31 @@ pub(crate) async fn around(
         ))
     })
     .await
+}
+
+/// [`message_history_ticket`] for `device` at `now`, with the log of `folder`.
+pub(crate) async fn ticket_for(
+    db: &VaultDb,
+    device: Uuid,
+    folder: Option<PathBuf>,
+    entry: MessageHistoryEntryRef,
+    environment: &Environment,
+    values: &ScrubValues,
+    now: i64,
+) -> Result<MessageHistoryTicket> {
+    let anchor = Some((entry.source, entry.key.clone()));
+    let near = around(db, device, folder, entry.at, anchor, now).await?;
+    let found = near
+        .iter()
+        .find(|near| near.source == entry.source && near.key == entry.key)
+        .ok_or_else(|| HaexError::NotFound {
+            name: format!(
+                "message history entry {}:{}",
+                entry.source.as_str(),
+                entry.key
+            ),
+        })?;
+    Ok(ticket::draft(found, &near, environment, values))
 }
 
 /// [`message_history_reach`] for `device` at `now`, with the log of `folder`.

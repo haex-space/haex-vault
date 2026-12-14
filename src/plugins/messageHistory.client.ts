@@ -3,7 +3,11 @@ import { listen } from '@tauri-apps/api/event'
 import { effectScope, watch } from 'vue'
 import { useVueSonner, type ToastT } from 'vue-sonner'
 
-import { createRecorder, type KeptToast } from '~/lib/messageHistory'
+import {
+  createRecorder,
+  MESSAGE_HISTORY_CLEARED_EVENT,
+  type KeptToast,
+} from '~/lib/messageHistory'
 import { useExtensionsStore } from '~/stores/extensions'
 import { useWindowManagerStore } from '~/stores/windowManager'
 
@@ -67,6 +71,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   // Its own scope: the plugin lives as long as the page, not as long as a component.
   effectScope(true).run(() => {
+    window.addEventListener(MESSAGE_HISTORY_CLEARED_EVENT, recorder.reset)
     const { activeToasts } = useVueSonner()
     let shown = new Map<string | number, ToastT>()
     watch(activeToasts, (toasts) => {

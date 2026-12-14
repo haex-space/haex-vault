@@ -23,6 +23,7 @@ use crate::storage::query::Query;
 
 mod folders;
 
+use crate::sync::row_ids::row_id_sql;
 use folders::{copy_group, group_exists_outside_trash};
 
 /// The title of a copy: the exact title for a single entry, or a suffix for several targets or a
@@ -138,10 +139,14 @@ fn value_or_reference(
 /// parent, new code rows, and no `source_id`, so it is not taken for the imported file itself.
 fn copy_pass(tx: &mut CrdtTransaction<'_>, source: &str, id: &str) -> Result<()> {
     tx.execute(
-        "INSERT INTO haex_passwords_pass_details \
-         (item_id, pass_kind, start_date, start_at, start_zone, parent_id) \
-         SELECT ?2, pass_kind, start_date, start_at, start_zone, parent_id \
-         FROM haex_passwords_pass_details WHERE item_id = ?1",
+        concat!(
+            "INSERT INTO haex_passwords_pass_details \
+             (id, item_id, pass_kind, start_date, start_at, start_zone, parent_id) \
+             SELECT ",
+            row_id_sql!("haex_passwords_pass_details", "?2"),
+            ", ?2, pass_kind, start_date, start_at, start_zone, parent_id \
+             FROM haex_passwords_pass_details WHERE item_id = ?1"
+        ),
         params![source, id],
     )?;
     let codes = tx.query_map(
@@ -238,7 +243,11 @@ fn copy_item(
     }
     if let Some(group) = into {
         tx.execute(
-            "INSERT INTO haex_passwords_group_items (item_id, group_id) VALUES (?1, ?2)",
+            concat!(
+                "INSERT INTO haex_passwords_group_items (id, item_id, group_id) VALUES (",
+                row_id_sql!("haex_passwords_group_items", "?1"),
+                ", ?1, ?2)"
+            ),
             params![id, group],
         )?;
     }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * "Allgemein → Meldungen" (spec 117 US1, US2): every toast shown in this vault on this device, the
+ * "Allgemein → Meldungen" (spec 117 US1–US3, US5): every toast shown in this vault on this device, the
  * lines of the diagnostic log and the entries of the extension logs, newest first, also after a
- * restart; an entry opens with what happened around it. New entries come in while the page is open: on the backend's event
+ * restart; an entry opens with what happened around it. The filters apply in the backend, to the
+ * whole history; changing one reads the list anew. New entries come in while the page is open: on the backend's event
  * the page reads from a cursor 30 seconds before its newest entry, page by page, and merges by
  * `(source, key)` (`contracts/commands.md`, "Order of a page").
  */
@@ -15,6 +16,7 @@ import type { MessageHistoryPage } from '@bindings/MessageHistoryPage'
 import type { MessageHistoryQuery } from '@bindings/MessageHistoryQuery'
 import type { MessageHistoryReach } from '@bindings/MessageHistoryReach'
 import type { DiagnosticLogStatus } from '@bindings/DiagnosticLogStatus'
+import { MESSAGE_HISTORY_CLEARED_EVENT } from '~/lib/messageHistory'
 import {
   cursorOf,
   drainNewer,
@@ -31,6 +33,7 @@ const DRAIN_PAGE = 200
 
 const { t } = useI18n()
 const { errString } = useErrorString()
+const filters = useMessageHistoryFiltersStore()
 
 const entries = ref<MessageHistoryEntry[]>([])
 const more = ref(false)
@@ -44,6 +47,8 @@ let logReadable = true
 
 /** Counts full loads; a refresh or an older page that a full load overtook is dropped. */
 let generation = 0
+let listRevision = 0
+let hasInstalledPage = false
 let readRequest = 0
 let reachRequest = 0
 let refreshing = false
@@ -54,7 +59,14 @@ function query(
   bound: Pick<MessageHistoryQuery, 'newerThan' | 'olderThan'>,
   limit: number,
 ): MessageHistoryQuery {
-  return { kinds: [], sources: [], text: null, ...bound, limit }
+  const text = filters.text.trim()
+  return {
+    kinds: [...filters.kinds],
+    sources: [...filters.sources],
+    text: text === '' ? null : text,
+    ...bound,
+    limit,
+  }
 }
 
 async function readAsync(
@@ -109,6 +121,13 @@ const reachLines = computed(() => {
   }))
 })
 
+/** After "Verlauf leeren": the list and the reach read anew. */
+function afterClear(didClear: boolean) {
+  if (didClear) window.dispatchEvent(new Event(MESSAGE_HISTORY_CLEARED_EVENT))
+  void loadNewestAsync(true)
+  void loadReachAsync()
+}
+
 function openEntry(entry: MessageHistoryEntry) {
   opened.value = entry
   sheetOpen.value = true
@@ -118,21 +137,32 @@ function failed(error: unknown) {
   toast.error(errString(error), { id: LOAD_ERROR_TOAST })
 }
 
-async function loadNewestAsync() {
+async function loadNewestAsync(resetPagination = false) {
   const current = ++generation
+  if (resetPagination) {
+    listRevision += 1
+    hasInstalledPage = false
+    entries.value = []
+    more.value = false
+    loading.value = true
+  }
+  const revision = listRevision
   try {
     const page = await readAsync({ newerThan: null, olderThan: null })
-    if (disposed || current !== generation) return
+    if (disposed || current !== generation || revision !== listRevision) return
     entries.value = page.entries
     more.value = page.more
+    hasInstalledPage = true
   } catch (error) {
-    if (!disposed && current === generation) failed(error)
+    if (!disposed && current === generation && revision === listRevision)
+      failed(error)
   } finally {
     if (current === generation) loading.value = false
   }
 }
 
 async function loadOlderAsync() {
+  if (!hasInstalledPage || loading.value) return
   const oldest = entries.value.at(-1)
   if (!oldest) return
   const current = generation
@@ -173,7 +203,10 @@ async function refreshAsync() {
       )
       if (disposed || current !== generation) continue
       if (found === null) await loadNewestAsync()
-      else entries.value = mergeEntries(entries.value, found)
+      else {
+        listRevision += 1
+        entries.value = mergeEntries(entries.value, found)
+      }
       void loadReachAsync()
     } while (refreshAgain && !disposed)
   } catch (error) {
@@ -182,6 +215,15 @@ async function refreshAsync() {
     refreshing = false
   }
 }
+
+// A changed filter reads the list anew; a page of the old filters still on its way is dropped.
+watch(
+  () => [filters.kinds, filters.sources, filters.text.trim()],
+  () => {
+    void loadNewestAsync(true)
+  },
+  { deep: true },
+)
 
 const unlisten: UnlistenFn[] = []
 
@@ -220,12 +262,28 @@ onBeforeUnmount(() => {
       data-testid="message-history-verbose"
     />
   </SettingsGroup>
+  <SettingsMessageHistoryFilters />
   <SettingsGroup
     :label="t('settings.messageHistory.title')"
     data-testid="message-history"
   >
     <li v-if="loading" class="px-4 py-3 text-sm text-muted-foreground">
       {{ t('settings.messageHistory.loading') }}
+    </li>
+    <li
+      v-else-if="entries.length === 0 && filters.active"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-muted-foreground"
+      data-testid="message-history-no-match"
+    >
+      <span>{{ t('settings.messageHistory.filters.noMatch') }}</span>
+      <UiButton
+        size="sm"
+        variant="outline"
+        data-testid="message-history-reset"
+        @click="filters.reset()"
+      >
+        {{ t('settings.messageHistory.filters.reset') }}
+      </UiButton>
     </li>
     <li
       v-else-if="entries.length === 0"
@@ -274,6 +332,14 @@ onBeforeUnmount(() => {
       <span>{{ line.label }}</span>
       <span class="text-muted-foreground">{{ line.since }}</span>
     </li>
+  </SettingsGroup>
+  <SettingsGroup data-testid="message-history-clear-group">
+    <SettingsRow
+      :title="t('settings.messageHistory.clear.action')"
+      :description="t('settings.messageHistory.clear.description')"
+    >
+      <SettingsMessageHistoryClear @cleared="afterClear" />
+    </SettingsRow>
   </SettingsGroup>
   <SettingsMessageHistorySheet v-model:open="sheetOpen" :entry="opened" />
 </template>

@@ -233,14 +233,15 @@ without a toast and an extension error are listed (quickstart M2).
 **Independent Test**: with all kinds and sources present, each filter and the search narrow the list alone and together;
 an empty result offers "Filter zurücksetzen" (quickstart M3).
 
-- [ ] T030 [P] [US3] Add filter cases to `src-tauri/src/message_history/merge_tests.rs` first: kinds (empty = all),
+- [x] T030 [P] [US3] Add filter cases to `src-tauri/src/message_history/merge_tests.rs` first: kinds (empty = all),
       sources (empty = all), text "contains, case ignored, over title, text and origin", all combined, with paging
-- [ ] T031 [US3] Implement the filters in `merge.rs` and pass `MessageHistoryQuery` through in `commands.rs` until T030
+      (kept in `merge_filter_tests.rs`, a child module of `merge_tests.rs`, for the 500-line limit)
+- [x] T031 [US3] Implement the filters in `merge.rs` and pass `MessageHistoryQuery` through in `commands.rs` until T030
       passes; `limit` "clamped to 1…200"
-- [ ] T032 [P] [US3] Build `src/components/settings/MessageHistoryFilters.vue`: `SettingsMultiSelect` for kinds,
+- [x] T032 [P] [US3] Build `src/components/settings/MessageHistoryFilters.vue`: `SettingsMultiSelect` for kinds,
       `SettingsMultiSelect` for the source (toasts, log lines, extension logs; empty = all), `UiInput` with `prepend-icon` `Search` for the text (debounced); the filters live
       in a session-scoped store or `useState` so they survive leaving the page (US3 scenario 4)
-- [ ] T033 [US3] Wire the filters into `MessageHistoryView.vue`; an empty result shows the empty line with "Filter
+- [x] T033 [US3] Wire the filters into `MessageHistoryView.vue`; an empty result shows the empty line with "Filter
       zurücksetzen"; add the filter steps to the e2e scenario
 
 ---
@@ -252,7 +253,7 @@ an empty result offers "Filter zurücksetzen" (quickstart M3).
 **Independent Test**: an error toast that holds seeded personal strings gives a preview without them; the public ticket
 opens prefilled (quickstart M5, M6).
 
-- [ ] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
+- [x] T034 [P] [US4] Write `src-tauri/src/report/scrub_tests.rs` first with seeded strings (SC-005): the home folder
       (Linux, macOS, Windows with `\` and `/`, Android app data path) becomes `~`; the user name as a word is removed,
       not inside other words and becomes `<user>`; host and device name become `<host>`; where two values overlap the
       longer one is replaced first; IPv4 and IPv6 addresses become `<address>`;
@@ -261,10 +262,10 @@ opens prefilled (quickstart M5, M6).
       other words, and a name of one character is not searched for in running text but a path segment equal to it
       (`/srv/a/report.txt`, `C:\srv\a\x`) becomes `<user>`;
       the inputs are arguments (`ScrubValues`), so Windows cases run on Linux
-- [ ] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
+- [x] T035 [US4] Implement `src-tauri/src/report/scrub.rs` (`ScrubValues::from_device()` using the platform's home
       folder, the account's user name, `hardware::hostname::suggested_alias()` and the sysinfo host name; `scrub(text,
 &values)`) until T034 passes
-- [ ] T036 [P] [US4] Write `src-tauri/src/report/ticket_tests.rs` first: the draft holds title
+- [x] T036 [P] [US4] Write `src-tauri/src/report/ticket_tests.rs` first: the draft holds title
       `[<kind>] <first 80 characters>`, environment (app version, build kind, architecture, OS name and version, log
       level; no device or vault name), the entry and its neighbours in a fenced block; every field is scrubbed; the link
       targets `https://github.com/haex-space/haex-vault/issues/new` with `title`, `body`, `labels=bug`, URL-encoded; when
@@ -273,10 +274,10 @@ opens prefilled (quickstart M5, M6).
       encodes to many bytes (the entry's text is cut with the mark, the full draft stays in `body`); the link's decoded
       `title` and `body` parameters equal `title` and `linkBody` (FR-010a), and `linkBody` equals `body` when not shortened;
       `securityLink` is the private vulnerability report URL
-- [ ] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
+- [x] T037 [US4] Implement `src-tauri/src/report/ticket.rs` (environment from `marketplace::app_version()`,
       `cfg!(debug_assertions)`, `std::env::consts::ARCH`, `sysinfo::System::long_os_version()`; the repository address is
       one constant) until T036 passes; add `message_history_ticket` to `commands.rs` and register it
-- [ ] T038 [US4] Extend `MessageHistorySheet.vue` with "Ticket öffnen": the preview of `message_history_ticket` (what
+- [x] T038 [US4] Extend `MessageHistorySheet.vue` with "Ticket öffnen": the preview of `message_history_ticket` (what
       will be shared: `title` and `linkBody` in full, and `body` in full as the text for the clipboard when `shortened`;
       FR-010a), "Öffentliches Ticket" (`openUrl(link)`; when `shortened`, copy `body` first and say to paste it),
       "Kopieren" (same text as the preview), and the hint that a security finding never goes into a public ticket with
@@ -286,20 +287,24 @@ opens prefilled (quickstart M5, M6).
 
 ---
 
-## Phase 7: User Story 5 – Clear the history (Priority: P3) ⏸ waits for spec 112 US2
+## Phase 7: User Story 5 – Clear the history (Priority: P3)
 
 **Goal**: "Verlauf leeren" deletes the kept toasts and empties the diagnostic log of this device.
 
 **Independent Test**: fill, clear, confirm: the page is empty and stays empty after a restart; new toasts appear again
 (quickstart M8, SC-007).
 
-- [ ] T039 [US5] Check that spec 112 US2 (T023/T024 of `specs/112-device-local-data/tasks.md`) is merged and that its
+- [x] T039 [US5] Check that spec 112 US2 (T023/T024 of `specs/112-device-local-data/tasks.md`) is merged and that its
       deletion of the kind `diagnostic-log` makes the attached sink reopen its file; if not, stop and report
-- [ ] T040 [US5] Add "Verlauf leeren" to `MessageHistoryView.vue`: `ShadcnAlertDialog` naming the scope (kept toasts and
+- [x] T040 [US5] Add "Verlauf leeren" to `MessageHistoryView.vue`: `ShadcnAlertDialog` naming the scope (kept toasts and
       diagnostic log of this device; extension logs stay) and that it is permanent; the destructive `UiButton` calls spec
       112's deletion for `message-history` and `diagnostic-log`; a failure is an error toast; the list reloads
-- [ ] T041 [US5] Extend the e2e scenario: clear, assert no toast and no log line from before the clearing is listed (the
+- [x] T041 [US5] Extend the e2e scenario: clear, assert no toast and no log line from before the clearing is listed (the
       extension entry of T029 still is), restart, assert the same, show a toast, assert it is listed
+      (built as its own scenario `message-history-clear.test.ts`, with the shared helpers in
+      `scripts/e2e/lib/message-history.ts`, so neither scenario file passes the 500-line limit; T039 checked on main
+      2026-12-13: `local_data_clear_all` deletes the confirmed kinds and `diagnostic_log::clear` (spec 112 T031) reopens
+      the sink's file)
 
 ---
 

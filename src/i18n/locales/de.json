@@ -769,6 +769,11 @@
           "purpose": "Ergebnisse und gespeicherte Berichte des Selbsttests.",
           "loss": "Die Ergebnisse und gespeicherten Berichte aller Selbsttest-Läufe sind weg."
         },
+        "self-test-state": {
+          "name": "Selbsttest-Zustand",
+          "purpose": "Ob dieser Vault als Test-Vault erklärt ist, die Referenzgerät-Markierung und der laufende Durchlauf.",
+          "reason": "Das Löschen würde die Erklärung zum Test-Vault beenden, während ein Durchlauf laufen kann."
+        },
         "extension-logs": {
           "name": "Protokolle der Erweiterungen",
           "purpose": "Was Erweiterungen auf diesem Gerät in ihre Protokolle geschrieben haben.",
@@ -883,6 +888,11 @@
           "name": "Änderungsverfolgung des Vaults",
           "purpose": "Welche Tabellen sich geändert haben und wie Änderungen festgehalten werden.",
           "reason": "Das Löschen bricht die Synchronisation dieses Vaults."
+        },
+        "agent-host": {
+          "name": "Agent-Host",
+          "purpose": "Was Agenten auf diesem Gerät getan haben, wenn sie von einem anderen Gerät gesteuert wurden, und welche Befehle es angenommen hat.",
+          "reason": "Wer das löscht, ließe einen noch gültigen Befehl ein zweites Mal laufen."
         },
         "installation": {
           "name": "Identität dieser Installation",
@@ -2274,6 +2284,45 @@
       "loading": "Meldungen werden geladen …",
       "empty": "Noch keine Meldungen. Was die App in diesem Tresor anzeigt, steht ab jetzt hier.",
       "older": "Ältere laden",
+      "clear": {
+        "action": "Verlauf leeren",
+        "description": "Gespeicherte Meldungen der App und Diagnose-Protokoll dieses Geräts löschen",
+        "title": "Verlauf leeren?",
+        "body": "Die gespeicherten Meldungen der App und das Diagnose-Protokoll dieser Vault werden auf diesem Gerät endgültig gelöscht. Die Protokolle der Erweiterungen bleiben.",
+        "cancel": "Abbrechen",
+        "confirm": "Endgültig löschen",
+        "partly": "Der Verlauf wurde nicht ganz geleert",
+        "failed": "Der Verlauf konnte nicht geleert werden"
+      },
+      "ticket": {
+        "open": "Ticket öffnen",
+        "preview": "Was geteilt wird",
+        "title": "Titel",
+        "linkBody": "Text, den das Formular erhält",
+        "shortened": "Der ganze Text ist zu lang für das Formular. „Öffentliches Ticket“ kopiert ihn vorher; füge ihn dort ins Textfeld ein:",
+        "ways": "Ein Fehler in HaexVault gehört in ein öffentliches Ticket. Eine Sicherheitslücke gehört nie in ein öffentliches Ticket: Melde sie privat, der Text wird dafür kopiert.",
+        "public": "Öffentliches Ticket",
+        "copy": "Kopieren",
+        "copied": "Ticket kopiert",
+        "pasteHint": "Ganzer Text kopiert. Füge ihn ins Textfeld des Tickets ein.",
+        "security": "Sicherheitslücke privat melden",
+        "securityCopied": "Text kopiert. Füge ihn in die private Meldung ein."
+      },
+      "filters": {
+        "title": "Filter",
+        "kinds": "Art",
+        "sources": "Quelle",
+        "search": "Suche",
+        "searchPlaceholder": "Text oder Herkunft",
+        "all": "Alle",
+        "sourceNames": {
+          "toast": "Meldungen der App",
+          "log": "Protokollzeilen",
+          "extension": "Erweiterungsprotokolle"
+        },
+        "noMatch": "Kein Eintrag passt zu den Filtern.",
+        "reset": "Filter zurücksetzen"
+      },
       "kinds": {
         "error": "Fehler",
         "warning": "Warnung",
@@ -3809,7 +3858,8 @@
       "migration_missing": "Eine angewendete Migration fehlt in dieser Fassung",
       "database_unavailable": "Die Datenbank war nicht erreichbar",
       "parked_limit": "Zu viele Daten warten auf die Installation; der Sync dieser Erweiterung hält an, bis sie hier installiert oder mit „Daten löschen“ entfernt ist",
-      "dev_prefix_conflict": "Auf diesem Gerät läuft eine Entwicklungsfassung"
+      "dev_prefix_conflict": "Auf diesem Gerät läuft eine Entwicklungsfassung",
+      "incompatible_table": "Eine Tabelle dieser Fassung hat einen Schlüssel, den der Sync nicht mehr zulässt; ihre Daten bleiben auf diesem Gerät, bis ein Update der Erweiterung sie überführt"
     },
     "dev": {
       "badge": "Entwicklung",
@@ -5603,7 +5653,7 @@
     },
     "standard": "Standard",
     "standardHint": "Gilt für alle Agenten ohne eigenes Agentenprofil, auch für später registrierte.",
-    "intro": "Ein Agentenprofil legt fest, was ein Agent darf, für alle Arten von Zugriff auf einmal. „Standard“ gilt für alle Agenten: externe, Abo-Agenten und lokale Modelle. Für bestimmte Agenten legst du ein eigenes Agentenprofil an und fügst sie ihm hinzu; ein Agent kann in mehreren Agentenprofilen sein, aber nur eines ist aktiv. Im Chat stehen nur die Modelle des aktiven Agentenprofils zur Auswahl.",
+    "intro": "Ein Agentenprofil legt fest, was ein Agent darf, für alle Arten von Zugriff auf einmal. „Standard“ gilt für alle Agenten: externe, Abo-Agenten und lokale Modelle. Für bestimmte Agenten legst du ein eigenes Agentenprofil an und fügst sie ihm hinzu. Ein externer Agent ist in genau einem Agentenprofil, dessen Rechte immer für ihn gelten. Modelle können in mehreren sein, aber nur eines ist aktiv; im Chat stehen nur die Modelle des aktiven Agentenprofils zur Auswahl.",
     "kind": {
       "external": "Externer Agent",
       "builtin": "Lokaler Agent",
@@ -5638,6 +5688,7 @@
       "remove": "Entfernen",
       "removeNamed": "{name} aus dem Agentenprofil entfernen",
       "addLabel": "Agent hinzufügen",
+      "moveFrom": "{name} (verlässt „{from}“)",
       "add": "Agent oder Modell wählen …"
     },
     "models": {
@@ -5650,8 +5701,9 @@
       "profile": "Mitglied in Agentenprofil"
     },
     "registration": {
-      "profileHint": "Der Agent wird Mitglied in diesem Agentenprofil. Weitere findest du später auf seiner Seite.",
-      "rightsHint": "Diese Rechte hat der Agent, wenn das gewählte Agentenprofil aktiv ist, sonst die von „Standard“. Du änderst sie unter KI → Agentenprofile."
+      "profileHint": "Der Agent ist in genau diesem Agentenprofil. Du kannst es später auf der Seite des Profils wechseln.",
+      "rightsTitle": "Rechte dieses Agentenprofils",
+      "rightsHint": "Diese Rechte hat der Agent, egal welches Agentenprofil gerade aktiv ist. Du änderst sie unter KI → Agentenprofile."
     },
     "errors": {
       "name_empty": "Das Agentenprofil braucht einen Namen.",

@@ -10,6 +10,9 @@
 #[path = "common/chosen_files.rs"]
 mod chosen_files;
 
+#[path = "common/test_signers.rs"]
+mod test_signers;
+
 use chosen_files::{chosen, Paths};
 
 use std::sync::Arc;
@@ -17,8 +20,6 @@ use std::sync::Arc;
 use haex_crdt::rusqlite::params;
 use haex_crdt::Database;
 
-use haex_lib::identity::installation_id_path;
-use haex_lib::instances::vault_config::vault_config;
 use haex_lib::passwords::access::Caller;
 use haex_lib::passwords::model::{
     ItemInput, ItemPatch, KeyValueInput, Patch, SecretField, Target, TargetKind,
@@ -51,12 +52,8 @@ struct Dev {
 impl Dev {
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let config = vault_config(
-            "passwords-sync-passphrase",
-            &dir.path().join("vault.db"),
-            &installation_id_path(dir.path()),
-            true,
-        );
+        let config =
+            test_signers::trusting_vault_config(&uuid::Uuid::new_v4().to_string(), dir.path());
         let db = Arc::new(Database::open(config).expect("open vault"));
         let vault_db = VaultGate::new()
             .vault_db(Arc::clone(&db))
@@ -191,9 +188,13 @@ fn make_pass(dev: &Dev, id: &str, parent: Option<&str>) {
                 params![id],
             )?;
             tx.execute(
-                "INSERT INTO haex_passwords_pass_details \
-                 (item_id, pass_kind, start_at, start_zone, parent_id) \
-                 VALUES (?1, 'ticket', '2030-05-01T19:00:00.000Z', 'Europe/London', ?2)",
+                &format!(
+                    "INSERT INTO haex_passwords_pass_details \
+                     (id, item_id, pass_kind, start_at, start_zone, parent_id) \
+                     VALUES (crdt_derived_id('{}', 'haex_passwords_pass_details', ?1), ?1, \
+                     'ticket', '2030-05-01T19:00:00.000Z', 'Europe/London', ?2)",
+                    haex_lib::sync::row_ids::ROW_ID_NAMESPACE
+                ),
                 params![id, parent],
             )?;
             for (n, format) in ["qr", "code128"].iter().enumerate() {

@@ -10,7 +10,7 @@ mod mcp_fixture;
 use haex_crdt::rusqlite::params;
 use mcp_fixture::*;
 
-use haex_lib::agent_profiles::{member_id, store, Subject, STANDARD_PROFILE_ID};
+use haex_lib::agent_profiles::{member_id, store, Subject};
 use haex_lib::mcp_server::grants::Rights;
 use haex_lib::mcp_server::hello::CloseReason;
 
@@ -126,11 +126,11 @@ async fn a_profile_without_the_browser_ends_the_browser_session() {
     server.stop(CloseReason::Disabled).await;
 }
 
-/// Spec 083 FR-006a: the active profile applies to the agents that are members of it. A member of
-/// two profiles has the rights of the one that is active, and making another active (a change of
-/// the preference, announced by the table feed) changes the live session's tools at once.
+/// Spec 083 FR-006a and FR-012: the active profile does not govern an external agent; its one
+/// profile does. Making another profile active changes none of its tools, and a second membership
+/// (two devices putting it into different profiles) leaves it without a right until one is picked.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn making_a_profile_active_changes_the_tools_of_its_members() {
+async fn an_external_agent_follows_its_one_profile_not_the_active_one() {
     use haex_lib::mcp_server::grants::OperateLevel;
 
     let mut fx = fixture();
@@ -140,7 +140,6 @@ async fn making_a_profile_active_changes_the_tools_of_its_members() {
     let with_standard = tool_names(&agent).await;
     assert!(!with_standard.is_empty(), "Standard gives reading");
 
-    // One model in a sensitive and an open profile; the fixture activates the one it makes last.
     let sensitive = fx.profile(Rights::default()).await;
     let open = fx
         .profile(Rights {
@@ -150,14 +149,13 @@ async fn making_a_profile_active_changes_the_tools_of_its_members() {
             ..Rights::default()
         })
         .await;
-    fx.db
-        .write(move |tx| {
-            store::add_member(tx, &Subject::Agent(id), sensitive)?;
-            store::add_member(tx, &Subject::Agent(id), open)
-        })
-        .await
-        .expect("a member of both");
+
+    // Moving the agent into the open profile gives it what that profile gives.
     let mut changes = agent.service().list_changes();
+    fx.db
+        .write(move |tx| store::set_agent_profile(tx, &Subject::Agent(id), open))
+        .await
+        .expect("moved into the open profile");
     fx.announce_profiles();
     next_list_change(&mut changes).await;
     let with_open = tool_names(&agent).await;
@@ -170,25 +168,26 @@ async fn making_a_profile_active_changes_the_tools_of_its_members() {
         "only what the open profile gives"
     );
 
-    let mut changes = agent.service().list_changes();
+    // Making the sensitive profile active does not touch an agent that is not in it.
     fx.db
         .write(move |tx| store::set_active(tx, sensitive))
         .await
         .expect("activate the sensitive one");
     fx.announce_profiles();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(tool_names(&agent).await, with_open);
+
+    // A second membership is unreadable: no right until the user picks one.
+    let mut changes = agent.service().list_changes();
+    fx.db
+        .write(move |tx| store::add_member(tx, &Subject::Agent(id), sensitive))
+        .await
+        .expect("a member of both");
+    fx.announce_profiles();
     next_list_change(&mut changes).await;
     assert!(
         tool_names(&agent).await.is_empty(),
-        "the sensitive one gives nothing"
+        "several memberships give no right"
     );
-
-    let mut changes = agent.service().list_changes();
-    fx.db
-        .write(|tx| store::set_active(tx, STANDARD_PROFILE_ID))
-        .await
-        .expect("activate Standard");
-    fx.announce_profiles();
-    next_list_change(&mut changes).await;
-    assert_eq!(tool_names(&agent).await, with_standard);
     server.stop(CloseReason::Disabled).await;
 }

@@ -22,6 +22,7 @@ pub mod session_store;
 pub mod sessions;
 pub mod store;
 pub mod store_schema;
+pub mod unlisted;
 
 #[cfg(test)]
 #[path = "events_flow_tests.rs"]

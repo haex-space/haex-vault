@@ -9,6 +9,7 @@ use crate::sync::link::paused::{cancel, list, PausedLink};
 use crate::sync::link::pending::MAX_AGE_MS;
 use crate::sync::link::resume_host::ResumeHost;
 use crate::sync::test_support::Member;
+use tokio_util::sync::CancellationToken;
 
 fn host_of(main: &Member) -> ResumeHost {
     super::resume_support::resume_host(main)
@@ -141,4 +142,25 @@ async fn the_paused_links_survive_a_restart_of_the_main_device() {
 
     assert_eq!(before, after);
     assert_eq!(after.len(), 1);
+}
+
+#[tokio::test]
+async fn a_stop_before_the_plan_leaves_no_record_behind() {
+    let main = Member::genesis();
+    let joiner = newcomer();
+    let code = LinkCode::generate();
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    let (host, _) =
+        super::vanishing_joiner::joiner_that_vanishes_with(&main, &joiner, &code, &cancel).await;
+
+    assert!(
+        matches!(host, Err(LinkError::Aborted(AbortReason::Cancelled))),
+        "the stop is the result"
+    );
+    assert!(
+        pending_of(&main.device).is_empty(),
+        "the joiner never got a link id, so nothing can resume this record"
+    );
 }

@@ -48,7 +48,7 @@ pub(super) fn publish_now(
     vault: [u8; 32],
     link_id: &[u8; 32],
 ) -> haex_crdt::Result<bool> {
-    replica.db().write(|tx| {
+    crate::sync::column_signer::write_and_reload(replica.db(), |tx| {
         let Some(mut record) = pending::load_all(tx)?
             .into_iter()
             .find(|p| &p.link_id == link_id && p.state == State::AwaitingPublication)
