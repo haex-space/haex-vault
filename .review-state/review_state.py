@@ -41,6 +41,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from review_state_schema import Ledger, load_ledger
 
 SCHEMA_VERSION = 1
 DEFAULT_MIN_CONFIDENCE = 7
@@ -139,28 +140,22 @@ def anchor_present(file: str, anchor: list[str]) -> bool:
     return any(lines[i : i + size] == anchor for i in range(len(lines) - size + 1))
 
 
-def load(path: Path, scope: str | None) -> dict[str, Any]:
-    if not path.exists():
-        return {"version": SCHEMA_VERSION, "scope": _scope_name(scope), "round": 0, "findings": []}
+def load(path: Path, scope: str | None) -> Ledger:
+    expected_scope = _scope_name(scope)
     try:
-        ledger: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        valid = (
-            ledger["version"] == SCHEMA_VERSION
-            and isinstance(ledger["round"], int)
-            and all(
-                e["status"] in (OPEN, FIXED, REJECTED)
-                and isinstance(e["anchor"], list)
-                and "id" in e
-                for e in ledger["findings"]
-            )
+        return load_ledger(
+            path,
+            expected_scope,
+            SCHEMA_VERSION,
+            TAGS,
+            (OPEN, FIXED, REJECTED),
+            _repo_file,
+            fingerprint,
         )
     except (ValueError, KeyError, TypeError) as error:
         raise LedgerError(
             f"{path} is not a valid ledger ({error!r}); fix or `forget` it"
         ) from error
-    if not valid:
-        raise LedgerError(f"{path} is not a valid ledger; fix or `forget` it")
-    return ledger
 
 
 def save(path: Path, ledger: dict[str, Any]) -> None:
