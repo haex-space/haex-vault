@@ -71,6 +71,28 @@ pub fn declare(
     Ok(())
 }
 
+/// Notes the run that is active and the log level to go back to when it ends (R9).
+pub fn mark_run_active(
+    tx: &mut CrdtTransaction<'_>,
+    run_id: &str,
+    level_before: &str,
+) -> haex_crdt::Result<()> {
+    tx.execute(
+        "UPDATE selftest_state_no_sync SET active_run = ?1, level_before = ?2 WHERE id = 1",
+        params![run_id, level_before],
+    )?;
+    Ok(())
+}
+
+/// Forgets the active run and the level to go back to.
+pub fn clear_active_run(tx: &mut CrdtTransaction<'_>) -> haex_crdt::Result<()> {
+    tx.execute(
+        "UPDATE selftest_state_no_sync SET active_run = NULL, level_before = NULL WHERE id = 1",
+        params![],
+    )?;
+    Ok(())
+}
+
 /// Ends the declaration. Refused for the published vault: it stays a test vault (FR-009).
 pub fn undeclare(tx: &mut CrdtTransaction<'_>, published: bool) -> haex_crdt::Result<()> {
     if published {

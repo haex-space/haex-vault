@@ -12,6 +12,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     // Spec 098: the log of this vault begins here, before any service can write a line; what came
     // before the unlock is not kept.
     crate::diagnostic_log::begin(app, state).await;
+    // Spec 111: what a self-test run that was cut off left behind goes before a new run can start.
+    crate::selftest::cleanup::run_at_start(app, state).await;
     // Spec 117: the toasts of this vault are kept from here; the session stands without the log.
     crate::message_history::session::begin(app, state).await;
     // Spec 094: what an earlier session left in the vault's tool folders (an interrupted install,

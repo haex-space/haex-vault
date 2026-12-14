@@ -165,25 +165,27 @@ names the device, the saved file holds the page's results; a forced failure skip
       `suites/media_tests.rs` first.
 - [x] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
       with the target of spec 109) with `suites/memory_tests.rs` first.
-- [ ] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
+- [x] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
       `selftest://window-checks`, takes the steps back through `selftest_window_steps`, a window that does not answer in
       time is a failed check that says where it stopped; move the web-view steps of `src/lib/platformProbe*.ts` behind it.
-- [ ] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
+- [x] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
       name, suite, outcome, duration and detail, for a failure what was tried and seen, per run the times, the summary,
       `vaultKind` and the environment of the schema (`os`, `webView`, `appVersion`, `deviceModel`, `memoryBytes`,
       `freeBytes`, `referenceDevice`), the text rendering lists the environment, then the failed checks, then the rest, and
       the JSON matches [contracts/report-schema.md](contracts/report-schema.md) version 1.
-- [ ] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
+- [x] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
       `diagnostic_log::rotation::files_oldest_first` between the run's start and end (R9); every step logs through `log`
       with target `selftest` and the run id in the line; the run raises the level to verbose and restores it at the end
       (stored in `level_before`); a test checks every report holds the environment and log lines (SC-007).
-- [ ] T031 [P] [US1] Write `cleanup_tests.rs` first for `cleanup.rs`: at the next start every scratch folder under
+- [x] T031 [P] [US1] Write `cleanup_tests.rs` first for `cleanup.rs`: at the next start every scratch folder under
       `LocalFolder::SelfTestScratch` is removed, runs left in `running` become `interrupted`, the stored log level is
       restored, buffer rows of an interrupted run of an extension are removed (R19, FR-018); the published vault's
       fingerprint is checked at the start and the end of a run and a difference is a failed check. A run changes no synced row, so the published vault needs no reset: the unchanged fingerprint is
       the proof of "restored to its known state" (FR-018, US2 scenario 4).
-- [ ] T032 [US1] Implement `cleanup.rs` until T031 passes and call it at the start of the app's vault session.
-- [ ] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
+- [x] T032 [US1] Implement `cleanup.rs` until T031 passes and call it at the start of the app's vault session.
+      Not in this step: the published vault's fingerprint check (stage B, `published.rs`) and the buffer rows of an
+      extension's interrupted run (stage H, no such rows exist yet).
+- [x] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
       `selftest_runs`, `selftest_run`, `selftest_report_save` (writes `<vault>/selftest/<run_id>.json`, `.txt` and the
       scrubbed copy when G exists), `selftest_delete_run` (`DELETE` by run id, then `clear_tables::compact`, returns the
       `LocalDataReport`) to `commands.rs` and `command_list.rs` per [contracts/commands.md](contracts/commands.md); tests
