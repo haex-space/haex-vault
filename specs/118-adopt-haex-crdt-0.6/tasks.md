@@ -147,6 +147,7 @@ changes of a device it had just admitted. The integration tests that sync two va
 The vault-sdk test vector `good-notes-like.xt` keys a table by `PRIMARY KEY(note_id, tag)`, which 0.6 refuses. Its
 SOURCE.md forbids editing the copy, so the nine tests that install it (bridge dispatch 1, protocol handler 6, registry
 start 2) are `#[ignore]` with that reason until vault-sdk ships the vector with an `id` key.
+vault-sdk#139 shipped it with an `id` key; the copy is updated and the nine tests run again.
 
 ---
 
