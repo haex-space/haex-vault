@@ -26,7 +26,9 @@
   const WATCH_MS = 15000
   const NONE_MS = 900
   // How long a banner without a way to reject stays before the agent is told it stays.
-  const GIVE_UP_MS = 1200
+  // Some pages enable their reject button only after a short delay. Wait long enough for that
+  // state change before reporting a banner as one the agent cannot decline.
+  const GIVE_UP_MS = 2500
   // How long a save button may stay unavailable, after everything that can be declined was, before
   // the panel counts as a consent wall.
   const WALL_MS = 1500
