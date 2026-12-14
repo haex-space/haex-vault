@@ -300,12 +300,33 @@
 
   let openedSettings = false
   let bannerSince = 0
+  let rejectPressed = null
+  let rejectPressedAt = 0
   const attempt = () => {
     if (consent.state === 'declined' || consent.stopped) return
     const found = look()
+    if (rejectPressed) {
+      // Do not report a direct reject as successful just because click() returned. Some pages
+      // keep the banner when a choice was not accepted; wait until the button leaves the page.
+      if (
+        !rejectPressed.isConnected ||
+        !visible(rejectPressed) ||
+        !found.banner
+      ) {
+        done('declined', 'consent:declined')
+      } else if (
+        performance.now() - rejectPressedAt > GIVE_UP_MS &&
+        consent.state !== 'open'
+      ) {
+        done('open', 'consent:open')
+      }
+      return
+    }
     if (found.reject) {
       found.reject.click()
-      done('declined', 'consent:declined')
+      rejectPressed = found.reject
+      rejectPressedAt = performance.now()
+      pressedAt = rejectPressedAt
       return
     }
     if (found.panel) {
