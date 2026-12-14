@@ -427,8 +427,7 @@ export const useWindowManagerStore = defineStore('windowManager', () => {
   const { guardResultsFor, guardResultForTab, guardResultsForWorkspace } =
     createWmGuards(state, (tabId) => tabRuntime.get(tabId)?.guard)
 
-  /** Awaits the save queue before the vault locks or closes (FR-027) — `ChatApp.vue`'s `lock()`
-   * already calls this before `useInstance().closeAsync()`. */
+  /** Flushes the queued layout snapshot before returning. */
   function flushAsync(): Promise<void> {
     return session.flushAsync()
   }
@@ -461,6 +460,7 @@ export const useWindowManagerStore = defineStore('windowManager', () => {
     refreshSessionRestoreAsync: session.refreshRestoreAsync,
     setSessionRestore,
     getSessionRestore: session.getRestoreAsync,
+    snapshotForClose: session.snapshotForClose,
     runtimeFor,
     tabDisplayInfo,
     windowDisplayInfo,

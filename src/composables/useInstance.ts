@@ -6,6 +6,7 @@ import type { OpenInstanceArgs } from '@bindings/OpenInstanceArgs'
 import type { ImportInstanceArgs } from '@bindings/ImportInstanceArgs'
 import type { ChangePassphraseArgs } from '@bindings/ChangePassphraseArgs'
 import type { DeleteInstanceArgs } from '@bindings/DeleteInstanceArgs'
+import type { WmSession } from '../lib/wm/session.ts'
 
 /**
  * Thin wrapper around the Tauri command surface. Each function is a
@@ -42,8 +43,8 @@ export function useInstance() {
     await invoke('delete_instance', { args })
   }
 
-  async function closeAsync(): Promise<void> {
-    await invoke('close_instance')
+  async function closeAsync(session: WmSession | null = null): Promise<void> {
+    await invoke('close_instance', { args: { session } })
   }
 
   /** Spec 042: re-keys the active vault on this device; not an action, so no agent can call it. */

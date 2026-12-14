@@ -13,11 +13,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use crate::chat::session::ChatState;
 use crate::error::Result;
 use crate::state::AppState;
+use crate::state_utils::active_database;
+use crate::storage::wm_session_commands::{current_device_uuid, session_save};
 use crate::vault_gate::{
     close_policy, hard_end_after, on_plain_thread, CloseEffects, ClosePolicy, DrainOutcome,
     VaultGate, COOPERATIVE_WINDOW, HARD_END_GRACE, TOTAL_LIMIT,
@@ -250,8 +253,39 @@ pub fn take_over_exit(app: &AppHandle) -> bool {
 /// Closes the vault and ends the app process. Idempotent, never refused, and it returns as soon
 /// as phase 1 is done; a second call reports success and changes nothing.
 #[tauri::command]
-pub async fn close_instance(app: AppHandle) -> Result<()> {
+pub async fn close_instance(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    session: Option<Value>,
+) -> Result<()> {
+    // Admit the final layout write before the gate closes. The close drain then
+    // waits for this lease while the UI receives the close request immediately.
+    let final_save = session.and_then(|session| {
+        let db = match active_database(&state) {
+            Ok(db) => db,
+            Err(error) => {
+                log::warn!("could not admit final window-manager save during close: {error}");
+                return None;
+            }
+        };
+        Some((db, session))
+    });
     start_close(&app, close_policy());
+    if let Some((db, session)) = final_save {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let device = match current_device_uuid(&app, &db) {
+                Ok(device) => device,
+                Err(error) => {
+                    log::warn!("could not identify device for final window-manager save: {error}");
+                    return;
+                }
+            };
+            if let Err(error) = session_save(db, device, session).await {
+                log::warn!("could not save final window-manager session during close: {error}");
+            }
+        });
+    }
     Ok(())
 }
 

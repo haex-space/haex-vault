@@ -181,6 +181,7 @@ export function createSessionSync(deps: {
     applyRestore,
     setRestoreAsync,
     getRestoreAsync: () => port.getRestore(),
+    snapshotForClose: () => (enabled && restored ? snapshot() : null),
     flushAsync: () => port.flushAsync(),
     isEnabled: () => enabled,
   }
