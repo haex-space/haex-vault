@@ -144,46 +144,48 @@ and holds the log lines, and the person can save and delete it.
 **Independent Test**: in a declared vault with developer mode on, start the platform suite: every check ends, the report
 names the device, the saved file holds the page's results; a forced failure skips its dependants with the reason.
 
-- [ ] T020 [P] [US1] Write `src-tauri/src/selftest/runner_tests.rs` first: checks run in order; a failed check skips its
+- [x] T020 [P] [US1] Write `src-tauri/src/selftest/runner_tests.rs` first: checks run in order; a failed check skips its
       dependants with the failed check as the reason and the others still run (US1 scenario 2); a deadline turns a stalled
       check into `Failed` that says where it stopped; developer mode switched off between checks ends the run as `stopped`
       with a note; a second start is refused while one runs (FR-019); each result is stored and emitted as it arrives.
-- [ ] T021 [US1] Implement `src-tauri/src/selftest/runner.rs` until T020 passes (`tokio::time::timeout` per check, the guard
+- [x] T021 [US1] Implement `src-tauri/src/selftest/runner.rs` until T020 passes (`tokio::time::timeout` per check, the guard
       of T002, the gate of T010 first, `selftest://progress` and `selftest://state` events).
-- [ ] T022 [P] [US5] Write the measurement tests in `src-tauri/src/selftest/measurement_tests.rs`: the same slow value is `Failed` on a reference device and `Measurement` with `judged: false`
+- [x] T022 [P] [US5] Write the measurement tests in `src-tauri/src/selftest/measurement_tests.rs`: the same slow value is `Failed` on a reference device and `Measurement` with `judged: false`
       on any other (SC-008); the report shows value and target.
-- [ ] T023 [US5] Implement the judging in `runner.rs` from the reference mark of `selftest_state_no_sync` (R15), until T022
+- [x] T023 [US5] Implement the judging in `runner.rs` from the reference mark of `selftest_state_no_sync` (R15), until T022
       passes.
-- [ ] T024 [P] [US1] Move the steps of `platform_probe.rs` into `src-tauri/src/selftest/suites/platform.rs`
+- [x] T024 [P] [US1] Move the steps of `platform_probe.rs` into `src-tauri/src/selftest/suites/platform.rs`
       (`encrypted_vectors` in suite `vectors`, `all_files` on Android, `speech_detection` under feature `voice`); the probe
       calls them and keeps `HAEX_PROBE` working. Tests: `platform_probe_tests.rs` keeps passing, each step maps to
       `Passed` or `Failed`, a function the system lacks is `NotApplicable` with the reason (US1 scenario 4).
-- [ ] T025 [P] [US1] Write the `files` suite (`suites/files.rs`: open, read at offsets, a link swap, the refusal on a system
+- [x] T025 [P] [US1] Write the `files` suite (`suites/files.rs`: open, read at offsets, a link swap, the refusal on a system
       without free paths; too little free space skips the big-file checks with the reason and the free space) with
       `suites/files_tests.rs` first.
-- [ ] T026 [P] [US1] Write the `media` suite (`suites/media.rs`: the media server's range requests and tokens) with
+- [x] T026 [P] [US1] Write the `media` suite (`suites/media.rs`: the media server's range requests and tokens) with
       `suites/media_tests.rs` first.
-- [ ] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
+- [x] T027 [P] [US1] Write the `memory` suite (`suites/memory.rs`: the app's resident memory around a big read, a measurement
       with the target of spec 109) with `suites/memory_tests.rs` first.
-- [ ] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
+- [x] T028 [US1] Write `window_checks.rs` with tests first (`window_checks_tests.rs`): asks the window to run its checks by
       `selftest://window-checks`, takes the steps back through `selftest_window_steps`, a window that does not answer in
       time is a failed check that says where it stopped; move the web-view steps of `src/lib/platformProbe*.ts` behind it.
-- [ ] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
+- [x] T029 [P] [US1] Write `report_tests.rs` first for `report.rs`: the report is built from typed structs, holds per check
       name, suite, outcome, duration and detail, for a failure what was tried and seen, per run the times, the summary,
       `vaultKind` and the environment of the schema (`os`, `webView`, `appVersion`, `deviceModel`, `memoryBytes`,
       `freeBytes`, `referenceDevice`), the text rendering lists the environment, then the failed checks, then the rest, and
       the JSON matches [contracts/report-schema.md](contracts/report-schema.md) version 1.
-- [ ] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
+- [x] T030 [US1] Implement `report.rs` until T029 passes, with the log lines of the run read through
       `diagnostic_log::rotation::files_oldest_first` between the run's start and end (R9); every step logs through `log`
       with target `selftest` and the run id in the line; the run raises the level to verbose and restores it at the end
       (stored in `level_before`); a test checks every report holds the environment and log lines (SC-007).
-- [ ] T031 [P] [US1] Write `cleanup_tests.rs` first for `cleanup.rs`: at the next start every scratch folder under
+- [x] T031 [P] [US1] Write `cleanup_tests.rs` first for `cleanup.rs`: at the next start every scratch folder under
       `LocalFolder::SelfTestScratch` is removed, runs left in `running` become `interrupted`, the stored log level is
       restored, buffer rows of an interrupted run of an extension are removed (R19, FR-018); the published vault's
       fingerprint is checked at the start and the end of a run and a difference is a failed check. A run changes no synced row, so the published vault needs no reset: the unchanged fingerprint is
       the proof of "restored to its known state" (FR-018, US2 scenario 4).
-- [ ] T032 [US1] Implement `cleanup.rs` until T031 passes and call it at the start of the app's vault session.
-- [ ] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
+- [x] T032 [US1] Implement `cleanup.rs` until T031 passes and call it at the start of the app's vault session.
+      Not in this step: the published vault's fingerprint check (stage B, `published.rs`) and the buffer rows of an
+      extension's interrupted run (stage H, no such rows exist yet).
+- [x] T033 [US1] Add the commands `selftest_suites`, `selftest_start`, `selftest_stop`, `selftest_window_steps`,
       `selftest_runs`, `selftest_run`, `selftest_report_save` (writes `<vault>/selftest/<run_id>.json`, `.txt` and the
       scrubbed copy when G exists), `selftest_delete_run` (`DELETE` by run id, then `clear_tables::compact`, returns the
       `LocalDataReport`) to `commands.rs` and `command_list.rs` per [contracts/commands.md](contracts/commands.md); tests

@@ -23,14 +23,15 @@ reads only what the format already checked.
 
 ## Invocation (in memory, lives for one call)
 
-| Field              | Notes                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| caller             | the `CallContext` of the frame that made the call: session, database, host. The only source of identity (FR-013) |
-| kind               | `call` in this phase; `tool`, `event`, `timer` are later kinds of the same invocation                            |
-| operation, payload | what the frame sent (the operation reaches the component as `name`); the payload is JSON, at most 4 MiB (FR-019) |
-| deadline           | `accepted_at + wall clock limit`; queue time is inside it (FR-018)                                               |
-| first host error   | the first `1004` or `1002` a `host.call` returned during this invocation (R7)                                    |
-| outcome            | a result, or one `InvocationError` (FR-017)                                                                      |
+| Field              | Notes                                                                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| caller             | the `CallContext` of the frame that made the call: session, database, host. The only source of identity (FR-013)                                                                                                                                                 |
+| kind               | `call` in this phase; `tool`, `event`, `timer` are later kinds of the same invocation                                                                                                                                                                            |
+| operation, payload | what the frame sent (the operation reaches the component as `name`); the payload is JSON, at most 4 MiB (FR-019)                                                                                                                                                 |
+| clock              | the shared `InvocationClock`: `accepted_at + wall clock limit`, queue time inside it (FR-018). It moves forward by the time a call spends waiting for the user (FR-028). Readers: the epoch callback, `host_call`, the scheduler, `CallContext.backend_deadline` |
+| cancel             | the extension gate's flag, set by update, disable, removal and the vault's close (FR-020, FR-027)                                                                                                                                                                |
+| first host error   | the first `1004` or `1002` a `host.call` returned during this invocation (R7)                                                                                                                                                                                    |
+| outcome            | a result, or one `InvocationError` (FR-017)                                                                                                                                                                                                                      |
 
 Lifecycle: accepted → waiting (optional) → running → ended. Nothing outlives "ended": the `Store` and instance are
 dropped, so memory is released (FR-016).
@@ -60,10 +61,24 @@ removal (R8). Never persisted.
 `running` (device count), `running_by_ext`, `waiting_by_ext: queue of waiters` with the extension id and the deadline of
 each waiter. Bounds from `QueueBounds`. Round-robin cursor over extensions with waiters (R5).
 
+## Host call in flight (in memory, one per non-inline host call)
+
+A worker job for one `host.call`: the method, a clone of the `CallContext`, a result slot, and a `WaitScope` with two
+flags: `user_waiting` (set by `blocking::user_wait`) and the cancel flag shared with the invocation. The invocation's
+thread polls the slot every 10 ms. Dropped with the invocation; the worker ends by its own bound (research R12).
+
+## Background activity (in memory, derived)
+
+Not stored: computed from the registries that own the kinds (`shells`, `fs.watches`, `peers`, `mail_watches`,
+`model_jobs`). One item: `{extensionId, kind, id, startedAt}`; per extension also `hasBackend`. Pushed to the window as
+`extension-background-activity` when the set changes. A kept item has no frame; it is still owned by its extension and
+ended by the same registry code (research R15).
+
 ## Gate (in memory, per extension)
 
 `RwLock<()>` and `AtomicBool cancel`. Read side held by every accepted invocation; write side taken by update, disable
-and removal (R8).
+and removal (R8). `Gate::cancel_all()` sets every flag and refuses new entries; it runs once when the vault's close
+starts and is never undone (R14).
 
 ## Relations
 

@@ -7,15 +7,43 @@
 use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// What a running check returns.
 pub type CheckFuture = Pin<Box<dyn Future<Output = Outcome> + Send>>;
 
+/// What a check does when it runs. A closure, so a check can hold what it needs from the app.
+pub type RunFn = Box<dyn Fn(Progress) -> CheckFuture + Send + Sync>;
+
+/// Where a running check is. A check notes each step it starts, so that when its deadline passes the
+/// runner can say where it stopped.
+#[derive(Debug, Clone, Default)]
+pub struct Progress(Arc<Mutex<Option<String>>>);
+
+impl Progress {
+    /// Notes the step the check is starting.
+    pub fn step(&self, text: impl Into<String>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(text.into());
+    }
+
+    /// The last step noted, `None` before the first.
+    pub fn last(&self) -> Option<String> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
 /// How one check ended.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Passed,
+    /// A passing check with the detail it observed.
+    PassedWithDetail {
+        detail: String,
+    },
     /// `tried` is what the check did, `seen` what it found instead of what it expected.
     Failed {
         tried: String,
@@ -42,6 +70,7 @@ impl Outcome {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Passed => "passed",
+            Self::PassedWithDetail { .. } => "passed",
             Self::Failed { .. } => "failed",
             Self::Skipped { .. } => "skipped",
             Self::NotApplicable { .. } => "not_applicable",
@@ -60,18 +89,13 @@ pub struct Check {
     pub depends_on: &'static [&'static str],
     /// How long the check may take; the runner stops it after this and records where it stood.
     pub deadline: Duration,
-    pub run: fn() -> CheckFuture,
+    pub run: RunFn,
 }
 
 /// A group of checks that belong together (`platform`, `files`, `media`, `vectors`, `memory`).
 pub struct Suite {
     pub id: &'static str,
     pub checks: Vec<Check>,
-}
-
-/// The suites that ship with the app. The suites arrive with stage C.
-pub fn suites() -> Vec<Suite> {
-    Vec::new()
 }
 
 /// Whether the list is usable: ids are unique over all suites, and every dependency names a check

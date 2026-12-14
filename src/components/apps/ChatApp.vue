@@ -438,12 +438,12 @@ onMounted(async () => {
           chat.onRetry(handleRetry),
           chat.onMessageInjected(queue.onInjected),
           chat.onAgentActivity(handleAgentActivity),
-          chat.onTurnComplete((e) => {
-            // A turn ending clears agent-activity state (FR-011, same signal that already clears
-            // streamingMessageId/busy) and tab attention (R12) alike.
+          chat.onTurnComplete(async (e) => {
+            // Every turn of the process ends here; attention (R12) goes once no prompt here waits.
             resetAgentActivity(e.assistantMessageId)
-            wmTab.clearAttention()
-            return handleTurnComplete(e)
+            await handleTurnComplete(e)
+            if (!pendingPrompts.value.length && !pendingPromptsByThread.size)
+              wmTab.clearAttention()
           }),
           chat.onToolAvailability(handleToolAvailability),
           chat.onProfileRestricted(handleProfileRestricted),

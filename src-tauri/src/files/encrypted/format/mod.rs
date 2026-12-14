@@ -11,7 +11,6 @@ pub mod content;
 pub mod head;
 pub mod keys;
 pub mod sidecar;
-#[cfg(any(test, feature = "platform-probe"))]
 pub mod vectors;
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};

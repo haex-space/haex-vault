@@ -206,8 +206,15 @@ export function createWmNavigation(deps: {
         : tabCandidates(appId, activeTab, tabIdsOf(appId))
       const ready = handlers.findTab(candidateTabIds, actionId)
       if (ready) return Promise.resolve(ready)
-      if (!originTabId) deps.openApp(appId)
-      return handlers.awaitTab(candidateTabIds, actionId, timeoutMs)
+      if (originTabId)
+        return handlers.awaitTab(candidateTabIds, actionId, timeoutMs)
+      // The tab `openApp` opened is not among the candidates taken before it.
+      const opened = deps.openApp(appId)
+      return handlers.awaitTab(
+        opened ? [...candidateTabIds, opened] : candidateTabIds,
+        actionId,
+        timeoutMs,
+      )
     },
   })
 

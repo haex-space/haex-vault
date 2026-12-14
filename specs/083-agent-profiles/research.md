@@ -50,6 +50,14 @@ race. Precedent: the deterministic ids of `agent_file_permissions` (`files/permi
 Assigning to "Standard" deletes the member row (no row means "Standard"); a delete leaves the usual marker in
 `haex_deleted_rows`, and re-assigning later re-inserts the same id.
 
+**Back to this decision (2026-12-12, R15).** PR H (2026-11-06) left it for ids of `{subject}:{profile}` so a subject could be in
+several profiles; with one profile per external agent and provider again, the id is `member_id(subject)` (what was
+`legacy_member_id`), the primary key is the uniqueness, and concurrent writes are resolved by the column HLC, last write wins.
+One change from the text above: when the user sets "Standard" for a subject it is a write of the same row with the id of
+"Standard", not a delete, so that the user's choices are always updates of one row and no tombstone takes part (deleting a
+profile or revoking an agent still deletes rows). A UNIQUE constraint is not an option: a conflict of one halts the
+sync (head of data-model.md).
+
 ## R4 Decision: "Standard" is virtual until it is edited
 
 Rows cannot be inserted from a migration (the HLC is not initialised there), and a seed step on every device would
@@ -307,5 +315,31 @@ e2e. J2 changes what an Abo-Agent may do, so it ships with a test that a model i
 
 **Risks.** (a) `load_rights(device, agent)` has many call sites; a missed one would keep resolving a delegate by its old row,
 so J2 removes the function for sessions and the compiler finds them. (b) The pass of a start whose model is later taken out
-of the active profile keeps running to its end; the next start is refused (the chat checks first, FR-006b). (c) A vault on a
+of the active profile keeps running to its end; the next start is refused (the chat checks first, FR-006b). (**Gone since 2026-12-12, R15**: there is no active profile and the chat refuses no model.) (c) A vault on a
 device that still has the old build writes delegate rows; the maintenance step converts them again on the next open.
+
+## R15 Decision: no active profile, one profile per external agent and provider, last write wins (2026-12-12)
+
+**Decision.** The vault preference `agent_profile.active` and everything that hangs on it go (FR-006a, FR-006b, FR-006c): the
+resolver, `model_available`, the chat's filter and refusal, the composer's select, `agent_profile_active_get/set`, the action
+`settings.agents.profiles.activate`. An external agent and a provider are each in one profile (R3 again: id from the subject, one
+row, upsert); a model has none and takes its provider's. The same model in two profiles chosen by activity ("several profiles, one
+active", the Decisions of spec.md, 2026-11-06) is given up.
+
+**Why.** The active profile was a vault-wide switch that was the wrong one for programs from outside (2026-12-10) and left only
+models and providers depending on it; with it gone, the rights of every agent are fixed, shown on the profile's page and the same
+on every device, and the "no right until the user picks one" state of two devices disagreeing is replaced by last write wins.
+
+**Assumption to verify first.** That two writes to one row from two devices end in the later write is taken from the
+per-column HLCs the sync keeps (`haex_column_hlcs_no_sync`), not from a test of this case; T115 starts with that test and the rest
+of PR N waits for it.
+
+**Alternatives rejected.** (a) A UNIQUE index on `subject`: a conflict halts the sync. (b) Keeping the `{subject}:{profile}` id and
+a reader that chooses the newest of several rows: works, but leaves two rows to clean up where one row with an update does it.
+(c) A profile per single model of a provider: not needed; an aggregator is the only case and an exception can be added later.
+
+**Migration (FR-036).** Deletes only, never a write, so a device that runs it late cannot bring back what another device removed
+(the reason legacy rows were never rewritten, data-model "Migration `0057`"): model memberships, all memberships of a subject that
+had several (it falls to "Standard", decided 2026-12-12), the preference. A single membership keeps its row and is found by the
+column `subject`; its next write replaces it with the row of the new id. **Risk**: rights of models, and of agents and providers in
+several profiles, can become less or more; the user is told once how many (device local, on the device that ran the step).

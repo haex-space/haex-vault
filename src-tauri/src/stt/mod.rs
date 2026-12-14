@@ -18,11 +18,8 @@ mod commands_tests;
 pub mod files;
 #[cfg(test)]
 mod files_tests;
-// Used by the pause detection tests and the probe (`voice`).
-#[cfg(any(
-    all(test, feature = "voice"),
-    all(feature = "platform-probe", feature = "voice")
-))]
+// Used by the pause detection tests, the probe and the self-test (`voice`).
+#[cfg(feature = "voice")]
 pub(crate) mod fixture_wav;
 pub mod interrupt;
 #[cfg(test)]
