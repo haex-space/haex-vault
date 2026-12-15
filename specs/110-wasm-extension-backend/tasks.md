@@ -458,7 +458,8 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 - [ ] T062 Open an issue or note for each deferred item so it is not lost: the dev-mode path for a backend from a local file
       (research R6), per-device limits and the device pool (design, phase 2), the resource part of the permission dialog,
       background triggers and agent tools without a window (phase 3), device interfaces (USB, serial, PC/SC), a compiled-code
-      cache with an integrity tag if T055 shows compile time is a problem.
+      cache with an integrity tag if T055 shows compile time is a problem, and a model job that goes on without a frame and
+      hands its result to the backend through a completion trigger (research R15, "Why not keep model jobs").
 
 ---
 
@@ -481,7 +482,8 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 - [ ] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
       waits (`block_on(`, `recv_timeout`, `.recv()`, `wait_timeout`, `thread::sleep`, `blocking_pick`, `blocking_save`),
       map each to its bridge method (use `bridge/allowlist.rs` and `allowlist/*.rs`), and record in `research.md` R12 a table:
-      method, kind (`inline`, `outside party`, `user`), its own bound. The kinds `inline` are exactly the database,
+      method, kind (`inline`; `short local`, awaited to its end even after a cancel; `long`, meaning outside party or user, abandoned at
+      a cancel or the deadline; see R12 step 3), its own bound. The kinds `inline` are exactly the database,
       key-value, log and context methods and `extension_permissions_check_database` (the other permission checks go through the
       runner); a method with a wait and no bound is listed as a finding and
       gets a bound in T071. This table is the input of T070 and T071.
@@ -539,8 +541,10 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       the guard records its full duration even if the wait begins and ends between runner polls, the clock is moved forward
       by the accumulated wait duration before checking it, and the answer is returned (acceptance 10); a wait past
       `RunBounds.user_wait` (shortened in the test) ends with `timeout` (acceptance 11); cancelling
-      `extension_password_update` between its read and write prevents the write and the update drain waits until its worker
-      releases the tracked context; a cancel during a user wait ends it at once. See it fail.
+      a short local fixture that is running when a disable starts is awaited, its write lands before the change applies and
+      the next call is refused with `cancelled`; a long fixture is abandoned at the cancel, and if it registers a resource
+      afterwards the registry's `end_all` runs again; a worker releases its tracked context before it reports completion; a
+      cancel during a user wait ends it at once. See it fail.
 - [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
       `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
       `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
@@ -548,7 +552,9 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       duration when it ends, and the runner adds accumulated durations to the deadline before checking it. Add
       `user_wait: Duration` (300 s) to `RunBounds` in `backend/limits.rs`. Route `SessionBridge::call` in
       `backend/host_call.rs` through `HostRunner`.
-      For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
+      The runner waits for `short local` methods to finish even after a cancel
+      or the deadline, and abandons `long` ones; a `long` worker that finishes after the extension's change re-runs the
+      registry's `end_all` for that extension. For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
       split this into its own PR before the rest). Make T070 pass.
 - [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
       for `extension_dialog_confirm`; the test files next to `remote_storage_dialog.rs` and `encrypted_folder_choose.rs`): a

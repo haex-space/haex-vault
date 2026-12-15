@@ -83,9 +83,10 @@ Three decisions from the design shape the scope:
   belong to the extension as if its frame had started them, and end under the same conditions. In addition, nothing a
   backend runs or started MUST outlive the vault session: logging out, locking or closing the vault ends all of it.
 - Q: What happens when the user closes the last frame of an extension that still has activity running? → A: The user
-  is asked, and chooses between ending it, keeping it, and not closing. The question covers everything the extension
-  runs, whether its frame or its backend started it (shell sessions, file watches, peer lobbies, mail watches, model
-  jobs), and is asked only for an extension that has a backend. A backend invocation that is still running is not part of
+  is asked, and chooses between ending it, keeping it, and not closing. The question covers the activity of the
+  extension that can run without its frame (shell sessions, file watches not authorized by a frame's chooser, peer
+  lobbies, mail watches), whether its frame or its backend started it, and is asked only for an extension that has a
+  backend. Model jobs and chooser-authorized file watches end with the frame without a question. A backend invocation that is still running is not part of
   the choice: it ends with `cancelled` whenever its frame closes, because it lasts seconds and nobody is left to receive
   its result. What is kept runs without a frame, is listed in one place where the user can end it, and ends at the
   latest when the vault closes.
@@ -233,9 +234,10 @@ is refused with a specific reason.
 
 ### User Story 5 - Closing the last frame asks what to do with what still runs (Priority: P2)
 
-A user closes the tab of an extension whose backend or frame has started a shell session, a file watch, a peer lobby, a
-mail watch or a model job that is still running. haex-vault asks what to do with it: end it together with the tab, keep
-it running, or not close the tab. A kept activity shows up in a list of background activity, from which the user ends
+A user closes the tab of an extension whose backend or frame has started a shell session, a file watch, a peer lobby or a
+mail watch that is still running. haex-vault asks what to do with it: end it together with the tab, keep it running, or
+not close the tab. A model job, and a file watch the user authorized through a chooser of that frame, end with the frame
+without a question. A kept activity shows up in a list of background activity, from which the user ends
 it later. Closing the vault ends all of it.
 
 **Why this priority**: With a backend, an extension can start work that outlives its page; ending it silently, as
@@ -354,7 +356,10 @@ choose each answer in turn.
 - **FR-020**: When an extension is updated, disabled or removed, every running and waiting invocation of its backend MUST be
   cancelled and fail with the error class `cancelled`. The new version MUST apply, or the backend MUST become
   unavailable, only after that. A call that arrives meanwhile MUST wait for the change or fail with a typed error,
-  and MUST NOT run a mixture of old and new.
+  and MUST NOT run a mixture of old and new. A host call that is short and local (a database, key-value, file or
+  password operation) and already running MUST finish before the change applies, so a write that was in flight lands
+  before it and none follows. A host call that waits on an outside party or the user MUST be cancelled and its result
+  dropped, and anything it registered with the extension after the change applied MUST end.
 - **FR-021**: The host MUST record each refusal and each failed invocation in the extension's log, with the class of
   the error.
 - **FR-022**: The vault owner MUST NOT need to do anything for an extension whose manifest has no `backend` block;
@@ -392,8 +397,10 @@ choose each answer in turn.
   activity, haex-vault MUST ask the user to choose between ending the keepable activity, keeping it, and leaving the
   frame open. Keepable activity is shell sessions, file watches not authorized by a frame's chooser, peer lobbies and
   mail watches, whether the frame or its backend started them. A chooser-authorized file watch MUST end with its frame
-  and MUST NOT be offered to keep, because its grant ends with that frame. Model jobs deliver their result to the frame,
-  so they MUST always end with the frame and MUST NOT trigger the question or be offered to keep. It MUST NOT ask when
+  and MUST NOT be offered to keep, because its grant ends with that frame. Model jobs deliver their result to the frame
+  and keep nothing (spec 055), so in this phase they MUST always end with the frame and MUST NOT trigger the question or be
+  offered to keep. Letting a job finish without a frame needs a trigger that hands its result to the backend, which is the
+  later phase. It MUST NOT ask when
   there is no keepable activity, when the extension has no backend, when the frame is only reloaded, or when the frame
   ends because the extension is disabled, updated or removed (those end everything, FR-020).
 - **FR-031**: Activity the user keeps MUST run without a frame, MUST be listed in one place with its kind, its extension
