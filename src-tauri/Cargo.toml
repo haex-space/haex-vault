@@ -1,7 +1,7 @@
 [package]
 name = "haex"
 default-run = "haex"
-version = "3.2.1"
+version = "3.2.2"
 description = "Portable personal-agent Tauri app with embedded encrypted store"
 authors = ["haexmas"]
 license = "AGPL-3.0-or-later"
