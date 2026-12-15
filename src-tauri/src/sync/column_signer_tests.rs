@@ -83,15 +83,28 @@ pub(super) fn stored_list_with_uuids(
     device_uuids: &[Uuid],
     removed: Option<([u8; 32], &str)>,
 ) -> StoredList {
+    let removed_uuid = removed
+        .and_then(|(key, _)| {
+            devices
+                .iter()
+                .position(|device| *device == key)
+                .and_then(|index| device_uuids.get(index).copied())
+        })
+        .unwrap_or_else(|| Uuid::from_bytes([0xee; 16]));
+    let listed_devices: Vec<_> = devices
+        .iter()
+        .enumerate()
+        .filter(|(_, key)| removed.is_none_or(|(removed_key, _)| **key != removed_key))
+        .collect();
     let list = DeviceList {
         vault: vault.pubkey,
         generation: 1,
-        devices: devices
-            .iter()
+        devices: listed_devices
+            .into_iter()
             .zip(1u8..)
-            .map(|(key, tag)| {
+            .map(|((index, key), tag)| {
                 let uuid = device_uuids
-                    .get(usize::from(tag - 1))
+                    .get(index)
                     .copied()
                     .unwrap_or_else(|| Uuid::from_bytes([tag; 16]));
                 listed_as(*key, uuid, tag)
@@ -100,7 +113,7 @@ pub(super) fn stored_list_with_uuids(
         removed: removed
             .map(|(key, limit_hlc)| RemovedDevice {
                 device_pubkey: key,
-                vault_device_uuid: Uuid::from_bytes([0xee; 16]),
+                vault_device_uuid: removed_uuid,
                 limit_hlc: limit_hlc.to_string(),
                 removed_at: 2,
             })
