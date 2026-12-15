@@ -1420,7 +1420,7 @@
       "totalLossWarning": "If a main device is compromised and the passphrase is known, the vault is lost (total loss).",
       "confirm": "Link",
       "reject": "Decline",
-      "sending": "Sending the vault to “{name}” …",
+      "sending": "Transferring data to the new device …",
       "done": "“{name}” is now linked to the vault.",
       "another": "Link another device",
       "again": "Show a new code",

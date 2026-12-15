@@ -1420,7 +1420,7 @@
       "totalLossWarning": "Wird ein Hauptgerät kompromittiert und ist die Passphrase bekannt, ist die Vault verloren (Totalausfall).",
       "confirm": "Verknüpfen",
       "reject": "Ablehnen",
-      "sending": "Übertrage die Vault an „{name}“ …",
+      "sending": "Übertrage Daten an das neue Gerät …",
       "done": "„{name}“ ist jetzt mit der Vault verknüpft.",
       "another": "Weiteres Gerät verknüpfen",
       "again": "Neuen Code anzeigen",
