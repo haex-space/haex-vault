@@ -8,7 +8,10 @@ use crate::sync::keys::random_secret_key;
 use crate::sync::signing::xonly_public_key;
 use crate::sync::test_support::open_vault;
 
-const HLC: &str = "100/not-a-uuid";
+fn hlc_for(signer: &DeviceSigner, time: u64) -> String {
+    let node = u128::from_le_bytes(*signer.device_uuid().expect("registered device").as_bytes());
+    format!("{time}/{node:x}")
+}
 
 pub(super) fn preimage(hlc: &str) -> Vec<u8> {
     haex_crdt::column_sig_preimage_from_parts(
@@ -136,20 +139,22 @@ pub(super) fn stored_list_with_uuids(
 fn a_signature_is_the_format_byte_the_key_and_a_bip340_signature() {
     let keys = DeviceKeys::generate();
     let signer = signer_with(&keys);
-    let bytes = signer.sign_column(&preimage(HLC)).expect("sign");
+    let hlc = hlc_for(&signer, 100);
+    let bytes = signer.sign_column(&preimage(&hlc)).expect("sign");
     assert_eq!(bytes.len(), SIGNATURE_LEN);
     assert_eq!(bytes[0], FORMAT_V1);
     assert_eq!(&bytes[1..33], &keys.device_pubkey);
     let (pubkey, signature) = parse_signature(&keys::hex(&bytes)).expect("parse");
-    signing::verify(Domain::Column, &preimage(HLC), &signature, &pubkey).expect("verifies");
+    signing::verify(Domain::Column, &preimage(&hlc), &signature, &pubkey).expect("verifies");
     assert_eq!(signer.author_id().0, keys::hex(&keys.device_pubkey));
 }
 
 #[test]
 fn the_own_key_is_trusted_without_a_device_list() {
     let signer = signer_with(&DeviceKeys::generate());
-    let sig = sign(&signer, HLC);
-    assert_eq!(signer.verify_column(&preimage(HLC), &sig), Verdict::Valid);
+    let hlc = hlc_for(&signer, 100);
+    let sig = sign(&signer, &hlc);
+    assert_eq!(signer.verify_column(&preimage(&hlc), &sig), Verdict::Valid);
 }
 
 #[test]
@@ -157,18 +162,26 @@ fn a_key_no_list_names_is_unknown_until_a_list_names_it() {
     let other = DeviceKeys::generate();
     let writer = signer_with(&other);
     let reader = signer_with(&DeviceKeys::generate());
-    let sig = sign(&writer, HLC);
+    let hlc = hlc_for(&writer, 100);
+    let sig = sign(&writer, &hlc);
     assert_eq!(
-        reader.verify_column(&preimage(HLC), &sig),
+        reader.verify_column(&preimage(&hlc), &sig),
         Verdict::UnknownSigner
     );
 
     let vault = vault();
-    let lists = [stored_list(&vault, &[other.device_pubkey], None)];
-    assert!(reader
-        .trust_lists(&vault.pubkey, &lists)
-        .expect("a valid list"));
-    assert_eq!(reader.verify_column(&preimage(HLC), &sig), Verdict::Valid);
+    let lists = [stored_list_with_uuids(
+        &vault,
+        &[other.device_pubkey],
+        &[writer.device_uuid().expect("writer device UUID")],
+        None,
+    )];
+    assert!(
+        reader
+            .trust_lists(&vault.pubkey, &lists)
+            .expect("a valid list")
+    );
+    assert_eq!(reader.verify_column(&preimage(&hlc), &sig), Verdict::Valid);
 }
 
 #[test]
@@ -241,31 +254,43 @@ fn a_removed_device_counts_up_to_its_limit_and_is_invalid_after_it() {
     let writer = signer_with(&removed);
     let reader = signer_with(&main);
     let vault = vault();
-    let lists = [stored_list(
+    let removed_uuid = writer.device_uuid().expect("removed device UUID");
+    let main_uuid = reader.device_uuid().expect("main device UUID");
+    let removed_node = u128::from_le_bytes(*removed_uuid.as_bytes());
+    let limit = format!("200/{removed_node:x}");
+    let lists = [stored_list_with_uuids(
         &vault,
-        &[main.device_pubkey],
-        Some((removed.device_pubkey, "200/not-a-uuid")),
+        &[main.device_pubkey, removed.device_pubkey],
+        &[main_uuid, removed_uuid],
+        Some((removed.device_pubkey, &limit)),
     )];
     reader
         .trust_lists(&vault.pubkey, &lists)
         .expect("a valid list");
 
-    for (hlc, verdict) in [
-        ("150/not-a-uuid", Verdict::Valid),
-        ("200/not-a-uuid", Verdict::Valid),
-        ("201/not-a-uuid", Verdict::Invalid),
+    for (time, verdict) in [
+        (150, Verdict::Valid),
+        (200, Verdict::Valid),
+        (201, Verdict::Invalid),
     ] {
-        let sig = sign(&writer, hlc);
-        assert_eq!(reader.verify_column(&preimage(hlc), &sig), verdict, "{hlc}");
+        let hlc = format!("{time}/{removed_node:x}");
+        let sig = sign(&writer, &hlc);
+        assert_eq!(
+            reader.verify_column(&preimage(&hlc), &sig),
+            verdict,
+            "{hlc}"
+        );
     }
 }
 
 #[test]
 fn a_changed_column_or_a_malformed_signature_is_invalid() {
     let signer = signer_with(&DeviceKeys::generate());
-    let sig = sign(&signer, HLC);
+    let hlc = hlc_for(&signer, 100);
+    let sig = sign(&signer, &hlc);
+    let changed_hlc = hlc_for(&signer, 101);
     assert_eq!(
-        signer.verify_column(&preimage("101/not-a-uuid"), &sig),
+        signer.verify_column(&preimage(&changed_hlc), &sig),
         Verdict::Invalid
     );
 
@@ -280,7 +305,7 @@ fn a_changed_column_or_a_malformed_signature_is_invalid() {
         json!(wrong_format),
     ] {
         assert_eq!(
-            signer.verify_column(&preimage(HLC), &malformed),
+            signer.verify_column(&preimage(&hlc), &malformed),
             Verdict::Invalid,
             "{malformed}"
         );
@@ -290,7 +315,7 @@ fn a_changed_column_or_a_malformed_signature_is_invalid() {
 #[test]
 fn without_a_key_nothing_is_signed() {
     let signer = DeviceSigner::new();
-    assert!(signer.sign_column(&preimage(HLC)).is_err());
+    assert!(signer.sign_column(&preimage("100/not-a-uuid")).is_err());
     assert_eq!(signer.author_id(), AuthorId::anonymous());
 }
 
