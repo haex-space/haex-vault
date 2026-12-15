@@ -97,24 +97,46 @@ rows). Pasted attachments and pending Android shares are protected kinds, not re
 
 ## R6. Extensions own device-local tables too
 
-**Decision**: An extension may own `_no_sync` tables (the prefix `<public key>__<name>__`, `extensions/ids.rs`). Its
-tables are grouped as `extension-data:<extension id>`, scope vault, for installed extensions and for removed extensions
-whose data was kept. The kind is protected unless the last verified signed manifest explicitly declares the extension's
-device-local data clearable; a missing or unreadable declaration means protected. The generic confirmation says the
-extension starts as if new for the data it kept only on this device. When removed data is retained, the kind stays listed
-until `purge_kept_data` runs, using its saved display name or the id. The size is read as
-`extensions/registry/list.rs::data_bytes` already does (`dbstat` by prefix), restricted to the suffix.
+**Decision** (revised 2026-12-15 by the operator, spec clarification of that day): An extension may own `_no_sync`
+tables (the prefix `<public key>__<name>__`, `extensions/ids.rs`). They fall into at most two kinds per extension, scope
+vault, for installed extensions and for removed extensions whose data was kept:
 
-**Rationale**: The spec asks for the self-test results to be clearable; spec 111 keeps harvested results in the core
-`self-test` kind and clears its extension buffer after harvesting. Other extension tables may hold keys, protocol state or
-data that exists only on this device, so the owner must opt in explicitly before they can be cleared.
+- `extension-cache:<extension id>`, class clearable: the tables the extension's verified signed manifest lists in
+  `localData.clearable` (table names as the extension writes them, without the prefix, each ending in `_no_sync`). A name
+  that is not one of the extension's `_no_sync` tables is ignored; a field of the wrong type counts as absent, as every
+  optional manifest field does (`extensions/bundle/manifest.rs`). The confirmation says the author declared that the
+  extension makes this data again when it needs it.
+- `extension-data:<extension id>`, class at own risk (`atOwnRisk`): every other `_no_sync` table of the extension. The
+  person deletes it one extension at a time, after a warning they acknowledge (FR-015); `local_data_clear` refuses it
+  without `acknowledgeRisk: true`, `local_data_clear_all` never deletes it, and the catalog action stays in scope
+  `guardrails`, so no agent reaches it.
+
+Without a verified manifest (a removed extension whose data was kept, a manifest that cannot be read) there is no
+declaration, so every table is in `extension-data:<id>`. When removed data is retained, the kinds stay listed until
+`purge_kept_data` runs, using the saved display name or the id. Before either kind is deleted, the extension's windows and
+backend are stopped, as disabling it does; it starts again with what is left. Only its `_no_sync` tables are touched,
+never its synced tables. The size is read as `extensions/registry/list.rs::data_bytes` already does (`dbstat` by prefix),
+restricted to the suffix and split by the declaration.
+
+**Rationale**: Only the author knows which tables are a cache the extension rebuilds and which hold keys, protocol state
+or data that exists only on this device, so the author's declaration decides what is deleted without more ado. But the
+data is on the person's device, and the operator ruled that the person must be able to delete all of it: the third class
+keeps that possible while the warning, the acknowledgement, the exclusion from "delete everything" and the refusal of
+agents keep it from happening by routine or by accident. The signature matters because an unsigned declaration would let
+anyone who can change the bundle turn irreplaceable data into "safe to delete".
 
 **Alternatives**: Clearing all extension data by default: rejected because the owner may keep irreplaceable local state.
+Protected unless the manifest opts in (the first version of this decision): rejected by the operator on 2026-12-15, because
+it locks the person out of data on their own device. One flag for the whole extension instead of a list of tables:
+rejected because one extension often holds a rebuildable cache next to keys, and a flag would force the author to call
+both safe or neither. The core protected kinds (FR-002) do not get the third class: deleting them breaks the vault or its
+encryption for every extension at once, not one extension's own data.
 
 ## R7. The commands are guardrails and the only route
 
 **Decision**: Three Tauri commands and one catalog action. The command takes a kind id, looks it up in the registry and
-refuses when the class is protected, before any code of the deletion runs. There is no command that takes a table name or
+refuses when the class is protected, or at own risk without the person's acknowledgement (R6), before any code of the
+deletion runs. There is no command that takes a table name or
 a path. The catalog action `settings.localData.clear` has scope `guardrails`, so it is not in `set_agent_actions` and no
 agent can call it (as `settings.diagnostics.logLevel.set`, spec 098).
 

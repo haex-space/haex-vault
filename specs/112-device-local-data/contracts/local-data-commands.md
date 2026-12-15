@@ -19,18 +19,21 @@ LocalDataOverview {
 LocalDataKind {
   id: string,                    // stable, key of the i18n texts
   scope: "vault" | "shared",
-  class: "clearable" | "protected",
+  class: "clearable" | "atOwnRisk" | "protected",
   bytes: number,
-  canClear: boolean,             // class is clearable and rows/files contain data
+  canClear: boolean,             // class is clearable or atOwnRisk and rows/files contain data
   busy: boolean,                 // owner says in use
-  extensionId?: string,          // extension-data kinds
+  extensionId?: string,          // extension-cache and extension-data kinds
 }
 ```
 
-## `local_data_clear(kindId: string) -> LocalDataReport`
+## `local_data_clear(kindId: string, acknowledgeRisk: bool) -> LocalDataReport`
 
-Deletes one kind. Refuses with `Protected{kind}` when the class is protected, with `Busy{kind}` when in use, with
-`NotFound{kind}` for an unknown id; each changes nothing. The confirmation is the page's duty; the backend deletes when
+Deletes one kind. Refuses with `Protected{kind}` when the class is protected, with `NeedsAcknowledgement{kind}` when the
+class is `atOwnRisk` and `acknowledgeRisk` is false, with `Busy{kind}` when in use, with `NotFound{kind}` for an unknown
+id; each changes nothing. The page passes `acknowledgeRisk: true` only after the person ticked the warning of an
+`atOwnRisk` kind (FR-015); for other classes the flag changes nothing. Before an `extension-cache` or `extension-data` kind
+is deleted, the extension is stopped (R6). The confirmation is the page's duty; the backend deletes when
 called, so a caller other than the page can only be the catalog action (guardrail).
 
 ```text
@@ -48,11 +51,11 @@ LocalDataReport {
 ## `local_data_clear_all(kindIds: string[], includeShared: bool) -> LocalDataReport[]`
 
 Deletes only the clearable kinds named in the confirmation, including kinds that gained data since the page listed them;
-protected kinds are not touched. One report per named, still-clearable kind, in order, including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when the call says so, and are additionally filtered by scope on the backend. The settings dialog defaults `includeShared` to `false`; direct command callers must pass the required boolean explicitly.
+protected and `atOwnRisk` kinds are not touched, even when named. One report per named, still-clearable kind, in order, including the kinds left (`left`) and the busy ones (`Busy` as an entry in `left`). Shared kinds are included only when the call says so, and are additionally filtered by scope on the backend. The settings dialog defaults `includeShared` to `false`; direct command callers must pass the required boolean explicitly.
 
 ## Catalog action
 
-`settings.localData.clear` `{ kindId }` and `settings.localData.clearAll` `{ kindIds, includeShared }`, scope `guardrails`
+`settings.localData.clear` `{ kindId, acknowledgeRisk }` and `settings.localData.clearAll` `{ kindIds, includeShared }`, scope `guardrails`
 (never in `set_agent_actions`). The clear-all handler forwards the ids from the confirmation to the command.
 
 ## Event
