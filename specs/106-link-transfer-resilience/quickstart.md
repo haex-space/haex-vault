@@ -21,6 +21,10 @@ Prerequisites: a worktree with `nix develop --command pnpm install --frozen-lock
 | Cancel on either side removes the vault / the record; nothing is left                                                 | `join_resume_tests.rs`, `paused_tests.rs`                                                                  | SC-006                     |
 | Retention: a record older than 24 h is dropped and refused                                                            | `pending` tests with an injected clock                                                                     | FR-014                     |
 | e2e: info shows `local` for two devices of the rig, `relay` when direct is blocked                                    | existing rig, new scenario                                                                                 | SC-002                     |
+| The permission decision: granted, denied, not required; no stored flag                                                | `local_network_tests.rs`                                                                                   | FR-021, FR-024             |
+| The manifest declares `ACCESS_LOCAL_NETWORK` for `targetSdk` 37 and up                                                | check next to `scripts/check-android-versions.ts`                                                          | FR-020                     |
+| The info shows the blocked state only for a relay path with the permission denied                                     | `scripts/check-connection-info.ts`                                                                         | FR-022                     |
+| The relay reason line names the permission state, and no address                                                      | `link/path_log_tests.rs`                                                                                   | FR-009, FR-023             |
 | e2e: break the connection mid-transfer, wait, observe `paused`, then `transferring`, then `done`                      | `sync-link-pause`, `sync-link-restart` (a debug build holds each page back, `HAEX_E2E_LINK_PAGE_DELAY_MS`) | US3, SC-003, FR-015        |
 
 Frontend: `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (all through `nix develop --command`). Rust: `cargo fmt
@@ -42,6 +46,13 @@ Frontend: `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (all through `nix d
    (path and time to direct, receive wait against apply time) and note the speed; record the figures in `research.md`
    as R2a and fix SC-004's target. (US4)
 
+7. **M7, local network permission (stage C2).** Android 17 phone, a fresh install of the release-signed build, a
+   desktop on the same Wi-Fi. Start a link: the app explains and asks before it dials; allow it: the info says
+   `local` within 5 seconds, and the speed is noted for SC-004. Repeat with a fresh install and "not now" / "don't
+   allow": the link completes through the relay and the info says why and opens the settings; grant it there: the
+   path moves to `local` (scenario 6). Do the same for the start of the synchronization of own devices. Without a
+   release build, a debug build installed beside it works (it has another package name). (FR-020 to FR-023, SC-008)
+
 ## Expected outcomes
 
-The spec's success criteria SC-001 to SC-006; SC-004's MB/s is set by M6.
+The spec's success criteria SC-001 to SC-008; SC-004's MB/s is set by M6 and, once the local network is allowed, by M7.
