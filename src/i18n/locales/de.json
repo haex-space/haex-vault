@@ -2401,7 +2401,7 @@
         },
         "deleteRun": {
           "title": "Diesen Lauf löschen?",
-          "body": "Die Ergebnisse dieses Laufs werden endgültig aus der Vault-Datei entfernt. Eine Berichtsdatei, die du gespeichert hast, bleibt, wo sie ist.",
+          "body": "Die Ergebnisse und gespeicherten Berichtsdateien dieses Laufs werden endgültig entfernt. Kopiere Berichte vorher an einen anderen Ort, wenn du sie behalten möchtest.",
           "confirm": "Lauf löschen"
         },
         "deleteAll": {

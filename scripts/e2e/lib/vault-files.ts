@@ -31,6 +31,10 @@ export interface VaultFiles {
   log: (vault: string) => string | null
   /** The app-cache snapshot made for Android's share sheet, or null when it does not exist. */
   sharedLogCopy: () => string | null
+  /** Whether a saved self-test JSON report is in this vault's folder. */
+  selfTestReportExists: (vault: string, runId: string) => boolean
+  /** The saved self-test JSON report, read on the host or through Android `run-as`. */
+  readSelfTestReport: (vault: string, runId: string) => string
 }
 
 export function vaultFiles(root: string): VaultFiles {
@@ -77,6 +81,19 @@ export function vaultFiles(root: string): VaultFiles {
         if (exists !== 'yes') return null
         return adb.runAs(PACKAGE, `cat '${SHARED_LOG_COPY}'`).toString()
       },
+      selfTestReportExists: (vault, runId) => {
+        const file = `vaults/${vault}/selftest/${runId}.json`
+        return (
+          adb
+            .runAs(PACKAGE, `[ -f '${file}' ] && echo yes || echo no`)
+            .toString()
+            .trim() === 'yes'
+        )
+      },
+      readSelfTestReport: (vault, runId) => {
+        const file = `vaults/${vault}/selftest/${runId}.json`
+        return adb.runAs(PACKAGE, `cat '${file}'`).toString()
+      },
     }
   }
   const dir = join(root, ...VAULT_DIR)
@@ -90,5 +107,9 @@ export function vaultFiles(root: string): VaultFiles {
       return existsSync(file) ? readFileSync(file, 'utf8') : null
     },
     sharedLogCopy: () => null,
+    selfTestReportExists: (vault, runId) =>
+      existsSync(join(dir, vault, 'selftest', `${runId}.json`)),
+    readSelfTestReport: (vault, runId) =>
+      readFileSync(join(dir, vault, 'selftest', `${runId}.json`), 'utf8'),
   }
 }

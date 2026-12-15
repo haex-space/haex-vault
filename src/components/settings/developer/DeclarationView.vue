@@ -10,7 +10,7 @@ import { toast } from 'vue-sonner'
 import type { SelfTestStatus } from '@bindings/SelfTestStatus'
 import { offersOf, type Action } from '~/lib/selftest'
 
-const props = defineProps<{ status: SelfTestStatus }>()
+const props = defineProps<{ status: SelfTestStatus; running: boolean }>()
 const emit = defineEmits<{ changed: [status: SelfTestStatus] }>()
 
 const { t } = useI18n()
@@ -79,7 +79,7 @@ async function confirmAsync() {
         v-if="offers.undeclare"
         size="sm"
         variant="outline"
-        :disabled="busy || status.activeRun !== null"
+        :disabled="busy || running || status.activeRun !== null"
         data-testid="selftest-undeclare"
         @click="asking = 'undeclare'"
       >

@@ -51,6 +51,7 @@ onBeforeUnmount(() => {
     <template v-if="status">
       <SettingsDeveloperDeclarationView
         :status="status"
+        :running="running"
         @changed="status = $event"
       />
       <SettingsDeveloperGuideView />

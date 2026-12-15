@@ -38,6 +38,7 @@ const { errString } = useErrorString()
 
 const suites = ref<SuiteInfo[]>([])
 const chosen = ref<string[]>([])
+const selectedSuites = ref<string[]>([])
 const runId = ref<string | null>(null)
 const state = ref<string | null>(null)
 const results = ref<readonly ReportResult[]>([])
@@ -49,7 +50,12 @@ const unlisten: UnlistenFn[] = []
 
 const running = computed(() => starting.value || isRunning(state.value))
 const block = computed(() => startBlockOf(props.status, running.value))
-const rows = computed(() => rowsOf(suites.value, results.value))
+const rows = computed(() =>
+  rowsOf(
+    suites.value.filter((suite) => selectedSuites.value.includes(suite.id)),
+    results.value,
+  ),
+)
 const counts = computed(() => countsOf(results.value))
 const verdict = computed(() =>
   state.value && !isRunning(state.value)
@@ -98,10 +104,11 @@ async function startAsync() {
   results.value = []
   state.value = null
   runId.value = null
+  selectedSuites.value = [...chosen.value]
   emit('started')
   try {
     const started = await invoke<StartedRun>('selftest_start', {
-      suites: chosen.value,
+      suites: selectedSuites.value,
     })
     runId.value = started.runId
     // The state event may have come before the answer; it only moves it on.
@@ -136,10 +143,29 @@ async function finishAsync(id: string) {
     report.value = finished
     results.value = finished.results
   } catch (error: unknown) {
-    if (!disposed) toast.error(errString(error))
+    if (!disposed && runId.value === id) toast.error(errString(error))
   } finally {
-    stopping.value = false
-    if (!disposed) emit('ended')
+    if (!disposed && runId.value === id) {
+      stopping.value = false
+      emit('ended')
+    }
+  }
+}
+
+/** Restore an active run when the user returns to this page, including a run that ended meanwhile. */
+async function restoreAsync(id: string) {
+  try {
+    const restored = await invoke<Report>('selftest_run', { runId: id })
+    if (disposed || runId.value !== id) return
+    report.value = restored
+    results.value = restored.results
+    selectedSuites.value = [
+      ...new Set(restored.results.map((result) => result.suite)),
+    ]
+    state.value = restored.state
+    if (!isRunning(restored.state)) emit('ended')
+  } catch (error: unknown) {
+    if (!disposed && runId.value === id) toast.error(errString(error))
   }
 }
 
@@ -168,13 +194,22 @@ function track(stop: UnlistenFn) {
 
 onMounted(() => {
   void loadSuitesAsync()
-  void listen<ProgressEvent>('selftest://progress', (e) =>
-    onProgress(e.payload),
-  )
-    .then(track)
-    .catch(() => undefined)
-  void listen<StateEvent>('selftest://state', (e) => onState(e.payload))
-    .then(track)
+  void Promise.all([
+    listen<ProgressEvent>('selftest://progress', (e) =>
+      onProgress(e.payload),
+    ).then(track),
+    listen<StateEvent>('selftest://state', (e) => onState(e.payload)).then(
+      track,
+    ),
+  ])
+    .then(() => {
+      const activeRun = props.status.activeRun
+      if (activeRun === null) return
+      runId.value = activeRun
+      state.value = 'running'
+      emit('started')
+      void restoreAsync(activeRun)
+    })
     .catch(() => undefined)
 })
 
