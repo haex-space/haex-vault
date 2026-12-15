@@ -1,0 +1,154 @@
+# Feature Specification: Merge duplicate contacts in the address book
+
+**Feature Branch**: `119-contact-duplicates`
+**Created**: 2026-12-15
+**Status**: Draft
+**Builds on**: [051 phone contacts](../051-phone-contacts/spec.md) (FR-019, research R8, R9)
+
+## Why
+
+Spec 051 merges a phone's contacts with the address book once, before that device's first run (FR-019). Nothing
+merges two contacts that exist side by side afterwards. On 2026-12-15 a vault was linked to the same phone a second
+time, under a new device identity, and the contact sync ran again: every contact existed twice (57 of 115), one
+copy per device identity, although both came from the same Android address book.
+
+The same happens without a phone. Two vaults of one person create the same contact on their own (same name, same
+number); when they sync, the address book shows both. This feature merges such duplicates, after a sync and on demand,
+with the rule 051 already uses for the first run.
+
+## Decisions (proposed 2026-12-15, to be confirmed by the operator in this PR)
+
+- Duplicates are found among **all contacts of the address book**, not only between a phone and the book.
+- The comparison is the one of 051 R8, unchanged: same name **and** at least one same number or e-mail address is
+  _clear_; a match on the name alone or on a number or address alone is _uncertain_.
+- Clear groups merge **automatically**, up to the mass limit of FR-007; everything else waits for the person.
+- The merge is **deterministic**: every device that runs it reaches the same result, so two devices merging at the
+  same time do not undo each other.
+- A merge never deletes data: what the loser holds and the winner lacks moves to the winner first.
+
+## User Scenarios & Testing
+
+### User Story 1 - Contacts created twice become one (Priority: P1)
+
+Mara created "Anna Schmidt, +49 170 1234567" on her desktop vault and, independently, on her phone vault. After the
+two sync, the address book shows one "Anna Schmidt" holding both devices' details.
+
+**Independent Test**: two contacts with the same name and number from different origin devices, run the merge,
+expect one contact with the union of values.
+
+**Acceptance Scenarios**:
+
+1. **Given** two contacts with the same name and one same number, **When** the pass runs, **Then** one contact
+   remains, with every value of both (the same value once) and the older contact's identity.
+2. **Given** the merge ran on two devices before they synced with each other, **When** they sync, **Then** both
+   hold the same single contact, with no value twice and no contact lost.
+3. **Given** a contact linked to a raw contact on a phone and a duplicate linked to another raw contact on the same
+   phone, **When** they merge, **Then** the phone shows one contact backed by both raw contacts, and the phone's
+   next run deletes nothing.
+4. **Given** the loser had the phone as a sync target, **When** they merge, **Then** the winner has it as a target
+   and the phone writes to the account of the winner's target.
+
+### User Story 2 - Uncertain matches are decided by the person (Priority: P1)
+
+Two contacts "Anna Schmidt" with different numbers may be two people. HaexVault shows them as a pair and merges
+only on the person's decision.
+
+**Acceptance Scenarios**:
+
+1. **Given** two contacts with the same name and no same number or address, **When** the pass runs, **Then** it
+   merges nothing and lists the pair under "Possible duplicates".
+2. **Given** the person chose "keep apart" for a pair, **When** the pass runs again, **Then** the pair is not
+   offered again (until one of the two contacts gains or loses a name, number or address).
+3. **Given** a group of three where A matches B and A matches C but B does not match C, **Then** the group is
+   uncertain and the person decides.
+
+### User Story 3 - A large first merge is confirmed once (Priority: P2)
+
+More than 10 groups and more than 10 % of the contacts would merge in one pass (the case that started this
+feature). Nothing merges on its own; the overview lists the groups and the person confirms them together.
+
+**Acceptance Scenarios**:
+
+1. **Given** 57 clear groups among 115 contacts, **When** the pass runs, **Then** it merges nothing and asks.
+2. **Given** the person confirms, **Then** all 57 merge in one run and the phone deletes nothing.
+
+### User Story 4 - Merge on demand (Priority: P2)
+
+The address book has "Merge duplicates". It shows the overview of FR-006 and merges the groups the person selects.
+
+## Edge Cases
+
+- The person's own contact (`haex_contacts_own_card`) never merges with anything.
+- A contact received as a card from another vault (`origin_kind = card`) is never merged on its own;
+  it can appear in a pair the person confirms.
+- A contact that gains a link, a target or a value on another device while this device merges: the later write
+  refers to the loser's id, which no longer exists. The row goes with the loser (cascade); the next pass finds the
+  re-created raw contact as a new duplicate and merges it again. The result converges; nothing is lost on the phone
+  because a raw contact without a link is taken over as new (051 R8, later run).
+- Both contacts carry a different value in the same single-valued field (note, organization, job title): the
+  winner's value stays and the loser's is appended to the note, so no text is lost.
+- Contacts with several names (nickname, other order of given and family name) match by the key set of 051 R8.
+- An agent or extension holds a contact id of the loser: reads of that id answer with the winner (FR-009).
+- The pass runs while the phone's contact run is active on this device: it waits and runs afterwards.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: HaexVault MUST find duplicates among all contacts of the address book with the keys of 051 R8 (names
+  in both orders, normalised numbers with the end rule and the 7-digit minimum, lower-cased addresses).
+- **FR-002**: A group is _clear_ when every pair in it is clear (same name and a same number or address). All other
+  matches are _uncertain_.
+- **FR-003**: The winner of a group MUST be chosen by `created_at` ascending, then `id` ascending, so that every
+  device chooses the same one.
+- **FR-004**: Merging MUST, in one transaction: (a) copy every value of the losers that the winner lacks (same kind
+  and same normalised value count as equal), (b) fill empty single-valued fields of the winner from the losers in
+  winner-then-id order, (c) move group memberships, (d) re-point every phone link (`haex_contacts_phone_links`),
+  (e) create the targets of the losers for the winner, (f) re-point every other reference found by the inventory of
+  T001, and only then (g) delete the losers.
+- **FR-005**: Every row a merge creates MUST have a derived id (UUIDv5 of the winner's id and the id of the row it
+  copies, as 051 does for targets, links and members), so that merges on two devices create the same rows and
+  per-column conflict resolution makes them one.
+- **FR-006**: The "Possible duplicates" overview MUST list uncertain pairs and, when FR-007 holds a pass back, the
+  clear groups, each with the names, numbers and addresses of its contacts and the winner, and MUST merge only what
+  the person selects. The default for a pair is "keep apart".
+- **FR-007**: An automatic pass MUST NOT merge when more than 10 groups and more than 10 % of the contacts of the
+  address book would merge in it (the limit of 051 R9). It then shows the groups for confirmation.
+- **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
+  contact changes.
+- **FR-009**: A contact id that no longer exists because of a merge MUST resolve to the winner for agents,
+  extensions and the chat, via a synchronised redirect row. The redirect is kept until no peer holds the id
+  (inventory in T001 decides how long).
+- **FR-010**: The automatic pass MUST run after a sync has applied changes to contact tables, debounced, and never
+  while a phone contact run is active on this device.
+- **FR-011**: A merge MUST NOT write to the phone. The phone follows through the re-pointed links, and the phone's
+  run deletes a raw contact only when its link points to no contact (051 FR-016 safeguards stay).
+- **FR-012**: Every merge MUST leave an entry in the message history (spec 117): which contacts merged, by which
+  rule (automatic or chosen), with the winner. The entry carries names, never the values.
+- **FR-013**: Merging MUST NOT lose a value: after a merge, every value of every loser is on the winner, or the
+  merge did not run.
+
+### Key Entities
+
+- **Duplicate group**: contacts that one person holds more than once; clear or uncertain.
+- **Winner / loser**: the contact that stays, by FR-003, and the ones merged into it.
+- **Kept-apart pair**: a decision of the person that two contacts are different.
+- **Contact redirect**: loser id → winner id, for references held elsewhere.
+
+## Success Criteria
+
+- **SC-001**: A test with two vaults that create the same contact and sync ends with one contact on both, with the
+  union of values (US1).
+- **SC-002**: A test that runs the merge on both vaults before they exchange it ends with the same single contact
+  and no value twice (US1, FR-005).
+- **SC-003**: A phone-run test with two links on one phone, merged, deletes no raw contact (US1 scenario 3).
+- **SC-004**: The 115-contact case (57 clear groups) merges nothing on its own and merges all 57 after one
+  confirmation (US3).
+- **SC-005**: No test finds a value missing after a merge (FR-013).
+
+## Assumptions
+
+- The first-run merge of 051 stays as it is; this feature adds the continuing one and reuses its comparison
+  (`contacts/phone/merge.rs`), moved to a neutral module.
+- A merge cannot be undone, as deleting a contact cannot. The history entry (FR-012) shows what merged.
+- The new device identity per link (the cause of the 2026-12-15 duplicates) is not changed here.
