@@ -61,6 +61,7 @@ fn forged(device: &Device, format: u8, domain: Domain, preimage: &[u8]) -> JsonV
 fn a_column_of_another_origin_is_signed_as_an_attestation() {
     let author = device();
     let voucher = device();
+    trusting(&voucher, &[&author, &voucher], None);
     let hlc = hlc_of(&author, 100);
     let bytes = voucher.signer.sign_column(&preimage(&hlc)).expect("sign");
     assert_eq!(bytes.len(), SIGNATURE_LEN);
@@ -80,12 +81,19 @@ fn a_column_of_another_origin_is_signed_as_an_attestation() {
 }
 
 #[test]
-fn a_column_of_the_own_origin_and_one_without_a_readable_origin_stay_format_one() {
+fn a_column_of_the_own_origin_stays_format_one_and_an_unbound_origin_is_not_signed() {
     let device = device();
-    for hlc in [hlc_of(&device, 100), "100/not-a-uuid".to_string()] {
-        let bytes = device.signer.sign_column(&preimage(&hlc)).expect("sign");
-        assert_eq!(bytes[0], FORMAT_V1, "{hlc}");
-    }
+    let bytes = device
+        .signer
+        .sign_column(&preimage(&hlc_of(&device, 100)))
+        .expect("sign own origin");
+    assert_eq!(bytes[0], FORMAT_V1);
+    assert!(
+        device
+            .signer
+            .sign_column(&preimage("100/not-a-uuid"))
+            .is_err()
+    );
 }
 
 #[test]
@@ -99,6 +107,7 @@ fn an_attestation_of_a_device_of_the_vault_is_valid_for_every_reader() {
     let author = device();
     let voucher = device();
     let reader = device();
+    trusting(&voucher, &[&author, &voucher, &reader], None);
     trusting(&reader, &[&author, &voucher, &reader], None);
     let hlc = hlc_of(&author, 100);
     let sig = as_json(&voucher.signer.sign_column(&preimage(&hlc)).expect("sign"));
@@ -114,7 +123,12 @@ fn an_attestation_of_a_key_no_list_names_waits_for_a_list() {
     let voucher = device();
     let reader = device();
     let hlc = hlc_of(&author, 100);
-    let sig = as_json(&voucher.signer.sign_column(&preimage(&hlc)).expect("sign"));
+    let sig = forged(
+        &voucher,
+        FORMAT_V2,
+        Domain::ColumnAttestation,
+        &preimage(&hlc),
+    );
     assert_eq!(
         reader.signer.verify_column(&preimage(&hlc), &sig),
         Verdict::UnknownSigner
@@ -123,6 +137,70 @@ fn an_attestation_of_a_key_no_list_names_waits_for_a_list() {
     assert_eq!(
         reader.signer.verify_column(&preimage(&hlc), &sig),
         Verdict::Valid
+    );
+}
+
+#[test]
+fn an_attestation_waits_for_a_list_that_names_its_author() {
+    let author = device();
+    let voucher = device();
+    let reader = device();
+    trusting(&reader, &[&voucher, &reader], None);
+    let hlc = hlc_of(&author, 100);
+    let sig = forged(
+        &voucher,
+        FORMAT_V2,
+        Domain::ColumnAttestation,
+        &preimage(&hlc),
+    );
+    assert_eq!(
+        reader.signer.verify_column(&preimage(&hlc), &sig),
+        Verdict::UnknownSigner
+    );
+    trusting(&reader, &[&author, &voucher, &reader], None);
+    assert_eq!(
+        reader.signer.verify_column(&preimage(&hlc), &sig),
+        Verdict::Valid
+    );
+}
+
+#[test]
+fn an_active_device_may_vouch_for_a_removed_author_only_through_its_limit() {
+    let author = device();
+    let voucher = device();
+    let reader = device();
+    let limit = hlc_of(&author, 500);
+    for member in [&voucher, &reader] {
+        trusting(
+            member,
+            &[&author, &voucher, &reader],
+            Some((&author, &limit)),
+        );
+    }
+
+    let before = hlc_of(&author, 499);
+    let sig = as_json(
+        &voucher
+            .signer
+            .sign_column(&preimage(&before))
+            .expect("sign"),
+    );
+    assert_eq!(
+        reader.signer.verify_column(&preimage(&before), &sig),
+        Verdict::Valid
+    );
+
+    let after = hlc_of(&author, 501);
+    assert!(voucher.signer.sign_column(&preimage(&after)).is_err());
+    let sig = forged(
+        &voucher,
+        FORMAT_V2,
+        Domain::ColumnAttestation,
+        &preimage(&after),
+    );
+    assert_eq!(
+        reader.signer.verify_column(&preimage(&after), &sig),
+        Verdict::Invalid
     );
 }
 
@@ -138,7 +216,12 @@ fn an_attestation_of_a_removed_device_is_invalid_whatever_the_hlc() {
     );
     for time in [1, 500, 999] {
         let hlc = hlc_of(&author, time);
-        let sig = as_json(&voucher.signer.sign_column(&preimage(&hlc)).expect("sign"));
+        let sig = forged(
+            &voucher,
+            FORMAT_V2,
+            Domain::ColumnAttestation,
+            &preimage(&hlc),
+        );
         assert_eq!(
             reader.signer.verify_column(&preimage(&hlc), &sig),
             Verdict::Invalid,
@@ -186,10 +269,24 @@ fn an_attestation_needs_an_origin_that_reads_as_a_device() {
 }
 
 #[test]
+fn format_one_with_an_unbound_origin_is_invalid() {
+    let author = device();
+    let reader = device();
+    trusting(&reader, &[&author, &reader], None);
+    let hlc = "100/not-a-uuid";
+    let sig = forged(&author, FORMAT_V1, Domain::Column, &preimage(hlc));
+    assert_eq!(
+        reader.signer.verify_column(&preimage(hlc), &sig),
+        Verdict::Invalid
+    );
+}
+
+#[test]
 fn a_changed_value_breaks_an_attestation() {
     let author = device();
     let voucher = device();
     let reader = device();
+    trusting(&voucher, &[&author, &voucher, &reader], None);
     trusting(&reader, &[&author, &voucher, &reader], None);
     let hlc = hlc_of(&author, 100);
     let sig = as_json(&voucher.signer.sign_column(&preimage(&hlc)).expect("sign"));
@@ -222,6 +319,7 @@ fn one_format_never_verifies_as_the_other() {
     let author = device();
     let voucher = device();
     let reader = device();
+    trusting(&voucher, &[&author, &voucher, &reader], None);
     trusting(&reader, &[&author, &voucher, &reader], None);
     let foreign = hlc_of(&author, 100);
     let own = hlc_of(&voucher, 100);

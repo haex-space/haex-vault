@@ -21,7 +21,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
 use haex_crdt::{
-    compare_hlc_strings, AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict,
+    AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict, compare_hlc_strings,
 };
 use serde_json::Value as JsonValue;
 use uuid::Uuid;
@@ -215,15 +215,40 @@ impl SignatureProvider for DeviceSigner {
         let own = state.own.as_ref().ok_or_else(|| {
             haex_crdt::Error::consumer("sync: the device key is not loaded, nothing can be signed")
         })?;
+        let device = state.device.ok_or_else(|| {
+            haex_crdt::Error::consumer(
+                "sync: the device identity is not loaded, nothing can be signed",
+            )
+        })?;
         let hlc = preimage_hlc(preimage).ok_or_else(|| {
             haex_crdt::Error::consumer("sync: the column to sign carries no timestamp")
         })?;
-        // A column another device wrote is vouched for, never claimed (US4). Without a device
-        // uuid of this store, or an origin that reads as a device, it stays a claim as before.
-        let foreign = match (crate::sync::progress::origin_of(hlc), state.device) {
-            (Some(origin), Some(device)) => origin != device,
-            _ => false,
-        };
+        let origin = crate::sync::progress::origin_of(hlc).ok_or_else(|| {
+            haex_crdt::Error::consumer(
+                "sync: the column HLC has no device origin, nothing can be signed",
+            )
+        })?;
+        let foreign = origin != device;
+        let own_trust = state.signers.get(&own.pubkey);
+        if matches!(own_trust, Some(Signer::Removed { limit_hlc }) if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
+        {
+            return Err(haex_crdt::Error::consumer(
+                "sync: the removed device is past its signing limit",
+            ));
+        }
+        if foreign {
+            let author = state.signers.for_device_uuid(origin).ok_or_else(|| {
+                haex_crdt::Error::consumer(
+                    "sync: the column author is not on the effective device list",
+                )
+            })?;
+            if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
+            {
+                return Err(haex_crdt::Error::consumer(
+                    "sync: the column author is past its removal limit",
+                ));
+            }
+        }
         let (format, domain) = if foreign {
             (FORMAT_V2, Domain::ColumnAttestation)
         } else {
@@ -252,16 +277,25 @@ impl SignatureProvider for DeviceSigner {
         let Some(hlc) = preimage_hlc(preimage) else {
             return Verdict::Invalid;
         };
-        let origin = crate::sync::progress::origin_of(hlc);
+        let Some(origin) = crate::sync::progress::origin_of(hlc) else {
+            return Verdict::Invalid;
+        };
         let domain = if format == FORMAT_V2 {
             // A removed device never vouches: the timestamp is the author's and says nothing
             // about when the removed device signed. The author cannot vouch for itself.
-            if !matches!(signer, Signer::Trusted) || origin.is_none_or(|o| o == device_uuid) {
+            if !matches!(signer, Signer::Trusted) || origin == device_uuid {
+                return Verdict::Invalid;
+            }
+            let Some(author) = state.signers.for_device_uuid(origin) else {
+                return Verdict::UnknownSigner;
+            };
+            if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
+            {
                 return Verdict::Invalid;
             }
             Domain::ColumnAttestation
         } else {
-            if origin.is_some_and(|origin| origin != device_uuid) {
+            if origin != device_uuid {
                 return Verdict::Invalid;
             }
             match signer {
