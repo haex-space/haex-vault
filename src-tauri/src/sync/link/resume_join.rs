@@ -108,7 +108,7 @@ where
     }
     join.reached_proof
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    let trusted_vault = super::trust::receive_trust(send, recv, join.replica).await?;
+    let trusted = super::trust::receive_trust(send, recv, join.replica).await?;
 
     // What the vault held before this connection counts as done, and the total only grows: a
     // host whose data grew while the link was paused raises it without taking progress back.
@@ -153,7 +153,7 @@ where
         snapshot,
         record.resume_secret,
         peer_device,
-        trusted_vault,
+        trusted,
     )
     .await
 }
