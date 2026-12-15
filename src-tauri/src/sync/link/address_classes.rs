@@ -74,6 +74,15 @@ impl AddressClasses {
         }
     }
 
+    /// The class of one address, in the words of [`Self::describe`] without the count.
+    pub fn class_name(addr: &SocketAddr) -> &'static str {
+        let one = Self::of([addr]);
+        one.entries()
+            .iter()
+            .find(|(count, _)| *count > 0)
+            .map_or("other", |(_, name)| name)
+    }
+
     /// How many addresses there are.
     pub fn total(&self) -> usize {
         self.entries().iter().map(|(count, _)| count).sum()

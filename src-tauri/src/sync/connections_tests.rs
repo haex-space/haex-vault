@@ -317,3 +317,31 @@ async fn a_real_connection_is_listed_on_both_sides_and_gone_when_it_closes() {
     .expect("no entry is left once the connection closed");
     b.shutdown().await;
 }
+
+#[test]
+fn a_link_path_line_names_the_class_and_the_time_and_no_address() {
+    let line = path_line("opened", &ip("192.168.1.227"), Duration::from_millis(1250));
+
+    assert_eq!(line, "sync: link path opened after 1.2 s: private IPv4");
+    assert!(!line.contains("192.168"), "{line}");
+    assert!(!line.contains("4433"), "{line}");
+}
+
+#[test]
+fn a_relay_path_line_says_relay_and_not_its_host() {
+    let relay = TransportAddr::Relay("https://euc1-1.relay.n0.iroh.link./".parse().expect("url"));
+    let line = path_line("selected", &relay, Duration::from_secs(0));
+
+    assert_eq!(line, "sync: link path selected after 0.0 s: relay");
+}
+
+#[test]
+fn the_public_ipv6_path_of_a_mobile_network_is_told_from_the_local_one() {
+    let line = path_line(
+        "closed",
+        &ip("2a00:fbc:ec7b:aa76::2"),
+        Duration::from_secs(7),
+    );
+
+    assert_eq!(line, "sync: link path closed after 7.0 s: public IPv6");
+}

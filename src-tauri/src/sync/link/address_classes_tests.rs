@@ -71,3 +71,12 @@ fn the_description_carries_counts_and_class_names_only() {
     assert!(!line.contains("2a00"), "{line}");
     assert!(!line.contains("40000"), "{line}");
 }
+
+#[test]
+fn one_address_has_one_class_name() {
+    let name = |a: &str| AddressClasses::class_name(&a.parse().unwrap());
+
+    assert_eq!(name("192.168.1.227:40000"), "private IPv4");
+    assert_eq!(name("[2a00:fbc:ec7b:aa76::2]:40000"), "public IPv6");
+    assert_eq!(name("127.0.0.1:1"), "other");
+}
