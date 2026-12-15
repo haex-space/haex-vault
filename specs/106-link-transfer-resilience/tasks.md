@@ -23,17 +23,18 @@ same-network speed.
 
 One PR per slice, each mergeable and green alone (plan.md, "Stages"). Conventional Commits, no squash.
 
-| PR  | Tasks           | Delivers                                                                                      |
-| --- | --------------- | --------------------------------------------------------------------------------------------- |
-| A   | T001, T002–T013 | US1: size, speed, squirrel on both devices                                                    |
-| A2  | T014–T024       | US1: both devices show the same progress (`Applied`)                                          |
-| B1  | T025–T034       | Foundational: one registry of every iroh connection's path, replacing the two single readings |
-| B2  | T035–T043       | US2: `ConnectionInfo` in the link views, own devices, file places, extension peers            |
-| C   | T044–T048       | US4: measurement in the log, run on real devices, then the fix it points at (T048 is open)    |
-| D   | T049–T072       | US3: pause and continue in the running app (wire, host, join, UI)                             |
-| E   | T073–T080       | US3: survive an app restart                                                                   |
-| F   | T081–T082       | optional: Android foreground service, only if SC-005 on a phone asks for it                   |
-| G   | T083–T088       | spec 024 note, real-device runs, main CI check                                                |
+| PR  | Tasks           | Delivers                                                                                                    |
+| --- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| A   | T001, T002–T013 | US1: size, speed, squirrel on both devices                                                                  |
+| A2  | T014–T024       | US1: both devices show the same progress (`Applied`)                                                        |
+| B1  | T025–T034       | Foundational: one registry of every iroh connection's path, replacing the two single readings               |
+| B2  | T035–T043       | US2: `ConnectionInfo` in the link views, own devices, file places, extension peers                          |
+| C   | T044–T047       | US4: measurement in the log (address classes, path events, NAT counters), run on a real phone; cause in R2a |
+| C2  | T048, T089–T100 | US4: Android local network permission, the fix R2a names; T099 measures the speed afterwards                |
+| D   | T049–T072       | US3: pause and continue in the running app (wire, host, join, UI)                                           |
+| E   | T073–T080       | US3: survive an app restart                                                                                 |
+| F   | T081–T082       | optional: Android foreground service, only if SC-005 on a phone asks for it                                 |
+| G   | T083–T088       | spec 024 note, real-device runs, main CI check                                                              |
 
 A, A2 and B1 do not depend on each other and can run in parallel. B2 needs A and B1. C needs B1. D needs A (the paused
 state is shown in `LinkTransfer`) and A2 (`Plan` with the link id and `Applied`, which a continue builds on). E needs D. D is large: if it nears 1000 lines, split after T061 (wire and host first, join
@@ -141,11 +142,36 @@ again; open the info of the same device in the devices list and the file manager
 
 - [x] T044 [P] [US4] Tests in `link/path_log_tests.rs` for the summary of one link side (a pure `LinkTimings` value): time to first page, time until the path first became `local` or `internet` (or "never"), bytes, pages, wait time and apply time summed; the line it renders carries no key and no address, and says "relay after 5 s" with the counts of direct addresses offered when the path stayed a relay (FR-009).
 - [x] T045 [US4] Create `link/path_log.rs` (`LinkTimings`, its renderer) and use it in `link/join.rs` (time around `Inbox::receive` and around the wait for the next frame) and `link/host.rs` (page write time); write the line to the diagnostic log (spec 098, `diagnostic_log`) when a link ends, either way. Make T044 pass. Also log, 5 s after connect, the reason a relay path persists: direct addresses offered by the meeting (`link/host_task.rs` already logs the count), whether the endpoint was bound to one address (`app_bind_addr`), the relay mode.
-- [ ] T046 [US4] Manual M6 of quickstart.md: two real devices on one Wi-Fi, a vault of known size; collect both devices' log lines and the speed shown.
-- [ ] T047 [US4] Write the figures and the cause into `research.md` as R2a; set SC-004's MB/s in `spec.md` from them (a reviewed edit in this PR).
-- [ ] T048 [US4] **Open until T047**: fix the cause R2a names, with its test: the transfer on one network is on a `local` path within a few seconds of the connection, or the page apply no longer bounds the speed. If the cause is none of research R2's three hypotheses, add the task here and update `plan.md`.
+- [x] T046 [US4] Manual M6 of quickstart.md: two real devices on one Wi-Fi, a vault of known size; collect both devices' log lines and the speed shown. Done 2026-12-15 on a desktop and an Android 17 phone; the log also gained the address classes of the meeting and of the relay line, the path events of a link connection and its NAT-traversal counters (5, 15, 40, 90 s), because the planned lines alone could not tell a missing address from an unreachable one.
+- [x] T047 [US4] Write the figures and the cause into `research.md` as R2a. Done 2026-12-15. SC-004's MB/s is not set yet: no direct path existed to measure it on; T099 sets it.
+- [ ] T048 [US4] **Open until T098**: fix the cause R2a names. It is none of research R2's three hypotheses (the app was not allowed to use the local network), so the fix is the stage C2 tasks below; this task is done when T098 is.
 
 **Checkpoint**: PR C.
+
+---
+
+## Phase 5b: User Story 4, continued - the app may use the local network (P2) — PR C2
+
+**Goal**: on Android 17 the app declares and asks for the local network permission (FR-020 to FR-024), so a link and a
+sync with a device on the same Wi-Fi run on a direct path (research R2a, R13).
+
+**Independent test**: on an Android 17 phone, a fresh install of the release-signed build: start a link to a desktop on
+the same Wi-Fi; the app explains and asks; after "allow" the info says `local` within 5 seconds (SC-008).
+
+- [ ] T089 [US4] **First, on the phone** (research R13, "to verify"): with a debug build that declares the permission, write down the system dialog of Android 17 for it, whether it shares a group with a permission the app already uses, what the plugin reports after "don't allow" and after "don't ask again", and whether a path moves to direct by itself after a grant in the settings. Put the findings into `research.md` R13 and adjust T091 to T097 if they differ.
+- [ ] T090 [P] [US4] Tests for the decision in a new `local_network_tests.rs`: `ensure` returns `granted`, `denied` or `not_required` from the three answers the plugin can give (granted, denied, "the system knows no such permission"); a refused-for-good answer is `denied` and asks no second time within the same start of a link (FR-021); the result is never read from a stored flag.
+- [ ] T091 [P] [US4] A check next to `scripts/check-android-versions.ts` (Node, wired into the same `pnpm` script): the manifest of `src-tauri/gen/android` declares `android.permission.ACCESS_LOCAL_NETWORK` whenever `targetSdk` is 37 or higher, so the permission cannot be lost in a manifest regeneration (FR-020).
+- [ ] T092 [US4] Declare `<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />` in `src-tauri/gen/android/app/src/main/AndroidManifest.xml`. Make T091 pass. Check with `aapt2 dump permissions` on a debug APK that the merged manifest has it.
+- [ ] T093 [US4] Add `Permission::LocalNetwork` (alias `local_network`) in `src-tauri/plugins/haex-android/src/lib.rs` and its Kotlin side in `HaexAndroidPlugin.kt`, next to `Contacts`; on a system that knows no such permission the check answers "not required", from the system, not from a version number (FR-024).
+- [ ] T094 [US4] Create `src-tauri/src/local_network.rs` with `ensure(app) -> LocalNetwork` (`granted`, `denied`, `not_required`) and the two commands `local_network_permission` and `local_network_request` (contracts/tauri-commands.md), registered in `lib.rs`, bindings exported. Make T090 pass.
+- [ ] T095 [US4] **Every call site** (grep, write the list into the PR description): the link on the main device (`link/host_task.rs`), the link on the new device (`link/join_task.rs`), the start of the own-device synchronization, and the other users of the node's endpoint (file access `files/peer`, extension channels). Ask at the first three, through T096's sheet; the others get no prompt of their own (FR-021, R13). A caller that dials without asking first is a bug.
+- [ ] T096 [US4] The sheet before the system dialog (`src/components/permissions/LocalNetworkSheet.vue`, contracts/ui.md) and its texts in German and English; not shown when the permission is granted or not required; "allow" calls `local_network_request`; "not now" continues the link or sync through the relay (FR-022). A failing request is a toast (FR-018).
+- [ ] T097 [US4] `ConnectionInfo`: for a `relay` block on a phone where `local_network_permission` is `denied`, the standing line and the button "Open settings" (contracts/ui.md); the plugin opens the app's page of the system settings (add the command if the plugin has none). Extend `scripts/check-connection-info.ts` and its function `connectionBlocks` for the new block (T035's pattern).
+- [ ] T098 [US4] Write the permission state into the relay reason line (`link/path_log.rs` `relay_reason`, `link/path_watch.rs` `DirectContext`): `local network permission: granted|denied|not required` (FR-023), with its test in `link/path_log_tests.rs`. Closes T048 when it passes with the rest of this phase.
+- [ ] T099 [US4] Manual M7 of quickstart.md on the Pixel (fresh install, release-signed; then deny; then grant in the settings). Then measure a link of known size on the direct path and write the speed into `research.md` R2a as an addendum and into `spec.md` SC-004; if the page apply bounds the speed, add the tasks for it here and name them in `plan.md` (R2's hypotheses 2 to 4).
+- [ ] T100 [P] [US4] The Android e2e rig: if its emulator image is API 37, grant the permission in its setup so its local paths are not blocked by it; if not, note in `scripts/e2e` why it needs nothing.
+
+**Checkpoint**: PR C2.
 
 ---
 
@@ -232,7 +258,7 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 ## Dependencies
 
 - T001 first (the check script exists before tests use it); T002–T013 (PR A), T014–T024 (PR A2) and T025–T034 (PR B1) are independent; inside A2, T014 (the `Rendezvous` extraction) comes first.
-- US2 (T035–T043) needs A (T008) and B1 (T033). US4 (T044–T048) needs B1; T048 waits for T047.
+- US2 (T035–T043) needs A (T008) and B1 (T033). US4 (T044–T047) needs B1; T048 waits for T098. Stage C2: T089 first (it can change T091 to T097); T094 needs T090 and T093; T095 and T096 need T094; T097 needs T094; T099 needs T092 to T098 on a phone.
 - US3 needs A for the paused part of `LinkTransfer` (T069 after T008); the wire and host work (T049–T061) needs nothing else; T063 needs T058 and T061; T065 needs T063 and T064; T074 needs T065.
 - Inside a phase: tests first, then the task that makes them pass; `[P]` tasks touch different files.
 
@@ -269,7 +295,13 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 | SC-001 speed accuracy                                                                         | T002, T013                                 |
 | SC-002 info right in every two-device case                                                    | T042                                       |
 | SC-003 break at any point, at most 10 % extra data                                            | T062, T072                                 |
-| SC-004 same-network speed                                                                     | T044–T048                                  |
+| SC-004 same-network speed                                                                     | T044–T048, T099                            |
+| FR-020 declare the permission                                                                 | T091, T092                                 |
+| FR-021 ask before first use, in the app's own words                                           | T090, T093–T096                            |
+| FR-022 nothing stops without it; the info says why                                            | T096, T097                                 |
+| FR-023 permission state in the relay reason line                                              | T098                                       |
+| FR-024 no prompt where the platform has none                                                  | T090, T093, T100                           |
+| SC-008 direct within 5 s on Android 17 with the permission                                    | T099                                       |
 | SC-005 10-minute standby on a phone                                                           | T072                                       |
 | SC-006 nothing left behind                                                                    | T062, T071                                 |
 | SC-007 progress agrees within one page                                                        | T023, T020                                 |

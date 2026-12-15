@@ -29,7 +29,12 @@ Four changes to the link transfer of spec 024, in the order they can land indepe
    secret, sends the vector of what it holds, and the main device serves the rest with the same `serve_pull` it uses
    today. Surviving an app restart needs the new device's passphrase once more (the vault is encrypted), so it is a
    separate stage.
-4. **Same-network speed (story 4)**: shaped by the measurement of stage B; no change is planned before it.
+4. **Same-network speed (story 4)**: the measurement of stage B found the cause on Android 17 (research R2a): the app
+   does not declare `ACCESS_LOCAL_NETWORK`, so the system drops its local network traffic and every link and sync on
+   one Wi-Fi runs through the iroh-Relay. Stage C2 declares the permission in the manifest, adds a
+   `Permission::LocalNetwork` to the `haex-android` plugin (next to `Contacts`), asks before the first use in the
+   app's own words (research R13), shows the blocked state in the connection info and writes the permission state
+   into the relay reason line of the log. The speed of the transfer on a direct path is measured after that (T099).
 
 The Android foreground service (FR-016) is not planned here: see research R9.
 
@@ -168,17 +173,18 @@ brings `LinkSheet.vue` below the boundary.
 
 ## Stages (one PR each)
 
-| Stage | Content                                                                                                                                                        | Needs                            | Spec                  |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------- |
-| A     | `LinkTransfer.vue`, size and speed, squirrel (and the `SquirrelNut` refactor if approved)                                                                      | nothing                          | FR-001 to FR-004, US1 |
-| A2    | `link/rendezvous.rs` extracted from `host_task.rs`, `Plan` with the link id, `Applied { done }` acknowledgements, host shows the confirmed progress            | nothing                          | FR-019, US1           |
-| B1    | `connections.rs` (registry, hook on both endpoints, classification), command + event, replace `path_kinds` and `PeerClient::route`, diagnostic timings         | nothing                          | FR-005 to FR-009, US2 |
-| B2    | `ConnectionInfo.vue`, placed in the link views, own-devices list, file manager's remote places, extension peers (the inventory of UI places is the first task) | A, B1                            | FR-005, FR-008, US2   |
-| C     | Measurement on two real devices, then the fix it points at                                                                                                     | B                                | US4, SC-004           |
-| D     | Pause and continue in the running app: wire, resume handler, resume dial, `Paused` UI                                                                          | A (state shown in the component) | FR-010 to FR-014, US3 |
-| E     | Survive an app restart: marker, start-page entry, passphrase, cleanup rule                                                                                     | D                                | FR-015                |
-| F     | Optional: Android foreground service                                                                                                                           | D measured on a phone (SC-005)   | FR-016                |
-| G     | Closing: spec 024 pointer, real-device runs, main CI check                                                                                                     | all                              | all                   |
+| Stage | Content                                                                                                                                                        | Needs                            | Spec                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------ |
+| A     | `LinkTransfer.vue`, size and speed, squirrel (and the `SquirrelNut` refactor if approved)                                                                      | nothing                          | FR-001 to FR-004, US1    |
+| A2    | `link/rendezvous.rs` extracted from `host_task.rs`, `Plan` with the link id, `Applied { done }` acknowledgements, host shows the confirmed progress            | nothing                          | FR-019, US1              |
+| B1    | `connections.rs` (registry, hook on both endpoints, classification), command + event, replace `path_kinds` and `PeerClient::route`, diagnostic timings         | nothing                          | FR-005 to FR-009, US2    |
+| B2    | `ConnectionInfo.vue`, placed in the link views, own-devices list, file manager's remote places, extension peers (the inventory of UI places is the first task) | A, B1                            | FR-005, FR-008, US2      |
+| C     | Measurement on two real devices (done 2026-12-15, research R2a): log lines for address classes, path events and NAT counters                                   | B                                | US4, FR-009              |
+| C2    | Android local network permission: manifest, plugin permission, ask before first use, blocked state in the info, state in the log                               | C                                | FR-020 to FR-024, SC-008 |
+| D     | Pause and continue in the running app: wire, resume handler, resume dial, `Paused` UI                                                                          | A (state shown in the component) | FR-010 to FR-014, US3    |
+| E     | Survive an app restart: marker, start-page entry, passphrase, cleanup rule                                                                                     | D                                | FR-015                   |
+| F     | Optional: Android foreground service                                                                                                                           | D measured on a phone (SC-005)   | FR-016                   |
+| G     | Closing: spec 024 pointer, real-device runs, main CI check                                                                                                     | all                              | all                      |
 
 A and B are P1 and small; D is the large one and is split in two commits groups (wire + host, then join + UI) if it
 approaches 1000 lines.

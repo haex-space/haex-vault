@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Draft
+**Status**: Draft (updated 2026-12-15: the cause of Story 4 was found on a real phone, see Clarifications)
 
 **Input**: User description (operator, 2026-12-02), translated: linking two vaults needs another round of
 improvement. (1) The transfer takes very long, even when both devices are on the same network; the operator wants an
@@ -50,6 +50,22 @@ the person sees only a percentage on both devices, and:
   the two. Reading the code, the main device counts a page as sent when it is handed to the connection, while the new
   device counts it once it is stored, and a page is up to 4 MB. Both devices must show the same progress: the main
   device shows what the new device has stored (FR-019).
+
+### Session 2026-12-15 (operator)
+
+- Q: Why did a link between a desktop and a phone on one Wi-Fi stay on an iroh-Relay and take minutes for 22 MB? → A:
+  Measured on the operator's Pixel (Android 17, API 37; the app targets API 37). The system dropped every datagram
+  from the desktop before it reached the app (the socket's drop counter rose by exactly the number of datagrams
+  sent), and the app sent nothing to the local network. The app did not declare
+  `android.permission.ACCESS_LOCAL_NETWORK`, which Android 17 requires of an app that talks to devices on the local
+  network. With the permission declared and granted, the very next link was direct on the local network 0.1 s after
+  the connection (research R2a). This is the cause behind Story 4 on Android 17, for the link and for everything else
+  that reaches another device on the local network (FR-020).
+- Q: Does the app ask for it, or does it only declare it? → A: It asks (FR-021): the permission is a runtime
+  permission, so a declaration alone leaves it ungranted. Everything keeps working without it, through the
+  iroh-Relay (FR-022).
+- Q: Is this a fix of this spec? → A: Yes, the operator wants the existing spec 106 adapted, not a new one: it is
+  Story 4's cause, found by the measurement this spec planned (research R2, R2a).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -186,6 +202,14 @@ the path; the target is in the Success Criteria.
    **Then** the reason is recorded in the diagnostic log (spec 098), so it can be read without a debugger.
 3. **Given** the same pair of devices, **When** a file is sent between them by the file sync and the vault by the
    link, **Then** the link is not much slower than the file sync (SC-004).
+4. **Given** an Android 17 phone and a device on the same Wi-Fi, **When** the person starts a link and has not decided
+   about the local network yet, **Then** the app explains what it is for and asks; after the person agrees the link
+   is on a direct local path within 5 seconds of the connection (SC-008).
+5. **Given** the same phone where the person said no, **When** a link runs, **Then** it completes through the
+   iroh-Relay, nothing is refused, and the info says that the local network is blocked because of the permission,
+   with a way to open the system settings (FR-022).
+6. **Given** a link or a sync on the relay because of a missing permission, **When** the person grants it in the system
+   settings, **Then** the connection moves to a direct path without a new code (to be checked on a phone, M7).
 
 ---
 
@@ -208,6 +232,14 @@ the path; the target is in the Success Criteria.
   is cancelled; the new code is a different link.
 - The standby happens while the main device is the one in standby: the new device shows "paused" and waits; it
   continues when the main device is back.
+- The person denies the local network permission: no feature refuses; everything runs through the iroh-Relay, slower
+  (FR-022). The app does not ask again by itself right after a denial; the person can still grant it in the system
+  settings, from the info or from there.
+- The permission is revoked while a transfer runs: the direct path ends; the transfer continues through the relay or
+  pauses (FR-010), it never fails because of it.
+- Android below 17, a desktop, or any platform without such a permission: nothing is asked and nothing is shown
+  about it. iOS has a comparable local network permission; that is part of the iOS checks deferred until an Apple
+  licence exists (operator decision, 2026-11-23), recorded here so it is not forgotten.
 
 ## Requirements _(mandatory)_
 
@@ -248,7 +280,29 @@ the path; the target is in the Success Criteria.
   texts MUST exist in German and English. The user-facing name is HaexVault, and the text says "iroh-Relay" or
   "Nostr-Relay", never a bare "Relay".
 - **FR-009**: When the path stays a relay although both devices are on one local network, the reason as far as it is
-  known (no local address offered, local discovery off, a firewall) MUST be written to the diagnostic log.
+  known (no local address offered, local discovery off, a firewall, the local network permission, FR-023) MUST be
+  written to the diagnostic log. Counts and class names only: never an address (spec 098).
+
+#### Local network permission (Android)
+
+- **FR-020**: The Android app MUST declare `android.permission.ACCESS_LOCAL_NETWORK` in its manifest. Without it
+  Android 17 (API 37), for an app that targets API 37, drops the app's traffic to and from devices on the local
+  network. Everything that reaches another device there is affected: the link, the synchronization of own devices,
+  file access to another device or a contact, and extension channels (the covered set of FR-005).
+- **FR-021**: The app MUST ask the person for the permission before the first use of the local network, in its own
+  words first (what it is for: finding and reaching the person's other devices on the same network; that everything
+  still works without it, only slower, through an iroh-Relay) and then through the system dialog. It asks when the
+  person starts a link (both devices) and when the synchronization of own devices starts, while the permission is
+  neither granted nor refused for good. The system is asked every time; no flag of the app stands in for the answer,
+  because the person can change it in the system settings at any moment.
+- **FR-022**: Without the permission nothing stops: link, synchronization, file access and extension channels run
+  through the iroh-Relay. The connection info (FR-005) says that the local network is blocked because HaexVault is
+  not allowed to use it, and offers to open the app's page of the system settings. This is a standing state, shown
+  inline, not a toast (FR-018).
+- **FR-023**: The state of the permission MUST be part of the relay reason line of the diagnostic log (FR-009) as one
+  word: granted, denied, or not required (a platform or an Android version without it).
+- **FR-024**: Where the platform has no such permission nothing is asked, shown or logged beyond FR-023's "not
+  required". The check is made at the moment of asking, from the system, not from a version table in the app.
 
 #### Pause and continue
 
@@ -295,6 +349,8 @@ the path; the target is in the Success Criteria.
 - **Paused link**: a link whose connection ended before the last page. On the new device it is the partly filled
   vault together with what is needed to prove itself to the main device again; on the main device it is the open
   link record with the new device's name. It ends by completion, cancel, failure (FR-013) or retention time (FR-014).
+- **Local network permission**: the system's answer, per device, to whether HaexVault may use the local network:
+  granted, denied, or not required. Never stored by the app (FR-021); read from the system when it matters.
 - **Resume proof**: the proof, derived from the session secret of the first exchange, that the returning new
   device is the one the main device linked with. It carries no key material in clear and cannot be replayed.
 
@@ -315,6 +371,9 @@ the path; the target is in the Success Criteria.
   app returns to the foreground the transfer continues without a new code, on Android, and on iOS once it is built.
 - **SC-006**: No test run leaves a partly filled vault behind after cancel, failure that cannot continue, or the end
   of the retention time.
+- **SC-008**: On an Android 17 phone with the permission granted, a link, and the synchronization, with a device on the
+  same Wi-Fi is on a local path within 5 seconds of the connection (measured once on 2026-12-15, with the permission
+  granted by hand: 0.1 s). With the permission refused the link completes through the relay and the info says why.
 - **SC-007**: In every two-device test of a transfer, at any sampled moment the percentages of the two devices differ by
   at most one percent or one page, and the main device's value is never above the new device's.
 
@@ -335,8 +394,9 @@ the path; the target is in the Success Criteria.
   behavior iOS needs, and iOS-specific checks are deferred until an Apple licence exists, never blocking.
 - The path information relies on what iroh reports about the selected path of a connection; if iroh offers no
   reading of it on some platform, the info says "unknown" rather than guessing, and that gap is recorded as a bug.
-- The cause of the slow transfer on one network is not known yet. The first plan step is a measurement with the
-  information of Stories 1 and 2; Story 4 is shaped by its result.
+- The first plan step for Story 4 was a measurement with the information of Stories 1 and 2. It found the cause on
+  Android 17 (research R2a): the missing local network permission. Whether a second cause exists, for example in how
+  pages are applied, is only known after the fix, from the speed measured on a direct path (T099).
 - Chat with contacts uses Nostr and Blossom, not iroh, so it has no connection path to show and is out of scope
   (spec 072). Contacts' file access and extension channels do use iroh and are covered by FR-005.
 - The path of every iroh connection is read and shown by one shared piece of code (one registry, one component), not

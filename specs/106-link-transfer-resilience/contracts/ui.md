@@ -43,6 +43,20 @@ entry, labeled by its purpose (`connection.info.purpose.*`); with none it shows 
 It follows the prop while open. It shows no address, no key, no other device's identifier. A link with the host name is
 not offered.
 
+## `LocalNetworkSheet.vue` and the blocked state (stage C2)
+
+Lives in `src/components/permissions/`. Shown by the link views (both devices) and by the start of the own-device
+synchronization, once per start of such a thing, when `local_network_permission()` is `denied` (which includes
+not decided yet) and the person starts something that reaches another device on the local network; never when it is
+`granted` or `not_required`. It says in the app's own
+words what the permission is for (finding and reaching your other devices on the same network) and that everything also
+works without it, only slower, through an iroh-Relay. Two buttons: "Allow" (calls `local_network_request`) and "Not now"
+(continues through the relay). After the answer the sheet closes; no success line (FR-018).
+
+`ConnectionInfo.vue` gets one more line in the `relay` block, only when `local_network_permission()` is `denied`: "The
+local network is blocked: HaexVault is not allowed to use it." and a button "Open settings", which opens the app's page of
+the system settings. It is a standing state, inline, not a toast.
+
 ## Texts
 
 Keys, German and English, under `connection.info.*` (shared by every place) and `link.paused.*`:
@@ -53,11 +67,16 @@ Keys, German and English, under `connection.info.*` (shared by every place) and 
 "Relay". The existing `onboarding.link.percent` and `settings.link.percent` stay where they are used by e2e tests or
 move into the component with their test ids unchanged.
 
+Keys of stage C2: `permissions.localNetwork.title`, `.text`, `.allow`, `.later`, and
+`connection.info.localNetworkBlocked.text`, `connection.info.localNetworkBlocked.open`; German and English, the
+user-facing name is HaexVault, "iroh-Relay" never a bare "Relay".
+
 ## Test ids
 
 Kept: `link-progress`, `link-transfer-bar`, `link-progress-bar`, `link-progress-percent`. New: `link-transfer-size`,
 `link-transfer-speed`, `link-transfer-squirrel`, `connection-info-button`, `connection-info`, `connection-info-kind` (the
-`path.kind` as an attribute, one per entry), `link-paused`, `link-paused-cancel`.
+`path.kind` as an attribute, one per entry), `link-paused`, `link-paused-cancel`; stage C2: `local-network-sheet`,
+`local-network-allow`, `local-network-later`, `connection-info-blocked`, `connection-info-open-settings`.
 
 ## Start page, after a restart (stage E)
 

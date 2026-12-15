@@ -115,6 +115,24 @@ Opens the paused vault `vaultName` with `passphrase`, reads `link_join_resume_no
 running app. A wrong passphrase is the usual wrong-passphrase error under the field. Also `link_paused_vaults() ->
 string[]` lists the vault names with a `.paused` marker for the start page.
 
+## New: `local_network_permission` and `local_network_request` (stage C2)
+
+```text
+local_network_permission() -> LocalNetwork
+local_network_request() -> LocalNetwork
+```
+
+```ts
+type LocalNetwork = 'granted' | 'denied' | 'not_required'
+```
+
+The first reads the system's answer and never asks; the second shows the system dialog when the permission is neither
+granted nor refused for good, and answers with the outcome (FR-021). `not_required` is what the system says when it knows
+no such permission (FR-024); the app has no version table. Neither command stores anything. A failing call is an error
+the caller shows as a toast. On platforms without the permission both answer `not_required`. The link and the
+synchronization call `ensure` in Rust before they dial (T095); the interface calls these commands only to show the
+sheet and the blocked state.
+
 ## Events
 
 No new event names: the existing status events carry the new fields. They stay throttled: a progress event only when the

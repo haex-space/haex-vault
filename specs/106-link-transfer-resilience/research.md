@@ -73,6 +73,43 @@ cause it has not seen. The measurement code is small and stays as diagnostics.
 
 **Outcome of stage C** goes back into this file as R2a with the figures, and fixes SC-004's MB/s.
 
+## R2a. The measurement (2026-12-15): the app was not allowed to use the local network
+
+**Setup**: a desktop (main device, dev build) and an Android 17 phone (Pixel, API 37, release build 3.2.2, the new
+device) on one Wi-Fi (same /24), `ufw` active on the desktop. The desktop offered 11 direct addresses (10 private IPv4,
+nine of them Docker bridges, and 1 public IPv4), the phone 5 (2 private IPv4, 1 public IPv4, 2 public IPv6).
+
+**What was seen before the fix** (the log lines of stage B plus two added for this: the classes of the offered
+addresses, and the connection's NAT-traversal counters 5, 15, 40 and 90 s after the start):
+
+- The path stayed `relay` for the whole connection, in every attempt (over 90 s). The public n0 iroh-Relay rate-limited
+  the endpoint. A vault of 22.2 MB went over in 6 pages in 236.8 s, the first page after 29.2 s, then the connection was
+  lost; a second attempt moved 4.1 MB in 52 s.
+- Counters of the desktop after 90 s: its 11 addresses sent, 5 received from the phone, 405 probes
+  (`path_challenge`) sent, 0 answered (`path_response`), 0 probes received from the phone; the phone also ignored the
+  requests (`reach_out`) to probe the desktop.
+- On the phone, `/proc/net/udp` showed the app's IPv4 socket with a `drops` counter that rose with every datagram from
+  the desktop: a burst of 100 test datagrams raised it by exactly 100, the idle rate was about 1 per second. The same
+  counter of the IPv6 socket stayed 0. `RcvbufErrors` and `InCsumErrors` of the phone were 0. A datagram sent from the
+  desktop to a socket of the phone's shell user arrived 3 times of 3.
+
+**Ruled out**: hypothesis 1 of R2 (no local address offered: 5 were, with the Wi-Fi one among them); the desktop's
+firewall (no `UFW BLOCK` line for a packet from the phone); routing on the phone (the app's route to the desktop is
+`wlan0`); isolation of clients in the router (ping and the datagram test pass); a flood of Docker candidates (iroh holds
+up to 32 per side and probes every one). Hypotheses 2 to 4 are about the speed on a direct path and could not be
+tested before a direct path existed.
+
+**Cause**: the app does not declare `android.permission.ACCESS_LOCAL_NETWORK`. Android 17 enforces it for an app that
+targets API 37 and drops the app's local network traffic at the socket. The relay, which runs over the internet,
+is not affected, which is why the link worked, slowly.
+
+**Check of the cause**: a debug build with the permission declared, installed beside the release app under another
+package name and granted with `pm grant`, linked with the same desktop: `link path opened after 0.1 s: private IPv4`,
+the connection "now runs on Local", `path_response` 5 of 5 (probes 65 sent, 5 received).
+
+**Consequence**: Story 4's cause on Android 17 is this permission, not the transfer code: FR-020 to FR-024 and stage C2.
+SC-004's target in MB/s is still open; it is measured on a direct path after the fix (T099).
+
 ## R3. Size and speed on the screen
 
 **Decision**: the amount is `done` and `total` of `LinkProgress`, in decimal MB (the unit `formatSpeed` already uses),
@@ -242,3 +279,27 @@ it survives a restart of the main device for free, and the retention time alread
 **Note**: the retention counts from the start of the transfer, not from the break; the spec's "fixed retention time"
 holds, and a break after hours leaves less. The assumption in the spec says 24 hours; this note makes its start
 point explicit.
+
+## R13. How the app asks for the local network permission
+
+**Decision**: the permission is a runtime permission of the Android plugin `haex-android`, next to `Contacts`: a new
+`Permission::LocalNetwork` with its alias, checked and requested through the same `check_permission` and
+`request_permission`, so there is one way the app asks for a permission. It is declared in the manifest of the Android
+project (`gen/android`, FR-020). A small Rust function `local_network::ensure` answers one of `granted`, `denied`,
+`not_required`; "not required" comes from the system when it knows no such permission, never from a version number in
+the app (FR-024). The app asks at the first thing that needs the local network, after a sheet in its own words (FR-021):
+starting a link on either device, and starting the synchronization of own devices. File access to another device
+and extension channels have no prompt of their own: the answer is the same for the whole app, and the info shows the
+blocked state (FR-022).
+
+**Why**: the person understands the question when they have just started something that needs it; asked at start-up it
+is a question about nothing, and a refusal there is the likelier answer. A flag in the app would go stale the moment
+the person changes the setting in the system, so the system is asked each time.
+
+**Weighed**: declaring without asking (leaves it ungranted: the symptom stays); asking at the first start (the person
+has no reason yet); an own prompt in every feature (several questions for one system answer); a request from the web view
+(the plugin already has the way, and the answer is needed in Rust before a link dials).
+
+**To verify on the phone in the first task**: the exact dialog of Android 17 for this permission, whether it belongs to a
+group with another one the app already uses, what "refused for good" looks like to the plugin (so FR-021 does not ask
+again), and whether a path moves to direct by itself after a grant in the system settings (scenario 6, M7).
