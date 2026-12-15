@@ -2401,7 +2401,7 @@
         },
         "deleteRun": {
           "title": "Delete this run?",
-          "body": "The results of this run are removed from the vault file for good. A report file you saved stays where it is.",
+          "body": "The results and saved report files of this run are removed for good. Copy reports elsewhere first if you want to keep them.",
           "confirm": "Delete run"
         },
         "deleteAll": {

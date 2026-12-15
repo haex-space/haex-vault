@@ -83,19 +83,15 @@ async function confirmAsync() {
   if (!action || busy.value) return
   busy.value = true
   try {
-    const report =
-      action === 'deleteRun' && target.value
-        ? await invoke<LocalDataReport>('selftest_delete_run', {
-            runId: target.value,
-          })
-        : await invoke<LocalDataReport>('local_data_clear', {
-            kindId: 'self-test',
-          })
-    toast.success(
-      t('settings.selfTest.reports.deleted', {
-        size: formatKindSize(report.freedBytes),
-      }),
-    )
+    if (action === 'deleteRun' && target.value) {
+      await invoke<LocalDataReport>('selftest_delete_run', {
+        runId: target.value,
+      })
+    } else {
+      await invoke<LocalDataReport>('local_data_clear', {
+        kindId: 'self-test',
+      })
+    }
   } catch (error: unknown) {
     toast.error(
       `${t('settings.selfTest.reports.deleteFailed')}: ${errString(error)}`,

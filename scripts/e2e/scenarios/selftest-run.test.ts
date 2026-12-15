@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { openSettings, waitForLocation } from '../lib/settings.ts'
+import { vaultFiles } from '../lib/vault-files.ts'
 
 const VAULT = 'e2e-selftest'
 const RUN_TIMEOUT_MS = 180_000
@@ -82,8 +82,18 @@ scenario('selftest-run', {}, async (ctx) => {
     'selftest_report_save',
     await instance.invoke('selftest_report_save', { runId: runs[0]!.runId }),
   )
-  assert.ok(existsSync(saved.path), 'the report file is written')
-  const report = JSON.parse(readFileSync(saved.path, 'utf8')) as Report
+  assert.ok(
+    saved.path.endsWith(`${runs[0]!.runId}.json`),
+    'the command returns the saved report path',
+  )
+  const files = vaultFiles(instance.root)
+  assert.ok(
+    files.selfTestReportExists(VAULT, runs[0]!.runId),
+    'the report file is written',
+  )
+  const report = JSON.parse(
+    files.readSelfTestReport(VAULT, runs[0]!.runId),
+  ) as Report
   assert.deepEqual(
     Object.fromEntries(
       report.results
