@@ -9,6 +9,7 @@ use super::tests::{link, threads, write_thread, Newcomer};
 use super::*;
 use crate::storage::query;
 use crate::sync::column_signer::DeviceSigner;
+use crate::sync::device_list::{ListedDevice, Role};
 use crate::sync::handshake::local_schema;
 use crate::sync::test_support::{Device, Member};
 
@@ -27,8 +28,7 @@ fn newcomer_with_the_app_provider() -> Newcomer {
 // The raw connection is the point: a CRDT write would stamp new HLCs and signatures over the ones
 // this test plants.
 #[allow(clippy::disallowed_methods)]
-fn as_written_by_another_device(device: &Device, id: &str) {
-    let author = uuid::Uuid::new_v4();
+fn as_written_by_another_device(device: &Device, id: &str, author: uuid::Uuid) {
     let node = format!("{:x}", u128::from_le_bytes(*author.as_bytes()));
     let signer = DeviceSigner::of(device.db()).expect("the provider of the open vault");
     let row_key = format!(r#"{{"id":"{id}"}}"#);
@@ -76,8 +76,23 @@ fn as_written_by_another_device(device: &Device, id: &str) {
 #[tokio::test]
 async fn columns_another_device_wrote_reach_a_new_device_and_none_is_refused() {
     let main = Member::genesis_on(Device::with_device_signer());
+    let author = crate::sync::keys::DeviceKeys::generate();
+    let author_uuid = uuid::Uuid::new_v4();
+    main.issue_list(|mut list| {
+        list.devices.push(ListedDevice {
+            device_pubkey: author.device_pubkey,
+            endpoint_id: author.endpoint_id,
+            role: Role::Linked,
+            vault_device_uuid: author_uuid,
+            name_sealed: Vec::new(),
+            added_at: 2,
+        });
+        list
+    });
+    let signer = DeviceSigner::of(main.device.db()).expect("the host provider");
+    query::read(main.device.db(), |r| signer.reload(r)).expect("reload the host's device list");
     write_thread(&main.device, "t1");
-    as_written_by_another_device(&main.device, "t1");
+    as_written_by_another_device(&main.device, "t1", author_uuid);
     let joiner = newcomer_with_the_app_provider();
     let code = LinkCode::generate();
 
