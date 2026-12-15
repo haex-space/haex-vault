@@ -9,6 +9,7 @@
 use std::time::Duration;
 
 use crate::sync::connections::ConnectionPath;
+use crate::sync::link::address_classes::AddressClasses;
 
 /// How a link ended, as the line names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,13 +149,22 @@ impl PathTimeline {
 }
 
 /// The line for a path that is still a relay a few seconds after the connection (FR-009): how many
-/// direct addresses the other device offered, whether this endpoint listens on one address only
-/// and which iroh-Relays are in use, the settings that decide whether a direct path can form at
-/// all.
-pub fn relay_reason(direct_offered: usize, bound_to_one_address: bool, relays: &str) -> String {
+/// direct addresses the other device offered and of which classes, the classes of this device's
+/// own addresses, whether this endpoint listens on one address only and which iroh-Relays are in
+/// use, the settings that decide whether a direct path can form at all.
+pub fn relay_reason(
+    offered: &AddressClasses,
+    own: &AddressClasses,
+    bound_to_one_address: bool,
+    relays: &str,
+) -> String {
     format!(
-        "sync: link path is still a relay after 5 s: {direct_offered} direct addresses offered, \
-         endpoint bound to one address: {}, iroh-Relays: {relays}",
+        "sync: link path is still a relay after 5 s: {} direct addresses offered ({}), \
+         this device has {} ({}), endpoint bound to one address: {}, iroh-Relays: {relays}",
+        offered.total(),
+        offered.describe(),
+        own.total(),
+        own.describe(),
         if bound_to_one_address { "yes" } else { "no" },
     )
 }

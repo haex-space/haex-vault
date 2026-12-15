@@ -14,6 +14,7 @@ use tokio::time::Instant;
 
 use crate::sync::connections::{ConnectionPath, ConnectionRegistry, Purpose};
 use crate::sync::keys;
+use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::link::path_log::{relay_reason, PathTimeline};
 
 /// How often the registry is read.
@@ -25,8 +26,10 @@ const RELAY_REPORT_AFTER: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone)]
 pub struct DirectContext {
     /// Direct addresses of the other device that this side knows (the host: those the meeting
-    /// carried; the new device: those its own endpoint offered).
-    pub direct_offered: usize,
+    /// carried; the new device: those its own endpoint offered), by class.
+    pub offered: AddressClasses,
+    /// The direct addresses this device's own endpoint has, by class.
+    pub own: AddressClasses,
     /// Whether this endpoint listens on one address only (`app_bind_addr`).
     pub bound_to_one_address: bool,
     /// Which iroh-Relays are in use, in words (`relay_mode_name`, or a count).
@@ -81,7 +84,8 @@ impl PathWatch {
                         log::info!(
                             "{}",
                             relay_reason(
-                                context.direct_offered,
+                                &context.offered,
+                                &context.own,
                                 context.bound_to_one_address,
                                 &context.relays,
                             )

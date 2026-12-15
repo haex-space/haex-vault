@@ -1,4 +1,5 @@
 use super::*;
+use crate::sync::link::address_classes::AddressClasses;
 
 fn secs(s: f64) -> Duration {
     Duration::from_secs_f64(s)
@@ -94,24 +95,40 @@ fn a_link_that_ended_without_a_page_has_no_first_page_time() {
     assert!(line.contains("0 bytes in 0 pages"), "{line}");
 }
 
+fn classes(addrs: &[&str]) -> AddressClasses {
+    let parsed: Vec<std::net::SocketAddr> = addrs.iter().map(|a| a.parse().unwrap()).collect();
+    AddressClasses::of(&parsed)
+}
+
 #[test]
 fn a_relay_that_persists_gives_the_counts_and_the_settings_that_decide_the_path() {
-    let line = relay_reason(0, true, "default");
+    let none = classes(&[]);
+    let line = relay_reason(&none, &none, true, "default");
 
     assert_eq!(
         line,
-        "sync: link path is still a relay after 5 s: 0 direct addresses offered, \
-         endpoint bound to one address: yes, iroh-Relays: default"
+        "sync: link path is still a relay after 5 s: 0 direct addresses offered (none), \
+         this device has 0 (none), endpoint bound to one address: yes, iroh-Relays: default"
     );
 }
 
 #[test]
-fn the_reason_line_carries_numbers_and_words_only() {
-    // No key and no address can get into the line: its inputs are a count, a flag and a mode name.
-    let line = relay_reason(3, false, "disabled");
+fn the_reason_line_names_the_classes_of_both_sides_and_no_address() {
+    let offered = classes(&["10.137.96.144:4000", "[2a00:fbc:ec7b:aa76::2]:4000"]);
+    let own = classes(&["192.168.1.70:5000", "172.17.0.1:5000", "172.18.0.1:5000"]);
+    let line = relay_reason(&offered, &own, false, "disabled");
 
-    assert!(line.contains("3 direct addresses"), "{line}");
+    assert!(
+        line.contains("2 direct addresses offered (1 private IPv4, 1 public IPv6)"),
+        "{line}"
+    );
+    assert!(
+        line.contains("this device has 3 (3 private IPv4)"),
+        "{line}"
+    );
     assert!(line.contains("bound to one address: no"), "{line}");
+    assert!(!line.contains("192.168"), "{line}");
+    assert!(!line.contains("2a00"), "{line}");
 }
 
 #[test]

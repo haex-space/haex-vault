@@ -7,6 +7,7 @@ use super::{
 };
 use crate::instances::link_vault::LinkVault;
 use crate::sync::handshake::local_schema;
+use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::link::code::LinkCode;
 use crate::sync::link::error::LinkError;
 use crate::sync::link::join::{self, Join, Stage};
@@ -115,7 +116,8 @@ pub(super) async fn exchange(
         Arc::clone(&this.connections),
         remote,
         DirectContext {
-            direct_offered: endpoint.addr().ip_addrs().count(),
+            offered: AddressClasses::of(endpoint.addr().ip_addrs()),
+            own: AddressClasses::of(endpoint.addr().ip_addrs()),
             bound_to_one_address: crate::sync::endpoint::app_bind_addr().is_some(),
             relays: relay_mode_name(&config.relay_mode).to_string(),
         },
