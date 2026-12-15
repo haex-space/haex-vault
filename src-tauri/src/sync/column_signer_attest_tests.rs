@@ -88,12 +88,10 @@ fn a_column_of_the_own_origin_stays_format_one_and_an_unbound_origin_is_not_sign
         .sign_column(&preimage(&hlc_of(&device, 100)))
         .expect("sign own origin");
     assert_eq!(bytes[0], FORMAT_V1);
-    assert!(
-        device
-            .signer
-            .sign_column(&preimage("100/not-a-uuid"))
-            .is_err()
-    );
+    assert!(device
+        .signer
+        .sign_column(&preimage("100/not-a-uuid"))
+        .is_err());
 }
 
 #[test]

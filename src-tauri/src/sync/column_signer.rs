@@ -21,7 +21,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
 use haex_crdt::{
-    AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict, compare_hlc_strings,
+    compare_hlc_strings, AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict,
 };
 use serde_json::Value as JsonValue;
 use uuid::Uuid;
