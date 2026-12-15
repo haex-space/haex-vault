@@ -205,6 +205,31 @@ fn an_active_device_may_vouch_for_a_removed_author_only_through_its_limit() {
 }
 
 #[test]
+fn a_removed_local_signer_can_only_sign_its_own_columns_through_its_limit() {
+    let author = device();
+    let signer = device();
+    let reader = device();
+    let limit = hlc_of(&signer, 500);
+    trusting(&signer, &[&author, &reader], Some((&signer, &limit)));
+
+    let at_limit = hlc_of(&signer, 500);
+    let sig = as_json(
+        &signer
+            .signer
+            .sign_column(&preimage(&at_limit))
+            .expect("the removal limit is inclusive"),
+    );
+    trusting(&reader, &[&author, &reader], Some((&signer, &limit)));
+    assert_eq!(
+        reader.signer.verify_column(&preimage(&at_limit), &sig),
+        Verdict::Valid
+    );
+
+    let after_limit = hlc_of(&signer, 501);
+    assert!(signer.signer.sign_column(&preimage(&after_limit)).is_err());
+}
+
+#[test]
 fn an_attestation_of_a_removed_device_is_invalid_whatever_the_hlc() {
     let author = device();
     let voucher = device();
