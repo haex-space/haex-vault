@@ -314,7 +314,9 @@ new device applies every value, none is refused, and the device list of every ge
 - **FR-021**: A `0x01` signature MUST keep the binding of signer and HLC origin (FR-014).
 - **FR-022**: On the first open after this change, every column whose stored signature is `0x01` with a signer that is
   not its author MUST be signed again as `0x02` and queued for resend, once. Columns whose signature verifies MUST NOT
-  be touched. The pass MUST resume after an interruption.
+  be touched. The pass MUST resume after an interruption. A vault whose effective device list removes a device MUST
+  NOT be repaired this way, because a value of a removed device past its limit cannot be told from a foreign one
+  (research R12).
 - **FR-023**: A link MUST deliver every column of the snapshot to the new device without a refusal for a signer that is
   not the author, so no device list and no row of another author is missing at its end.
 
