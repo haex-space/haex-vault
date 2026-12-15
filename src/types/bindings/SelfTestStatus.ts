@@ -3,12 +3,12 @@
 /**
  * What the developer page shows about the self-test of this vault.
  */
-export type SelfTestStatus = { developerMode: boolean, eligibility: import("./SelfTestEligibility.js").SelfTestEligibility, declaredAtMs: number | null, referenceDevice: boolean, 
+export type SelfTestStatus = { developerMode: boolean, eligibility: import("./SelfTestEligibility.js").SelfTestEligibility, declaredAtMs: number | null, referenceDevice: boolean,
 /**
  * The published test vault: it is declared by what it is, so the page offers neither the
  * declaration nor ending it, nor the reference switch.
  */
-published: boolean, 
+published: boolean,
 /**
  * The run in progress, `null` when none.
  */
