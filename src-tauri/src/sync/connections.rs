@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures::{Stream, StreamExt};
 use iroh::endpoint::{AfterHandshakeOutcome, Connection, EndpointHooks, PathEvent};
@@ -16,6 +17,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::sync::keys;
+use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::wire::{EXT_PEER_ALPN, FILES_ALPN, LINK_ALPN, LINK_RESUME_ALPN, SYNC_ALPN};
 
 /// How a connection reaches the other device, as far as the user needs to know.
@@ -257,8 +259,14 @@ impl EndpointHooks for ConnectionHooks {
         // Never a strong `Connection` here: it would keep the connection open (iroh's hook docs).
         let weak = conn.weak_handle();
         let registry = Arc::clone(&self.0);
+        let started = std::time::Instant::now();
         tokio::spawn(async move {
             let feed = events.filter_map(move |event| {
+                if purpose == Purpose::Link {
+                    if let Some(line) = link_path_line(&event, started.elapsed()) {
+                        log::info!("{line}");
+                    }
+                }
                 let next = apply(&mut selected, event, || {
                     weak.upgrade().map(|conn| selected_addr(&conn))
                 });
@@ -267,6 +275,42 @@ impl EndpointHooks for ConnectionHooks {
             follow(&registry, key, remote, purpose, first, feed).await;
         });
         AfterHandshakeOutcome::accept()
+    }
+}
+
+/// The class of a path's remote address for the log: `relay`, or the class of the IP address
+/// (never the address itself, spec 098).
+fn path_class(addr: &TransportAddr) -> String {
+    match addr {
+        TransportAddr::Relay(_) => "relay".to_string(),
+        TransportAddr::Ip(ip) => AddressClasses::class_name(ip).to_string(),
+        _ => "other transport".to_string(),
+    }
+}
+
+/// The log line of one event of a link's path, `elapsed` after the connection (spec 106, FR-009):
+/// a path opening and closing is what shows whether a direct path was tried at all.
+fn path_line(what: &str, addr: &TransportAddr, elapsed: Duration) -> String {
+    format!(
+        "sync: link path {what} after {:.1} s: {}",
+        elapsed.as_secs_f64(),
+        path_class(addr)
+    )
+}
+
+/// [`path_line`] for an iroh path event; `None` for one that carries no path to name.
+fn link_path_line(event: &PathEvent, elapsed: Duration) -> Option<String> {
+    match event {
+        PathEvent::Opened { remote_addr, .. } => Some(path_line("opened", remote_addr, elapsed)),
+        PathEvent::Closed { remote_addr, .. } => Some(path_line("closed", remote_addr, elapsed)),
+        PathEvent::Selected { remote_addr, .. } => {
+            Some(path_line("selected", remote_addr, elapsed))
+        }
+        PathEvent::Lagged { missed, .. } => Some(format!(
+            "sync: link path events: {missed} missed after {:.1} s",
+            elapsed.as_secs_f64()
+        )),
+        _ => None,
     }
 }
 
