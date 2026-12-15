@@ -222,3 +222,66 @@ diagnostic log. The batch's other groups apply, because the crate refuses per gr
 
 **Rationale.** The diagnostic log is the only log haex-vault has. A target of its own lets the message-history page
 (spec 117) filter for these events.
+
+## R12. Values another device wrote, signed by this one (2026-12-15)
+
+**Observed.** Linking a phone to the operator's desktop vault (202 MB) ran on the local network in 335 s and failed at
+99 % on the phone: `the new device list does not check out: the new list is not valid on top of the snapshot (lists
+in the snapshot: 3 (generations 1, 3, 4); passing their own check: 3; valid together: 1; …)`. The host holds the
+generations 1, 2 and 3 and the link makes the fourth, so the snapshot lacked generation 2. During the transfer the
+phone refused 242 change groups of the desktop's device as a security event.
+
+**Measured** on a copy of the desktop's vault, read only, no values, only the signature and timestamp of each column:
+
+- Every one of the 78 811 signed columns carries a signature of one key, the desktop's.
+- 76 611 columns have the desktop as HLC origin. The signature belongs to its author.
+- 2 200 columns in 13 tables have another device as HLC origin, most likely the phone, which still ran a version
+  before the signatures. Contacts (986, 638, 285 and 224 columns), chat threads and members, preferences, providers, known
+  devices, key envelopes, phone sync state, delete markers, and the device list of generation 2.
+- The 242 refused groups were created within five seconds on the day the desktop updated, at its first open.
+
+**Cause.** The crate's upgrade pass signs "every column a scan would ship … under the HLC it ships with. Values that
+came from other stores are signed too; where they came from can no longer be checked" (haex-crdt
+`database/sign_upgrade`). The pass asks the provider for a signature. `DeviceSigner::sign_column` signs with the device
+key, `verify_column` then refuses any `0x01` signature whose HLC origin is not the signer's device (contract
+"Verdicts", FR-014). So the desktop made signatures that no other device accepts. Nothing in the 0.6 adoption tested a
+vault that holds a value of a device that is not updated yet.
+
+**What cannot be kept.** The values were written before signatures existed, so they never had an author signature.
+Signing them again destroys nothing. What a device can honestly say is that it held the value.
+
+**Alternatives.**
+
+- _Drop the binding for trusted signers._ The smallest change, and it repairs stored data without a pass. It loses the
+  difference between "wrote" and "vouches for", and the binding is the one thing that makes a forged attribution
+  detectable.
+- _Write the values again under the signer's own HLC._ It breaks the order of conflicting writes: an old value beats a
+  newer write of a device that has not synced yet. That is lost data.
+- _Trust the snapshot only during a link._ The link code does prove the host. The values then still fail on every other
+  device and on every later sync, so the new device would hold data that no device accepts.
+
+**Decision.** A second signature format, `0x02` (contract "column signature"). It carries the vouching device's key and a
+signature over a different domain tag (`haex-column-attest/v1`), so one cannot be replayed as the other. `sign_column`
+reads the HLC from the preimage: another origin gives `0x02`, the own origin `0x01`. `verify_column` accepts `0x02` of
+a trusted signer whose HLC origin is another device, and always refuses it from a removed signer, because the HLC is the
+author's and says nothing about the time of the vouching. `0x01` is unchanged.
+
+**New data needs only the provider.** The upgrade pass of an old vault, a rebuilt table (spec 005) and a link all go
+through `sign_column`, so a vault opened after this change signs the right way from the start.
+
+**Repair of the values already signed.** The crate's pass runs once (`signatures_upgrade = complete`), and its routine
+for "values whose stored signature does not verify" (`Values::Unverified`) is private. Three ways:
+
+1. A public function of haex-crdt that signs again the values whose stored signature fails the provider's check, and
+   queues them for resend. The provider's check already fails for exactly these values, so the function needs no list.
+   **Chosen.** It is the routine the crate runs after a rebuilt table, made callable, and the crate keeps its own
+   delivery clock and resend queue.
+2. Delete the crate's `signatures_upgrade` key through the raw connection, so the pass runs again. Rejected: it signs
+   every column (about 79 000) and queues each for resend.
+3. Rebuild the preimage in haex-vault and write the signature map. Rejected: it duplicates the crate's preimage and
+   would write the crate's columns from outside.
+
+Until the repair ships, an affected vault stays as it is, and a new device receives the values only as far as a device
+list reaches it (the link trust frame, spec 118 `contracts/link-trust.md`).
+
+**Cost.** One crate release, then a pin bump. The repair pass signs about 2 200 columns on the operator's desktop.
