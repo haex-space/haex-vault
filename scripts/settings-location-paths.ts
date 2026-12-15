@@ -39,4 +39,6 @@ export const LOCATION_PATHS: Record<string, string> = {
   federation: '/federation',
   'federation.link': '/federation/devices/link',
   'federation.remove': '/federation/devices/abc123/remove',
+  developer: '/developer',
+  'developer.selfTest': '/developer/self-test',
 }

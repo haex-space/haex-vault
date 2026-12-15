@@ -13,6 +13,7 @@ export type SettingsCategoryId =
   | 'chat'
   | 'extensions'
   | 'federation'
+  | 'developer'
 
 /** Headings of an overview that groups its rows by task. */
 export type SettingsGroupId = 'chat' | 'local' | 'speech' | 'agents'
@@ -71,7 +72,18 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   category('chat', '/chat', 'lucide:message-circle'),
   category('extensions', '/extensions', 'lucide:puzzle'),
   category('federation', '/federation', 'lucide:share-2'),
+  // Spec 111: only while developer mode is on (`categoriesFor`).
+  category('developer', '/developer', 'lucide:flask-conical'),
 ]
+
+/** The categories of the sidebar: the developer category only while developer mode is on. */
+export function categoriesFor(
+  developerMode: boolean,
+): readonly SettingsCategory[] {
+  return SETTINGS_CATEGORIES.filter(
+    (category) => developerMode || category.id !== 'developer',
+  )
+}
 
 function categoryLocation(
   id: SettingsCategoryId,
@@ -319,6 +331,12 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     'federation/devices/:devicePubkey/remove',
     'federation',
   ),
+  // Spec 111: the self-test of this device, run from here by a person.
+  categoryLocation('developer'),
+  subView('developer.selfTest', 'developer/self-test', 'developer', {
+    icon: 'lucide:clipboard-check',
+    overviewRow: true,
+  }),
 ]
 
 /** A `RoutePattern` that also names its location, so `appRoutes.ts` can attach the view. */

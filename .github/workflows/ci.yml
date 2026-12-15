@@ -242,6 +242,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:local-data
 
+      - name: Check self-test page
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:selftest
+
       - name: Check link transfer progress
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:link

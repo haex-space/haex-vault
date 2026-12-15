@@ -197,25 +197,29 @@ names the device, the saved file holds the page's results; a forced failure skip
 
 ## Phase 5: The developer page (US1, US6)
 
-- [ ] T034 [P] [US1] Add the category `developer` to `SettingsCategoryId` in `src/lib/settings/registry.ts`, shown only while
+- [x] T034 [P] [US1] Add the category `developer` to `SettingsCategoryId` in `src/lib/settings/registry.ts`, shown only while
       developer mode is on (the sidebar reads the same setting as `useExtensionHost`), with the overview entry "Self-test";
       the pure logic (grouping, summary, the confirmation texts) in `src/lib/selftest.ts` with `scripts/check-selftest.ts`
       (`pnpm run check:selftest`) written first.
-- [ ] T035 [US1] `src/components/settings/developer/SelfTestView.vue` and `RunView.vue`: the suites and their checks, start
+- [x] T035 [US1] `src/components/settings/developer/SelfTestView.vue` and `RunView.vue`: the suites and their checks, start
       and stop, the results as `selftest://progress` delivers them, the environment, text only (no `v-html`), every control
       with a `data-testid`; texts in `src/i18n/locales/{en,de}.json`.
-- [ ] T036 [P] [US1] `ReportView.vue`: the saved runs with the space each takes, save the report (the page tells where the
+- [x] T036 [P] [US1] `ReportView.vue`: the saved runs with the space each takes, save the report (the page tells where the
       file is), delete one run after a confirmation; "delete all" calls `local_data_clear("self-test")` (spec 112).
-- [ ] T037 [P] [US6] The declaration on the page: declare after the confirmation that says what the self-test does (reads
+- [x] T037 [P] [US6] The declaration on the page: declare after the confirmation that says what the self-test does (reads
       configuration and state, writes only its own results to storage that does not sync), end the declaration after a
       confirmation, the reference-device switch with its confirmation; the published vault offers neither.
-- [ ] T038 [US1] The page's guidance for a first run (SC-006): the steps are shown on the page (open the test vault, switch
+- [x] T038 [US1] The page's guidance for a first run (SC-006): the steps are shown on the page (open the test vault, switch
       developer mode on, run, save), and the texts say which way of sending fits which report (FR-023).
-- [ ] T039 [P] [US1] Add `check:selftest` to the CI frontend checks and run `pnpm run check:templates` and
+- [x] T039 [P] [US1] Add `check:selftest` to the CI frontend checks and run `pnpm run check:templates` and
       `tsc --project tsconfig.scripts.json`.
-- [ ] T040 [US1] e2e `scripts/e2e/scenarios/selftest-run.test.ts`: declare a vault, run the platform suite, every check ends
+- [x] T040 [US1] e2e `scripts/e2e/scenarios/selftest-run.test.ts`: declare a vault, run the platform suite, every check ends
       in an outcome, the saved file holds the page's results, delete the run and see it gone; run in CI with
       `workflow_dispatch` `e2e_scenario=selftest-run`.
+      D note: the page reads `published` from `selftest_status` (a new field; `published::is_published` is a stub
+      until stage B, so the published vault's "offers none" shows only then). `ReportView` deletes one run with
+      `selftest_delete_run` and all with `local_data_clear("self-test")`. Not run locally: the e2e scenario and
+      `nuxt typecheck`; CI runs them.
 
 ## Phase 6: User Story 6 - proof that a run writes nothing that syncs (P2)
 

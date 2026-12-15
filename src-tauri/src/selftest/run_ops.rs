@@ -35,6 +35,7 @@ pub struct CheckInfo {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct SuiteInfo {
     pub id: String,
+    #[ts(type = "Array<import(\"./CheckInfo.js\").CheckInfo>")]
     pub checks: Vec<CheckInfo>,
 }
 

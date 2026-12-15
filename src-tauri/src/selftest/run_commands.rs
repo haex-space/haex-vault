@@ -58,6 +58,7 @@ pub struct SavedReport {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct ProgressEvent {
     pub run_id: String,
+    #[ts(type = "import(\"./ReportResult.js\").ReportResult")]
     pub result: ReportResult,
 }
 
