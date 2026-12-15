@@ -210,7 +210,11 @@ fn a_removed_local_signer_can_only_sign_its_own_columns_through_its_limit() {
     let signer = device();
     let reader = device();
     let limit = hlc_of(&signer, 500);
-    trusting(&signer, &[&author, &reader], Some((&signer, &limit)));
+    trusting(
+        &signer,
+        &[&author, &signer, &reader],
+        Some((&signer, &limit)),
+    );
 
     let at_limit = hlc_of(&signer, 500);
     let sig = as_json(
@@ -219,7 +223,11 @@ fn a_removed_local_signer_can_only_sign_its_own_columns_through_its_limit() {
             .sign_column(&preimage(&at_limit))
             .expect("the removal limit is inclusive"),
     );
-    trusting(&reader, &[&author, &reader], Some((&signer, &limit)));
+    trusting(
+        &reader,
+        &[&author, &signer, &reader],
+        Some((&signer, &limit)),
+    );
     assert_eq!(
         reader.signer.verify_column(&preimage(&at_limit), &sig),
         Verdict::Valid
