@@ -274,5 +274,8 @@ pub(super) mod resume_support;
 #[path = "host_tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "host_trusted_lists_tests.rs"]
+mod trusted_lists_tests;
+#[cfg(test)]
 #[path = "vanishing_joiner.rs"]
 mod vanishing_joiner;

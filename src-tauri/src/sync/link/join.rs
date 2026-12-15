@@ -26,6 +26,7 @@ use crate::sync::link::path_log::LinkTimings;
 use crate::sync::link::pending::{self, Pending, State};
 use crate::sync::link::resume_record::{self, ResumeRecord};
 use crate::sync::link::status::LinkProgress;
+use crate::sync::link::trust::Trusted;
 use crate::sync::link::wire::{read_message, LinkMessage};
 use crate::sync::replica::Replica;
 use crate::sync::signing;
@@ -138,7 +139,7 @@ where
         LinkMessage::Abort { reason } => return Err(LinkError::Aborted(reason)),
         _ => return Err(LinkError::Protocol("expected the host's decision")),
     }
-    let trusted_vault = super::trust::receive_trust(send, recv, join.replica).await?;
+    let trusted = super::trust::receive_trust(send, recv, join.replica).await?;
 
     let plan_total = match expect_value(recv, FRAME_LIMIT).await? {
         LinkMessage::Plan { total, link_id } => {
@@ -196,14 +197,14 @@ where
         snapshot,
         *join.code.session_secret(&nonce_h, &nonce_n),
         device_h,
-        trusted_vault,
+        trusted,
     )
     .await
 }
 
 /// Stores what the `Transfer` carried and tells the main device. Shared by the first exchange and
 /// the continuation. `resume_secret` is the session secret of the first exchange, `peer_device`
-/// the main device's device key and `trusted_vault` the vault key its `Trust` message named.
+/// the main device's device key and `trusted` what its `Trust` message named.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
     send: &mut W,
@@ -213,7 +214,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
     snapshot: Snapshot,
     resume_secret: [u8; 32],
     peer_device: [u8; 32],
-    trusted_vault: [u8; 32],
+    trusted: Trusted,
 ) -> Result<Joined, LinkError> {
     let Snapshot {
         link_id,
@@ -230,7 +231,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
         secret: vault_secret.map(|s| s.0),
         resume_secret,
         peer_device,
-        trusted_vault,
+        trusted,
     };
     let (replica, own) = (Arc::clone(replica), keys.clone());
     let as_main =
@@ -360,7 +361,7 @@ struct Received {
     secret: Option<[u8; 32]>,
     resume_secret: [u8; 32],
     peer_device: [u8; 32],
-    trusted_vault: [u8; 32],
+    trusted: Trusted,
 }
 
 /// Checks and stores the new list, the envelopes and the vault secret in one
@@ -377,7 +378,7 @@ fn store(
             |reason: &str| haex_crdt::Error::consumer(LinkError::List(reason.to_string()));
         let vault = keys::vault_pubkey(tx)?
             .ok_or_else(|| list_error("the snapshot named no vault identity"))?;
-        if vault != received.trusted_vault {
+        if vault != received.trusted.vault {
             return Err(list_error(
                 "the snapshot names another vault key than the link did",
             ));
@@ -404,6 +405,7 @@ fn store(
             }
             keys::store_vault_secret(tx, secret)?;
         }
+        received.trusted.store_lists(tx, &vault)?;
         device_list::insert(tx, &signed)?;
         crate::contacts::card::own_card::refresh_quietly(tx);
         envelopes::insert_envelopes(tx, &received.envelopes)?;
