@@ -8,7 +8,7 @@
 | --------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Name, number and address keys, `phones_match`, clear versus uncertain | `src-tauri/src/contacts/phone/merge.rs` (`keys`, `find`)    | Move to `contacts/duplicates/keys.rs` (neutral), re-export from `phone::merge`; its tests move along |
 | Derived ids                                                           | `contacts/ids.rs` (`target_id`, `link_id`, `member_id`)     | Add `merged_value_id(winner, source_value)` and `redirect_id(loser)`                                 |
-| Mass limit (more than 10 and more than 10 %)                          | 051 R9, `contacts/phone/guard.rs`                           | Share the threshold function                                                                         |
+| Mass limit (more than 10 and more than 10 %)                          | 051 R9, `contacts/phone/guard.rs`                           | Reuse the threshold function with the stricter participating-phone denominator                       |
 | Pair overview and decisions                                           | 051 FR-019 overview (`Pair`, `PairDecision`, `matching.rs`) | Reuse the pair view model; a second source (book against book)                                       |
 | Background work after open                                            | `contacts/maintenance.rs` (tracked session work)            | Same spawn pattern for the after-sync pass                                                           |
 | History entries                                                       | spec 117                                                    | One entry per pass                                                                                   |
@@ -28,13 +28,16 @@ Tests in `*_tests.rs` beside each. Commands in `contacts/commands/duplicates.rs`
    e-mail values. Build keys.
 2. Index by name key, number tail and address to avoid the quadratic comparison (115 contacts are trivial; address
    books reach thousands).
-3. Edge = clear pair. A group is a connected component. It is **clear** if it is a clique of clear pairs and has no
-   `card` contact; otherwise **uncertain** and its pairs go to the overview.
+3. Edge = clear pair. A group is a connected component. It is **clear** if it is a clique of clear pairs, every
+   member has exactly one clear candidate in the full address book, and it has no `card` contact; otherwise
+   **uncertain** and its pairs go to the overview (051 R8).
 4. Uncertain pairs (name only, reach only) are listed unless kept apart (FR-008).
 
 ### Merge of one group (one write transaction)
 
-Winner by `created_at`, `id`. For each loser, in id order: values (id `merged_value_id`), scalar fill, group
+Winner by `created_at`, `id`. For each loser, in id order: values (id `merged_value_id`), scalar fill; preserve each
+different nonempty loser scalar by appending a field-labeled entry with the loser id to the winner note, idempotently;
+group
 members (`member_id(group, winner)`), `UPDATE haex_contacts_phone_links SET contact_id = winner`, targets
 (`target_id(winner, device)`), the other references of the inventory, the redirect row, then `DELETE` of the loser.
 All inserts use `INSERT OR IGNORE` semantics through the CRDT layer's upsert, so a second device doing the same

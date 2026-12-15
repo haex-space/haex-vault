@@ -86,7 +86,8 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   re-created raw contact as a new duplicate and merges it again. The result converges; nothing is lost on the phone
   because a raw contact without a link is taken over as new (051 R8, later run).
 - Both contacts carry a different value in the same single-valued field (note, organization, job title): the
-  winner's value stays and the loser's is appended to the note, so no text is lost.
+  winner's value stays and the loser's value is appended to the winner's note with its field name and source
+  contact id. Repeated passes MUST NOT append it again.
 - Contacts with several names (nickname, other order of given and family name) match by the key set of 051 R8.
 - An agent or extension holds a contact id of the loser: reads of that id answer with the winner (FR-009).
 - The pass runs while the phone's contact run is active on this device: it waits and runs afterwards.
@@ -97,13 +98,16 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
 
 - **FR-001**: HaexVault MUST find duplicates among all contacts of the address book with the keys of 051 R8 (names
   in both orders, normalised numbers with the end rule and the 7-digit minimum, lower-cased addresses).
-- **FR-002**: A group is _clear_ when every pair in it is clear (same name and a same number or address). All other
-  matches are _uncertain_.
+- **FR-002**: A group is _clear_ when every pair in it is clear (same name and a same number or address) and every
+  member has exactly one clear candidate in the full address book. More than one candidate makes the group
+  _uncertain_, as in 051 R8. All other matches are _uncertain_.
 - **FR-003**: The winner of a group MUST be chosen by `created_at` ascending, then `id` ascending, so that every
   device chooses the same one.
 - **FR-004**: Merging MUST, in one transaction: (a) copy every value of the losers that the winner lacks (same kind
   and same normalised value count as equal), (b) fill empty single-valued fields of the winner from the losers in
-  winner-then-id order, (c) move group memberships, (d) re-point every phone link (`haex_contacts_phone_links`),
+  winner-then-id order; when both have different nonempty values, keep the winner's field and append the loser's
+  value to the winner's note with the field name and source contact id, idempotently, (c) move group memberships,
+  (d) re-point every phone link (`haex_contacts_phone_links`),
   (e) create the targets of the losers for the winner, (f) re-point every other reference found by the inventory of
   T001, and only then (g) delete the losers.
 - **FR-005**: Every row a merge creates MUST have a derived id (UUIDv5 of the winner's id and the id of the row it
@@ -112,8 +116,11 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
 - **FR-006**: The "Possible duplicates" overview MUST list uncertain pairs and, when FR-007 holds a pass back, the
   clear groups, each with the names, numbers and addresses of its contacts and the winner, and MUST merge only what
   the person selects. The default for a pair is "keep apart".
-- **FR-007**: An automatic pass MUST NOT merge when more than 10 groups and more than 10 % of the contacts of the
-  address book would merge in it (the limit of 051 R9). It then shows the groups for confirmation.
+- **FR-007**: An automatic pass MUST NOT merge when more than 10 groups and more than 10 % of the contacts in its
+  safety denominator would merge in it. The denominator is the smaller of (a) all address-book contacts and (b)
+  contacts linked to each phone being reconciled, when that phone is participating; if no phone is participating,
+  use all address-book contacts. This applies 051 R9's stricter phone-linked denominator when relevant. It then
+  shows the groups for confirmation.
 - **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
   contact changes.
 - **FR-009**: A contact id that no longer exists because of a merge MUST resolve to the winner for agents,
