@@ -128,6 +128,8 @@ operator decided. `Cargo.lock` records the full commit SHA of that tag.
   - Callers: `instances/vault_config.rs:32`.
   - The link configs in `instances/link_vault.rs:174-176` and :198-201 build their own `HaexBootstrap`, so they get
     the same.
+- **`DeviceSigner`** (`sync/column_signer.rs`) and **`Domain`** (`sync/signing.rs`) get the format `0x02` and the tag
+  `ColumnAttestation` (US4, research R12). Callers: only the crate, through `SignatureProvider`.
 - **`vault_config`** (`instances/vault_config.rs:22-39`) sets the real provider, the hold policy and the default hold
   limits instead of `NoopSignatureProvider`.
   - Callers: `instances/create.rs:177`, `instances/open.rs`, `instances/link_vault.rs`.
@@ -259,6 +261,23 @@ accept:
   after `ResumeAccept`. The joiner checks every list with `StoredList::check` against that key and loads the signers
   before the first page (contracts/link-trust.md).
 - **An admitted copy** already holds the lists in its own file.
+
+### Attested columns (US4, research R12)
+
+- **`sign_column`** reads the HLC from the preimage (`preimage_hlc`, already used by `verify_column`). If its origin is
+  another device it signs `0x02 ‖ pubkey ‖ sig` over `SHA-256("haex-column-attest/v1" ‖ preimage)`, else `0x01` as
+  before. A preimage with no readable HLC is an error, so nothing is signed.
+- **`verify_column`** branches on the version byte. `0x01` is unchanged (binding of signer and origin). `0x02`: the
+  signer must be a trusted device, never a removed one; the origin must differ from the signer's device; the signature
+  must verify under the attestation tag. An unknown signer still gives `UnknownSigner`, so the group waits for a list.
+- **Repair.** `haex-crdt` gets a public function that signs again every column whose stored signature fails
+  `verify_column`, in batches that resume, and queues each for resend (its private `Values::Unverified` routine). It
+  runs once in the bootstrap hook after the signers are loaded, and records itself in the crate's configuration like the
+  upgrade pass. haex-vault bumps its tag after the crate releases it.
+- **Order.** The provider change comes first and is enough for every vault that is opened or linked after it; the
+  repair follows with the crate release. Neither needs a migration.
+- **Link.** No change in the link code: the snapshot verifies by the same provider (FR-023). The trust frame that
+  stores the lists (another change of spec 118) keeps a new device from depending on one group for a list.
 
 ### Holds (US2)
 

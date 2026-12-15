@@ -333,9 +333,46 @@ the sync, and the extension starts again once a migration moved the rows into a 
 
 ---
 
+## Phase 7: User Story 4 - Values another device wrote reach every device (P1)
+
+**Goal**: a column signed by a device that did not write it is signed as `0x02`, verifies on every device, and a link
+delivers all of them (FR-019 to FR-023, research R12).
+
+**Independent Test**: a vault whose store holds columns of two authors, all signed by one device, links a new device;
+every column applies, nothing is refused, no `haex-security` line.
+
+- [x] T050 [US4] Write the spec change: Decisions of 2026-12-15, user story 4, FR-019 to FR-023, SC-006, SC-007,
+      research R12, contract format `0x02`, plan section; prettier on every touched md
+- [ ] T051 [P] [US4] Tests in `src-tauri/src/sync/column_signer_tests.rs`: a preimage with a foreign origin signs as
+      `0x02`, an own origin as `0x01`, a preimage without HLC is an error; `0x02` of a trusted device verifies, of a
+      removed device (also with an old HLC) is `Invalid`, of an unknown key is `UnknownSigner`, with the author as
+      signer is `Invalid`, with a changed value is `Invalid`; a `0x01` of a foreign signer stays `Invalid`; a `0x02`
+      never verifies as `0x01` and the other way round
+- [ ] T052 [US4] Add `Domain::ColumnAttestation` (`haex-column-attest/v1`) to `src-tauri/src/sync/signing.rs` with a
+      test in `signing_tests.rs`; add the format byte and the two branches to `sign_column` and `verify_column` in
+      `src-tauri/src/sync/column_signer.rs`; make T051 pass
+- [ ] T053 [US4] Test in the link tests (`src-tauri/src/sync/link/`): a host store with columns of two authors, signed
+      by the host, links a joiner; every column applies, the joiner refuses none (FR-023, SC-006). Run it first
+      against the old provider to see it fail
+- [ ] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the PR (the provider
+      alone fixes every vault opened or linked after it)
+- [ ] T055 [US4] In haex-crdt: a public function that signs again every column whose stored signature fails the
+      provider's check, in resumable batches, queued for resend, recorded once in its configuration; tests in the crate
+      for a column signed `0x01` by a foreign signer, a verified column left alone, an interrupted pass; release a tag
+- [ ] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`, call the function in the bootstrap hook
+      (`src-tauri/src/identity/bootstrap.rs`) after the signers are loaded; test: a vault with `0x01` foreign-signer
+      columns opens, each is `0x02`, the other columns are unchanged, a second open changes nothing (FR-022, SC-007)
+- [ ] T057 [US4] Manual check (quickstart M6): link a new device to the operator's vault and compare the row counts of
+      the 13 tables of research R12 with the host
+- [ ] T058 [US4] `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` for `sync::` and `identity::`; file
+      size and inline-test checks
+
+---
+
 ## Dependencies & Execution Order
 
-- **Setup (T001–T004)** → **Foundational (T005–T018)** → US1 → US2 → US3 → Polish.
+- **Setup (T001–T004)** → **Foundational (T005–T018)** → US1 → US2 → US3 → Polish → US4 (after the merge of the
+  first PR; T051 to T054 are one PR, T055 to T056 the second after the crate release).
 - Within Foundational: T010 → T011 → T012; T013 → T014 → T015 → T016; T017 independent of the key work; T018 last.
 - US1, US2 and US3 each depend only on the Foundation. They are done in the operator's order, one commit each, because
   US2 and US3 both touch `sync/inbound.rs` and `sync/session.rs`.

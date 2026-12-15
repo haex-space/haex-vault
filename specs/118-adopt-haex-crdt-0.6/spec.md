@@ -72,6 +72,17 @@ Decided by the operator on 2026-12-10:
   can release a new version whose migrations move the rows into a table keyed by one column and drop the old one; that
   update installs and its migrations run, and the extension starts again (FR-005b).
 
+Decided by the operator on 2026-12-15, after a link to a new device failed at 99 % (research R12):
+
+- **A device that signs a value of another device says so.** The first open after the update signs every value the
+  vault holds, also the values other devices wrote, under their existing timestamp. A signature of the format `0x01`
+  claims that the signing device wrote the value; the check refuses it for any other author. That is right, so the
+  signature of a value the signer did not write gets its own format, `0x02`, "vouched for by device D". It keeps the
+  author's timestamp, so the order of conflicting writes does not change.
+- **The values already signed the wrong way are signed again once.** They stay as they are until the pass ran. No
+  other device accepts them before.
+- **Nothing else is relaxed.** `0x01` keeps the binding of signer and author. A removed device never vouches.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - The re-keyed tables keep every value and merge across devices (Priority: P1)
@@ -165,6 +176,36 @@ apply. A removed device's change from after its removal is refused.
 
 ---
 
+### User Story 4 - Values another device wrote reach every device, vouched for by the device that signs them (Priority: P1)
+
+A vault holds values that another device wrote, for example the contacts and chats of the phone, which the desktop
+signed at its first open after the update because the phone was not updated yet. Every device must be able to check
+and apply these values, and a newly linked device must receive them. The signature says who vouches for a value, and it
+never claims that the vouching device wrote it.
+
+**Why this priority**: Without it a new device never receives these values, and the link of a large vault fails at its
+end because a device list among them is missing (research R12). The same values are refused on every sync with a
+third device.
+
+**Independent Test**: A vault whose store holds values of two devices, signed by one of them, links a new device. The
+new device applies every value, none is refused, and the device list of every generation is present.
+
+**Acceptance Scenarios**:
+
+1. **Given** a device that signs a value whose author is another device of the vault, **When** it signs, **Then** the
+   signature has the format `0x02`, names the signing device, and the value keeps its timestamp.
+2. **Given** a `0x02` signature of a device on the effective device list, **When** a value arrives with it, **Then** it
+   is valid, whoever the author is. **Given** the same signature of a removed device, or a signature that does not
+   verify, **Then** the value is refused as a security event.
+3. **Given** a `0x01` signature whose signer is not the author, **When** the value arrives, **Then** it is still
+   refused.
+4. **Given** a vault whose values were signed the wrong way before this change, **When** it is opened after it,
+   **Then** each such value is signed again as a `0x02` once, queued for resend, and no other value is touched.
+5. **Given** a new device that links to that vault, **When** the snapshot arrives, **Then** it holds the values of
+   every author and none of them is refused.
+
+---
+
 ### Edge Cases
 
 - **A fresh vault, or the first open after the update.** The crate signs while it opens: the upgrade pass signs
@@ -188,6 +229,13 @@ apply. A removed device's change from after its removal is refused.
   instead (FR-005a); the extension then fails to install or update, as with any other refused migration.
 - **An extension installed before the rule** may already own such a table. It leaves the sync and the extension stops
   (FR-005b); changes other devices send for it wait in the extension's hold scope.
+- **A value signed twice.** A device signs a value of another author as `0x02` and later the author's own device
+  sends it with `0x01`. Both are valid. The crate keeps the values by timestamp, so the same value does not apply
+  twice.
+- **A `0x02` signature of the author itself** is refused: the format exists for values someone else wrote, and one way
+  to sign a value keeps the check unambiguous.
+- **A removed device's `0x02` signatures** are refused whatever their timestamp, because the timestamp of the value is
+  the author's and says nothing about when the removed device vouched.
 - **A group dropped as older than an extension's data deletion** (`purge_hlc`) is dropped as today, not held.
 
 ## Requirements _(mandatory)_
@@ -258,6 +306,17 @@ apply. A removed device's change from after its removal is refused.
   Sync MUST go on with the other changes.
 - **FR-018**: haex-vault MUST depend on haex-crdt by a release tag, the first one with the function for derived keys. The error variants of the removed signature
   errors of the crate MUST go with them.
+- **FR-019**: A device that signs a column whose HLC origin is another device MUST sign it as `0x02`; a column it
+  wrote itself MUST stay `0x01`. The timestamp of the column MUST NOT change.
+- **FR-020**: A `0x02` signature MUST count as valid only when the signing device is on the vault's effective device
+  list and not removed, the HLC origin is another device, and the signature verifies under the attestation domain.
+  A `0x02` signature MUST NOT verify as `0x01` or the other way round.
+- **FR-021**: A `0x01` signature MUST keep the binding of signer and HLC origin (FR-014).
+- **FR-022**: On the first open after this change, every column whose stored signature is `0x01` with a signer that is
+  not its author MUST be signed again as `0x02` and queued for resend, once. Columns whose signature verifies MUST NOT
+  be touched. The pass MUST resume after an interruption.
+- **FR-023**: A link MUST deliver every column of the snapshot to the new device without a refusal for a signer that is
+  not the author, so no device list and no row of another author is missing at its end.
 
 ### Key Entities
 
@@ -269,6 +328,8 @@ apply. A removed device's change from after its removal is refused.
   it. It has a scope (an extension or none) and a reason.
 - **Progress**: the newest timestamp per origin that a device has received completely. It is what a pull asks the peer
   to continue from.
+- **Attested column**: a column signed by a device of the vault that did not write it. Its signature has the format
+  `0x02`; the timestamp is the author's. It proves that the signing device held the value, not who wrote it.
 - **Derived key**: the new one-column key of a re-keyed row, a name-based UUID of the row's old key values.
 
 ## Success Criteria _(mandatory)_
@@ -284,6 +345,10 @@ apply. A removed device's change from after its removal is refused.
 - **SC-004**: Every outcome that today's park tests check is reached with the crate's holds.
 - **SC-005**: haex-vault no longer contains its own code for parking, replaying, refetching or holding remote changes,
   or for storing sync progress.
+- **SC-006**: In a vault that holds columns of two authors, signed by one device, every column verifies on a second
+  device and on a newly linked one, and no `haex-security` line is written for it.
+- **SC-007**: After the repair pass, no column of the vault carries a `0x01` signature whose signer is not its author,
+  and the pass changes no column whose signature verified.
 
 ## Assumptions
 
@@ -299,5 +364,8 @@ apply. A removed device's change from after its removal is refused.
   that are already linked, a new list therefore always applies. Changes of the new device that arrive before it wait
   until the list has applied.
 - **The first sync after the update ships each vault's whole content once.** This is how 0.6.0 works and is accepted.
+- **A vouching device may have seen a value tampered with.** Every device of a vault may write any value (above), so a
+  `0x02` adds no power to a trusted device: a tampered value with an old timestamp loses against every newer write. A
+  removed device is excluded.
 - **Out of scope**: encrypting values or keys for a sync server, changes to the extension SDK, and the chat outbox and
   prompt parking, which have nothing to do with sync.

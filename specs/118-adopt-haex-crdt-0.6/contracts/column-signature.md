@@ -16,16 +16,41 @@ each with a big-endian `u32` length prefix. The tag is the `Domain::Column` tag 
 
 ## Verdicts
 
-| Input                                                                        | Verdict         |
-| ---------------------------------------------------------------------------- | --------------- |
-| Not a JSON string, not hex, wrong length, or unknown version byte            | `Invalid`       |
-| Public key not among the trusted signers                                     | `UnknownSigner` |
-| HLC origin UUID does not match the device UUID bound to the public key       | `Invalid`       |
-| Public key of a removed device, and the preimage's HLC is beyond `limit_hlc` | `Invalid`       |
-| Signature does not verify                                                    | `Invalid`       |
-| Otherwise                                                                    | `Valid`         |
+| Input                                                                                   | Verdict         |
+| --------------------------------------------------------------------------------------- | --------------- |
+| Not a JSON string, not hex, wrong length, or a version byte other than `0x01` or `0x02` | `Invalid`       |
+| Public key not among the trusted signers                                                | `UnknownSigner` |
+| HLC origin UUID does not match the device UUID bound to the public key                  | `Invalid`       |
+| Public key of a removed device, and the preimage's HLC is beyond `limit_hlc`            | `Invalid`       |
+| Signature does not verify                                                               | `Invalid`       |
+| Otherwise                                                                               | `Valid`         |
 
 HLCs compare with `haex_crdt::compare_hlc_strings`. The UUID in the HLC origin is bound to the signing key by the
 effective device list, so a trusted key cannot attribute a change to another device. Pre-0.6 parked changes whose
 origin key is unavailable remain in the legacy tables until they can be handled without breaking that binding. A
 change without a signature never reaches the provider; the crate refuses it.
+
+## Format `0x02`: attested column (R12)
+
+A device signs a column whose HLC origin is another device of the vault as `0x02`. The layout is the same; only the
+version byte and the tag differ.
+
+| Offset | Length | Content                                                                      |
+| ------ | ------ | ---------------------------------------------------------------------------- |
+| 0      | 1      | Format version, `0x02`                                                       |
+| 1      | 32     | x-only public key of the vouching device (BIP-340)                           |
+| 33     | 64     | BIP-340 Schnorr signature over `SHA-256("haex-column-attest/v1" ‖ preimage)` |
+
+The tag is the `Domain::ColumnAttestation` tag of `sync/signing.rs`. The preimage is the same canonical column
+preimage, so the HLC in it is the author's and does not change. A signature of one format never verifies as the other.
+
+| Input (format `0x02`)                                          | Verdict         |
+| -------------------------------------------------------------- | --------------- |
+| Public key not among the trusted signers                       | `UnknownSigner` |
+| Public key of a removed device, whatever the HLC               | `Invalid`       |
+| HLC origin UUID equals the device UUID bound to the public key | `Invalid`       |
+| Signature does not verify under the attestation tag            | `Invalid`       |
+| Otherwise                                                      | `Valid`         |
+
+`sign_column` reads the HLC from the preimage: an origin that is not this device gives `0x02`, this device gives
+`0x01`. A preimage without a readable HLC is an error of the provider, so nothing is signed.

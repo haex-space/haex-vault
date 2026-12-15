@@ -31,3 +31,6 @@ Expected: all green, including
 3. Update a second device and sync: the first sync ships the whole vault once (expected), then both converge.
 4. Change the same vault-wide preference on both devices offline, then sync: both show the newer value.
 5. Link a new device: the first sync completes without waiting.
+6. Link a second new device to a vault whose contacts or chats were written by a device that was not updated yet: the
+   first sync completes, the new device shows the same contacts and chats, and the log has no `haex-security` line
+   (US4, research R12).
