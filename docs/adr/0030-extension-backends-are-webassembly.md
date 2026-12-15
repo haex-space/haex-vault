@@ -69,13 +69,17 @@ operator withdrew that limit: a backend does everything its extension may do thr
   extension's window for the dialog.
 - **Bounds hold for blocking calls.** Every host call that is not local and quick is bounded by the invocation's
   wall clock, the extension's cancel flag and the frame's end. While a call waits for the user, the wall clock and the
-  fuel stand still and the wait has its own bound (300 s).
-- **End of the session.** Closing, locking or logging out of the vault cancels every invocation; what a backend started
-  (shell, watch, peers, model job) belongs to the extension and ends as it does when the frame started it.
+  fuel stand still and the wait has its own bound (300 s). A change of the extension (update, disable, removal) first
+  closes it to new work, waits for short local calls that are already running, and abandons long ones.
+- **End of the session.** Closing, locking or logging out of the vault cancels every invocation; everything a
+  backend started ends with the session. Before that, it belongs to the extension and ends as it does when the frame
+  started it: with the last frame, unless the user keeps it (see below), and a model job always with its frame.
 
-- **Closing the last frame.** For an extension with a backend and running activity (shell, watch, peers, mail watch, model
-  job), the user is asked to end it, keep it, or leave the tab open. A running invocation always ends. Kept activity is
-  listed where the user can end it and ends at the vault's close. Extensions without a backend are unchanged.
+- **Closing the last frame.** For an extension with a backend and running activity (shell, watch, peers, mail watch), the user is
+  asked to end it, keep it, or leave the tab open. A running invocation always ends. Kept activity is
+  listed where the user can end it and ends at the vault's close. Extensions without a backend are unchanged. A model job
+  ends with its frame in this phase: its result goes to the frame and nothing of a job is kept (spec 055). Letting it
+  finish without a frame needs a completion trigger that hands the result to the backend, which is the later phase.
 
 Consequences: the review burden of a new bridge method now includes "what does it do when a backend calls it twice from a
 clean state, and can it block". A native picker of the operating system cannot be withdrawn by the host; the call
