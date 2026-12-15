@@ -75,6 +75,8 @@ operator withdrew that limit: a backend does everything its extension may do thr
   backend started ends with the session. Before that, it belongs to the extension and ends as it does when the frame
   started it: with the last frame, unless the user keeps it (see below), and a model job always with its frame.
 
+- **Disable, update, remove.** If a backend call is running, the user is asked to wait for it, end it now, or cancel the
+  change. Waiting keeps new calls out and lets the running ones finish; a change that is not started by the user ends them.
 - **Closing the last frame.** For an extension with a backend and running activity (shell, watch, peers, mail watch), the user is
   asked to end it, keep it, or leave the tab open. A running invocation always ends. Kept activity is
   listed where the user can end it and ends at the vault's close. Extensions without a backend are unchanged. A model job

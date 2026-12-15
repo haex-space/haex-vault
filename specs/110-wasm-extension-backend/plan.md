@@ -41,6 +41,8 @@ that started the call. Everything else in this plan follows from that:
    close guard asks the user to end it, keep it, or stay (research R15). Kept activity runs without a frame, is listed
    in a new view where the user ends it, and ends at the vault's close. A running invocation always ends with
    `cancelled` when its frame closes.
+9. **Disable, update, remove (amended 2026-12-12)**: when a backend call is running, the user is asked to wait, end now or
+   cancel; waiting keeps new calls out and lets the running ones finish (research R16).
 
 An Android spike comes **first** (T003): the whole phase assumes wasmtime's compiler runs on the Android vault.
 
@@ -108,7 +110,7 @@ relay dependency or instruction file, and the ADR-0030 addendum records the chan
 ```text
 specs/110-wasm-extension-backend/
 ├── plan.md              # This file
-├── research.md          # Phase 0: decisions R1–R15
+├── research.md          # Phase 0: decisions R1–R16
 ├── data-model.md        # Phase 1: manifest block, invocation, limits, error classes, in-memory state
 ├── quickstart.md        # Phase 1: build a test backend, run the checks
 ├── contracts/
@@ -147,6 +149,7 @@ src-tauri/
     │   └── dispatch.rs                         # + `call_as_backend` (exception check, then `call`)
     ├── background.rs                           # NEW (amendment): `background_activity`, the change event, list and end commands (R15)
     ├── commands/frames.rs                      # `extension_frame_close` gains `keep` (R15)
+    ├── commands/{manage,install}.rs            # `running_work`, `running` mode on disable, remove, update (R16)
     ├── fs/dialogs.rs                           # the `Dialogs` calls run inside `user_wait` (R13)
     ├── remote_storage_dialog.rs, encrypted_folder_choose.rs   # their `recv_timeout` goes through `user_wait`
     ├── bundle/manifest.rs                      # + `backend: Option<BackendDecl>` read from the verified manifest

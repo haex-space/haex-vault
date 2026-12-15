@@ -103,6 +103,14 @@ Tauri commands and one event, not bridge methods: a frame cannot call them.
 
 A new frame of the same extension does not take kept items over in this phase.
 
+Disable, update and remove (research R16):
+
+| Name                                                             | Shape                                                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `extension_running_work {extensionId}`                           | `{invocations, userWaiting, kept:[{kind, id}]}`; all zero and empty when nothing runs.                                     |
+| `extension_set_enabled`, `extension_remove`, `extension_install` | gain `running?: "wait" \| "end"`. Absent means `end`. `wait` keeps new calls out, lets running calls finish, then applies. |
+| `extension_change_escalate {extensionId}`                        | switches a change that waits to `end`; idempotent.                                                                         |
+
 ## 3. Tests this contract implies
 
 - Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` and every name in it exists in `METHODS`. For every
