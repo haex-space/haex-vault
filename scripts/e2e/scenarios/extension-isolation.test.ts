@@ -112,8 +112,8 @@ scenario('extension-isolation', { timeoutMs: 180_000 }, async (ctx) => {
   assert.ok(!left.startsWith('https:'), `the frame went to ${left}`)
   ctx.step('the frame cannot leave for the web')
 
-  // Another extension with an open frame; its page is served only with that frame's token.
-  const notes = await install(instance, fixture('vectors', 'good-notes-like'))
+  // A second startable extension is enough to check that its page needs its own frame token.
+  const notes = await install(instance, fixture('vectors', 'good-minimal'))
   unwrap(
     'extension_frame_open',
     await instance.invoke('extension_frame_open', {

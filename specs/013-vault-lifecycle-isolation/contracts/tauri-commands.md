@@ -42,7 +42,7 @@ The wrapper never changes a response of a request that is already executing. See
 
 ```rust
 #[tauri::command]
-pub async fn close_instance(app: AppHandle) -> Result<()>;
+pub async fn close_instance(app: AppHandle, session: Option<Value>) -> Result<()>;
 ```
 
 (The gate is reached through `app.state::<VaultGate>()` inside `start_close`, not injected as its own
@@ -61,6 +61,10 @@ parameter; `Result<T>` is the crate's own alias for `Result<T, HaexError>`.)
 arm the outer forced end (the drain limit plus the grace period from now); call `abort_turn` and
 fire the preload's own cancellation; navigate the webview to the closing page; emit
 `instance-list-changed` `{ reason: "closed" }`; start phase 2; return `Ok(())`.
+
+When a window-manager `session` is supplied, the command admits its `VaultDb` lease before phase 1
+and schedules the final session save in the background. The normal close drain waits for that
+tracked lease; failure to admit or save the snapshot is logged and never prevents closing.
 
 **Phase 2 (background task)**: let go of the loaded session, the tool registry and the approval
 maps first, because a delegate adapter inside the session holds a database handle and the tracker

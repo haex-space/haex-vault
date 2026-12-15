@@ -33,10 +33,10 @@ scenario('extension-install-open', { timeoutMs: 300_000 }, async (ctx) => {
   )
   ctx.step('manipulated and pre-v2 bundles refused')
 
-  // A bundle without the SDK still starts on this device (its migrations run).
-  const notes = await install(page, fixture('vectors', 'good-notes-like'))
-  await start(page, notes)
-  ctx.step('notes installed and started')
+  // A bundle without the SDK still starts on this device and applies its migrations.
+  const tools = await install(page, fixture('e2e', 'agent-tools'))
+  await start(page, tools)
+  ctx.step('agent tools installed and started')
 
   const probe = await install(page, fixture('e2e', 'probe'))
   await openFromLauncher(page, probe)

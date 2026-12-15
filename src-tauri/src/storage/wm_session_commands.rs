@@ -159,7 +159,11 @@ async fn session_load(db: VaultDb, device: Uuid) -> Result<WmSessionLoad> {
 
 /// Writes the session only while restore applies, so a late debounced save
 /// after turning it off creates nothing.
-async fn session_save(db: VaultDb, device: Uuid, session: Value) -> Result<WmSessionSaved> {
+pub(crate) async fn session_save(
+    db: VaultDb,
+    device: Uuid,
+    session: Value,
+) -> Result<WmSessionSaved> {
     let saved = db
         .write(move |tx| {
             if !restore_enabled(tx)? {

@@ -1,7 +1,7 @@
 # Source of the bundle test vectors (spec 017, T012; spec 018, T012)
 
 Copied unchanged from [haex-space/vault-sdk](https://github.com/haex-space/vault-sdk) at
-`517402a94c7c2b5f2093f38e3930f4019ddbba8d` (release 5.1.0, after haex-space/vault-sdk#94), path
+`1c56b1f3d7a9e2d50fc3e4258616ea2641b09250` (release 6.4.1, after haex-space/vault-sdk#139), path
 `test-vectors/bundles/`. `README.md` and `expected.json` are part of the copy.
 
 The vectors are generated there by `scripts/generate-bundle-vectors.mjs`; never edit them here. To

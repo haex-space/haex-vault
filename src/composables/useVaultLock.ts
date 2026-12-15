@@ -1,15 +1,13 @@
 /**
- * Locks the vault (spec 013, FR-002): flushes the window manager layout first (spec 015 FR-027),
- * then asks the backend to close the instance. The backend replaces the page with a spinner and ends
- * the process, so nothing is navigated or cleared here and a failed call has nothing to show.
+ * Locks the vault (spec 013, FR-002): hands the latest window manager layout to the close command
+ * so it can start closing immediately and drain the tracked save in the background.
  */
 export function useVaultLock() {
   const wm = useWindowManagerStore()
   const { closeAsync } = useInstance()
 
   async function lock() {
-    await wm.flushAsync()
-    await closeAsync().catch(() => {})
+    await closeAsync(wm.snapshotForClose()).catch(() => {})
   }
 
   return { lock }

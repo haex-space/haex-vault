@@ -107,8 +107,11 @@ je Gerät.
    zwischen Arbeitsbereichen, Arbeitsbereichs-Aktionen) gehen **sofort** in die
    Queue; Geometrie- und Stapeländerungen werden mit 400 ms Debounce als ein
    `shell_save_windows` gebündelt (research R13).
-3. Vor `close_instance` (Sperren/Schließen der Vault) wartet das Frontend die
-   Queue ab (`flushAsync`, FR-027).
+3. Beim Sperren übergibt das Frontend den neuesten Snapshot an
+   `close_instance`. Der Befehl nimmt dafür vor dem Schließen des Gates einen
+   `VaultDb`-Lease und speichert den Snapshot im Hintergrund. Der Close-Drain
+   wartet auf diesen Lease; das Frontend wartet nicht auf einen laufenden
+   Datenbank-Write.
 4. Schlägt ein Aufruf fehl, bleibt der Zustand im Speicher, die betroffenen
    Fenster gelten als schmutzig und gehen im nächsten Aufruf erneut mit.
 
