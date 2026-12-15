@@ -30,6 +30,15 @@ and has its own rules), and the content of the vault itself.
 - The page also lists the device-wide files that all vaults of the device share (downloaded models, caches), marked as
   shared, with a warning that deleting one affects the other vaults too.
 
+### Session 2026-12-15 (operator)
+
+- Q: Who decides whether the device-local data of an extension may be deleted, its author or the person? → A: Both. The
+  author declares in the extension's signed manifest which of its device-local data is safe to delete; that part is
+  deleted like any clearable kind. The person must still be able to delete all of an extension's device-local data if
+  they want to, but only after a clear warning. This replaces research R6's "protected unless the manifest opts in".
+- The core kinds that FR-002 protects (keys, journals, the chat's ratchet state and the others in data-model.md) stay
+  protected; the decision is about the data of extensions.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - A person sees what stays on their device (Priority: P1)
@@ -133,6 +142,42 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
 
 ---
 
+### User Story 5 - A person deletes an extension's device data at their own risk (Priority: P2)
+
+An extension keeps data on this device that its author has not declared safe to delete (it may hold keys, protocol state
+or data that exists nowhere else). The page lists it apart from what the author declared safe, marked "at own risk". The
+person can still delete it, one extension at a time, after a warning that cannot be missed: it names the extension, says
+that its author did not mark this data as safe to delete, that it may hold keys or data that exist only on this device and
+that no other device and no backup inside the vault can bring back, and that the extension may lose data for good or stop
+working until it is set up again. Nothing is deleted until the person has ticked that they understand this and then
+confirmed.
+
+**Why this priority**: It is the person's device and their data; the author's declaration must not lock them out of it.
+But a wrong deletion here can cost data that exists nowhere else, so it is never part of a routine action.
+
+**Independent Test**: Install a test extension that declares one device-local table safe and keeps another undeclared;
+check that the first is a clearable kind, the second an "at own risk" kind, that deleting the second needs the ticked
+warning, that "delete everything that may be deleted" leaves it unchanged, and that the extension's synced data and the
+other extensions are unchanged.
+
+**Acceptance Scenarios**:
+
+1. **Given** an extension whose signed manifest declares some of its device-local tables safe to delete, **When** the
+   person opens the page, **Then** those tables form a clearable kind of that extension, with the normal confirmation.
+2. **Given** the extension's device-local tables that the manifest does not declare (or every one of them, when it
+   declares none), **When** the person opens the page, **Then** they form a kind of that extension marked "at own risk".
+3. **Given** an "at own risk" kind, **When** the person chooses to delete it, **Then** the warning above is shown, the
+   delete button stays disabled until they tick that they understand, and nothing is deleted before they confirm.
+4. **Given** the person deleted an "at own risk" kind, **When** the deletion ends, **Then** only that extension's
+   device-local tables of that kind are empty; its synced data, its other kind, the other extensions and the core kinds
+   are unchanged.
+5. **Given** "delete everything that may be deleted", **When** it runs, **Then** no "at own risk" kind is part of the
+   confirmation or of the deletion.
+6. **Given** a request to delete an "at own risk" kind without the person's acknowledgement (another caller, an agent),
+   **When** it arrives, **Then** it is refused and nothing changes.
+
+---
+
 ### Edge Cases
 
 - A kind is empty: it is listed with size zero and offers no deletion.
@@ -148,6 +193,11 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
 - Developer data of the extensions (development versions loaded on this device) is a kind: deleting it unloads them, and the
   confirmation says so.
 - Other devices of the same vault are never affected: deleting here removes nothing there.
+- An extension was removed and its data kept, or its manifest cannot be read: there is no verified declaration, so all of
+  its device-local data is "at own risk" until it is installed again.
+- A manifest declares a table that does not exist yet (a later migration adds it) or a table that syncs: the first counts
+  once it exists, the second is ignored, because data that syncs is out of scope.
+- An extension is running when one of its kinds is deleted: it is stopped first and starts again with what is left.
 
 ## Requirements _(mandatory)_
 
@@ -182,6 +232,15 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
   lose it too.
 - **FR-012**: A deletion MUST say, when it ends, how much space it freed, and when it failed or freed less than expected,
   why.
+- **FR-014**: An extension's signed manifest MAY declare which of its device-local tables are safe to delete. Those tables
+  MUST form a clearable kind of that extension. A declaration that is missing, unreadable or not covered by a verified
+  signature MUST count as declaring nothing.
+- **FR-015**: An extension's device-local tables that are not declared safe MUST form a kind of that extension of class
+  "at own risk". It MUST be deletable by the person, one extension at a time, only after a warning that names the
+  extension and says that its author did not mark the data safe to delete, that it may hold keys or data that exist only
+  on this device and cannot be brought back, and that the extension may lose data or stop working; and only after the
+  person has explicitly acknowledged that warning. A request without that acknowledgement MUST be refused and change
+  nothing. "Delete everything that may be deleted" (FR-010) MUST NOT include it, and no agent MAY delete it.
 
 ### Key Entities
 
@@ -190,8 +249,9 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
   name, a description, a size, a class and a reason.
 - **Scope**: Whether a kind belongs to the open vault or is shared by all vaults of this device (downloaded models,
   caches).
-- **Class**: Clearable (the person may delete it, and the confirmation names what is lost or redone) or protected (it may
-  not be deleted, and the reason is shown).
+- **Class**: Clearable (the person may delete it, and the confirmation names what is lost or redone), at own risk (an
+  extension's device-local data its author did not declare safe: the person may delete it only after a clear warning they
+  acknowledge, never together with other kinds), or protected (it may not be deleted, and the reason is shown).
 - **Deletion**: The person's removal of a clearable kind, confirmed, permanent, leaving nothing readable in the file.
 
 ## Success Criteria _(mandatory)_
@@ -211,10 +271,13 @@ clearable kind is empty afterwards, that every protected kind is unchanged, and 
 - **SC-007**: Deleting all clearable kinds leaves every protected kind byte for byte unchanged.
 - **SC-008**: A shared device-wide kind is marked as such on the page, and its deletion is never confirmed without the
   statement that other vaults are affected, in every case tested.
+- **SC-009**: No "at own risk" kind is deleted without the person's acknowledged warning, and "delete everything that may
+  be deleted" leaves every "at own risk" kind byte for byte unchanged, in every case tested.
 
 ## Assumptions
 
-- The page is a page of the general settings, not behind developer mode: only what is safe to delete can be deleted, so
+- The page is a page of the general settings, not behind developer mode: only what is safe to delete can be deleted
+  without more ado, and an extension's data that is not declared safe only after a warning the person acknowledges, so
   every person may use it.
 - The first kinds are the diagnostic log (spec 098), the self-test results (spec 111), and the groups the device-local
   tables fall into today (for example the sync's progress, the chat's delivery state, the downloaded models, the caches,

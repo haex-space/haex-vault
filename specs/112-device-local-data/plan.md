@@ -7,13 +7,16 @@
 ## Summary
 
 One registry in the backend says which data stays on the device and what each part is: every table that stays (the
-`_no_sync` suffix of ADR 0001) and every folder belongs to exactly one **kind** with a class (clearable or protected), a
+`_no_sync` suffix of ADR 0001) and every folder belongs to exactly one **kind** with a class (clearable, at own risk or
+protected), a
 scope (this vault, or shared by all vaults of the device) and a reason. A page of the settings lists the kinds with their
 sizes and deletes a clearable kind after a confirmation. The deletion removes the rows in one transaction, then writes the
 file clean (`secure_delete` is already on, then `VACUUM` and a truncating WAL checkpoint); folders are renamed first and
 removed after, so a kind is deleted or whole. A test over a fully migrated vault fails when a table has no kind, which is
 the guarantee of FR-007. The default of the registry is **protected**: a kind is clearable only when someone wrote down what
-the person loses. The reasoning is in [research.md](research.md).
+the person loses. The one exception is an extension's data (research R6): what its signed manifest declares safe is
+clearable, the rest is "at own risk", deletable one extension at a time after a warning the person acknowledges. The
+reasoning is in [research.md](research.md).
 
 ## Technical Context
 
@@ -43,7 +46,8 @@ is the only step that grows with the vault.
 free space (research R4). The commands are guardrails: no agent calls them (ADR 0006, as `diagnostic_log`).
 
 **Scale/Scope**: About 45 device-local tables (research R1), three shared folders, one folder per vault, one kind per
-installed extension. A new table is one line in the registry.
+installed extension, or two when its manifest declares part of its data safe to delete. A new table is one line in the
+registry.
 
 ## Constitution Check
 
