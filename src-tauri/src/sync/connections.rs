@@ -260,6 +260,9 @@ impl EndpointHooks for ConnectionHooks {
         let weak = conn.weak_handle();
         let registry = Arc::clone(&self.0);
         let started = std::time::Instant::now();
+        if purpose == Purpose::Link {
+            tokio::spawn(nat::sample(conn.weak_handle()));
+        }
         tokio::spawn(async move {
             let feed = events.filter_map(move |event| {
                 if purpose == Purpose::Link {
@@ -382,6 +385,9 @@ pub fn path_kinds(connection: &Connection) -> String {
         .collect::<Vec<_>>()
         .join("+")
 }
+
+#[path = "connections_nat.rs"]
+mod nat;
 
 #[cfg(test)]
 #[path = "connections_tests.rs"]
