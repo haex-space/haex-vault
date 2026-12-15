@@ -44,13 +44,14 @@ version byte and the tag differ.
 The tag is the `Domain::ColumnAttestation` tag of `sync/signing.rs`. The preimage is the same canonical column
 preimage, so the HLC in it is the author's and does not change. A signature of one format never verifies as the other.
 
-| Input (format `0x02`)                                          | Verdict         |
-| -------------------------------------------------------------- | --------------- |
-| Public key not among the trusted signers                       | `UnknownSigner` |
-| Public key of a removed device, whatever the HLC               | `Invalid`       |
-| HLC origin UUID equals the device UUID bound to the public key | `Invalid`       |
-| Signature does not verify under the attestation tag            | `Invalid`       |
-| Otherwise                                                      | `Valid`         |
+| Input (format `0x02`)                                                                   | Verdict         |
+| --------------------------------------------------------------------------------------- | --------------- |
+| Public key not among the trusted signers                                                | `UnknownSigner` |
+| Public key of a removed device, whatever the HLC                                        | `Invalid`       |
+| HLC origin does not read as a device, or equals the device UUID bound to the public key | `Invalid`       |
+| Signature does not verify under the attestation tag                                     | `Invalid`       |
+| Otherwise                                                                               | `Valid`         |
 
-`sign_column` reads the HLC from the preimage: an origin that is not this device gives `0x02`, this device gives
-`0x01`. A preimage without a readable HLC is an error of the provider, so nothing is signed.
+`sign_column` reads the HLC from the preimage: an origin that is another device gives `0x02`; this device, or an HLC
+whose origin does not read as a device, gives `0x01`. A preimage without an HLC field is an error of the provider, so
+nothing is signed.
