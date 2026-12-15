@@ -28,8 +28,9 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 - [ ] T003 [US2] Tests for grouping: clear pair, name only, reach only, three-contact chain (uncertain), own contact
       and card contacts excluded.
-- [ ] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, group members, links re-pointed,
-      targets created, loser deleted, nothing lost (FR-013).
+- [ ] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, both occupied conflicting
+      scalars preserved in the note exactly once across repeated passes, group members, links re-pointed, targets
+      created, loser deleted, nothing lost (FR-013).
 - [ ] T005 [US1] Implement `groups.rs` and `merge.rs`.
 - [ ] T006 Test that fails when a table with a contact reference is not handled by the merge (guard on T001).
 - [ ] T007 Add `merged_value_id` and `redirect_id` to `contacts/ids.rs` with tests (derived, stable, device independent).
@@ -39,7 +40,8 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 ## Phase 3: Limit, kept apart, redirect (US2, US3)
 
-- [ ] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge.
+- [ ] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge; a
+      small phone-linked denominator blocks a pass that would exceed 10% of that phone's contacts.
 - [ ] T011 Migration for `haex_contacts_redirects` and `haex_contacts_kept_apart`, `HAEX_TRIGGER_VERSION` +1.
 - [ ] T012 [US2] Tests and code for kept-apart pairs, including the offer after a key change (FR-008).
 - [ ] T013 Tests and code for the redirect on reads by agents, extensions and chat (FR-009).
