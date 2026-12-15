@@ -407,11 +407,13 @@ fn store(
         device_list::insert(tx, &signed)?;
         crate::contacts::card::own_card::refresh_quietly(tx);
         envelopes::insert_envelopes(tx, &received.envelopes)?;
-        let valid = device_list::valid_lists(&device_list::load_all(tx)?, &vault);
+        let rows = device_list::load_all(tx)?;
+        let valid = device_list::valid_lists(&rows, &vault);
         if !valid.contains_key(&signed.hash) {
-            return Err(list_error(
-                "the new list is not valid on top of the snapshot",
-            ));
+            return Err(list_error(&format!(
+                "the new list is not valid on top of the snapshot ({})",
+                device_list::explain(&rows, &vault, &signed.hash)
+            )));
         }
         if content_keys::unwrap_own_envelopes(tx, own, &valid)? == 0 {
             return Err(list_error("no content key could be opened"));
