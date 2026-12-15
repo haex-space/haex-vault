@@ -26,8 +26,9 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 ## Phase 2: Grouping and merge (US1, US2)
 
-- [ ] T003 [US2] Tests for grouping: clear pair, name only, reach only, three-contact chain (uncertain), own contact
-      and card contacts excluded.
+- [ ] T003 [US2] Tests for grouping: clear pair, name only, reach only, three-contact chain (uncertain), a three-way
+      clique where every contact has multiple clear candidates (uncertain per 051 R8), own contact and card contacts
+      excluded.
 - [ ] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, both occupied conflicting
       scalars preserved in the note exactly once across repeated passes, group members, links re-pointed, targets
       created, loser deleted, nothing lost (FR-013).
