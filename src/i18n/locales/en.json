@@ -1054,6 +1054,10 @@
       "chat": {
         "title": "Chat",
         "keywords": "chat messages contacts files Blossom server attachments"
+      },
+      "developer": {
+        "title": "Developer",
+        "keywords": "developer test self-test debug"
       }
     },
     "groups": {
@@ -1209,6 +1213,13 @@
         },
         "remove": {
           "title": "Remove"
+        }
+      },
+      "developer": {
+        "selfTest": {
+          "title": "Self-test",
+          "description": "Run the checks of this device and save the report.",
+          "keywords": "self-test test checks report device platform files media memory vectors"
         }
       }
     },
@@ -2345,6 +2356,134 @@
         "copy": "Copy",
         "copied": "Copied",
         "around": "What happened around it"
+      }
+    },
+    "selfTest": {
+      "intro": "The self-test checks what this device can do and writes a report. It runs only in a test vault, with developer mode on. Results stay on this device until you delete them.",
+      "blocked": {
+        "developerModeOff": "Developer mode is off. Switch it on under Extensions to run the self-test.",
+        "notATestVault": "This is not a test vault. Declare it one below, or open the published test vault.",
+        "running": "A run is in progress."
+      },
+      "status": {
+        "title": "Test vault",
+        "published": "This is the published test vault.",
+        "declared": "You declared this vault a test vault.",
+        "declaredAt": "Declared on {date}.",
+        "notDeclared": "This vault is not a test vault."
+      },
+      "declaration": {
+        "declare": "Declare as test vault",
+        "undeclare": "End declaration",
+        "referenceTitle": "Reference device",
+        "referenceHint": "A reference device judges slow measurements against their targets; on any other device they only inform."
+      },
+      "confirm": {
+        "declare": {
+          "title": "Declare this vault a test vault?",
+          "body": "The self-test reads configuration and state of this vault and the device. It writes only its own results, to storage that does not sync. Use a vault you do not rely on.",
+          "confirm": "Declare"
+        },
+        "undeclare": {
+          "title": "End the declaration?",
+          "body": "The self-test cannot run in this vault until you declare it again. Saved results stay.",
+          "confirm": "End declaration"
+        },
+        "referenceOn": {
+          "title": "Mark this device as a reference device?",
+          "body": "Slow measurements then fail the checks they miss. Do this only on a device the maintainers chose for it.",
+          "confirm": "Mark"
+        },
+        "referenceOff": {
+          "title": "Remove the reference mark?",
+          "body": "Measurements then only inform on this device and fail nothing.",
+          "confirm": "Remove mark"
+        },
+        "deleteRun": {
+          "title": "Delete this run?",
+          "body": "The results of this run are removed from the vault file for good. A report file you saved stays where it is.",
+          "confirm": "Delete run"
+        },
+        "deleteAll": {
+          "title": "Delete all runs?",
+          "body": "The results and saved reports of all self-test runs are removed from the vault file for good. The diagnostic log is not touched.",
+          "confirm": "Delete all"
+        },
+        "cancel": "Cancel"
+      },
+      "guide": {
+        "title": "First run",
+        "intro": "Four steps, about ten minutes:",
+        "openVault": "Open the test vault (or declare a vault of your own a test vault).",
+        "developerMode": "Switch developer mode on under Extensions.",
+        "run": "Choose the suites and press Run.",
+        "save": "When the run ends, save the report.",
+        "sendTitle": "Sending a report",
+        "sendPublic": "An ordinary report fits a public ticket in the project’s repository: attach the saved file.",
+        "sendPrivate": "A security finding or a confidential report goes over the private channel, never into a public ticket."
+      },
+      "run": {
+        "title": "Run",
+        "suites": "Suites",
+        "noSuites": "No suites.",
+        "start": "Run",
+        "stop": "Stop",
+        "stopping": "Stopping after this check…",
+        "running": "Running…",
+        "results": "Results",
+        "waiting": "Waiting",
+        "summary": "{passed} passed, {failed} failed, {skipped} skipped, {notApplicable} not applicable, {measurements} measurements",
+        "environment": "Environment",
+        "startFailed": "The run did not start",
+        "loadFailed": "The self-test could not be read",
+        "verdict": {
+          "passed": "All checks passed.",
+          "failed": "At least one check failed.",
+          "stopped": "The run was stopped.",
+          "interrupted": "The run was interrupted."
+        },
+        "environmentRows": {
+          "os": "System",
+          "webView": "Web view",
+          "appVersion": "App",
+          "arch": "Architecture",
+          "memory": "Memory",
+          "free": "Free space",
+          "reference": "Reference device"
+        },
+        "yes": "yes",
+        "no": "no"
+      },
+      "outcome": {
+        "pending": "Waiting",
+        "passed": "Passed",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "notApplicable": "Not applicable",
+        "measurement": "Measurement"
+      },
+      "reports": {
+        "title": "Saved runs",
+        "empty": "No runs yet.",
+        "space": "Space in the vault file: {size}",
+        "total": "All runs take {size}.",
+        "save": "Save report",
+        "saved": "Report saved. The files are in {path}; attach the file to a ticket.",
+        "saveFailed": "The report was not saved",
+        "delete": "Delete",
+        "deleteAll": "Delete all runs",
+        "deleted": "Deleted. {size} freed.",
+        "deleteFailed": "The deletion failed",
+        "state": {
+          "running": "Running",
+          "done": "Done",
+          "stopped": "Stopped",
+          "interrupted": "Interrupted"
+        },
+        "kind": {
+          "published": "Published vault",
+          "custom": "Own vault"
+        }
       }
     }
   },

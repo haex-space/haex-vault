@@ -165,6 +165,12 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'federation.remove': defineAsyncComponent(
     () => import('~/components/settings/RemoveDeviceView.vue'),
   ),
+  developer: defineAsyncComponent(
+    () => import('~/components/settings/OverviewView.vue'),
+  ),
+  'developer.selfTest': defineAsyncComponent(
+    () => import('~/components/settings/developer/SelfTestView.vue'),
+  ),
 }
 
 /** The settings routes from the registry: `SettingsApp` as the frame, one flat child per location. */

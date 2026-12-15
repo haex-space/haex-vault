@@ -7,7 +7,11 @@
  * (`apps/SettingsApp.vue`) decides; the content keeps its width while the frame slides it, so
  * nothing reflows during the transition.
  */
-import { categoryOf, SETTINGS_CATEGORIES } from '~/lib/settings/registry'
+import {
+  categoriesFor,
+  categoryOf,
+  SETTINGS_CATEGORIES,
+} from '~/lib/settings/registry'
 import type { SettingsSearchHit } from '~/lib/settings/search'
 
 defineProps<{
@@ -21,6 +25,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const router = useTabRouter()
+
+const developerMode = useDeveloperMode()
+const categories = computed(() => categoriesFor(developerMode.value))
 
 const active = computed(() => categoryOf(router.route.path))
 const list = useTemplateRef<HTMLElement>('list')
@@ -84,7 +91,7 @@ defineExpose({
       </template>
 
       <ul v-else class="flex flex-col gap-1">
-        <li v-for="category in SETTINGS_CATEGORIES" :key="category.id">
+        <li v-for="category in categories" :key="category.id">
           <button
             type="button"
             class="whitespace-nowrap"

@@ -55,6 +55,8 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
     assert_eq!(status.eligibility, SelfTestEligibility::Declared);
     assert_eq!(status.declared_at_ms, Some(42));
     assert_eq!(status.active_run.as_deref(), Some("run-1"));
+    // A vault of the user's own is never the published one: the page offers the declaration.
+    assert!(!status.published);
 
     undeclare_in(&vault, device).await.expect("undeclare");
     let status = status_of(&vault, device, None).await.expect("status");

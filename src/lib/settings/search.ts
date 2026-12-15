@@ -27,34 +27,39 @@ function ancestors(location: SettingsLocation): SettingsLocation[] {
   return parent ? [...ancestors(parent), parent] : []
 }
 
-function entries(translate: (key: string) => string): Entry[] {
-  return SETTINGS_LOCATIONS.filter((location) => location.keywordsKey).flatMap(
-    (location, order) => {
-      const title = translate(location.titleKey)
-      const trail = ancestors(location).map((a) => translate(a.titleKey))
-      const own: Entry = {
-        location,
-        path: locationPath(location),
-        label: title,
-        trail,
-        order,
-        text: [
-          title,
-          location.descriptionKey ? translate(location.descriptionKey) : '',
-          translate(location.keywordsKey!),
-        ].join(' '),
-      }
-      const settings = (location.settingKeys ?? []).map((key) => ({
-        location,
-        path: locationPath(location),
-        label: translate(key),
-        trail: [...trail, title],
-        order,
-        text: translate(key),
-      }))
-      return [own, ...settings]
-    },
-  )
+function entries(
+  translate: (key: string) => string,
+  developerMode: boolean,
+): Entry[] {
+  return SETTINGS_LOCATIONS.filter(
+    (location) =>
+      location.keywordsKey &&
+      (developerMode || location.category !== 'developer'),
+  ).flatMap((location, order) => {
+    const title = translate(location.titleKey)
+    const trail = ancestors(location).map((a) => translate(a.titleKey))
+    const own: Entry = {
+      location,
+      path: locationPath(location),
+      label: title,
+      trail,
+      order,
+      text: [
+        title,
+        location.descriptionKey ? translate(location.descriptionKey) : '',
+        translate(location.keywordsKey!),
+      ].join(' '),
+    }
+    const settings = (location.settingKeys ?? []).map((key) => ({
+      location,
+      path: locationPath(location),
+      label: translate(key),
+      trail: [...trail, title],
+      order,
+      text: translate(key),
+    }))
+    return [own, ...settings]
+  })
 }
 
 /** 0 = the label starts with the query, 1 = a word of the label does, 2 = the label contains
@@ -66,15 +71,16 @@ function rank(label: string, query: string): number {
 }
 
 /** Every word of `query` must occur; best matches first, then in registry order. An empty query
- * finds nothing. */
+ * finds nothing. The developer category is searched only while developer mode is on. */
 export function searchSettings(
   query: string,
   translate: (key: string) => string,
+  developerMode = false,
 ): SettingsSearchHit[] {
   const folded = fold(query.trim())
   const words = folded.split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
-  return entries(translate)
+  return entries(translate, developerMode)
     .filter((entry) => {
       const text = fold(`${entry.label} ${entry.text}`)
       return words.every((word) => text.includes(word))

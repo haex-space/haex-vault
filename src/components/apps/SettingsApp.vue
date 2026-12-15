@@ -57,10 +57,14 @@ function toggleSidebar() {
   else void showSidebar(true)
 }
 
+const developerMode = useDeveloperMode()
+
 const query = ref('')
 /** `null` while no search runs; the hits appear in the sidebar, so typing shows it. */
 const hits = computed(() =>
-  query.value.trim() ? searchSettings(query.value, (key) => t(key)) : null,
+  query.value.trim()
+    ? searchSettings(query.value, (key) => t(key), developerMode.value)
+    : null,
 )
 watch(hits, (value) => {
   if (value && !sidebarVisible.value) void showSidebar(false)

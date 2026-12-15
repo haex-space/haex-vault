@@ -49,6 +49,9 @@ pub struct SelfTestStatus {
     #[ts(type = "number | null")]
     pub declared_at_ms: Option<i64>,
     pub reference_device: bool,
+    /// The published test vault: it is declared by what it is, so the page offers neither the
+    /// declaration nor ending it, nor the reference switch.
+    pub published: bool,
     /// The run in progress, `null` when none.
     pub active_run: Option<String>,
 }
@@ -82,6 +85,7 @@ pub async fn status_of(
             eligibility: eligibility.into(),
             declared_at_ms: state.declared_at_ms,
             reference_device: state.reference_device,
+            published: published::is_published(q)?,
             active_run,
         })
     })

@@ -1054,6 +1054,10 @@
       "chat": {
         "title": "Chat",
         "keywords": "Chat Nachrichten Kontakte Dateien Blossom Server Anhänge"
+      },
+      "developer": {
+        "title": "Entwickler",
+        "keywords": "Entwickler Test Selbsttest Debug"
       }
     },
     "groups": {
@@ -1209,6 +1213,13 @@
         },
         "remove": {
           "title": "Entfernen"
+        }
+      },
+      "developer": {
+        "selfTest": {
+          "title": "Selbsttest",
+          "description": "Prüft dieses Gerät und speichert den Bericht.",
+          "keywords": "Selbsttest Test Prüfungen Bericht Gerät Plattform Dateien Medien Speicher Vektoren"
         }
       }
     },
@@ -2345,6 +2356,134 @@
         "copy": "Kopieren",
         "copied": "Kopiert",
         "around": "Was rundherum geschah"
+      }
+    },
+    "selfTest": {
+      "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
+      "blocked": {
+        "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
+        "running": "Ein Lauf ist im Gang."
+      },
+      "status": {
+        "title": "Test-Vault",
+        "published": "Das ist der veröffentlichte Test-Vault.",
+        "declared": "Du hast diesen Vault zum Test-Vault erklärt.",
+        "declaredAt": "Erklärt am {date}.",
+        "notDeclared": "Dieser Vault ist kein Test-Vault."
+      },
+      "declaration": {
+        "declare": "Als Test-Vault erklären",
+        "undeclare": "Erklärung beenden",
+        "referenceTitle": "Referenzgerät",
+        "referenceHint": "Ein Referenzgerät misst langsame Werte an ihrem Ziel; auf jedem anderen Gerät informieren sie nur."
+      },
+      "confirm": {
+        "declare": {
+          "title": "Diesen Vault zum Test-Vault erklären?",
+          "body": "Der Selbsttest liest Konfiguration und Zustand dieses Vaults und des Geräts. Er schreibt nur seine eigenen Ergebnisse, in Speicher, der nicht synchronisiert wird. Nimm einen Vault, auf den du nicht angewiesen bist.",
+          "confirm": "Erklären"
+        },
+        "undeclare": {
+          "title": "Erklärung beenden?",
+          "body": "Der Selbsttest läuft in diesem Vault erst wieder, wenn du ihn erneut erklärst. Gespeicherte Ergebnisse bleiben.",
+          "confirm": "Erklärung beenden"
+        },
+        "referenceOn": {
+          "title": "Dieses Gerät als Referenzgerät markieren?",
+          "body": "Langsame Messwerte lassen dann die Prüfungen scheitern, die sie verfehlen. Mach das nur auf einem Gerät, das die Maintainer dafür bestimmt haben.",
+          "confirm": "Markieren"
+        },
+        "referenceOff": {
+          "title": "Markierung entfernen?",
+          "body": "Messwerte informieren auf diesem Gerät dann nur und lassen nichts scheitern.",
+          "confirm": "Markierung entfernen"
+        },
+        "deleteRun": {
+          "title": "Diesen Lauf löschen?",
+          "body": "Die Ergebnisse dieses Laufs werden endgültig aus der Vault-Datei entfernt. Eine Berichtsdatei, die du gespeichert hast, bleibt, wo sie ist.",
+          "confirm": "Lauf löschen"
+        },
+        "deleteAll": {
+          "title": "Alle Läufe löschen?",
+          "body": "Die Ergebnisse und gespeicherten Berichte aller Selbsttest-Läufe werden endgültig aus der Vault-Datei entfernt. Das Diagnoseprotokoll bleibt unberührt.",
+          "confirm": "Alle löschen"
+        },
+        "cancel": "Abbrechen"
+      },
+      "guide": {
+        "title": "Erster Lauf",
+        "intro": "Vier Schritte, etwa zehn Minuten:",
+        "openVault": "Öffne den Test-Vault (oder erkläre einen eigenen Vault zum Test-Vault).",
+        "developerMode": "Schalte den Entwicklermodus unter Erweiterungen ein.",
+        "run": "Wähle die Suiten und drücke Starten.",
+        "save": "Speichere den Bericht, wenn der Lauf endet.",
+        "sendTitle": "Bericht senden",
+        "sendPublic": "Ein gewöhnlicher Bericht passt in ein öffentliches Ticket im Repository des Projekts: häng die gespeicherte Datei an.",
+        "sendPrivate": "Ein Sicherheitsfund oder ein vertraulicher Bericht geht über den privaten Kanal, nie in ein öffentliches Ticket."
+      },
+      "run": {
+        "title": "Lauf",
+        "suites": "Suiten",
+        "noSuites": "Keine Suiten.",
+        "start": "Starten",
+        "stop": "Anhalten",
+        "stopping": "Hält nach dieser Prüfung an …",
+        "running": "Läuft …",
+        "results": "Ergebnisse",
+        "waiting": "Wartet",
+        "summary": "{passed} bestanden, {failed} fehlgeschlagen, {skipped} übersprungen, {notApplicable} nicht anwendbar, {measurements} Messwerte",
+        "environment": "Umgebung",
+        "startFailed": "Der Lauf wurde nicht gestartet",
+        "loadFailed": "Der Selbsttest konnte nicht gelesen werden",
+        "verdict": {
+          "passed": "Alle Prüfungen bestanden.",
+          "failed": "Mindestens eine Prüfung ist fehlgeschlagen.",
+          "stopped": "Der Lauf wurde angehalten.",
+          "interrupted": "Der Lauf wurde unterbrochen."
+        },
+        "environmentRows": {
+          "os": "System",
+          "webView": "Web-View",
+          "appVersion": "App",
+          "arch": "Architektur",
+          "memory": "Speicher",
+          "free": "Freier Platz",
+          "reference": "Referenzgerät"
+        },
+        "yes": "ja",
+        "no": "nein"
+      },
+      "outcome": {
+        "pending": "Wartet",
+        "passed": "Bestanden",
+        "failed": "Fehlgeschlagen",
+        "skipped": "Übersprungen",
+        "notApplicable": "Nicht anwendbar",
+        "measurement": "Messwert"
+      },
+      "reports": {
+        "title": "Gespeicherte Läufe",
+        "empty": "Noch keine Läufe.",
+        "space": "Platz in der Vault-Datei: {size}",
+        "total": "Alle Läufe belegen {size}.",
+        "save": "Bericht speichern",
+        "saved": "Bericht gespeichert. Die Dateien liegen in {path}; häng die Datei an ein Ticket.",
+        "saveFailed": "Der Bericht wurde nicht gespeichert",
+        "delete": "Löschen",
+        "deleteAll": "Alle Läufe löschen",
+        "deleted": "Gelöscht. {size} frei.",
+        "deleteFailed": "Das Löschen ist fehlgeschlagen",
+        "state": {
+          "running": "Läuft",
+          "done": "Fertig",
+          "stopped": "Angehalten",
+          "interrupted": "Unterbrochen"
+        },
+        "kind": {
+          "published": "Veröffentlichter Vault",
+          "custom": "Eigener Vault"
+        }
       }
     }
   },
