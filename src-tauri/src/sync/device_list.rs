@@ -433,6 +433,10 @@ pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<StoredList>> {
     )
 }
 
+#[path = "device_list_diagnosis.rs"]
+mod diagnosis;
+pub use diagnosis::explain;
+
 #[cfg(test)]
 #[path = "device_list_tests.rs"]
 mod tests;
