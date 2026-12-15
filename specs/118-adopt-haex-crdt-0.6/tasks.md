@@ -356,12 +356,13 @@ every column applies, nothing is refused, no `haex-security` line.
       against the old provider to see it fail
 - [ ] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the PR (the provider
       alone fixes every vault opened or linked after it)
-- [ ] T055 [US4] In haex-crdt: a public function that signs again every column whose stored signature fails the
-      provider's check, in resumable batches, queued for resend, recorded once in its configuration; tests in the crate
-      for a column signed `0x01` by a foreign signer, a verified column left alone, an interrupted pass; release a tag
-- [ ] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`, call the function in the bootstrap hook
-      (`src-tauri/src/identity/bootstrap.rs`) after the signers are loaded; test: a vault with `0x01` foreign-signer
-      columns opens, each is `0x02`, the other columns are unchanged, a second open changes nothing (FR-022, SC-007)
+- [ ] T055 [US4] In haex-crdt (its spec 010): `Database::resign_rejected_once(key)` with tests for a rejected value signed
+      again under its HLC and queued, valid and unknown-signer values left alone, a second call and another key,
+      an interrupted pass, a bad key; release a tag
+- [ ] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`; call `resign_rejected_once("attested-columns-1")` after the
+      open (`src-tauri/src/instances/open.rs`), once the signers are loaded, for a vault whose effective list removes no
+      device; test: a vault with `0x01` foreign-signer columns opens, each is `0x02`, the other columns are unchanged,
+      a second open changes nothing, a vault with a removed device is not touched (FR-022, SC-007)
 - [ ] T057 [US4] Manual check (quickstart M6): link a new device to the operator's vault and compare the row counts of
       the 13 tables of research R12 with the host
 - [ ] T058 [US4] `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` for `sync::` and `identity::`; file

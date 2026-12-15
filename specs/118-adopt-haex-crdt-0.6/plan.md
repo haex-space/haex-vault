@@ -270,10 +270,11 @@ accept:
 - **`verify_column`** branches on the version byte. `0x01` is unchanged (binding of signer and origin). `0x02`: the
   signer must be a trusted device, never a removed one; the origin must differ from the signer's device; the signature
   must verify under the attestation tag. An unknown signer still gives `UnknownSigner`, so the group waits for a list.
-- **Repair.** `haex-crdt` gets a public function that signs again every column whose stored signature fails
-  `verify_column`, in batches that resume, and queues each for resend (its private `Values::Unverified` routine). It
-  runs once in the bootstrap hook after the signers are loaded, and records itself in the crate's configuration like the
-  upgrade pass. haex-vault bumps its tag after the crate releases it.
+- **Repair.** `haex-crdt` gets `Database::resign_rejected_once(key)` (its spec 010): it signs again every column whose
+  stored signature `verify_column` answers `Invalid`, in batches that resume, and queues each for resend. haex-vault calls
+  it once after the open, when the signers are loaded, with the key `attested-columns-1`, and bumps its tag after the
+  crate releases it. A vault that has removed devices skips the call: the crate cannot tell their late values from
+  foreign ones.
 - **Order.** The provider change comes first and is enough for every vault that is opened or linked after it; the
   repair follows with the crate release. Neither needs a migration.
 - **Link.** No change in the link code: the snapshot verifies by the same provider (FR-023). The trust frame that
