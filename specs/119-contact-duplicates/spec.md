@@ -118,9 +118,10 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   the person selects. The default for a pair is "keep apart".
 - **FR-007**: An automatic pass MUST NOT merge when more than 10 groups and more than 10 % of the contacts in its
   safety denominator would merge in it. The denominator is the smaller of (a) all address-book contacts and (b)
-  contacts linked to each phone being reconciled, when that phone is participating; if no phone is participating,
-  use all address-book contacts. This applies 051 R9's stricter phone-linked denominator when relevant. It then
-  shows the groups for confirmation.
+  the number of contacts linked to each phone whose linked rows the pass would affect (use the smallest count for
+  those phones); if no phone links are affected, use all address-book contacts. This applies 051 R9's stricter
+  phone-linked denominator even though the duplicate pass waits until a phone run has ended. It then shows the groups
+  for confirmation.
 - **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
   contact changes.
 - **FR-009**: A contact id that no longer exists because of a merge MUST resolve to the winner for agents,

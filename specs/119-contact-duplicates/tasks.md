@@ -42,7 +42,8 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 ## Phase 3: Limit, kept apart, redirect (US2, US3)
 
 - [ ] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge; a
-      small phone-linked denominator blocks a pass that would exceed 10% of that phone's contacts.
+      small phone-linked denominator blocks a pass that would exceed 10% of that phone's contacts even after its
+      phone run has ended.
 - [ ] T011 Migration for `haex_contacts_redirects` and `haex_contacts_kept_apart`, `HAEX_TRIGGER_VERSION` +1.
 - [ ] T012 [US2] Tests and code for kept-apart pairs, including the offer after a key change (FR-008).
 - [ ] T013 Tests and code for the redirect on reads by agents, extensions and chat (FR-009).
