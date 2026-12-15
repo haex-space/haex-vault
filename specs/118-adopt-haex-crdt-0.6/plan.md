@@ -264,19 +264,26 @@ accept:
 
 ### Attested columns (US4, research R12)
 
-- **`sign_column`** reads the HLC from the preimage (`preimage_hlc`, already used by `verify_column`). If its origin is
-  another device it signs `0x02 ‖ pubkey ‖ sig` over `SHA-256("haex-column-attest/v1" ‖ preimage)`, else `0x01` as
-  before. A preimage with no readable HLC is an error, so nothing is signed.
-- **`verify_column`** branches on the version byte. `0x01` is unchanged (binding of signer and origin). `0x02`: the
-  signer must be a trusted device, never a removed one; the origin must differ from the signer's device; the signature
-  must verify under the attestation tag. An unknown signer still gives `UnknownSigner`, so the group waits for a list.
-- **Repair.** `haex-crdt` gets `Database::resign_rejected_once(key)` (its spec 010): it signs again every column whose
-  stored signature `verify_column` answers `Invalid`, in batches that resume, and queues each for resend. haex-vault calls
-  it once after the open, when the signers are loaded, with the key `attested-columns-1`, and bumps its tag after the
-  crate releases it. A vault that has removed devices skips the call: the crate cannot tell their late values from
-  foreign ones.
-- **Order.** The provider change comes first and is enough for every vault that is opened or linked after it; the
-  repair follows with the crate release. Neither needs a migration.
+- **`sign_column`** reads the HLC from the preimage (`preimage_hlc`, already used by `verify_column`). Its own origin
+  stays `0x01`; another known device's origin gets `0x02 ‖ pubkey ‖ sig` over
+  `SHA-256("haex-column-attest/v1" ‖ preimage)`. An origin that cannot be bound to a device is an error, not a reason to
+  fall back to `0x01`. A preimage with no readable HLC is an error, so nothing is signed.
+- **`verify_column`** branches on the version byte. `0x01` keeps the binding of signer and origin. For `0x02`, the
+  vouching signer must be a trusted, non-removed device and the author must be on the effective list. The author must
+  differ from the vouching signer; if the author was removed, its HLC must be at or before that author's removal limit.
+  The signature must verify under the attestation tag. An unknown signer or author still gives `UnknownSigner`, so the
+  group waits for a list.
+- **Repair.** `haex-crdt` gets `Database::resign_rejected_once(key)` (its spec 010), but the provider must mark a column
+  repairable only when this device is still trusted and not removed, the column has a well-formed `0x01` signature
+  made by this device, that signature verifies over the exact preimage under the original column domain, and the known
+  HLC author differs from this device. If the author was removed, its HLC must be at or before its removal limit. The
+  crate must not treat every `Invalid` signature as repairable: that would vouch for corrupted, missing, unknown-signer,
+  or other-device signatures. Repair runs in resumable batches and queues only those columns for resend. haex-vault
+  calls it once after the open, when the signers are loaded, with the key `attested-columns-1`, and bumps its tag after
+  the crate releases it. A removed local signer or a value from a removed author beyond its limit is not repaired.
+- **Order.** The provider change comes first and fixes new writes and links whose snapshots have no eligible unrepaired
+  signatures. It does not repair the 0x01 foreign-author signatures already stored by affected vaults; their link can
+  continue to refuse those columns until the later crate release runs the repair. Neither change needs a migration.
 - **Link.** No change in the link code: the snapshot verifies by the same provider (FR-023). The trust frame that
   stores the lists (another change of spec 118) keeps a new device from depending on one group for a list.
 
