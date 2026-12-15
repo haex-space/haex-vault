@@ -28,6 +28,9 @@ pub enum Domain {
     /// One column of a synced row, signed by the device that wrote it (spec 118,
     /// contracts/column-signature.md).
     Column,
+    /// One column of a synced row, signed by a device that did not write it: "vouched for by"
+    /// (spec 118 US4, research R12, contracts/column-signature.md).
+    ColumnAttestation,
 }
 
 impl Domain {
@@ -44,6 +47,7 @@ impl Domain {
             Domain::ExtPeerAuth => b"haex-ext-peer-auth/v1",
             Domain::FilesAuth => b"haex-files-auth/v1",
             Domain::Column => b"haex-column/v1",
+            Domain::ColumnAttestation => b"haex-column-attest/v1",
         }
     }
 }

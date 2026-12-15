@@ -10,7 +10,7 @@ use crate::sync::test_support::open_vault;
 
 const HLC: &str = "100/not-a-uuid";
 
-fn preimage(hlc: &str) -> Vec<u8> {
+pub(super) fn preimage(hlc: &str) -> Vec<u8> {
     haex_crdt::column_sig_preimage_from_parts(
         "chat_threads",
         r#"{"id":"t1"}"#,
@@ -21,7 +21,7 @@ fn preimage(hlc: &str) -> Vec<u8> {
 }
 
 /// A signer with `keys`, loaded from a vault without device lists.
-fn signer_with(keys: &DeviceKeys) -> DeviceSigner {
+pub(super) fn signer_with(keys: &DeviceKeys) -> DeviceSigner {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open_vault(dir.path());
     let signer = DeviceSigner::new();
@@ -35,12 +35,12 @@ fn sign(signer: &DeviceSigner, hlc: &str) -> JsonValue {
     JsonValue::String(keys::hex(&bytes))
 }
 
-struct Vault {
-    secret: Zeroizing<[u8; 32]>,
-    pubkey: [u8; 32],
+pub(super) struct Vault {
+    pub(super) secret: Zeroizing<[u8; 32]>,
+    pub(super) pubkey: [u8; 32],
 }
 
-fn vault() -> Vault {
+pub(super) fn vault() -> Vault {
     let secret = random_secret_key();
     let pubkey = xonly_public_key(&secret).expect("public key");
     Vault { secret, pubkey }
@@ -77,7 +77,7 @@ fn stored_list(
     stored_list_with_uuids(vault, devices, &[], removed)
 }
 
-fn stored_list_with_uuids(
+pub(super) fn stored_list_with_uuids(
     vault: &Vault,
     devices: &[[u8; 32]],
     device_uuids: &[Uuid],
@@ -192,9 +192,17 @@ fn a_trusted_key_cannot_sign_a_change_as_another_device() {
 
     let b_node = u128::from_le_bytes(*b_uuid.as_bytes());
     let forged_hlc = format!("123/{b_node:x}");
-    let forged = writer
-        .sign_column(&preimage(&forged_hlc))
-        .expect("device A signs the forged origin");
+    // A claim of authorship (format one) for another device's origin stays invalid; signing that
+    // origin through the provider makes an attestation instead (column_signer_attest_tests.rs).
+    let signature = signing::sign(
+        Domain::Column,
+        &preimage(&forged_hlc),
+        &device_a.device_secret,
+    )
+    .expect("device A signs the forged origin");
+    let mut forged = vec![FORMAT_V1];
+    forged.extend_from_slice(&device_a.device_pubkey);
+    forged.extend_from_slice(&signature);
     let forged = JsonValue::String(keys::hex(&forged));
     assert_eq!(
         reader.verify_column(&preimage(&forged_hlc), &forged),
