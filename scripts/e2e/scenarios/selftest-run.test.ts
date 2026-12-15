@@ -71,6 +71,14 @@ scenario('selftest-run', {}, async (ctx) => {
   for (const [check, outcome] of Object.entries(shown)) {
     assert.notEqual(outcome, 'pending', `${check} ended in an outcome`)
   }
+  assert.deepEqual(
+    await instance.exec<string[]>(
+      `return [...document.querySelectorAll('[data-testid^="selftest-suite-title-"]')]
+        .map((row) => row.dataset.testid.slice('selftest-suite-title-'.length))`,
+    ),
+    ['platform'],
+    'the page shows only the selected suite',
+  )
   ctx.step('every check ends in an outcome')
 
   const runs = unwrap<Array<{ runId: string }>>(
