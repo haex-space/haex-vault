@@ -525,6 +525,37 @@ close, by the visible list and by the vault's close, and FR-031 states that it a
 tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides
 running processes from the user.
 
+## R16. Disable, update and remove: ask what to do with running calls (FR-033)
+
+**Finding (read from the code).** `extension_set_enabled`, `extension_remove` and `extension_install` (an update replaces a
+version) run their change through `host.backend_change` / `Gate::cancel_and_drain`, which sets the extension's cancel flag,
+refuses new entries, waits for running invocations to end and then applies the change (`commands/manage.rs`,
+`backend/gate.rs`). The UI calls them from `ExtensionManageView.vue`, `RemoveDialog.vue` and the install dialog.
+
+**Decision.**
+
+1. `ChangeMode { End, Wait }` on the gate. `End` is today's behaviour with R12 step 3 (cancel flag, short local calls
+   awaited, long ones abandoned). `Wait` refuses new entries but does **not** set the cancel flag, so running
+   invocations finish with their own results; they are bounded by the wall clock and by the 300 s of a user wait, so the
+   wait is finite. `Gate::escalate(extension)` sets the flag, turning a waiting change into `End`.
+2. A command `extension_running_work {extensionId}` returns `{invocations, userWaiting, kept:[{kind, id}]}` (the count of
+   running invocations, whether one waits for the user, and the kept activity of R15) so the frontend can ask before it
+   changes anything. The three changing commands take `running?: "wait" | "end"`; absent means `end`, which is what every
+   caller without a user interface (and a change that is not started by the user) gets. `extension_change_escalate
+{extensionId}` switches a waiting change to `end`.
+3. The frontend asks in the three places, with one dialog (wait, end now, cancel) that names what else ends. While a change
+   waits, the dialog stays and offers "end now". Nothing is asked when `running_work` is empty.
+
+**Why one mode on the gate and not a second mechanism.** The gate already owns "keep new calls out, wait for the running
+ones, then apply" (R8); `Wait` is that without the cancel flag. The only new behaviour is that the flag is set later or
+never.
+
+**Risk.** A change that waits can take up to the wall clock (about 10 s) or, with a dialog open, 300 s; the dialog says so
+and offers "end now". A frame that calls the extension's backend during the wait gets a typed error (`cancelled`
+class), as it does during an `End` change.
+
+**Alternative.** Always wait, with no question: a hung call could not be ended. Always end: loses work the user may want.
+
 ## Open points carried to tasks
 
 - Exact fuel default (T055), compile-time numbers (R4, T055), and the Android numbers (R11, T003).

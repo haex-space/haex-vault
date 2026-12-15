@@ -38,7 +38,7 @@ may do · US3 a broken or hostile backend cannot hurt the vault · US4 an author
 | A   | T002-T043, T053-T061 | The host: runtime, call path, rights, bounds, install check, hooks; pin bump after PR B; tuning, Android and rig (T055-T057) on this branch |
 | B   | T044-T052            | `haex-bundle` check, `backend.call` in the SDK, template crate; lands and is released before A's pin bump (T053)                            |
 | P   | T063-T082            | Amendment of 2026-12-12 (parity, bounded host calls, end at close); one PR on top of the merged A, branch `spec-110-backend-bridge-parity`  |
-| Q   | T083-T097            | Closing the last frame: ask, end or keep, activity list (US5, research R15); Rust and frontend, on top of P                                 |
+| Q   | T083-T103            | Closing the last frame: ask, end or keep, activity list (US5, research R15); Rust and frontend, on top of P                                 |
 
 A and B run in parallel up to T053. T053 needs B merged and released; until then A builds against a local path override
 that is never committed (constitution II, IV). T055-T057 need A and B and a device.
@@ -667,8 +667,29 @@ T091 and T093, then quickstart 4a.
       component that lists items with kind, extension and start time and ends one or all, placed where the repository
       keeps vault-wide extension settings (find it with `graphify query "extension permissions settings view"`), texts in
       both locale files. Vitest first for the store (list, event update, end).
-- [ ] T094 [US5] Rig scene: add quickstart 4a to the scene of T057 (or to its description if T057 has not landed).
-- [ ] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-032 and SC-012; add the term "background activity" to `CONTEXT.md`;
+- [ ] T098 [P] [US6] Write first in `src-tauri/src/extensions/backend/gate_tests.rs`: `change(extension, End, f)` keeps today's
+      behaviour (flag set, running calls end with `cancelled`, `f` runs after); `change(extension, Wait, f)` refuses new
+      `enter` calls with `cancelled`, lets a running fixture invocation finish with its own result, and runs `f` only after
+      it; `escalate` during a wait sets the flag and the invocation ends with `cancelled`; a wait is finite (a fixture that
+      runs to the wall clock ends with `timeout` and `f` then runs). See it fail.
+- [ ] T099 [US6] In `backend/gate.rs` add `ChangeMode { End, Wait }`, make `cancel_and_drain` take it (callers in
+      `extensions/host.rs::backend_change` and the registry hooks pass `End` unless a mode is given), and add `escalate`.
+      Make T098 pass.
+- [ ] T100 [P] [US6] Write first in `src-tauri/src/extensions/commands/running_work_tests.rs`: `extension_running_work` reports
+      running invocations, a waiting dialog and the kept activity of R15, and zeros when idle; `extension_set_enabled`,
+      `extension_remove` and `extension_install` (update) with `running: "wait"` apply after the call finished and return its
+      result to the frame, with `"end"` or no value at once; `extension_change_escalate` ends a waiting change. See it fail.
+- [ ] T101 [US6] Implement `extension_running_work` and `extension_change_escalate`, add `running` to the three commands in
+      `commands/manage.rs` and `commands/install.rs`, register the new commands in `lib.rs`, and regenerate the ts-rs bindings
+      this change touches. Make T100 pass.
+- [ ] T102 [P] [US6] Write the vitest cases first for `src/components/settings/extensions/ExtensionManageView.vue`,
+      `src/components/extensions/RemoveDialog.vue` and the install dialog: each asks (wait, end now, cancel) only when
+      `extension_running_work` says something runs, names the kept activity that ends too, passes `running` on, keeps the
+      dialog open while a change waits and offers "end now", and asks nothing when idle.
+- [ ] T103 [US6] Implement the frontend of T102 with one shared dialog component and the texts in `src/i18n/locales/en.json` and
+      `de.json`. Make T102 pass.
+- [ ] T094 [US5] Rig scene: add quickstart 4a and 4b to the scene of T057 (or to its description if T057 has not landed).
+- [ ] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-033 and SC-012 and SC-013; add the term "background activity" to `CONTEXT.md`;
       note in the contract that kept items are not taken over by a new frame.
 - [ ] T096 Gates as T081, plus `pnpm vitest run` for the touched files, `nix develop --command pnpm typecheck`, and every
       `pnpm check:*` the frontend change touches (i18n key checks included).
@@ -692,7 +713,8 @@ T091 and T093, then quickstart 4a.
   T070 → T071 → T072 → T073 → T074. T075 → T076 → T077 (T077 may find work in several registries).
   T078 to T082 last. **Phase 12 (PR Q)** needs P (the per-frame cancel of T087 uses the runner). T083 first; T084 → T085;
   T086 → T088 (after T087); T089 → T090; T091 → T092 → T093 (the frontend needs the commands and the event of T085, T088
-  and T090); T094 to T097 last.
+  and T090); T098 → T099 and T100 → T101 (T099 first, T101 needs T099), T102 → T103 (the frontend needs T101);
+  these come after T088 and T090 and before T096. T094 to T097 last.
 
 ## Parallel examples
 
