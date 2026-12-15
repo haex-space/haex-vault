@@ -176,11 +176,9 @@ fn a_key_no_list_names_is_unknown_until_a_list_names_it() {
         &[writer.device_uuid().expect("writer device UUID")],
         None,
     )];
-    assert!(
-        reader
-            .trust_lists(&vault.pubkey, &lists)
-            .expect("a valid list")
-    );
+    assert!(reader
+        .trust_lists(&vault.pubkey, &lists)
+        .expect("a valid list"));
     assert_eq!(reader.verify_column(&preimage(&hlc), &sig), Verdict::Valid);
 }
 
