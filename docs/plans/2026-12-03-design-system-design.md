@@ -133,7 +133,12 @@ Because of the pins in four steps:
    controls, send the tokens. _Step 3a (pin, stylesheet, neutral rename, `check:design`) is done in spec 115; the
    seven controls (3b) are done in spec 116: primary, secondary and tertiary, appearance version 2, `migration` off._
 4. **Extensions** (in parallel to 3): fixed `--primary` removed, rename, plugin active, check
-   green.
+   green. _Done in haextension (spec 024, pull requests #217 to #236): findings 859 to 0 (850 after
+   haex-files was removed from the repository), 45 content exceptions, each with a path narrower than
+   an app and a reason. The four games keep their own palette and fixed `--primary` as a documented
+   exception; haex-pass-browser takes the layer's static default colours (no live vault colours); the
+   per-app SDK overrides and the global pin at 5.4.2 are gone. Not checked yet: a look at the
+   migrated apps inside a running vault._
 
 Steps 1 and 2 are independent. 3 and 4 start when both are released.
 
@@ -144,7 +149,7 @@ Steps 1 and 2 are independent. 3 and 4 start when both are released.
   to verify in the holzi step: the tints of the "component" control before the rename.
 - Native `webview` mode of extensions: does the context reach it unchanged?
 - Which extension files with colour literals are legitimate (games, drawing, image editing) and go
-  into the exception list. Baseline of step 1 (`apps/**`, migration mode, no exceptions, 740 files,
+  into the exception list (decided in spec 024: content colours stay as narrow exceptions, see step 4). Baseline of step 1 (`apps/**`, migration mode, no exceptions, 740 files,
   0.9 s): 851 findings, namely `old-neutral` 276 in 56 files, `colour-literal` 512 in 88 files,
   `palette-class` 63 in 18 files, `arbitrary-colour` 0. Per app: haex-notes 175, haex-draw 148,
   haex-pass-browser 130, haex-code 130, haex-doom 112, haex-mail 53, haex-image 37, haex-tetris 23,
