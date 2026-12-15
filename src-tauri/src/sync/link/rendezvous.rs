@@ -10,6 +10,7 @@ use nostr::event::Kind;
 use nostr::filter::Filter;
 use nostr_sdk::client::{Client, ClientNotification};
 
+use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::link::code::LinkCode;
 use crate::sync::link::error::LinkError;
 use crate::sync::link::host_task::now_ms;
@@ -66,9 +67,11 @@ impl Rendezvous {
             return None;
         }
         let addr = seen.endpoint_addr().ok()?;
+        let offered = AddressClasses::of(addr.ip_addrs());
         log::info!(
-            "sync: link meeting with {} direct addresses, relay: {}",
-            addr.ip_addrs().count(),
+            "sync: link meeting with {} direct addresses ({}), relay: {}",
+            offered.total(),
+            offered.describe(),
             addr.relay_urls().next().is_some()
         );
         Some(addr)

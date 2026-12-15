@@ -2,6 +2,7 @@
 
 use super::{now_ms, Shared, CLOSE_GRACE, DECISION_TIMEOUT, DIAL_ATTEMPT, DIAL_TIMEOUT};
 use crate::sync::handshake::local_schema;
+use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::link::code::LinkCode;
 use crate::sync::link::error::LinkError;
 use crate::sync::link::host::{self, Decision, Host, Outcome};
@@ -32,7 +33,7 @@ pub(super) async fn drive(
         found = rendezvous.first(expires_at) => found?,
     };
     // The code counts as used from here on.
-    let direct_offered = addr.ip_addrs().count();
+    let offered = AddressClasses::of(addr.ip_addrs());
     let dialed = dial(runtime, &mut rendezvous, addr).await;
     rendezvous.close().await;
     let connection = dialed?;
@@ -42,7 +43,8 @@ pub(super) async fn drive(
         Arc::clone(runtime.node.connections()),
         remote,
         DirectContext {
-            direct_offered,
+            offered,
+            own: AddressClasses::of(runtime.node.addr().ip_addrs()),
             bound_to_one_address: crate::sync::endpoint::app_bind_addr().is_some(),
             relays: format!("{} in use", runtime.node.relay_count()),
         },
