@@ -343,20 +343,20 @@ every column applies, nothing is refused, no `haex-security` line.
 
 - [x] T050 [US4] Write the spec change: Decisions of 2026-12-15, user story 4, FR-019 to FR-023, SC-006, SC-007,
       research R12, contract format `0x02`, plan section; prettier on every touched md
-- [ ] T051 [P] [US4] Tests in `src-tauri/src/sync/column_signer_tests.rs`: a preimage with another known device's origin
+- [x] T051 [P] [US4] Tests in `src-tauri/src/sync/column_signer_tests.rs`: a preimage with another known device's origin
       signs as `0x02`, an own origin as `0x01`, an unbound origin or preimage without HLC is an error; `0x02` of an
       active vouching device verifies for a known active author and for a removed author only at/before that author's
       removal limit; an unknown author is `UnknownSigner`, a removed author beyond its limit is `Invalid`, a removed
       vouching device is `Invalid` whatever the HLC, and the vouching device as author is `Invalid`; a changed value is
       `Invalid`; a `0x01` foreign signer stays `Invalid`; formats never cross-verify
-- [ ] T052 [US4] Add `Domain::ColumnAttestation` (`haex-column-attest/v1`) to `src-tauri/src/sync/signing.rs` with a
+- [x] T052 [US4] Add `Domain::ColumnAttestation` (`haex-column-attest/v1`) to `src-tauri/src/sync/signing.rs` with a
       test in `signing_tests.rs`; add the format byte and the two branches to `sign_column` and `verify_column` in
       `src-tauri/src/sync/column_signer.rs`; make T051 pass
-- [ ] T053 [US4] After the repair in T055/T056, test in the link tests (`src-tauri/src/sync/link/`): a host store with
+- [x] T053 [US4] After the repair in T055/T056, test in the link tests (`src-tauri/src/sync/link/`): a host store with
       columns of two authors, signed by the host, links a joiner; every valid column applies, no valid column is refused
       solely because signer and author differ (FR-023, SC-006). Also retain a test that an unrepaired affected snapshot
       may still refuse its old `0x01` foreign-author signatures
-- [ ] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the provider PR; it fixes
+- [x] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the provider PR; it fixes
       future signatures and clean snapshots, while affected existing vaults still need T055/T056 before linking all rows
 - [ ] T055 [US4] In haex-crdt (its spec 010), add `Database::resign_rejected_once(key)` with an explicit provider
       predicate for repairable values: this device must be active on the effective list, and values must have a
