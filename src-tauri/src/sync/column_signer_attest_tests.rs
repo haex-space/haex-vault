@@ -178,7 +178,7 @@ fn an_active_device_may_vouch_for_a_removed_author_only_through_its_limit() {
         );
     }
 
-    let before = hlc_of(&author, 499);
+    let before = hlc_of(&author, 500);
     let sig = as_json(
         &voucher
             .signer
