@@ -262,22 +262,29 @@ Signing them again destroys nothing. What a device can honestly say is that it h
 
 **Decision.** A second signature format, `0x02` (contract "column signature"). It carries the vouching device's key and a
 signature over a different domain tag (`haex-column-attest/v1`), so one cannot be replayed as the other. `sign_column`
-reads the HLC from the preimage: another origin gives `0x02`, the own origin `0x01`. `verify_column` accepts `0x02` of
-a trusted signer whose HLC origin is another device, and always refuses it from a removed signer, because the HLC is the
-author's and says nothing about the time of the vouching. `0x01` is unchanged.
+reads the HLC from the preimage: another known origin gives `0x02`, the own origin `0x01`; an origin that cannot be
+bound to a device is an error. `verify_column` accepts `0x02` only from a trusted, non-removed vouching signer and a
+known author whose removal limit is met if removed. It refuses an attestation from a removed vouching signer whatever
+the HLC, because the HLC is the author's and says nothing about when the removed device vouched. `0x01` is unchanged.
 
-**New data needs only the provider.** The upgrade pass of an old vault, a rebuilt table (spec 005) and a link all go
-through `sign_column`, so a vault opened after this change signs the right way from the start.
+**New signatures need only the provider.** The upgrade pass of an old vault, a rebuilt table (spec 005) and a link all
+go through `sign_column`, so future signatures use the right format. This does not rewrite the 2,200 values that an
+affected vault already stored with a foreign-author `0x01` signature. Until the separate repair release runs, those
+columns still fail verification and a link from that vault may still refuse them. A clean vault, or a snapshot without
+those unrepaired signatures, works with the provider change alone.
 
 **Repair of the values already signed.** The crate's pass runs once (`signatures_upgrade = complete`), and its routine
 for values whose stored signature does not verify (`Values::Unverified`) is private. Three ways:
 
 1. A public method of haex-crdt, `Database::resign_rejected_once(key)` (haex-crdt spec 010): it signs again, with the
-   provider, every value whose stored signature the provider's check answers `Invalid`, under the same HLC, queues it
-   for resend, and records the key so that a second call does nothing. A value whose signer is unknown and a value that
-   verifies stay as they are. **Chosen.** It is the routine the crate runs after a rebuilt table, made callable, and the
-   crate keeps its own delivery clock and resend queue. It cannot tell a value of a removed device past its limit from a
-   foreign one, so haex-vault calls it only for a vault with no removed device, or decides otherwise (spec 118 FR-022).
+   provider, only a well-formed `0x01` value signed by this device whose old signature verifies under the original
+   column domain, while its known HLC author differs from this device. This proves that the stored value was held and
+   signed by this device before the format changed. This device must still be trusted and not removed. A removed
+   author's value is eligible only at or before that author's removal limit. The repair leaves missing, malformed,
+   unknown-signer, cryptographically invalid, and other-device signatures alone; it also leaves values from a removed
+   local signer and a removed author beyond its limit alone. Eligible values keep the same HLC, are queued for resend,
+   and a persisted key makes a second call a no-op. **Chosen.** It is the routine the crate runs after a rebuilt table,
+   made callable, and the crate keeps its own delivery clock and resend queue (spec 118 FR-022).
 2. Delete the crate's `signatures_upgrade` key through the raw connection, so the pass runs again. Rejected: it signs
    every column (about 79 000) and queues each for resend.
 3. Rebuild the preimage in haex-vault and write the signature map. Rejected: it duplicates the crate's preimage and
@@ -286,4 +293,5 @@ for values whose stored signature does not verify (`Values::Unverified`) is priv
 Until the repair ships, an affected vault stays as it is, and a new device receives the values only as far as a device
 list reaches it (the link trust frame, spec 118 `contracts/link-trust.md`).
 
-**Cost.** One crate release, then a pin bump. The repair pass signs about 2 200 columns on the operator's desktop.
+**Cost.** One crate release, then a pin bump. The repair pass signs about 2 200 eligible columns on the operator's
+desktop. It does not turn arbitrary invalid or unauthenticated values into vouched values.

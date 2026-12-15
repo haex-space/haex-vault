@@ -343,28 +343,35 @@ every column applies, nothing is refused, no `haex-security` line.
 
 - [x] T050 [US4] Write the spec change: Decisions of 2026-12-15, user story 4, FR-019 to FR-023, SC-006, SC-007,
       research R12, contract format `0x02`, plan section; prettier on every touched md
-- [ ] T051 [P] [US4] Tests in `src-tauri/src/sync/column_signer_tests.rs`: a preimage with a foreign origin signs as
-      `0x02`, an own origin as `0x01`, a preimage without HLC is an error; `0x02` of a trusted device verifies, of a
-      removed device (also with an old HLC) is `Invalid`, of an unknown key is `UnknownSigner`, with the author as
-      signer is `Invalid`, with a changed value is `Invalid`; a `0x01` of a foreign signer stays `Invalid`; a `0x02`
-      never verifies as `0x01` and the other way round
+- [ ] T051 [P] [US4] Tests in `src-tauri/src/sync/column_signer_tests.rs`: a preimage with another known device's origin
+      signs as `0x02`, an own origin as `0x01`, an unbound origin or preimage without HLC is an error; `0x02` of an
+      active vouching device verifies for a known active author and for a removed author only at/before that author's
+      removal limit; an unknown author is `UnknownSigner`, a removed author beyond its limit is `Invalid`, a removed
+      vouching device is `Invalid` whatever the HLC, and the vouching device as author is `Invalid`; a changed value is
+      `Invalid`; a `0x01` foreign signer stays `Invalid`; formats never cross-verify
 - [ ] T052 [US4] Add `Domain::ColumnAttestation` (`haex-column-attest/v1`) to `src-tauri/src/sync/signing.rs` with a
       test in `signing_tests.rs`; add the format byte and the two branches to `sign_column` and `verify_column` in
       `src-tauri/src/sync/column_signer.rs`; make T051 pass
-- [ ] T053 [US4] Test in the link tests (`src-tauri/src/sync/link/`): a host store with columns of two authors, signed
-      by the host, links a joiner; every column applies, the joiner refuses none (FR-023, SC-006). Run it first
-      against the old provider to see it fail
-- [ ] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the PR (the provider
-      alone fixes every vault opened or linked after it)
-- [ ] T055 [US4] In haex-crdt (its spec 010): `Database::resign_rejected_once(key)` with tests for a rejected value signed
-      again under its HLC and queued, valid and unknown-signer values left alone, a second call and another key,
-      an interrupted pass, a bad key; release a tag
+- [ ] T053 [US4] After the repair in T055/T056, test in the link tests (`src-tauri/src/sync/link/`): a host store with
+      columns of two authors, signed by the host, links a joiner; every valid column applies, no valid column is refused
+      solely because signer and author differ (FR-023, SC-006). Also retain a test that an unrepaired affected snapshot
+      may still refuse its old `0x01` foreign-author signatures
+- [ ] T054 [US4] Commit `fix(sync): sign a value of another device as an attestation` and open the provider PR; it fixes
+      future signatures and clean snapshots, while affected existing vaults still need T055/T056 before linking all rows
+- [ ] T055 [US4] In haex-crdt (its spec 010), add `Database::resign_rejected_once(key)` with an explicit provider
+      predicate for repairable values: this device must be active on the effective list, and values must have a
+      well-formed `0x01` signature by the local key that verifies under the old column domain and another known HLC
+      author, whose removal limit is met if removed. Test that a removed local device, missing, malformed,
+      unknown-signer, cryptographically invalid, other-device, and removed-author-after-limit values are left alone;
+      eligible values are signed again under the same HLC and queued; cover a second call and another key, an
+      interrupted pass, a bad key; release a tag
 - [ ] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`; call `resign_rejected_once("attested-columns-1")` after the
-      open (`src-tauri/src/instances/open.rs`), once the signers are loaded, for a vault whose effective list removes no
-      device; test: a vault with `0x01` foreign-signer columns opens, each is `0x02`, the other columns are unchanged,
-      a second open changes nothing, a vault with a removed device is not touched (FR-022, SC-007)
-- [ ] T057 [US4] Manual check (quickstart M6): link a new device to the operator's vault and compare the row counts of
-      the 13 tables of research R12 with the host
+      open (`src-tauri/src/instances/open.rs`), once the signers are loaded; test: eligible old local `0x01`
+      foreign-author signatures become `0x02`, other columns are unchanged, a second open changes nothing, and a
+      removed author's value after its limit stays invalid; a removed local signer is not used to vouch for anything
+      (FR-022, SC-007)
+- [ ] T057 [US4] Manual check (quickstart M6), after T056: link a new device to the operator's vault and compare the
+      row counts of the 13 tables of research R12 with the host
 - [ ] T058 [US4] `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` for `sync::` and `identity::`; file
       size and inline-test checks
 

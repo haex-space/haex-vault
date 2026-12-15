@@ -44,14 +44,19 @@ version byte and the tag differ.
 The tag is the `Domain::ColumnAttestation` tag of `sync/signing.rs`. The preimage is the same canonical column
 preimage, so the HLC in it is the author's and does not change. A signature of one format never verifies as the other.
 
-| Input (format `0x02`)                                                                   | Verdict         |
-| --------------------------------------------------------------------------------------- | --------------- |
-| Public key not among the trusted signers                                                | `UnknownSigner` |
-| Public key of a removed device, whatever the HLC                                        | `Invalid`       |
-| HLC origin does not read as a device, or equals the device UUID bound to the public key | `Invalid`       |
-| Signature does not verify under the attestation tag                                     | `Invalid`       |
-| Otherwise                                                                               | `Valid`         |
+| Input (format `0x02`)                                                    | Verdict         |
+| ------------------------------------------------------------------------ | --------------- |
+| Vouching public key not among the trusted signers                        | `UnknownSigner` |
+| HLC origin is not known on the effective device list                     | `UnknownSigner` |
+| Vouching public key belongs to a removed device, whatever the HLC        | `Invalid`       |
+| HLC origin equals the device UUID bound to the vouching key              | `Invalid`       |
+| HLC origin is removed and the preimage's HLC is beyond its removal limit | `Invalid`       |
+| Signature does not verify under the attestation tag                      | `Invalid`       |
+| Otherwise                                                                | `Valid`         |
 
-`sign_column` reads the HLC from the preimage: an origin that is another device gives `0x02`; this device, or an HLC
-whose origin does not read as a device, gives `0x01`. A preimage without an HLC field is an error of the provider, so
-nothing is signed.
+`sign_column` reads the HLC from the preimage: this device's origin gives `0x01`; another known device gives `0x02`. A
+preimage without a readable HLC origin is an error of the provider, so nothing is signed. It must not fall back to `0x01`
+for an origin that cannot be bound to a device, since `0x01` requires the signer and HLC author to match.
+
+For `0x02`, the effective list must include the HLC author, whether active or removed. If that author is removed, its
+removal limit still applies to the HLC; an active vouching device cannot make a post-removal value valid.

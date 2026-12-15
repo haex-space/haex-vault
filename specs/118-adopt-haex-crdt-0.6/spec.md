@@ -79,8 +79,10 @@ Decided by the operator on 2026-12-15, after a link to a new device failed at 99
   claims that the signing device wrote the value; the check refuses it for any other author. That is right, so the
   signature of a value the signer did not write gets its own format, `0x02`, "vouched for by device D". It keeps the
   author's timestamp, so the order of conflicting writes does not change.
-- **The values already signed the wrong way are signed again once.** They stay as they are until the pass ran. No
-  other device accepts them before.
+- **Only authenticated legacy values are signed again once.** A value with a cryptographically valid `0x01` signature
+  by this still-active device and another known HLC author whose removal limit is met stays as it is until the repair
+  pass runs. No other device accepts it before. Invalid or unauthenticated signatures are not vouched for by the
+  repair.
 - **Nothing else is relaxed.** `0x01` keeps the binding of signer and author. A removed device never vouches.
 
 ## User Scenarios & Testing _(mandatory)_
@@ -180,29 +182,32 @@ apply. A removed device's change from after its removal is refused.
 
 A vault holds values that another device wrote, for example the contacts and chats of the phone, which the desktop
 signed at its first open after the update because the phone was not updated yet. Every device must be able to check
-and apply these values, and a newly linked device must receive them. The signature says who vouches for a value, and it
-never claims that the vouching device wrote it.
+and apply values that satisfy the effective device list and removal limits, and a newly linked device must receive
+them. The signature says who vouches for a value, and it never claims that the vouching device wrote it.
 
 **Why this priority**: Without it a new device never receives these values, and the link of a large vault fails at its
 end because a device list among them is missing (research R12). The same values are refused on every sync with a
 third device.
 
-**Independent Test**: A vault whose store holds values of two devices, signed by one of them, links a new device. The
-new device applies every value, none is refused, and the device list of every generation is present.
+**Independent Test**: After the repair pass, a vault whose store holds valid values of two active devices, signed by
+one of them, links a new device. The new device applies every value, none is refused, and the device list of every
+generation is present.
 
 **Acceptance Scenarios**:
 
 1. **Given** a device that signs a value whose author is another device of the vault, **When** it signs, **Then** the
    signature has the format `0x02`, names the signing device, and the value keeps its timestamp.
 2. **Given** a `0x02` signature of a device on the effective device list, **When** a value arrives with it, **Then** it
-   is valid, whoever the author is. **Given** the same signature of a removed device, or a signature that does not
-   verify, **Then** the value is refused as a security event.
+   is valid only if the HLC author is also known on that list, active or removed, and, if removed, the HLC is at or
+   before that author's removal limit. **Given** a signature from a removed vouching device, a value beyond its removed
+   author's limit, or a signature that does not verify, **Then** the value is refused as a security event.
 3. **Given** a `0x01` signature whose signer is not the author, **When** the value arrives, **Then** it is still
    refused.
-4. **Given** a vault whose values were signed the wrong way before this change, **When** it is opened after it,
-   **Then** each such value is signed again as a `0x02` once, queued for resend, and no other value is touched.
-5. **Given** a new device that links to that vault, **When** the snapshot arrives, **Then** it holds the values of
-   every author and none of them is refused.
+4. **Given** a vault whose values have a cryptographically valid `0x01` signature by this device but name another
+   known author, **When** the repair release opens it, **Then** each eligible value whose author removal limit is met
+   is signed again as a `0x02` once, queued for resend, and no other value is touched.
+5. **Given** a new device that links after the repair pass, **When** the snapshot arrives, **Then** it holds all valid
+   values and none is refused only because the signer and author differ.
 
 ---
 
@@ -234,8 +239,10 @@ new device applies every value, none is refused, and the device list of every ge
   twice.
 - **A `0x02` signature of the author itself** is refused: the format exists for values someone else wrote, and one way
   to sign a value keeps the check unambiguous.
-- **A removed device's `0x02` signatures** are refused whatever their timestamp, because the timestamp of the value is
-  the author's and says nothing about when the removed device vouched.
+- **A removed device as the vouching signer**: its `0x02` signatures are refused whatever the value's timestamp,
+  because the timestamp belongs to the author and says nothing about when the removed device vouched. If the HLC author
+  is removed but the vouching signer is active, the author's removal limit still applies: an HLC at or before that
+  limit may be vouched for; a later HLC is refused.
 - **A group dropped as older than an extension's data deletion** (`purge_hlc`) is dropped as today, not held.
 
 ## Requirements _(mandatory)_
@@ -309,16 +316,21 @@ new device applies every value, none is refused, and the device list of every ge
 - **FR-019**: A device that signs a column whose HLC origin is another device MUST sign it as `0x02`; a column it
   wrote itself MUST stay `0x01`. The timestamp of the column MUST NOT change.
 - **FR-020**: A `0x02` signature MUST count as valid only when the signing device is on the vault's effective device
-  list and not removed, the HLC origin is another device, and the signature verifies under the attestation domain.
-  A `0x02` signature MUST NOT verify as `0x01` or the other way round.
+  list and not removed, the HLC origin is another known device on that list (active or removed), the origin's HLC is at
+  or before its removal limit if it has been removed, and the signature verifies under the attestation domain. A
+  `0x02` signature MUST NOT verify as `0x01` or the other way round.
 - **FR-021**: A `0x01` signature MUST keep the binding of signer and HLC origin (FR-014).
-- **FR-022**: On the first open after this change, every column whose stored signature is `0x01` with a signer that is
-  not its author MUST be signed again as `0x02` and queued for resend, once. Columns whose signature verifies MUST NOT
-  be touched. The pass MUST resume after an interruption. A vault whose effective device list removes a device MUST
-  NOT be repaired this way, because a value of a removed device past its limit cannot be told from a foreign one
-  (research R12).
-- **FR-023**: A link MUST deliver every column of the snapshot to the new device without a refusal for a signer that is
-  not the author, so no device list and no row of another author is missing at its end.
+- **FR-022**: After the repair release, a column MUST be signed again as `0x02` and queued for resend, once, only when
+  this device is still active on the effective device list, its stored signature is `0x01`, the signer is this device,
+  that signature verifies under the `0x01` domain, and its HLC author is another known device. If the HLC author is
+  removed, its HLC MUST be at or before that author's removal limit. Columns with missing, malformed, unknown-signer,
+  or cryptographically invalid signatures MUST NOT be vouched for by this repair. Columns whose signature verifies MUST
+  NOT be touched. The pass MUST resume after an interruption.
+- **FR-023**: After FR-022 has repaired eligible stored signatures, a link MUST deliver every valid column of the
+  snapshot to the new device without a refusal solely because its vouching signer is not its HLC author, so no valid
+  device list and no valid row of another author is missing at its end. The provider change fixes future writes and
+  snapshots that do not contain eligible unrepaired signatures; an affected existing vault needs the repair release
+  before it can meet this requirement.
 
 ### Key Entities
 
@@ -347,10 +359,11 @@ new device applies every value, none is refused, and the device list of every ge
 - **SC-004**: Every outcome that today's park tests check is reached with the crate's holds.
 - **SC-005**: haex-vault no longer contains its own code for parking, replaying, refetching or holding remote changes,
   or for storing sync progress.
-- **SC-006**: In a vault that holds columns of two authors, signed by one device, every column verifies on a second
-  device and on a newly linked one, and no `haex-security` line is written for it.
-- **SC-007**: After the repair pass, no column of the vault carries a `0x01` signature whose signer is not its author,
-  and the pass changes no column whose signature verified.
+- **SC-006**: In a vault that holds valid columns of two active authors, signed by one device, every column verifies on
+  a second device and on a newly linked one, and no `haex-security` line is written for it.
+- **SC-007**: After the repair pass, no repair-eligible column carries a `0x01` signature whose signer is not its
+  author, and the pass changes no column whose signature verified or whose old signature is not cryptographically
+  valid under the original column domain.
 
 ## Assumptions
 
