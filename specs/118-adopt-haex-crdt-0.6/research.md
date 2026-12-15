@@ -270,12 +270,14 @@ author's and says nothing about the time of the vouching. `0x01` is unchanged.
 through `sign_column`, so a vault opened after this change signs the right way from the start.
 
 **Repair of the values already signed.** The crate's pass runs once (`signatures_upgrade = complete`), and its routine
-for "values whose stored signature does not verify" (`Values::Unverified`) is private. Three ways:
+for values whose stored signature does not verify (`Values::Unverified`) is private. Three ways:
 
-1. A public function of haex-crdt that signs again the values whose stored signature fails the provider's check, and
-   queues them for resend. The provider's check already fails for exactly these values, so the function needs no list.
-   **Chosen.** It is the routine the crate runs after a rebuilt table, made callable, and the crate keeps its own
-   delivery clock and resend queue.
+1. A public method of haex-crdt, `Database::resign_rejected_once(key)` (haex-crdt spec 010): it signs again, with the
+   provider, every value whose stored signature the provider's check answers `Invalid`, under the same HLC, queues it
+   for resend, and records the key so that a second call does nothing. A value whose signer is unknown and a value that
+   verifies stay as they are. **Chosen.** It is the routine the crate runs after a rebuilt table, made callable, and the
+   crate keeps its own delivery clock and resend queue. It cannot tell a value of a removed device past its limit from a
+   foreign one, so haex-vault calls it only for a vault with no removed device, or decides otherwise (spec 118 FR-022).
 2. Delete the crate's `signatures_upgrade` key through the raw connection, so the pass runs again. Rejected: it signs
    every column (about 79 000) and queues each for resend.
 3. Rebuild the preimage in haex-vault and write the signature map. Rejected: it duplicates the crate's preimage and
