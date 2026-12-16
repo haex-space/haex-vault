@@ -9,6 +9,7 @@ pub mod agent_share;
 pub mod agent_share_confirm;
 pub mod card;
 pub mod commands;
+pub mod duplicates;
 pub mod ids;
 pub mod kinds;
 pub mod maintenance;

@@ -334,8 +334,11 @@ pub fn canonical(kind: &str, value: &str) -> String {
 /// `0170 1234567`, research R8).
 pub fn same_value(kind: &str, a: &str, b: &str) -> bool {
     if kind == PHONE {
-        let (a, b) = (super::merge::phone_digits(a), super::merge::phone_digits(b));
-        return a == b || super::merge::phones_match(&a, &b);
+        let (a, b) = (
+            crate::contacts::duplicates::keys::phone_digits(a),
+            crate::contacts::duplicates::keys::phone_digits(b),
+        );
+        return a == b || crate::contacts::duplicates::keys::phones_match(&a, &b);
     }
     if kind == EMAIL {
         return a.trim().eq_ignore_ascii_case(b.trim());

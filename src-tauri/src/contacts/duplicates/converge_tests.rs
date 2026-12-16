@@ -1,0 +1,124 @@
+//! Two devices that merge the same group before they sync end with one contact (spec 119 SC-002).
+
+use super::groups::Group;
+use super::merge::merge_group;
+use crate::contacts::model::{Head, Origin, OriginKind};
+use crate::contacts::store;
+use crate::storage::query::{self, Query};
+use crate::sync::test_support::{Device, Member};
+
+fn add_contact(device: &Device, id: &str, created: &str, values: &[(&str, &str, &str)]) {
+    let head = Head {
+        given_name: Some("Anna".to_owned()),
+        family_name: Some("Schmidt".to_owned()),
+        ..Head::default()
+    };
+    let origin = Origin {
+        kind: OriginKind::Haex,
+        device: "device".to_owned(),
+        caller: "user".to_owned(),
+        account: None,
+    };
+    device
+        .db()
+        .write(|tx| {
+            store::insert(tx, id, &head, &origin, created)?;
+            for (value_id, kind, text) in values {
+                store::insert_value_as(tx, value_id, id, (kind, "home", text), 0)?;
+            }
+            Ok(())
+        })
+        .expect("add a contact");
+}
+
+fn merge_on(device: &Device, group: &Group, now: &str) {
+    device
+        .db()
+        .write(|tx| merge_group(tx, group, now).map_err(Into::into))
+        .expect("merge");
+}
+
+/// The contacts and the values of each, as `(contact, kind, value)` sorted.
+fn state(device: &Device) -> (Vec<String>, Vec<(String, String, String)>) {
+    query::read(device.db(), |r| {
+        let contacts = r.query_map("SELECT id FROM haex_contacts WHERE id <> '1ce52853-b579-4ffd-b9ef-f27071a414ed' ORDER BY id", &[], |row| {
+            row.get::<_, String>(0)
+        })?;
+        let values = r.query_map(
+            "SELECT contact_id, kind, value FROM haex_contacts_values ORDER BY contact_id, kind, value",
+            &[],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        Ok((contacts, values))
+    })
+    .expect("read")
+}
+
+#[test]
+fn two_devices_that_merge_the_same_group_end_with_one_contact_and_no_value_twice() {
+    let main = Member::genesis();
+    let other = Member::join(&main);
+    main.add(&other);
+    add_contact(
+        &main.device,
+        "a",
+        "2026-12-01",
+        &[("va", "phone", "0170 1234567")],
+    );
+    add_contact(
+        &main.device,
+        "b",
+        "2026-12-02",
+        &[
+            ("vb1", "phone", "0170 1234567"),
+            ("vb2", "email", "anna@example.org"),
+        ],
+    );
+    other.device.pull_from(&main.device);
+    let group = Group {
+        winner: "a".to_owned(),
+        losers: vec!["b".to_owned()],
+    };
+
+    merge_on(&main.device, &group, "2026-12-16T10:00:00Z");
+    merge_on(&other.device, &group, "2026-12-16T10:00:05Z");
+    main.device.pull_from(&other.device);
+    other.device.pull_from(&main.device);
+
+    let expected = (
+        vec!["a".to_owned()],
+        vec![
+            (
+                "a".to_owned(),
+                "email".to_owned(),
+                "anna@example.org".to_owned(),
+            ),
+            (
+                "a".to_owned(),
+                "phone".to_owned(),
+                "0170 1234567".to_owned(),
+            ),
+        ],
+    );
+    assert_eq!(
+        state(&main.device),
+        expected,
+        "the device that merged first"
+    );
+    assert_eq!(
+        state(&other.device),
+        expected,
+        "the device that merged second"
+    );
+    let positions = |device: &Device| -> Vec<i64> {
+        query::read(device.db(), |r| {
+            Ok(r.query_map(
+                "SELECT position FROM haex_contacts_values WHERE contact_id = 'a' ORDER BY id",
+                &[],
+                |row| row.get::<_, i64>(0),
+            )?)
+        })
+        .expect("positions")
+    };
+    assert_eq!(positions(&main.device), positions(&other.device));
+}

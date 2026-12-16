@@ -18,38 +18,38 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 ## Phase 1: Inventory
 
-- [ ] T001 List every table and reader that holds a contact id (`contact_id` columns in `identity/migrations_contacts*.rs`,
+- [x] T001 List every table and reader that holds a contact id (`contact_id` columns in `identity/migrations_contacts*.rs`,
       `chat/peer`, `extensions/peers`, agent tools, sharing 060, chat contact gate 099), and decide per item:
       re-point, redirect, or cascade is acceptable. Write the result to `research.md`.
-- [ ] T002 Move `contacts/phone/merge.rs` and its tests to `contacts/duplicates/keys.rs`, re-export from the old path.
+- [x] T002 Move `contacts/phone/merge.rs` and its tests to `contacts/duplicates/keys.rs`, re-export from the old path.
       No behaviour change; existing tests pass.
 
 ## Phase 2: Grouping and merge (US1, US2)
 
-- [ ] T003 [US2] Tests for grouping: clear pair, name only, reach only, three-contact chain (uncertain), a three-way
+- [x] T003 [US2] Tests for grouping: clear pair, name only, reach only, three-contact chain (uncertain), a three-way
       clique where every contact has multiple clear candidates (uncertain per 051 R8), own contact and card contacts
       excluded.
-- [ ] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, both occupied conflicting
+- [x] T004 [US1] Tests for the merge: union of values without a repeat, scalar fill, both occupied conflicting
       scalars preserved in the note exactly once across repeated passes, group members, links re-pointed, targets
       created, loser deleted, nothing lost (FR-013).
-- [ ] T005 [US1] Implement `groups.rs` and `merge.rs`.
-- [ ] T006 Test that fails when a table with a contact reference is not handled by the merge (guard on T001).
-- [ ] T007 Add `merged_value_id` and `redirect_id` to `contacts/ids.rs` with tests (derived, stable, device independent).
+- [x] T005 [US1] Implement `groups.rs` and `merge.rs`.
+- [x] T006 Test that fails when a table with a contact reference is not handled by the merge (guard on T001).
+- [x] T007 Dropped: moved rows keep their ids, so no new derived id is needed (plan, "Merge of one group").
 - [ ] T008 [US1] Convergence test: two in-memory vaults merge the same group before syncing; after sync one contact,
       no value twice (SC-002). A second case: a member arrives on one side only.
 - [ ] T009 [US1] Phone-run test: two links on one phone, merged, the next run deletes no raw contact (SC-003).
 
-## Phase 3: Limit, kept apart, redirect (US2, US3)
+## Phase 3: Limit, kept apart (US2, US3)
 
 - [ ] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge; a
       small phone-linked denominator blocks a pass that would exceed 10% of that phone's contacts even after its
       phone run has ended.
-- [ ] T011 Migration for `haex_contacts_redirects` and `haex_contacts_kept_apart`, `HAEX_TRIGGER_VERSION` +1.
+- [ ] T011 Migration for `haex_contacts_kept_apart`, `HAEX_TRIGGER_VERSION` +1.
 - [ ] T012 [US2] Tests and code for kept-apart pairs, including the offer after a key change (FR-008).
-- [ ] T013 Tests and code for the redirect on reads by agents, extensions and chat (FR-009).
 
 ## Phase 4: Pass, commands, UI (US3, US4)
 
+- [x] T013 Dropped: no redirect (spec FR-009, research R1).
 - [ ] T014 Tests and code for the pass: debounce, skip while a phone run is active, history entry (FR-010, FR-012).
 - [ ] T015 [US4] Commands `contacts_duplicates_list`, `_merge`, `_keep_apart` with tests.
 - [ ] T016 [US4] Overview dialog and banner in the address book; i18n; component test.

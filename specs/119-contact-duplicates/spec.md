@@ -89,7 +89,7 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   winner's value stays and the loser's value is appended to the winner's note with its field name and source
   contact id. Repeated passes MUST NOT append it again.
 - Contacts with several names (nickname, other order of given and family name) match by the key set of 051 R8.
-- An agent or extension holds a contact id of the loser: reads of that id answer with the winner (FR-009).
+- An agent or extension holds a contact id of the loser: it answers "no such contact", as after any delete (FR-009).
 - The pass runs while the phone's contact run is active on this device: it waits and runs afterwards.
 
 ## Requirements
@@ -110,9 +110,10 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   (d) re-point every phone link (`haex_contacts_phone_links`),
   (e) create the targets of the losers for the winner, (f) re-point every other reference found by the inventory of
   T001, and only then (g) delete the losers.
-- **FR-005**: Every row a merge creates MUST have a derived id (UUIDv5 of the winner's id and the id of the row it
-  copies, as 051 does for targets, links and members), so that merges on two devices create the same rows and
-  per-column conflict resolution makes them one.
+- **FR-005**: A merge MUST NOT create a row with a random id. Rows it moves (values, cards, phone links) keep their
+  ids and change only their contact; rows it creates (targets, group memberships) use the derived ids of 051
+  (`target_id`, `member_id`); the position of a moved value follows from the order of the data. So merges on two
+  devices write the same rows, and per-column conflict resolution makes them one.
 - **FR-006**: The "Possible duplicates" overview MUST list uncertain pairs and, when FR-007 holds a pass back, the
   clear groups, each with the names, numbers and addresses of its contacts and the winner, and MUST merge only what
   the person selects. The default for a pair is "keep apart".
@@ -124,9 +125,9 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   for confirmation.
 - **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
   contact changes.
-- **FR-009**: A contact id that no longer exists because of a merge MUST resolve to the winner for agents,
-  extensions and the chat, via a synchronised redirect row. The redirect is kept until no peer holds the id
-  (inventory in T001 decides how long).
+- **FR-009**: A contact id that no longer exists because of a merge answers like the id of any deleted contact, with
+  no redirect. The inventory (research R1) found no stored reference to a contact id outside the foreign keys the merge
+  moves; only a window or a running extension call can hold the old id for a moment.
 - **FR-010**: The automatic pass MUST run after a sync has applied changes to contact tables, debounced, and never
   while a phone contact run is active on this device.
 - **FR-011**: A merge MUST NOT write to the phone. The phone follows through the re-pointed links, and the phone's
@@ -141,7 +142,6 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
 - **Duplicate group**: contacts that one person holds more than once; clear or uncertain.
 - **Winner / loser**: the contact that stays, by FR-003, and the ones merged into it.
 - **Kept-apart pair**: a decision of the person that two contacts are different.
-- **Contact redirect**: loser id → winner id, for references held elsewhere.
 
 ## Success Criteria
 
