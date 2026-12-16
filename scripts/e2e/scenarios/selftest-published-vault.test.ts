@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { scenario } from '../lib/scenario.ts'
 import { unwrap, waitForWorkspace } from '../lib/flows.ts'
 import { contactHeaders } from '../lib/contacts.ts'
+import { publishedVaultPassphrase } from '../lib/file-fixtures.ts'
 
 // The built vault of CI: `build_test_vault` writes the vault and the passphrase generated for that
 // build into this folder (ADR 0031); neither is committed.
@@ -27,13 +26,13 @@ scenario('selftest-published-vault', {}, async (ctx) => {
     FOLDER,
     'HAEX_PUBLISHED_VAULT_DIR names the folder `build_test_vault` wrote (the CI job sets it)',
   )
-  const passphrase = readFileSync(join(FOLDER, 'passphrase.txt'), 'utf8').trim()
+  const passphrase = publishedVaultPassphrase(FOLDER)
   const instance = await ctx.startInstance()
 
   const imported = unwrap<{ info: { name: string } }>(
     'import_instance',
     await instance.invoke('import_instance', {
-      args: { file: join(FOLDER, FILE), passphrase },
+      args: { file: `${FOLDER}/${FILE}`, passphrase },
     }),
   )
   assert.equal(imported.info.name, IMPORTED)
