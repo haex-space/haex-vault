@@ -144,17 +144,16 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
         "the shared writer must refuse before opening the source"
     );
 
-    for (source, function, first_work) in [(
+    let (source, function, first_work) = (
         include_str!("../file_sync/service.rs"),
         "pub fn start_for_active_instance(",
         "state.database()",
-    )] {
-        let body = source.split(function).nth(1).expect(function);
-        let guard = body
-            .find("published_vault_is_restricted()")
-            .or_else(|| body.find("ensure_not_published_test_vault()"))
-            .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
-        let work = body.find(first_work).expect(first_work);
-        assert!(guard < work, "{function} asks the flag after it began");
-    }
+    );
+    let body = source.split(function).nth(1).expect(function);
+    let guard = body
+        .find("published_vault_is_restricted()")
+        .or_else(|| body.find("ensure_not_published_test_vault()"))
+        .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
+    let work = body.find(first_work).expect(first_work);
+    assert!(guard < work, "{function} asks the flag after it began");
 }
