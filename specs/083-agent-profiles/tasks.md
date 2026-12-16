@@ -587,6 +587,9 @@ K2 files.
       de/en; `check:agent-profiles`, `check:mcp-actions`, `check:settings`.
 - [ ] T119 [N] Quickstart M-Abo, M3, M8 and M10 by hand, `agent-profiles.test.ts` (e2e) for one profile per provider and the later write
       winning; `analyze` over the revised documents before T115 starts.
+      **Partly done**: the e2e helpers and the ten scenarios that use them no longer activate a profile (`activateProfile` and `assignModel`
+      are gone, `assignProvider` is new), `agent-profiles.test.ts` covers M1 to M5 for one profile per agent and provider; none of it was run
+      here, the rig needs the CI backend. Open: the later write winning on two devices as an e2e step, and the quickstart by hand.
 
 ---
 
