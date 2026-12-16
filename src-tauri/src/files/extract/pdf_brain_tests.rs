@@ -16,16 +16,7 @@ const FIXTURE_TEXT: &str = include_str!("../../../tests/fixtures/files/next-line
 
 /// A PDF with one page per entry of `pages`, each line set in Helvetica.
 fn pdf(pages: &[Vec<String>]) -> Vec<u8> {
-    let mut doc = Document::with_version("1.5");
-    let pages_id = doc.new_object_id();
-    let font_id = doc.add_object(dictionary! {
-        "Type" => "Font",
-        "Subtype" => "Type1",
-        "BaseFont" => "Helvetica",
-    });
-    let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
-    let mut kids = Vec::new();
-    for lines in pages {
+    let contents = pages.iter().map(|lines| {
         let mut operations = vec![
             Operation::new("BT", vec![]),
             Operation::new("Tf", vec!["F1".into(), 8.into()]),
@@ -40,7 +31,23 @@ fn pdf(pages: &[Vec<String>]) -> Vec<u8> {
             operations.push(Operation::new("T*", vec![]));
         }
         operations.push(Operation::new("ET", vec![]));
-        let content = Content { operations }.encode().expect("content");
+        Content { operations }.encode().expect("content")
+    });
+    pdf_of_contents(contents)
+}
+
+/// A PDF with one page per content stream, written as given, with Helvetica as font `F1`.
+pub(super) fn pdf_of_contents(contents: impl IntoIterator<Item = Vec<u8>>) -> Vec<u8> {
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let font_id = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica",
+    });
+    let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+    let mut kids = Vec::new();
+    for content in contents {
         let content_id = doc.add_object(Stream::new(dictionary! {}, content));
         kids.push(Object::from(doc.add_object(dictionary! {
             "Type" => "Page",

@@ -5,17 +5,15 @@
 //! operators `'` and `"`, which Ghostscript writes for every line after the first, are spelled out
 //! into those before the text is read, or all such lines would be missing.
 //!
-//! The brain takes its text through [`brain_text`], which calls haex-brain's per-page extraction,
-//! so a PDF gives the same text, page starts and extractor version in the vault and in the brain
-//! CLI. The agent path keeps its own copy below: haex-brain's also drops inline images while it
-//! spells out, so the shared one would change the text agents get from such pages.
+//! Both paths take their text from haex-brain's per-page extraction, so a PDF gives the same text
+//! to agents, to the brain and to the brain CLI. That routine also leaves out inline images while
+//! it spells out, since lopdf cannot write them back as inline images and pdf-extract would fail
+//! on the page. The brain takes the whole text with page starts and extractor version through
+//! [`brain_text`]; agents get it through [`text`], under their own limits and notes.
 
 use brain_core::error::PortError;
 use brain_core::ports::PdfText;
 use brain_sources::pdf_port::extract_pdf_text;
-use lopdf::content::{Content, Operation};
-use lopdf::Document;
-use pdf_extract::{output_doc_page, PlainTextOutput};
 
 use super::{limited, Extracted, NOTE_SCANNED, NOTE_UNREADABLE};
 
@@ -50,68 +48,16 @@ pub fn brain_text(bytes: &[u8]) -> Result<PdfText, BrainPdfError> {
 const SCANNED_PER_PAGE: usize = 16;
 
 pub(super) fn text(bytes: &[u8]) -> Extracted {
-    let pages = match pages(bytes) {
-        Ok(pages) => pages,
+    let pdf = match extract_pdf_text(bytes) {
+        Ok(pdf) => pdf,
         Err(error) => {
             log::info!("files: no text from a PDF: {error}");
             return Extracted::NoText(NOTE_UNREADABLE);
         }
     };
-    let visible: usize = pages
-        .iter()
-        .map(|page| page.chars().filter(|c| !c.is_whitespace()).count())
-        .sum();
-    if visible < SCANNED_PER_PAGE * pages.len().max(1) {
+    let visible = pdf.text.chars().filter(|c| !c.is_whitespace()).count();
+    if visible < SCANNED_PER_PAGE * pdf.page_count().unwrap_or(0).max(1) {
         return Extracted::NoText(NOTE_SCANNED);
     }
-    limited(pages.join("\n\n"))
-}
-
-fn pages(bytes: &[u8]) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let mut doc = Document::load_mem(bytes)?;
-    if doc.is_encrypted() {
-        doc.decrypt("")?;
-    }
-    let page_ids: Vec<_> = doc.get_pages().into_values().collect();
-    for page_id in &page_ids {
-        let content = Content::decode(&doc.get_page_content(*page_id)?)?;
-        if content
-            .operations
-            .iter()
-            .any(|op| matches!(op.operator.as_str(), "'" | "\""))
-        {
-            let spelled = Content {
-                operations: spell_out(content.operations),
-            };
-            doc.change_page_content(*page_id, spelled.encode()?)?;
-        }
-    }
-    let mut pages = Vec::new();
-    for number in 1..=u32::try_from(page_ids.len())? {
-        let mut text = String::new();
-        output_doc_page(&doc, &mut PlainTextOutput::new(&mut text), number)?;
-        pages.push(text);
-    }
-    Ok(pages)
-}
-
-/// `(s) '` → `T* (s) Tj`; `aw ac (s) "` → `aw Tw ac Tc T* (s) Tj`.
-fn spell_out(operations: Vec<Operation>) -> Vec<Operation> {
-    let mut out = Vec::with_capacity(operations.len());
-    for op in operations {
-        match (op.operator.as_str(), op.operands.as_slice()) {
-            ("'", [text]) => {
-                out.push(Operation::new("T*", vec![]));
-                out.push(Operation::new("Tj", vec![text.clone()]));
-            }
-            ("\"", [word, char_spacing, text]) => {
-                out.push(Operation::new("Tw", vec![word.clone()]));
-                out.push(Operation::new("Tc", vec![char_spacing.clone()]));
-                out.push(Operation::new("T*", vec![]));
-                out.push(Operation::new("Tj", vec![text.clone()]));
-            }
-            _ => out.push(op),
-        }
-    }
-    out
+    limited(pdf.text)
 }
