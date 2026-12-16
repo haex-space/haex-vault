@@ -185,7 +185,9 @@ impl DeviceSigner {
             (Some(own), Some(device)) => signers.with_own(own, device),
             _ => signers,
         };
-        let changed = next != state.signers || has_effective_list != state.has_effective_list;
+        // Adding a valid list that names only the already trusted own key changes which new
+        // attestations may be created, but it does not change verification of held groups.
+        let changed = next != state.signers;
         state.signers = next;
         state.has_effective_list = has_effective_list;
         state.held_retry_pending |= changed;
