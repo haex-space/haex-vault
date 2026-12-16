@@ -81,7 +81,7 @@ pub async fn admit<'g>(
     run_id: &str,
 ) -> Result<Running<'g>> {
     match host.eligibility().await? {
-        Eligibility::Declared => {}
+        Eligibility::Published | Eligibility::Declared => {}
         Eligibility::Refused(Refusal::DeveloperModeOff) => {
             return Err(refused("developer mode is off"))
         }

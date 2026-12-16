@@ -1,0 +1,131 @@
+//! Tests of T014 (spec 111 SC-004): in the published test vault every entry point that syncs, links
+//! a device or shares refuses with its reason, and nothing starts that could open a connection.
+//! A vault that is not the published one is not refused by the flag, so the flag is what decides.
+
+use std::sync::Arc;
+
+use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
+use tauri::{AppHandle, Manager};
+
+use crate::error::HaexError;
+use crate::state::AppState;
+use crate::sync::commands::{
+    admission_decide, device_remove, link_code_create, link_confirm, sync_servers_set,
+    AdmissionDecideArgs, DeviceRemoveArgs, LinkConfirmArgs, SyncServers,
+};
+use crate::sync::registry::SyncRegistry;
+use crate::vault_gate::VaultGate;
+
+fn app(published: bool) -> AppHandle<MockRuntime> {
+    let app = mock_builder()
+        .manage(AppState::new(VaultGate::new()))
+        .manage(Arc::new(SyncRegistry::default()))
+        .build(mock_context(noop_assets()))
+        .expect("mock app")
+        .handle()
+        .clone();
+    app.state::<AppState>().set_published_test_vault(published);
+    app
+}
+
+fn refused<T>(result: Result<T, HaexError>) -> bool {
+    matches!(result, Err(HaexError::PublishedTestVault))
+}
+
+const DEVICE: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+#[tokio::test]
+async fn a_link_code_is_not_shown() {
+    let app = app(true);
+    assert!(refused(
+        link_code_create(app.state(), app.state()).await.map(|_| ())
+    ));
+}
+
+#[tokio::test]
+async fn a_new_device_is_not_confirmed() {
+    let app = app(true);
+    let args = LinkConfirmArgs {
+        as_main_device: false,
+    };
+    assert!(refused(link_confirm(app.state(), app.state(), args).await));
+}
+
+#[tokio::test]
+async fn a_device_is_not_removed() {
+    let app = app(true);
+    let args = DeviceRemoveArgs {
+        device_pubkey: DEVICE.into(),
+    };
+    assert!(refused(device_remove(app.state(), app.state(), args).await));
+}
+
+#[tokio::test]
+async fn a_request_to_join_is_not_decided() {
+    let app = app(true);
+    let args = AdmissionDecideArgs {
+        device_pubkey: DEVICE.into(),
+        admit: true,
+    };
+    assert!(refused(
+        admission_decide(app.state(), app.state(), args).await
+    ));
+}
+
+#[tokio::test]
+async fn the_server_lists_are_not_stored() {
+    let app = app(true);
+    let args = SyncServers {
+        nostr_relays: Vec::new(),
+        iroh_relays: Vec::new(),
+        disabled: Vec::new(),
+    };
+    assert!(refused(
+        sync_servers_set(app.state(), app.state(), args).await
+    ));
+}
+
+#[tokio::test]
+async fn the_sync_service_does_not_start_and_binds_nothing() {
+    let app = app(true);
+    crate::sync::start_for_active_instance(&app, &app.state::<AppState>()).await;
+    // The service publishes its registry when it starts; here it is the one the test managed, and
+    // no runtime was put into it.
+    assert!(app.state::<Arc<SyncRegistry>>().get().is_none());
+}
+
+/// The flag decides: the same commands, in a vault that is not the published one, are not refused
+/// for it (they stop at what they need next, a running service).
+#[tokio::test]
+async fn an_ordinary_vault_is_not_refused_by_the_flag() {
+    let app = app(false);
+    let result = link_code_create(app.state(), app.state()).await;
+    assert!(!refused(result.map(|_| ())));
+}
+
+/// `file_share_save` and the start of the file rules take the real window system's handle, which a
+/// test cannot build, so their guard is checked in the source: it stands before the first thing the
+/// function does.
+#[test]
+fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
+    for (source, function, first_work) in [
+        (
+            include_str!("../files/share/commands.rs"),
+            "pub async fn file_share_save(",
+            "here(&app, &state)",
+        ),
+        (
+            include_str!("../file_sync/service.rs"),
+            "pub fn start_for_active_instance(",
+            "state.database()",
+        ),
+    ] {
+        let body = source.split(function).nth(1).expect(function);
+        let guard = body
+            .find("is_published_test_vault()")
+            .or_else(|| body.find("ensure_not_published_test_vault()"))
+            .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
+        let work = body.find(first_work).expect(first_work);
+        assert!(guard < work, "{function} asks the flag after it began");
+    }
+}

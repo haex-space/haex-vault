@@ -64,6 +64,10 @@ pub async fn file_share_save(
     files: State<'_, FilesState>,
     args: FileShareSaveArgs,
 ) -> Result<FileShare, FilesError> {
+    // Spec 111 FR-005: the published test vault shares nothing.
+    state
+        .ensure_not_published_test_vault()
+        .map_err(|error| FilesError::new(FilesErrorCode::Blocked, error.to_string()))?;
     let (db, device) = here(&app, &state).await?;
     manage::save_from(
         &Here {

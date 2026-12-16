@@ -155,6 +155,16 @@ export function startBlockKey(block: StartBlock): string {
   return `${TEXTS}.blocked.${block}`
 }
 
+/** Which banner a vault carries: the published test vault, a vault the person declared, or none. The
+ * published vault wins (a copy of it may also carry a declaration), and developer mode does not
+ * matter: a test vault is named wherever it is open. */
+export function bannerOf(
+  status: SelfTestStatus,
+): 'published' | 'declared' | null {
+  if (status.published) return 'published'
+  return status.declaredAtMs !== null ? 'declared' : null
+}
+
 /** What the page offers for the declaration. The published test vault is a test vault by what it
  * is, so it offers none of the three; with developer mode off nothing is offered. */
 export type Offers = {

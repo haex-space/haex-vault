@@ -16,6 +16,11 @@ use tauri::{AppHandle, Manager, Runtime};
 /// publish the active instance (spec 024); a failure at any step is logged
 /// and this vault session simply does not sync (Constitution VII, FR-031).
 pub async fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
+    // Spec 111 FR-005: the published test vault never syncs; no endpoint is bound, no server dialled.
+    if state.is_published_test_vault() {
+        log::info!("sync: the published test vault does not sync");
+        return;
+    }
     // Idempotent: a second vault session in the process finds it managed.
     let _ = app.manage(Arc::new(SyncRegistry::default()));
     let deps = match resolve_deps(app, state).await {

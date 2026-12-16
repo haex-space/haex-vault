@@ -608,6 +608,38 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml ${{ matrix.flags }} --all-targets -- -D warnings
 
+      # Spec 111 T017 (ADR 0031): the published test vault is built from a public seed with a
+      # passphrase generated for this build. Its identity and content fingerprint must equal the
+      # constants of the app, and vault and passphrase leave together as one artifact. Neither is
+      # committed, and the passphrase never reaches the log (the example prints only fingerprints).
+      - name: Build the published test vault
+        if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'no-default'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --manifest-path src-tauri/Cargo.toml --no-default-features \
+            --example build_test_vault -- test-vault > "$RUNNER_TEMP/test-vault.out"
+          for field in identity content; do
+            built="$(sed -n "s/^$field=//p" "$RUNNER_TEMP/test-vault.out")"
+            constant="$(sed -n "s/^pub const ${field^^}: &str = \"\(.*\)\";/\1/p" src-tauri/src/selftest/published.rs)"
+            if [ -z "$built" ] || [ "$built" != "$constant" ]; then
+              echo "The built test vault's $field fingerprint differs from the constant in the app." >&2
+              echo "built:    $built" >&2
+              echo "constant: $constant" >&2
+              exit 1
+            fi
+          done
+          ls -l test-vault
+
+      - name: Upload the published test vault
+        if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'no-default'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-test-vault
+          path: test-vault/
+          if-no-files-found: error
+          retention-days: 90
+
   # Full E2E and cross-platform checks run for pull requests, main pushes and manual dispatches.
   e2e-shards:
     # Builds the debug application (default features, the same profile
@@ -800,6 +832,15 @@ jobs:
         with:
           path: ~/.cache/haex-e2e/models
           key: e2e-model-qwen3-0.6b-9acfc1e001311f34
+
+      # Spec 111 T019: the scenario `selftest-published-vault` opens the published test vault as a
+      # person gets it. It is built here from the public seed with a passphrase of this run, in the
+      # feature set of the app build above, and never leaves the runner (ADR 0031).
+      - name: Build the published test vault
+        run: |
+          cargo run --manifest-path src-tauri/Cargo.toml --example build_test_vault -- \
+            "$RUNNER_TEMP/published-test-vault" > /dev/null
+          echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
 
       # The run limit (default 30 minutes) was reached by the suite as it grew. Keep the 60-minute
       # limit below the job timeout so the last scenarios finish before the runner is stopped.

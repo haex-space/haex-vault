@@ -9,6 +9,7 @@
 //! [`AppState::database`], which hands out a [`VaultDb`] that the gate's tracker counts, and the
 //! lifecycle commands publish and remove the handle through the methods below.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use haex_crdt::Database;
@@ -55,6 +56,9 @@ pub struct AppState {
     vault_changes: crate::vault_events::VaultChanges,
     /// Frame sessions and started bundles of extensions (spec 017).
     extensions: Arc<crate::extensions::host::ExtensionHost>,
+    /// Whether the open vault is the published test vault (spec 111 FR-005). Set once at the unlock
+    /// after the check, cleared by the close; whatever syncs, links or shares reads it.
+    published_test_vault: AtomicBool,
 }
 
 impl AppState {
@@ -78,6 +82,7 @@ impl AppState {
                 extensions.set_model_children(children);
                 extensions
             },
+            published_test_vault: AtomicBool::new(false),
         }
     }
 
@@ -104,6 +109,26 @@ impl AppState {
     /// The extension host of this process (spec 017).
     pub fn extensions(&self) -> Arc<crate::extensions::host::ExtensionHost> {
         Arc::clone(&self.extensions)
+    }
+
+    /// Records that the open vault is the published test vault, or not (spec 111 T015).
+    pub fn set_published_test_vault(&self, published: bool) {
+        self.published_test_vault.store(published, Ordering::SeqCst);
+    }
+
+    /// Whether the open vault is the published test vault.
+    pub fn is_published_test_vault(&self) -> bool {
+        self.published_test_vault.load(Ordering::SeqCst)
+    }
+
+    /// The refusal of everything that syncs, links a device or shares in the published test vault
+    /// (spec 111 FR-005, SC-004). Each entry point calls it first, before it opens a connection or
+    /// writes a row.
+    pub fn ensure_not_published_test_vault(&self) -> Result<()> {
+        if self.is_published_test_vault() {
+            return Err(HaexError::PublishedTestVault);
+        }
+        Ok(())
     }
 
     /// The clearer of the clipboard; a close clears what it still holds (spec 034, FR-006).
@@ -166,7 +191,9 @@ impl AppState {
 
     /// Removes and returns the active handle so the close can drop it once no clone is left.
     pub fn take(&self) -> Result<Option<ActiveInstanceHandle>> {
-        Ok(self.slot("")?.take())
+        let taken = self.slot("")?.take();
+        self.set_published_test_vault(false);
+        Ok(taken)
     }
 }
 

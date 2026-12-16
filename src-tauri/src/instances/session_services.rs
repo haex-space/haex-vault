@@ -9,6 +9,9 @@ use crate::state::AppState;
 
 /// Starts every service that runs while the vault is open; each ends with the session.
 pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
+    // Spec 111 FR-005: whether this is the published test vault is decided before any service
+    // starts; the ones that sync, link or share read it.
+    crate::selftest::published::apply_at_unlock(state).await;
     // Spec 098: the log of this vault begins here, before any service can write a line; what came
     // before the unlock is not kept.
     crate::diagnostic_log::begin(app, state).await;
