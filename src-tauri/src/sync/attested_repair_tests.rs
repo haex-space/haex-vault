@@ -163,9 +163,8 @@ fn a_removed_local_device_does_not_vouch_for_other_devices_values() {
     let main = Member::genesis_on(Device::with_device_signer());
     let removed = Member::join(&main);
     main.add(&removed);
-    let author = listed_author(&main);
-    write_thread(&main.device, "foreign");
-    plant_foreign_claims(&main, &author, "foreign");
+    write_thread(&removed.device, "foreign");
+    plant_foreign_claims(&removed, &main, "foreign");
     remove_device(
         &main.device.replica,
         &main.keys,
@@ -173,12 +172,13 @@ fn a_removed_local_device_does_not_vouch_for_other_devices_values() {
         5_000,
     )
     .expect("removed");
+    removed.device.pull_from(&main.device);
 
-    let before = stored(&main.device, "foreign");
-    let outcome = run(main.device.db()).expect("run");
+    let before = stored(&removed.device, "foreign");
+    let outcome = run(removed.device.db()).expect("run");
 
     assert_eq!(outcome, Outcome::RemovedLocalSigner);
-    assert_eq!(stored(&main.device, "foreign"), before);
+    assert_eq!(stored(&removed.device, "foreign"), before);
 }
 
 #[test]
