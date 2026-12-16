@@ -1,38 +1,18 @@
-//! The list of host methods a backend may call (spec 110, FR-005, FR-024).
+//! What a backend may call (spec 110, FR-009, FR-025): everything its frame may, except starting
+//! a backend.
 
 use super::allowlist::all_methods;
-use super::backend_methods::BACKEND_METHODS;
-
-/// The table of `contracts/bridge-backend.md` §2, hard-coded so a change of the list is a change
-/// of this test and of the contract.
-const CONTRACT: [&str; 13] = [
-    "extension_database_query",
-    "extension_database_execute",
-    "extension_database_transaction",
-    "extension_permissions_check_database",
-    "extension_web_storage_get_item",
-    "extension_web_storage_set_item",
-    "extension_web_storage_remove_item",
-    "extension_web_storage_clear",
-    "extension_web_storage_keys",
-    "extension_logging_write",
-    "extension_logging_read",
-    "extension_get_info",
-    "extension_context_get",
-];
+use super::backend_methods::{backend_allows, NOT_FOR_BACKENDS};
 
 #[test]
-fn the_list_is_exactly_the_contracts_table() {
-    let mut list: Vec<&str> = BACKEND_METHODS.to_vec();
-    let mut contract = CONTRACT.to_vec();
-    list.sort_unstable();
-    contract.sort_unstable();
-    assert_eq!(list, contract);
+fn only_starting_a_backend_is_kept_from_backends() {
+    // The one name is hard-coded: growing the list changes this test and the contract.
+    assert_eq!(NOT_FOR_BACKENDS, ["extension_backend_call"]);
 }
 
 #[test]
-fn every_method_of_the_list_exists_in_the_allowlist() {
-    for name in BACKEND_METHODS {
+fn every_excluded_name_is_a_bridge_method() {
+    for name in NOT_FOR_BACKENDS {
         assert!(
             all_methods().any(|method| method.name == *name),
             "{name} is not a bridge method"
@@ -41,37 +21,20 @@ fn every_method_of_the_list_exists_in_the_allowlist() {
 }
 
 #[test]
-fn a_backend_cannot_start_a_backend() {
-    assert!(!BACKEND_METHODS.contains(&"extension_backend_call"));
-    assert!(
-        all_methods().any(|method| method.name == "extension_backend_call"),
-        "the frame's method exists, only the backend's list lacks it"
-    );
-}
-
-/// Only methods of these modules may be on the list: the SQL and permission checks, the
-/// extension's own key-value store and log, and what it may know about itself. Nothing that opens
-/// a window, reaches the file system, the network, a shell, mail, passwords, contacts, peers, a
-/// model or the header can be added without changing this test.
-#[test]
-fn the_list_holds_only_methods_of_the_allowed_modules() {
-    const ALLOWED: [&str; 5] = [
-        "::bridge::database",
-        "::bridge::permissions",
-        "::bridge::methods",
-        "::extensions::kv",
-        "::extensions::logs",
-    ];
-    for name in BACKEND_METHODS {
-        let method = all_methods()
-            .find(|method| method.name == *name)
-            .expect("in the allowlist");
-        assert!(
-            ALLOWED
-                .iter()
-                .any(|allowed| method.module.ends_with(allowed)),
-            "{name} lives in {}, which a backend may not use",
-            method.module
+fn every_bridge_method_is_allowed_unless_it_is_excluded() {
+    for method in all_methods() {
+        let excluded = NOT_FOR_BACKENDS.contains(&method.name);
+        assert_eq!(
+            backend_allows(method.name),
+            !excluded,
+            "{} must be allowed exactly when it is not excluded",
+            method.name
         );
     }
+}
+
+#[test]
+fn an_invented_name_is_not_allowed() {
+    assert!(!backend_allows("extension_does_not_exist"));
+    assert!(!backend_allows(""));
 }

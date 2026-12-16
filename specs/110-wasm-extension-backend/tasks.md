@@ -502,18 +502,18 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### User Story 2 - parity (spec FR-009, FR-010, FR-025)
 
-- [ ] T066 [P] [US2] Rewrite `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: `NOT_FOR_BACKENDS` equals
+- [x] T066 [P] [US2] Rewrite `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: `NOT_FOR_BACKENDS` equals
       `["extension_backend_call"]` (hard-code the one name, so growing the list changes the test); every name in it exists in
       `METHODS`; for every name of `METHODS`, `backend_allows(name)` (a pure function, no handler runs) is true unless the
       name is in the list; `call_as_backend` answers `NotSupported` for `extension_backend_call` and for an invented name. See
       it fail.
-- [ ] T067 [US2] In `src-tauri/src/extensions/bridge/backend_methods.rs` replace `BACKEND_METHODS` by
+- [x] T067 [US2] In `src-tauri/src/extensions/bridge/backend_methods.rs` replace `BACKEND_METHODS` by
       `pub static NOT_FOR_BACKENDS: &[&str] = &["extension_backend_call"]` and rewrite the module comment to say parity,
       with the checklist for the author of a new method from `contracts/bridge-backend.md` §2. Add
       `pub fn backend_allows(method: &str) -> bool`. In `bridge/dispatch.rs::call_as_backend` refuse a name for which it is
       false with `BridgeError::not_supported()` and run every other name through `call`. Update the doc comment. Make
       T066 pass. Do not merge before T071 (a method that blocks would be unbounded).
-- [ ] T068 [P] [US2] Update `src-tauri/src/extensions/backend/host_call_tests.rs` first: the cases that expected 8000 for
+- [x] T068 [P] [US2] Update `src-tauri/src/extensions/backend/host_call_tests.rs` first: the cases that expected 8000 for
       `extension_filesystem_read_file`, a shell method and `extension_dialog_confirm` now expect the same outcome the frame
       path gives (compare the error code, or the result, of `dispatch::call` and of the component for the same request);
       keep the core-table, foreign-table, forged-identity and recursion cases; add the per-method table of
@@ -523,7 +523,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       outcome legitimately differs because the permission prompt is raised after the invocation (R7) is compared by
       code only. Keep the valid frame recursion call (it starts its requested invocation) separate from the backend
       refusal assertion (8000). See the changed cases fail before T067 and pass after it.
-- [ ] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
+- [x] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
       grant to read a file in a temp folder reads it through `extension_filesystem_read_file` and gets the frame's bytes; the
       same component without the grant ends with the 1004 of the frame and the open question in `host.permissions`; a
       component that calls `extension_web_fetch` for an address with no grant gets the frame's 1004. Use the grant helpers
