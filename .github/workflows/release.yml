@@ -108,7 +108,7 @@ jobs:
       - name: Download the installers and APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: haex-{desktop-*,android-release}
+          pattern: haex-{desktop-*,android-release,published-test-vault}
           path: files
           merge-multiple: true
 
@@ -125,12 +125,12 @@ jobs:
           set -euo pipefail
           # Fewer files than expected means a build silently uploaded less than it should.
           count=$(find files -type f | wc -l)
-          if [ "$count" -ne 9 ]; then
-            echo "::error::expected 9 files (3 Linux, 2 Windows, 2 macOS, 2 Android), found $count"
+          if [ "$count" -ne 11 ]; then
+            echo "::error::expected 11 files (9 installers and APKs, the published test vault and its passphrase), found $count"
             find files -type f
             exit 1
           fi
-          (cd files && sha256sum haexvault-* > SHA256SUMS.txt)
+          (cd files && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           ls -l files
           # The notes are written here. `--generate-notes` alone lists every merged pull request when
           # there is no earlier release, which is far over the 125 000 characters GitHub accepts (the
@@ -142,6 +142,7 @@ jobs:
           - The Android APKs are signed. Certificate SHA-256: \`$ANDROID_CERT_SHA256\`
           - The desktop installers are not signed yet: Windows SmartScreen and macOS Gatekeeper warn
             when they are opened.
+          - \`haex-selftest.db\` is the published test vault; \`passphrase.txt\` contains its public passphrase.
           - \`SHA256SUMS.txt\` lists the checksum of every file.
           NOTES
           generate=()

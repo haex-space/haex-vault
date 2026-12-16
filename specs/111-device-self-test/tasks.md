@@ -135,7 +135,7 @@ published vault: the known entries, a banner, sync, link and share refused, no c
 - [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
-- [ ] T065 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
+- [x] T065 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
 
 **B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
 known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
