@@ -32,7 +32,7 @@ onMounted(readAsync)
     :data-kind="kind"
   >
     <span
-      class="rounded-full bg-amber-500/90 px-3 py-0.5 text-xs font-medium text-black shadow"
+      class="rounded-full bg-warning/20 px-3 py-0.5 text-xs font-medium text-foreground shadow"
     >
       {{ t(`settings.selfTest.banner.${kind}`) }}
     </span>
