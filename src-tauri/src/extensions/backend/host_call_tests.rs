@@ -21,7 +21,9 @@ fn by_frame(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
 fn by_backend(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
     let mut bridge = SessionBridge::new(
         &s.ctx,
-        std::time::Instant::now() + std::time::Duration::from_secs(10),
+        std::sync::Arc::new(super::clock::InvocationClock::new(
+            std::time::Instant::now() + std::time::Duration::from_secs(10),
+        )),
     );
     match bridge.call(method, &params.to_string()) {
         Ok(text) => Ok(serde_json::from_str(&text).expect("a result is JSON")),

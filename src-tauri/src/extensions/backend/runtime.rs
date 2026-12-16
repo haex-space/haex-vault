@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use wasmtime::component::types::{ComponentItem, Type};
@@ -238,7 +238,7 @@ fn host_call(
     mut store: StoreContextMut<'_, Caller>,
     (method, params): (String, String),
 ) -> wasmtime::Result<(Result<String, String>,)> {
-    if Instant::now() >= store.data().deadline {
+    if store.data().clock.expired() {
         return Err(Trap::Interrupt.into());
     }
     let cost = store.data().host_call_fuel;
@@ -251,7 +251,7 @@ fn host_call(
     if let Err(error) = &result {
         store.data_mut().note_error(error);
     }
-    if Instant::now() >= store.data().deadline {
+    if store.data().clock.expired() {
         return Err(Trap::Interrupt.into());
     }
     Ok((result,))

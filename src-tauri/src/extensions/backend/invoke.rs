@@ -7,12 +7,12 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
 
 use serde_json::{json, Value};
 use wasmtime::{Store, Trap, UpdateDeadline};
 
 use super::caller::{Caller, HostBridge};
+use super::clock::InvocationClock;
 use super::error::InvocationError;
 use super::limits::RunBounds;
 use super::runtime::Prepared;
@@ -22,12 +22,12 @@ use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 const MAX_FAILURE_MESSAGE: usize = 1024;
 
 /// Run `handle` once for the call `name` with `payload`, through `bridge` for its host calls,
-/// and end by `deadline`.
+/// and end by the deadline of `clock`.
 pub fn run(
     prepared: &Prepared,
     bridge: Box<dyn HostBridge>,
     bounds: &RunBounds,
-    deadline: Instant,
+    clock: &Arc<InvocationClock>,
     cancel: &Arc<AtomicBool>,
     name: &str,
     payload: &Value,
@@ -41,21 +41,24 @@ pub fn run(
     }
     let invocation = json!({ "kind": "call", "name": name, "payload": payload }).to_string();
 
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    if remaining.is_zero() {
+    if clock.expired() {
         return Err(InvocationError::Timeout);
     }
-    let mut store = Store::new(&prepared.engine, Caller::new(bounds, deadline, bridge));
+    let mut store = Store::new(
+        &prepared.engine,
+        Caller::new(bounds, Arc::clone(clock), bridge),
+    );
     store.limiter(|caller| &mut caller.limiter);
     // The epoch callback looks at the clock and at the cancel flag every tick; that is what makes
     // the wall clock exact to a tick and lets an update end a call.
     store.set_epoch_deadline(1);
     let cancelled = cancel.clone();
+    let epoch_clock = Arc::clone(clock);
     store.epoch_deadline_callback(move |_| {
         if cancelled.load(Ordering::Acquire) {
             return Err(wasmtime::Error::new(Cancelled));
         }
-        if Instant::now() >= deadline {
+        if epoch_clock.expired() {
             return Ok(UpdateDeadline::Interrupt);
         }
         Ok(UpdateDeadline::Continue(1))
@@ -69,7 +72,7 @@ pub fn run(
     let refused_memory = store.data().limiter.refused();
     let outcome = if cancel.load(Ordering::Acquire) {
         Err(wasmtime::Error::new(Cancelled))
-    } else if Instant::now() >= deadline {
+    } else if clock.expired() {
         Err(wasmtime::Error::new(DeadlineExceeded))
     } else {
         outcome

@@ -1,10 +1,11 @@
 //! What a backend's `Store` holds: the bridge a `host.call` goes through and the limiter that
 //! keeps the guest's memory under its bound (spec 110).
 
-use std::time::Instant;
+use std::sync::Arc;
 
 use wasmtime::ResourceLimiter;
 
+use super::clock::InvocationClock;
 use super::limits::RunBounds;
 
 /// Where a `host.call` of the guest goes: the dispatch of the frame's own session
@@ -132,7 +133,7 @@ pub struct Caller {
     pub limiter: MemoryLimiter,
     pub bridge: Box<dyn HostBridge>,
     /// When the whole call must be over, queue time included.
-    pub deadline: Instant,
+    pub clock: Arc<InvocationClock>,
     /// Fuel one host call costs on top of what the guest burns.
     pub host_call_fuel: u64,
     /// The first refusal or prompt a host call answered with.
@@ -140,11 +141,15 @@ pub struct Caller {
 }
 
 impl Caller {
-    pub fn new(bounds: &RunBounds, deadline: Instant, bridge: Box<dyn HostBridge>) -> Self {
+    pub fn new(
+        bounds: &RunBounds,
+        clock: Arc<InvocationClock>,
+        bridge: Box<dyn HostBridge>,
+    ) -> Self {
         Self {
             limiter: MemoryLimiter::new(bounds.memory_bytes),
             bridge,
-            deadline,
+            clock,
             host_call_fuel: bounds.host_call_fuel,
             refusal: None,
         }

@@ -11,6 +11,7 @@ use serde_json::json;
 use wasmtime::Store;
 
 use super::caller::Caller;
+use super::clock::InvocationClock;
 use super::fixtures::{self, Recording};
 use super::invoke::run;
 use super::limits::{QueueBounds, RunBounds};
@@ -46,7 +47,9 @@ fn compile_and_call_times_of_a_component() {
             &prepared,
             Box::new(bridge),
             &RunBounds::DEFAULT,
-            Instant::now() + Duration::from_secs(10),
+            &Arc::new(InvocationClock::new(
+                Instant::now() + Duration::from_secs(10),
+            )),
             &Arc::new(AtomicBool::new(false)),
             "echo",
             &json!({"a": 1}),
@@ -74,7 +77,9 @@ fn how_long_a_tight_loop_takes_to_burn_its_fuel() {
         &prepared.engine,
         Caller::new(
             &RunBounds::DEFAULT,
-            Instant::now() + Duration::from_secs(600),
+            Arc::new(InvocationClock::new(
+                Instant::now() + Duration::from_secs(600),
+            )),
             Box::new(Recording {
                 calls: Arc::new(Mutex::new(Vec::new())),
                 answer: Ok(String::new()),

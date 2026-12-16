@@ -136,10 +136,8 @@ fn sql_call(ctx: &CallContext) -> Result<SqlCall, BridgeError> {
         .db
         .read_blocking(move |q| limits_of(q, extension_id))
         .map_err(|_| unavailable())?;
-    if let Some(deadline) = ctx.backend_deadline {
-        let remaining_ms = deadline
-            .saturating_duration_since(std::time::Instant::now())
-            .as_millis();
+    if let Some(clock) = &ctx.backend_deadline {
+        let remaining_ms = clock.remaining().as_millis();
         if remaining_ms == 0 {
             return Err(BridgeError::new(
                 ExtensionErrorCode::LimitExceeded,
@@ -187,7 +185,7 @@ fn one_statement(ctx: &CallContext, call_params: &Value) -> Result<Value, Bridge
         &call.limits,
         vec![checked],
         tables_of(ctx),
-        ctx.backend_deadline,
+        ctx.backend_deadline.as_ref().map(|clock| clock.deadline()),
     )?)
 }
 
@@ -227,7 +225,7 @@ pub fn transaction(ctx: &CallContext, call_params: &Value) -> Result<Value, Brid
         &call.limits,
         checked,
         tables_of(ctx),
-        ctx.backend_deadline,
+        ctx.backend_deadline.as_ref().map(|clock| clock.deadline()),
     )?)
 }
 

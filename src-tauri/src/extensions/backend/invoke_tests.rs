@@ -36,7 +36,9 @@ fn run_on(
         &prepared,
         Box::new(bridge),
         bounds,
-        Instant::now() + Duration::from_secs(30),
+        &Arc::new(InvocationClock::new(
+            Instant::now() + Duration::from_secs(30),
+        )),
         &Arc::new(AtomicBool::new(false)),
         "op",
         payload,
@@ -168,7 +170,9 @@ fn run_with_answer(
         &prepared,
         Box::new(bridge),
         &RunBounds::DEFAULT,
-        Instant::now() + Duration::from_secs(30),
+        &Arc::new(InvocationClock::new(
+            Instant::now() + Duration::from_secs(30),
+        )),
         &Arc::new(AtomicBool::new(false)),
         "op",
         &Value::Null,
@@ -224,7 +228,9 @@ fn a_prompt_goes_ahead_of_a_bound_the_backend_then_ran_into() {
         &prepared,
         Box::new(bridge),
         &bounds,
-        Instant::now() + Duration::from_secs(30),
+        &Arc::new(InvocationClock::new(
+            Instant::now() + Duration::from_secs(30),
+        )),
         &Arc::new(AtomicBool::new(false)),
         "op",
         &Value::Null,
@@ -262,7 +268,9 @@ fn a_result_stands_although_a_host_call_raised_the_prompt() {
         &prepared,
         Box::new(FirstRefusedThenOk(0)),
         &RunBounds::DEFAULT,
-        Instant::now() + Duration::from_secs(30),
+        &Arc::new(InvocationClock::new(
+            Instant::now() + Duration::from_secs(30),
+        )),
         &Arc::new(AtomicBool::new(false)),
         "op",
         &Value::Null,
