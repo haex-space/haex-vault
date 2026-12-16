@@ -5,23 +5,38 @@
  * have their text; an ordinary vault shows nothing. Text only, no raw HTML.
  */
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { SelfTestStatus } from '@bindings/SelfTestStatus'
 import { bannerOf } from '~/lib/selftest'
 
 const { t } = useI18n()
 
 const kind = ref<ReturnType<typeof bannerOf>>(null)
+let unlisten: UnlistenFn | undefined
+let revision = 0
 
 async function readAsync() {
+  const readRevision = revision
   try {
-    kind.value = bannerOf(await invoke<SelfTestStatus>('selftest_status'))
+    const status = await invoke<SelfTestStatus>('selftest_status')
+    if (readRevision === revision) kind.value = bannerOf(status)
   } catch {
     // No vault open in this window yet, or the read failed: no banner is the safe answer.
-    kind.value = null
+    if (readRevision === revision) kind.value = null
   }
 }
 
-onMounted(readAsync)
+onMounted(async () => {
+  unlisten = await listen<SelfTestStatus>(
+    'selftest-status-changed',
+    (event) => {
+      revision += 1
+      kind.value = bannerOf(event.payload)
+    },
+  )
+  await readAsync()
+})
+onUnmounted(() => unlisten?.())
 </script>
 
 <template>

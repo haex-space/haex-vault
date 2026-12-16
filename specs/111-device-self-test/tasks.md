@@ -128,13 +128,14 @@ published vault: the known entries, a banner, sync, link and share refused, no c
       is in `.gitignore`.
 - [x] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
       vault, checks that its fingerprint equals the constant, and uploads the vault and generated passphrase together as one
-      workflow artifact; the release attaches that artifact (R3). Do not write the passphrase to logs or tracked files.
+      workflow artifact. Do not write the passphrase to logs or tracked files.
 - [x] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
       `src/components/settings/developer/TestVaultBanner.vue` in the workspace shell, texts in `src/i18n/locales/{en,de}.json`
       with a `data-testid`; a check in `scripts/check-templates.ts` style that the banner is mounted.
 - [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
+- [ ] T065 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
 
 **B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
 known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
@@ -142,9 +143,8 @@ that opens the vault adds its own rows there (measured, `vault_builder_tests`). 
 `link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
 rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
 so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
-`published-test-vault`; the release does not attach it yet (the publish job would fail on a missing artifact, and that
-change cannot be tried before a tag). T019 is written and not run: it needs `HAEX_PUBLISHED_VAULT_DIR`, which the e2e shards
-set after building the vault.
+`published-test-vault`. T019 imports that exact artifact in the e2e shard. T065 remains open because the release workflow
+does not attach the artifact yet; until then the quickstart names the CI artifact as its source.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
 

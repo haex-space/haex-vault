@@ -382,7 +382,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.rust != 'true'
+    if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.full != 'true'
     strategy:
       matrix:
         features: [default, no-default]
@@ -398,7 +398,9 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # Full CI may be requested for docs-only changes too. Its e2e scenario needs the published-vault
+    # artifact produced by the no-default matrix leg below.
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.full == 'true'
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -649,7 +651,7 @@ jobs:
     # runs the command unchanged here.
     name: End-to-end suite shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    needs: changes
+    needs: [changes, rust]
     if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
@@ -674,6 +676,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Use the exact vault and passphrase checked and uploaded by the Rust no-default leg (T017).
+      - name: Download the published test vault artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-test-vault
+          path: ${{ runner.temp }}/published-test-vault
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -833,13 +842,10 @@ jobs:
           path: ~/.cache/haex-e2e/models
           key: e2e-model-qwen3-0.6b-9acfc1e001311f34
 
-      # Spec 111 T019: the scenario `selftest-published-vault` opens the published test vault as a
-      # person gets it. It is built here from the public seed with a passphrase of this run, in the
-      # feature set of the app build above, and never leaves the runner (ADR 0031).
-      - name: Build the published test vault
+      # Spec 111 T019: open the same artifact that passed the fingerprint check and was uploaded
+      # by T017, including its paired passphrase (ADR 0031).
+      - name: Set the published test vault path
         run: |
-          cargo run --manifest-path src-tauri/Cargo.toml --example build_test_vault -- \
-            "$RUNNER_TEMP/published-test-vault" > /dev/null
           echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
 
       # The run limit (default 30 minutes) was reached by the suite as it grew. Keep the 60-minute

@@ -2,7 +2,7 @@
 //! `contracts/commands.md`). They are guardrails: no agent calls them, so no catalog action exists.
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
@@ -149,7 +149,15 @@ pub async fn selftest_declare(
     let db = active_database(&state)?;
     let device = current_device_uuid(&app, &db)?;
     declare_in(&db, device, now_ms(), state.is_published_test_vault()).await?;
-    status(&app, &db).await
+    let status = status(&app, &db).await?;
+    emit_status_changed(&app, &status);
+    Ok(status)
+}
+
+fn emit_status_changed(app: &AppHandle, status: &SelfTestStatus) {
+    if let Err(error) = app.emit("selftest-status-changed", status) {
+        log::warn!("selftest: could not refresh test-vault banners: {error}");
+    }
 }
 
 /// Ends the declaration of this vault, after the page's confirmation.
@@ -161,7 +169,9 @@ pub async fn selftest_undeclare(
     let db = active_database(&state)?;
     let device = current_device_uuid(&app, &db)?;
     undeclare_in(&db, device, state.is_published_test_vault()).await?;
-    status(&app, &db).await
+    let status = status(&app, &db).await?;
+    emit_status_changed(&app, &status);
+    Ok(status)
 }
 
 /// Marks or unmarks this device as a reference device.

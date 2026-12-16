@@ -41,7 +41,7 @@ pub trait ContactsShareEnv: Send + Sync {
     fn confirm(&self) -> &ContactShareConfirm;
 
     /// Session classification shared with the window command.
-    fn is_published_test_vault(&self) -> bool {
+    fn published_vault_is_restricted(&self) -> bool {
         false
     }
 }
@@ -226,7 +226,7 @@ impl<E: ContactsShareEnv + 'static> NativeExecutor for ContactsShareAgent<E> {
                 format!("{action_id} is no contact share action"),
             ));
         }
-        if self.env.is_published_test_vault() {
+        if self.env.published_vault_is_restricted() {
             return Err(NativeError::new(
                 "blocked",
                 "the published test vault cannot share contacts",
@@ -322,8 +322,8 @@ impl ContactsShareEnv for TauriContactsShareEnv {
         &self.confirm
     }
 
-    fn is_published_test_vault(&self) -> bool {
-        self.app.state::<AppState>().is_published_test_vault()
+    fn published_vault_is_restricted(&self) -> bool {
+        self.app.state::<AppState>().published_vault_is_restricted()
     }
 }
 

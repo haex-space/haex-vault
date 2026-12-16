@@ -62,19 +62,21 @@ pub fn is_published(q: &mut impl Query) -> haex_crdt::Result<bool> {
 }
 
 /// Decides, once per session and before any service starts, whether this vault is the published
-/// one, and tells the state (spec 111 T015). A vault that cannot be read is treated as an ordinary
-/// one: the published vault holds public test content only, and a vault that fails to read is not
-/// worth refusing a person's own sync for.
+/// one, and tells the state (spec 111 T015). Until classification succeeds, the state stays
+/// restricted so no mutation can race the check or turn a read error into an unrestricted session.
 pub async fn apply_at_unlock(state: &crate::state::AppState) {
     let published = match state.database() {
         Ok(db) => match db.read(|q| is_published(q)).await {
             Ok(published) => published,
             Err(error) => {
                 log::warn!("selftest: the published test vault could not be checked: {error}");
-                false
+                return;
             }
         },
-        Err(_) => false,
+        Err(error) => {
+            log::warn!("selftest: the published test vault could not be checked: {error}");
+            return;
+        }
     };
     state.set_published_test_vault(published);
 }

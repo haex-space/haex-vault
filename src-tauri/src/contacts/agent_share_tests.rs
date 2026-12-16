@@ -17,7 +17,7 @@ struct Env {
     db: VaultDb,
     prompt: PermissionPrompt,
     confirm: ContactShareConfirm,
-    published_test_vault: bool,
+    published_vault_restricted: bool,
 }
 
 impl ContactsShareEnv for Env {
@@ -33,8 +33,8 @@ impl ContactsShareEnv for Env {
         &self.confirm
     }
 
-    fn is_published_test_vault(&self) -> bool {
-        self.published_test_vault
+    fn published_vault_is_restricted(&self) -> bool {
+        self.published_vault_restricted
     }
 }
 
@@ -82,7 +82,7 @@ fn agent(vault: &TestVault, grant: Option<AgentFileStatus>) -> ContactsShareAgen
         db: vault.db.clone(),
         prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
         confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
-        published_test_vault: false,
+        published_vault_restricted: false,
     })
 }
 
@@ -126,7 +126,7 @@ async fn the_agent_cannot_export_contacts_from_the_published_test_vault() {
         db: vault.db.clone(),
         prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
         confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
-        published_test_vault: true,
+        published_vault_restricted: true,
     });
 
     let refused = call(&agent, json!({}), &CancellationToken::new())
@@ -383,7 +383,7 @@ async fn no_window_a_cancelled_turn_and_a_timeout_refuse_the_same_way() {
         db: vault.db.clone(),
         prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
         confirm: ContactShareConfirm::with_timeout(Duration::from_millis(100)),
-        published_test_vault: false,
+        published_vault_restricted: false,
     });
     env_of(&slow).confirm.set_emitter(Arc::new(|_| true));
     let error = call(&slow, json!({ "contactId": id }), &CancellationToken::new())

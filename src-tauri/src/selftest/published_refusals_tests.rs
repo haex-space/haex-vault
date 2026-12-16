@@ -32,6 +32,17 @@ fn refused<T>(result: Result<T, HaexError>) -> bool {
     matches!(result, Err(HaexError::PublishedTestVault))
 }
 
+#[test]
+fn an_unclassified_vault_stays_restricted_until_the_fingerprint_check_finishes() {
+    let state = AppState::new(VaultGate::new());
+    assert!(state.published_vault_is_restricted());
+    assert!(refused(state.ensure_not_published_test_vault()));
+
+    state.set_published_test_vault(false);
+    assert!(!state.published_vault_is_restricted());
+    assert!(state.ensure_not_published_test_vault().is_ok());
+}
+
 const DEVICE: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 #[tokio::test]
@@ -114,7 +125,7 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
         .nth(1)
         .expect("file_share_save");
     assert!(
-        save.find("published_test_vault: state.is_published_test_vault()")
+        save.find("published_vault_restricted: state.published_vault_is_restricted()")
             .expect("pass the session classification")
             < save.find("manage::save_from(").expect("shared writer"),
         "file_share_save must pass the flag before writing"
@@ -127,7 +138,7 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
         .expect("save_from");
     assert!(
         save_from
-            .find("if here.published_test_vault")
+            .find("if here.published_vault_restricted")
             .expect("shared writer checks the flag")
             < save_from.find("let device").expect("first work"),
         "the shared writer must refuse before opening the source"
@@ -140,7 +151,7 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
     )] {
         let body = source.split(function).nth(1).expect(function);
         let guard = body
-            .find("is_published_test_vault()")
+            .find("published_vault_is_restricted()")
             .or_else(|| body.find("ensure_not_published_test_vault()"))
             .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
         let work = body.find(first_work).expect(first_work);
