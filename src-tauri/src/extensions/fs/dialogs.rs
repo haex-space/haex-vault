@@ -9,6 +9,11 @@
 //! desktop, a `content://` address of a document provider on Android. The frame gets what the
 //! system named; for an address it reads and writes exactly that document through the file plugin
 //! and never learns a path.
+//!
+//! A picker waits for a person. Inside a backend's host call that wait runs in
+//! `blocking::user_wait`, so the invocation's clock stands still for it and the call ends at the
+//! user-wait bound. The operating system's picker is not withdrawn: when the call ends first, the
+//! picker stays open until the person closes it, and its answer is dropped.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -20,6 +25,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
 use super::{resolve, touches_denied, Access, FsEnvironment, Reach};
+use crate::extensions::bridge::blocking::user_wait;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::files::picked::{self, PickedFile};
@@ -266,7 +272,7 @@ pub fn save_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
         filters,
         multiple: false,
     };
-    let Some(chosen) = environment.dialogs.save(request) else {
+    let Some(chosen) = user_wait(|| environment.dialogs.save(request)) else {
         return Ok(Value::Null);
     };
     let chosen = match classify(&environment, chosen)? {
@@ -361,7 +367,7 @@ pub fn save_files(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErro
         title: text(params, "title"),
         ..DialogRequest::default()
     };
-    let Some(chosen) = environment.dialogs.pick_folder(request) else {
+    let Some(chosen) = user_wait(|| environment.dialogs.pick_folder(request)) else {
         return Ok(Value::Null);
     };
     let folder = resolve(&chosen.to_string_lossy())?;

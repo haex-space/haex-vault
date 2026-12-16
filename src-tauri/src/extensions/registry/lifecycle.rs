@@ -139,6 +139,17 @@ pub fn reconcile(
     Ok(changed)
 }
 
+/// Ends everything an extension has running in this process: its file and mail watches, shells
+/// and channels, and closes its notifications. Shared by the end of an extension and by a backend
+/// host call that finished after such an end (`backend/host_runner.rs`).
+pub fn end_running(host: &ExtensionHost, extension_id: Uuid) {
+    host.fs.watches.end_all(extension_id);
+    host.mail_watches.end_all(extension_id);
+    host.shells.end_all(extension_id);
+    host.peers.end_all(extension_id);
+    host.notifications.close_all(extension_id);
+}
+
 /// What an extension that does not run here leaves behind in this process: its file and mail
 /// watches, shells and channels end, its notifications close and, once removed, its held permission decisions go. This runs on every
 /// reconcile, so also when it was disabled or removed on another device and the change came
@@ -158,11 +169,7 @@ fn stopped_here(db: &VaultDb, host: &ExtensionHost, extension_id: Uuid) {
     };
     // A change that came through sync ends the backend calls here as well (spec 110).
     host.backend_change(extension_id, || ());
-    host.fs.watches.end_all(extension_id);
-    host.mail_watches.end_all(extension_id);
-    host.shells.end_all(extension_id);
-    host.peers.end_all(extension_id);
-    host.notifications.close_all(extension_id);
+    end_running(host, extension_id);
     if removed {
         host.permissions.forget_extension(extension_id);
     }

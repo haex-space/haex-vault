@@ -2,6 +2,7 @@
 
 use super::super::{resolve, touches_denied, Access, Reach};
 use super::{classify, text, Chosen, DialogRequest};
+use crate::extensions::bridge::blocking::user_wait;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::BridgeError;
 use serde_json::{json, Value};
@@ -15,7 +16,7 @@ pub fn select_folder(ctx: &CallContext, params: &Value) -> Result<Value, BridgeE
         default_path: text(params, "defaultPath"),
         ..DialogRequest::default()
     };
-    let Some(chosen) = environment.dialogs.pick_folder(request) else {
+    let Some(chosen) = user_wait(|| environment.dialogs.pick_folder(request)) else {
         return Ok(Value::Null);
     };
     let path = resolve(&chosen.to_string_lossy())?;
@@ -57,7 +58,7 @@ pub fn select_file(ctx: &CallContext, params: &Value) -> Result<Value, BridgeErr
         filters,
         multiple: params.get("multiple").and_then(Value::as_bool) == Some(true),
     };
-    let Some(chosen) = environment.dialogs.pick_files(request) else {
+    let Some(chosen) = user_wait(|| environment.dialogs.pick_files(request)) else {
         return Ok(Value::Null);
     };
     let mut paths = Vec::with_capacity(chosen.len());
