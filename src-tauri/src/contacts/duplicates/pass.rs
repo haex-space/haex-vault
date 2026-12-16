@@ -146,10 +146,15 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         let winner_groups = &group_scopes[&group.winner];
         let mut safe_losers = Vec::new();
         for loser in group.losers {
+            let pair = Pair::of(&group.winner, &loser);
+            let digest = kept_apart::digest(&all_keys[&pair.first], &all_keys[&pair.second]);
+            if kept_apart::is_kept(q, &pair, &digest)? {
+                continue;
+            }
             if winner_groups == &group_scopes[&loser] {
                 safe_losers.push(loser);
             } else {
-                found.uncertain.push(Pair::of(&group.winner, &loser));
+                found.uncertain.push(pair);
             }
         }
         if !safe_losers.is_empty() {

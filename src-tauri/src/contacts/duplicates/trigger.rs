@@ -45,11 +45,24 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>) {
                 }
             }
             first = false;
-            tokio::select! {
-                () = token.cancelled() => return,
-                () = tokio::time::sleep(SETTLE) => {}
+            let settle = tokio::time::sleep(SETTLE);
+            tokio::pin!(settle);
+            loop {
+                tokio::select! {
+                    () = token.cancelled() => return,
+                    () = &mut settle => break,
+                    received = changes.recv() => {
+                        let relevant = match received {
+                            Ok(tables) => tables.iter().any(|table| concerns_duplicates(table)),
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                        };
+                        if relevant {
+                            settle.as_mut().reset(tokio::time::Instant::now() + SETTLE);
+                        }
+                    }
+                }
             }
-            while changes.try_recv().is_ok() {}
             pass(&app).await;
         }
     };
