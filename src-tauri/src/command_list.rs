@@ -127,6 +127,8 @@ macro_rules! command_list_with {
         agent_profiles::commands::agent_profile_rights_set,
         agent_profiles::commands::agent_membership_set,
         agent_profiles::commands::agent_subjects_list,
+        agent_profiles::commands::agent_profile_notice_get,
+        agent_profiles::commands::agent_profile_notice_dismiss,
         agent_memory::commands::agent_memory_list,
         agent_memory::commands::agent_memory_page,
         agent_memory::fill::agent_memory_debug_fill,

@@ -138,7 +138,7 @@ export const AGENT_PROFILE_ACTIONS: readonly ActionDefinition[] = [
     id: 'settings.agents.profiles.assign',
     titleKey: 'actions.settings.agents.profiles.assign',
     description:
-      'Add an agent or a model to an agent profile, or remove it from one; its other agent profiles stay. Every agent is in "Standard" and stays; a model can be taken out of "Standard" (the "Standard" id, member false) and put back, and the chat offers only the models of the active profile. The subject is "agent:<id>" or "model:<id>". User only.',
+      'Put an external agent or a provider into an agent profile (member true), or send it back to "Standard" (member false, when it is in that profile). A subject is in one profile: putting it into another takes it out of its former one, and a provider\'s models follow it. The subject is "agent:<id>" or "provider:<id>"; a model has no profile of its own. User only.',
     input: {
       type: 'object',
       properties: {
@@ -151,19 +151,6 @@ export const AGENT_PROFILE_ACTIONS: readonly ActionDefinition[] = [
         },
       },
       required: ['subject', 'profileId', 'member'],
-    },
-    ...GUARDRAIL,
-    effect: 'write',
-  },
-  {
-    id: 'settings.agents.profiles.activate',
-    titleKey: 'actions.settings.agents.profiles.activate',
-    description:
-      'Make an agent profile the active one for the vault: the agents that are members of it have its rights, all others those of "Standard", and the chat offers only its models. User only.',
-    input: {
-      type: 'object',
-      properties: { profileId: PROFILE_ID },
-      required: ['profileId'],
     },
     ...GUARDRAIL,
     effect: 'write',

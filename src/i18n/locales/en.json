@@ -413,8 +413,7 @@
         "modelSearch": {
           "placeholder": "Search models …",
           "noResults": "No model found"
-        },
-        "profileLabel": "Agent profile"
+        }
       },
       "attachments": {
         "attachButton": "Attach files",
@@ -2976,8 +2975,7 @@
           "rights": {
             "set": "Set the rights of an agent profile"
           },
-          "assign": "Add an agent to an agent profile or remove it from one",
-          "activate": "Make an agent profile active"
+          "assign": "Put an agent or provider into an agent profile, or send it back to “Standard”"
         }
       },
       "general": {
@@ -5791,16 +5789,18 @@
     },
     "standard": "Standard",
     "standardHint": "Applies to all agents without an agent profile of their own, including ones that register later.",
-    "intro": "An agent profile sets what an agent may do, for every kind of access at once. “Standard” applies to all agents: external ones, subscription agents and local models. For particular agents, create an agent profile of their own and add them to it. An external agent is in exactly one agent profile, whose rights always apply to it. Models can be in several, but only one is active; the chat offers only the models of the active agent profile.",
+    "intro": "An agent profile sets what an agent may do, for every kind of access at once. “Standard” applies to all agents: external ones, subscription agents and local models. For particular agents, create an agent profile of their own and add them to it. An external agent and a provider are each in exactly one agent profile, whose rights always apply to them. The models of a provider have the agent profile of their provider.",
     "kind": {
       "external": "External agent",
       "builtin": "Local agent",
       "provider": "Provider"
     },
     "count": "No agent | One agent | {count} agents",
-    "active": "active",
-    "activeLabel": "Active agent profile",
-    "activeHint": "It applies to the agents in it. The chat offers only the models of this agent profile; all other agents have the rights of “Standard”.",
+    "notice": {
+      "title": "Agent profiles changed",
+      "text": "No agent or model has other rights now. | One agent or model has other rights, because every agent and every provider is now in exactly one agent profile and models have the one of their provider. | {count} agents and models have other rights, because every agent and every provider is now in exactly one agent profile and models have the one of their provider.",
+      "dismiss": "Got it"
+    },
     "create": {
       "label": "New agent profile",
       "add": "Add agent profile",
@@ -5813,9 +5813,6 @@
       "gone": "This agent profile no longer exists.",
       "name": "Name",
       "members": "Agents in the agent profile",
-      "active": "Active",
-      "isActive": "This agent profile is active.",
-      "activate": "Make active",
       "deleteConfirm": "Delete the agent profile? No agent is in it. | Delete the agent profile? One agent moves to “Standard”. | Delete the agent profile? {count} agents move to “Standard”.",
       "cancel": "Cancel",
       "delete": "Delete agent profile"
@@ -5827,7 +5824,7 @@
       "removeNamed": "Remove {name} from the agent profile",
       "addLabel": "Add an agent",
       "moveFrom": "{name} (leaves “{from}”)",
-      "add": "Choose an agent or model …"
+      "add": "Choose an agent or provider …"
     },
     "models": {
       "local": "Local models"
@@ -5841,7 +5838,7 @@
     "registration": {
       "profileHint": "The agent is in exactly this agent profile. You can change it later on the profile's page.",
       "rightsTitle": "Rights of this agent profile",
-      "rightsHint": "The agent has these rights whichever agent profile is active. Change them under AI → Agent profiles."
+      "rightsHint": "The agent always has these rights. Change them under AI → Agent profiles."
     },
     "errors": {
       "name_empty": "The agent profile needs a name.",

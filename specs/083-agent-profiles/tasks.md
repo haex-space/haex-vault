@@ -581,7 +581,7 @@ K2 files.
       `notice::dismiss` are what T118's commands call), `HAEX_TRIGGER_VERSION` 48 → 49. One deviation: the notice is also recorded when
       this execution only deleted the preference and rights changed (a provider in another profile than the active one gave its models
       "Standard" before and gives them its profile now), not only when rows were deleted.
-- [ ] T118 [N] Frontend: remove `ComposerProfileSelect`, `unavailableModelIds`, the "active" marker and the buttons that make a profile
+- [x] T118 [N] Frontend: remove `ComposerProfileSelect`, `unavailableModelIds`, the "active" marker and the buttons that make a profile
       active, the action `settings.agents.profiles.activate`; the member list of a profile shows external agents and providers (each
       with a bin and the line "leaves <profile>" when added) and a provider's models read only; the one-time notice of T117; i18n
       de/en; `check:agent-profiles`, `check:mcp-actions`, `check:settings`.
