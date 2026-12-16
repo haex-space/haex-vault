@@ -5,6 +5,7 @@ import type {
   useModels,
 } from '~/composables/useModels'
 import { kindOf } from '~/lib/models/servers'
+import type { ModelGroup } from '~/lib/models/types'
 import type { CatalogEntryWithFit, useCatalog } from '~/composables/useCatalog'
 import type {
   Provider,
@@ -12,11 +13,7 @@ import type {
   useProviders,
 } from '~/composables/useProviders'
 
-export type ModelGroup = {
-  providerId: string
-  providerName: string
-  models: { id: string; name: string; disabled?: boolean }[]
-}
+export type { ModelGroup, ModelEntry } from '~/lib/models/types'
 
 /** The subset of vue-i18n's `t` this module needs. */
 export type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -108,6 +105,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
         ? {
             providerId: 'local',
             providerName: t('chat.model.local'),
+            vendor: 'local',
             models: activeLocal.map((m) => ({
               id: m.id,
               name: m.name,
@@ -135,6 +133,10 @@ export function useModelInventory(deps: ModelInventoryDeps) {
       .map<ModelGroup>((p) => ({
         providerId: p.id,
         providerName: p.name,
+        // The icon key of a CLI delegate is its adapter; an API-key provider has none.
+        ...(p.kind === 'cli_delegate' && p.adapter
+          ? { vendor: p.adapter }
+          : {}),
         // The chat answers in text: a model that produces images or audio is no choice here
         // (spec 012 FR-024); the provider's settings page lists it.
         models: (providerModels.value[p.id] ?? [])
@@ -173,6 +175,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
       return {
         providerId: `delegate-${vendor}`,
         providerName: label,
+        vendor,
         models: [
           {
             id: `delegate-${vendor}:not-connected`,
@@ -193,6 +196,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     ).map((vendor) => ({
       providerId: `delegate-${vendor}`,
       providerName: t(`chat.model.delegate.${vendor}`),
+      vendor,
       models: [
         {
           id: `delegate-${vendor}:not-installed`,

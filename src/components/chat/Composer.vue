@@ -168,7 +168,7 @@ defineExpose({ reset: async () => shell.value?.reset() })
         :last-batch-size="lastAgentBatchSize"
       />
 
-      <ChatComposerSettingsPopover
+      <ChatModelPicker
         :model-id="displayModelId"
         :model-name="displayModelName"
         :model-groups="modelGroups"
@@ -176,20 +176,21 @@ defineExpose({ reset: async () => shell.value?.reset() })
         :effort-level="effortLevel"
         :effort-label="effortLabel"
         :effort-state="effortState"
+        :load-pending="modelLoadPending"
         :disabled="busy"
         :model-disabled="modelDisabled"
+        :permission-mode="permissionMode"
+        :permission-disabled="permissionDisabled"
         @update:model-id="onPickModel($event)"
         @update:effort-level="
           setReasoning($event === null ? {} : { level: $event })
         "
+        @update:permission-mode="emit('updatePermissionMode', $event)"
       />
 
       <ChatPermissionPrompt
-        :mode="permissionMode"
         :pending-prompts="pendingPrompts"
         :thread-id="threadId"
-        :disabled="permissionDisabled"
-        @update:mode="emit('updatePermissionMode', $event)"
         @allow="emit('respondApproval', $event, 'allow')"
         @deny="emit('respondApproval', $event, 'deny')"
         @cancel="emit('abort')"

@@ -86,6 +86,10 @@ export default defineNuxtConfig({
       scan: { globInclude: ['**/*.{vue,ts}'] },
       includeCustomCollections: true,
     },
+    // Logos of the vendors the model picker names (spec 120, `src/lib/models/providerIcon.ts`).
+    customCollections: [
+      { prefix: 'haex-brand', dir: './src/assets/brand-icons' },
+    ],
     serverBundle: false,
   },
   typescript: {

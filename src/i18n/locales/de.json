@@ -406,10 +406,26 @@
       "newlineHint": "Shift + Enter für eine neue Zeile",
       "settingsLabel": "Chat-Einstellungen",
       "settingsButton": "Modell- und Aufwandseinstellungen öffnen",
+      "modelPicker": {
+        "title": "Modell und Aufwand",
+        "close": "Schließen",
+        "rail": {
+          "label": "Anbieter",
+          "favorites": "Favoriten",
+          "settings": "KI-Einstellungen öffnen"
+        },
+        "showMore": "Mehr anzeigen",
+        "favoritesEmpty": "Noch keine Favoriten. Markiere ein Modell mit dem Stern.",
+        "favoritesError": "Die Favoriten konnten nicht gelesen oder gespeichert werden.",
+        "star": "{name} zu den Favoriten hinzufügen",
+        "unstar": "{name} aus den Favoriten entfernen",
+        "shortcut": "Ctrl+{n}",
+        "reasoning": {
+          "none": "Für dieses Modell lässt sich kein Aufwand einstellen.",
+          "title": "Aufwand"
+        }
+      },
       "settingsPopover": {
-        "title": "Chat-Einstellungen",
-        "modelLabel": "Modell",
-        "effortLabel": "Aufwand",
         "modelSearch": {
           "placeholder": "Modell suchen …",
           "noResults": "Kein Modell gefunden"
@@ -478,6 +494,11 @@
       "manual": "Manuell",
       "auto": "Automatisch",
       "plan": "Plan",
+      "description": {
+        "plan": "Nur Lesen läuft. Änderungen und riskante Aktionen werden blockiert.",
+        "manual": "Fragt vor jeder Aktion nach.",
+        "auto": "Lesen und Ändern laufen von selbst. Riskante Aktionen fragen weiterhin nach."
+      },
       "requestTitle": "Freigabe anfragen: {name}",
       "risky": "Riskante Aktion",
       "change": "Änderung",

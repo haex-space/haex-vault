@@ -11,7 +11,7 @@
  * therefore offers a single button that opens it, instead of duplicating
  * the model catalog here. Picking among models that DO exist happens
  * exclusively through the composer's own model control
- * (`ChatComposerSettingsPopover`) — see `[instance].vue`.
+ * (`ChatModelPicker`) — see `[instance].vue`.
  */
 const { t } = useI18n()
 const openSettings = useAction('wm.app.open')
