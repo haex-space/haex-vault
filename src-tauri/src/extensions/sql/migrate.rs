@@ -279,8 +279,18 @@ pub fn apply_pending(
     migrations: &[(String, String)],
     now_ms: i64,
 ) -> Result<Vec<String>, MigrationError> {
+    refresh_signers(db)?;
     let applying = APPLYING.lock().unwrap_or_else(PoisonError::into_inner);
     apply_pending_locked(&applying, db, extension_id, own, migrations, now_ms)
+}
+
+/// A registry change and the device-list change that authorizes its writer can arrive in separate
+/// sync groups. Re-read the effective list before signing migration writes, so this path does not
+/// depend on the session loop having processed the device-list notification first.
+pub(crate) fn refresh_signers(db: &VaultDb) -> Result<(), MigrationError> {
+    crate::sync::column_signer::refresh(db.database().as_ref())
+        .map(|_| ())
+        .map_err(|_| MigrationError::Unavailable)
 }
 
 /// [`apply_pending`] for a development version: the migrations it registers, with the same rules,

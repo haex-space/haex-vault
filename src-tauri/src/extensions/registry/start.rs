@@ -15,7 +15,7 @@ use crate::extensions::ids::TablePrefix;
 use crate::extensions::incompatible;
 use crate::extensions::protocol::{csp, prefix};
 use crate::extensions::sql::migrate::{
-    apply_pending_locked, applying, check_applied_kept, MigrationError,
+    apply_pending_locked, applying, check_applied_kept, refresh_signers, MigrationError,
 };
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
@@ -174,6 +174,7 @@ pub(crate) fn migrate(
     prepared: &Prepared,
     now_ms: i64,
 ) -> std::result::Result<Vec<String>, MigrationError> {
+    refresh_signers(db)?;
     let locked = applying().lock().unwrap_or_else(PoisonError::into_inner);
     let (offered, downgrade) = (prepared.migrations.clone(), prepared.downgrade);
     db.read_blocking(move |q| Ok(check_applied_kept(q, extension_id, &offered, downgrade)))
