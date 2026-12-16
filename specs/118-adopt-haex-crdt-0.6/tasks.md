@@ -365,14 +365,14 @@ every column applies, nothing is refused, no `haex-security` line.
       unknown-signer, cryptographically invalid, other-device, and removed-author-after-limit values are left alone;
       eligible values are signed again under the same HLC and queued; cover a second call and another key, an
       interrupted pass, a bad key; release a tag
-- [ ] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`; call `resign_rejected_once("attested-columns-1")` after the
+- [x] T056 [US4] Bump the tag in `src-tauri/Cargo.toml`; call `resign_rejected_once("attested-columns-1")` after the
       open (`src-tauri/src/instances/open.rs`), once the signers are loaded; test: eligible old local `0x01`
       foreign-author signatures become `0x02`, other columns are unchanged, a second open changes nothing, and a
       removed author's value after its limit stays invalid; a removed local signer is not used to vouch for anything
       (FR-022, SC-007)
 - [ ] T057 [US4] Manual check (quickstart M6), after T056: link a new device to the operator's vault and compare the
       row counts of the 13 tables of research R12 with the host
-- [ ] T058 [US4] `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` for `sync::` and `identity::`; file
+- [x] T058 [US4] `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` for `sync::` and `identity::`; file
       size and inline-test checks
 
 ---

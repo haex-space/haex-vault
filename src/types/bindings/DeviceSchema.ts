@@ -3,15 +3,15 @@
 /**
  * The version state of a device: what two devices compare before they sync (spec 059, FR-001).
  */
-export type DeviceSchema = {
+export type DeviceSchema = { 
 /**
  * The version of the sync protocol.
  */
-protocol: number,
+protocol: number, 
 /**
  * How many haex-vault migrations the device knows: how the vault's tables are built.
  */
-haexMigration: number,
+haexMigration: number, 
 /**
  * The version of the rules that track changes for the sync.
  */
