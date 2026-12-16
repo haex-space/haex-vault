@@ -61,16 +61,6 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
   const laptop = laptopDevice.page
   const phone = phoneDevice.page
 
-  const probe = await install(laptop, fixture('e2e', 'probe'))
-  await ctx.waitFor(
-    'the phone to verify the probe and start it',
-    async () => (await listed(phone, probe))?.statusHere === 'ready',
-    { timeoutMs: 60_000, fixed: true },
-  )
-  await openFromLauncher(laptop, probe)
-  await openFromLauncher(phone, probe)
-  ctx.step('installed on the laptop, verified and opened on the phone')
-
   const [laptopKey, phoneKey] = await Promise.all([
     laptopDevice.pubkey(),
     phoneDevice.pubkey(),
@@ -82,17 +72,43 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         laptopDevice.deviceList(),
         phoneDevice.deviceList(),
       ])
+      const laptopUuid = laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid
+      const phoneUuid = phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid
       return (
-        laptopDevices.some((device) => device.devicePubkey === laptopKey) &&
-        laptopDevices.some((device) => device.devicePubkey === phoneKey) &&
-        phoneDevices.some((device) => device.devicePubkey === laptopKey) &&
-        phoneDevices.some((device) => device.devicePubkey === phoneKey)
+        laptopUuid !== undefined &&
+        phoneUuid !== undefined &&
+        laptopDevices.some(
+          (device) =>
+            device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
+        ) &&
+        laptopDevices.some(
+          (device) =>
+            device.devicePubkey === phoneKey && device.vaultDeviceUuid === phoneUuid,
+        ) &&
+        phoneDevices.some(
+          (device) =>
+            device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
+        ) &&
+        phoneDevices.some(
+          (device) =>
+            device.devicePubkey === phoneKey && device.vaultDeviceUuid === phoneUuid,
+        )
       )
     },
     { timeoutMs: 60_000, fixed: true },
   )
   await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
   await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
+
+  const probe = await install(laptop, fixture('e2e', 'probe'))
+  await ctx.waitFor(
+    'the phone to verify the probe and start it',
+    async () => (await listed(phone, probe))?.statusHere === 'ready',
+    { timeoutMs: 60_000, fixed: true },
+  )
+  await openFromLauncher(laptop, probe)
+  await openFromLauncher(phone, probe)
+  ctx.step('installed on the laptop, verified and opened on the phone')
 
   const info = await probeRequest(laptop, probe, 'extension_get_info', {})
   const table = `${(info.result as { publicKey: string }).publicKey}__probe__items`
