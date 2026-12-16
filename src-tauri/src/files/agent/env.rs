@@ -342,6 +342,10 @@ impl SharesEnv for TauriSharesEnv {
         &self.confirm
     }
 
+    fn is_published_test_vault(&self) -> bool {
+        self.app.state::<AppState>().is_published_test_vault()
+    }
+
     fn storages(&self) -> Option<crate::files::peer::serve::storage::StorageOpener> {
         Some(crate::files::browser_commands::storage_opener(&self.app))
     }

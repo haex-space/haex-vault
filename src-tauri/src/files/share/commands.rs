@@ -32,6 +32,7 @@ pub async fn file_shares_list(
         db: &db,
         device: &device,
         own: &files.own,
+        published_test_vault: state.is_published_test_vault(),
     })
     .await
 }
@@ -50,6 +51,7 @@ pub async fn file_share_of(
             db: &db,
             device: &device,
             own: &files.own,
+            published_test_vault: state.is_published_test_vault(),
         },
         source,
         path,
@@ -64,17 +66,15 @@ pub async fn file_share_save(
     files: State<'_, FilesState>,
     args: FileShareSaveArgs,
 ) -> Result<FileShare, FilesError> {
-    // Spec 111 FR-005: the published test vault shares nothing.
-    state
-        .ensure_not_published_test_vault()
-        .map_err(|error| FilesError::new(FilesErrorCode::Blocked, error.to_string()))?;
     let (db, device) = here(&app, &state).await?;
+    let here = Here {
+        db: &db,
+        device: &device,
+        own: &files.own,
+        published_test_vault: state.is_published_test_vault(),
+    };
     manage::save_from(
-        &Here {
-            db: &db,
-            device: &device,
-            own: &files.own,
-        },
+        &here,
         args,
         Some(&crate::files::browser_commands::storage_opener(&app)),
     )
@@ -94,6 +94,7 @@ pub async fn file_share_revoke(
         db: &db,
         device: &device,
         own: &files.own,
+        published_test_vault: state.is_published_test_vault(),
     };
     manage::revoke(&here, share_id, vault_pubkey).await
 }
@@ -111,6 +112,7 @@ pub async fn file_share_delete(
             db: &db,
             device: &device,
             own: &files.own,
+            published_test_vault: state.is_published_test_vault(),
         },
         share_id,
     )
@@ -130,6 +132,7 @@ pub async fn file_shares_of_contact(
             db: &db,
             device: &device,
             own: &files.own,
+            published_test_vault: state.is_published_test_vault(),
         },
         contact_id,
     )

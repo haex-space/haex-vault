@@ -97,6 +97,8 @@ pub struct Here<'a> {
     /// This device's `vault_device_uuid`.
     pub device: &'a str,
     pub own: &'a OwnPlaces,
+    /// Session classification, checked here as this writer is also used by agent actions.
+    pub published_test_vault: bool,
 }
 
 fn failed(error: crate::error::HaexError) -> FilesError {
@@ -188,6 +190,12 @@ pub async fn save_from(
     args: FileShareSaveArgs,
     storages: Option<&StorageOpener>,
 ) -> Result<FileShare, FilesError> {
+    if here.published_test_vault {
+        return Err(FilesError::new(
+            FilesErrorCode::Blocked,
+            "published test vaults cannot share files",
+        ));
+    }
     let device = here.device.to_owned();
     let new = match (&args.share_id, &args.source) {
         (Some(_), _) => None,

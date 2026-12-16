@@ -39,10 +39,22 @@ pub fn check_with(
     developer_mode: bool,
     expected: Expected<'_>,
 ) -> haex_crdt::Result<Eligibility> {
+    let published = published::matches(q, expected)?;
+    check_session(q, developer_mode, published)
+}
+
+/// Checks eligibility against the classification fixed at this vault session's unlock.
+/// Services and the UI use this snapshot so a transient fingerprint read error cannot leave the
+/// session unrestricted while a later self-test read reports it as published.
+pub fn check_session(
+    q: &mut impl Query,
+    developer_mode: bool,
+    published: bool,
+) -> haex_crdt::Result<Eligibility> {
     if !developer_mode {
         return Ok(Eligibility::Refused(Refusal::DeveloperModeOff));
     }
-    if published::matches(q, expected)? {
+    if published {
         return Ok(Eligibility::Published);
     }
     if read_state(q)?.declared {

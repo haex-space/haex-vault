@@ -51,6 +51,9 @@ pub trait SharesEnv: Send + Sync {
     fn own(&self) -> OwnPlaces;
 
     fn confirm(&self) -> &ShareConfirm;
+    fn is_published_test_vault(&self) -> bool {
+        false
+    }
 
     /// Opens a storage of this vault, for a share of it (T081); none: storages are not shared.
     fn storages(&self) -> Option<StorageOpener> {
@@ -173,6 +176,7 @@ impl<E: SharesEnv + 'static> NativeExecutor for SharesAgent<E> {
             db: &db,
             device: &device,
             own: &own,
+            published_test_vault: self.env.is_published_test_vault(),
         };
         let result = match action_id {
             "files.shares.list" => {
