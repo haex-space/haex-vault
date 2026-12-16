@@ -22,7 +22,7 @@ Conventional Commits, English, short, with no tool or model attribution lines, a
 descriptions. A pull request merges with rebase-merge or a merge commit, never squash. Cargo builds run in the
 memory-limited scope used by the sibling specs (`quickstart.md` of spec 108), through the devShell and the host
 bridge: `CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q -p MemoryMax=10G -p
-MemorySwapMax=0 nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml
+MemorySwapMax=0 nix develop --command scripts/with-nix-gl.sh cargo test --manifest-path src-tauri/Cargo.toml
 --lib -j 1 <filter>`. wasmtime's compiler is heavy to build: ask before raising the limit. The package is named `haex`.
 Before a task authors a new named function, struct or module, consult the graph (`graphify query "<intent>"`, spaex
 fragment `graphify-first-authoring`); the candidates already evaluated for this spec are in `research.md` R5 and R8.
@@ -440,12 +440,15 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
+      Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted
+      `extension_web_fetch` from a backend, a picker answered after the wall-clock limit, and a shell plus a file watch
+      started by a backend that end when the vault is locked (research R14, `end_all_running`).
 - [x] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
 - [x] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
 - [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
-      `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
+      `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-gl.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
       module (do not fix unrelated warnings), `nix develop --command pnpm typecheck`, and every `pnpm check:*` (also through `nix develop --command`) that the install-dialog change
       touches. Put the exact commands and results in the pull request description.
 - [ ] T061 Open pull request A (feature branch to `main`, rebase-merge), then, after merge, delete the worktree
@@ -571,19 +574,19 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       `fs/dialogs_tests.rs` with a fake `Dialogs` that never answers: through a backend the call ends at the shortened
       user-wait bound with `timeout`, and a late answer from the fake does not change the result of the next call. Say in
       the module comment that the operating system's picker is not withdrawn.
-- [ ] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
+- [x] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
       cancellation-aware worker, and a shell session, a file watch and a model job each started by a component, run
       `gate.request_close()` plus `drain_with` (shortened windows) and assert `DrainOutcome::Drained`, that the invocation
       ended with `cancelled`, the worker released its cloned `CallContext` and tracked `VaultDb` within the drain window,
       and the shell, watch and job are gone (use the registries' counts:
       `host.shells`, `host.fs.watches`, `JobRegistry`). Add to `backend/gate_tests.rs`: after `cancel_all` a new `enter`
       is refused with `Cancelled`. See them fail.
-- [ ] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
+- [x] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
       makes `enter` return `Cancelled`, never cleared). Put the hook in one
       function `backend::cancel_on_close(token, backend_gate)` that awaits `token.cancelled()` and calls `cancel_all()`;
       `src-tauri/src/app_setup.rs` (near the media server start) spawns it on the vault gate, and T075 calls the same
       function with its test gate. Make T075's gate case pass.
-- [ ] T077 [US3] Make the rest of T075 pass: whatever a backend starts must end at the close. Read where each ends today
+- [x] T077 [US3] Make the rest of T075 pass: whatever a backend starts must end at the close. Read where each ends today
       (`registry/lifecycle.rs` lines 159-163 `end_all` / `close_all`, the `ChildRegistry` for shell processes, the model job
       registry's `cancel_all`); if the close does not reach a kind (file watch, peer lobby, mail watch, model job), add the
       end to the close path at the smallest place that already owns that kind, and record in `research.md` R14 which kind
@@ -591,14 +594,14 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### Documents, checks, delivery
 
-- [ ] T078 [P] Correct `docs/plans/2026-12-04-wasm-backend-design.md` line 73 ("not allowlisted for backends") with a pointer to
+- [x] T078 [P] Correct `docs/plans/2026-12-04-wasm-backend-design.md` line 73 ("not allowlisted for backends") with a pointer to
       the amendment (research R6, ADR-0030). Update `specs/110-wasm-extension-backend/checklists/requirements.md` for
       FR-025 to FR-032, SC-010 to SC-012,
       and check each FR and SC changed by the amendment against a test or a rig step; list any that has none in the PR.
-- [ ] T079 [P] Add the author checklist of `contracts/bridge-backend.md` §2 to the doc comments of `bridge/allowlist.rs` (one
+- [x] T079 [P] Add the author checklist of `contracts/bridge-backend.md` §2 to the doc comments of `bridge/allowlist.rs` (one
       comment above `CORE`) so an author adding a bridge method meets it. Open an issue in `haex-space/vault-sdk` for the
       template and docs: the author rule now matters for every method, and a backend can call all of them.
-- [ ] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
+- [x] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
       its task description instead and tick them there): a granted `extension_web_fetch`, a picker answered late, and a
       shell plus a watch ended by locking the vault.
 - [ ] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`

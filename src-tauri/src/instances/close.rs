@@ -116,6 +116,8 @@ pub fn begin_close(ctx: &CloseContext<'_>) -> bool {
     ctx.voice.cancel_for_close();
     // A model job reads the grants between its steps; it must not hold the vault open.
     ctx.app_state.extensions().model_jobs().cancel_all();
+    // What frames and backends started (shells, watches, lobbies) ends with the session (spec 110, FR-027).
+    ctx.app_state.extensions().end_all_running();
     // A copied password does not outlive the vault (spec 034, FR-006).
     ctx.app_state.clipboard().clear_now();
     ctx.effects.show_closing_page();

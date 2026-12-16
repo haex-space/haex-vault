@@ -35,6 +35,8 @@ struct ExtensionGate {
     state: Mutex<State>,
     changed: Condvar,
     cancel: Arc<AtomicBool>,
+    /// The vault session is ending: the cancel flag stays set (see [`Gate::cancel_all`]).
+    closed: AtomicBool,
 }
 
 impl ExtensionGate {
@@ -48,6 +50,8 @@ pub struct Gate {
     gates: Mutex<HashMap<Uuid, Arc<ExtensionGate>>>,
     /// Device-wide bound for calls waiting at an extension transition.
     waiting_device: Mutex<usize>,
+    /// The vault session is ending: nothing enters any more.
+    closed: AtomicBool,
 }
 
 /// A call inside the gate. Dropping it lets a waiting change go on.
@@ -88,6 +92,9 @@ impl Gate {
         max_waiters: usize,
         max_device_waiters: usize,
     ) -> Result<Entered, InvocationError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(InvocationError::Cancelled);
+        }
         let gate = self.of(extension);
         {
             let mut state = gate.state();
@@ -110,7 +117,7 @@ impl Gate {
                 *waiting_device += 1;
                 drop(waiting_device);
                 loop {
-                    if state.generation != generation {
+                    if state.generation != generation || self.closed.load(Ordering::Acquire) {
                         state.waiting -= 1;
                         *self
                             .waiting_device
@@ -139,6 +146,37 @@ impl Gate {
             state.entered += 1;
         }
         Ok(Entered { gate })
+    }
+
+    /// The extensions that ever ran, or tried to run, a backend call in this process.
+    pub fn extensions(&self) -> Vec<Uuid> {
+        self.gates
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keys()
+            .copied()
+            .collect()
+    }
+
+    /// The vault session ends (spec 110, FR-027): every call that runs or waits is cancelled and
+    /// none enters again. Never undone: the process ends with the session, and a late call must
+    /// not start in the window between the close and the end.
+    pub fn cancel_all(&self) {
+        self.closed.store(true, Ordering::Release);
+        let gates: Vec<_> = self
+            .gates
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .cloned()
+            .collect();
+        for gate in gates {
+            gate.closed.store(true, Ordering::Release);
+            gate.cancel.store(true, Ordering::Release);
+            // Take the lock once so a waiter that is between its check and its wait sees it.
+            drop(gate.state());
+            gate.changed.notify_all();
+        }
     }
 
     /// End the running calls of `extension` and apply `change` with none running and none starting.
@@ -177,7 +215,10 @@ struct Restore<'a>(&'a Arc<ExtensionGate>);
 
 impl Drop for Restore<'_> {
     fn drop(&mut self) {
-        self.0.cancel.store(false, Ordering::Release);
+        // After the vault's close the flag stays set.
+        if !self.0.closed.load(Ordering::Acquire) {
+            self.0.cancel.store(false, Ordering::Release);
+        }
         let mut state = self.0.state();
         state.generation = state.generation.wrapping_add(1);
         state.applying = false;

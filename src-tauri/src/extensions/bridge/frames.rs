@@ -133,6 +133,18 @@ impl FrameRegistry {
         session
     }
 
+    /// The extensions that have a frame open.
+    pub fn extension_ids(&self) -> Vec<Uuid> {
+        let mut ids: Vec<Uuid> = self
+            .sessions()
+            .values()
+            .map(|session| session.extension_id)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
     /// Ends a session and its tool connection.
     pub fn close(&self, frame: &str) -> Option<Arc<FrameSession>> {
         let mut sessions = self.sessions();

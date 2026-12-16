@@ -158,6 +158,11 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
     };
     // Spec 109: frames read their big files from this server, so their policy names its
     // origin and the file calls reach it; both before any frame starts.
+    // Spec 110 (FR-027): the end of the vault session cancels every backend call.
+    tauri::async_runtime::spawn(extensions::backend::cancel_on_close(
+        app.state::<AppState>().gate().token(),
+        Arc::clone(&host),
+    ));
     host.set_stream_origin(media.origin());
     host.fs.set_media(media.clone());
     app.manage(media);

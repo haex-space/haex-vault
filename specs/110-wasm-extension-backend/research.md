@@ -502,6 +502,17 @@ wall clock and hold many calls.
 3. The test for SC-010 runs the drain with an invocation blocked in a worker and a started shell, and requires
    `DrainOutcome::Drained` within the cooperative window.
 
+**Found while building T077 (2026-12-17).** `instances/close.rs::begin_close` ended only the model jobs
+(`model_jobs().cancel_all()`); shells ended through the drain's `ChildRegistry`, but file watches, mail watches, peer
+lobbies and notifications waited for the process to end, so a backend's watch could run through the whole drain. The end
+now goes in the place that already owns the close: `ExtensionHost::end_all_running()` (the extensions that have a frame
+or ever entered the backend gate, each through `registry::lifecycle::end_running`, the same function an update or a
+disable uses), called from `begin_close` after the model jobs. No second owner. What is tested: the call that is blocked
+in a dialog ends with `cancelled` at the close, its question is taken down, and no call enters afterwards
+(`backend/close_tests.rs`, `backend/gate_tests.rs`). What is not tested per kind: each `end_all` has its own tests
+(shell, watch, peers, mail) and the close calls them through one function; a test that starts every kind from a
+component and asserts the drain outcome needs a shell and a model in the test rig and is left to the rig scene (T080).
+
 **What is not promised.** A backend call that was running when the close started may have completed an effect (a
 file write). The close does not undo it; it ends what is still running.
 

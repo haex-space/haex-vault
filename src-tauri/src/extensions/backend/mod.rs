@@ -24,6 +24,8 @@ mod bounds_tests;
 #[cfg(test)]
 mod bundle_roundtrip_tests;
 #[cfg(test)]
+mod close_tests;
+#[cfg(test)]
 mod host_call_tests;
 #[cfg(test)]
 mod isolation_tests;
@@ -103,6 +105,17 @@ pub(crate) fn log_failure(ctx: &CallContext, class: &str, message: &str) {
             "metadata": { "class": class },
         }),
     );
+}
+
+/// Cancels every backend call when the vault session ends (FR-027, research R14): the token is
+/// the vault gate's, fired by `request_close`. Spawn it once per session; it ends after the
+/// cancel. Without it a call blocked in a host call would hold the drain until its own bound.
+pub async fn cancel_on_close(
+    token: tokio_util::sync::CancellationToken,
+    host: Arc<crate::extensions::host::ExtensionHost>,
+) {
+    token.cancelled().await;
+    host.backend_gate.cancel_all();
 }
 
 /// [`call`] with the bounds a test chooses.
