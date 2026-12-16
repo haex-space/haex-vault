@@ -2,11 +2,12 @@
 //! text layer, Word and Writer documents and spreadsheets, and images sized for a model
 //! ([`image`]). Input up to [`INPUT_LIMIT`], output up to
 //! [`TEXT_CHARS`] characters; a parser that fails or panics gives a note instead of text, never an
-//! error the agent cannot act on.
+//! error the agent cannot act on. The brain takes the whole text of a PDF through
+//! [`pdf::brain_text`], under its own limit.
 
 pub mod image;
 mod office;
-mod pdf;
+pub mod pdf;
 
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -112,6 +113,10 @@ pub fn limited(mut text: String) -> Extracted {
 #[cfg(test)]
 #[path = "pdf_tests.rs"]
 mod pdf_tests;
+
+#[cfg(test)]
+#[path = "pdf_brain_tests.rs"]
+mod pdf_brain_tests;
 
 #[cfg(test)]
 #[path = "office_tests.rs"]
