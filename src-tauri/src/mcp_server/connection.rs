@@ -221,17 +221,13 @@ async fn admit(core: &Arc<Core>, greeting: &Greeting) -> Admission {
                     .db
                     .write(move |tx| {
                         registry::touch(tx, device, id, now)?;
-                        Ok((
-                            registry::load_rights(tx, device, id)?,
-                            crate::agent_profiles::store::active(tx)?,
-                        ))
+                        registry::load_rights(tx, device, id)
                     })
                     .await;
                 return match refreshed {
-                    Ok((rights, active_profile)) => Admission::Known(Box::new(SessionAgent {
+                    Ok(rights) => Admission::Known(Box::new(SessionAgent {
                         id,
                         rights,
-                        active_profile,
                         mode,
                         client_name,
                         delegate_thread: None,

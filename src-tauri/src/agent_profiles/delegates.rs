@@ -1,9 +1,10 @@
 //! The update of the Abo-Agents (spec 083 PR J, FR-031): before it a delegate (Claude Code, Codex)
-//! was an agent with memberships of its own; now its models are the subjects. The memberships of a
-//! delegate's row become memberships of every model of its provider, and the row's memberships are
-//! deleted by an ordinary delete, so the other devices converge and nothing a profile limited is
-//! given wider rights: what the delegate was in, its models are in. A delegate whose provider has
-//! no models yet keeps its memberships until the next open, when they can be converted.
+//! was an agent with memberships of its own; now its provider is the subject (FR-034), and its
+//! models follow it. The membership of a delegate's row becomes that of the providers of its vendor,
+//! and the row's membership is deleted by an ordinary delete, so the other devices converge and
+//! nothing a profile limited is given wider rights: what the delegate was in, its models are in. A
+//! delegate whose vendor has no provider yet keeps its membership until the next open, when it can be
+//! converted.
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
@@ -24,8 +25,9 @@ fn vendor_of(kind: AgentKind) -> Option<&'static str> {
     }
 }
 
-/// Moves the memberships of every delegate row to the models of its provider. Returns how many
-/// delegate rows were converted; run on every open, a vault that is current has nothing to do.
+/// Moves the membership of every delegate row to the providers of its vendor. A provider that is in
+/// a profile already keeps it: a choice made on the provider is newer than the row's. Returns how
+/// many delegate rows were converted; run on every open, a vault that is current has nothing to do.
 pub fn convert_memberships(tx: &mut CrdtTransaction<'_>) -> haex_crdt::Result<usize> {
     let rows = tx.query_map(
         "SELECT id, kind FROM haex_mcp_agents WHERE kind <> 'external'",
@@ -42,23 +44,23 @@ pub fn convert_memberships(tx: &mut CrdtTransaction<'_>) -> haex_crdt::Result<us
             continue;
         };
         let subject = Subject::Agent(id);
-        let memberships = store::memberships(tx, &subject)?;
-        if memberships.profiles.is_empty() {
+        let Some(&profile) = store::memberships(tx, &subject)?.profiles.first() else {
+            continue;
+        };
+        let of_vendor: Vec<_> = providers
+            .iter()
+            .filter(|provider| {
+                provider.kind == ProviderKind::CliDelegate
+                    && provider.adapter.as_deref() == Some(vendor)
+            })
+            .collect();
+        if of_vendor.is_empty() {
             continue;
         }
-        let mut models_of_vendor = Vec::new();
-        for provider in providers.iter().filter(|provider| {
-            provider.kind == ProviderKind::CliDelegate
-                && provider.adapter.as_deref() == Some(vendor)
-        }) {
-            models_of_vendor.extend(models::list_models_by_provider(tx, provider.id)?);
-        }
-        if models_of_vendor.is_empty() {
-            continue;
-        }
-        for model in &models_of_vendor {
-            for profile in &memberships.profiles {
-                store::add_member(tx, &Subject::Model(model.id.clone()), *profile)?;
+        for provider in of_vendor {
+            let target = Subject::Provider(provider.id);
+            if store::memberships(tx, &target)?.profiles.is_empty() {
+                store::set_membership(tx, &target, profile)?;
             }
         }
         store::remove_all_memberships(tx, &subject)?;
@@ -139,13 +141,20 @@ pub fn convert_autonomy_settings(
                 && matches!(provider.adapter.as_deref(), Some("claude" | "codex"))
         })
     {
+        profiles.extend(store::memberships(tx, &Subject::Provider(provider.id))?.profiles);
+        // The rows a model had before it followed its provider stay until the update deletes them.
         for model in models::list_models_by_provider(tx, provider.id)? {
-            profiles.extend(store::memberships(tx, &Subject::Model(model.id))?.profiles);
+            let stale = tx.query_map(
+                "SELECT profile_id FROM haex_agent_profile_members WHERE subject = ?1",
+                params![Subject::Model(model.id).key()],
+                |row| row.get::<_, String>(0),
+            )?;
+            profiles.extend(stale.iter().filter_map(|text| Uuid::parse_str(text).ok()));
         }
     }
 
-    // A delegate whose provider has no models yet retains its memberships until a later open.
-    // Seed those profiles too, so the conversion remains complete when the models arrive.
+    // A delegate whose vendor has no provider yet retains its membership until a later open. Seed
+    // that profile too, so the conversion remains complete when the provider arrives.
     let delegate_rows = tx.query_map(
         "SELECT id, kind FROM haex_mcp_agents WHERE kind <> 'external'",
         params![],

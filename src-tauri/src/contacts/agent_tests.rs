@@ -138,8 +138,8 @@ fn renumber(value_id: &str) -> ContactPatch {
     }
 }
 
-/// A registered agent that is the only member of an active profile, in a vault of its own.
-async fn member_of_active_profile() -> (
+/// A registered agent that is the only member of a profile, in a vault of its own.
+async fn member_of_a_profile() -> (
     crate::agent_profiles::test_support::Vault,
     uuid::Uuid,
     uuid::Uuid,
@@ -150,8 +150,7 @@ async fn member_of_active_profile() -> (
     let profile = uuid::Uuid::new_v4();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Mit Kontakten")?;
-        store::add_member(tx, &Subject::Agent(agent), profile)?;
-        store::set_active(tx, profile)?;
+        store::set_membership(tx, &Subject::Agent(agent), profile)?;
         Ok(())
     })
     .await

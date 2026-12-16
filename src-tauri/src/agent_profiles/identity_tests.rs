@@ -39,8 +39,8 @@ async fn two_agents_in_different_profiles_get_different_file_grants() {
             .storages
             .insert("s1".to_owned(), AccessLevel::Read);
         store::set_rights(tx, profile, &rights)?;
-        store::add_member(tx, &Subject::Agent(member), profile)?;
-        store::set_active(tx, profile)
+        store::set_membership(tx, &Subject::Agent(member), profile)?;
+        Ok(())
     })
     .await
     .expect("profile");
@@ -64,8 +64,8 @@ async fn an_answer_is_written_into_the_profile_it_was_asked_in_and_nowhere_else(
     let profile = Uuid::new_v4();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Frage")?;
-        store::add_member(tx, &Subject::Agent(agent), profile)?;
-        store::set_active(tx, profile)
+        store::set_membership(tx, &Subject::Agent(agent), profile)?;
+        Ok(())
     })
     .await
     .expect("profile");
@@ -86,19 +86,6 @@ async fn an_answer_is_written_into_the_profile_it_was_asked_in_and_nowhere_else(
     assert!(written);
     let (rights, _) = identity.rights(&v.db).await.expect("rights");
     assert_eq!(rights.files.folders["s1/f1"], right);
-
-    // The active profile does not decide for an external agent, so switching it while a question is
-    // open does not stop the answer.
-    v.db.write(|tx| store::set_active(tx, STANDARD_PROFILE_ID))
-        .await
-        .expect("switch");
-    let written = identity
-        .remember(&v.db, profile, |rights| {
-            rights.files.device = true;
-        })
-        .await
-        .expect("remember");
-    assert!(written);
 
     // The user moves the agent to another profile while a question is open: the answer is not written
     // into the profile it was asked in.

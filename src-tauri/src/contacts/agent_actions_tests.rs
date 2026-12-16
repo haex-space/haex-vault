@@ -123,8 +123,7 @@ async fn an_external_agent_reaches_contacts_only_with_the_grant_of_its_profile()
         let mut rights = Rights::default();
         rights.contacts.all = Some(AccessLevel::Read);
         store::set_rights(tx, profile, &rights)?;
-        store::add_member(tx, &Subject::Agent(agent_a), profile)?;
-        store::set_active(tx, profile)?;
+        store::set_membership(tx, &Subject::Agent(agent_a), profile)?;
         Ok(())
     })
     .await

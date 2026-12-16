@@ -1,5 +1,5 @@
 //! The three tables of spec 083 (data-model.md): profiles, their rights rows and the memberships of
-//! subjects, and the active profile (a vault preference). Reads take `&mut impl Query` (a transaction or the read-only view), writes take the
+//! subjects. Reads take `&mut impl Query` (a transaction or the read-only view), writes take the
 //! CRDT transaction, so a caller can read and write in one `write`. Deletes are explicit, so each
 //! row leaves its own delete marker (the tables have no cascading foreign key).
 
@@ -31,6 +31,9 @@ pub enum StoreError {
     /// The selected profile was deleted before the assignment transaction.
     #[error("the selected profile no longer exists")]
     ProfileMissing,
+    /// A model is in the profile of its provider and has none of its own (FR-034).
+    #[error("a model follows its provider and has no membership of its own")]
+    ModelHasNone,
     #[error(transparent)]
     Db(#[from] haex_crdt::Error),
 }
@@ -50,19 +53,6 @@ impl From<StoreError> for haex_crdt::Error {
 pub struct Profile {
     pub id: Uuid,
     pub name: String,
-}
-
-/// Where the active profile is kept: one vault preference, synced to every device.
-pub const ACTIVE_KEY: &str = "agent_profile.active";
-
-/// The active profile as stored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Active {
-    /// Nothing stored: "Standard".
-    Unset,
-    Profile(Uuid),
-    /// A value this build cannot read: fails closed.
-    Unreadable,
 }
 
 fn profile_of(row: &haex_crdt::rusqlite::Row<'_>) -> haex_crdt::rusqlite::Result<Option<Profile>> {
@@ -208,34 +198,9 @@ pub fn remove_storage_rights(
     Ok(())
 }
 
-/// The active profile as stored (data-model.md, "The active profile").
-pub fn active(q: &mut impl Query) -> haex_crdt::Result<Active> {
-    Ok(
-        match crate::storage::preferences::get(
-            q,
-            crate::storage::preferences::PrefScope::Vault,
-            ACTIVE_KEY,
-        )? {
-            None => Active::Unset,
-            Some(text) => Uuid::parse_str(&text).map_or(Active::Unreadable, Active::Profile),
-        },
-    )
-}
-
-/// Makes `profile` the active one; "Standard" removes the value, which is how it is unset.
-pub fn set_active(tx: &mut CrdtTransaction<'_>, profile: Uuid) -> haex_crdt::Result<()> {
-    use crate::storage::preferences::{delete, insert_or_update, PrefScope};
-    if profile == STANDARD_PROFILE_ID {
-        delete(tx, PrefScope::Vault, ACTIVE_KEY)?;
-    } else {
-        insert_or_update(tx, PrefScope::Vault, ACTIVE_KEY, &profile.to_string())?;
-    }
-    Ok(())
-}
-
 /// Deletes a profile with its rights rows and its member rows, in one write, each an explicit
-/// delete, and makes "Standard" active when it was the active one. Returns how many subjects were
-/// members of it (FR-009).
+/// delete; its members are in "Standard" afterwards. Returns how many subjects were members of it
+/// (FR-009).
 pub fn delete_profile(tx: &mut CrdtTransaction<'_>, id: Uuid) -> Result<usize, StoreError> {
     if id == STANDARD_PROFILE_ID {
         return Err(StoreError::StandardFixed);
@@ -253,8 +218,5 @@ pub fn delete_profile(tx: &mut CrdtTransaction<'_>, id: Uuid) -> Result<usize, S
         "DELETE FROM haex_agent_profiles WHERE id = ?1",
         params![id.to_string()],
     )?;
-    if active(tx)? == Active::Profile(id) {
-        set_active(tx, STANDARD_PROFILE_ID)?;
-    }
     Ok(moved)
 }

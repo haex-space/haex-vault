@@ -1,5 +1,5 @@
-//! Tests for the update of the Abo-Agents (spec 083 PR J, FR-027, FR-031): a delegate's memberships
-//! become those of its models, its models are listed like any model, and its row is no agent.
+//! Tests for the update of the Abo-Agents (spec 083 PR J, FR-027, FR-031): a delegate's membership
+//! becomes that of its provider, its models are listed like any model, and its row is no agent.
 
 use uuid::Uuid;
 
@@ -76,11 +76,11 @@ async fn the_models_of_a_delegates_provider_are_listed_and_its_row_is_not() {
         .find(|subject| subject.name.starts_with("Sonnet"))
         .expect("its model is listed");
     assert_eq!(sonnet.kind, SubjectKind::Builtin);
-    assert!(sonnet.available && sonnet.in_standard);
+    assert_eq!(sonnet.profile_id, super::STANDARD_PROFILE_ID.to_string());
 }
 
 #[tokio::test]
-async fn the_memberships_of_a_delegate_move_to_its_models_once() {
+async fn the_membership_of_a_delegate_moves_to_its_provider_once() {
     let v = vault();
     let (device, provider_id, profile) = (v.device, Uuid::new_v4(), Uuid::new_v4());
     let agent = delegate_id(device, AgentKind::ClaudeCodeDelegate);
@@ -98,19 +98,24 @@ async fn the_memberships_of_a_delegate_move_to_its_models_once() {
             1,
         )?;
         store::create_profile(tx, profile, "Streng")?;
-        store::add_member(tx, &Subject::Agent(agent), profile)
+        store::set_membership(tx, &Subject::Agent(agent), profile)
     })
     .await
     .expect("setup");
 
     assert_eq!(v.db.write(convert_memberships).await.expect("convert"), 1);
+    let on_provider =
+        v.db.read(move |q| store::memberships(q, &Subject::Provider(provider_id)))
+            .await
+            .expect("read");
+    assert_eq!(on_provider.profiles, vec![profile], "its provider is in it");
     for remote in ["sonnet", "opus"] {
         let id = format!("{provider_id}:{remote}");
-        let memberships =
-            v.db.read(move |q| store::memberships(q, &Subject::Model(id.clone())))
+        let (got, _) =
+            v.db.read(move |q| super::resolve::profile_of(q, &Subject::Model(id.clone())))
                 .await
                 .expect("read");
-        assert_eq!(memberships.profiles, vec![profile], "{remote} is in it");
+        assert_eq!(got, profile, "{remote} follows its provider");
     }
     let delegate =
         v.db.read(move |q| store::memberships(q, &Subject::Agent(agent)))
@@ -125,7 +130,7 @@ async fn the_memberships_of_a_delegate_move_to_its_models_once() {
 }
 
 #[tokio::test]
-async fn a_delegate_without_models_keeps_its_memberships_until_there_are_some() {
+async fn a_delegate_without_a_provider_keeps_its_membership_until_there_is_one() {
     let v = vault();
     let (device, profile) = (v.device, Uuid::new_v4());
     let agent = delegate_id(device, AgentKind::CodexDelegate);
@@ -140,7 +145,7 @@ async fn a_delegate_without_models_keeps_its_memberships_until_there_are_some() 
             1,
         )?;
         store::create_profile(tx, profile, "Streng")?;
-        store::add_member(tx, &Subject::Agent(agent), profile)
+        store::set_membership(tx, &Subject::Agent(agent), profile)
     })
     .await
     .expect("setup");
