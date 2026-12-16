@@ -5,11 +5,11 @@ import type { DuplicatePair } from "./DuplicatePair";
 /**
  * What "Merge duplicates" shows.
  */
-export type DuplicatesOverview = { 
+export type DuplicatesOverview = {
 /**
  * Merge on their own, unless [`Self::held_back`].
  */
-clear: Array<DuplicateGroup>, uncertain: Array<DuplicatePair>, 
+clear: Array<DuplicateGroup>, uncertain: Array<DuplicatePair>,
 /**
  * So many would merge at once that the person confirms them first (FR-007).
  */
