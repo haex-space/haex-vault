@@ -1,6 +1,8 @@
 //! Text of PDFs for agents (research R8): the text layer, a scan without one, a file encrypted
-//! without a user password, a broken one, a panic in the parser, and the limits of FR-035.
+//! without a user password, a broken one, a page with an inline image, a panic in the parser,
+//! and the limits of FR-035.
 
+use super::pdf_brain_tests::pdf_of_contents;
 use super::{
     from_bytes, from_file, guarded, limited, Extracted, NOTE_SCANNED, NOTE_TOO_LARGE,
     NOTE_UNREADABLE, TEXT_CHARS,
@@ -44,6 +46,22 @@ fn a_scan_without_text_gets_a_note() {
         from_bytes("scan.pdf", &fixture("scan.pdf")),
         Extracted::NoText(NOTE_SCANNED)
     );
+}
+
+#[test]
+fn a_page_with_next_line_text_and_an_inline_image_gives_all_its_text() {
+    let content = b"BT /F1 12 Tf 14 TL 20 800 Td (First line of the page) Tj \
+(Second line after the quote) ' ET\n\
+BI /W 1 /H 1 /BPC 8 /CS /G ID \x7f EI\n\
+BT /F1 12 Tf 20 700 Td (Line after the inline image) Tj ET\n";
+    let text = text(from_bytes("bild.pdf", &pdf_of_contents([content.to_vec()])));
+    for line in [
+        "First line of the page",
+        "Second line after the quote",
+        "Line after the inline image",
+    ] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
 }
 
 #[test]
