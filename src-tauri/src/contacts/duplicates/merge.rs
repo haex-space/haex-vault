@@ -38,7 +38,8 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str) -> Result<
     };
     let into = store::load(tx, winner)?;
 
-    move_values(tx, winner, &into.values, &from.values)?;
+    let dropped = move_values(tx, winner, &into.values, &from.values)?;
+    follow_dropped_values(tx, loser, &dropped)?;
     fill_head(tx, winner, &into.head, &from.head)?;
     if into.photo.is_none() {
         if let Some(photo) = from.photo.as_deref() {
@@ -84,21 +85,23 @@ fn move_values(
     winner: &str,
     have: &[Value],
     from: &[Value],
-) -> Result<()> {
-    let mut held: Vec<(String, String)> = have
+) -> Result<BTreeMap<String, String>> {
+    let mut held: Vec<(String, String, String)> = have
         .iter()
-        .map(|value| (value.kind.clone(), value.value.clone()))
+        .map(|value| (value.kind.clone(), value.value.clone(), value.id.clone()))
         .collect();
+    let mut dropped = BTreeMap::new();
     let mut next: BTreeMap<String, i64> = BTreeMap::new();
     for value in have {
         let slot = next.entry(value.kind.clone()).or_insert(0);
         *slot = (*slot).max(value.position + 1);
     }
     for value in from {
-        if held
+        if let Some((_, _, equal)) = held
             .iter()
-            .any(|(kind, text)| *kind == value.kind && same_value(kind, text, &value.value))
+            .find(|(kind, text, _)| *kind == value.kind && same_value(kind, text, &value.value))
         {
+            dropped.insert(value.id.clone(), equal.clone());
             continue;
         }
         let position = next.entry(value.kind.clone()).or_insert(0);
@@ -107,7 +110,54 @@ fn move_values(
             params![winner, *position, value.id],
         )?;
         *position += 1;
-        held.push((value.kind.clone(), value.value.clone()));
+        held.push((value.kind.clone(), value.value.clone(), value.id.clone()));
+    }
+    Ok(dropped)
+}
+
+/// A raw contact of the loser says which data row holds which value (spec 051 R6). A value that
+/// went away because the winner holds an equal one must still be there for that row: otherwise
+/// the next run reads the row as deleted in HaexVault and deletes it on the phone.
+fn follow_dropped_values(
+    tx: &mut CrdtTransaction<'_>,
+    loser: &str,
+    dropped: &BTreeMap<String, String>,
+) -> Result<()> {
+    if dropped.is_empty() {
+        return Ok(());
+    }
+    let links: Vec<(String, String)> = tx.query_map(
+        "SELECT id, base FROM haex_contacts_phone_links WHERE contact_id = ?1",
+        params![loser],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    for (id, base) in links {
+        let Ok(mut base) = serde_json::from_str::<serde_json::Value>(&base) else {
+            continue;
+        };
+        let mut changed = false;
+        if let Some(mapping) = base.get_mut("mapping").and_then(|m| m.as_object_mut()) {
+            for target in mapping.values_mut() {
+                if let Some(equal) = target.as_str().and_then(|text| dropped.get(text)) {
+                    *target = serde_json::Value::String(equal.clone());
+                    changed = true;
+                }
+            }
+        }
+        if let Some(values) = base.get_mut("haexValues").and_then(|m| m.as_object_mut()) {
+            for (old, equal) in dropped {
+                if let Some(entry) = values.remove(old) {
+                    values.entry(equal.clone()).or_insert(entry);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            tx.execute(
+                "UPDATE haex_contacts_phone_links SET base = ?1 WHERE id = ?2",
+                params![base.to_string(), id],
+            )?;
+        }
     }
     Ok(())
 }

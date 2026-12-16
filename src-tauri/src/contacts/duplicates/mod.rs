@@ -9,3 +9,7 @@ pub mod merge;
 #[cfg(test)]
 #[path = "converge_tests.rs"]
 mod converge_tests;
+
+#[cfg(test)]
+#[path = "phone_tests.rs"]
+mod phone_tests;
