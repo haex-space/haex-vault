@@ -163,6 +163,7 @@ fn a_removed_local_device_does_not_vouch_for_other_devices_values() {
     let main = Member::genesis_on(Device::with_device_signer());
     let removed = Member::join(&main);
     main.add(&removed);
+    removed.device.pull_from(&main.device);
     write_thread(&removed.device, "foreign");
     plant_foreign_claims(&removed, &main, "foreign");
     remove_device(
