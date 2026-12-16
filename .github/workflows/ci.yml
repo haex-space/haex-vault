@@ -1125,7 +1125,7 @@ jobs:
   # shards. Scenarios that do not run on Android are listed in scripts/e2e/platform-exclusions.ts.
   android-e2e:
     name: Android end-to-end (${{ matrix.shard }}/3)
-    needs: [changes, android-build]
+    needs: [changes, android-build, rust]
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -1144,6 +1144,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Use the same published test vault that the Rust job checked (T017).
+      - name: Download the published test vault artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-test-vault
+          path: ${{ runner.temp }}/published-test-vault
+
+      - name: Set the published test vault path
+        run: echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
