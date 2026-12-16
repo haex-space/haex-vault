@@ -9,6 +9,7 @@ pub mod error;
 pub(crate) mod fixtures;
 pub mod gate;
 pub mod host_call;
+pub mod host_runner;
 pub mod install_check;
 pub mod invoke;
 pub mod limits;
@@ -32,6 +33,8 @@ mod lifecycle_tests;
 mod log_tests;
 #[cfg(test)]
 mod measure_tests;
+#[cfg(test)]
+mod user_wait_tests;
 #[cfg(test)]
 mod world_tests;
 
@@ -132,7 +135,12 @@ pub(crate) fn run_call(
     let prepared = source::load(ctx, bounds)?;
     invoke::run(
         &prepared,
-        Box::new(SessionBridge::new(ctx, Arc::clone(&clock))),
+        Box::new(SessionBridge::with_cancel(
+            ctx,
+            Arc::clone(&clock),
+            Arc::clone(entered.cancel()),
+            bounds,
+        )),
         bounds,
         &clock,
         entered.cancel(),

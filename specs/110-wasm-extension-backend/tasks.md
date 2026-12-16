@@ -531,7 +531,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### User Story 3 - bounded host calls, user waits, end at close (spec FR-026 to FR-028, FR-027)
 
-- [ ] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
+- [x] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
       function as a parameter so a test can pass a stalled one): `INLINE` equals exactly the list of T063 (hard-coded);
       an inline method runs on the calling thread and a non-inline one on another; a stalled method ends the invocation
       with the `timeout` class within 1 s of the clock's deadline while the worker runs to its own bound (SC-011); setting
@@ -545,7 +545,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       the next call is refused with `cancelled`; a long fixture is abandoned at the cancel, and if it registers a resource
       afterwards the registry's `end_all` runs again; a worker releases its tracked context before it reports completion; a
       cancel during a user wait ends it at once. See it fail.
-- [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
+- [x] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
       `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
       `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
       `pub fn user_wait<R>(work: impl FnOnce() -> R) -> R`, a no-op outside a scope; the guard records each wait's elapsed
@@ -556,17 +556,17 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       or the deadline, and abandons `long` ones; a `long` worker that finishes after the extension's change re-runs the
       registry's `end_all` for that extension. For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
       split this into its own PR before the rest). Make T070 pass.
-- [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
+- [x] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
       for `extension_dialog_confirm`; the test files next to `remote_storage_dialog.rs` and `encrypted_folder_choose.rs`): a
       dialog open inside a backend invocation ends at once, with its pending entry resolved and the event that withdraws it
       emitted, when the invocation's cancel flag is set; and still ends on the frame's end and on its own 300 s bound as
       before. Add: a component that calls `extension_dialog_confirm` after its frame closed gets a typed error and no
       dialog event is emitted (FR-010). See it fail.
-- [ ] T073 [US3] In `bridge/methods.rs` (`dialog_confirm`), `remote_storage_dialog.rs` (`Dialog::answer`) and
+- [x] T073 [US3] In `bridge/methods.rs` (`dialog_confirm`), `remote_storage_dialog.rs` (`Dialog::answer`) and
       `encrypted_folder_choose.rs` replace the single `recv_timeout(300 s)` by a short `recv_timeout` loop inside
       `blocking::user_wait` that also ends on the scope's cancel flag, keeping the existing withdrawal code that runs after
       the wait. Behaviour outside a backend is unchanged. Make T072 pass and the existing dialog tests stay green.
-- [ ] T074 [US3] In `fs/dialogs.rs` run the calls of the native `Dialogs` implementation (`blocking_save_file`,
+- [x] T074 [US3] In `fs/dialogs.rs` run the calls of the native `Dialogs` implementation (`blocking_save_file`,
       `blocking_pick_folder`, `blocking_pick_files`, `blocking_pick_file`) inside `blocking::user_wait`. Add a test in
       `fs/dialogs_tests.rs` with a fake `Dialogs` that never answers: through a backend the call ends at the shortened
       user-wait bound with `timeout`, and a late answer from the fake does not change the result of the next call. Say in

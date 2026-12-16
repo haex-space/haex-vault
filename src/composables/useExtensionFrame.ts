@@ -451,6 +451,15 @@ export function useExtensionFrame(
         }
       },
     ),
+    // The question was taken back (its call ended: a cancel, the time limit): remove it.
+    listen<{ requestId: string; frame: string }>(
+      'extension-dialog-ended',
+      (event) => {
+        if (event.payload.frame !== frame) return
+        if (dialog.value?.requestId === event.payload.requestId)
+          dialog.value = null
+      },
+    ),
   ]).then((offs) => {
     if (unmounted) for (const off of offs) off()
     else unlisten.push(...offs)

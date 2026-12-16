@@ -1,10 +1,12 @@
 //! The one import of a backend: `host.call(method, params)` (spec 110, FR-005 to FR-008).
 //!
 //! It goes into the same dispatch as the frame's own call, with the frame session of the
-//! invocation: the identity is the session's, never anything the guest passes. What a backend may
-//! ask for is the list in `bridge/backend_methods.rs`; every other name, and every method that
-//! opens a window or starts a backend, answers "not supported".
+//! invocation: the identity is the session's, never anything the guest passes. A backend may call
+//! every method its frame may (`bridge/backend_methods.rs`); only starting a backend, and a name
+//! that is no method, answer "not supported". Each call is bounded by the host runner
+//! (`host_runner.rs`).
 
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -12,19 +14,47 @@ use serde_json::Value;
 use super::caller::HostBridge;
 use super::clock::InvocationClock;
 use super::error::InvocationError;
+use super::host_runner::{end_registered, HostRunner};
+use super::limits::RunBounds;
 use crate::extensions::bridge::dispatch::{call_as_backend, CallContext};
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 
 /// A backend's host calls, answered for the session of the frame that started the invocation.
 pub struct SessionBridge {
     ctx: CallContext,
+    runner: HostRunner,
 }
 
 impl SessionBridge {
+    /// For a test that never cancels: the default bounds and a flag nobody sets.
     pub fn new(ctx: &CallContext, clock: Arc<InvocationClock>) -> Self {
+        Self::with_cancel(
+            ctx,
+            clock,
+            Arc::new(AtomicBool::new(false)),
+            &RunBounds::DEFAULT,
+        )
+    }
+
+    /// The bridge of one invocation: `cancel` is the flag of its gate entry, so an update, a
+    /// disable, a removal and the vault's close end a host call that waits.
+    pub fn with_cancel(
+        ctx: &CallContext,
+        clock: Arc<InvocationClock>,
+        cancel: Arc<AtomicBool>,
+        bounds: &RunBounds,
+    ) -> Self {
         let mut ctx = ctx.clone();
-        ctx.backend_deadline = Some(clock);
-        Self { ctx }
+        ctx.backend_deadline = Some(Arc::clone(&clock));
+        let runner = HostRunner::new(
+            &ctx,
+            clock,
+            cancel,
+            bounds.user_wait,
+            Arc::new(|ctx, method, params| call_as_backend(ctx, method, params)),
+            Arc::new(end_registered),
+        );
+        Self { ctx, runner }
     }
 }
 
@@ -36,7 +66,8 @@ impl HostBridge for SessionBridge {
                     .into_bridge(),
             )
         })?;
-        call_as_backend(&self.ctx, method, &params)
+        self.runner
+            .call(method, &params)
             .map(|value| value.to_string())
             .map_err(|error| {
                 if let Some(class) = refusal_class(&error) {

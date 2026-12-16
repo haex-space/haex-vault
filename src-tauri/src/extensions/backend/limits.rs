@@ -27,6 +27,9 @@ pub struct RunBounds {
     pub max_result: usize,
     /// The size of the component file.
     pub max_component: usize,
+    /// The longest one host call may wait for the user (a dialog, a picker). That wait does not
+    /// count against `wall_clock` (spec 110, FR-028).
+    pub user_wait: Duration,
 }
 
 impl RunBounds {
@@ -38,6 +41,7 @@ impl RunBounds {
         max_payload: 4 * 1024 * 1024,
         max_result: 4 * 1024 * 1024,
         max_component: 25 * 1024 * 1024,
+        user_wait: Duration::from_secs(300),
     };
 }
 

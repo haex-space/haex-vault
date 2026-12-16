@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::blocking::recv_answer;
 use super::dispatch::CallContext;
 use crate::error::HaexError;
 use crate::extensions::bundle::Manifest;
@@ -157,8 +158,13 @@ pub fn dialog_confirm(ctx: &CallContext, params: &Value) -> Result<Value, Bridge
             "destructive": destructive,
         }),
     );
-    let confirmed = waiting.recv_timeout(DIALOG_WAIT).unwrap_or(false);
-    // After a timeout the dialog is still registered; answering it later must not reach anyone.
+    let confirmed = recv_answer(&waiting, DIALOG_WAIT).unwrap_or(false);
+    // After a timeout or a cancel the dialog is still registered; answering it later must not
+    // reach anyone, and the frame takes the question down.
     ctx.host.resolve_dialog(&request_id, false);
+    ctx.emitter.emit(
+        "extension-dialog-ended",
+        json!({ "requestId": request_id, "frame": frame }),
+    );
     Ok(Value::Bool(confirmed))
 }
