@@ -71,6 +71,29 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
   await openFromLauncher(phone, probe)
   ctx.step('installed on the laptop, verified and opened on the phone')
 
+  const [laptopKey, phoneKey] = await Promise.all([
+    laptopDevice.pubkey(),
+    phoneDevice.pubkey(),
+  ])
+  await ctx.waitFor(
+    'both devices to trust the other in the effective device list',
+    async () => {
+      const [laptopDevices, phoneDevices] = await Promise.all([
+        laptopDevice.deviceList(),
+        phoneDevice.deviceList(),
+      ])
+      return (
+        laptopDevices.some((device) => device.devicePubkey === laptopKey) &&
+        laptopDevices.some((device) => device.devicePubkey === phoneKey) &&
+        phoneDevices.some((device) => device.devicePubkey === laptopKey) &&
+        phoneDevices.some((device) => device.devicePubkey === phoneKey)
+      )
+    },
+    { timeoutMs: 60_000, fixed: true },
+  )
+  await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
+  await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
+
   const info = await probeRequest(laptop, probe, 'extension_get_info', {})
   const table = `${(info.result as { publicKey: string }).publicKey}__probe__items`
   for (const [page, id] of [
@@ -100,29 +123,6 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     )
   }
   ctx.step('written on both devices, seen on both')
-
-  const [laptopKey, phoneKey] = await Promise.all([
-    laptopDevice.pubkey(),
-    phoneDevice.pubkey(),
-  ])
-  await ctx.waitFor(
-    'both devices to trust the other in the effective device list',
-    async () => {
-      const [laptopDevices, phoneDevices] = await Promise.all([
-        laptopDevice.deviceList(),
-        phoneDevice.deviceList(),
-      ])
-      return (
-        laptopDevices.some((device) => device.devicePubkey === laptopKey) &&
-        laptopDevices.some((device) => device.devicePubkey === phoneKey) &&
-        phoneDevices.some((device) => device.devicePubkey === laptopKey) &&
-        phoneDevices.some((device) => device.devicePubkey === phoneKey)
-      )
-    },
-    { timeoutMs: 60_000, fixed: true },
-  )
-  await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
-  await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
 
   // The phone's open tab is a document from before the update; after it, a new one.
   await inFrame(phone, probe, `window.beforeUpdate = true; return true`)
