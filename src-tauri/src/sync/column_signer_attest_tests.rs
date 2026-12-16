@@ -81,6 +81,26 @@ fn a_column_of_another_origin_is_signed_as_an_attestation() {
 }
 
 #[test]
+fn unknown_foreign_columns_are_only_attested_before_an_effective_list_exists() {
+    let author = device();
+    let voucher = device();
+    let hlc = hlc_of(&author, 100);
+    let bytes = voucher
+        .signer
+        .sign_column(&preimage(&hlc))
+        .expect("a legacy store without a valid list can finish its signature upgrade");
+    assert_eq!(bytes[0], FORMAT_V2);
+    let sig = as_json(&bytes);
+    assert_eq!(
+        voucher.signer.verify_column(&preimage(&hlc), &sig),
+        Verdict::UnknownSigner
+    );
+
+    trusting(&voucher, &[&voucher], None);
+    assert!(voucher.signer.sign_column(&preimage(&hlc)).is_err());
+}
+
+#[test]
 fn a_column_of_the_own_origin_stays_format_one_and_an_unbound_origin_is_not_signed() {
     let device = device();
     let bytes = device

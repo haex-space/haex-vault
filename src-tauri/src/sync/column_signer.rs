@@ -56,6 +56,7 @@ pub struct DeviceSigner {
 struct State {
     own: Option<OwnKey>,
     signers: Signers,
+    has_effective_list: bool,
     /// The installation whose device key the bootstrap of this open created: it had none in
     /// this vault before, which is how genesis tells a copied vault file (spec 024 FR-006).
     created_for: Option<Uuid>,
@@ -92,13 +93,14 @@ impl DeviceSigner {
     /// Sets the own key and the signers the stored device lists name. A store without a valid
     /// list trusts the own key alone.
     pub fn load(&self, q: &mut impl Query, keys: &DeviceKeys) -> haex_crdt::Result<()> {
-        let stored = signers::from_store(q)?.unwrap_or_default();
+        let stored = signers::from_store(q)?;
         let mut state = self.write();
         state.own = Some(OwnKey {
             secret: keys.device_secret.clone(),
             pubkey: keys.device_pubkey,
         });
-        state.signers = stored;
+        state.has_effective_list = stored.is_some();
+        state.signers = stored.unwrap_or_default();
         Ok(())
     }
 
@@ -109,7 +111,7 @@ impl DeviceSigner {
         let Some(stored) = signers::from_store(q)? else {
             return Ok(false);
         };
-        Ok(self.replace(stored))
+        Ok(self.replace(stored, true))
     }
 
     /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
@@ -121,7 +123,7 @@ impl DeviceSigner {
         lists: &[StoredList],
     ) -> Result<bool, NoValidList> {
         let trusted = signers::from_lists(lists, vault_pubkey).ok_or(NoValidList)?;
-        Ok(self.replace(trusted))
+        Ok(self.replace(trusted, true))
     }
 
     /// Records that the bootstrap of this open created the device key of `installation`.
@@ -176,15 +178,16 @@ impl DeviceSigner {
         Some(Self { state })
     }
 
-    fn replace(&self, signers: Signers) -> bool {
+    fn replace(&self, signers: Signers, has_effective_list: bool) -> bool {
         let mut state = self.write();
         let own = state.own.as_ref().map(|own| own.pubkey);
         let next = match (own, state.device) {
             (Some(own), Some(device)) => signers.with_own(own, device),
             _ => signers,
         };
-        let changed = next != state.signers;
+        let changed = next != state.signers || has_effective_list != state.has_effective_list;
         state.signers = next;
+        state.has_effective_list = has_effective_list;
         state.held_retry_pending |= changed;
         changed
     }
@@ -237,16 +240,24 @@ impl SignatureProvider for DeviceSigner {
             ));
         }
         if foreign {
-            let author = state.signers.for_device_uuid(origin).ok_or_else(|| {
-                haex_crdt::Error::consumer(
-                    "sync: the column author is not on the effective device list",
-                )
-            })?;
-            if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
-            {
-                return Err(haex_crdt::Error::consumer(
-                    "sync: the column author is past its removal limit",
-                ));
+            match state.signers.for_device_uuid(origin) {
+                Some(Signer::Removed { limit_hlc })
+                    if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater =>
+                {
+                    return Err(haex_crdt::Error::consumer(
+                        "sync: the column author is past its removal limit",
+                    ));
+                }
+                Some(_) => {}
+                // A legacy store may have values from another device but no valid device list
+                // yet. Let the one-time signature upgrade finish; verification still holds this
+                // attestation as UnknownSigner until a valid list names the original author.
+                None if !state.has_effective_list => {}
+                None => {
+                    return Err(haex_crdt::Error::consumer(
+                        "sync: the column author is not on the effective device list",
+                    ));
+                }
             }
         }
         let (format, domain) = if foreign {
