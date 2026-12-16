@@ -85,8 +85,10 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         phoneDevice.deviceList(),
       ])
       return (
-        laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid === laptopUuid &&
-        phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid === phoneUuid &&
+        laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid ===
+          laptopUuid &&
+        phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid ===
+          phoneUuid &&
         laptopDevices.some(
           (device) =>
             device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
@@ -105,7 +107,29 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         )
       )
     },
-    { timeoutMs: 60_000, fixed: true },
+    {
+      timeoutMs: 60_000,
+      fixed: true,
+      observe: async () => {
+        const [laptopDevices, phoneDevices] = await Promise.all([
+          laptopDevice.deviceList(),
+          phoneDevice.deviceList(),
+        ])
+        return {
+          expected: { laptopKey, laptopUuid, phoneKey, phoneUuid },
+          laptop: laptopDevices.map((device) => ({
+            key: device.devicePubkey,
+            uuid: device.vaultDeviceUuid,
+            isCurrent: device.isCurrent,
+          })),
+          phone: phoneDevices.map((device) => ({
+            key: device.devicePubkey,
+            uuid: device.vaultDeviceUuid,
+            isCurrent: device.isCurrent,
+          })),
+        }
+      },
+    },
   )
   await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
   await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
