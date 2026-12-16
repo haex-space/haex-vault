@@ -50,8 +50,10 @@ async function rows(
 
 scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop', 'phone'] } })
-  const laptop = group.device('anna/laptop').page
-  const phone = group.device('anna/phone').page
+  const laptopDevice = group.device('anna/laptop')
+  const phoneDevice = group.device('anna/phone')
+  const laptop = laptopDevice.page
+  const phone = phoneDevice.page
 
   const probe = await install(laptop, fixture('e2e', 'probe'))
   await ctx.waitFor(
@@ -92,6 +94,27 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     )
   }
   ctx.step('written on both devices, seen on both')
+
+  const [laptopKey, phoneKey] = await Promise.all([
+    laptopDevice.pubkey(),
+    phoneDevice.pubkey(),
+  ])
+  await ctx.waitFor(
+    'both devices to trust the other in the effective device list',
+    async () => {
+      const [laptopDevices, phoneDevices] = await Promise.all([
+        laptopDevice.deviceList(),
+        phoneDevice.deviceList(),
+      ])
+      return (
+        laptopDevices.some((device) => device.devicePubkey === laptopKey) &&
+        laptopDevices.some((device) => device.devicePubkey === phoneKey) &&
+        phoneDevices.some((device) => device.devicePubkey === laptopKey) &&
+        phoneDevices.some((device) => device.devicePubkey === phoneKey)
+      )
+    },
+    { timeoutMs: 60_000, fixed: true },
+  )
 
   // The phone's open tab is a document from before the update; after it, a new one.
   await inFrame(phone, probe, `window.beforeUpdate = true; return true`)
