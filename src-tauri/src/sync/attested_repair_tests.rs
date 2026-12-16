@@ -1,0 +1,178 @@
+use std::collections::BTreeMap;
+
+use haex_crdt::column_sig_preimage_from_parts;
+use haex_crdt::rusqlite::params;
+use serde_json::Value as JsonValue;
+
+use super::*;
+use crate::storage::query::{self, Query};
+use crate::sync::column_signer::FORMAT_V1;
+use crate::sync::keys;
+use crate::sync::removal::remove_device;
+use crate::sync::signing::{self, Domain};
+use crate::sync::test_support::{Device, Member};
+
+fn write_thread(device: &Device, id: &str) {
+    device
+        .db()
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO chat_threads (id, title, created_at, updated_at) VALUES (?1, ?1, 1, 1)",
+                params![id],
+            )?;
+            Ok(())
+        })
+        .expect("write thread");
+}
+
+/// The signature and HLC of every column of the thread `id`, by column.
+fn stored(device: &Device, id: &str) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    let row: Option<(String, String)> = query::read(device.db(), |r| {
+        r.query_row(
+            "SELECT haex_column_sigs_no_sync, haex_column_hlcs_no_sync FROM chat_threads \
+             WHERE id = ?1",
+            params![id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+    })
+    .expect("read the columns");
+    let (sigs, hlcs) = row.expect("the thread exists");
+    let parse = |text: &str| serde_json::from_str(text).expect("a json object");
+    (parse(&sigs), parse(&hlcs))
+}
+
+/// Makes the columns of the thread `id` look as the upgrade pass of the first 0.6 release left
+/// them: written by another device, signed by this one with a claim of authorship.
+// The raw connection is the point: a CRDT write would stamp new HLCs and signatures over the ones
+// this test plants.
+#[allow(clippy::disallowed_methods)]
+fn plant_foreign_claims(member: &Member, id: &str) {
+    let author = uuid::Uuid::new_v4();
+    let node = format!("{:x}", u128::from_le_bytes(*author.as_bytes()));
+    let row_key = format!(r#"{{"id":"{id}"}}"#);
+    member
+        .device
+        .db()
+        .with_connection(|conn| {
+            let hlcs: String = conn.query_row(
+                "SELECT haex_column_hlcs_no_sync FROM chat_threads WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )?;
+            let hlcs: serde_json::Map<String, JsonValue> =
+                serde_json::from_str(&hlcs).expect("column hlcs");
+            let (mut new_hlcs, mut sigs) = (serde_json::Map::new(), serde_json::Map::new());
+            for (column, hlc) in &hlcs {
+                let hlc = hlc.as_str().expect("an hlc");
+                let hlc = format!("{}/{node}", hlc.split_once('/').expect("an hlc").0);
+                let value: String = conn.query_row(
+                    &format!("SELECT json_quote(\"{column}\") FROM chat_threads WHERE id = ?1"),
+                    params![id],
+                    |r| r.get(0),
+                )?;
+                let value: JsonValue = serde_json::from_str(&value).expect("a json value");
+                let preimage =
+                    column_sig_preimage_from_parts("chat_threads", &row_key, column, &hlc, &value);
+                let signature =
+                    signing::sign(Domain::Column, &preimage, &member.keys.device_secret)
+                        .expect("sign as the own device");
+                let mut claim = vec![FORMAT_V1];
+                claim.extend_from_slice(&member.keys.device_pubkey);
+                claim.extend_from_slice(&signature);
+                sigs.insert(column.clone(), JsonValue::String(keys::hex(&claim)));
+                new_hlcs.insert(column.clone(), JsonValue::String(hlc));
+            }
+            conn.execute(
+                "UPDATE chat_threads SET haex_column_hlcs_no_sync = ?1, \
+                 haex_column_sigs_no_sync = ?2 WHERE id = ?3",
+                params![
+                    JsonValue::Object(new_hlcs).to_string(),
+                    JsonValue::Object(sigs).to_string(),
+                    id
+                ],
+            )?;
+            Ok(())
+        })
+        .expect("plant the claims");
+}
+
+fn format_of(sig_hex: &str) -> u8 {
+    u8::from_str_radix(&sig_hex[..2], 16).expect("a hex byte")
+}
+
+#[test]
+fn claims_on_values_of_another_device_become_attestations_and_nothing_else_changes() {
+    let member = Member::genesis_on(Device::with_device_signer());
+    write_thread(&member.device, "own");
+    write_thread(&member.device, "foreign");
+    plant_foreign_claims(&member, "foreign");
+    let (own_sigs, own_hlcs) = stored(&member.device, "own");
+    let (planted, planted_hlcs) = stored(&member.device, "foreign");
+    assert!(planted.values().all(|sig| format_of(sig) == FORMAT_V1));
+
+    let outcome = run(member.device.db()).expect("repair");
+
+    let (repaired, repaired_hlcs) = stored(&member.device, "foreign");
+    assert_eq!(outcome, Outcome::Resigned(repaired.len()));
+    assert!(!repaired.is_empty());
+    assert!(
+        repaired.values().all(|sig| format_of(sig) == 0x02),
+        "every claim of authorship became an attestation: {repaired:?}"
+    );
+    assert_eq!(
+        repaired_hlcs, planted_hlcs,
+        "the HLCs, and so the order, stay"
+    );
+    assert_eq!(
+        stored(&member.device, "own"),
+        (own_sigs, own_hlcs),
+        "a value this device wrote keeps its signature"
+    );
+}
+
+#[test]
+fn a_second_run_changes_nothing() {
+    let member = Member::genesis_on(Device::with_device_signer());
+    write_thread(&member.device, "foreign");
+    plant_foreign_claims(&member, "foreign");
+    run(member.device.db()).expect("first run");
+    let after_first = stored(&member.device, "foreign");
+
+    let outcome = run(member.device.db()).expect("second run");
+
+    assert_eq!(outcome, Outcome::Resigned(0));
+    assert_eq!(stored(&member.device, "foreign"), after_first);
+}
+
+#[test]
+fn a_vault_that_removed_a_device_is_left_alone() {
+    let main = Member::genesis_on(Device::with_device_signer());
+    let other = Member::join(&main);
+    main.add(&other);
+    write_thread(&main.device, "foreign");
+    plant_foreign_claims(&main, "foreign");
+    remove_device(
+        &main.device.replica,
+        &main.keys,
+        &other.keys.device_pubkey,
+        5_000,
+    )
+    .expect("removed");
+    let planted = stored(&main.device, "foreign");
+
+    let outcome = run(main.device.db()).expect("run");
+
+    assert_eq!(outcome, Outcome::RemovedDevice);
+    assert_eq!(
+        stored(&main.device, "foreign"),
+        planted,
+        "nothing is touched"
+    );
+}
+
+#[test]
+fn a_vault_without_a_device_list_waits() {
+    let device = Device::with_device_signer();
+
+    assert_eq!(run(device.db()).expect("run"), Outcome::NoDeviceList);
+}

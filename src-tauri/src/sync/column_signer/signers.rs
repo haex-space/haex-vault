@@ -104,6 +104,13 @@ impl Signers {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// Whether the list removes a device.
+    pub fn any_removed(&self) -> bool {
+        self.0
+            .values()
+            .any(|identity| matches!(identity.trust, Signer::Removed { .. }))
+    }
 }
 
 /// The signers of the effective list in `q`; `None` while the store has no vault key or no
