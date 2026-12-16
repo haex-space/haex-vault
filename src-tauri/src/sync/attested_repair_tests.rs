@@ -46,8 +46,16 @@ fn stored(device: &Device, id: &str) -> (BTreeMap<String, String>, BTreeMap<Stri
 // The raw connection is the point: a CRDT write would stamp new HLCs and signatures over the ones
 // this test plants.
 #[allow(clippy::disallowed_methods)]
-fn plant_foreign_claims(member: &Member, id: &str) {
-    plant_claims_of(member, id, uuid::Uuid::new_v4());
+fn plant_foreign_claims(member: &Member, author: &Member, id: &str) {
+    let author = author.device.db().device_id();
+    plant_claims_of(member, id, author);
+}
+
+/// A second device the list of `member` names: the author of the planted values.
+fn listed_author(member: &Member) -> Member {
+    let other = Member::join(member);
+    member.add(&other);
+    other
 }
 
 #[allow(clippy::disallowed_methods)]
@@ -109,7 +117,8 @@ fn claims_on_values_of_another_device_become_attestations_and_nothing_else_chang
     let member = Member::genesis_on(Device::with_device_signer());
     write_thread(&member.device, "own");
     write_thread(&member.device, "foreign");
-    plant_foreign_claims(&member, "foreign");
+    let author = listed_author(&member);
+    plant_foreign_claims(&member, &author, "foreign");
     let (own_sigs, own_hlcs) = stored(&member.device, "own");
     let (planted, planted_hlcs) = stored(&member.device, "foreign");
     assert!(planted.values().all(|sig| format_of(sig) == FORMAT_V1));
@@ -138,7 +147,8 @@ fn claims_on_values_of_another_device_become_attestations_and_nothing_else_chang
 fn a_second_run_changes_nothing() {
     let member = Member::genesis_on(Device::with_device_signer());
     write_thread(&member.device, "foreign");
-    plant_foreign_claims(&member, "foreign");
+    let author = listed_author(&member);
+    plant_foreign_claims(&member, &author, "foreign");
     run(member.device.db()).expect("first run");
     let after_first = stored(&member.device, "foreign");
 
@@ -153,8 +163,9 @@ fn a_vault_that_removed_a_device_still_signs_the_values_of_the_others_again() {
     let main = Member::genesis_on(Device::with_device_signer());
     let removed = Member::join(&main);
     main.add(&removed);
+    let author = listed_author(&main);
     write_thread(&main.device, "foreign");
-    plant_foreign_claims(&main, "foreign");
+    plant_foreign_claims(&main, &author, "foreign");
     remove_device(
         &main.device.replica,
         &main.keys,
