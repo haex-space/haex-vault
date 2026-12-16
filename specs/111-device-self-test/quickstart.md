@@ -1,7 +1,7 @@
 # Quickstart: Device self-test
 
-1. Open the published test vault (download the `published-test-vault` artifact from a successful CI run, then import
-   its file with the paired passphrase) or
+1. Download `haex-selftest.db` and `passphrase.txt` from the latest HaexVault GitHub release, then import the vault with
+   the paired passphrase; or
    open any vault and declare it a test vault on the developer page (a banner then names it).
 2. Settings, extensions: switch developer mode on. A category "Entwickler" appears.
 3. Developer, self-test: the suites and their checks are listed. Install the test extension when the page offers it.
