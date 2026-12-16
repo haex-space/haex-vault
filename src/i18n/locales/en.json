@@ -4993,6 +4993,7 @@
       "clearHint": "Same name and a same number or address. Ticked groups merge.",
       "uncertain": "Maybe the same person",
       "into": "into",
+      "mergeDirection": "{loser} will be merged into {winner}",
       "later": "Decide later",
       "merge": "Merge",
       "apart": "Two people",

@@ -176,8 +176,18 @@ async function confirmAsync() {
                 :key="loser.id"
                 class="text-muted-foreground"
               >
-                {{ t('contacts.duplicates.into') }}
-                {{ describeContact(loser, t('contacts.duplicates.noName')) }}
+                {{
+                  t('contacts.duplicates.mergeDirection', {
+                    loser: describeContact(
+                      loser,
+                      t('contacts.duplicates.noName'),
+                    ),
+                    winner: describeContact(
+                      group.winner,
+                      t('contacts.duplicates.noName'),
+                    ),
+                  })
+                }}
               </span>
             </span>
           </label>

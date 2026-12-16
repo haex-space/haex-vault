@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use serde::Serialize;
 use ts_rs::TS;
@@ -11,6 +12,7 @@ use super::groups::{find_groups, Candidate, Found, Group, Pair};
 use super::keys::{keys, Keys};
 use super::{kept_apart, merge::merge_group};
 use crate::contacts::model::OriginKind;
+use crate::contacts::redirects::{self, MERGED_INTO_KIND};
 use crate::contacts::store;
 use crate::error::Result;
 use crate::storage::query::Query;
@@ -256,11 +258,37 @@ fn merge_all(tx: &mut CrdtTransaction<'_>, groups: &[Group], now: &str) -> Resul
     Ok(merged)
 }
 
+/// A peer can send a value update for a contact after another device merged it. Keep those late
+/// values on the visible survivor instead of leaving them on a hidden redirect row.
+pub(crate) fn reconcile_redirected_values(tx: &mut CrdtTransaction<'_>) -> Result<()> {
+    let losers: BTreeSet<String> = tx
+        .query_map(
+            "SELECT DISTINCT contact_id FROM haex_contacts_values WHERE kind = ?1",
+            params![MERGED_INTO_KIND],
+            |row| row.get(0),
+        )?
+        .into_iter()
+        .collect();
+    for loser in losers {
+        let winner = redirects::canonical_id(tx, &loser)?;
+        if winner == loser {
+            continue;
+        }
+        tx.execute(
+            "UPDATE haex_contacts_values SET contact_id = ?1 \
+             WHERE contact_id = ?2 AND kind <> ?3",
+            params![winner, loser, MERGED_INTO_KIND],
+        )?;
+    }
+    Ok(())
+}
+
 /// The pass that runs on its own (FR-007): merges the clear groups unless there are so many that
 /// the person confirms them first. Returns how many contacts merged away.
 pub async fn automatic(db: &VaultDb, now: &str) -> Result<usize> {
     let now = now.to_owned();
     db.write(move |tx| {
+        reconcile_redirected_values(tx).map_err(haex_crdt::Error::from)?;
         let scan = scan(tx).map_err(haex_crdt::Error::from)?;
         if clear_held_back(&scan) {
             return Ok(0);
@@ -281,6 +309,7 @@ pub async fn merge_selected(
 ) -> Result<usize> {
     let now = now.to_owned();
     db.write(move |tx| {
+        reconcile_redirected_values(tx).map_err(haex_crdt::Error::from)?;
         let scan = scan(tx).map_err(haex_crdt::Error::from)?;
         for pair in &keep_apart_pairs {
             if scan.found.uncertain.contains(pair) {

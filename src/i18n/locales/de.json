@@ -4993,6 +4993,7 @@
       "clearHint": "Gleicher Name und eine gleiche Nummer oder Adresse. Angehakte Gruppen werden zusammengeführt.",
       "uncertain": "Vielleicht dieselbe Person",
       "into": "in",
+      "mergeDirection": "{loser} wird in {winner} übernommen",
       "later": "Später entscheiden",
       "merge": "Zusammenführen",
       "apart": "Zwei Personen",

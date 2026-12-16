@@ -145,3 +145,65 @@ fn two_devices_that_merge_the_same_group_end_with_one_contact_and_no_value_twice
     };
     assert_eq!(positions(&main.device), positions(&other.device));
 }
+
+#[test]
+fn a_value_that_arrives_after_its_contact_was_merged_moves_to_the_survivor() {
+    let main = Member::genesis();
+    let other = Member::join(&main);
+    main.add(&other);
+    add_contact(&main.device, "a", "2026-12-01", &[]);
+    add_contact(&main.device, "b", "2026-12-02", &[]);
+    other.device.pull_from(&main.device);
+
+    merge_on(
+        &main.device,
+        &Group {
+            winner: "a".to_owned(),
+            losers: vec!["b".to_owned()],
+        },
+        "2026-12-16T10:00:00Z",
+    );
+    other.device.pull_from(&main.device);
+
+    other
+        .device
+        .db()
+        .write(|tx| {
+            store::insert_value_as(
+                tx,
+                "late-value",
+                "b",
+                ("website", "work", "https://example.org/team"),
+                0,
+            )
+        })
+        .expect("write the offline value to the merged contact");
+    main.device.pull_from(&other.device);
+    assert_eq!(
+        query::read(main.device.db(), |q| {
+            q.query_row(
+                "SELECT contact_id FROM haex_contacts_values WHERE id = 'late-value'",
+                &[],
+                |row| row.get::<_, String>(0),
+            )
+        })
+        .expect("read the late value"),
+        Some("b".to_owned())
+    );
+
+    main.device
+        .db()
+        .write(|tx| super::pass::reconcile_redirected_values(tx).map_err(Into::into))
+        .expect("reconcile late values");
+    assert_eq!(
+        query::read(main.device.db(), |q| {
+            q.query_row(
+                "SELECT contact_id FROM haex_contacts_values WHERE id = 'late-value'",
+                &[],
+                |row| row.get::<_, String>(0),
+            )
+        })
+        .expect("read the reconciled value"),
+        Some("a".to_owned())
+    );
+}
