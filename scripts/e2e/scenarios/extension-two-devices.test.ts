@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
+import { expectOnline } from '../lib/group-expect.ts'
 import { unwrap } from '../lib/flows.ts'
 import type { Page } from '../lib/page.ts'
 import {
@@ -115,6 +116,8 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     },
     { timeoutMs: 60_000, fixed: true },
   )
+  await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
+  await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
 
   // The phone's open tab is a document from before the update; after it, a new one.
   await inFrame(phone, probe, `window.beforeUpdate = true; return true`)
