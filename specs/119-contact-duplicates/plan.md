@@ -86,5 +86,5 @@ unchecked, FR-006) and one button. Texts through i18n; user-facing name "HaexVau
 
 - A reference to a contact id in a table the inventory misses would be lost with the loser (cascade). T001 is the
   gate; T006 adds a test that fails when a table with a `contact_id` is not handled.
-- Merging deletes the loser, which the phone sync turns into a raw-contact deletion if the link was not moved. FR-004
-  orders the link move before the delete, and T009 proves the phone deletes nothing.
+- A device-local phone mapping may still name the loser when its device was offline during the merge. The loser stays
+  as a hidden redirect so the next phone run resolves that mapping to the winner without deleting the raw contact.

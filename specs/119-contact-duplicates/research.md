@@ -26,7 +26,10 @@ test in `duplicates/merge_tests.rs`, so a new one fails it):
   argument of a call (`extension_peers_invite`), which looks the contact up when it runs.
 - `chat_attachments.contact` holds a shared card, not an id of the address book.
 - The own contact has a fixed id and is never part of a merge.
+- `haex_contacts_phone_known_no_sync` is device-local and deliberately has no foreign key. An offline phone can
+  retain a raw-contact mapping to a loser after the merge; the kept row must carry a hidden redirect so that the
+  next phone run resolves that mapping to the winner.
 - Photos are referenced by hash from the contact row; the winner keeps its own and takes the loser's only when it has none.
 
-**Result:** the six foreign keys are the whole inventory, and a merge moves or recreates what each holds. No redirect from
-the old id to the winner is needed (spec FR-009).
+**Result:** the six foreign keys are the whole foreign-key inventory. The device-local phone mapping is a separate
+reference: a merge moves or recreates the foreign-key rows and retains the loser id as a hidden redirect to the winner.

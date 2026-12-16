@@ -337,7 +337,7 @@ async fn three_losers_merge_in_one_go_and_the_winner_is_stamped() {
             "SELECT COUNT(*) FROM haex_contacts WHERE id = ?1",
             &a.id
         ),
-        0
+        1
     );
     assert_eq!(
         count(
@@ -345,8 +345,16 @@ async fn three_losers_merge_in_one_go_and_the_winner_is_stamped() {
             "SELECT COUNT(*) FROM haex_contacts WHERE id = ?1",
             &b.id
         ),
-        0
+        1
     );
+    assert!(matches!(
+        load(&vault, &a.id),
+        Err(HaexError::ContactsNotFound)
+    ));
+    assert!(matches!(
+        load(&vault, &b.id),
+        Err(HaexError::ContactsNotFound)
+    ));
 }
 
 #[tokio::test]

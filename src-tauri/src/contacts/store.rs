@@ -12,6 +12,7 @@ use uuid::Uuid;
 use super::ids::{self, member_id};
 use super::kinds::{self, EMAIL, PHONE};
 use super::model::{Contact, ContactHeader, Group, Head, Origin, OriginKind, Value};
+use super::redirects::MERGED_INTO_KIND;
 use super::targets;
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
@@ -122,9 +123,8 @@ pub fn has_identity(head: &Head, phones: usize, emails: usize) -> bool {
 /// Every value of a contact, ordered by kind and position.
 pub fn values_of(q: &mut impl Query, contact_id: &str) -> Result<Vec<Value>> {
     Ok(q.query_map(
-        "SELECT id, kind, label, value, position FROM haex_contacts_values \
-         WHERE contact_id = ?1 ORDER BY kind, position, id",
-        params![contact_id],
+        "SELECT id, kind, label, value, position FROM haex_contacts_values WHERE contact_id = ?1 AND kind != ?2 ORDER BY kind, position, id",
+        params![contact_id, MERGED_INTO_KIND],
         |r| {
             let kind: String = r.get(1)?;
             Ok(Value {
@@ -139,7 +139,6 @@ pub fn values_of(q: &mut impl Query, contact_id: &str) -> Result<Vec<Value>> {
     )?)
 }
 
-/// The groups of a contact.
 pub fn groups_of(q: &mut impl Query, contact_id: &str) -> Result<Vec<Group>> {
     Ok(q.query_map(
         "SELECT g.id, g.name FROM haex_contacts_groups g \
@@ -159,12 +158,11 @@ pub fn groups_of(q: &mut impl Query, contact_id: &str) -> Result<Vec<Group>> {
 pub fn group_ids_if_exists(q: &mut impl Query, contact_id: &str) -> Result<Option<Vec<String>>> {
     let exists = q
         .query_row(
-            "SELECT COUNT(*) FROM haex_contacts WHERE id = ?1",
-            params![contact_id],
+            "SELECT COUNT(*) FROM haex_contacts c WHERE c.id = ?1 AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v WHERE v.contact_id = c.id AND v.kind = ?2)",
+            params![contact_id, MERGED_INTO_KIND],
             |r| r.get::<_, i64>(0),
         )?
-        .unwrap_or(0)
-        > 0;
+        .unwrap_or(0) > 0;
     if !exists {
         return Ok(None);
     }
@@ -180,8 +178,8 @@ pub fn group_ids_if_exists(q: &mut impl Query, contact_id: &str) -> Result<Optio
 pub fn load(q: &mut impl Query, contact_id: &str) -> Result<Contact> {
     let row = q
         .query_row(
-            &format!("{SELECT_CONTACT} WHERE id = ?1"),
-            params![contact_id],
+            &format!("{SELECT_CONTACT} WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v WHERE v.contact_id = haex_contacts.id AND v.kind = ?2)"),
+            params![contact_id, MERGED_INTO_KIND],
             contact_row,
         )?
         .ok_or(HaexError::ContactsNotFound)?;
@@ -211,9 +209,13 @@ pub fn load(q: &mut impl Query, contact_id: &str) -> Result<Contact> {
     })
 }
 
-/// The headers of every contact: three queries, put together here.
+/// Headers of every visible contact, put together from three queries.
 pub fn headers(q: &mut impl Query) -> Result<Vec<ContactHeader>> {
-    let rows = q.query_map(SELECT_CONTACT, &[], contact_row)?;
+    let rows = q.query_map(
+        &format!("{SELECT_CONTACT} WHERE NOT EXISTS (SELECT 1 FROM haex_contacts_values v WHERE v.contact_id = haex_contacts.id AND v.kind = ?1)"),
+        params![MERGED_INTO_KIND],
+        contact_row,
+    )?;
     let mut texts: BTreeMap<String, (Vec<String>, Vec<String>)> = BTreeMap::new();
     for (contact_id, kind, value) in q.query_map(
         "SELECT contact_id, kind, value FROM haex_contacts_values \

@@ -1,22 +1,23 @@
 //! Merging a group of duplicates into its winner (spec 119 FR-004, FR-005, FR-013).
 //!
-//! One transaction per group, in this order: the values the winner lacks move over, empty head
-//! fields fill from the losers, groups unite, cards and phone links are re-pointed, the phone
-//! targets of the losers become the winner's, and only then a loser is deleted. A phone link keeps
-//! its row (its id comes from the phone and the raw contact), so the phone's next run finds its raw
-//! contacts under the winner and deletes nothing. Moved rows keep their ids and the position
-//! follows from the order of the data, so two devices that merge the same group write the same
-//! rows.
+//! One transaction per group moves the winner's missing values, fills its empty head fields, unites
+//! groups, re-points cards and phone links, and carries targets over. A loser becomes a hidden
+//! redirect row instead of being deleted: an offline phone can then resolve a mapping created before
+//! it learned about the merge. Moved rows keep their ids and positions, so two devices that do the
+//! same work agree by last-writer-wins.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
+use uuid::Uuid;
 
 use super::groups::Group;
 use super::keys::{name_key, phone_digits, phones_match};
+use crate::contacts::ids::NS_CONTACTS;
 use crate::contacts::kinds::{EMAIL, PHONE};
 use crate::contacts::model::{Contact, Head, Value};
+use crate::contacts::redirects::MERGED_INTO_KIND;
 use crate::contacts::store::{self, HEAD_COLUMNS};
 use crate::contacts::targets;
 use crate::error::{HaexError, Result};
@@ -24,13 +25,13 @@ use crate::error::{HaexError, Result};
 /// Merges every loser of `group` into its winner.
 pub fn merge_group(tx: &mut CrdtTransaction<'_>, group: &Group, now: &str) -> Result<()> {
     for loser in &group.losers {
-        merge_one(tx, &group.winner, loser)?;
+        merge_one(tx, &group.winner, loser, now)?;
     }
     store::touch(tx, &group.winner, now)
 }
 
-fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str) -> Result<()> {
-    // A loser another device merged already is gone: nothing left to do.
+fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str) -> Result<()> {
+    // A loser another device merged already is hidden: nothing left to do.
     let from = match store::load(tx, loser) {
         Ok(from) => from,
         Err(HaexError::ContactsNotFound) => return Ok(()),
@@ -66,8 +67,34 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str) -> Result<
             )?;
         }
     }
-    // What is left of the loser (equal values, its issues) goes with it.
-    store::delete(tx, loser)
+    retire_loser(tx, winner, loser, now)
+}
+
+fn retire_loser(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str) -> Result<()> {
+    for column in HEAD_COLUMNS {
+        store::set_head(tx, loser, column, None)?;
+    }
+    store::set_photo(tx, loser, None)?;
+    tx.execute(
+        "DELETE FROM haex_contacts_values WHERE contact_id = ?1",
+        params![loser],
+    )?;
+    tx.execute(
+        "DELETE FROM haex_contacts_group_members WHERE contact_id = ?1",
+        params![loser],
+    )?;
+    tx.execute(
+        "DELETE FROM haex_contacts_targets WHERE contact_id = ?1",
+        params![loser],
+    )?;
+    tx.execute(
+        "DELETE FROM haex_contacts_phone_issues WHERE contact_id = ?1",
+        params![loser],
+    )?;
+    let marker_id =
+        Uuid::new_v5(&NS_CONTACTS, format!("merged-into:{loser}").as_bytes()).to_string();
+    store::insert_value_as(tx, &marker_id, loser, (MERGED_INTO_KIND, "", winner), 0)?;
+    store::touch(tx, loser, now)
 }
 
 /// Whether two values of `kind` say the same thing.

@@ -17,6 +17,7 @@ pub mod model;
 pub mod outside;
 pub mod phone;
 pub mod photos;
+pub(crate) mod redirects;
 pub mod search;
 pub mod service;
 pub mod share;
