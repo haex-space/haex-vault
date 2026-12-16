@@ -385,22 +385,28 @@ changing every call site.
    epoch tick) and leaves the wait when the clock's deadline has passed, the cancel flag is set, or the frame session is
    closed. It then answers the guest with a typed error (`timeout` or `cancelled`), and `host_call` traps as it does
    after any call that ends past the deadline.
-3. The worker is **not killed**: a blocking thread cannot be. It runs to the end of its own bound (every blocking method
-   has one: the ones read so far are `MAIL_TIMEOUT`, `INVITE_DIAL_LIMIT`, the 300 s of the dialogs and the shell's stall
-   limit, and the inventory task of the plan checks the rest) and its result is dropped. Cancellation must also stop a
-   worker before it commits a side effect: handlers with a read-then-write sequence check cancellation immediately
-   before the write, and any worker holding a resource tracked by a drain releases it before reporting completion. The
-   extension's update/disable drain waits for these workers, so an old-grant write cannot land after the new state
-   applies. The vault close likewise waits for tracked worker resources to be released.
+3. **Two kinds of non-inline methods** (the inventory of T063 assigns each method to one).
+   - _Short local_: a local operation that is bounded by its nature (files, passwords, contacts, shell creation, and the
+     like). The runner waits for the worker to finish **even after** the cancel flag is set or the deadline has passed. An
+     update, disable or removal waits for the invocation, so a write that was already in flight lands before the change
+     applies and none follows: the extension is first closed to new work (the cancel flag, refused at the runner's
+     entry) and the running short operations are brought to their end. No handler needs a check of its own.
+   - _Long_: it waits on an outside party or the user (network, mail, peer handshakes, model, dialogs, pickers). The
+     worker is **not killed**: a blocking thread cannot be. It runs to the end of its own bound (the ones read so far are
+     `MAIL_TIMEOUT`, `INVITE_DIAL_LIMIT`, the 300 s of the dialogs and the shell's stall limit, and T063 checks the rest),
+     the runner leaves the wait at the deadline, the cancel flag or the frame's end, and the result is dropped. If such a
+     worker registers something with the extension after the extension's change was applied (a peer lobby, a watch), its
+     completion ends that again through the registry's `end_all`, so nothing of a disabled extension keeps running.
+     A worker that holds a resource tracked by the vault's drain releases it before it reports completion; the vault close
+     likewise waits for those.
 
 **Why not change `block_on` and the handlers.** Racing a future inside `block_on` cannot produce the future's output on
 interrupt, and passing the deadline into 60 call sites is a large diff for the same guarantee. The runner is one
 file, reads no handler, and covers methods added later.
 
 **Cost.** One thread hop per non-inline call (microseconds against calls that wait on the network or the user).
-Effects completed before cancellation are not rolled back; a handler MUST NOT commit a side effect after observing
-cancellation. Read-then-write handlers check the flag immediately before the write, and update/disable drains wait for
-the worker to release its tracked context before applying the new state.
+Effects completed before cancellation are not rolled back (an e-mail that was sent stays sent). A change of the
+extension waits only for short local calls, which take milliseconds, and abandons long ones.
 
 **Alternatives.** Run every call on a worker: simpler, but adds a hop to the database calls that make up most of the
 traffic. Thread-local interrupt flag read by `block_on` and `recv_timeout`: cancels the worker early but needs the
@@ -498,6 +504,12 @@ two-way confirm (close or stay).
    acknowledgement), file watch events and mail watch events have no receiver and are dropped, peer lobbies stay open.
    A new frame of the same extension does not take kept items over in this phase (stated as a limit in the contract).
 
+**Why not keep model jobs (this phase).** A model job delivers its result to its frame as an event and keeps nothing
+(spec 055, FR-028: after a job every table holds what it held before). Without a frame the result has no receiver, and
+nothing in this phase writes it anywhere. A job that does research and stores the result in a table needs a trigger that
+starts the backend when the job ends and hands it the result in memory, so that the backend stores it itself; that is the
+later phase "background triggers without a window", not a rule against background jobs. It is listed in T062.
+
 **Why not keep invocations.** An invocation lasts seconds and its result has no receiver without a frame; keeping it
 needs a session without a frame, prompts without a frame and a way to deliver results, which is the later phase
 "without a window". The operator agreed on 2026-12-12 that an invocation always ends.
@@ -512,6 +524,37 @@ close, by the visible list and by the vault's close, and FR-031 states that it a
 **Alternatives.** Ask in the host (a native dialog at `extension_frame_close`): the frame is already torn down, and the
 tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides
 running processes from the user.
+
+## R16. Disable, update and remove: ask what to do with running calls (FR-033)
+
+**Finding (read from the code).** `extension_set_enabled`, `extension_remove` and `extension_install` (an update replaces a
+version) run their change through `host.backend_change` / `Gate::cancel_and_drain`, which sets the extension's cancel flag,
+refuses new entries, waits for running invocations to end and then applies the change (`commands/manage.rs`,
+`backend/gate.rs`). The UI calls them from `ExtensionManageView.vue`, `RemoveDialog.vue` and the install dialog.
+
+**Decision.**
+
+1. `ChangeMode { End, Wait }` on the gate. `End` is today's behaviour with R12 step 3 (cancel flag, short local calls
+   awaited, long ones abandoned). `Wait` refuses new entries but does **not** set the cancel flag, so running
+   invocations finish with their own results; they are bounded by the wall clock and by the 300 s of a user wait, so the
+   wait is finite. `Gate::escalate(extension)` sets the flag, turning a waiting change into `End`.
+2. A command `extension_running_work {extensionId}` returns `{invocations, userWaiting, kept:[{kind, id}]}` (the count of
+   running invocations, whether one waits for the user, and the kept activity of R15) so the frontend can ask before it
+   changes anything. The three changing commands take `running?: "wait" | "end"`; absent means `end`, which is what every
+   caller without a user interface (and a change that is not started by the user) gets. `extension_change_escalate
+{extensionId}` switches a waiting change to `end`.
+3. The frontend asks in the three places, with one dialog (wait, end now, cancel) that names what else ends. While a change
+   waits, the dialog stays and offers "end now". Nothing is asked when `running_work` is empty.
+
+**Why one mode on the gate and not a second mechanism.** The gate already owns "keep new calls out, wait for the running
+ones, then apply" (R8); `Wait` is that without the cancel flag. The only new behaviour is that the flag is set later or
+never.
+
+**Risk.** A change that waits can take up to the wall clock (about 10 s) or, with a dialog open, 300 s; the dialog says so
+and offers "end now". A frame that calls the extension's backend during the wait gets a typed error (`cancelled`
+class), as it does during an `End` change.
+
+**Alternative.** Always wait, with no question: a hung call could not be ended. Always end: loses work the user may want.
 
 ## Open points carried to tasks
 

@@ -58,5 +58,9 @@ preimage, so the HLC in it is the author's and does not change. A signature of o
 preimage without a readable HLC origin is an error of the provider, so nothing is signed. It must not fall back to `0x01`
 for an origin that cannot be bound to a device, since `0x01` requires the signer and HLC author to match.
 
-For `0x02`, the effective list must include the HLC author, whether active or removed. If that author is removed, its
-removal limit still applies to the HLC; an active vouching device cannot make a post-removal value valid.
+For `0x02`, when an effective list exists it must include the HLC author, whether active or removed. If that author is
+removed, its removal limit still applies to the HLC; an active vouching device cannot make a post-removal value valid.
+An old store can have foreign values before it has any valid device list. During its one-time signature upgrade, the
+provider may attest those values provisionally so opening the store can finish. Readers report the author as
+`UnknownSigner` and hold the value until a valid list names that author; the provider refuses further unknown-author
+attestations once an effective list exists.

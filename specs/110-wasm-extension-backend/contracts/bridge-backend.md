@@ -55,7 +55,8 @@ the first write, or make writes idempotent.
    (FR-009, FR-011, FR-012). Identity is that session's `extension_id` and nothing the component sends (FR-013).
 3. A method that is not local and quick runs on a worker and the invocation waits for it in 10 ms steps (research R12).
    The wait ends when the invocation's clock passes its deadline, the cancel flag is set (update, disable, removal, the
-   vault's close) or the frame session is closed. The guest then gets an error of the class `timeout` or `cancelled`, and
+   vault's close) or the frame session is closed. A short local method is awaited to its end instead, so a change of the
+   extension never overtakes a write in flight (research R12). The guest then gets an error of the class `timeout` or `cancelled`, and
    the invocation ends by the rule below. The worker is not killed; it ends by its own bound and its result is dropped.
 4. A call that waits for the user (a dialog of haex-vault, a picker) stops the invocation's clock and fuel for the wait
    (research R13). The wait has its own bound of 300 s. The frame's end, a cancel and the vault's close end it at once and
@@ -101,6 +102,14 @@ Tauri commands and one event, not bridge methods: a frame cannot call them.
 | event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt, keepable}]}` whenever the set of an extension changes. Chooser-authorized file watches and model jobs have `keepable: false`.                                                                              |
 
 A new frame of the same extension does not take kept items over in this phase.
+
+Disable, update and remove (research R16):
+
+| Name                                                             | Shape                                                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `extension_running_work {extensionId}`                           | `{invocations, userWaiting, kept:[{kind, id}]}`; all zero and empty when nothing runs.                                     |
+| `extension_set_enabled`, `extension_remove`, `extension_install` | gain `running?: "wait" \| "end"`. Absent means `end`. `wait` keeps new calls out, lets running calls finish, then applies. |
+| `extension_change_escalate {extensionId}`                        | switches a change that waits to `end`; idempotent.                                                                         |
 
 ## 3. Tests this contract implies
 

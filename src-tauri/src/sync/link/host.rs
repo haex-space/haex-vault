@@ -250,6 +250,9 @@ where
 }
 
 #[cfg(test)]
+#[path = "attested_link_tests.rs"]
+mod attested_link_tests;
+#[cfg(test)]
 #[path = "host_cut_tests.rs"]
 mod cut_tests;
 #[cfg(test)]
@@ -273,6 +276,9 @@ pub(super) mod resume_support;
 #[cfg(test)]
 #[path = "host_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "host_trusted_lists_tests.rs"]
+mod trusted_lists_tests;
 #[cfg(test)]
 #[path = "vanishing_joiner.rs"]
 mod vanishing_joiner;

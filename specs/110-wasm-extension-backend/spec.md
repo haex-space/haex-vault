@@ -83,12 +83,17 @@ Three decisions from the design shape the scope:
   belong to the extension as if its frame had started them, and end under the same conditions. In addition, nothing a
   backend runs or started MUST outlive the vault session: logging out, locking or closing the vault ends all of it.
 - Q: What happens when the user closes the last frame of an extension that still has activity running? → A: The user
-  is asked, and chooses between ending it, keeping it, and not closing. The question covers everything the extension
-  runs, whether its frame or its backend started it (shell sessions, file watches, peer lobbies, mail watches, model
-  jobs), and is asked only for an extension that has a backend. A backend invocation that is still running is not part of
+  is asked, and chooses between ending it, keeping it, and not closing. The question covers the activity of the
+  extension that can run without its frame (shell sessions, file watches not authorized by a frame's chooser, peer
+  lobbies, mail watches), whether its frame or its backend started it, and is asked only for an extension that has a
+  backend. Model jobs and chooser-authorized file watches end with the frame without a question. A backend invocation that is still running is not part of
   the choice: it ends with `cancelled` whenever its frame closes, because it lasts seconds and nobody is left to receive
   its result. What is kept runs without a frame, is listed in one place where the user can end it, and ends at the
   latest when the vault closes.
+- Q: What happens when the user disables, updates or removes an extension whose backend still runs something? → A: The
+  user is asked whether to wait for the running calls to finish or to end them now. While waiting, the extension takes
+  no new calls, and the user can still choose to end them. Without a user interface in the loop (a change that is not
+  started by the user) the calls are ended. This applies to all three changes.
 - Q: Which kinds of activity may the user keep? → A: Shell sessions, file watches, peer lobbies and mail watches. A model
   job always ends with its frame, because its result has no receiver without one. The question is asked only for an
   extension that has a backend, so an extension without a backend behaves exactly as before (FR-022).
@@ -233,9 +238,10 @@ is refused with a specific reason.
 
 ### User Story 5 - Closing the last frame asks what to do with what still runs (Priority: P2)
 
-A user closes the tab of an extension whose backend or frame has started a shell session, a file watch, a peer lobby, a
-mail watch or a model job that is still running. haex-vault asks what to do with it: end it together with the tab, keep
-it running, or not close the tab. A kept activity shows up in a list of background activity, from which the user ends
+A user closes the tab of an extension whose backend or frame has started a shell session, a file watch, a peer lobby or a
+mail watch that is still running. haex-vault asks what to do with it: end it together with the tab, keep it running, or
+not close the tab. A model job, and a file watch the user authorized through a chooser of that frame, end with the frame
+without a question. A kept activity shows up in a list of background activity, from which the user ends
 it later. Closing the vault ends all of it.
 
 **Why this priority**: With a backend, an extension can start work that outlives its page; ending it silently, as
@@ -261,6 +267,32 @@ choose each answer in turn.
 7. **Given** a backend invocation that is still running when its frame closes, **When** the tab closes, **Then** the
    invocation ends with `cancelled` whatever the user chose.
 8. **Given** a tab that is reloaded, **When** its frame closes and opens again, **Then** no question is asked.
+
+---
+
+### User Story 6 - Disabling, updating or removing asks what to do with running calls (Priority: P2)
+
+A user disables, updates or removes an extension whose backend is in the middle of a call, or waits for an answer in a
+dialog it showed. haex-vault asks whether to wait for the running calls to finish or to end them now, and says what else
+ends with the change (kept shell sessions, watches, peer lobbies, mail watches).
+
+**Why this priority**: Ending a call at once can lose work the user did not mean to lose; waiting forever is not
+acceptable either. The user knows which they want. It is P2 because ending is a safe default.
+
+**Independent Test**: Install a test extension whose backend runs a call that takes several seconds, disable it, and
+choose each answer in turn.
+
+**Acceptance Scenarios**:
+
+1. **Given** an extension with a backend call that is running, **When** the user disables, updates or removes it, **Then**
+   haex-vault asks to wait, to end now, or to cancel the change, and names what else ends with the change.
+2. **Given** the question, **When** the user chooses to wait, **Then** the extension takes no new calls, the running
+   calls finish and return their results to their frames, and the change applies once they are done.
+3. **Given** a change that waits, **When** the user chooses to end now, **Then** the running calls end with `cancelled`
+   and the change applies at once.
+4. **Given** the question, **When** the user cancels, **Then** nothing changes and the extension goes on as before.
+5. **Given** an extension with nothing running, **When** the user disables, updates or removes it, **Then** no question
+   is asked. **Given** a change that is not started by the user, **Then** the calls are ended without a question.
 
 ---
 
@@ -354,7 +386,10 @@ choose each answer in turn.
 - **FR-020**: When an extension is updated, disabled or removed, every running and waiting invocation of its backend MUST be
   cancelled and fail with the error class `cancelled`. The new version MUST apply, or the backend MUST become
   unavailable, only after that. A call that arrives meanwhile MUST wait for the change or fail with a typed error,
-  and MUST NOT run a mixture of old and new.
+  and MUST NOT run a mixture of old and new. Unless the user chose to wait (FR-033), a host call that is short and local (a database, key-value, file or
+  password operation) and already running MUST finish before the change applies, so a write that was in flight lands
+  before it and none follows. A host call that waits on an outside party or the user MUST be cancelled and its result
+  dropped, and anything it registered with the extension after the change applied MUST end.
 - **FR-021**: The host MUST record each refusal and each failed invocation in the extension's log, with the class of
   the error.
 - **FR-022**: The vault owner MUST NOT need to do anything for an extension whose manifest has no `backend` block;
@@ -392,8 +427,10 @@ choose each answer in turn.
   activity, haex-vault MUST ask the user to choose between ending the keepable activity, keeping it, and leaving the
   frame open. Keepable activity is shell sessions, file watches not authorized by a frame's chooser, peer lobbies and
   mail watches, whether the frame or its backend started them. A chooser-authorized file watch MUST end with its frame
-  and MUST NOT be offered to keep, because its grant ends with that frame. Model jobs deliver their result to the frame,
-  so they MUST always end with the frame and MUST NOT trigger the question or be offered to keep. It MUST NOT ask when
+  and MUST NOT be offered to keep, because its grant ends with that frame. Model jobs deliver their result to the frame
+  and keep nothing (spec 055), so in this phase they MUST always end with the frame and MUST NOT trigger the question or be
+  offered to keep. Letting a job finish without a frame needs a trigger that hands its result to the backend, which is the
+  later phase. It MUST NOT ask when
   there is no keepable activity, when the extension has no backend, when the frame is only reloaded, or when the frame
   ends because the extension is disabled, updated or removed (those end everything, FR-020).
 - **FR-031**: Activity the user keeps MUST run without a frame, MUST be listed in one place with its kind, its extension
@@ -402,6 +439,12 @@ choose each answer in turn.
   right it did not have when the activity started.
 - **FR-032**: The choice of FR-030 MUST apply to the whole extension at once, MUST be taken by the user and never by
   the extension, and the question MUST name the extension and the kinds and number of running items.
+- **FR-033**: When the user disables, updates or removes an extension whose backend has a call running (a running
+  invocation, or a call waiting in a dialog), haex-vault MUST ask the user to choose between waiting for the running calls
+  to finish, ending them now, and cancelling the change, and MUST name what else ends with the change. A change the user
+  chose to wait for MUST keep new calls out, MUST let the running calls finish with their own results, and MUST apply only
+  after they are done; the user MUST still be able to switch from waiting to ending. The question MUST NOT be asked when
+  nothing runs, and a change that is not started by the user MUST end the calls without asking (FR-020).
 
 ### Key Entities
 
@@ -447,6 +490,10 @@ choose each answer in turn.
 - **SC-012**: Closing the last tab of an extension with a backend, a running shell and a running file watch asks once;
   after "end" nothing of the extension runs, after "keep" both run and are listed, and ending them from the list or
   closing the vault stops them. In no case does a question appear for an extension without a backend.
+- **SC-013**: Disabling an extension whose backend call is running asks once; after "wait" the call returns its result
+  and the extension is then disabled, after "end now" the call ends with `cancelled` and the extension is disabled at
+  once, after "cancel" nothing has changed. The same holds for update and removal, and no question is asked when nothing
+  runs.
 
 ## Assumptions
 

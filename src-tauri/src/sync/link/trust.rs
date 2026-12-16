@@ -176,14 +176,43 @@ async fn read_trust<R: AsyncRead + Unpin + Send>(
     }
 }
 
+/// What the main device's `Trust` message named: the vault key the snapshot must carry, and the
+/// device lists that key signed. The lists are kept for the end of the link: a snapshot may leave
+/// one out (a page group that was refused or held), and the new list is only valid with the whole
+/// chain of its base lists beside it.
+#[derive(Debug)]
+pub(super) struct Trusted {
+    pub(super) vault: [u8; 32],
+    pub(super) lists: Vec<StoredList>,
+}
+
+impl Trusted {
+    /// Stores the lists the main device named, each after its own check against `vault`. They are
+    /// signed by the vault key the link trusts, so they stand on their own, and the new list needs
+    /// its whole chain of base lists: a snapshot that left one out would make it invalid and end
+    /// the link after its last page. A list the snapshot brought stays as it is.
+    pub(super) fn store_lists(
+        &self,
+        tx: &mut haex_crdt::CrdtTransaction<'_>,
+        vault: &[u8; 32],
+    ) -> haex_crdt::Result<()> {
+        for list in &self.lists {
+            if let Ok(listed) = list.check(vault) {
+                device_list::insert(tx, &listed)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Receives the main device's `Trust` message and hands the signers of its effective list to this
-/// vault's provider before the first page. Returns the vault key the snapshot must carry. Without
-/// a valid list the link ends with [`AbortReason::Incompatible`].
+/// vault's provider before the first page. Returns what it named. Without a valid list the link
+/// ends with [`AbortReason::Incompatible`].
 pub(super) async fn receive_trust<W, R>(
     send: &mut W,
     recv: &mut R,
     replica: &Arc<Replica>,
-) -> Result<[u8; 32], LinkError>
+) -> Result<Trusted, LinkError>
 where
     W: AsyncWrite + Unpin + Send,
     R: AsyncRead + Unpin + Send,
@@ -208,7 +237,7 @@ where
     let replica = Arc::clone(replica);
     tokio::task::spawn_blocking(move || crate::sync::column_signer::retry_pending(replica.db()))
         .await??;
-    Ok(vault)
+    Ok(Trusted { vault, lists })
 }
 
 #[cfg(test)]

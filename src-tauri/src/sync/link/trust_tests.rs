@@ -8,7 +8,7 @@ const PIPE: usize = 1 << 20;
 
 /// Runs [`receive_trust`] on `joiner` with `message` as the main device's message; returns its
 /// result and what the new device sent back.
-async fn receive(joiner: &Device, message: &LinkMessage) -> (Result<[u8; 32], LinkError>, Vec<u8>) {
+async fn receive(joiner: &Device, message: &LinkMessage) -> (Result<Trusted, LinkError>, Vec<u8>) {
     let (mut host, mut from_host) = duplex(PIPE);
     write_value(&mut host, message, FRAME_LIMIT)
         .await
@@ -36,7 +36,7 @@ async fn the_new_device_trusts_the_listed_devices_and_learns_the_vault_key() {
     assert!(!lists.is_empty(), "the main device sends its lists");
 
     let (result, sent) = receive(&joiner, &message).await;
-    assert_eq!(result.expect("trusted"), main.vault);
+    assert_eq!(result.expect("trusted").vault, main.vault);
     assert!(sent.is_empty(), "nothing goes back on success");
     let signers = DeviceSigner::of(joiner.db()).expect("provider").signers();
     assert_eq!(
@@ -84,7 +84,12 @@ async fn the_new_device_assembles_chunked_trust_history() {
         .await
         .expect("read what was sent");
 
-    assert_eq!(result.expect("trusted history"), vault_pubkey);
+    let trusted = result.expect("trusted history");
+    assert_eq!(trusted.vault, vault_pubkey);
+    assert!(
+        !trusted.lists.is_empty(),
+        "the lists come back, for the end of the link"
+    );
     assert!(sent.is_empty(), "nothing goes back on success");
 }
 

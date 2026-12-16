@@ -4,8 +4,8 @@
 //! (`vault.db`, `-wal`, `-shm`) and small bookkeeping files (`.lock`, `.vault-id`, `.pending`);
 //! everything else goes into subfolders: the agent browser profile in `agent-browser/`, the
 //! chat files in `chat-files/`, the delegate CLI tools in `cli-tools/`, the home folder of
-//! those tools (per-run folders, records) in `home/` (spec 094) and the diagnostic log in
-//! `logs/` (spec 098).
+//! those tools (per-run folders, records) in `home/` (spec 094), the diagnostic log in
+//! `logs/` (spec 098) and the brain's full copies of sources in `brain/` (haex-brain FR-096).
 //!
 //! The `legacy_*` functions name where the database of a vault lay before the folders; only the
 //! move at start (`layout_move`) uses them.
@@ -27,6 +27,7 @@ pub const STAGING_PREFIX: &str = ".moving-";
 const DEVICE_LOCK: &str = "vaults.lock";
 
 const AGENT_BROWSER: &str = "agent-browser";
+const BRAIN: &str = "brain";
 const CHAT_FILES: &str = "chat-files";
 const CLI_TOOLS: &str = "cli-tools";
 const HOME: &str = "home";
@@ -120,6 +121,12 @@ impl VaultPaths {
     /// folder, so it goes along when the folder is copied or deleted.
     pub fn logs_dir(&self, name: &str) -> PathBuf {
         self.subfolder(name, LOGS)
+    }
+
+    /// The folder of the brain's full copies of the vault `name`: the original file of a source and
+    /// its extracted text, kept on this device only when the user asks for it (haex-brain FR-096).
+    pub fn brain(&self, name: &str) -> PathBuf {
+        self.subfolder(name, BRAIN)
     }
 
     /// The home folder of every delegate process of the vault `name`: the vault's own `HOME`.

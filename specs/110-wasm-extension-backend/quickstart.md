@@ -92,6 +92,14 @@ The same steps are the rig scene; its place and shape follow spec 108's end-to-e
 3. Repeat and choose "stay": the tab stays and nothing ends. Reload the tab: no question.
 4. Close the tab of an extension without a backend that runs a shell: no question, the shell ends as before.
 
+### 4b. Disabling while a call runs (amendment, research R16)
+
+1. Use the variant whose backend call takes several seconds. Start it, then disable the extension: the dialog offers wait, end
+   now and cancel. Choose "wait": the call returns its result, then the extension is disabled.
+2. Repeat and choose "end now": the call ends with `cancelled` and the extension is disabled at once. Repeat and choose
+   "cancel": nothing changes.
+3. Repeat with an update and with a removal. Disable while nothing runs: no question.
+
 ## 5. Android
 
 Run steps 1 and 4 on the Android vault after the spike (research R11). SC-008 closes when the same bundle runs there

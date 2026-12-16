@@ -227,6 +227,10 @@ haex-autofill = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0
 # with haex-pass-browser (which moves to its WebAssembly build). Pinned to the merge commit of
 # haex-space/vault-sdk#98; moved with the other two (spec 110).
 haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
+# haex-brain's PDF text (its T063n, research R7): one per-page extraction for the vault and the brain
+# CLI; brain-core names its result. Both crates share one revision of haexhub/haex-brain.
+brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "f328159b6305ceb82bd6a7b46fba3e189273ed03" }
+brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "f328159b6305ceb82bd6a7b46fba3e189273ed03" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 
@@ -318,12 +322,9 @@ walkdir = "2.5"
 frizbee = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 fast_image_resize = { version = "6.1", features = ["image"] }
-# Spec 044 US6 (research R8): text for agents from PDFs (pdf-extract on lopdf), spreadsheets
-# (calamine) and documents (docx and odt read with zip and quick-xml, the versions calamine uses).
-# quick-xml also reads the answers of WebDAV servers (spec 050 research R2).
-pdf-extract = "0.12"
-# The PDF model pdf-extract reads, to spell out the text operators `'` and `"` it does not know.
-lopdf = "0.42"
+# Spec 044 US6 (research R8): text for agents from spreadsheets (calamine) and documents (docx
+# and odt read with zip and quick-xml, the versions calamine uses); PDF text comes from
+# brain-sources above. quick-xml also reads the answers of WebDAV servers (spec 050 research R2).
 calamine = "0.36"
 zip = { version = "8", default-features = false, features = ["deflate"] }
 quick-xml = "0.41"
@@ -475,6 +476,8 @@ sherpa-onnx = { version = "=2.0.1", optional = true, default-features = false, f
 sherpa-onnx = { version = "=2.0.1", optional = true, default-features = false }
 
 [dev-dependencies]
+# The PDF model the PDF extraction tests build their documents with (the version brain-sources uses).
+lopdf = "0.42"
 # Spec 118: tests keep the crate's no-op signature provider, which only `test-support` offers.
 haex-crdt = { git = "https://github.com/haexmas/haex-crdt", tag = "v0.6.6", features = ["raw-connection", "test-support"] }
 # Mock runtime for IPC-level tests of the vault gateway (spec 013).

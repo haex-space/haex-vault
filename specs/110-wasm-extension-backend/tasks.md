@@ -38,7 +38,7 @@ may do · US3 a broken or hostile backend cannot hurt the vault · US4 an author
 | A   | T002-T043, T053-T061 | The host: runtime, call path, rights, bounds, install check, hooks; pin bump after PR B; tuning, Android and rig (T055-T057) on this branch |
 | B   | T044-T052            | `haex-bundle` check, `backend.call` in the SDK, template crate; lands and is released before A's pin bump (T053)                            |
 | P   | T063-T082            | Amendment of 2026-12-12 (parity, bounded host calls, end at close); one PR on top of the merged A, branch `spec-110-backend-bridge-parity`  |
-| Q   | T083-T097            | Closing the last frame: ask, end or keep, activity list (US5, research R15); Rust and frontend, on top of P                                 |
+| Q   | T083-T103            | Closing the last frame: ask, end or keep, activity list (US5, research R15); Rust and frontend, on top of P                                 |
 
 A and B run in parallel up to T053. T053 needs B merged and released; until then A builds against a local path override
 that is never committed (constitution II, IV). T055-T057 need A and B and a device.
@@ -458,7 +458,8 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 - [ ] T062 Open an issue or note for each deferred item so it is not lost: the dev-mode path for a backend from a local file
       (research R6), per-device limits and the device pool (design, phase 2), the resource part of the permission dialog,
       background triggers and agent tools without a window (phase 3), device interfaces (USB, serial, PC/SC), a compiled-code
-      cache with an integrity tag if T055 shows compile time is a problem.
+      cache with an integrity tag if T055 shows compile time is a problem, and a model job that goes on without a frame and
+      hands its result to the backend through a completion trigger (research R15, "Why not keep model jobs").
 
 ---
 
@@ -481,7 +482,8 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 - [ ] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
       waits (`block_on(`, `recv_timeout`, `.recv()`, `wait_timeout`, `thread::sleep`, `blocking_pick`, `blocking_save`),
       map each to its bridge method (use `bridge/allowlist.rs` and `allowlist/*.rs`), and record in `research.md` R12 a table:
-      method, kind (`inline`, `outside party`, `user`), its own bound. The kinds `inline` are exactly the database,
+      method, kind (`inline`; `short local`, awaited to its end even after a cancel; `long`, meaning outside party or user, abandoned at
+      a cancel or the deadline; see R12 step 3), its own bound. The kinds `inline` are exactly the database,
       key-value, log and context methods and `extension_permissions_check_database` (the other permission checks go through the
       runner); a method with a wait and no bound is listed as a finding and
       gets a bound in T071. This table is the input of T070 and T071.
@@ -539,8 +541,10 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       the guard records its full duration even if the wait begins and ends between runner polls, the clock is moved forward
       by the accumulated wait duration before checking it, and the answer is returned (acceptance 10); a wait past
       `RunBounds.user_wait` (shortened in the test) ends with `timeout` (acceptance 11); cancelling
-      `extension_password_update` between its read and write prevents the write and the update drain waits until its worker
-      releases the tracked context; a cancel during a user wait ends it at once. See it fail.
+      a short local fixture that is running when a disable starts is awaited, its write lands before the change applies and
+      the next call is refused with `cancelled`; a long fixture is abandoned at the cancel, and if it registers a resource
+      afterwards the registry's `end_all` runs again; a worker releases its tracked context before it reports completion; a
+      cancel during a user wait ends it at once. See it fail.
 - [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
       `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
       `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
@@ -548,7 +552,9 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       duration when it ends, and the runner adds accumulated durations to the deadline before checking it. Add
       `user_wait: Duration` (300 s) to `RunBounds` in `backend/limits.rs`. Route `SessionBridge::call` in
       `backend/host_call.rs` through `HostRunner`.
-      For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
+      The runner waits for `short local` methods to finish even after a cancel
+      or the deadline, and abandons `long` ones; a `long` worker that finishes after the extension's change re-runs the
+      registry's `end_all` for that extension. For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
       split this into its own PR before the rest). Make T070 pass.
 - [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
       for `extension_dialog_confirm`; the test files next to `remote_storage_dialog.rs` and `encrypted_folder_choose.rs`): a
@@ -661,8 +667,29 @@ T091 and T093, then quickstart 4a.
       component that lists items with kind, extension and start time and ends one or all, placed where the repository
       keeps vault-wide extension settings (find it with `graphify query "extension permissions settings view"`), texts in
       both locale files. Vitest first for the store (list, event update, end).
-- [ ] T094 [US5] Rig scene: add quickstart 4a to the scene of T057 (or to its description if T057 has not landed).
-- [ ] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-032 and SC-012; add the term "background activity" to `CONTEXT.md`;
+- [ ] T098 [P] [US6] Write first in `src-tauri/src/extensions/backend/gate_tests.rs`: `change(extension, End, f)` keeps today's
+      behaviour (flag set, running calls end with `cancelled`, `f` runs after); `change(extension, Wait, f)` refuses new
+      `enter` calls with `cancelled`, lets a running fixture invocation finish with its own result, and runs `f` only after
+      it; `escalate` during a wait sets the flag and the invocation ends with `cancelled`; a wait is finite (a fixture that
+      runs to the wall clock ends with `timeout` and `f` then runs). See it fail.
+- [ ] T099 [US6] In `backend/gate.rs` add `ChangeMode { End, Wait }`, make `cancel_and_drain` take it (callers in
+      `extensions/host.rs::backend_change` and the registry hooks pass `End` unless a mode is given), and add `escalate`.
+      Make T098 pass.
+- [ ] T100 [P] [US6] Write first in `src-tauri/src/extensions/commands/running_work_tests.rs`: `extension_running_work` reports
+      running invocations, a waiting dialog and the kept activity of R15, and zeros when idle; `extension_set_enabled`,
+      `extension_remove` and `extension_install` (update) with `running: "wait"` apply after the call finished and return its
+      result to the frame, with `"end"` or no value at once; `extension_change_escalate` ends a waiting change. See it fail.
+- [ ] T101 [US6] Implement `extension_running_work` and `extension_change_escalate`, add `running` to the three commands in
+      `commands/manage.rs` and `commands/install.rs`, register the new commands in `lib.rs`, and regenerate the ts-rs bindings
+      this change touches. Make T100 pass.
+- [ ] T102 [P] [US6] Write the vitest cases first for `src/components/settings/extensions/ExtensionManageView.vue`,
+      `src/components/extensions/RemoveDialog.vue` and the install dialog: each asks (wait, end now, cancel) only when
+      `extension_running_work` says something runs, names the kept activity that ends too, passes `running` on, keeps the
+      dialog open while a change waits and offers "end now", and asks nothing when idle.
+- [ ] T103 [US6] Implement the frontend of T102 with one shared dialog component and the texts in `src/i18n/locales/en.json` and
+      `de.json`. Make T102 pass.
+- [ ] T094 [US5] Rig scene: add quickstart 4a and 4b to the scene of T057 (or to its description if T057 has not landed).
+- [ ] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-033 and SC-012 and SC-013; add the term "background activity" to `CONTEXT.md`;
       note in the contract that kept items are not taken over by a new frame.
 - [ ] T096 Gates as T081, plus `pnpm vitest run` for the touched files, `nix develop --command pnpm typecheck`, and every
       `pnpm check:*` the frontend change touches (i18n key checks included).
@@ -686,7 +713,8 @@ T091 and T093, then quickstart 4a.
   T070 → T071 → T072 → T073 → T074. T075 → T076 → T077 (T077 may find work in several registries).
   T078 to T082 last. **Phase 12 (PR Q)** needs P (the per-frame cancel of T087 uses the runner). T083 first; T084 → T085;
   T086 → T088 (after T087); T089 → T090; T091 → T092 → T093 (the frontend needs the commands and the event of T085, T088
-  and T090); T094 to T097 last.
+  and T090); T098 → T099 and T100 → T101 (T099 first, T101 needs T099), T102 → T103 (the frontend needs T101);
+  these come after T088 and T090 and before T096. T094 to T097 last.
 
 ## Parallel examples
 

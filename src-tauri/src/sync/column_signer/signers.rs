@@ -86,6 +86,15 @@ impl Signers {
         self.0.get(pubkey).map(|identity| identity.device_uuid)
     }
 
+    /// How far the device identified by `device_uuid` is trusted; `None` when no effective list
+    /// names that author.
+    pub fn for_device_uuid(&self, device_uuid: uuid::Uuid) -> Option<&Signer> {
+        self.0
+            .values()
+            .find(|identity| identity.device_uuid == device_uuid)
+            .map(|identity| &identity.trust)
+    }
+
     /// How many keys are known.
     pub fn len(&self) -> usize {
         self.0.len()
