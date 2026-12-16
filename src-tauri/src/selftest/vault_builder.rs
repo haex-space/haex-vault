@@ -35,6 +35,8 @@ pub const KNOWN_CONTACTS: [(&str, &str); 2] = [
 
 /// The time written into the known entries, so two builds agree.
 const FIXED_TIME: &str = "2026-01-01T00:00:00.000Z";
+/// The seeded local provider is an application default, but its normal creation time is volatile.
+const FIXED_PROVIDER_TIME: i64 = 0;
 
 /// What a build produced.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +70,16 @@ pub fn build_open(dir: &Path, passphrase: &str) -> haex_crdt::Result<(Database, 
     // A published vault must have the same stable application defaults that a fresh app open adds;
     // otherwise its content fingerprint changes the first time another installation opens it.
     crate::storage::maintenance::run_after_open(&db);
+    db.write(|tx| {
+        tx.execute(
+            "UPDATE providers SET created_at = ?1 WHERE id = ?2",
+            haex_crdt::rusqlite::params![
+                FIXED_PROVIDER_TIME,
+                crate::providers::local::local_provider_id().to_string()
+            ],
+        )?;
+        Ok(())
+    })?;
     let seed = seed();
     db.write(|tx| keys::store_vault_secret(tx, &seed))?;
     genesis::run_after_open(&db, &installation_id_file, false);
