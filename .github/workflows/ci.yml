@@ -1464,6 +1464,16 @@ jobs:
 
       - name: Install Linux dependencies
         run: |
+          # The hosted runner's Azure mirror can stall even after individual request timeouts.
+          # Use Ubuntu's public mirror, as in the Rust checks, so the probe can start reliably.
+          sudo sed -i \
+            -e 's|http://[^/]*\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://[^/]*\.ec2\.archive\.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
+            /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
           sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get update \
             -o Acquire::Retries=3 \
