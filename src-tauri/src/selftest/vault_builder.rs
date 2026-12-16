@@ -65,6 +65,9 @@ pub fn build_open(dir: &Path, passphrase: &str) -> haex_crdt::Result<(Database, 
     let path = dir.join(FILE_NAME);
     let installation_id_file = installation_id_path(dir);
     let db = Database::open(vault_config(passphrase, &path, &installation_id_file, true))?;
+    // A published vault must have the same stable application defaults that a fresh app open adds;
+    // otherwise its content fingerprint changes the first time another installation opens it.
+    crate::storage::maintenance::run_after_open(&db);
     let seed = seed();
     db.write(|tx| keys::store_vault_secret(tx, &seed))?;
     genesis::run_after_open(&db, &installation_id_file, false);
