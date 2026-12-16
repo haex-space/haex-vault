@@ -9,8 +9,6 @@ import { useWindowManagerStore } from '~/stores/windowManager'
 const { t, locale } = useI18n()
 
 const props = defineProps<{
-  mode: 'manual' | 'auto' | 'plan'
-  disabled?: boolean
   /** Oldest-first queue — only the first is shown; more than one can be
    * pending at once (spec.md Edge Case: independent tool calls each get
    * their own request). */
@@ -81,10 +79,7 @@ const extensionTool = computed(() => {
   }
 })
 
-const permissionModeLabel = computed(() => t(`chat.permission.${props.mode}`))
-
 const emit = defineEmits<{
-  'update:mode': [mode: 'manual' | 'auto' | 'plan']
   allow: [requestId: string]
   deny: [requestId: string]
   cancel: []
@@ -92,21 +87,6 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ChatComposerControl
-    :label="t('chat.permission.modeLabel')"
-    :value="mode"
-    :display-value="permissionModeLabel"
-    icon="lucide:shield-check"
-    control-id="permission-mode"
-    :options="[
-      { value: 'plan', label: t('chat.permission.plan') },
-      { value: 'manual', label: t('chat.permission.manual') },
-      { value: 'auto', label: t('chat.permission.auto') },
-    ]"
-    :disabled="disabled"
-    @update:value="emit('update:mode', $event as 'manual' | 'auto' | 'plan')"
-  />
-
   <ChatDelegateCallPrompt :thread-id="threadId ?? null" :held="!!approval" />
 
   <UiDrawerModal
