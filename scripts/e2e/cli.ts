@@ -407,10 +407,13 @@ function realDeps(env: NodeJS.ProcessEnv): CliDeps {
       if (names.length === 0) return
       const files = names.map((name) => join(SCENARIOS_DIR, `${name}.test.ts`))
       const childEnv = scenarioEnvWithNeutralBaseline(process.env, scenarioEnv)
-      // A scenario that shares a Nostr relay between instances needs the relay program (built with
-      // `--features e2e`); it is built here, before any scenario's own deadline starts.
+      // A scenario that shares a Nostr relay between instances, or makes a group (which starts one), needs
+      // the relay program (built with `--features e2e`); it is built here, before any scenario's own
+      // deadline starts.
       if (
-        files.some((file) => readFileSync(file, 'utf8').includes('nostrRelay('))
+        files.some((file) =>
+          /nostrRelay\(|\.group\(/.test(readFileSync(file, 'utf8')),
+        )
       ) {
         childEnv[BUILT_VARIABLE] = await buildNostrRelay(
           join(runDir, 'nostr-relay-build.log'),
