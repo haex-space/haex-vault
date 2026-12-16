@@ -3,6 +3,7 @@
 //! extension's manifest: every host request goes through the same dispatch as the frame's.
 
 pub mod caller;
+pub mod clock;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fixtures;
@@ -34,10 +35,12 @@ mod measure_tests;
 #[cfg(test)]
 mod world_tests;
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::{json, Value};
 
+use self::clock::InvocationClock;
 use self::error::InvocationError;
 use self::host_call::SessionBridge;
 use self::limits::RunBounds;
@@ -106,10 +109,11 @@ pub(crate) fn run_call(
     bounds: &RunBounds,
 ) -> Result<Value, InvocationError> {
     let (operation, payload) = parameters(params)?;
-    let deadline = Instant::now() + bounds.wall_clock;
+    let clock = Arc::new(InvocationClock::new(Instant::now() + bounds.wall_clock));
+    let deadline = clock.deadline();
     let extension = ctx.session.extension_id;
     source::check(ctx)?;
-    if Instant::now() >= deadline {
+    if clock.expired() {
         return Err(InvocationError::Timeout);
     }
     // Inside the gate until the call is over: an update waits for it; a call that waits through
@@ -128,9 +132,9 @@ pub(crate) fn run_call(
     let prepared = source::load(ctx, bounds)?;
     invoke::run(
         &prepared,
-        Box::new(SessionBridge::new(ctx, deadline)),
+        Box::new(SessionBridge::new(ctx, Arc::clone(&clock))),
         bounds,
-        deadline,
+        &clock,
         entered.cancel(),
         operation,
         payload,

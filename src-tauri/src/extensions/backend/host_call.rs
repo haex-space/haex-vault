@@ -5,10 +5,12 @@
 //! ask for is the list in `bridge/backend_methods.rs`; every other name, and every method that
 //! opens a window or starts a backend, answers "not supported".
 
+use std::sync::Arc;
+
 use serde_json::Value;
-use std::time::Instant;
 
 use super::caller::HostBridge;
+use super::clock::InvocationClock;
 use super::error::InvocationError;
 use crate::extensions::bridge::dispatch::{call_as_backend, CallContext};
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
@@ -19,9 +21,9 @@ pub struct SessionBridge {
 }
 
 impl SessionBridge {
-    pub fn new(ctx: &CallContext, deadline: Instant) -> Self {
+    pub fn new(ctx: &CallContext, clock: Arc<InvocationClock>) -> Self {
         let mut ctx = ctx.clone();
-        ctx.backend_deadline = Some(deadline);
+        ctx.backend_deadline = Some(clock);
         Self { ctx }
     }
 }

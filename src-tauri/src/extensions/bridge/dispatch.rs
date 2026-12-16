@@ -4,12 +4,12 @@
 //! call of a disabled extension "disabled" (8002).
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::frames::{FrameSession, FrameSource};
+use crate::extensions::backend::clock::InvocationClock;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::host::ExtensionHost;
 use crate::storage::query::Query;
@@ -30,7 +30,7 @@ pub struct CallContext {
     /// This device's `vault_device_uuid`.
     pub device: Uuid,
     /// Only backend host calls set this, so blocking SQL also respects the enclosing invocation.
-    pub backend_deadline: Option<Instant>,
+    pub backend_deadline: Option<Arc<InvocationClock>>,
     pub emitter: Arc<dyn Emit>,
 }
 

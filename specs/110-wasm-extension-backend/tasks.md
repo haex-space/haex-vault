@@ -487,11 +487,11 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       key-value, log and context methods and `extension_permissions_check_database` (the other permission checks go through the
       runner); a method with a wait and no bound is listed as a finding and
       gets a bound in T071. This table is the input of T070 and T071.
-- [ ] T064 [P] Write `src-tauri/src/extensions/backend/clock_tests.rs` first: an `InvocationClock` built from a deadline
+- [x] T064 [P] Write `src-tauri/src/extensions/backend/clock_tests.rs` first: an `InvocationClock` built from a deadline
       reports `deadline()` and `remaining()`; `extend(by)` moves the deadline forward by exactly `by` and every clone of
       the `Arc` sees it; `expired()` is false before and true after; reads from two threads while a third extends never
       see a deadline earlier than before (monotonic). Register in `backend/mod.rs`. See it fail.
-- [ ] T065 Create `src-tauri/src/extensions/backend/clock.rs` (`InvocationClock`, an atomic count of nanoseconds since an
+- [x] T065 Create `src-tauri/src/extensions/backend/clock.rs` (`InvocationClock`, an atomic count of nanoseconds since an
       anchor `Instant`; `new(deadline)`, `deadline()`, `remaining()`, `expired()`, `extend(Duration)`). Replace the plain
       `Instant` deadline by `Arc<InvocationClock>` in `backend/caller.rs`, the epoch callback and the checks in
       `backend/invoke.rs`, `host_call` in `backend/runtime.rs`, the scheduler wait and outer deadline in
