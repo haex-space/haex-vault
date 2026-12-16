@@ -3,6 +3,7 @@
 use super::groups::Group;
 use super::merge::merge_group;
 use crate::contacts::model::{Head, Origin, OriginKind};
+use crate::contacts::redirects::MERGED_INTO_KIND;
 use crate::contacts::store;
 use crate::storage::query::{self, Query};
 use crate::sync::test_support::{Device, Member};
@@ -41,17 +42,36 @@ fn merge_on(device: &Device, group: &Group, now: &str) {
 /// The contacts and the values of each, as `(contact, kind, value)` sorted.
 fn state(device: &Device) -> (Vec<String>, Vec<(String, String, String)>) {
     query::read(device.db(), |r| {
-        let contacts = r.query_map("SELECT id FROM haex_contacts WHERE id <> '1ce52853-b579-4ffd-b9ef-f27071a414ed' ORDER BY id", &[], |row| {
-            row.get::<_, String>(0)
-        })?;
+        let contacts = r.query_map(
+            "SELECT c.id FROM haex_contacts c \
+             WHERE c.id <> '1ce52853-b579-4ffd-b9ef-f27071a414ed' \
+               AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v \
+                               WHERE v.contact_id = c.id AND v.kind = ?1) \
+             ORDER BY c.id",
+            [MERGED_INTO_KIND],
+            |row| row.get::<_, String>(0),
+        )?;
         let values = r.query_map(
-            "SELECT contact_id, kind, value FROM haex_contacts_values ORDER BY contact_id, kind, value",
-            &[],
+            "SELECT contact_id, kind, value FROM haex_contacts_values \
+             WHERE kind <> ?1 ORDER BY contact_id, kind, value",
+            [MERGED_INTO_KIND],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         Ok((contacts, values))
     })
     .expect("read")
+}
+
+fn redirects(device: &Device) -> Vec<(String, String)> {
+    query::read(device.db(), |r| {
+        r.query_map(
+            "SELECT contact_id, value FROM haex_contacts_values \
+             WHERE kind = ?1 ORDER BY contact_id",
+            [MERGED_INTO_KIND],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+    })
+    .expect("read redirects")
 }
 
 #[test]
@@ -110,6 +130,9 @@ fn two_devices_that_merge_the_same_group_end_with_one_contact_and_no_value_twice
         expected,
         "the device that merged second"
     );
+    let expected_redirects = vec![("b".to_owned(), "a".to_owned())];
+    assert_eq!(redirects(&main.device), expected_redirects);
+    assert_eq!(redirects(&other.device), expected_redirects);
     let positions = |device: &Device| -> Vec<i64> {
         query::read(device.db(), |r| {
             r.query_map(
