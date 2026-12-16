@@ -28,6 +28,19 @@ pub struct PairArg {
     pub second: String,
 }
 
+/// A clear group as the person saw it, used to reject a stale choice after edits or sync.
+#[derive(Debug, Deserialize, TS)]
+#[ts(
+    export,
+    export_to = "../../src/types/bindings/",
+    rename = "ContactsDuplicateGroupArg"
+)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupArg {
+    pub winner: String,
+    pub losers: Vec<String>,
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[ts(
     export,
@@ -36,10 +49,12 @@ pub struct PairArg {
 )]
 #[serde(rename_all = "camelCase")]
 pub struct MergeArgs {
-    /// The groups to merge, by the id of the contact that stays.
-    pub winners: Vec<String>,
+    /// The clear groups to merge, with the exact participants the person reviewed.
+    pub groups: Vec<GroupArg>,
     /// The uncertain pairs to merge.
     pub pairs: Vec<PairArg>,
+    /// Decisions that two contacts are different people.
+    pub keep_apart: Vec<PairArg>,
 }
 
 /// The groups that merge and the pairs to ask about.
@@ -68,10 +83,21 @@ pub async fn contacts_duplicates_merge(
                 .into_iter()
                 .map(|p| (p.first, p.second))
                 .collect();
+            let keep_apart = args
+                .keep_apart
+                .into_iter()
+                .map(|p| (p.first, p.second))
+                .collect();
+            let groups = args
+                .groups
+                .into_iter()
+                .map(|group| (group.winner, group.losers))
+                .collect();
             tauri::async_runtime::block_on(service.duplicates_merge(
                 &Caller::User,
-                args.winners,
+                groups,
                 pairs,
+                keep_apart,
             ))
         })?
         .await

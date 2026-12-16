@@ -10,7 +10,6 @@ import {
   describeContact,
   hasWork,
   initialSelection,
-  keptApart,
   mergeArgs,
   pairKey,
   type PairChoice,
@@ -29,21 +28,29 @@ const winners = ref<Set<string>>(new Set())
 const pairs = ref<Record<string, PairChoice>>({})
 const loading = ref(false)
 const busy = ref(false)
+let loadGeneration = 0
 
 watch(
   open,
   async (now) => {
+    const generation = ++loadGeneration
     if (!now) return
+    overview.value = null
+    winners.value = new Set()
+    pairs.value = {}
     loading.value = true
     try {
       const found = await duplicates.listAsync()
+      if (generation !== loadGeneration || !open.value) return
       overview.value = found
       winners.value = new Set(initialSelection(found).winners)
       pairs.value = {}
     } catch (cause) {
-      toast.error(errString(cause))
+      if (generation === loadGeneration && open.value) {
+        toast.error(errString(cause))
+      }
     } finally {
-      loading.value = false
+      if (generation === loadGeneration) loading.value = false
     }
   },
   { immediate: true },
@@ -73,21 +80,26 @@ function tick(winner: string, on: boolean) {
 async function confirmAsync() {
   const found = overview.value
   if (!found) return
+  const generation = loadGeneration
+  const args = mergeArgs(found, selection.value)
   busy.value = true
   try {
-    for (const pair of keptApart(found, selection.value)) {
-      await duplicates.keepApartAsync(pair)
-    }
-    const args = mergeArgs(found, selection.value)
-    if (args.winners.length > 0 || args.pairs.length > 0) {
+    if (
+      args.groups.length > 0 ||
+      args.pairs.length > 0 ||
+      args.keepApart.length > 0
+    ) {
       // action-exempt: the merge is the person's own decision; no agent action covers it.
       await duplicates.mergeAsync(args)
     }
     await store.quietReloadAsync()
+    if (generation !== loadGeneration || !open.value) return
     open.value = false
     emit('done')
   } catch (cause) {
-    toast.error(errString(cause))
+    if (generation === loadGeneration && open.value) {
+      toast.error(errString(cause))
+    }
   } finally {
     busy.value = false
   }
@@ -97,7 +109,7 @@ async function confirmAsync() {
 <template>
   <ShadcnAlertDialog
     :open="open"
-    @update:open="(value: boolean) => (open = value)"
+    @update:open="(value: boolean) => !busy && (open = value)"
   >
     <ShadcnAlertDialogContent
       class="max-h-[85vh] overflow-y-auto"
@@ -150,6 +162,7 @@ async function confirmAsync() {
             data-testid="contacts-duplicates-group"
           >
             <ShadcnCheckbox
+              :disabled="busy"
               :model-value="winners.has(group.winner.id)"
               data-testid="contacts-duplicates-group-tick"
               @update:model-value="tick(group.winner.id, $event === true)"
@@ -193,6 +206,7 @@ async function confirmAsync() {
               }}
             </p>
             <ShadcnRadioGroup
+              :disabled="busy"
               :model-value="
                 pairs[pairKey(pair.first.id, pair.second.id)] ?? 'later'
               "
@@ -229,7 +243,7 @@ async function confirmAsync() {
       </template>
 
       <ShadcnAlertDialogFooter>
-        <ShadcnAlertDialogCancel>{{
+        <ShadcnAlertDialogCancel :disabled="busy">{{
           t('contacts.duplicates.cancel')
         }}</ShadcnAlertDialogCancel>
         <UiButton

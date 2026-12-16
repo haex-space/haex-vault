@@ -22,8 +22,9 @@ export type DuplicatesOverview = {
 export type DuplicatePairArg = { first: string; second: string }
 
 export type DuplicatesMergeArgs = {
-  winners: string[]
+  groups: { winner: string; losers: string[] }[]
   pairs: DuplicatePairArg[]
+  keepApart: DuplicatePairArg[]
 }
 
 /** What the person decides for an uncertain pair: nothing yet, merge it, or "two people". */
@@ -73,15 +74,19 @@ export function mergeArgs(
   selection: DuplicatesSelection,
 ): DuplicatesMergeArgs {
   return {
-    winners: overview.clear
-      .map((group) => group.winner.id)
-      .filter((id) => selection.winners.has(id)),
+    groups: overview.clear
+      .filter((group) => selection.winners.has(group.winner.id))
+      .map((group) => ({
+        winner: group.winner.id,
+        losers: group.losers.map((loser) => loser.id),
+      })),
     pairs: overview.uncertain
       .filter(
         (pair) =>
           selection.pairs[pairKey(pair.first.id, pair.second.id)] === 'merge',
       )
       .map((pair) => ({ first: pair.first.id, second: pair.second.id })),
+    keepApart: keptApart(overview, selection),
   }
 }
 
@@ -105,8 +110,8 @@ export function hasWork(
 ): boolean {
   const args = mergeArgs(overview, selection)
   return (
-    args.winners.length > 0 ||
+    args.groups.length > 0 ||
     args.pairs.length > 0 ||
-    keptApart(overview, selection).length > 0
+    args.keepApart.length > 0
   )
 }

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use haex_crdt::CrdtTransaction;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -95,6 +96,7 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         .collect();
     let mut views = BTreeMap::new();
     let mut all_keys = BTreeMap::new();
+    let mut group_scopes = BTreeMap::new();
     let mut candidates = Vec::new();
     for header in store::headers(q)?.into_iter().filter(|h| !h.is_self) {
         let phones: Vec<&str> = header.phones.iter().map(String::as_str).collect();
@@ -114,6 +116,7 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
             keys: found.clone(),
         });
         all_keys.insert(header.id.clone(), found);
+        group_scopes.insert(header.id.clone(), header.groups.iter().cloned().collect());
         views.insert(
             header.id.clone(),
             ContactView {
@@ -136,6 +139,25 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         linked.entry(device).or_default().insert(contact);
     }
     let mut found = find_groups(&candidates);
+    // A background merge must not grant an extension access to data from another group. A clear
+    // match across different group memberships is presented for explicit user review instead.
+    let mut auto_clear = Vec::new();
+    for mut group in found.clear.drain(..) {
+        let winner_groups = &group_scopes[&group.winner];
+        let mut safe_losers = Vec::new();
+        for loser in group.losers {
+            if winner_groups == &group_scopes[&loser] {
+                safe_losers.push(loser);
+            } else {
+                found.uncertain.push(Pair::of(&group.winner, &loser));
+            }
+        }
+        if !safe_losers.is_empty() {
+            group.losers = safe_losers;
+            auto_clear.push(group);
+        }
+    }
+    found.clear = auto_clear;
     let mut kept = Vec::new();
     for pair in std::mem::take(&mut found.uncertain) {
         let digest = kept_apart::digest(&all_keys[&pair.first], &all_keys[&pair.second]);
@@ -220,13 +242,11 @@ pub fn overview(q: &mut impl Query) -> Result<Overview> {
     })
 }
 
-async fn merge_all(db: &VaultDb, groups: Vec<Group>, now: &str) -> Result<usize> {
+fn merge_all(tx: &mut CrdtTransaction<'_>, groups: &[Group], now: &str) -> Result<usize> {
     let mut merged = 0;
     for group in groups {
-        let (count, now) = (group.losers.len(), now.to_owned());
-        db.write(move |tx| merge_group(tx, &group, &now).map_err(Into::into))
-            .await?;
-        merged += count;
+        merge_group(tx, group, now)?;
+        merged += group.losers.len();
     }
     Ok(merged)
 }
@@ -234,42 +254,108 @@ async fn merge_all(db: &VaultDb, groups: Vec<Group>, now: &str) -> Result<usize>
 /// The pass that runs on its own (FR-007): merges the clear groups unless there are so many that
 /// the person confirms them first. Returns how many contacts merged away.
 pub async fn automatic(db: &VaultDb, now: &str) -> Result<usize> {
-    let scan = db.read(|q| scan(q).map_err(Into::into)).await?;
-    if clear_held_back(&scan) {
-        return Ok(0);
-    }
-    merge_all(db, scan.found.clear, now).await
+    let now = now.to_owned();
+    db.write(move |tx| {
+        let scan = scan(tx).map_err(Into::into)?;
+        if clear_held_back(&scan) {
+            return Ok(0);
+        }
+        merge_all(tx, &scan.found.clear, &now).map_err(Into::into)
+    })
+    .await
 }
 
 /// What the person chose: the groups by their winner, and uncertain pairs. Only a group or a pair
 /// the search finds now is merged; the rest is ignored. Returns how many contacts merged away.
 pub async fn merge_selected(
     db: &VaultDb,
-    winners: Vec<String>,
+    selected_groups: Vec<(String, Vec<String>)>,
     pairs: Vec<Pair>,
+    keep_apart_pairs: Vec<Pair>,
     now: &str,
 ) -> Result<usize> {
-    let scan = db.read(|q| scan(q).map_err(Into::into)).await?;
-    let mut groups: Vec<Group> = scan
-        .found
-        .clear
-        .iter()
-        .filter(|group| winners.contains(&group.winner))
-        .cloned()
-        .collect();
-    for pair in pairs
-        .iter()
-        .filter(|pair| scan.found.uncertain.contains(pair))
-    {
-        let (a, b) = (&pair.first, &pair.second);
-        let key = |id: &String| (scan.created[id].clone(), id.clone());
-        let (winner, loser) = if key(a) <= key(b) { (a, b) } else { (b, a) };
-        groups.push(Group {
-            winner: winner.clone(),
-            losers: vec![loser.clone()],
-        });
-    }
-    merge_all(db, groups, now).await
+    let now = now.to_owned();
+    db.write(move |tx| {
+        let scan = scan(tx).map_err(Into::into)?;
+        for pair in &keep_apart_pairs {
+            if scan.found.uncertain.contains(pair) {
+                let digest = kept_apart::digest(&scan.keys[&pair.first], &scan.keys[&pair.second]);
+                kept_apart::keep(tx, pair, &digest, &now).map_err(Into::into)?;
+            }
+        }
+        let mut edges = BTreeMap::<String, BTreeSet<String>>::new();
+        for (winner, expected_losers) in &selected_groups {
+            let Some(group) = scan.found.clear.iter().find(|group| {
+                &group.winner == winner
+                    && group.losers.iter().cloned().collect::<BTreeSet<_>>()
+                        == expected_losers.iter().cloned().collect()
+            }) else {
+                continue;
+            };
+            for loser in &group.losers {
+                edges
+                    .entry(group.winner.clone())
+                    .or_default()
+                    .insert(loser.clone());
+                edges
+                    .entry(loser.clone())
+                    .or_default()
+                    .insert(group.winner.clone());
+            }
+        }
+        for pair in pairs
+            .iter()
+            .filter(|pair| scan.found.uncertain.contains(pair))
+        {
+            edges
+                .entry(pair.first.clone())
+                .or_default()
+                .insert(pair.second.clone());
+            edges
+                .entry(pair.second.clone())
+                .or_default()
+                .insert(pair.first.clone());
+        }
+
+        // A selected pair can overlap another selection. Merge each connected component once so
+        // a contact selected as a loser cannot be deleted before its other values are transferred.
+        let mut visited = BTreeSet::new();
+        let mut groups = Vec::new();
+        for start in edges.keys() {
+            if !visited.insert(start.clone()) {
+                continue;
+            }
+            let mut component = BTreeSet::from([start.clone()]);
+            let mut pending = vec![start.clone()];
+            while let Some(current) = pending.pop() {
+                for next in &edges[&current] {
+                    if visited.insert(next.clone()) {
+                        component.insert(next.clone());
+                        pending.push(next.clone());
+                    }
+                }
+            }
+            if component.len() < 2 {
+                continue;
+            }
+            let winner = component
+                .iter()
+                .min_by_key(|id| {
+                    (
+                        scan.created.get(*id).cloned().unwrap_or_default(),
+                        (*id).clone(),
+                    )
+                })
+                .expect("a component has at least two contacts")
+                .clone();
+            groups.push(Group {
+                winner: winner.clone(),
+                losers: component.into_iter().filter(|id| id != &winner).collect(),
+            });
+        }
+        merge_all(tx, &groups, &now).map_err(Into::into)
+    })
+    .await
 }
 
 /// Remembers that the person kept a pair apart (FR-008).

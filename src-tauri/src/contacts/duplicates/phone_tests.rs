@@ -125,9 +125,18 @@ fn fifty_seven_clear_groups_wait_for_one_confirmation_and_the_phone_loses_nothin
         "the automatic pass asks instead of merging"
     );
 
-    let winners = found.clear.iter().map(|g| g.winner.id.clone()).collect();
+    let groups = found
+        .clear
+        .iter()
+        .map(|group| {
+            (
+                group.winner.id.clone(),
+                group.losers.iter().map(|loser| loser.id.clone()).collect(),
+            )
+        })
+        .collect();
     let merged = runtime
-        .block_on(merge_selected(&rig.vault.db, winners, vec![], NOW))
+        .block_on(merge_selected(&rig.vault.db, groups, vec![], vec![], NOW))
         .expect("confirmed");
     assert_eq!(merged, 57);
     rig.run(Mode::Normal).expect("the next run");

@@ -88,13 +88,18 @@ async fn a_pass_that_would_merge_many_waits_for_the_person() {
     assert_eq!(automatic(&vault.db, NOW).await.expect("pass"), 0);
     assert_eq!(names(&vault).await.len(), 24, "nothing merged on its own");
 
-    let winners: Vec<String> = overview_of(&vault)
+    let groups: Vec<(String, Vec<String>)> = overview_of(&vault)
         .await
         .clear
         .iter()
-        .map(|group| group.winner.id.clone())
+        .map(|group| {
+            (
+                group.winner.id.clone(),
+                group.losers.iter().map(|loser| loser.id.clone()).collect(),
+            )
+        })
         .collect();
-    let merged = merge_selected(&vault.db, winners, vec![], NOW)
+    let merged = merge_selected(&vault.db, groups, vec![], vec![], NOW)
         .await
         .expect("confirmed");
     assert_eq!(merged, 12);
@@ -163,7 +168,7 @@ async fn the_person_can_merge_an_uncertain_pair() {
     let a = make(&vault, "Ben", "Meyer", "0171 7654321").await;
     let b = make(&vault, "Ben", "Meyer", "0172 1111111").await;
 
-    let merged = merge_selected(&vault.db, vec![], vec![Pair::of(&a, &b)], NOW)
+    let merged = merge_selected(&vault.db, vec![], vec![Pair::of(&a, &b)], vec![], NOW)
         .await
         .expect("merge");
 

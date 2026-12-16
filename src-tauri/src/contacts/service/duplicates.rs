@@ -23,12 +23,15 @@ impl ContactsService {
     pub async fn duplicates_merge(
         &self,
         caller: &Caller,
-        winners: Vec<String>,
+        groups: Vec<(String, Vec<String>)>,
         pairs: Vec<(String, String)>,
+        keep_apart: Vec<(String, String)>,
     ) -> Result<usize> {
         require_user(caller)?;
         let pairs = pairs.iter().map(|(a, b)| Pair::of(a, b)).collect();
-        let merged = pass::merge_selected(self.db(), winners, pairs, &clock::now()).await?;
+        let keep_apart = keep_apart.iter().map(|(a, b)| Pair::of(a, b)).collect();
+        let merged =
+            pass::merge_selected(self.db(), groups, pairs, keep_apart, &clock::now()).await?;
         log::info!("contacts: merged {merged} duplicate contacts, chosen by the person");
         Ok(merged)
     }
