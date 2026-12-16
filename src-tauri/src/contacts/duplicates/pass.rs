@@ -96,7 +96,7 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         .collect();
     let mut views = BTreeMap::new();
     let mut all_keys = BTreeMap::new();
-    let mut group_scopes = BTreeMap::new();
+    let mut group_scopes = BTreeMap::<String, BTreeSet<String>>::new();
     let mut candidates = Vec::new();
     for header in store::headers(q)?.into_iter().filter(|h| !h.is_self) {
         let phones: Vec<&str> = header.phones.iter().map(String::as_str).collect();
@@ -256,11 +256,11 @@ fn merge_all(tx: &mut CrdtTransaction<'_>, groups: &[Group], now: &str) -> Resul
 pub async fn automatic(db: &VaultDb, now: &str) -> Result<usize> {
     let now = now.to_owned();
     db.write(move |tx| {
-        let scan = scan(tx).map_err(Into::into)?;
+        let scan = scan(tx).map_err(haex_crdt::Error::from)?;
         if clear_held_back(&scan) {
             return Ok(0);
         }
-        merge_all(tx, &scan.found.clear, &now).map_err(Into::into)
+        merge_all(tx, &scan.found.clear, &now).map_err(haex_crdt::Error::from)
     })
     .await
 }
@@ -276,11 +276,11 @@ pub async fn merge_selected(
 ) -> Result<usize> {
     let now = now.to_owned();
     db.write(move |tx| {
-        let scan = scan(tx).map_err(Into::into)?;
+        let scan = scan(tx).map_err(haex_crdt::Error::from)?;
         for pair in &keep_apart_pairs {
             if scan.found.uncertain.contains(pair) {
                 let digest = kept_apart::digest(&scan.keys[&pair.first], &scan.keys[&pair.second]);
-                kept_apart::keep(tx, pair, &digest, &now).map_err(Into::into)?;
+                kept_apart::keep(tx, pair, &digest, &now).map_err(haex_crdt::Error::from)?;
             }
         }
         let mut edges = BTreeMap::<String, BTreeSet<String>>::new();
