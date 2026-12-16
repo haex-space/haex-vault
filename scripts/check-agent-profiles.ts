@@ -16,12 +16,11 @@ import {
 } from '../src/lib/agents/profiles.ts'
 import { topicKeyOf } from '../src/lib/agents/rights.ts'
 
-test('all six profile actions are guardrails no agent can call (FR-016)', () => {
+test('all five profile actions are guardrails no agent can call (FR-016)', () => {
   const own = ALL_ACTIONS.filter((a) =>
     a.id.startsWith('settings.agents.profiles.'),
   )
   assert.deepEqual(own.map((a) => a.id).sort(), [
-    'settings.agents.profiles.activate',
     'settings.agents.profiles.assign',
     'settings.agents.profiles.create',
     'settings.agents.profiles.delete',
@@ -100,7 +99,7 @@ test('both languages have the texts of every profile code and kind', () => {
   }
 })
 
-test('a model cannot be added back to Standard while its provider has left it', () => {
+test('a model has no bin and is no candidate: it follows its provider (FR-034)', () => {
   const members = readFileSync(
     new URL(
       '../src/components/settings/agentProfiles/ProfileMembers.vue',
@@ -108,8 +107,9 @@ test('a model cannot be added back to Standard while its provider has left it', 
     ),
     'utf8',
   )
-  assert.match(members, /other\.subject === subject\.providerSubject/)
-  assert.match(members, /\?\.inStandard === false/)
+  assert.match(members, /member\.kind !== 'builtin'/)
+  assert.match(members, /subject\.kind !== 'builtin'/)
+  assert.doesNotMatch(members, /inStandard|inherited/)
 })
 
 test('a topic of the notice is named by its group, one that is no topic has no name', () => {

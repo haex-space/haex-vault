@@ -11,7 +11,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::subjects::{self, AgentProfileView, AgentSubjectView};
-use super::{choices, resolve, store, Subject, STANDARD_PROFILE_ID};
+use super::{choices, one_profile::notice, resolve, store, Subject, STANDARD_PROFILE_ID};
 use crate::error::{HaexError, Result};
 use crate::mcp_server::grants::{self, Rights};
 use crate::mcp_server::prompts::EVENT_AGENTS_CHANGED;
@@ -290,4 +290,24 @@ pub async fn agent_membership_set<R: Runtime>(
 #[tauri::command]
 pub async fn agent_subjects_list(state: State<'_, AppState>) -> Result<Vec<AgentSubjectView>> {
     state.database()?.read(|q| subjects::list_subjects(q)).await
+}
+
+/// How many external agents and models have other rights since the update to one profile each ran
+/// on this device (spec 083 FR-036), while the user has not dismissed the notice; `None` when there
+/// is none.
+#[tauri::command]
+pub async fn agent_profile_notice_get(state: State<'_, AppState>) -> Result<Option<u32>> {
+    let database = state.database()?;
+    let device = database.device_id();
+    let changed = database.read(move |q| notice::pending(q, device)).await?;
+    Ok(changed.map(|changed| u32::try_from(changed).unwrap_or(u32::MAX)))
+}
+
+/// Dismisses the notice of this device. It is device-local state, not a profile change, so it is no
+/// guardrail action.
+#[tauri::command]
+pub async fn agent_profile_notice_dismiss(state: State<'_, AppState>) -> Result<()> {
+    let database = state.database()?;
+    let device = database.device_id();
+    database.write(move |tx| notice::dismiss(tx, device)).await
 }

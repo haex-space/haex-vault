@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { defineStore } from 'pinia'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
@@ -12,44 +12,30 @@ import type { AgentSubjectView } from '~/types/bindings/AgentSubjectView'
  * the profiles with their member counts and every subject with the profile that applies to it and its
  * memberships, agents of every device. Reloads when Rust emits `mcp-agents-changed` (a write on this device) and when the
  * three tables or the agents change by sync, so the pages and the registration dialog show what
- * the vault holds. Adding to a profile and activating one go through guardrail actions; no agent
- * can call them.
+ * the vault holds. Putting a subject into a profile goes through a guardrail action; no agent can
+ * call it. It also holds the one-time notice of the update to one profile each (FR-036).
  */
 export const useAgentProfilesStore = defineStore('agentProfiles', () => {
   const profiles = ref<AgentProfileView[]>([])
   const subjects = ref<AgentSubjectView[]>([])
   const loaded = ref(false)
+  /** How many agents and models have other rights since the update, until it is dismissed. */
+  const notice = ref<number | null>(null)
   const mcp = useMcpAgentsStore()
   const wm = useWindowManagerStore()
 
   /** Loads both lists; throws what the commands throw, for the page to show as a toast. */
   async function reloadAsync(): Promise<void> {
-    const [nextProfiles, nextSubjects] = await Promise.all([
+    const [nextProfiles, nextSubjects, nextNotice] = await Promise.all([
       invoke<AgentProfileView[]>('agent_profiles_list'),
       invoke<AgentSubjectView[]>('agent_subjects_list'),
+      invoke<number | null>('agent_profile_notice_get'),
     ])
     profiles.value = nextProfiles
     subjects.value = nextSubjects
+    notice.value = nextNotice
     loaded.value = true
   }
-
-  /**
-   * The ids of the models the chat does not offer now (spec 083 FR-006b): while "Standard" is
-   * active those taken out of it, else those that are not in the active profile.
-   */
-  const unavailableModelIds = computed(
-    () =>
-      new Set(
-        subjects.value
-          .filter(
-            (subject) =>
-              subject.kind === 'builtin' &&
-              !subject.available &&
-              subject.subject.startsWith('model:'),
-          )
-          .map((subject) => subject.subject.slice('model:'.length)),
-      ),
-  )
 
   /** The reload a change starts by itself: nobody to show an error to, so it is logged. */
   async function reloadQuietlyAsync(): Promise<void> {
@@ -72,8 +58,9 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
   }
 
   /**
-   * Adds `subject` (`agent:<id>` or `model:<id>`) to `profileId` or removes it from it; its other
-   * agent profiles stay. Throws what the action throws.
+   * Puts `subject` (`agent:<id>` or `provider:<id>`) into `profileId` (`member` true) or sends it
+   * back to "Standard" (false, when it is in `profileId`). A subject is in one profile: putting it
+   * into another takes it out of its former one. Throws what the action throws.
    */
   function setMemberAsync(
     subject: string,
@@ -87,14 +74,15 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
     })
   }
 
-  /** Makes `profileId` the active agent profile of the vault; throws what the action throws. */
-  function activateAsync(profileId: string): Promise<void> {
-    return runUserAction('settings.agents.profiles.activate', { profileId })
+  /** Dismisses the notice of the update on this device. */
+  async function dismissNoticeAsync(): Promise<void> {
+    await invoke('agent_profile_notice_dismiss')
+    notice.value = null
   }
 
   watch(() => mcp.changes, reloadQuietlyAsync)
   onVaultTablesChanged(
-    ['haex_agent_profile*', 'haex_mcp_agents', 'preferences'],
+    ['haex_agent_profile*', 'haex_mcp_agents'],
     reloadQuietlyAsync,
   )
 
@@ -102,10 +90,10 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
     profiles,
     subjects,
     loaded,
-    unavailableModelIds,
+    notice,
     reloadAsync,
     reloadQuietlyAsync,
     setMemberAsync,
-    activateAsync,
+    dismissNoticeAsync,
   }
 })

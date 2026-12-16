@@ -17,7 +17,6 @@ const fieldLabels = useFieldLabels()
 const router = useTabRouter()
 const store = useAgentProfilesStore()
 const create = useActionOrThrow('settings.agents.profiles.create')
-const activation = useAgentProfileActivation()
 
 const name = ref('')
 const busy = ref(false)
@@ -30,16 +29,6 @@ async function reloadAsync() {
   }
 }
 
-const activeId = computed(
-  () => store.profiles.find((profile) => profile.isActive)?.id ?? '',
-)
-const activeOptions = computed(() =>
-  store.profiles.map((profile) => ({
-    value: profile.id,
-    label: profileLabel(t, profile.id, profile.name),
-  })),
-)
-
 function describe(profile: AgentProfileView): string {
   const count = t(
     'agentProfiles.count',
@@ -47,7 +36,6 @@ function describe(profile: AgentProfileView): string {
     profile.memberCount,
   )
   const parts = [count]
-  if (profile.isActive) parts.push(t('agentProfiles.active'))
   if (profile.isStandard) parts.push(t('agentProfiles.standardHint'))
   return parts.join(' · ')
 }
@@ -66,6 +54,14 @@ async function createAsync() {
   }
 }
 
+async function dismissNoticeAsync() {
+  try {
+    await store.dismissNoticeAsync()
+  } catch (error) {
+    toast.error(errString(error))
+  }
+}
+
 onMounted(reloadAsync)
 </script>
 
@@ -75,21 +71,28 @@ onMounted(reloadAsync)
       {{ t('agentProfiles.intro') }}
     </p>
 
-    <SettingsGroup>
+    <SettingsGroup
+      v-if="store.notice !== null"
+      data-testid="agent-profiles-notice"
+    >
       <SettingsRow
-        :title="t('agentProfiles.activeLabel')"
-        :description="t('agentProfiles.activeHint')"
-        label-for="agent-profile-active"
+        :title="t('agentProfiles.notice.title')"
+        :description="
+          t('agentProfiles.notice.text', { count: store.notice }, store.notice)
+        "
       >
-        <SettingsSelect
-          id="agent-profile-active"
-          :model-value="activeId"
-          class="w-56 max-w-full"
-          :options="activeOptions"
-          data-testid="agent-profile-active"
-          @update:model-value="activation.activateAsync"
-        />
+        <UiButton
+          type="button"
+          variant="outline"
+          data-testid="agent-profiles-notice-dismiss"
+          @click="dismissNoticeAsync"
+        >
+          {{ t('agentProfiles.notice.dismiss') }}
+        </UiButton>
       </SettingsRow>
+    </SettingsGroup>
+
+    <SettingsGroup>
       <SettingsAgentProfilesToolRoundsSetting />
     </SettingsGroup>
 

@@ -413,8 +413,7 @@
         "modelSearch": {
           "placeholder": "Modell suchen …",
           "noResults": "Kein Modell gefunden"
-        },
-        "profileLabel": "Agentenprofil"
+        }
       },
       "attachments": {
         "attachButton": "Dateien anhängen",
@@ -2976,8 +2975,7 @@
           "rights": {
             "set": "Rechte eines Agentenprofils festlegen"
           },
-          "assign": "Agenten zu einem Agentenprofil hinzufügen oder daraus entfernen",
-          "activate": "Agentenprofil aktiv setzen"
+          "assign": "Agenten oder Anbieter in ein Agentenprofil setzen oder zu „Standard“ zurückschicken"
         }
       },
       "general": {
@@ -5791,16 +5789,18 @@
     },
     "standard": "Standard",
     "standardHint": "Gilt für alle Agenten ohne eigenes Agentenprofil, auch für später registrierte.",
-    "intro": "Ein Agentenprofil legt fest, was ein Agent darf, für alle Arten von Zugriff auf einmal. „Standard“ gilt für alle Agenten: externe, Abo-Agenten und lokale Modelle. Für bestimmte Agenten legst du ein eigenes Agentenprofil an und fügst sie ihm hinzu. Ein externer Agent ist in genau einem Agentenprofil, dessen Rechte immer für ihn gelten. Modelle können in mehreren sein, aber nur eines ist aktiv; im Chat stehen nur die Modelle des aktiven Agentenprofils zur Auswahl.",
+    "intro": "Ein Agentenprofil legt fest, was ein Agent darf, für alle Arten von Zugriff auf einmal. „Standard“ gilt für alle Agenten: externe, Abo-Agenten und lokale Modelle. Für bestimmte Agenten legst du ein eigenes Agentenprofil an und fügst sie ihm hinzu. Ein externer Agent und ein Anbieter sind je in genau einem Agentenprofil, dessen Rechte immer für sie gelten. Die Modelle eines Anbieters haben das Agentenprofil ihres Anbieters.",
     "kind": {
       "external": "Externer Agent",
       "builtin": "Lokaler Agent",
       "provider": "Anbieter"
     },
     "count": "Kein Agent | Ein Agent | {count} Agenten",
-    "active": "aktiv",
-    "activeLabel": "Aktives Agentenprofil",
-    "activeHint": "Es gilt für die Agenten darin. Im Chat gibt es nur die Modelle dieses Agentenprofils; alle anderen Agenten haben die Rechte von „Standard“.",
+    "notice": {
+      "title": "Agentenprofile umgestellt",
+      "text": "Kein Agent und kein Modell hat jetzt andere Rechte. | Bei einem Agenten oder Modell haben sich die Rechte geändert, weil jetzt jeder Agent und jeder Anbieter in genau einem Agentenprofil ist und Modelle das ihres Anbieters haben. | Bei {count} Agenten und Modellen haben sich die Rechte geändert, weil jetzt jeder Agent und jeder Anbieter in genau einem Agentenprofil ist und Modelle das ihres Anbieters haben.",
+      "dismiss": "Verstanden"
+    },
     "create": {
       "label": "Neues Agentenprofil",
       "add": "Agentenprofil anlegen",
@@ -5813,9 +5813,6 @@
       "gone": "Dieses Agentenprofil gibt es nicht mehr.",
       "name": "Name",
       "members": "Agenten im Agentenprofil",
-      "active": "Aktiv",
-      "isActive": "Dieses Agentenprofil ist aktiv.",
-      "activate": "Aktiv setzen",
       "deleteConfirm": "Agentenprofil löschen? Kein Agent ist darin. | Agentenprofil löschen? Ein Agent wechselt zu „Standard“. | Agentenprofil löschen? {count} Agenten wechseln zu „Standard“.",
       "cancel": "Abbrechen",
       "delete": "Agentenprofil löschen"
@@ -5827,7 +5824,7 @@
       "removeNamed": "{name} aus dem Agentenprofil entfernen",
       "addLabel": "Agent hinzufügen",
       "moveFrom": "{name} (verlässt „{from}“)",
-      "add": "Agent oder Modell wählen …"
+      "add": "Agent oder Anbieter wählen …"
     },
     "models": {
       "local": "Lokale Modelle"
@@ -5841,7 +5838,7 @@
     "registration": {
       "profileHint": "Der Agent ist in genau diesem Agentenprofil. Du kannst es später auf der Seite des Profils wechseln.",
       "rightsTitle": "Rechte dieses Agentenprofils",
-      "rightsHint": "Diese Rechte hat der Agent, egal welches Agentenprofil gerade aktiv ist. Du änderst sie unter KI → Agentenprofile."
+      "rightsHint": "Diese Rechte hat der Agent immer. Du änderst sie unter KI → Agentenprofile."
     },
     "errors": {
       "name_empty": "Das Agentenprofil braucht einen Namen.",

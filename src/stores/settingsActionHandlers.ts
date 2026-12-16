@@ -221,11 +221,6 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
       },
     }),
   )
-  on('settings.agents.profiles.activate', async ({ input }) =>
-    invoke('agent_profile_active_set', {
-      args: { profileId: String(input.profileId) },
-    }),
-  )
   // Spec 065: the agent browser.
   on('settings.agentBrowser.path.set', async ({ input }) =>
     invoke('agent_browser_path_set', {
