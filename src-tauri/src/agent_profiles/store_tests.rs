@@ -1,5 +1,4 @@
-//! Tests for the three tables of agent profiles (spec 083 T009): profiles, memberships, the active
-//! profile, deletes.
+//! Tests for the three tables of agent profiles (spec 083 T009): profiles, memberships, deletes.
 
 use uuid::Uuid;
 
@@ -13,7 +12,6 @@ fn agent() -> Subject {
     Subject::Agent(Uuid::new_v4())
 }
 
-/// A model still has one member row per membership (until the resolver stops reading them, T116).
 fn model() -> Subject {
     Subject::Model(Uuid::new_v4().to_string())
 }
@@ -51,43 +49,22 @@ fn the_member_id_is_a_function_of_the_subject_alone() {
 }
 
 #[tokio::test]
-async fn a_model_is_a_member_of_several_profiles_and_adding_twice_leaves_one_row_each() {
+async fn a_model_has_no_membership_and_the_store_writes_none() {
     let v = vault();
-    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), model());
+    let (profile, subject) = (Uuid::new_v4(), model());
     let s = subject.clone();
     v.db.write(move |tx| {
-        store::create_profile(tx, one, "Eins")?;
-        store::create_profile(tx, two, "Zwei")?;
-        store::add_member(tx, &s, one)?;
-        store::add_member(tx, &s, two)?;
-        store::add_member(tx, &s, two)?;
+        store::create_profile(tx, profile, "Eins")?;
+        assert!(store::set_membership(tx, &s, profile).is_err());
+        assert!(store::set_membership(tx, &s, STANDARD_PROFILE_ID).is_err());
+        assert!(store::remove_member(tx, &s, profile).is_err());
         Ok(())
     })
     .await
-    .expect("add");
-    let key = subject.key();
-    let (in_one, in_two, own) =
-        v.db.read(move |q| {
-            Ok((
-                store::members(q, one)?,
-                store::members(q, two)?,
-                store::memberships(q, &subject)?,
-            ))
-        })
-        .await
-        .expect("read");
-    assert_eq!(
-        in_one,
-        vec![key.clone()],
-        "adding to the second keeps the first"
-    );
-    assert_eq!(in_two, vec![key]);
-    let mut profiles = own.profiles;
-    profiles.sort();
-    let mut expected = vec![one, two];
-    expected.sort();
-    assert_eq!(profiles, expected);
-    assert!(!own.unreadable);
+    .expect("refused");
+    assert!(member_ids(&v).await.expect("rows").is_empty());
+    let own = memberships_of(&v, &subject).await.expect("read");
+    assert!(own.profiles.is_empty() && !own.unreadable);
 }
 
 #[tokio::test]
@@ -99,9 +76,9 @@ async fn an_agent_or_provider_added_to_a_second_profile_leaves_the_first_and_has
         v.db.write(move |tx| {
             store::create_profile(tx, one, "Eins")?;
             store::create_profile(tx, two, "Zwei")?;
-            store::add_member(tx, &s, one)?;
-            store::add_member(tx, &s, two)?;
-            store::add_member(tx, &s, two)
+            store::set_membership(tx, &s, one)?;
+            store::set_membership(tx, &s, two)?;
+            store::set_membership(tx, &s, two)
         })
         .await
         .expect("add");
@@ -156,28 +133,6 @@ async fn choosing_standard_for_a_subject_with_nothing_writes_no_row_and_replaces
 }
 
 #[tokio::test]
-async fn removing_one_membership_of_a_model_keeps_the_others_and_standard_has_no_row() {
-    let v = vault();
-    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), model());
-    let s = subject.clone();
-    v.db.write(move |tx| {
-        store::create_profile(tx, one, "Eins")?;
-        store::create_profile(tx, two, "Zwei")?;
-        store::add_member(tx, &s, one)?;
-        store::add_member(tx, &s, two)?;
-        store::add_member(tx, &s, STANDARD_PROFILE_ID)?;
-        store::remove_member(tx, &s, one)
-    })
-    .await
-    .expect("change");
-    let own =
-        v.db.read(move |q| store::memberships(q, &subject))
-            .await
-            .expect("read");
-    assert_eq!(own.profiles, vec![two], "Standard is implicit, never a row");
-}
-
-#[tokio::test]
 async fn a_legacy_membership_row_can_be_removed_by_its_subject_and_profile() {
     let v = vault();
     let (profile, subject) = (Uuid::new_v4(), agent());
@@ -197,30 +152,6 @@ async fn a_legacy_membership_row_can_be_removed_by_its_subject_and_profile() {
             .await
             .expect("read");
     assert!(members.is_empty());
-}
-
-#[tokio::test]
-async fn the_active_profile_is_one_vault_value_and_standard_unsets_it() {
-    let v = vault();
-    let profile = Uuid::new_v4();
-    assert_eq!(
-        v.db.read(|q| store::active(q)).await.expect("read"),
-        store::Active::Unset
-    );
-    v.db.write(move |tx| store::set_active(tx, profile))
-        .await
-        .expect("set");
-    assert_eq!(
-        v.db.read(|q| store::active(q)).await.expect("read"),
-        store::Active::Profile(profile)
-    );
-    v.db.write(|tx| store::set_active(tx, STANDARD_PROFILE_ID))
-        .await
-        .expect("set");
-    assert_eq!(
-        v.db.read(|q| store::active(q)).await.expect("read"),
-        store::Active::Unset
-    );
 }
 
 async fn memberships_of(
@@ -418,13 +349,13 @@ async fn profiles_may_share_a_name_and_an_empty_name_is_refused() {
 #[tokio::test]
 async fn deleting_a_profile_removes_its_memberships_and_leaves_markers() {
     let v = vault();
-    let (profile, a, b) = (Uuid::new_v4(), agent(), Subject::Model("m".to_owned()));
+    let (profile, a, b) = (Uuid::new_v4(), agent(), Subject::Provider(Uuid::new_v4()));
     let (sa, sb) = (a.clone(), b.clone());
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Weg")?;
         store::set_rights(tx, profile, &reading("chat.read"))?;
-        store::add_member(tx, &sa, profile)?;
-        store::add_member(tx, &sb, profile)?;
+        store::set_membership(tx, &sa, profile)?;
+        store::set_membership(tx, &sb, profile)?;
         Ok(())
     })
     .await
@@ -472,8 +403,8 @@ async fn revoking_an_agent_removes_its_memberships_and_keeps_the_profile() {
     let profile = Uuid::new_v4();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Geteilt")?;
-        store::add_member(tx, &Subject::Agent(agent), profile)?;
-        store::add_member(tx, &Subject::Agent(other), profile)
+        store::set_membership(tx, &Subject::Agent(agent), profile)?;
+        store::set_membership(tx, &Subject::Agent(other), profile)
     })
     .await
     .expect("two agents share a profile");

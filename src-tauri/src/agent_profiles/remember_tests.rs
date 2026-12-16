@@ -25,9 +25,8 @@ async fn profile_of_browsers(v: &Vault, agents: &[Uuid]) -> Uuid {
         store::create_profile(tx, profile, "Browsing")?;
         store::set_rights(tx, profile, &browsing())?;
         for agent in &members {
-            store::add_member(tx, &Subject::Agent(*agent), profile)?;
+            store::set_membership(tx, &Subject::Agent(*agent), profile)?;
         }
-        store::set_active(tx, profile)?;
         Ok(())
     })
     .await
@@ -55,12 +54,8 @@ async fn a_remembered_website_holds_for_every_agent_of_the_profile_and_no_other(
         registered(&v, "b").await,
         registered(&v, "c").await,
     );
-    let shared = profile_of_browsers(&v, &[a, b]).await;
+    profile_of_browsers(&v, &[a, b]).await;
     profile_of_browsers(&v, &[c]).await;
-    // Only one profile is active: the one of a and b; c is in a profile that is not.
-    v.db.write(move |tx| store::set_active(tx, shared))
-        .await
-        .expect("activate");
     let (device, site) = (v.device, shop());
     let remembered = site.clone();
     v.db.write(move |tx| {
@@ -185,28 +180,19 @@ async fn standard_gets_its_row_with_the_first_remembered_answer() {
 #[tokio::test]
 async fn an_unreadable_profile_cannot_redirect_a_remembered_fill_to_standard() {
     let v = vault();
-    let (profile, subject) = (Uuid::new_v4(), Subject::Model("provider:model".to_owned()));
-    let setup_subject = subject.clone();
+    let (profile, subject) = (Uuid::new_v4(), Subject::Agent(Uuid::new_v4()));
+    let key = subject.key();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Aktiv")?;
         store::set_rights(tx, profile, &browsing())?;
-        store::add_member(tx, &setup_subject, profile)?;
-        store::set_active(tx, profile)?;
-        Ok(())
-    })
-    .await
-    .expect("profile");
-    v.db.write(|tx| {
-        crate::storage::preferences::insert_or_update(
-            tx,
-            crate::storage::preferences::PrefScope::Vault,
-            store::ACTIVE_KEY,
-            "not-a-profile-id",
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES ('bad-row', ?1, 'not-a-profile-id')",
+            haex_crdt::rusqlite::params![key],
         )?;
         Ok(())
     })
     .await
-    .expect("unreadable active profile");
+    .expect("unreadable membership");
     let failed =
         v.db.write(move |tx| change_browser_of(tx, Some(&subject), |_| true))
             .await;

@@ -218,15 +218,11 @@ impl HaexAccess for DelegateHub {
         let kind = kind_of(vendor);
         let agent = model_delegate_id(core.device, kind, model);
         let (device, now, name) = (core.device, now_millis(), name_of(kind));
-        // The start itself writes the technical row, and only for a model the active profile
-        // offers (FR-006b); the approval mode is the chat's.
+        // The start itself writes the technical row; the approval mode is the chat's.
         let model_owned = model.to_owned();
         let written = core
             .db
             .write(move |tx| {
-                if !crate::agent_profiles::resolve::model_available(tx, &model_owned)? {
-                    return Ok(false);
-                }
                 let mode = chat_mode(tx)?;
                 registry::register_delegate_for_model(
                     tx,
@@ -240,21 +236,13 @@ impl HaexAccess for DelegateHub {
                         now,
                     },
                 )?;
-                Ok(true)
+                Ok(())
             })
             .await;
-        match written {
-            Ok(true) => {}
-            Ok(false) => {
-                return Err(refuse(
-                    "the active agent profile does not offer this model".to_owned(),
-                ))
-            }
-            Err(error) => {
-                return Err(refuse(format!(
-                    "the delegate could not be written: {error}"
-                )))
-            }
+        if let Err(error) = written {
+            return Err(refuse(format!(
+                "the delegate could not be written: {error}"
+            )));
         }
         let executable = super::helper::executable()
             .map_err(|error| refuse(format!("HaexVault's helper was not found: {error}")))?;
@@ -311,7 +299,6 @@ pub(super) async fn admit(
         Ok(Some((agent, rights))) => Ok(SessionAgent {
             id,
             rights,
-            active_profile: crate::agent_profiles::store::Active::Unset,
             mode: agent.mode,
             client_name: agent.client_name,
             delegate_thread: pass.thread,

@@ -58,22 +58,6 @@ pub struct AgentMembershipArgs {
     pub member: bool,
 }
 
-#[derive(Debug, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub struct AgentProfileActiveArgs {
-    pub profile_id: Uuid,
-}
-
-/// The profile that is active for the vault.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../src/types/bindings/")]
-pub struct AgentProfileActive {
-    pub profile_id: String,
-    pub unreadable: bool,
-}
-
 /// A profile with its rights and the subjects that are members of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -82,7 +66,6 @@ pub struct AgentProfileDetail {
     pub id: String,
     pub name: String,
     pub is_standard: bool,
-    pub is_active: bool,
     pub rights: Rights,
     pub members: Vec<AgentSubjectView>,
 }
@@ -138,25 +121,16 @@ pub async fn agent_profile_get(
                 return Ok(None);
             };
             let rights = resolve::profile_rights(q, id)?;
-            // Every subject is a member of "Standard", but a model the user took out of it.
+            // The subjects whose profile is this one: a model through its provider, every subject
+            // without a row of its own in "Standard".
             let members = subjects::list_subjects(q)?
                 .into_iter()
-                .filter(|subject| {
-                    if profile.is_standard {
-                        return subject.in_standard;
-                    }
-                    subject
-                        .profiles
-                        .iter()
-                        .chain(&subject.inherited)
-                        .any(|member| member.id == profile.id)
-                })
+                .filter(|subject| subject.profile_id == profile.id)
                 .collect();
             Ok(Some(AgentProfileDetail {
                 id: profile.id,
                 name: profile.name,
                 is_standard: profile.is_standard,
-                is_active: profile.is_active,
                 rights,
                 members,
             }))
@@ -184,7 +158,6 @@ pub async fn agent_profile_create<R: Runtime>(
         id: id.to_string(),
         name,
         is_standard: false,
-        is_active: false,
         member_count: 0,
     })
 }
@@ -217,8 +190,8 @@ pub async fn agent_profile_rename<R: Runtime>(
     Ok(())
 }
 
-/// Deletes a profile with its memberships and makes "Standard" active if it was the active one, in
-/// the same write (FR-009).
+/// Deletes a profile with its memberships, in one write; its members are in "Standard" afterwards
+/// (FR-009).
 #[tauri::command]
 pub async fn agent_profile_delete<R: Runtime>(
     app: AppHandle<R>,
@@ -265,35 +238,29 @@ pub async fn agent_profile_rights_set<R: Runtime>(
     Ok(())
 }
 
-/// Adds a subject to a profile or removes it from one; the other memberships of a model or provider
-/// stay, while an external agent is in one profile only and joining another replaces its former
-/// (FR-006). Every agent is in "Standard" and cannot be removed from it; a model can, and the chat then does not
-/// offer it while "Standard" is active (FR-006b).
+/// Puts an external agent or a provider into a profile, or takes it out of it (spec 083 FR-006,
+/// revised 2026-12-12). A subject is in one profile: joining another replaces its former, and taking
+/// it out of the one it is in puts it into "Standard". The models of a provider follow it (FR-034),
+/// so a `model:` subject is refused.
 #[tauri::command]
 pub async fn agent_membership_set<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     args: AgentMembershipArgs,
 ) -> Result<()> {
-    let subject = Subject::parse(&args.subject).ok_or_else(|| refused("subject_unknown"))?;
+    let subject = Subject::parse(&args.subject)
+        .filter(|subject| !matches!(subject, Subject::Model(_)))
+        .ok_or_else(|| refused("subject_unknown"))?;
     let (profile, member) = (args.profile_id, args.member);
     if profile == STANDARD_PROFILE_ID {
-        if matches!(subject, Subject::Agent(_)) {
-            // An external agent cannot leave "Standard" without joining another profile, but it can
-            // come back to it: that drops its one other profile (FR-006).
-            if !member {
-                return Err(refused("standard_fixed"));
-            }
-            state
-                .database()?
-                .write(move |tx| store::set_membership(tx, &subject, STANDARD_PROFILE_ID))
-                .await?;
-            changed(&app);
-            return Ok(());
+        // "Standard" is not left without joining another profile, but it is come back to: that drops
+        // the one other profile.
+        if !member {
+            return Err(refused("standard_fixed"));
         }
         state
             .database()?
-            .write(move |tx| store::set_in_standard(tx, &subject, member))
+            .write(move |tx| store::set_membership(tx, &subject, STANDARD_PROFILE_ID))
             .await?;
         changed(&app);
         return Ok(());
@@ -305,60 +272,10 @@ pub async fn agent_membership_set<R: Runtime>(
                 if !choices::exists(tx, profile)? {
                     return Ok(false);
                 }
-                if matches!(subject, Subject::Agent(_)) {
-                    // An external agent is in one profile: this one replaces its former (FR-006).
-                    store::set_membership(tx, &subject, profile)?;
-                } else {
-                    store::add_member(tx, &subject, profile)?;
-                }
+                store::set_membership(tx, &subject, profile)?;
             } else {
                 store::remove_member(tx, &subject, profile)?;
             }
-            Ok(true)
-        })
-        .await?;
-    if !found {
-        return Err(refused("profile_missing"));
-    }
-    changed(&app);
-    Ok(())
-}
-
-/// The profile that is active for the vault; "Standard" when nothing is stored or it is gone.
-#[tauri::command]
-pub async fn agent_profile_active_get(state: State<'_, AppState>) -> Result<AgentProfileActive> {
-    let active = state
-        .database()?
-        .read(|q| {
-            Ok(match store::active(q)? {
-                store::Active::Profile(id) if store::profile(q, id)?.is_some() => Some(id),
-                store::Active::Profile(_) | store::Active::Unset => Some(STANDARD_PROFILE_ID),
-                store::Active::Unreadable => None,
-            })
-        })
-        .await?;
-    Ok(AgentProfileActive {
-        profile_id: active.map_or_else(String::new, |id| id.to_string()),
-        unreadable: active.is_none(),
-    })
-}
-
-/// Makes a profile the active one: its rights apply to the agents that are members of it from their
-/// next call (FR-006a). The page asks first when that gives members more.
-#[tauri::command]
-pub async fn agent_profile_active_set<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    args: AgentProfileActiveArgs,
-) -> Result<()> {
-    let profile = args.profile_id;
-    let found = state
-        .database()?
-        .write(move |tx| {
-            if !choices::exists(tx, profile)? {
-                return Ok(false);
-            }
-            store::set_active(tx, profile)?;
             Ok(true)
         })
         .await?;

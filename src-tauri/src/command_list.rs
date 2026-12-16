@@ -126,8 +126,6 @@ macro_rules! command_list_with {
         agent_profiles::commands::agent_profile_delete,
         agent_profiles::commands::agent_profile_rights_set,
         agent_profiles::commands::agent_membership_set,
-        agent_profiles::commands::agent_profile_active_get,
-        agent_profiles::commands::agent_profile_active_set,
         agent_profiles::commands::agent_subjects_list,
         agent_memory::commands::agent_memory_list,
         agent_memory::commands::agent_memory_page,

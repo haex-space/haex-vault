@@ -1,5 +1,5 @@
-//! Tests for the resolver of an external agent (spec 083 FR-006, revised 2026-12-10): it is judged by
-//! its one profile alone, whichever profile is active.
+//! Tests for the resolver of an external agent (spec 083 FR-006, revised 2026-12-12): it is judged by
+//! its one profile alone.
 
 use haex_crdt::rusqlite::params;
 use uuid::Uuid;
@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::resolve::{normalized, rights_of};
 use super::store;
 use super::test_support::vault;
-use super::{Subject, STANDARD_PROFILE_ID};
+use super::Subject;
 use crate::mcp_server::grants::{default_rights, OperateLevel, Rights};
 
 fn writing(scope: &str) -> Rights {
@@ -25,7 +25,7 @@ fn agent() -> Subject {
 }
 
 #[tokio::test]
-async fn an_external_agent_has_the_rights_of_its_profile_whichever_profile_is_active() {
+async fn an_external_agent_has_the_rights_of_its_profile_and_no_other_profile_matters() {
     let v = vault();
     let (open, strict, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
     let s = subject.clone();
@@ -38,28 +38,19 @@ async fn an_external_agent_has_the_rights_of_its_profile_whichever_profile_is_ac
     })
     .await
     .expect("set up");
-    for active in [STANDARD_PROFILE_ID, strict, open] {
-        v.db.write(move |tx| store::set_active(tx, active))
-            .await
-            .expect("activate");
-        let s = subject.clone();
-        let rights = v.db.read(move |q| rights_of(q, &s)).await.expect("read");
-        assert_eq!(
-            normalized(&rights),
-            normalized(&writing("chat.write")),
-            "the active profile does not matter"
-        );
-    }
+    let s = subject.clone();
+    let rights = v.db.read(move |q| rights_of(q, &s)).await.expect("read");
+    assert_eq!(normalized(&rights), normalized(&writing("chat.write")));
 }
 
 #[tokio::test]
-async fn an_external_agent_in_no_profile_has_standard_while_another_profile_is_active() {
+async fn an_external_agent_in_no_profile_has_standard() {
     let v = vault();
     let (strict, subject) = (Uuid::new_v4(), agent());
     v.db.write(move |tx| {
         store::create_profile(tx, strict, "Streng")?;
         store::set_rights(tx, strict, &Rights::default())?;
-        store::set_active(tx, strict)
+        Ok(())
     })
     .await
     .expect("set up");
@@ -148,25 +139,4 @@ async fn an_external_agent_with_a_row_this_build_cannot_read_has_no_right() {
             .await
             .expect("read");
     assert_eq!(rights, Rights::default());
-}
-
-#[tokio::test]
-async fn an_external_agent_is_not_affected_by_an_active_value_this_build_cannot_read() {
-    let v = vault();
-    let subject = agent();
-    v.db.write(|tx| {
-        crate::storage::preferences::insert_or_update(
-            tx,
-            crate::storage::preferences::PrefScope::Vault,
-            store::ACTIVE_KEY,
-            "from-the-future",
-        )
-    })
-    .await
-    .expect("write");
-    let rights =
-        v.db.read(move |q| rights_of(q, &subject))
-            .await
-            .expect("read");
-    assert_eq!(rights, default_rights());
 }

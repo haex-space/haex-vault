@@ -4,7 +4,7 @@ use super::*;
 
 #[tokio::test]
 async fn always_allow_of_an_agent_is_written_into_its_profile_not_into_standard() {
-    let (v, agent, profile) = member_of_active_profile().await;
+    let (v, agent, profile) = member_of_a_profile().await;
     ContactsService::new(v.db.clone())
         .create(&Caller::User, &[], person("Ben", vec![]))
         .await
@@ -35,7 +35,7 @@ async fn always_allow_of_an_agent_is_written_into_its_profile_not_into_standard(
 #[tokio::test]
 async fn an_answer_given_after_the_profile_changed_holds_for_the_call_only() {
     use crate::agent_profiles::{store, Subject, STANDARD_PROFILE_ID};
-    let (v, agent, profile) = member_of_active_profile().await;
+    let (v, agent, profile) = member_of_a_profile().await;
     ContactsService::new(v.db.clone())
         .create(&Caller::User, &[], person("Ben", vec![]))
         .await

@@ -557,13 +557,19 @@ K2 files.
       T116**: `chain`, `effective_memberships` and `left_standard` for a model stay as they were, because the resolver and the
       listing read them and their tests add model memberships; a provider that left "Standard" is gone now (a row naming "Standard"
       is "Standard"). **Moved to T117**: the trigger version bump, which belongs with the update, not with the store.
-- [ ] T116 [N] Rust, resolver and commands: `resolve::applying` and `model_available` lose the active profile, `inStandard` and
+- [x] T116 [N] Rust, resolver and commands: `resolve::applying` and `model_available` lose the active profile, `inStandard` and
       `available` leave `AgentSubjectView`, `agent_profile_active_get/set` and the preference `agent_profile.active` (and its key in the MCP
       feed filter) are removed, `agent_membership_set` takes `agent:` and `provider:` subjects only (`subject_unknown`), `agent_profile_delete`
       puts members into "Standard" without an active profile; `chat::send::start_turn` refuses no model and `chat.error.modelNotInProfile`
       goes; `DelegateHub::server_for` loses the path "model not offered by the active profile" (spec 102). The profile of a model is its
       provider's wherever it is read: a remembered answer is written into it (FR-015), the chat notice names it (FR-026), the pass of
       an Abo-Agent's start resolves to it (FR-027, FR-028); one test per place. Regenerate the bindings.
+      **Done in T116**: `chain`, `effective_memberships` and `left_standard` are gone with the model rows (a model reads its provider's
+      row; `store::set_membership` and `remove_member` refuse a model with `StoreError::ModelHasNone`, `add_member` and `set_in_standard`
+      are gone); `AgentSubjectView.inherited` and `AgentProfileView.isActive` go with `inStandard` and `available`; the resolver checks the
+      id of the one row for a forged subject for every subject, not only for models and providers; the delegate conversion of PR J
+      (`delegates::convert_memberships`) moves a delegate row's profile to the providers of its vendor, no longer to their models. The
+      three places of FR-015, FR-026 and FR-027/028 are `model_follows_provider_tests.rs`.
 - [ ] T117 [N] Rust, maintenance step (FR-036, R15; the "before" rights come from a step-local copy of the old resolver, data-model step 0): deletes model memberships, all memberships of an agent or provider that has more than
       one, and the preference; computes the rights of every external agent and model before and after and records a device-local
       notice with the count when any differ. Tests: a model in "Lokal" under a provider in "Standard" (rights change, notice), a

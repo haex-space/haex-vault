@@ -1,5 +1,6 @@
-//! The rights of a subject (spec 083, data-model.md "Resolution"): the profile of its member row,
-//! else "Standard", read through the converter `mcp_server::grant_rows` uses for every rights row.
+//! The rights of a subject (spec 083, data-model.md "Resolution"): the profile of its member row (a
+//! model: that of its provider), else "Standard", read through the converter `mcp_server::grant_rows`
+//! uses for every rights row.
 
 use uuid::Uuid;
 
@@ -10,50 +11,25 @@ use crate::storage::query::Query;
 
 /// The profile that applies to `subject` now, or `None` when what is stored cannot be read.
 ///
-/// - The active profile when `subject` is a member of it, or its provider is (spec 083 PR M); every
-///   subject is in "Standard".
-/// - Else "Standard": a subject in no active profile has the same rights as any other.
-/// - An external agent (`Subject::Agent`) is judged by its one profile alone and never by the active
-///   one (spec 083 FR-006, revised 2026-12-10): no row is "Standard", one row that profile, several
-///   rows (two devices chose at once) or one this build cannot read: `None`, no right.
-/// - An active profile whose row is gone (deleted on another device, not synced yet): "Standard".
-/// - A value of the active profile, or a member row of the subject, this build cannot read while a
-///   profile other than "Standard" is active: `None`, no right (FR-012), never a wider one.
+/// - An external agent and a provider are judged by their one row (spec 083 FR-006, revised
+///   2026-12-12): no row is "Standard", one row that profile, several rows (an old version left
+///   them) "Standard", and a row this build cannot read, or one at the id of another subject:
+///   `None`, no right (FR-012), never a wider one.
+/// - A model has no row of its own; it is in the profile of its provider (FR-034). A model whose
+///   record is gone is in "Standard".
+/// - A profile whose row is gone (deleted on another device, not synced yet) is "Standard".
 fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
-    if matches!(subject, Subject::Agent(_)) {
-        return agent_profile(q, subject);
-    }
-    let active = match store::active(q)? {
-        store::Active::Unset => STANDARD_PROFILE_ID,
-        store::Active::Unreadable => return Ok(None),
-        store::Active::Profile(id) => id,
+    let owner = match subject {
+        Subject::Model(id) => match crate::storage::models::get_model(q, id)? {
+            Some(model) => Subject::Provider(model.provider_id),
+            None => return Ok(Some(STANDARD_PROFILE_ID)),
+        },
+        other => other.clone(),
     };
-    let chain = store::chain(q, subject)?;
-    for link in &chain {
-        if store::row_names_another_subject(q, link, active)? {
-            return Ok(None);
-        }
-    }
-    let memberships = store::effective_memberships(q, subject)?;
-    if memberships.unreadable {
+    if store::row_names_another_subject(q, &owner)? {
         return Ok(None);
     }
-    if active == STANDARD_PROFILE_ID {
-        return Ok(Some(STANDARD_PROFILE_ID));
-    }
-    if memberships.profiles.contains(&active) {
-        return Ok(Some(if store::profile(q, active)?.is_some() {
-            active
-        } else {
-            STANDARD_PROFILE_ID
-        }));
-    }
-    Ok(Some(STANDARD_PROFILE_ID))
-}
-
-/// The one profile of an external agent, `None` when it has two or a row this build cannot read.
-fn agent_profile(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
-    let memberships = store::memberships(q, subject)?;
+    let memberships = store::memberships(q, &owner)?;
     if memberships.unreadable {
         return Ok(None);
     }
@@ -64,38 +40,12 @@ fn agent_profile(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Opt
 }
 
 /// The profile a remembered browser permission may update. Unlike the display lookup, this
-/// refuses an unreadable active value or membership instead of silently choosing Standard.
+/// refuses an unreadable membership instead of silently choosing Standard.
 pub fn profile_for_remember(
     q: &mut impl Query,
     subject: &Subject,
 ) -> haex_crdt::Result<Option<Uuid>> {
     applying(q, subject)
-}
-
-/// Whether the chat may use the model `model` now (spec 083 FR-006b): while "Standard" is active
-/// every model but those taken out of it; while another profile is active only its members. A
-/// value of the active profile this build cannot read counts as "Standard" here; the rights of
-/// the turn are none then, so nothing is widened.
-pub fn model_available(q: &mut impl Query, model: &str) -> haex_crdt::Result<bool> {
-    let subject = Subject::Model(model.to_owned());
-    let chain = store::chain(q, &subject)?;
-    let memberships = store::effective_memberships(q, &subject)?;
-    if memberships.unreadable {
-        return Ok(false);
-    }
-    let active = match store::active(q)? {
-        store::Active::Profile(id) if store::profile(q, id)?.is_some() => id,
-        _ => STANDARD_PROFILE_ID,
-    };
-    for link in &chain {
-        if store::row_names_another_subject(q, link, active)? {
-            return Ok(false);
-        }
-    }
-    if active == STANDARD_PROFILE_ID {
-        return Ok(!memberships.left_standard);
-    }
-    Ok(memberships.profiles.contains(&active))
 }
 
 /// The rights of `subject`: those of [`applying`], none when that cannot be read, and for

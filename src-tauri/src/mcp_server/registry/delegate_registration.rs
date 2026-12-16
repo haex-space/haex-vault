@@ -117,7 +117,7 @@ pub(super) fn register_delegate_as(
             ],
         )?;
     }
-    crate::agent_profiles::store::add_member(
+    crate::agent_profiles::store::set_membership(
         tx,
         &crate::agent_profiles::Subject::Agent(id),
         profile,

@@ -40,6 +40,8 @@ mod identity_tests;
 #[cfg(test)]
 mod membership_sync_tests;
 #[cfg(test)]
+mod model_follows_provider_tests;
+#[cfg(test)]
 mod provider_tests;
 #[cfg(test)]
 mod remember_tests;
