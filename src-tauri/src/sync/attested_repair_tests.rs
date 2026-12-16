@@ -159,7 +159,7 @@ fn a_second_run_changes_nothing() {
 }
 
 #[test]
-fn a_vault_that_removed_a_device_still_signs_the_values_of_the_others_again() {
+fn a_removed_local_device_does_not_vouch_for_other_devices_values() {
     let main = Member::genesis_on(Device::with_device_signer());
     let removed = Member::join(&main);
     main.add(&removed);
@@ -174,11 +174,11 @@ fn a_vault_that_removed_a_device_still_signs_the_values_of_the_others_again() {
     )
     .expect("removed");
 
+    let before = stored(&main.device, "foreign");
     let outcome = run(main.device.db()).expect("run");
 
-    let (repaired, _) = stored(&main.device, "foreign");
-    assert_eq!(outcome, Outcome::Resigned(repaired.len()));
-    assert!(repaired.values().all(|sig| format_of(sig) == 0x02));
+    assert_eq!(outcome, Outcome::RemovedLocalSigner);
+    assert_eq!(stored(&main.device, "foreign"), before);
 }
 
 #[test]

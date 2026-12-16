@@ -114,6 +114,15 @@ impl DeviceSigner {
         Ok(self.replace(stored, true))
     }
 
+    /// Whether this device is an active signer on the current effective list.
+    pub fn own_is_trusted(&self) -> bool {
+        let state = self.read();
+        state
+            .own
+            .as_ref()
+            .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted)))
+    }
+
     /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
     /// checked against `vault_pubkey`, and the signers of the effective one replace the current
     /// ones. Returns whether the signers changed.

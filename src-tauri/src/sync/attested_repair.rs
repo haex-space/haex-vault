@@ -29,6 +29,8 @@ pub enum Outcome {
     NoProvider,
     /// The vault has no valid device list yet; the next open tries again.
     NoDeviceList,
+    /// The local device was removed and must not vouch for other devices' values.
+    RemovedLocalSigner,
 }
 
 /// Runs the repair on an open vault, once the signers are loaded.
@@ -40,6 +42,9 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     // Without a valid list the provider trusts the own key alone, which says nothing about removals.
     if !query::read(db, |r| has_effective_list(r))? {
         return Ok(Outcome::NoDeviceList);
+    }
+    if !signer.own_is_trusted() {
+        return Ok(Outcome::RemovedLocalSigner);
     }
     db.resign_rejected_once(KEY).map(Outcome::Resigned)
 }
@@ -56,7 +61,10 @@ fn has_effective_list(q: &mut impl Query) -> haex_crdt::Result<bool> {
 /// open tries again.
 pub fn run_after_open(db: &Database) {
     match run(db) {
-        Ok(Outcome::Resigned(0)) | Ok(Outcome::NoProvider) | Ok(Outcome::NoDeviceList) => {}
+        Ok(Outcome::Resigned(0))
+        | Ok(Outcome::NoProvider)
+        | Ok(Outcome::NoDeviceList)
+        | Ok(Outcome::RemovedLocalSigner) => {}
         Ok(Outcome::Resigned(count)) => log::info!(
             "sync: signed {count} values of other devices as attestations, so every device accepts them"
         ),
