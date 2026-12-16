@@ -138,7 +138,7 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
         .expect("save_from");
     assert!(
         save_from
-            .find("if here.published_vault_restricted")
+            .find("ensure_sharing_allowed(here)?")
             .expect("shared writer checks the flag")
             < save_from.find("let device").expect("first work"),
         "the shared writer must refuse before opening the source"

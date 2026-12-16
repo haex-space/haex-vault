@@ -82,6 +82,8 @@ fn another_installation_opens_the_vault_and_it_is_still_the_published_one() {
 
 fn open_as_app_does(path: &Path, id_file: &Path) -> Database {
     let db = Database::open(vault_config("pw", path, id_file, false)).unwrap();
+    crate::storage::maintenance::run_after_open(&db);
+    crate::sync::legacy_park_import::run_after_open(&db);
     crate::sync::genesis::run_after_open(&db, id_file, false);
     crate::marketplace::seed::ensure_preset(&db);
     db
