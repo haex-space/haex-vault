@@ -3,8 +3,10 @@
 //! [`keys`].
 
 pub mod groups;
+pub mod kept_apart;
 pub mod keys;
 pub mod merge;
+pub mod pass;
 
 #[cfg(test)]
 #[path = "converge_tests.rs"]

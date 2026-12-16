@@ -52,6 +52,7 @@ use super::migrations_chat_ratchet::CHAT_RATCHET_0063;
 use super::migrations_chat_record_relays::CHAT_RECORD_RELAYS_0066;
 use super::migrations_contacts::{CONTACTS_0033, CONTACTS_PHONE_KNOWN_0034};
 use super::migrations_contacts_cards::CONTACTS_CARDS_0043;
+use super::migrations_contacts_kept_apart::CONTACTS_KEPT_APART_0079;
 use super::migrations_contacts_self::CONTACTS_SELF_0042;
 use super::migrations_default_model::DEFAULT_MODEL_0062;
 use super::migrations_diagnostic_log::DIAGNOSTIC_LOG_0068;
@@ -461,6 +462,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0078_agent_profile_notice"),
         AGENT_PROFILE_NOTICE_0078.to_owned(),
+    );
+    // Spec 119: the pairs of contacts kept apart (device-local table only).
+    m.insert(
+        MigrationName::from("0079_contacts_kept_apart"),
+        CONTACTS_KEPT_APART_0079.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))
