@@ -23,6 +23,11 @@ interface Listed {
   state: string
   version?: string
   statusHere?: string
+  devices: Array<{
+    thisDevice: boolean
+    status: string
+    version?: string
+  }>
 }
 
 async function listed(
@@ -126,7 +131,8 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     'the phone to switch to 1.1.0',
     async () => {
       const here = await listed(phone, probe)
-      return here?.version === '1.1.0' && here.statusHere === 'ready'
+      const thisDevice = here?.devices.find((device) => device.thisDevice)
+      return thisDevice?.version === '1.1.0' && thisDevice.status === 'ready'
     },
     { timeoutMs: 60_000, fixed: true },
   )
