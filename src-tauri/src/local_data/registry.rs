@@ -112,6 +112,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("encrypted_folder_entries_no_sync", "encrypted-folders"),
     ("encrypted_folder_heads_no_sync", "encrypted-folders"),
     ("haex_agent_browser_no_sync", "agent-browser"),
+    ("haex_agent_profile_notice_no_sync", "device-settings"),
     ("storage_tests_no_sync", "storage-tests"),
     ("haex_crdt_configs_no_sync", "crdt-state"),
     ("haex_crdt_dirty_tables_no_sync", "crdt-state"),

@@ -147,7 +147,7 @@ pub fn run_after_open(db: &Database) {
     }
     if let Err(e) = db.write(crate::agent_profiles::delegates::convert_memberships) {
         log::warn!(
-            "maintenance: could not move the memberships of the Abo-Agents to their models: {e}"
+            "maintenance: could not move the memberships of the Abo-Agents to their providers: {e}"
         );
     }
     // `VACUUM` cannot run inside a transaction at all (module docs).
@@ -163,6 +163,10 @@ pub fn run_after_open(db: &Database) {
         db.write(|tx| crate::agent_profiles::delegates::convert_autonomy_settings(tx, device))
     {
         log::warn!("maintenance: could not move the Abo-Agent settings into profiles: {e}");
+    }
+    // After the Abo-Agent settings, which still read the member rows of a model.
+    if let Err(e) = db.write(|tx| crate::agent_profiles::one_profile::run(tx, device)) {
+        log::warn!("maintenance: could not move the agents to one profile each: {e}");
     }
     if let Err(e) = db.write(|tx| fold_scoped_preferences(tx, device)) {
         log::warn!("maintenance: could not fold preferences into their scope: {e}");
