@@ -48,7 +48,7 @@ async fn an_answer_given_after_the_profile_changed_holds_for_the_call_only() {
         let (db, answering, id) = (db.clone(), answering.clone(), request.request_id.clone());
         tokio::spawn(async move {
             db.write(move |tx| {
-                store::set_agent_profile(tx, &Subject::Agent(agent), STANDARD_PROFILE_ID)
+                store::set_membership(tx, &Subject::Agent(agent), STANDARD_PROFILE_ID)
             })
             .await
             .unwrap();

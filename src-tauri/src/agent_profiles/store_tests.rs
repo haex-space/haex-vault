@@ -5,12 +5,17 @@ use uuid::Uuid;
 
 use super::store;
 use super::test_support::vault;
-use super::{member_id, Subject, STANDARD_PROFILE_ID};
+use super::{member_id, scoped_member_id, Subject, STANDARD_PROFILE_ID};
 use crate::mcp_server::grants::{OperateLevel, Rights};
 use crate::storage::query::Query;
 
 fn agent() -> Subject {
     Subject::Agent(Uuid::new_v4())
+}
+
+/// A model still has one member row per membership (until the resolver stops reading them, T116).
+fn model() -> Subject {
+    Subject::Model(Uuid::new_v4().to_string())
 }
 
 fn reading(scope: &str) -> Rights {
@@ -34,17 +39,21 @@ fn a_subject_is_written_and_read_back_as_stored() {
 }
 
 #[test]
-fn the_member_id_is_a_function_of_the_subject_and_the_profile() {
+fn the_member_id_is_a_function_of_the_subject_alone() {
     let (subject, one, two) = (agent(), Uuid::new_v4(), Uuid::new_v4());
-    assert_eq!(member_id(&subject, one), member_id(&subject.clone(), one));
-    assert_ne!(member_id(&subject, one), member_id(&subject, two));
-    assert_ne!(member_id(&subject, one), member_id(&agent(), one));
+    assert_eq!(member_id(&subject), member_id(&subject.clone()));
+    assert_ne!(member_id(&subject), member_id(&agent()));
+    assert_ne!(
+        scoped_member_id(&subject, one),
+        scoped_member_id(&subject, two)
+    );
+    assert_ne!(member_id(&subject), scoped_member_id(&subject, one));
 }
 
 #[tokio::test]
-async fn a_subject_is_a_member_of_several_profiles_and_adding_twice_leaves_one_row_each() {
+async fn a_model_is_a_member_of_several_profiles_and_adding_twice_leaves_one_row_each() {
     let v = vault();
-    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
+    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), model());
     let s = subject.clone();
     v.db.write(move |tx| {
         store::create_profile(tx, one, "Eins")?;
@@ -82,9 +91,74 @@ async fn a_subject_is_a_member_of_several_profiles_and_adding_twice_leaves_one_r
 }
 
 #[tokio::test]
-async fn removing_one_membership_keeps_the_others_and_standard_has_no_row() {
+async fn an_agent_or_provider_added_to_a_second_profile_leaves_the_first_and_has_one_row() {
+    for subject in [agent(), Subject::Provider(Uuid::new_v4())] {
+        let v = vault();
+        let (one, two) = (Uuid::new_v4(), Uuid::new_v4());
+        let s = subject.clone();
+        v.db.write(move |tx| {
+            store::create_profile(tx, one, "Eins")?;
+            store::create_profile(tx, two, "Zwei")?;
+            store::add_member(tx, &s, one)?;
+            store::add_member(tx, &s, two)?;
+            store::add_member(tx, &s, two)
+        })
+        .await
+        .expect("add");
+        let key = subject.key();
+        let (in_one, in_two, own) = {
+            let s = subject.clone();
+            v.db.read(move |q| {
+                Ok((
+                    store::members(q, one)?,
+                    store::members(q, two)?,
+                    store::memberships(q, &s)?,
+                ))
+            })
+            .await
+            .expect("read")
+        };
+        assert!(in_one.is_empty(), "{key}: the first profile is left");
+        assert_eq!(in_two, vec![key.clone()]);
+        assert_eq!(own.profiles, vec![two]);
+        assert_eq!(
+            member_ids(&v).await.expect("rows"),
+            vec![member_id(&subject)]
+        );
+    }
+}
+
+#[tokio::test]
+async fn choosing_standard_for_a_subject_with_nothing_writes_no_row_and_replaces_a_row_with_one() {
     let v = vault();
-    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
+    let (one, subject) = (Uuid::new_v4(), agent());
+    let s = subject.clone();
+    v.db.write(move |tx| store::set_membership(tx, &s, STANDARD_PROFILE_ID))
+        .await
+        .expect("nothing to replace");
+    assert!(member_ids(&v).await.expect("rows").is_empty());
+
+    let s = subject.clone();
+    v.db.write(move |tx| {
+        store::create_profile(tx, one, "Eins")?;
+        store::set_membership(tx, &s, one)?;
+        store::set_membership(tx, &s, STANDARD_PROFILE_ID)
+    })
+    .await
+    .expect("back to Standard");
+    let own = memberships_of(&v, &subject).await.expect("read");
+    assert!(own.profiles.is_empty() && !own.unreadable);
+    assert_eq!(
+        member_ids(&v).await.expect("rows"),
+        vec![member_id(&subject)],
+        "an update of the one row, not a delete"
+    );
+}
+
+#[tokio::test]
+async fn removing_one_membership_of_a_model_keeps_the_others_and_standard_has_no_row() {
+    let v = vault();
+    let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), model());
     let s = subject.clone();
     v.db.write(move |tx| {
         store::create_profile(tx, one, "Eins")?;
@@ -169,22 +243,18 @@ async fn member_ids(v: &super::test_support::Vault) -> crate::error::Result<Vec<
 }
 
 #[tokio::test]
-async fn a_member_row_with_the_id_of_the_subject_alone_stays_a_membership_and_is_never_rewritten() {
+async fn a_row_with_another_id_is_read_and_replaced_by_the_next_write_never_rewritten() {
     use haex_crdt::rusqlite::params;
     let v = vault();
     let (profile, other, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
-    let (s, legacy) = (subject.clone(), super::legacy_member_id(&subject));
-    let (legacy_id, derived_id) = (legacy.clone(), super::member_id(&subject, profile));
+    let old = scoped_member_id(&subject, profile);
+    let (s, old_id) = (subject.clone(), old.clone());
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Alt")?;
         store::create_profile(tx, other, "Neu")?;
         tx.execute(
             "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
-            params![legacy_id, s.key(), profile.to_string()],
-        )?;
-        tx.execute(
-            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
-            params![derived_id, s.key(), profile.to_string()],
+            params![old_id, s.key(), profile.to_string()],
         )?;
         Ok(())
     })
@@ -198,28 +268,66 @@ async fn a_member_row_with_the_id_of_the_subject_alone_stays_a_membership_and_is
     );
     assert!(!before.unreadable);
 
-    // Adding what the subject has already writes nothing; adding another profile writes one row.
+    // Choosing what the subject has writes nothing; choosing another profile replaces the row.
     let s = subject.clone();
-    v.db.write(move |tx| store::add_member(tx, &s, profile))
+    v.db.write(move |tx| store::set_membership(tx, &s, profile))
         .await
-        .expect("add again");
-    let mut same_profile_rows = vec![legacy.clone(), super::member_id(&subject, profile)];
-    same_profile_rows.sort();
-    assert_eq!(member_ids(&v).await.expect("rows"), same_profile_rows);
+        .expect("choose again");
+    assert_eq!(member_ids(&v).await.expect("rows"), vec![old.clone()]);
     let s = subject.clone();
-    v.db.write(move |tx| store::add_member(tx, &s, other))
+    v.db.write(move |tx| store::set_membership(tx, &s, other))
         .await
-        .expect("add another");
-    assert_eq!(member_ids(&v).await.expect("rows").len(), 3);
+        .expect("choose another");
+    assert_eq!(
+        member_ids(&v).await.expect("rows"),
+        vec![member_id(&subject)]
+    );
+    assert_eq!(
+        memberships_of(&v, &subject).await.expect("read").profiles,
+        vec![other]
+    );
+}
 
-    // Removing it deletes the row that holds it, so the removal is an ordinary delete that syncs.
-    let s = subject.clone();
-    v.db.write(move |tx| store::remove_member(tx, &s, profile))
+#[tokio::test]
+async fn two_rows_of_one_agent_or_provider_read_as_standard_until_a_write_leaves_one() {
+    use haex_crdt::rusqlite::params;
+    for subject in [agent(), Subject::Provider(Uuid::new_v4())] {
+        let v = vault();
+        let (one, two) = (Uuid::new_v4(), Uuid::new_v4());
+        let s = subject.clone();
+        v.db.write(move |tx| {
+            store::create_profile(tx, one, "Eins")?;
+            store::create_profile(tx, two, "Zwei")?;
+            for profile in [one, two] {
+                tx.execute(
+                    "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+                    params![scoped_member_id(&s, profile), s.key(), profile.to_string()],
+                )?;
+            }
+            Ok(())
+        })
         .await
-        .expect("remove");
-    let after = memberships_of(&v, &subject).await.expect("read");
-    assert_eq!(after.profiles, vec![other]);
-    assert!(!member_ids(&v).await.expect("rows").contains(&legacy));
+        .expect("two rows");
+        let read = memberships_of(&v, &subject).await.expect("read");
+        assert!(
+            read.profiles.is_empty() && !read.unreadable,
+            "{}",
+            subject.key()
+        );
+
+        let s = subject.clone();
+        v.db.write(move |tx| store::set_membership(tx, &s, one))
+            .await
+            .expect("choose");
+        assert_eq!(
+            member_ids(&v).await.expect("rows"),
+            vec![member_id(&subject)]
+        );
+        assert_eq!(
+            memberships_of(&v, &subject).await.expect("read").profiles,
+            vec![one]
+        );
+    }
 }
 
 #[tokio::test]
@@ -230,7 +338,7 @@ async fn assigning_a_deleted_profile_keeps_the_existing_assignment() {
     v.db.write(move |tx| {
         store::create_profile(tx, kept, "Vorhanden")?;
         store::create_profile(tx, deleted, "Gelöscht")?;
-        store::set_agent_profile(tx, &stored_subject, kept)
+        store::set_membership(tx, &stored_subject, kept)
     })
     .await
     .expect("set up");
@@ -244,7 +352,7 @@ async fn assigning_a_deleted_profile_keeps_the_existing_assignment() {
 
     let selected_subject = subject.clone();
     let result =
-        v.db.write(move |tx| store::set_agent_profile(tx, &selected_subject, deleted))
+        v.db.write(move |tx| store::set_membership(tx, &selected_subject, deleted))
             .await;
     assert!(result.is_err(), "a deleted profile cannot be selected");
     assert_eq!(

@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::resolve::{normalized, rights_of};
 use super::store;
 use super::test_support::vault;
-use super::{member_id, Subject, STANDARD_PROFILE_ID};
+use super::{scoped_member_id, Subject, STANDARD_PROFILE_ID};
 use crate::mcp_server::grants::{default_rights, OperateLevel, Rights};
 
 fn writing(scope: &str) -> Rights {
@@ -213,7 +213,7 @@ async fn an_unreadable_membership_overrides_a_valid_active_membership() {
 async fn an_active_membership_id_that_names_another_subject_fails_closed() {
     let v = vault();
     let (profile, subject) = (Uuid::new_v4(), Subject::Model(Uuid::new_v4().to_string()));
-    let expected_id = member_id(&subject, profile);
+    let expected_id = scoped_member_id(&subject, profile);
     let wrong_subject = Subject::Model(Uuid::new_v4().to_string());
     let wrong_key = wrong_subject.key();
     v.db.write(move |tx| {

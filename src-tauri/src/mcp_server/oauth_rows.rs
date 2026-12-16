@@ -86,7 +86,7 @@ pub fn authorize(
                 // Revoked while the dialog was open.
                 return Ok(None);
             }
-            crate::agent_profiles::store::set_agent_profile(
+            crate::agent_profiles::store::set_membership(
                 tx,
                 &crate::agent_profiles::Subject::Agent(id),
                 profile,

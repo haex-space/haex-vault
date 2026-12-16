@@ -229,7 +229,7 @@ pub fn register(
             agent.last_seen_at,
         ],
     )?;
-    crate::agent_profiles::store::set_agent_profile(
+    crate::agent_profiles::store::set_membership(
         tx,
         &crate::agent_profiles::Subject::Agent(agent.id),
         profile,

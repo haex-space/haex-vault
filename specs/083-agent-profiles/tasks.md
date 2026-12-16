@@ -544,7 +544,7 @@ K2 files.
 
 - [x] T114 [N] Spec, data-model, contract, quickstart, research R15 and plan (this revision), and the notes in spec 102 where it
       names the path "model not offered by the active profile".
-- [ ] T115 [N] Rust, store. First (R15, assumption to verify): a test that two replicas writing different profiles to one subject's
+- [x] T115 [N] Rust, store. First (R15, assumption to verify): a test that two replicas writing different profiles to one subject's
       row end on the later write; if the sync test helpers cannot do this, build that first. Then: `member_id(subject)` is the id of every new row (`legacy_member_id` goes); `store::set_membership` is an
       upsert of the subject's row (insert, else update `profile_id`) that deletes the subject's other rows, "Standard" is a row naming
       `STANDARD_PROFILE_ID`; the readers find rows by `subject`, two rows read as "Standard"; `chain` and `effective_memberships` give a
@@ -552,6 +552,11 @@ K2 files.
       subject and converge on the later write (with a two-replica test helper; check first whether one exists), a row with an old id is read and replaced on
       the next write, two rows read as "Standard", a model has no row. `HAEX_TRIGGER_VERSION` rises by one (data-model, end of "Migration to
       one profile each").
+      **Done** (`membership_sync_tests.rs`, `store_tests.rs`): the two-replica test uses `sync::test_support::Device` and `pull_from`
+      and was red before the store changed (two profiles after the sync). `scoped_member_id` keeps the PR H ids readable. **Moved to
+      T116**: `chain`, `effective_memberships` and `left_standard` for a model stay as they were, because the resolver and the
+      listing read them and their tests add model memberships; a provider that left "Standard" is gone now (a row naming "Standard"
+      is "Standard"). **Moved to T117**: the trigger version bump, which belongs with the update, not with the store.
 - [ ] T116 [N] Rust, resolver and commands: `resolve::applying` and `model_available` lose the active profile, `inStandard` and
       `available` leave `AgentSubjectView`, `agent_profile_active_get/set` and the preference `agent_profile.active` (and its key in the MCP
       feed filter) are removed, `agent_membership_set` takes `agent:` and `provider:` subjects only (`subject_unknown`), `agent_profile_delete`

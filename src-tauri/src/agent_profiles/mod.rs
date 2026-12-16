@@ -2,9 +2,9 @@
 //!
 //! A profile is a row of `haex_agent_profiles` with its rights as rows of
 //! `haex_agent_profile_grants`, in the shape `mcp_server::grant_rows` already converts to and from
-//! [`Rights`](crate::mcp_server::grants::Rights). A subject can be a member of any number of
-//! profiles: one row of `haex_agent_profile_members` per membership, with an id that derives from
-//! the subject and the profile. Exactly one profile is active for the vault (a preference), and a
+//! [`Rights`](crate::mcp_server::grants::Rights). An external agent and a provider are each in one
+//! profile: one row of `haex_agent_profile_members` with an id that derives from the subject alone
+//! (a model still has one row per membership until the resolver stops reading them). Exactly one profile is active for the vault (a preference), and a
 //! subject has the rights of the active profile when it is a member of it, else those of "Standard"
 //! ([`STANDARD_PROFILE_ID`]), which every subject is in and which has no row of its own until it is
 //! edited and then resolves to the factory rights ([`resolve`]). A profile is its id, never its
@@ -37,6 +37,8 @@ mod choices_tests;
 mod delegates_tests;
 #[cfg(test)]
 mod identity_tests;
+#[cfg(test)]
+mod membership_sync_tests;
 #[cfg(test)]
 mod provider_tests;
 #[cfg(test)]
@@ -101,23 +103,24 @@ impl Subject {
     }
 }
 
-/// The id of the member row of `subject` in `profile`: a function of both (spec 083 R3, revised for
-/// several memberships), so two devices that add the same membership write the same row and
-/// different memberships never conflict.
-pub fn member_id(subject: &Subject, profile: Uuid) -> String {
+/// The id of the member row of `subject`: a function of the subject alone (spec 083 R3, which PR H
+/// left and PR N returned to on 2026-12-12). An external agent and a provider are each in one
+/// profile, so the primary key is the uniqueness: two devices that put one of them into different
+/// profiles write the same row, and the sync decides its `profile_id` column by the later write.
+pub fn member_id(subject: &Subject) -> String {
+    Uuid::new_v5(&NS_PROFILE_MEMBER, subject.key().as_bytes()).to_string()
+}
+
+/// The id member rows had while a subject could be in several profiles (PR H): a function of the
+/// subject and the profile. Rows with it are still read, and a model's rows are still written with
+/// it until the resolver stops reading them (T116); an external agent's or provider's row with it
+/// is replaced, never rewritten, by the next write of that subject (see [`store::set_membership`]).
+pub(crate) fn scoped_member_id(subject: &Subject, profile: Uuid) -> String {
     Uuid::new_v5(
         &NS_PROFILE_MEMBER,
         format!("{}:{profile}", subject.key()).as_bytes(),
     )
     .to_string()
-}
-
-/// The id member rows had before a subject could be in several profiles: a function of the subject
-/// alone. Such a row still is a membership of the profile in its `profile_id`; it is never rewritten
-/// (see [`store::memberships`]), because a rewrite is an insert that a later sync would take for newer
-/// than a removal another device made, and the tombstone of that removal expires.
-pub fn legacy_member_id(subject: &Subject) -> String {
-    Uuid::new_v5(&NS_PROFILE_MEMBER, subject.key().as_bytes()).to_string()
 }
 
 /// The id of a rights row of `profile`.
