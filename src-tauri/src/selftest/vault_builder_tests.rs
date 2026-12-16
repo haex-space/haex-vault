@@ -8,10 +8,10 @@ use std::path::Path;
 
 use haex_crdt::Database;
 
-use super::{FILE_NAME, KNOWN_CONTACTS, build, build_open, fresh_passphrase};
+use super::{build, build_open, fresh_passphrase, FILE_NAME, KNOWN_CONTACTS};
 use crate::identity::installation_id_path;
 use crate::instances::vault_config::vault_config;
-use crate::selftest::published::{CONTENT, IDENTITY, PER_DEVICE, content_fingerprint};
+use crate::selftest::published::{content_fingerprint, CONTENT, IDENTITY, PER_DEVICE};
 use crate::storage::query::{self, Query};
 use crate::sync::replica::synced_tables;
 
