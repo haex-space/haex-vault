@@ -32,7 +32,7 @@ pub async fn file_shares_list(
         db: &db,
         device: &device,
         own: &files.own,
-        published_test_vault: state.is_published_test_vault(),
+        published_vault_restricted: state.published_vault_is_restricted(),
     })
     .await
 }
@@ -51,7 +51,7 @@ pub async fn file_share_of(
             db: &db,
             device: &device,
             own: &files.own,
-            published_test_vault: state.is_published_test_vault(),
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         source,
         path,
@@ -71,7 +71,7 @@ pub async fn file_share_save(
         db: &db,
         device: &device,
         own: &files.own,
-        published_test_vault: state.is_published_test_vault(),
+        published_vault_restricted: state.published_vault_is_restricted(),
     };
     manage::save_from(
         &here,
@@ -94,7 +94,7 @@ pub async fn file_share_revoke(
         db: &db,
         device: &device,
         own: &files.own,
-        published_test_vault: state.is_published_test_vault(),
+        published_vault_restricted: state.published_vault_is_restricted(),
     };
     manage::revoke(&here, share_id, vault_pubkey).await
 }
@@ -112,7 +112,7 @@ pub async fn file_share_delete(
             db: &db,
             device: &device,
             own: &files.own,
-            published_test_vault: state.is_published_test_vault(),
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         share_id,
     )
@@ -132,7 +132,7 @@ pub async fn file_shares_of_contact(
             db: &db,
             device: &device,
             own: &files.own,
-            published_test_vault: state.is_published_test_vault(),
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         contact_id,
     )

@@ -79,7 +79,23 @@ scenario('selftest-published-vault', {}, async (ctx) => {
       `${command} says why`,
     )
   }
-  ctx.step(
-    'linking a device and storing server lists are refused with the reason',
+  const share = await instance.invoke('file_share_save', {
+    args: {
+      source: { kind: 'device' },
+      path: `${FOLDER}/not-shared`,
+      name: 'Forbidden share',
+      grants: [],
+    },
+  })
+  assert.ok('ok' in share && !share.ok, 'file_share_save must be refused')
+  assert.deepEqual(share.error, {
+    code: 'blocked',
+    message: 'published test vaults cannot share files',
+  })
+  const shares = unwrap<unknown[]>(
+    'file_shares_list',
+    await instance.invoke('file_shares_list'),
   )
+  assert.equal(shares.length, 0, 'the refused share leaves no row')
+  ctx.step('linking, server lists and file sharing are refused with the reason')
 })

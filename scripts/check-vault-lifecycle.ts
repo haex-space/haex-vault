@@ -99,6 +99,10 @@ test('useErrorString maps VaultAlreadyOpenElsewhere, VaultAlreadyActive and Vaul
     'errors.vaultAlreadyActive',
   )
   assert.equal(errString({ kind: 'VaultClosed' }), 'errors.vaultClosed')
+  assert.equal(
+    errString({ kind: 'PublishedTestVault' }),
+    'errors.publishedTestVault',
+  )
 })
 
 // UnlockSheet: every open failure keeps its typed discriminator at the UI boundary, so the operator

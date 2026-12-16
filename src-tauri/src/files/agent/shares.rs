@@ -51,7 +51,7 @@ pub trait SharesEnv: Send + Sync {
     fn own(&self) -> OwnPlaces;
 
     fn confirm(&self) -> &ShareConfirm;
-    fn is_published_test_vault(&self) -> bool {
+    fn published_vault_is_restricted(&self) -> bool {
         false
     }
 
@@ -176,7 +176,7 @@ impl<E: SharesEnv + 'static> NativeExecutor for SharesAgent<E> {
             db: &db,
             device: &device,
             own: &own,
-            published_test_vault: self.env.is_published_test_vault(),
+            published_vault_restricted: self.env.published_vault_is_restricted(),
         };
         let result = match action_id {
             "files.shares.list" => {

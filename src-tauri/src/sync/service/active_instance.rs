@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager, Runtime};
 /// and this vault session simply does not sync (Constitution VII, FR-031).
 pub async fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     // Spec 111 FR-005: the published test vault never syncs; no endpoint is bound, no server dialled.
-    if state.is_published_test_vault() {
+    if state.published_vault_is_restricted() {
         log::info!("sync: the published test vault does not sync");
         return;
     }

@@ -98,12 +98,22 @@ pub struct Here<'a> {
     pub device: &'a str,
     pub own: &'a OwnPlaces,
     /// Session classification, checked here as this writer is also used by agent actions.
-    pub published_test_vault: bool,
+    pub published_vault_restricted: bool,
 }
 
 fn failed(error: crate::error::HaexError) -> FilesError {
     log::warn!("files: a share could not be read or written: {error}");
     FilesError::new(FilesErrorCode::Unsupported, "the share could not be saved")
+}
+
+fn ensure_sharing_allowed(here: &Here<'_>) -> Result<(), FilesError> {
+    if here.published_vault_restricted {
+        return Err(FilesError::new(
+            FilesErrorCode::Blocked,
+            "published test vaults cannot share files",
+        ));
+    }
+    Ok(())
 }
 
 fn not_found(what: &str) -> FilesError {
@@ -190,12 +200,7 @@ pub async fn save_from(
     args: FileShareSaveArgs,
     storages: Option<&StorageOpener>,
 ) -> Result<FileShare, FilesError> {
-    if here.published_test_vault {
-        return Err(FilesError::new(
-            FilesErrorCode::Blocked,
-            "published test vaults cannot share files",
-        ));
-    }
+    ensure_sharing_allowed(here)?;
     let device = here.device.to_owned();
     let new = match (&args.share_id, &args.source) {
         (Some(_), _) => None,
@@ -284,6 +289,7 @@ pub async fn revoke(
     share_id: String,
     vault_pubkey: String,
 ) -> Result<FileShare, FilesError> {
+    ensure_sharing_allowed(here)?;
     let device = here.device.to_owned();
     here.db
         .write(move |tx| {
@@ -303,6 +309,7 @@ pub async fn revoke(
 
 /// Deletes `share_id` with its grants.
 pub async fn delete(here: &Here<'_>, share_id: String) -> Result<(), FilesError> {
+    ensure_sharing_allowed(here)?;
     here.db
         .write(move |tx| Ok(store::delete_share(tx, &share_id)?))
         .await
