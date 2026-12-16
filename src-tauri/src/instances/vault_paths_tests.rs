@@ -129,3 +129,41 @@ fn the_log_lies_in_a_subfolder_of_the_vault_folder() {
         assert!(paths.logs_dir(name).starts_with(paths.folder(name)));
     }
 }
+
+#[test]
+fn the_full_copies_of_the_brain_lie_in_a_subfolder_of_the_vault_folder() {
+    let paths = VaultPaths::new(ROOT);
+    for name in NAMES {
+        let folder = Path::new(ROOT).join("vaults").join(name);
+        assert_eq!(paths.brain(name), folder.join("brain"));
+        assert_ne!(paths.brain(name), paths.folder(name));
+    }
+}
+
+/// haex-brain FR-096: only `VaultPaths` builds the `brain/` folder. A source file outside it
+/// that spells the folder's name builds the path a second way; ask `VaultPaths::brain` instead.
+#[test]
+fn nothing_but_vault_paths_builds_the_brain_folder() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut checked = 0;
+    let mut hits = Vec::new();
+    for entry in walkdir::WalkDir::new(&src).into_iter().flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy();
+        if !name.ends_with(".rs") || name.ends_with("_tests.rs") || name == "vault_paths.rs" {
+            continue;
+        }
+        checked += 1;
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        for (number, line) in text.lines().enumerate() {
+            if line.contains("\"brain\"") || line.contains("\"brain/") {
+                hits.push(format!("{}:{}", path.display(), number + 1));
+            }
+        }
+    }
+    assert!(checked > 100, "the sources were found: {checked}");
+    assert!(
+        hits.is_empty(),
+        "the brain folder is built outside VaultPaths at {hits:?}"
+    );
+}
