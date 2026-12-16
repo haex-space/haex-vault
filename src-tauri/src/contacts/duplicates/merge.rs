@@ -40,7 +40,7 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str) -> Result<
 
     let dropped = move_values(tx, winner, &into.values, &from.values)?;
     follow_dropped_values(tx, loser, &dropped)?;
-    fill_head(tx, winner, &into.head, &from.head)?;
+    fill_head(tx, winner, loser, &into.head, &from.head)?;
     if into.photo.is_none() {
         if let Some(photo) = from.photo.as_deref() {
             store::set_photo(tx, winner, Some(photo))?;
@@ -183,28 +183,37 @@ fn fields(head: &Head) -> [Option<&str>; 10] {
 const NOTE_LIMIT: usize = 64 * 1024;
 
 /// An empty field of the winner takes the loser's. A different value stays with the winner and is
-/// written into its note, so no text is lost.
-fn fill_head(tx: &mut CrdtTransaction<'_>, winner: &str, into: &Head, from: &Head) -> Result<()> {
+/// appended to its note as a line with the field name and the loser's id, so no text is lost and a
+/// second pass over the same loser finds its line and adds nothing (spec 119 FR-004).
+fn fill_head(
+    tx: &mut CrdtTransaction<'_>,
+    winner: &str,
+    loser: &str,
+    into: &Head,
+    from: &Head,
+) -> Result<()> {
     let (mine, theirs) = (fields(into), fields(from));
     let note_at = HEAD_COLUMNS.len() - 1;
     let mut extra: Vec<String> = Vec::new();
-    for (index, column) in HEAD_COLUMNS.iter().enumerate().take(note_at) {
+    for (index, column) in HEAD_COLUMNS.iter().enumerate() {
         match (mine[index], theirs[index]) {
-            (None, Some(text)) => store::set_head(tx, winner, column, Some(text))?,
-            (Some(own), Some(text)) if name_key(own) != name_key(text) => {
-                extra.push(format!("{column}: {text}"));
+            (None, Some(text)) if index < note_at => {
+                store::set_head(tx, winner, column, Some(text))?
+            }
+            (Some(own), Some(text)) if index < note_at && name_key(own) != name_key(text) => {
+                extra.push(format!("{column}: {text} (contact {loser})"));
+            }
+            (Some(own), Some(text)) if index == note_at && !own.contains(text) => {
+                extra.push(format!("{column}: {text} (contact {loser})"));
             }
             _ => {}
         }
     }
-    let mut note = mine[note_at].map(str::to_owned);
-    if let Some(text) = theirs[note_at] {
-        match note.as_deref() {
-            None => note = Some(text.to_owned()),
-            Some(own) if !own.contains(text) => extra.insert(0, text.to_owned()),
-            Some(_) => {}
-        }
-    }
+    let mut note = mine[note_at]
+        .map(str::to_owned)
+        .or_else(|| theirs[note_at].map(str::to_owned));
+    let own = note.clone().unwrap_or_default();
+    extra.retain(|line| !own.contains(line.as_str()));
     if !extra.is_empty() {
         let joined = match note.as_deref() {
             Some(own) => format!("{own}\n\n{}", extra.join("\n")),

@@ -84,17 +84,17 @@ fn nothing_in_common_is_nothing() {
 }
 
 #[test]
-fn three_contacts_that_all_match_each_other_are_one_group() {
+fn three_contacts_that_all_match_each_other_are_questions_because_each_has_two_candidates() {
     let found = find_groups(&[
         contact("c", "3", "Anna Schmidt", &[PHONE_A], &[]),
         contact("a", "1", "Anna Schmidt", &[PHONE_A], &[]),
         contact("b", "2", "Anna Schmidt", &[PHONE_A], &[]),
     ]);
 
-    assert_eq!(found.clear.len(), 1);
+    assert!(found.clear.is_empty(), "{:?}", found.clear);
     assert_eq!(
-        ids(&found.clear[0]),
-        ("a".to_owned(), vec!["b".to_owned(), "c".to_owned()])
+        found.uncertain,
+        vec![Pair::of("a", "b"), Pair::of("a", "c"), Pair::of("b", "c")]
     );
 }
 

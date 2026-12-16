@@ -41,7 +41,7 @@ description: 'Task list for merging duplicate contacts (spec 119)'
 
 ## Phase 3: Limit, kept apart (US2, US3)
 
-- [ ] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge; a
+- [x] T010 [US3] Tests for FR-007: 57 clear groups among 115 contacts merge nothing; 5 groups among 115 merge; a
       small phone-linked denominator blocks a pass that would exceed 10% of that phone's contacts even after its
       phone run has ended.
 - [x] T011 Migration `0078_contacts_kept_apart`: a device-local table, so `HAEX_TRIGGER_VERSION` stays (FR-008).

@@ -2,8 +2,8 @@
 //! that merge on their own, and pairs the person decides.
 //!
 //! Two contacts have a _clear_ match when they share a name and a number or an address (the rule
-//! of spec 051 R8, in [`super::keys`]). A group merges on its own when every pair in it is clear
-//! and none of its contacts came in as a card; every other match, from a name alone to a
+//! of spec 051 R8, in [`super::keys`]). A group merges on its own when every pair in it is clear,
+//! each of its contacts has no other clear match in the address book, and none came in as a card; every other match, from a name alone to a
 //! number alone, is an uncertain [`Pair`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -152,7 +152,16 @@ pub fn find_groups(candidates: &[Candidate]) -> Found {
         let came_as_card = members
             .iter()
             .any(|&member| candidates[member].origin == OriginKind::Card);
-        if clique && !came_as_card {
+        // Spec 051 R8: a contact that has more than one clear candidate in the whole address book
+        // is not decided on its own, so a clique of three is a question, not a group.
+        let one_candidate_each = members.iter().all(|&member| {
+            edges
+                .iter()
+                .filter(|(&(a, b), &kind)| kind == Edge::Clear && (a == member || b == member))
+                .count()
+                == 1
+        });
+        if clique && one_candidate_each && !came_as_card {
             in_group.extend(members.iter().copied());
             clear.push(group_of(candidates, members));
         }

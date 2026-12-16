@@ -1,7 +1,7 @@
 //! The search over the whole address book, what the person sees of it, and the passes that merge
 //! (spec 119 FR-006, FR-007, FR-010).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -82,6 +82,8 @@ struct Scan {
     created: BTreeMap<String, String>,
     /// The contacts of the address book, without the own one.
     total: usize,
+    /// The contacts each phone (by vault device) is linked to.
+    linked: BTreeMap<String, BTreeSet<String>>,
 }
 
 fn scan(q: &mut impl Query) -> Result<Scan> {
@@ -125,6 +127,14 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         );
     }
     let total = candidates.len();
+    let mut linked: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (device, contact) in q.query_map(
+        "SELECT vault_device_uuid, contact_id FROM haex_contacts_phone_links",
+        &[],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    )? {
+        linked.entry(device).or_default().insert(contact);
+    }
     let mut found = find_groups(&candidates);
     let mut kept = Vec::new();
     for pair in std::mem::take(&mut found.uncertain) {
@@ -140,12 +150,36 @@ fn scan(q: &mut impl Query) -> Result<Scan> {
         keys: all_keys,
         created,
         total,
+        linked,
     })
 }
 
-/// The limit of spec 051 R9: more than 10 contacts and more than 10 % of the address book.
+/// The limit of spec 051 R9: more than 10 contacts and more than 10 % of `total` (see [`denominator`]).
 pub fn held_back(total: usize, merged_away: usize) -> bool {
     merged_away > 10 && merged_away * 10 > total
+}
+
+/// What the limit counts against (FR-007, 051 R9): the address book, or fewer when a phone the
+/// groups touch is linked to fewer contacts; the smallest such count decides, so a pass cannot
+/// take a big share of one phone's contacts even in a big address book.
+fn denominator(scan: &Scan, groups: &[Group]) -> usize {
+    let touched: BTreeSet<&str> = groups
+        .iter()
+        .flat_map(|group| std::iter::once(&group.winner).chain(&group.losers))
+        .map(String::as_str)
+        .collect();
+    scan.linked
+        .values()
+        .filter(|contacts| contacts.iter().any(|id| touched.contains(id.as_str())))
+        .map(BTreeSet::len)
+        .fold(scan.total, usize::min)
+}
+
+fn clear_held_back(scan: &Scan) -> bool {
+    held_back(
+        denominator(scan, &scan.found.clear),
+        losers_of(&scan.found.clear),
+    )
 }
 
 fn losers_of(groups: &[Group]) -> usize {
@@ -167,7 +201,7 @@ fn group_view(scan: &Scan, group: &Group) -> GroupView {
 pub fn overview(q: &mut impl Query) -> Result<Overview> {
     let scan = scan(q)?;
     Ok(Overview {
-        held_back: held_back(scan.total, losers_of(&scan.found.clear)),
+        held_back: clear_held_back(&scan),
         clear: scan
             .found
             .clear
@@ -201,7 +235,7 @@ async fn merge_all(db: &VaultDb, groups: Vec<Group>, now: &str) -> Result<usize>
 /// the person confirms them first. Returns how many contacts merged away.
 pub async fn automatic(db: &VaultDb, now: &str) -> Result<usize> {
     let scan = db.read(|q| scan(q).map_err(Into::into)).await?;
-    if held_back(scan.total, losers_of(&scan.found.clear)) {
+    if clear_held_back(&scan) {
         return Ok(0);
     }
     merge_all(db, scan.found.clear, now).await

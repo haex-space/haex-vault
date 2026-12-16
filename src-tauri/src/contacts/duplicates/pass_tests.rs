@@ -180,3 +180,51 @@ fn the_limit_is_more_than_ten_and_more_than_a_tenth() {
     assert!(!held_back(500, 40));
     assert!(held_back(100, 11));
 }
+
+#[tokio::test]
+async fn a_phone_linked_to_few_contacts_lowers_what_the_pass_may_merge() {
+    let vault = test_vault();
+    let phone = crate::contacts::service::test_support::add_phone(&vault, "Pixel", true, vec![]);
+    let mut linked = Vec::new();
+    for index in 0..12 {
+        let number = format!("0170 {index:07}");
+        linked.push(make(&vault, "Kontakt", &format!("Nummer{index}"), &number).await);
+        linked.push(make(&vault, "Kontakt", &format!("Nummer{index}"), &number).await);
+    }
+    for index in 0..150 {
+        make(
+            &vault,
+            "Einzel",
+            &format!("Person{index}"),
+            &format!("0151 {index:07}"),
+        )
+        .await;
+    }
+    assert!(
+        !overview_of(&vault).await.held_back,
+        "12 of 174 contacts is under a tenth"
+    );
+
+    for (raw, contact) in linked.iter().enumerate() {
+        let (phone, contact, id) = (phone.clone(), contact.clone(), format!("link-{raw}"));
+        vault
+            .db
+            .write_blocking(move |tx| {
+                tx.execute(
+                    "INSERT INTO haex_contacts_phone_links (id, vault_device_uuid, contact_id, \
+                     raw_contact_id, lookup_key, account_type, account_name, source_id, version, \
+                     read_only, base, photo_base) \
+                     VALUES (?1, ?2, ?3, ?4, 'lk', 'com.google', 'a@example.org', NULL, 1, 0, '{}', NULL)",
+                    haex_crdt::rusqlite::params![id, phone, contact, raw as i64],
+                )?;
+                Ok(())
+            })
+            .expect("link");
+    }
+
+    assert!(
+        overview_of(&vault).await.held_back,
+        "the phone knows 24 contacts and 12 of them would merge away"
+    );
+    assert_eq!(automatic(&vault.db, NOW).await.expect("pass"), 0);
+}

@@ -158,7 +158,50 @@ async fn an_empty_field_fills_and_a_different_one_goes_into_the_note() {
     let note = merged.head.note.expect("a note");
     assert!(note.starts_with("Kollegin"), "{note}");
     assert!(note.contains("Aus dem Telefon"), "{note}");
-    assert!(note.contains("organization: Other GmbH"), "{note}");
+    assert!(
+        note.contains(&format!("organization: Other GmbH (contact {})", loser.id)),
+        "the line names the field and the contact: {note}"
+    );
+}
+
+#[tokio::test]
+async fn a_second_pass_over_the_same_loser_adds_nothing_to_the_note() {
+    let vault = test_vault();
+    let winner = create(&vault, "Anna", "Schmidt", vec![("phone", "0170 1234567")]).await;
+    let loser = create(&vault, "Anna", "Schmidt", vec![("phone", "0170 1234567")]).await;
+    for (id, text) in [(&winner.id, "Acme"), (&loser.id, "Other GmbH")] {
+        let (id, text) = (id.clone(), text.to_owned());
+        vault
+            .db
+            .write_blocking(move |tx| {
+                store::set_head(tx, &id, "organization", Some(&text)).map_err(Into::into)
+            })
+            .expect("set");
+    }
+    let from = load(&vault, &loser.id).expect("loser").head;
+    merge(&vault, group(&winner, &[&loser])).await;
+    let once = load(&vault, &winner.id).expect("winner");
+
+    let (id, loser_id) = (winner.id.clone(), loser.id.clone());
+    let head = once.head.clone();
+    vault
+        .db
+        .write_blocking(move |tx| {
+            super::fill_head(tx, &id, &loser_id, &head, &from).map_err(Into::into)
+        })
+        .expect("again");
+
+    let twice = load(&vault, &winner.id).expect("winner");
+    assert_eq!(twice.head.note, once.head.note);
+    assert_eq!(
+        once.head
+            .note
+            .as_deref()
+            .unwrap_or_default()
+            .matches("Other GmbH")
+            .count(),
+        1
+    );
 }
 
 #[tokio::test]
