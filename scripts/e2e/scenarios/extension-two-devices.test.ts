@@ -65,6 +65,18 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     laptopDevice.pubkey(),
     phoneDevice.pubkey(),
   ])
+  const [laptopInfo, phoneInfo] = await Promise.all([
+    laptop.invoke('current_device_info'),
+    phone.invoke('current_device_info'),
+  ])
+  const laptopUuid = unwrap<{ vaultDeviceUuid: string }>(
+    'current_device_info',
+    laptopInfo,
+  ).vaultDeviceUuid
+  const phoneUuid = unwrap<{ vaultDeviceUuid: string }>(
+    'current_device_info',
+    phoneInfo,
+  ).vaultDeviceUuid
   await ctx.waitFor(
     'both devices to trust the other in the effective device list',
     async () => {
@@ -72,11 +84,9 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         laptopDevice.deviceList(),
         phoneDevice.deviceList(),
       ])
-      const laptopUuid = laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid
-      const phoneUuid = phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid
       return (
-        laptopUuid !== undefined &&
-        phoneUuid !== undefined &&
+        laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid === laptopUuid &&
+        phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid === phoneUuid &&
         laptopDevices.some(
           (device) =>
             device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
