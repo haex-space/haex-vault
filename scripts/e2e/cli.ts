@@ -17,7 +17,7 @@ import {
   targetDirectory,
 } from './lib/build.ts'
 import type { ApplicationInfo } from './lib/build.ts'
-import { buildNostrRelay } from './lib/nostr-relay.ts'
+import { BUILT_VARIABLE, buildNostrRelay } from './lib/nostr-relay.ts'
 import { checkPreflight } from './lib/preflight.ts'
 import type { ToolFacts, ToolName } from './lib/preflight.ts'
 import { newMarker, stopGroup, stopRun, sweepOrphans } from './lib/processes.ts'
@@ -412,7 +412,10 @@ function realDeps(env: NodeJS.ProcessEnv): CliDeps {
       if (
         files.some((file) => readFileSync(file, 'utf8').includes('nostrRelay('))
       ) {
-        await buildNostrRelay(join(runDir, 'nostr-relay-build.log'), childEnv)
+        childEnv[BUILT_VARIABLE] = await buildNostrRelay(
+          join(runDir, 'nostr-relay-build.log'),
+          childEnv,
+        )
       }
       // Own process group, so the terminal's Ctrl-C reaches only this command, which cleans up in order.
       const child = spawn(
