@@ -91,19 +91,23 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
           phoneUuid &&
         laptopDevices.some(
           (device) =>
-            device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
+            device.devicePubkey === laptopKey &&
+            device.vaultDeviceUuid === laptopUuid,
         ) &&
         laptopDevices.some(
           (device) =>
-            device.devicePubkey === phoneKey && device.vaultDeviceUuid === phoneUuid,
+            device.devicePubkey === phoneKey &&
+            device.vaultDeviceUuid === phoneUuid,
         ) &&
         phoneDevices.some(
           (device) =>
-            device.devicePubkey === laptopKey && device.vaultDeviceUuid === laptopUuid,
+            device.devicePubkey === laptopKey &&
+            device.vaultDeviceUuid === laptopUuid,
         ) &&
         phoneDevices.some(
           (device) =>
-            device.devicePubkey === phoneKey && device.vaultDeviceUuid === phoneUuid,
+            device.devicePubkey === phoneKey &&
+            device.vaultDeviceUuid === phoneUuid,
         )
       )
     },
