@@ -39,6 +39,11 @@ pub trait ContactsShareEnv: Send + Sync {
     fn prompt(&self) -> PermissionPrompt;
 
     fn confirm(&self) -> &ContactShareConfirm;
+
+    /// Session classification shared with the window command.
+    fn is_published_test_vault(&self) -> bool {
+        false
+    }
 }
 
 /// The share action of the built-in agent.
@@ -221,6 +226,12 @@ impl<E: ContactsShareEnv + 'static> NativeExecutor for ContactsShareAgent<E> {
                 format!("{action_id} is no contact share action"),
             ));
         }
+        if self.env.is_published_test_vault() {
+            return Err(NativeError::new(
+                "blocked",
+                "the published test vault cannot share contacts",
+            ));
+        }
         let input: ShareInput = serde_json::from_value(input)
             .map_err(|_| NativeError::invalid_input(None, "contactId is needed"))?;
         let db = self
@@ -309,6 +320,10 @@ impl ContactsShareEnv for TauriContactsShareEnv {
 
     fn confirm(&self) -> &ContactShareConfirm {
         &self.confirm
+    }
+
+    fn is_published_test_vault(&self) -> bool {
+        self.app.state::<AppState>().is_published_test_vault()
     }
 }
 

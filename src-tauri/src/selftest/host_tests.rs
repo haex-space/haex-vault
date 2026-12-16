@@ -60,7 +60,7 @@ fn host_at(
     let emit = Arc::new(move |event| sink.lock().unwrap().push(event));
     let level: Arc<dyn LogLevelControl> = level.clone();
     (
-        VaultHost::new(vault.clone(), device, emit, level, environment()),
+        VaultHost::new(vault.clone(), device, false, emit, level, environment()),
         events,
     )
 }

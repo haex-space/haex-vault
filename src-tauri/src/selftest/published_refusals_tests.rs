@@ -103,23 +103,41 @@ async fn an_ordinary_vault_is_not_refused_by_the_flag() {
     assert!(!refused(result.map(|_| ())));
 }
 
-/// `file_share_save` and the start of the file rules take the real window system's handle, which a
-/// test cannot build, so their guard is checked in the source: it stands before the first thing the
-/// function does.
+/// File shares have a shared writer used by both window and agent actions, and the start of the
+/// file rules takes the real window system's handle. Check that the session flag reaches the common
+/// writer before it opens a source or writes a row.
 #[test]
 fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
-    for (source, function, first_work) in [
-        (
-            include_str!("../files/share/commands.rs"),
-            "pub async fn file_share_save(",
-            "here(&app, &state)",
-        ),
-        (
-            include_str!("../file_sync/service.rs"),
-            "pub fn start_for_active_instance(",
-            "state.database()",
-        ),
-    ] {
+    let command = include_str!("../files/share/commands.rs");
+    let save = command
+        .split("pub async fn file_share_save(")
+        .nth(1)
+        .expect("file_share_save");
+    assert!(
+        save.find("published_test_vault: state.is_published_test_vault()")
+            .expect("pass the session classification")
+            < save.find("manage::save_from(").expect("shared writer"),
+        "file_share_save must pass the flag before writing"
+    );
+
+    let writer = include_str!("../files/share/manage.rs");
+    let save_from = writer
+        .split("pub async fn save_from(")
+        .nth(1)
+        .expect("save_from");
+    assert!(
+        save_from
+            .find("if here.published_test_vault")
+            .expect("shared writer checks the flag")
+            < save_from.find("let device").expect("first work"),
+        "the shared writer must refuse before opening the source"
+    );
+
+    for (source, function, first_work) in [(
+        include_str!("../file_sync/service.rs"),
+        "pub fn start_for_active_instance(",
+        "state.database()",
+    )] {
         let body = source.split(function).nth(1).expect(function);
         let guard = body
             .find("is_published_test_vault()")
