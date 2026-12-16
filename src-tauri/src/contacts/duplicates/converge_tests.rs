@@ -48,13 +48,13 @@ fn state(device: &Device) -> (Vec<String>, Vec<(String, String, String)>) {
                AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v \
                                WHERE v.contact_id = c.id AND v.kind = ?1) \
              ORDER BY c.id",
-            &[MERGED_INTO_KIND],
+            &[&MERGED_INTO_KIND],
             |row| row.get::<_, String>(0),
         )?;
         let values = r.query_map(
             "SELECT contact_id, kind, value FROM haex_contacts_values \
              WHERE kind <> ?1 ORDER BY contact_id, kind, value",
-            &[MERGED_INTO_KIND],
+            &[&MERGED_INTO_KIND],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         Ok((contacts, values))
@@ -67,7 +67,7 @@ fn redirects(device: &Device) -> Vec<(String, String)> {
         r.query_map(
             "SELECT contact_id, value FROM haex_contacts_values \
              WHERE kind = ?1 ORDER BY contact_id",
-            &[MERGED_INTO_KIND],
+            &[&MERGED_INTO_KIND],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
     })
@@ -176,6 +176,7 @@ fn a_value_that_arrives_after_its_contact_was_merged_moves_to_the_survivor() {
                 ("website", "work", "https://example.org/team"),
                 0,
             )
+            .map_err(Into::into)
         })
         .expect("write the offline value to the merged contact");
     main.device.pull_from(&other.device);
