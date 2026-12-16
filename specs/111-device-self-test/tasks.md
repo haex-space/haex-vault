@@ -38,7 +38,7 @@ SelfTestScratch` and `SelfTestReports`, `barrier::writers_allowed`, `clear_table
 | F   | T045-T053 | The test extension and the host call (US3)                                                        |
 | G   | T054-T060 | Scrub, public ticket, private channel (US7)                                                       |
 | H   | T061-T062 | The merge script (US4)                                                                            |
-| I   | T063-T066 | End-to-end, the real devices, close-out                                                           |
+| I   | T063-T067 | End-to-end, the real devices, close-out                                                           |
 
 A gates everything. B needs A. C needs A (the gate) and runs in a declared vault, so it does not wait for B. D needs C. E needs
 C and the declaration of A. F needs C. G needs C and spec 117's scrub. H needs only the report schema (it can start after
@@ -135,7 +135,7 @@ published vault: the known entries, a banner, sync, link and share refused, no c
 - [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
-- [ ] T066 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
+- [ ] T067 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
 
 **B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
 known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
@@ -143,7 +143,7 @@ that opens the vault adds its own rows there (measured, `vault_builder_tests`). 
 `link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
 rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
 so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
-`published-test-vault`. T019 imports that exact artifact in the e2e shard. T066 remains open because the release workflow
+`published-test-vault`. T019 imports that exact artifact in the e2e shard. T067 remains open because the release workflow
 does not attach the artifact yet; until then the quickstart names the CI artifact as its source.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
