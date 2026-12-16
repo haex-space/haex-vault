@@ -128,6 +128,10 @@ impl FileSyncState {
 
 /// Starts the loop for the vault just opened.
 pub fn start_for_active_instance(app: &AppHandle, state: &AppState) {
+    // Spec 111 FR-005: no rule runs in the published test vault.
+    if state.is_published_test_vault() {
+        return;
+    }
     let Ok(db) = state.database() else {
         return;
     };

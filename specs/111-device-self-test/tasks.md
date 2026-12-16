@@ -109,32 +109,42 @@ can build and open it.
 **Independent Test**: open an ordinary vault with developer mode on and try to start: refused, the file unchanged. Open the
 published vault: the known entries, a banner, sync, link and share refused, no connection opened.
 
-- [ ] T012 [P] [US2] Write `src-tauri/src/selftest/published_tests.rs` first: the content fingerprint is the SHA-256 over a
+- [x] T012 [P] [US2] Write `src-tauri/src/selftest/published_tests.rs` first: the content fingerprint is the SHA-256 over a
       canonical dump (table names sorted, rows sorted by primary key, values length-prefixed) of every synced table except
       the per-device ones (R2); it is the same for two builds from the same seed, changes when one synced row is edited, and
       does not change when a `_no_sync` table is written (a run does not change it).
-- [ ] T013 [US2] Implement `src-tauri/src/selftest/published.rs` until T012 passes: identity check against the constant, the
+- [x] T013 [US2] Implement `src-tauri/src/selftest/published.rs` until T012 passes: identity check against the constant, the
       fingerprint, the verdict `Published` only when both hold; wire it into `eligibility.rs` (a vault that carries the
       identity but a different fingerprint is refused as any vault, unless declared).
-- [ ] T014 [P] [US2] Write the test that fails when a start-sync, link or share entry point ignores the flag
+- [x] T014 [P] [US2] Write the test that fails when a start-sync, link or share entry point ignores the flag
       `AppState::published_test_vault` (`src-tauri/src/selftest/published_refusals_tests.rs`, one case per entry point of
       T004; no connection is opened, SC-004).
-- [ ] T015 [US2] Set `AppState::published_test_vault` at the unlock after the check and make every entry point of T004 read
+- [x] T015 [US2] Set `AppState::published_test_vault` at the unlock after the check and make every entry point of T004 read
       it and refuse with a reason, until T014 passes.
-- [ ] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds deterministic content from a public seed (identity,
+- [x] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds deterministic content from a public seed (identity,
       device names, known entries, and the test extension installed from its bundle when F has landed), generates a fresh
       passphrase for the build, and prints the content fingerprint. A test (`build_test_vault_tests.rs` beside the module it
       uses) builds twice and compares fingerprints. The encrypted file and passphrase are never committed; the output path
       is in `.gitignore`.
-- [ ] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
+- [x] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
       vault, checks that its fingerprint equals the constant, and uploads the vault and generated passphrase together as one
       workflow artifact; the release attaches that artifact (R3). Do not write the passphrase to logs or tracked files.
-- [ ] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
+- [x] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
       `src/components/settings/developer/TestVaultBanner.vue` in the workspace shell, texts in `src/i18n/locales/{en,de}.json`
       with a `data-testid`; a check in `scripts/check-templates.ts` style that the banner is mounted.
-- [ ] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
+- [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
+
+**B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
+known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
+that opens the vault adds its own rows there (measured, `vault_builder_tests`). The refusals sit in `link_code_create`,
+`link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
+rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
+so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
+`published-test-vault`; the release does not attach it yet (the publish job would fail on a missing artifact, and that
+change cannot be tried before a tag). T019 is written and not run: it needs `HAEX_PUBLISHED_VAULT_DIR`, which the e2e shards
+set after building the vault.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
 

@@ -2482,6 +2482,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },

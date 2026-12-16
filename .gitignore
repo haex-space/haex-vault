@@ -60,3 +60,6 @@ graphify-out/
 
 # git worktrees
 .worktrees/
+
+# The published self-test vault and its passphrase are built per release and never committed (spec 111, ADR 0031).
+/test-vault/

@@ -2482,6 +2482,10 @@
           "published": "Published vault",
           "custom": "Own vault"
         }
+      },
+      "banner": {
+        "published": "Test vault: published for the self-test. It syncs, links and shares nothing.",
+        "declared": "Test vault: you declared this vault a test vault."
       }
     }
   },

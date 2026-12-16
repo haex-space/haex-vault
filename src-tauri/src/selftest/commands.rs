@@ -31,6 +31,7 @@ pub enum SelfTestRefusal {
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub enum SelfTestEligibility {
+    Published,
     Declared,
     Refused {
         #[ts(type = "import(\"./SelfTestRefusal.js\").SelfTestRefusal")]
@@ -59,6 +60,7 @@ pub struct SelfTestStatus {
 impl From<Eligibility> for SelfTestEligibility {
     fn from(value: Eligibility) -> Self {
         match value {
+            Eligibility::Published => Self::Published,
             Eligibility::Declared => Self::Declared,
             Eligibility::Refused(Refusal::DeveloperModeOff) => Self::Refused {
                 reason: SelfTestRefusal::DeveloperModeOff,
