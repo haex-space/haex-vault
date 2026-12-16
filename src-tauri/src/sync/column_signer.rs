@@ -126,11 +126,6 @@ impl DeviceSigner {
         Ok(self.replace(trusted, true))
     }
 
-    /// Whether the effective list removes a device.
-    pub fn has_removed_device(&self) -> bool {
-        self.read().signers.any_removed()
-    }
-
     /// Records that the bootstrap of this open created the device key of `installation`.
     pub fn set_created_key(&self, installation: Uuid) {
         self.write().created_for = Some(installation);

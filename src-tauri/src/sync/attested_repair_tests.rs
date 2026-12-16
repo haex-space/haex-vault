@@ -47,7 +47,11 @@ fn stored(device: &Device, id: &str) -> (BTreeMap<String, String>, BTreeMap<Stri
 // this test plants.
 #[allow(clippy::disallowed_methods)]
 fn plant_foreign_claims(member: &Member, id: &str) {
-    let author = uuid::Uuid::new_v4();
+    plant_claims_of(member, id, uuid::Uuid::new_v4());
+}
+
+#[allow(clippy::disallowed_methods)]
+fn plant_claims_of(member: &Member, id: &str, author: uuid::Uuid) {
     let node = format!("{:x}", u128::from_le_bytes(*author.as_bytes()));
     let row_key = format!(r#"{{"id":"{id}"}}"#);
     member
@@ -145,29 +149,25 @@ fn a_second_run_changes_nothing() {
 }
 
 #[test]
-fn a_vault_that_removed_a_device_is_left_alone() {
+fn a_vault_that_removed_a_device_still_signs_the_values_of_the_others_again() {
     let main = Member::genesis_on(Device::with_device_signer());
-    let other = Member::join(&main);
-    main.add(&other);
+    let removed = Member::join(&main);
+    main.add(&removed);
     write_thread(&main.device, "foreign");
     plant_foreign_claims(&main, "foreign");
     remove_device(
         &main.device.replica,
         &main.keys,
-        &other.keys.device_pubkey,
+        &removed.keys.device_pubkey,
         5_000,
     )
     .expect("removed");
-    let planted = stored(&main.device, "foreign");
 
     let outcome = run(main.device.db()).expect("run");
 
-    assert_eq!(outcome, Outcome::RemovedDevice);
-    assert_eq!(
-        stored(&main.device, "foreign"),
-        planted,
-        "nothing is touched"
-    );
+    let (repaired, _) = stored(&main.device, "foreign");
+    assert_eq!(outcome, Outcome::Resigned(repaired.len()));
+    assert!(repaired.values().all(|sig| format_of(sig) == 0x02));
 }
 
 #[test]

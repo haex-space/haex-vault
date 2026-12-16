@@ -7,9 +7,9 @@
 //! haex-crdt signs again the values whose stored signature the provider rejects; the provider now
 //! signs a value of another device as an attestation.
 //!
-//! The pass cannot tell a late value of a removed device from a foreign one, and re-signing the
-//! first would vouch for it past its limit. A vault whose effective list removes a device is
-//! therefore left alone (FR-022).
+//! A value of a removed device counts up to that device's limit, also as an attestation (the
+//! verifier checks it), so the repair vouches for nothing the vault would not accept from its
+//! author.
 
 use haex_crdt::Database;
 
@@ -29,8 +29,6 @@ pub enum Outcome {
     NoProvider,
     /// The vault has no valid device list yet; the next open tries again.
     NoDeviceList,
-    /// The effective list removes a device; nothing is touched (FR-022).
-    RemovedDevice,
 }
 
 /// Runs the repair on an open vault, once the signers are loaded.
@@ -42,9 +40,6 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     // Without a valid list the provider trusts the own key alone, which says nothing about removals.
     if !query::read(db, |r| has_effective_list(r))? {
         return Ok(Outcome::NoDeviceList);
-    }
-    if signer.has_removed_device() {
-        return Ok(Outcome::RemovedDevice);
     }
     db.resign_rejected_once(KEY).map(Outcome::Resigned)
 }
@@ -64,9 +59,6 @@ pub fn run_after_open(db: &Database) {
         Ok(Outcome::Resigned(0)) | Ok(Outcome::NoProvider) | Ok(Outcome::NoDeviceList) => {}
         Ok(Outcome::Resigned(count)) => log::info!(
             "sync: signed {count} values of other devices as attestations, so every device accepts them"
-        ),
-        Ok(Outcome::RemovedDevice) => log::info!(
-            "sync: values of other devices stay as they are: the vault has removed a device"
         ),
         Err(error) => log::warn!("sync: signing the values of other devices again failed: {error}"),
     }
