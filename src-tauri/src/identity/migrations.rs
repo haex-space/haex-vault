@@ -38,6 +38,7 @@ use super::migrations_agent_browser::AGENT_BROWSER_0047;
 use super::migrations_agent_files::{AGENT_FILES_0029, AGENT_FOLDER_REACH_0032};
 use super::migrations_agent_memberships::AGENT_MEMBERSHIPS_0057;
 use super::migrations_agent_memory::AGENT_MEMORY_0069;
+use super::migrations_agent_profile_notice::AGENT_PROFILE_NOTICE_0078;
 use super::migrations_agent_profiles::{AGENT_PROFILES_0054, AGENT_PROFILE_INDEXES_0055};
 use super::migrations_assistant_speakers::ASSISTANT_SPEAKERS_0058;
 use super::migrations_assistant_tones::ASSISTANT_TONES_0051;
@@ -177,7 +178,10 @@ use super::migrations_voice::VOICE_0050;
 /// - 47: `0074_model_checks` (spec 113) added the CRDT-tracked, device-scoped `model_checks` table.
 /// - 48: `0077_single_column_keys` (spec 118) rebuilt seven CRDT-tracked tables with a derived
 ///   `id` key for haex-crdt 0.6.
-pub const HAEX_TRIGGER_VERSION: i32 = 48;
+/// - 49: `0078_agent_profile_notice` (spec 083 PR N) adds no CRDT-tracked table; the version rises
+///   so that a build that still knows an active profile and writes its preference and the
+///   `{subject}:{profile}` member rows is refused by the sync handshake (FR-036).
+pub const HAEX_TRIGGER_VERSION: i32 = 49;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -452,6 +456,11 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0077_single_column_keys"),
         SINGLE_COLUMN_KEYS_0077.to_owned(),
+    );
+    // Spec 083 PR N: the one-time notice of the update to one profile each (device-local table only).
+    m.insert(
+        MigrationName::from("0078_agent_profile_notice"),
+        AGENT_PROFILE_NOTICE_0078.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))

@@ -570,11 +570,17 @@ K2 files.
       id of the one row for a forged subject for every subject, not only for models and providers; the delegate conversion of PR J
       (`delegates::convert_memberships`) moves a delegate row's profile to the providers of its vendor, no longer to their models. The
       three places of FR-015, FR-026 and FR-027/028 are `model_follows_provider_tests.rs`.
-- [ ] T117 [N] Rust, maintenance step (FR-036, R15; the "before" rights come from a step-local copy of the old resolver, data-model step 0): deletes model memberships, all memberships of an agent or provider that has more than
+- [x] T117 [N] Rust, maintenance step (FR-036, R15; the "before" rights come from a step-local copy of the old resolver, data-model step 0): deletes model memberships, all memberships of an agent or provider that has more than
       one, and the preference; computes the rights of every external agent and model before and after and records a device-local
       notice with the count when any differ. Tests: a model in "Lokal" under a provider in "Standard" (rights change, notice), a
       provider in two profiles falls to "Standard", a single membership stays, a second run changes nothing and shows no notice, a late
       device does not bring back a removed membership.
+      **Done in T117**: `agent_profiles::one_profile::run` (called from `storage::maintenance::run_after_open` after the Abo-Agent
+      settings, which still read the model rows), `one_profile/legacy.rs` is the step-local copy of the old resolver, the notice is the
+      device-local table `haex_agent_profile_notice_no_sync` (migration `0078`, kind `device-settings`; `notice::pending` and
+      `notice::dismiss` are what T118's commands call), `HAEX_TRIGGER_VERSION` 48 → 49. One deviation: the notice is also recorded when
+      this execution only deleted the preference and rights changed (a provider in another profile than the active one gave its models
+      "Standard" before and gives them its profile now), not only when rows were deleted.
 - [ ] T118 [N] Frontend: remove `ComposerProfileSelect`, `unavailableModelIds`, the "active" marker and the buttons that make a profile
       active, the action `settings.agents.profiles.activate`; the member list of a profile shows external agents and providers (each
       with a bin and the line "leaves <profile>" when added) and a provider's models read only; the one-time notice of T117; i18n

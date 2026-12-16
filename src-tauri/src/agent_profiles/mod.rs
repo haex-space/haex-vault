@@ -3,14 +3,14 @@
 //! A profile is a row of `haex_agent_profiles` with its rights as rows of
 //! `haex_agent_profile_grants`, in the shape `mcp_server::grant_rows` already converts to and from
 //! [`Rights`](crate::mcp_server::grants::Rights). An external agent and a provider are each in one
-//! profile: one row of `haex_agent_profile_members` with an id that derives from the subject alone
-//! (a model still has one row per membership until the resolver stops reading them). Exactly one profile is active for the vault (a preference), and a
-//! subject has the rights of the active profile when it is a member of it, else those of "Standard"
-//! ([`STANDARD_PROFILE_ID`]), which every subject is in and which has no row of its own until it is
-//! edited and then resolves to the factory rights ([`resolve`]). A profile is its id, never its
-//! name. Existing agent memberships move to profiles; the local agent's old rights are reset, while
-//! Abo-Agent autonomy settings are migrated into Standard and the profiles of their existing models
-//! (spec 083, FR-024, FR-030, FR-031).
+//! profile: one row of `haex_agent_profile_members` with an id that derives from the subject alone,
+//! so two devices that choose at once write the same row and the later write wins. A model has no
+//! row: it has the rights of its provider's profile. A subject in none is in "Standard"
+//! ([`STANDARD_PROFILE_ID`]), which has no row of its own until it is edited and then resolves to
+//! the factory rights ([`resolve`]). A profile is its id, never its name. The local agent's old
+//! rights are reset, Abo-Agent autonomy settings are migrated into Standard and the profiles of
+//! their providers, and [`one_profile`] converts what the versions with an active profile left
+//! (spec 083, FR-024, FR-030, FR-031, FR-036).
 //!
 //! - [`store`]: the three tables.
 //! - [`subjects`], [`choices`], [`commands`]: what the pages and the registration dialog ask.
@@ -24,6 +24,7 @@ pub mod commands;
 pub mod delegates;
 pub mod identity;
 pub mod local;
+pub mod one_profile;
 pub mod remember;
 pub mod resolve;
 pub mod store;
@@ -41,6 +42,8 @@ mod identity_tests;
 mod membership_sync_tests;
 #[cfg(test)]
 mod model_follows_provider_tests;
+#[cfg(test)]
+mod one_profile_tests;
 #[cfg(test)]
 mod provider_tests;
 #[cfg(test)]
@@ -114,9 +117,9 @@ pub fn member_id(subject: &Subject) -> String {
 }
 
 /// The id member rows had while a subject could be in several profiles (PR H): a function of the
-/// subject and the profile. Rows with it are still read, and a model's rows are still written with
-/// it until the resolver stops reading them (T116); an external agent's or provider's row with it
-/// is replaced, never rewritten, by the next write of that subject (see [`store::set_membership`]).
+/// subject and the profile. A row with it is still read; an external agent's or provider's row
+/// with it is replaced, never rewritten, by the next write of that subject (see
+/// [`store::set_membership`]).
 pub(crate) fn scoped_member_id(subject: &Subject, profile: Uuid) -> String {
     Uuid::new_v5(
         &NS_PROFILE_MEMBER,
