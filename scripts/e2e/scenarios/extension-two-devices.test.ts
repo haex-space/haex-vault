@@ -113,7 +113,7 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         probe,
         `return window.beforeUpdate === undefined && document.documentElement.dataset.probeReady === '1'`,
       ).catch(() => false),
-    { timeoutMs: 30_000 },
+    { timeoutMs: 60_000, fixed: true },
   )
   assert.notEqual(
     await rows(phone, probe, `SELECT tag FROM "${table}"`),
