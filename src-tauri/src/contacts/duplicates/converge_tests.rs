@@ -112,11 +112,11 @@ fn two_devices_that_merge_the_same_group_end_with_one_contact_and_no_value_twice
     );
     let positions = |device: &Device| -> Vec<i64> {
         query::read(device.db(), |r| {
-            Ok(r.query_map(
+            r.query_map(
                 "SELECT position FROM haex_contacts_values WHERE contact_id = 'a' ORDER BY id",
                 &[],
                 |row| row.get::<_, i64>(0),
-            )?)
+            )
         })
         .expect("positions")
     };

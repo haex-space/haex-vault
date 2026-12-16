@@ -9,6 +9,7 @@
 
 mod cards;
 mod contacts;
+mod duplicates;
 mod groups;
 mod share;
 mod targets;

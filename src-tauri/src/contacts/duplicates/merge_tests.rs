@@ -70,7 +70,6 @@ fn count(vault: &TestVault, query: &'static str, arg: &str) -> i64 {
         .read_blocking(move |q| {
             q.query_row(query, params![arg], |r| r.get::<_, i64>(0))
                 .map(Option::unwrap_or_default)
-                .map_err(Into::into)
         })
         .expect("count")
 }
@@ -256,7 +255,6 @@ async fn phone_links_and_cards_follow_to_the_winner_under_their_own_ids() {
                     |r| r.get::<_, String>(0),
                 )
                 .map(Option::unwrap_or_default)
-                .map_err(Into::into)
             })
             .expect("owner")
     };
@@ -336,7 +334,6 @@ fn every_table_that_refers_to_a_contact_is_one_the_merge_handles() {
                 &[],
                 |r| r.get::<_, String>(0),
             )
-            .map_err(Into::into)
         })
         .expect("foreign keys");
 

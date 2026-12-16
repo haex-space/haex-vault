@@ -7,6 +7,7 @@ pub mod kept_apart;
 pub mod keys;
 pub mod merge;
 pub mod pass;
+pub mod trigger;
 
 #[cfg(test)]
 #[path = "converge_tests.rs"]
