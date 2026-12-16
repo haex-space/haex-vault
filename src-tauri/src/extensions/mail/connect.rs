@@ -70,6 +70,8 @@ fn tls_config() -> Result<Arc<ClientConfig>, MailError> {
     static CONFIG: OnceLock<Option<Arc<ClientConfig>>> = OnceLock::new();
     CONFIG
         .get_or_init(|| {
+            // `ring` is intentional here to keep mail TLS on the app's supported provider.
+            #[allow(deprecated)]
             let provider = Arc::new(rustls::crypto::ring::default_provider());
             ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()

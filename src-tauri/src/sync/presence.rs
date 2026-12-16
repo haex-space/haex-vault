@@ -333,6 +333,8 @@ pub fn load_all(q: &mut impl Query) -> haex_crdt::Result<Vec<StoredPresence>> {
 pub fn ensure_crypto_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         // A concurrent install winning the race is just as good.
+        // `ring` is intentional here: it is the provider used by the relay's TLS stack.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
 }
