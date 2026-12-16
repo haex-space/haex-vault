@@ -4980,6 +4980,26 @@
       "region": "Bundesland",
       "country": "Land"
     },
+    "duplicates": {
+      "menu": "Dubletten zusammenführen",
+      "title": "Dubletten zusammenführen",
+      "description": "Diese Kontakte sehen nach derselben Person aus. Beim Zusammenführen bleiben alle Nummern und Adressen am ältesten Kontakt; das lässt sich nicht rückgängig machen.",
+      "loading": "Suche nach Dubletten …",
+      "none": "Keine Dubletten gefunden.",
+      "banner": "Eine mögliche Dublette | {count} mögliche Dubletten",
+      "review": "Prüfen",
+      "heldBack": "Viele Kontakte würden auf einmal zusammengeführt, deshalb ist nichts von selbst passiert. Prüfe die Liste und bestätige.",
+      "clear": "Dieselbe Person",
+      "clearHint": "Gleicher Name und eine gleiche Nummer oder Adresse. Angehakte Gruppen werden zusammengeführt.",
+      "uncertain": "Vielleicht dieselbe Person",
+      "into": "in",
+      "later": "Später entscheiden",
+      "merge": "Zusammenführen",
+      "apart": "Zwei Personen",
+      "noName": "Kein Name",
+      "cancel": "Schließen",
+      "confirm": "Auswahl zusammenführen"
+    },
     "review": {
       "title": "Erster Abgleich mit dem Telefon",
       "description": "So gleicht HaexVault das Telefon-Adressbuch und das Adressbuch ab. Geschrieben wird erst, wenn du bestätigst.",

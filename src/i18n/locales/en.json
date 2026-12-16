@@ -4980,6 +4980,26 @@
       "region": "Region",
       "country": "Country"
     },
+    "duplicates": {
+      "menu": "Merge duplicates",
+      "title": "Merge duplicates",
+      "description": "These contacts look like the same person. A merge keeps every number and address on the oldest contact and cannot be undone.",
+      "loading": "Looking for duplicates …",
+      "none": "No duplicates found.",
+      "banner": "One possible duplicate | {count} possible duplicates",
+      "review": "Review",
+      "heldBack": "Many contacts would merge at once, so nothing merged on its own. Check the list and confirm.",
+      "clear": "Same person",
+      "clearHint": "Same name and a same number or address. Ticked groups merge.",
+      "uncertain": "Maybe the same person",
+      "into": "into",
+      "later": "Decide later",
+      "merge": "Merge",
+      "apart": "Two people",
+      "noName": "No name",
+      "cancel": "Close",
+      "confirm": "Merge selected"
+    },
     "review": {
       "title": "First sync with the phone",
       "description": "This is how HaexVault syncs the phone's contacts and the address book. Nothing is written before you confirm.",

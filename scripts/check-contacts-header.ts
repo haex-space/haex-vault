@@ -72,7 +72,7 @@ test('the test ids of today stay: controls by name, entries as <menu>-<entry>', 
   assert.ok(add?.type === 'menu')
   assert.deepEqual(
     add.items.flatMap((i) => (i.type === 'item' ? [i.id] : [])),
-    ['new', 'newGroup', 'import'],
+    ['new', 'newGroup', 'import', 'duplicates'],
   )
 })
 
@@ -98,6 +98,9 @@ test('events stand for the commands the toolbar had', () => {
   })
   assert.deepEqual(cmd({ id: 'add', kind: 'click', value: 'import' }), {
     kind: 'import',
+  })
+  assert.deepEqual(cmd({ id: 'add', kind: 'click', value: 'duplicates' }), {
+    kind: 'duplicates',
   })
   assert.equal(cmd({ id: 'add', kind: 'click', value: 'zzz' }), null)
   assert.equal(cmd({ id: 'unknown', kind: 'click' }), null)

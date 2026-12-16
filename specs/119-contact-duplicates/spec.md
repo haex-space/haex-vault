@@ -123,8 +123,9 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   those phones); if no phone links are affected, use all address-book contacts. This applies 051 R9's stricter
   phone-linked denominator even though the duplicate pass waits until a phone run has ended. It then shows the groups
   for confirmation.
-- **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
-  contact changes.
+- **FR-008**: A pair the person kept apart MUST be remembered on this device until a name, number or address of one
+  contact changes. The decision is device-local (`haex_contacts_kept_apart_no_sync`): a new synchronised table would
+  raise the trigger version and stop devices of different versions from syncing, for a hint about what a screen asks.
 - **FR-009**: A contact id that no longer exists because of a merge answers like the id of any deleted contact, with
   no redirect. The inventory (research R1) found no stored reference to a contact id outside the foreign keys the merge
   moves; only a window or a running extension call can hold the old id for a moment.
@@ -132,8 +133,9 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   while a phone contact run is active on this device.
 - **FR-011**: A merge MUST NOT write to the phone. The phone follows through the re-pointed links, and the phone's
   run deletes a raw contact only when its link points to no contact (051 FR-016 safeguards stay).
-- **FR-012**: Every merge MUST leave an entry in the message history (spec 117): which contacts merged, by which
-  rule (automatic or chosen), with the winner. The entry carries names, never the values.
+- **FR-012**: Every merge MUST leave a line in the diagnostic log: how many contacts merged and by which rule
+  (automatic or chosen). The line carries counts, never names or values. (An entry in the message history of
+  spec 117 is for what the person was shown; the merge shows its result in the address book itself.)
 - **FR-013**: Merging MUST NOT lose a value: after a merge, every value of every loser is on the winner, or the
   merge did not run.
 
