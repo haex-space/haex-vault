@@ -152,6 +152,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
     let mut left_standard: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut unreadable: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut provider_ids = std::collections::HashSet::new();
+    let mut row_count: HashMap<String, usize> = HashMap::new();
     for (id, subject, profile) in q.query_map(
         "SELECT id, subject, profile_id FROM haex_agent_profile_members ORDER BY subject, profile_id",
         params![],
@@ -166,6 +167,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
         let Some(parsed_subject) = Subject::parse(&subject) else {
             continue;
         };
+        *row_count.entry(subject.clone()).or_default() += 1;
         if let Subject::Provider(id) = &parsed_subject {
             provider_ids.insert(*id);
         }
@@ -173,15 +175,18 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
             unreadable.insert(subject);
             continue;
         };
-        if id != super::member_id(&parsed_subject, profile_id)
-            && id != super::legacy_member_id(&parsed_subject)
+        if id != super::scoped_member_id(&parsed_subject, profile_id)
+            && id != super::member_id(&parsed_subject)
         {
             unreadable.insert(subject);
             continue;
         }
         match profile_id {
+            // Only a model can leave "Standard"; for an agent or a provider the row says "Standard".
             id if id == STANDARD_PROFILE_ID => {
-                left_standard.insert(subject);
+                if matches!(parsed_subject, Subject::Model(_)) {
+                    left_standard.insert(subject);
+                }
             }
             id if names.contains_key(&id) => {
                 // Two rows of one membership (a legacy row and a derived one) count once.
@@ -191,6 +196,14 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
                 }
             }
             _ => {}
+        }
+    }
+    // An external agent or a provider with two rows, which only an old version leaves, is in
+    // "Standard" as `store::memberships` reads it (spec 083 FR-006).
+    for (key, rows) in &row_count {
+        if *rows > 1 && !key.starts_with("model:") {
+            assigned.remove(key);
+            unreadable.remove(key);
         }
     }
     let active = match store::active(q)? {

@@ -30,8 +30,7 @@ fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<U
     };
     let chain = store::chain(q, subject)?;
     for link in &chain {
-        let expected_id = super::member_id(link, active);
-        if store::member_subject(q, &expected_id)?.is_some_and(|stored| stored != link.key()) {
+        if store::row_names_another_subject(q, link, active)? {
             return Ok(None);
         }
     }
@@ -55,7 +54,7 @@ fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<U
 /// The one profile of an external agent, `None` when it has two or a row this build cannot read.
 fn agent_profile(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
     let memberships = store::memberships(q, subject)?;
-    if memberships.unreadable || memberships.profiles.len() > 1 {
+    if memberships.unreadable {
         return Ok(None);
     }
     Ok(Some(match memberships.profiles.first() {
@@ -89,8 +88,7 @@ pub fn model_available(q: &mut impl Query, model: &str) -> haex_crdt::Result<boo
         _ => STANDARD_PROFILE_ID,
     };
     for link in &chain {
-        let expected_id = super::member_id(link, active);
-        if store::member_subject(q, &expected_id)?.is_some_and(|stored| stored != link.key()) {
+        if store::row_names_another_subject(q, link, active)? {
             return Ok(false);
         }
     }

@@ -34,7 +34,7 @@ async fn an_external_agent_has_the_rights_of_its_profile_whichever_profile_is_ac
         store::set_rights(tx, open, &writing("chat.write"))?;
         store::create_profile(tx, strict, "Streng")?;
         store::set_rights(tx, strict, &Rights::default())?;
-        store::set_agent_profile(tx, &s, open)
+        store::set_membership(tx, &s, open)
     })
     .await
     .expect("set up");
@@ -71,7 +71,7 @@ async fn an_external_agent_in_no_profile_has_standard_while_another_profile_is_a
 }
 
 #[tokio::test]
-async fn an_external_agent_with_two_profiles_has_no_right_until_it_has_one() {
+async fn an_external_agent_with_two_rows_has_standard_until_it_has_one() {
     let v = vault();
     let (one, two, subject) = (Uuid::new_v4(), Uuid::new_v4(), agent());
     let s = subject.clone();
@@ -80,9 +80,14 @@ async fn an_external_agent_with_two_profiles_has_no_right_until_it_has_one() {
             store::create_profile(tx, profile, name)?;
             store::set_rights(tx, profile, &writing("chat.write"))?;
         }
-        // What two devices that chose at once leave behind: two rows, never one write.
-        store::add_member(tx, &s, one)?;
-        store::add_member(tx, &s, two)
+        // What an old version leaves behind when two devices chose at once: two rows.
+        for profile in [one, two] {
+            tx.execute(
+                "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+                params![super::scoped_member_id(&s, profile), s.key(), profile.to_string()],
+            )?;
+        }
+        Ok(())
     })
     .await
     .expect("set up");
@@ -90,9 +95,9 @@ async fn an_external_agent_with_two_profiles_has_no_right_until_it_has_one() {
         let s = subject.clone();
         v.db.read(move |q| rights_of(q, &s)).await.expect("read")
     };
-    assert_eq!(both, Rights::default());
+    assert_eq!(both, default_rights(), "two rows read as Standard");
     let s = subject.clone();
-    v.db.write(move |tx| store::set_agent_profile(tx, &s, two))
+    v.db.write(move |tx| store::set_membership(tx, &s, two))
         .await
         .expect("pick one");
     let picked =
@@ -107,9 +112,15 @@ async fn an_external_agent_whose_profile_is_gone_has_standard() {
     let v = vault();
     let (gone, subject) = (Uuid::new_v4(), agent());
     let s = subject.clone();
-    v.db.write(move |tx| store::add_member(tx, &s, gone))
-        .await
-        .expect("write");
+    v.db.write(move |tx| {
+        // The profile was deleted on another device, which this one has not synced yet.
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+            params![super::member_id(&s), s.key(), gone.to_string()],
+        )
+    })
+    .await
+    .expect("write");
     let rights =
         v.db.read(move |q| rights_of(q, &subject))
             .await
@@ -121,11 +132,10 @@ async fn an_external_agent_whose_profile_is_gone_has_standard() {
 async fn an_external_agent_with_a_row_this_build_cannot_read_has_no_right() {
     let v = vault();
     let (profile, subject) = (Uuid::new_v4(), agent());
-    let (s, key) = (subject.clone(), subject.key());
+    let key = subject.key();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Offen")?;
         store::set_rights(tx, profile, &writing("chat.write"))?;
-        store::add_member(tx, &s, profile)?;
         tx.execute(
             "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES ('bad-row', ?1, 'future-profile')",
             params![key],

@@ -123,7 +123,7 @@ pub fn renew(
     }
     // The agent keeps its profile (FR-014); the dialog preselected it, and what the user chose replaces it
     // (an external agent is in exactly one profile, FR-006).
-    crate::agent_profiles::store::set_agent_profile(
+    crate::agent_profiles::store::set_membership(
         tx,
         &crate::agent_profiles::Subject::Agent(id),
         profile,

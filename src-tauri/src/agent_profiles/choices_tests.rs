@@ -7,10 +7,10 @@ use super::resolve::rights_of;
 use super::store;
 use super::test_support::vault;
 use super::{Subject, STANDARD_PROFILE_ID};
-use crate::mcp_server::grants::{default_rights, Rights};
+use crate::mcp_server::grants::default_rights;
 
 #[tokio::test]
-async fn ambiguous_agent_previews_standard_without_giving_it_those_rights_yet() {
+async fn an_agent_with_two_rows_previews_and_has_standard() {
     let v = vault();
     let (one, two, subject) = (
         Uuid::new_v4(),
@@ -21,11 +21,20 @@ async fn ambiguous_agent_previews_standard_without_giving_it_those_rights_yet() 
     v.db.write(move |tx| {
         store::create_profile(tx, one, "Eins")?;
         store::create_profile(tx, two, "Zwei")?;
-        store::add_member(tx, &stored_subject, one)?;
-        store::add_member(tx, &stored_subject, two)
+        for profile in [one, two] {
+            tx.execute(
+                "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+                haex_crdt::rusqlite::params![
+                    super::scoped_member_id(&stored_subject, profile),
+                    stored_subject.key(),
+                    profile.to_string()
+                ],
+            )?;
+        }
+        Ok(())
     })
     .await
-    .expect("set up conflicting assignments");
+    .expect("set up what an old version leaves");
 
     let selected_subject = subject.clone();
     let preview =
@@ -40,5 +49,5 @@ async fn ambiguous_agent_previews_standard_without_giving_it_those_rights_yet() 
         v.db.read(move |q| rights_of(q, &actual_subject))
             .await
             .expect("actual rights");
-    assert_eq!(actual, Rights::default());
+    assert_eq!(actual, default_rights());
 }

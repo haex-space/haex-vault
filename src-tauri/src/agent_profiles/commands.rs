@@ -286,7 +286,7 @@ pub async fn agent_membership_set<R: Runtime>(
             }
             state
                 .database()?
-                .write(move |tx| store::set_agent_profile(tx, &subject, STANDARD_PROFILE_ID))
+                .write(move |tx| store::set_membership(tx, &subject, STANDARD_PROFILE_ID))
                 .await?;
             changed(&app);
             return Ok(());
@@ -307,7 +307,7 @@ pub async fn agent_membership_set<R: Runtime>(
                 }
                 if matches!(subject, Subject::Agent(_)) {
                     // An external agent is in one profile: this one replaces its former (FR-006).
-                    store::set_agent_profile(tx, &subject, profile)?;
+                    store::set_membership(tx, &subject, profile)?;
                 } else {
                     store::add_member(tx, &subject, profile)?;
                 }

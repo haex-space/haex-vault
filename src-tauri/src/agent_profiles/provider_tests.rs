@@ -153,23 +153,6 @@ async fn the_chat_offers_the_models_of_the_active_profiles_providers_and_members
 }
 
 #[tokio::test]
-async fn a_provider_that_left_standard_takes_its_models_with_it() {
-    let (v, work, private, _) = scene().await;
-    v.db.write(|tx| store::set_active(tx, STANDARD_PROFILE_ID))
-        .await
-        .expect("Standard");
-    v.db.write(move |tx| store::set_in_standard(tx, &Subject::Provider(work), false))
-        .await
-        .expect("left");
-    let (w, p) = (format!("{work}:gpt"), format!("{private}:gpt"));
-    let (left, stays) =
-        v.db.read(move |q| Ok((model_available(q, &w)?, model_available(q, &p)?)))
-            .await
-            .expect("read");
-    assert!(!left && stays);
-}
-
-#[tokio::test]
 async fn the_lists_show_a_provider_its_models_through_it_and_count_the_models() {
     let (v, work, _, profile) = scene().await;
     v.db.write(move |tx| store::add_member(tx, &Subject::Provider(work), profile))

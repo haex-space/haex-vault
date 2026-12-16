@@ -102,7 +102,7 @@ async fn an_answer_is_written_into_the_profile_it_was_asked_in_and_nowhere_else(
 
     // The user moves the agent to another profile while a question is open: the answer is not written
     // into the profile it was asked in.
-    v.db.write(move |tx| store::set_agent_profile(tx, &Subject::Agent(agent), STANDARD_PROFILE_ID))
+    v.db.write(move |tx| store::set_membership(tx, &Subject::Agent(agent), STANDARD_PROFILE_ID))
         .await
         .expect("move");
     let written = identity

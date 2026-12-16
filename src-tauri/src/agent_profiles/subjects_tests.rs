@@ -299,7 +299,7 @@ async fn an_external_agent_is_listed_in_its_one_profile_whichever_is_active_and_
         store::create_profile(tx, open, "Offen")?;
         store::create_profile(tx, strict, "Streng")?;
         store::set_active(tx, strict)?;
-        store::set_agent_profile(tx, &s, open)
+        store::set_membership(tx, &s, open)
     })
     .await
     .expect("setup");
@@ -316,33 +316,31 @@ async fn an_external_agent_is_listed_in_its_one_profile_whichever_is_active_and_
     assert_eq!(entry.profile_id, open.to_string());
     assert!(!entry.in_standard, "it is in one profile, not in Standard");
 
-    // A legacy row and a derived row of the one membership are one profile.
+    // A second row, which only an old version leaves, puts it into "Standard" as the resolver does,
+    // whichever profile that row names; the next write leaves one row again.
     let s = subject.clone();
     v.db.write(move |tx| {
         tx.execute(
             "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
-            haex_crdt::rusqlite::params![super::legacy_member_id(&s), s.key(), open.to_string()],
+            haex_crdt::rusqlite::params![
+                super::scoped_member_id(&s, strict),
+                s.key(),
+                strict.to_string()
+            ],
         )?;
         Ok(())
     })
     .await
-    .expect("legacy row");
-    let entry = listed().await;
-    assert_eq!(entry.profile_id, open.to_string());
-    assert_eq!(entry.profiles.len(), 1);
-
-    // Two different profiles give no right; the entry shows "Standard" as the resolver does.
-    let s = subject.clone();
-    v.db.write(move |tx| {
-        tx.execute(
-            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
-            haex_crdt::rusqlite::params![super::member_id(&s, strict), s.key(), strict.to_string()],
-        )?;
-        Ok(())
-    })
-    .await
-    .expect("conflicting row");
+    .expect("second row");
     let entry = listed().await;
     assert_eq!(entry.profile_id, STANDARD_PROFILE_ID.to_string());
-    assert_eq!(entry.profiles.len(), 2);
+    assert!(entry.profiles.is_empty());
+
+    let s = subject.clone();
+    v.db.write(move |tx| store::set_membership(tx, &s, strict))
+        .await
+        .expect("choose");
+    let entry = listed().await;
+    assert_eq!(entry.profile_id, strict.to_string());
+    assert_eq!(entry.profiles.len(), 1);
 }
