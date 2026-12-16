@@ -35,7 +35,7 @@ export async function createProfile(
   return id
 }
 
-/** Adds the subject (`agent:<id>` or `model:<id>`) to the profile, or removes it from it. */
+/** Puts the subject (`agent:<id>` or `provider:<id>`) into the profile, or sends it back to "Standard" (`member` false). */
 export async function setMember(
   instance: FlowInstance,
   subject: string,
@@ -52,45 +52,28 @@ export async function setMember(
   )
 }
 
-/** Makes the profile the active one of the vault (no question: the action is what the page runs). */
-export async function activateProfile(
-  instance: FlowInstance,
-  profileId: string,
-): Promise<void> {
-  ok(
-    await runAction(instance, 'settings.agents.profiles.activate', {
-      profileId,
-    }),
-    'settings.agents.profiles.activate',
-  )
-}
-
 /**
- * Gives the agent the rights of the profile: it becomes a member and the profile becomes the active
- * one. "Standard" only needs to be active. Only one profile is active at a time, so a scenario that
- * needs two agents with different rights makes them members of one profile and leaves the other out.
+ * Gives the agent the rights of the profile: it becomes the one member of it, whichever profile it
+ * was in (spec 083 FR-006, revised 2026-12-12). "Standard" is written to its row too.
  */
 export async function assignAgent(
   instance: FlowInstance,
   agentId: string,
   profileId: string,
 ): Promise<void> {
-  if (profileId !== STANDARD_PROFILE_ID) {
-    await setMember(instance, `agent:${agentId}`, profileId)
-  }
-  await activateProfile(instance, profileId)
+  await setMember(instance, `agent:${agentId}`, profileId)
 }
 
-/** [`assignAgent`] for a model of the local agent (spec 083 US5); `model` is its catalog id. */
-export async function assignModel(
+/**
+ * [`assignAgent`] for a provider of models: its models have the profile of their provider, a model
+ * has none of its own (spec 083 FR-034).
+ */
+export async function assignProvider(
   instance: FlowInstance,
-  model: string,
+  providerId: string,
   profileId: string,
 ): Promise<void> {
-  if (profileId !== STANDARD_PROFILE_ID) {
-    await setMember(instance, `model:${model}`, profileId)
-  }
-  await activateProfile(instance, profileId)
+  await setMember(instance, `provider:${providerId}`, profileId)
 }
 
 /** The id of the agent in the list "KI → Externer Zugang", which this opens. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
-import { activateProfile, createProfile } from '../lib/agent-profiles.ts'
+import { createProfile } from '../lib/agent-profiles.ts'
 import { startMcpAgent, type ToolResult } from '../lib/mcp-agent.ts'
 import { choose, openSettings, waitForLocation } from '../lib/settings.ts'
 import {
@@ -87,9 +87,7 @@ scenario('extension-agent-tools-call', { timeoutMs: 300_000 }, async (ctx) => {
   await choose(instance, '[data-testid="agent-profile-select"]', toolsProfile)
   await instance.click('mcp-registration-register')
   await agent.notified('notifications/tools/list_changed')
-  // Only the active profile applies to its members (spec 083 FR-006a): the agent joined
-  // "Erweiterung" in the dialog, and making that profile the active one gives it the tool.
-  await activateProfile(instance, toolsProfile)
+  // The agent joined "Erweiterung" in the dialog, which gives it the tool.
   const tool = 'x_agenttools_count_entries'
   const toolNames = async () =>
     (
