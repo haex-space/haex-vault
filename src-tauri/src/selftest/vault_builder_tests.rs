@@ -8,11 +8,12 @@ use std::path::Path;
 
 use haex_crdt::Database;
 
-use super::{build, build_open, fresh_passphrase, FILE_NAME, KNOWN_CONTACTS};
+use super::{FILE_NAME, KNOWN_CONTACTS, build, build_open, fresh_passphrase};
 use crate::identity::installation_id_path;
 use crate::instances::vault_config::vault_config;
-use crate::selftest::published::{matches, Expected, CONTENT, IDENTITY};
+use crate::selftest::published::{CONTENT, IDENTITY, PER_DEVICE, content_fingerprint};
 use crate::storage::query::{self, Query};
+use crate::sync::replica::synced_tables;
 
 #[test]
 fn two_builds_from_the_same_seed_have_the_same_fingerprints() {
@@ -65,7 +66,9 @@ fn a_build_leaves_the_vault_and_nothing_of_the_machine_beside_it() {
 #[test]
 fn another_installation_opens_the_vault_and_it_is_still_the_published_one() {
     let built_in = tempfile::tempdir().unwrap();
-    let built = build(built_in.path(), "pw").unwrap();
+    let (built_db, built) = build_open(built_in.path(), "pw").unwrap();
+    let before = content_tables(&built_db);
+    drop(built_db);
 
     let elsewhere = tempfile::tempdir().unwrap();
     let copy = elsewhere.path().join(FILE_NAME);
@@ -73,11 +76,44 @@ fn another_installation_opens_the_vault_and_it_is_still_the_published_one() {
     let id_file = installation_id_path(elsewhere.path());
     let db = open_as_app_does(&copy, &id_file);
 
-    let expected = Expected {
-        identity: &built.identity,
-        content: &built.content,
-    };
-    assert!(query::read(&db, |q| matches(q, expected)).unwrap());
+    let identity = crate::storage::query::read(&db, |q| {
+        crate::sync::keys::vault_pubkey(q)
+            .map(|key| key.map(|pubkey| crate::instances::vault_id::fingerprint_of(&pubkey)))
+    })
+    .unwrap();
+    assert_eq!(identity.as_deref(), Some(built.identity.as_str()));
+    let content = query::read(&db, |q| content_fingerprint(q)).unwrap();
+    assert_eq!(
+        content, built.content,
+        "the content fingerprint stays stable"
+    );
+    let after = content_tables(&db);
+    let changed: Vec<_> = before
+        .keys()
+        .chain(after.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .filter(|table| before.get(*table) != after.get(*table))
+        .cloned()
+        .collect();
+    assert!(changed.is_empty(), "content rows changed in: {changed:?}");
+}
+
+fn content_tables(db: &Database) -> std::collections::BTreeMap<String, Vec<Vec<u8>>> {
+    query::read(db, |q| {
+        let mut tables = std::collections::BTreeMap::new();
+        for table in synced_tables(q)? {
+            if PER_DEVICE.contains(&table.as_str()) {
+                continue;
+            }
+            let rows = crate::selftest::published::encoded_rows(q, &table)?;
+            if !rows.is_empty() {
+                tables.insert(table, rows);
+            }
+        }
+        Ok(tables)
+    })
+    .unwrap()
 }
 
 fn open_as_app_does(path: &Path, id_file: &Path) -> Database {
