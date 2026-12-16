@@ -479,7 +479,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### Foundation
 
-- [ ] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
+- [x] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
       waits (`block_on(`, `recv_timeout`, `.recv()`, `wait_timeout`, `thread::sleep`, `blocking_pick`, `blocking_save`),
       map each to its bridge method (use `bridge/allowlist.rs` and `allowlist/*.rs`), and record in `research.md` R12 a table:
       method, kind (`inline`; `short local`, awaited to its end even after a cancel; `long`, meaning outside party or user, abandoned at
