@@ -36,8 +36,12 @@ const OVERVIEW: DuplicatesOverview = {
 test('every clear group starts ticked and no pair is decided', () => {
   const selection = initialSelection(OVERVIEW)
   assert.deepEqual(mergeArgs(OVERVIEW, selection), {
-    winners: ['a1', 'b1'],
+    groups: [
+      { winner: 'a1', losers: ['a2'] },
+      { winner: 'b1', losers: ['b2', 'b3'] },
+    ],
     pairs: [],
+    keepApart: [],
   })
   assert.deepEqual(keptApart(OVERVIEW, selection), [])
 })
@@ -49,8 +53,9 @@ test('an unticked group and a pair set to merge change the arguments', () => {
     pairs: { [pairKey('c1', 'c2')]: 'merge' as const },
   }
   assert.deepEqual(mergeArgs(OVERVIEW, selection), {
-    winners: ['b1'],
+    groups: [{ winner: 'b1', losers: ['b2', 'b3'] }],
     pairs: [{ first: 'c1', second: 'c2' }],
+    keepApart: [],
   })
 })
 
