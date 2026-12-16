@@ -1,7 +1,7 @@
 # File browser fixtures (spec 044, T040, T078)
 
 Media for `scripts/e2e/scenarios/files-media.test.ts` (read through `scripts/e2e/lib/file-fixtures.ts`) and
-documents for the text extraction of agents (`src-tauri/src/files/extract/`). Generated once from synthetic sources (test
+documents for the text extraction of agents and the brain (`src-tauri/src/files/extract/`). Generated once from synthetic sources (test
 pattern, sine tone, hand-written PDF), so they carry no third-party rights; CI does not need ffmpeg.
 
 | File                                  | Content                                                                      | Made with                                                                                                                                                                                                                                 |
@@ -12,5 +12,6 @@ pattern, sine tone, hand-written PDF), so they carry no third-party rights; CI d
 | `steuer.pdf`                          | "Steuerbescheid 2025", "Das Finanzamt erstattet 312 Euro.", Helvetica        | Ghostscript `pdfwrite` from a three-line PostScript file                                                                                                                                                                                  |
 | `scan.pdf`                            | one page holding only an 8×8 image, no text and no font                      | Ghostscript `pdfwrite` from PostScript that draws the image with `image`                                                                                                                                                                  |
 | `geschuetzt.pdf`                      | `steuer.pdf` encrypted (128 bit) with an owner password and no user password | Ghostscript `pdfwrite` with `-sOwnerPassword=geheim -sUserPassword= -dEncryptionR=3 -dKeyLength=128`                                                                                                                                      |
+| `next-line-operators.pdf`, `.txt`     | two pages, lines after the first shown by `'` and `"`; `.txt`: its text      | copied unchanged from haexhub/haex-brain at commit 638362d52b1cb59ad82127c99a79184e9e03e59a, `crates/brain-sources/tests/fixtures/pdf/`                                                                                                   |
 | `mietvertrag.docx`, `mietvertrag.odt` | "Mietvertrag Wohnung 3", "Die Miete beträgt 850 Euro im Monat."              | `soffice --headless --convert-to docx` / `odt` from a text file                                                                                                                                                                           |
 | `tabelle.xlsx`, `tabelle.ods`         | sheets "Einnahmen" (Monat, Betrag; Januar, 1200) and "Ausgaben" (Miete, 850) | `soffice --headless --convert-to xlsx` / `ods` from a hand-written flat ODS                                                                                                                                                               |

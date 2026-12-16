@@ -4,12 +4,47 @@
 //! pdf-extract 0.12 only knows the text operators `Tj`, `TJ` and `T*`; the "next line and show"
 //! operators `'` and `"`, which Ghostscript writes for every line after the first, are spelled out
 //! into those before the text is read, or all such lines would be missing.
+//!
+//! The brain takes its text through [`brain_text`], which calls haex-brain's per-page extraction,
+//! so a PDF gives the same text, page starts and extractor version in the vault and in the brain
+//! CLI. The agent path keeps its own copy below: haex-brain's also drops inline images while it
+//! spells out, so the shared one would change the text agents get from such pages.
 
+use brain_core::error::PortError;
+use brain_core::ports::PdfText;
+use brain_sources::pdf_port::extract_pdf_text;
 use lopdf::content::{Content, Operation};
 use lopdf::Document;
 use pdf_extract::{output_doc_page, PlainTextOutput};
 
 use super::{limited, Extracted, NOTE_SCANNED, NOTE_UNREADABLE};
+
+/// The largest PDF the brain takes text from: room for the PDF of about 100 MB that haex-brain's
+/// SC-039 names. The agents' [`super::INPUT_LIMIT`] does not apply.
+pub const BRAIN_INPUT_LIMIT: u64 = 128 * 1024 * 1024;
+
+/// Why the brain gets no text from a PDF.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BrainPdfError {
+    #[error("the PDF has {size} bytes, more than the brain's limit of {limit} bytes")]
+    TooLarge { limit: u64, size: u64 },
+    #[error(transparent)]
+    Extraction(#[from] PortError),
+}
+
+/// The whole text of a PDF for the brain, never cut at [`super::TEXT_CHARS`], with the extractor
+/// version and the byte offset of each page start (haex-brain FR-037, FR-052). A file over
+/// [`BRAIN_INPUT_LIMIT`] is refused unread.
+pub fn brain_text(bytes: &[u8]) -> Result<PdfText, BrainPdfError> {
+    let size = bytes.len() as u64;
+    if size > BRAIN_INPUT_LIMIT {
+        return Err(BrainPdfError::TooLarge {
+            limit: BRAIN_INPUT_LIMIT,
+            size,
+        });
+    }
+    Ok(extract_pdf_text(bytes)?)
+}
 
 /// Fewer visible characters per page than this: no text layer.
 const SCANNED_PER_PAGE: usize = 16;
