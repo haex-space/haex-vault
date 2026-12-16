@@ -135,7 +135,7 @@ published vault: the known entries, a banner, sync, link and share refused, no c
 - [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
-- [x] T065 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
+- [ ] T066 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
 
 **B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
 known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
@@ -143,7 +143,7 @@ that opens the vault adds its own rows there (measured, `vault_builder_tests`). 
 `link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
 rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
 so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
-`published-test-vault`. T019 imports that exact artifact in the e2e shard. T065 remains open because the release workflow
+`published-test-vault`. T019 imports that exact artifact in the e2e shard. T066 remains open because the release workflow
 does not attach the artifact yet; until then the quickstart names the CI artifact as its source.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
