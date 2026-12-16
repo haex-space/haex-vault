@@ -110,8 +110,6 @@ export function hasWork(
 ): boolean {
   const args = mergeArgs(overview, selection)
   return (
-    args.groups.length > 0 ||
-    args.pairs.length > 0 ||
-    args.keepApart.length > 0
+    args.groups.length > 0 || args.pairs.length > 0 || args.keepApart.length > 0
   )
 }

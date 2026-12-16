@@ -8,14 +8,14 @@ Done 2026-12-16 against `main` at the time of the inventory: the migrations (`id
 **Foreign keys to `haex_contacts(id)`**, all `ON DELETE CASCADE` (found by `pragma_foreign_key_list`, and guarded by a
 test in `duplicates/merge_tests.rs`, so a new one fails it):
 
-| Table                            | What the merge does                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| `haex_contacts_values`           | values the winner lacks move (`contact_id`, position); equal ones go with the loser |
-| `haex_contacts_group_members`    | memberships unite through `store::set_groups` (derived `member_id`)             |
-| `haex_contacts_cards`            | re-pointed (`contact_id`); the primary key is the card's hash                   |
-| `haex_contacts_targets`          | a target of the loser on a phone the winner has none for is created for the winner (`target_id`) |
-| `haex_contacts_phone_links`      | re-pointed (`contact_id`); the row id comes from phone and raw contact          |
-| `haex_contacts_phone_issues`     | go with the loser; the next phone run raises a current one if it still applies  |
+| Table                         | What the merge does                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `haex_contacts_values`        | values the winner lacks move (`contact_id`, position); equal ones go with the loser              |
+| `haex_contacts_group_members` | memberships unite through `store::set_groups` (derived `member_id`)                              |
+| `haex_contacts_cards`         | re-pointed (`contact_id`); the primary key is the card's hash                                    |
+| `haex_contacts_targets`       | a target of the loser on a phone the winner has none for is created for the winner (`target_id`) |
+| `haex_contacts_phone_links`   | re-pointed (`contact_id`); the row id comes from phone and raw contact                           |
+| `haex_contacts_phone_issues`  | go with the loser; the next phone run raises a current one if it still applies                   |
 
 **Not references:**
 
