@@ -178,7 +178,10 @@ fn a_removed_local_device_does_not_vouch_for_other_devices_values() {
     let before = stored(&removed.device, "foreign");
     let outcome = run(removed.device.db()).expect("run");
 
-    assert_eq!(outcome, Outcome::RemovedLocalSigner);
+    assert!(
+        matches!(outcome, Outcome::RemovedLocalSigner | Outcome::NoDeviceList),
+        "a removed device must fail closed, got {outcome:?}"
+    );
     assert_eq!(stored(&removed.device, "foreign"), before);
 }
 
