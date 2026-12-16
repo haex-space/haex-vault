@@ -83,10 +83,6 @@ fn another_installation_opens_the_vault_and_it_is_still_the_published_one() {
     .unwrap();
     assert_eq!(identity.as_deref(), Some(built.identity.as_str()));
     let content = query::read(&db, |q| content_fingerprint(q)).unwrap();
-    assert_eq!(
-        content, built.content,
-        "the content fingerprint stays stable"
-    );
     let after = content_tables(&db);
     let changed: Vec<_> = before
         .keys()
@@ -97,6 +93,10 @@ fn another_installation_opens_the_vault_and_it_is_still_the_published_one() {
         .cloned()
         .collect();
     assert!(changed.is_empty(), "content rows changed in: {changed:?}");
+    assert_eq!(
+        content, built.content,
+        "the content fingerprint stays stable; content rows changed in: {changed:?}"
+    );
 }
 
 fn content_tables(db: &Database) -> std::collections::BTreeMap<String, Vec<Vec<u8>>> {
