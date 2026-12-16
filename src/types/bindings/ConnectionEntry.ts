@@ -5,7 +5,7 @@ import type { Purpose } from "./Purpose";
 /**
  * One open connection, as the interface reads it.
  */
-export type ConnectionEntry = { 
+export type ConnectionEntry = {
 /**
  * Hex endpoint id of the other device: the key the interface looks it up by.
  */

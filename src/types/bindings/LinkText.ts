@@ -4,15 +4,15 @@ import type { SyncServers } from "./SyncServers";
 /**
  * What a link text or a plain code says (spec 085): the new installation fills its form with it.
  */
-export type LinkText = { 
+export type LinkText = {
 /**
  * The code as shown, in groups of four.
  */
-code: string, vaultName?: string, 
+code: string, vaultName?: string,
 /**
  * Absent when the text names no server: the built-in ones stay.
  */
-servers?: SyncServers, 
+servers?: SyncServers,
 /**
  * Servers left out because they were no valid address or over a limit.
  */

@@ -3,7 +3,7 @@
 /**
  * A vault whose link is paused, as the start page lists it (spec 106, FR-015).
  */
-export type PausedVaultInfo = { name: string, 
+export type PausedVaultInfo = { name: string,
 /**
  * Milliseconds since the epoch when its link can no longer be continued.
  */

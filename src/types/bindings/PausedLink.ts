@@ -5,19 +5,19 @@ import type { LinkProgress } from "./LinkProgress";
  * One paused link, as the interface lists it. Names the link by its id as hex, never by its
  * secret.
  */
-export type PausedLink = { 
+export type PausedLink = {
 /**
  * The link id as hex.
  */
-linkId: string, 
+linkId: string,
 /**
  * The name the new device gave itself; `None` for a record from before the name was kept.
  */
-newDeviceName: string | null, 
+newDeviceName: string | null,
 /**
  * How far the transfer had come, when the main device knows.
  */
-progress: LinkProgress | null, 
+progress: LinkProgress | null,
 /**
  * Milliseconds since the epoch when the link can no longer be continued.
  */
