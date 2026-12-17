@@ -1172,7 +1172,7 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
   Nutzerin abbricht oder das Hauptgerät die Verknüpfung dreimal in Folge
   ablehnt; erst dann verwirft sie alles (FR-025 gilt für diese Fälle weiter).
   Die Anzeige beider Seiten zählt bestätigt gespeicherte Bytes (`Applied`), die
-  Fortsetzung läuft auf einem eigenen Protokoll (`haex-link-resume/1`). Das
+  Fortsetzung läuft auf einem eigenen Protokoll (`haex-link-resume/2`). Das
   Nähere regelt `specs/106-link-transfer-resilience/`.
 
 **Gerät entfernen (P2)**

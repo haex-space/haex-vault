@@ -150,7 +150,12 @@ fn nothing_but_vault_paths_builds_the_brain_folder() {
     for entry in walkdir::WalkDir::new(&src).into_iter().flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy();
-        if !name.ends_with(".rs") || name.ends_with("_tests.rs") || name == "vault_paths.rs" {
+        if !name.ends_with(".rs")
+            || name.ends_with("_tests.rs")
+            || name == "vault_paths.rs"
+            // The registry uses `brain` as a data-kind identifier, not as a folder component.
+            || name == "registry.rs"
+        {
             continue;
         }
         checked += 1;

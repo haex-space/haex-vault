@@ -1,5 +1,5 @@
 //! The main device's side of continuing a link after a break (spec 106, research R4 to R6,
-//! contracts/wire.md `haex-link-resume/1`).
+//! contracts/wire.md `haex-link-resume/2`).
 //!
 //! The new device dials the main device, proves with the session secret of the first exchange
 //! that it is the device the record names, and says what its vault holds. The main device sends
@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::storage::query;
 use crate::sync::device_list;
+use crate::sync::handshake::local_schema;
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{
     resume_mac_host, vector_hash, verify_resume_mac_new, ResumeAccept, ResumeHello,
@@ -225,6 +226,7 @@ impl ResumeHost {
             link_id,
             nonce_n,
             vector,
+            schema,
             mac_n,
         } = read_message(recv, HANDSHAKE_FRAME_LIMIT)
             .await
@@ -242,12 +244,16 @@ impl ResumeHost {
             endpoint_n: remote_endpoint,
             endpoint_h: self.keys.endpoint_id,
             vector_hash: vector_hash(&vector),
+            schema,
         };
         #[cfg(test)]
         self.macs_checked
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if !verify_resume_mac_new(&record.resume_secret, &hello, &mac_n) {
             return Err(LinkError::Refused);
+        }
+        if schema != local_schema() {
+            return Err(LinkError::Incompatible);
         }
         let _running = RunGuard::acquire(
             &self.running,
@@ -265,6 +271,9 @@ impl ResumeHost {
             .ok_or(LinkError::Refused)?;
         if !verify_resume_mac_new(&record.resume_secret, &hello, &mac_n) {
             return Err(LinkError::Refused);
+        }
+        if schema != local_schema() {
+            return Err(LinkError::Incompatible);
         }
 
         let replica = Arc::clone(&self.replica);
@@ -293,6 +302,7 @@ impl ResumeHost {
             endpoint_n: remote_endpoint,
             endpoint_h: self.keys.endpoint_id,
             total_remaining: remaining,
+            schema: local_schema(),
         };
         let mac_h = resume_mac_host(&record.resume_secret, &accept);
         write_value(
@@ -300,6 +310,7 @@ impl ResumeHost {
             &LinkMessage::ResumeAccept {
                 nonce_h: accept.nonce_h,
                 total_remaining: remaining,
+                schema: accept.schema,
                 mac_h,
             },
             HANDSHAKE_FRAME_LIMIT,
