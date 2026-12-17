@@ -295,7 +295,8 @@
       "group": "Gruppe",
       "entry": "Kontakt",
       "edit": "Kontakt bearbeiten",
-      "import": "Vault-Adresse einlesen"
+      "import": "Vault-Adresse einlesen",
+      "sync": "Telefon-Abgleich"
     },
     "marketplace": {
       "catalog": "Erweiterungen entdecken",
@@ -896,6 +897,11 @@
         "agent-browser": {
           "name": "Browser des Agenten",
           "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "brain": {
+          "name": "Wissensbasis",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
@@ -1867,33 +1873,6 @@
     "contacts": {
       "open": "Kontakte öffnen",
       "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "phone": {
-        "title": "Mit Telefon-Adressbuch abgleichen",
-        "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
-        "target": "Zielkonto",
-        "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
-        "localAccount": "Telefon (ohne Konto)",
-        "stateTitle": "Stand",
-        "state": {
-          "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
-          "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
-          "never": "Noch nicht abgeglichen.",
-          "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
-        },
-        "reviewOpen": "Übersicht anzeigen",
-        "decide": "Entscheiden",
-        "runNow": "Jetzt abgleichen",
-        "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
-        "issues": {
-          "title": "Nicht im Telefon angekommen",
-          "unknown": "Unbekannter Kontakt",
-          "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
-          "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
-          "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
-        }
-      },
       "blocked": {
         "title": "Gesperrte Vaults",
         "since": "Gesperrt seit {at}",
@@ -4868,10 +4847,39 @@
       "map": "In der Karte öffnen",
       "web": "Adresse öffnen"
     },
+    "sync": {
+      "title": "Telefon-Abgleich",
+      "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
+      "target": "Zielkonto",
+      "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
+      "localAccount": "Telefon (ohne Konto)",
+      "stateTitle": "Stand",
+      "state": {
+        "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
+        "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
+        "never": "Noch nicht abgeglichen.",
+        "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
+      },
+      "reviewOpen": "Übersicht anzeigen",
+      "decide": "Entscheiden",
+      "runNow": "Jetzt abgleichen",
+      "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
+      "issues": {
+        "title": "Nicht im Telefon angekommen",
+        "unknown": "Unbekannter Kontakt",
+        "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
+        "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
+        "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
+      },
+      "switch": "Mit Telefon-Adressbuch abgleichen"
+    },
     "sidebar": {
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
+      "sync": "Telefon-Abgleich",
       "settings": "Einstellungen"
     },
     "search": {

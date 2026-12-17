@@ -104,14 +104,21 @@ fn an_embedded_ipv4_address_has_the_class_of_that_address() {
         Loopback,
         &[
             "::ffff:127.0.0.1",
-            "::127.0.0.1",
-            "64:ff9b::7f00:1",
             "::ffff:0.0.0.0",
+            "::ffff:127.255.255.255",
         ],
     );
     expect(
         LocalNetwork,
         &[
+            // A translator carries these away from this device: never loopback (FR-011).
+            "::127.0.0.1",
+            "64:ff9b::7f00:1",
+            "64:ff9b::7fff:ffff",
+            "64:ff9b::",
+            "64:ff9b::1",
+            "::0.0.0.2",
+            "::0.255.255.255",
             "::ffff:10.0.0.1",
             "::10.0.0.1",
             "64:ff9b::a00:1",

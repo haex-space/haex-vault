@@ -119,7 +119,7 @@ pub fn file_protocols(
     (protocols, Some(ctx))
 }
 
-/// `protocols` with the handler of `haex-link-resume/1` (spec 106 research R4), which continues a
+/// `protocols` with the handler of `haex-link-resume/2` (spec 106 research R4), which continues a
 /// link a new device broke off, and the events it reports. The events go nowhere until the session
 /// sets their sink.
 pub fn resume_protocols(

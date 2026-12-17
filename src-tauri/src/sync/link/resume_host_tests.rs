@@ -49,12 +49,14 @@ impl Paused {
                 endpoint_n: endpoint,
                 endpoint_h: self.main.keys.endpoint_id,
                 vector_hash: vector_hash(&vector),
+                schema: crate::sync::handshake::local_schema(),
             },
         );
         LinkMessage::ResumeHello {
             link_id: self.link_id,
             nonce_n,
             vector,
+            schema: crate::sync::handshake::local_schema(),
             mac_n,
         }
     }

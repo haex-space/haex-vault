@@ -96,10 +96,19 @@ fn an_embedded_ipv4_address_is_judged_by_the_address_it_carries() {
     for (address, place) in [
         ("http://[64:ff9b::a00:1]/v1", Place::Network),
         ("http://[::10.0.0.1]/v1", Place::Network),
-        ("http://[64:ff9b::7f00:1]/v1", Place::ThisDevice),
-        ("http://[::127.0.0.1]/v1", Place::ThisDevice),
+        // A translator carries these away from this device: never `ThisDevice`, which is the one
+        // place that skips consent.
+        ("http://[64:ff9b::7f00:1]/v1", Place::Network),
+        ("http://[::127.0.0.1]/v1", Place::Network),
+        ("http://[::ffff:127.0.0.1]/v1", Place::ThisDevice),
         ("http://[64:ff9b::808:808]/v1", Place::Cloud),
     ] {
         assert_eq!(place_of(ApiKey, Some(address)), place, "{address}");
+    }
+    for address in ["http://[64:ff9b::7f00:1]/v1", "http://[::127.0.0.1]/v1"] {
+        assert!(
+            place_of(ApiKey, Some(address)).needs_consent(),
+            "{address} leaves this device and needs consent"
+        );
     }
 }

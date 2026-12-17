@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * "Mit Telefon-Adressbuch abgleichen" (spec 051 FR-015, FR-015a, FR-017, FR-018, FR-025, FR-027): the
- * switch of this device, saved as soon as it flips; the target account; the state of the last run
- * and the changes that did not reach the phone. Switching on asks for the permission and opens the
- * overview of the first run. A device without a phone address book shows the settings switched off
- * and says so.
+ * The place "Telefon-Abgleich" of the address book app (spec 051 FR-015, FR-015a, FR-017, FR-018,
+ * FR-025, FR-027): the switch of this device, saved as soon as it flips; the target account; the
+ * state of the last run and the changes that did not reach the phone. Switching on asks for the
+ * permission and opens the overview of the first run. A device without a phone address book shows
+ * the settings switched off and says so.
  */
 import type { ContactsPhoneAccount } from '@bindings/ContactsPhoneAccount'
 import { toast } from 'vue-sonner'
 import { accountKey } from '~/composables/useContactsPhone'
 
 const { t } = useI18n()
+const router = useTabRouter()
 const { errString } = useErrorString()
 const { capabilities } = useDeviceCapabilities()
 const store = useContactsStore()
@@ -125,14 +126,12 @@ async function runNowAsync() {
 const stateText = computed(() => {
   const now = status.value
   if (!now) return ''
-  if (now.state === 'review') return t('settings.contacts.phone.state.review')
-  if (now.paused === 'permission')
-    return t('settings.contacts.phone.state.permission')
-  if (now.paused === 'mass_delete')
-    return t('settings.contacts.phone.state.massDelete')
-  if (!now.lastRunAt) return t('settings.contacts.phone.state.never')
+  if (now.state === 'review') return t('contacts.sync.state.review')
+  if (now.paused === 'permission') return t('contacts.sync.state.permission')
+  if (now.paused === 'mass_delete') return t('contacts.sync.state.massDelete')
+  if (!now.lastRunAt) return t('contacts.sync.state.never')
   const counts = now.counts
-  return t('settings.contacts.phone.state.last', {
+  return t('contacts.sync.state.last', {
     at: new Date(now.lastRunAt).toLocaleString(),
     imported: counts?.imported ?? 0,
     written: counts?.written ?? 0,
@@ -142,8 +141,7 @@ const stateText = computed(() => {
 
 function issueName(contactId: string): string {
   return (
-    store.headersById.get(contactId)?.name ??
-    t('settings.contacts.phone.issues.unknown')
+    store.headersById.get(contactId)?.name ?? t('contacts.sync.issues.unknown')
   )
 }
 
@@ -153,12 +151,22 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="flex flex-col gap-2" data-testid="settings-contacts-phone">
+  <section class="flex min-h-0 flex-col gap-2 p-3" data-testid="contacts-sync">
+    <div class="flex items-center gap-1">
+      <UiButtonBack
+        :label="t('contacts.back')"
+        data-testid="contacts-back"
+        @click="router.back()"
+      />
+      <h1 class="min-w-0 flex-1 truncate px-1 text-2xl font-semibold">
+        {{ t('contacts.sync.title') }}
+      </h1>
+    </div>
     <SettingsNotOnThisDevice v-if="capabilities && !available" />
     <SettingsGroup>
       <SettingsRow
-        :title="t('settings.contacts.phone.title')"
-        :description="t('settings.contacts.phone.description')"
+        :title="t('contacts.sync.switch')"
+        :description="t('contacts.sync.description')"
         label-for="contacts-phone-switch"
       >
         <ShadcnSwitch
@@ -171,8 +179,8 @@ onMounted(() => {
       </SettingsRow>
       <SettingsRow
         v-if="on"
-        :title="t('settings.contacts.phone.target')"
-        :description="t('settings.contacts.phone.targetHint')"
+        :title="t('contacts.sync.target')"
+        :description="t('contacts.sync.targetHint')"
         label-for="contacts-phone-target"
       >
         <SettingsSelect
@@ -185,7 +193,7 @@ onMounted(() => {
       </SettingsRow>
       <SettingsRow
         v-if="on"
-        :title="t('settings.contacts.phone.stateTitle')"
+        :title="t('contacts.sync.stateTitle')"
         :description="stateText"
         data-testid="contacts-phone-state"
       >
@@ -196,7 +204,7 @@ onMounted(() => {
           data-testid="contacts-phone-review-open"
           @click="reviewOpen = true"
         >
-          {{ t('settings.contacts.phone.reviewOpen') }}
+          {{ t('contacts.sync.reviewOpen') }}
         </UiButton>
         <UiButton
           v-else-if="status?.paused === 'mass_delete'"
@@ -205,7 +213,7 @@ onMounted(() => {
           data-testid="contacts-phone-mass-delete-open"
           @click="massDeleteOpen = true"
         >
-          {{ t('settings.contacts.phone.decide') }}
+          {{ t('contacts.sync.decide') }}
         </UiButton>
         <UiButton
           v-else
@@ -215,7 +223,7 @@ onMounted(() => {
           data-testid="contacts-phone-run"
           @click="runNowAsync"
         >
-          {{ t('settings.contacts.phone.runNow') }}
+          {{ t('contacts.sync.runNow') }}
         </UiButton>
       </SettingsRow>
     </SettingsGroup>
@@ -237,19 +245,19 @@ onMounted(() => {
       role="status"
       data-testid="contacts-phone-other-vault"
     >
-      {{ t('settings.contacts.phone.otherVault') }}
+      {{ t('contacts.sync.otherVault') }}
     </p>
 
     <SettingsGroup
       v-if="on && status && status.issues.length > 0"
-      :title="t('settings.contacts.phone.issues.title')"
+      :title="t('contacts.sync.issues.title')"
       data-testid="contacts-phone-issues"
     >
       <SettingsRow
         v-for="issue in status.issues"
         :key="issue.contactId"
         :title="issueName(issue.contactId)"
-        :description="t(`settings.contacts.phone.issues.${issue.reason}`)"
+        :description="t(`contacts.sync.issues.${issue.reason}`)"
       />
     </SettingsGroup>
 

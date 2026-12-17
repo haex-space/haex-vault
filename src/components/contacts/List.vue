@@ -193,9 +193,7 @@ function secondLine(header: (typeof shown.value)[number]): string {
                 v-if="header.issue"
                 name="lucide:circle-alert"
                 class="size-4 shrink-0 text-destructive"
-                :aria-label="
-                  t(`settings.contacts.phone.issues.${header.issue}`)
-                "
+                :aria-label="t(`contacts.sync.issues.${header.issue}`)"
                 :data-testid="`contacts-row-issue-${header.id}`"
               />
               <Icon

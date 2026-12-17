@@ -3,7 +3,7 @@ import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock } from '../lib/flows.ts'
 import {
   expectContacts,
-  openContactsSettings,
+  openPhoneSync,
   phoneCommand,
   startPhoneSync,
 } from '../lib/contacts.ts'
@@ -47,7 +47,7 @@ scenario(
       await expectContacts(ctx, instance, names, 'nothing deleted yet')
       ctx.step('a mass deletion waits for the person')
 
-      await openContactsSettings(instance)
+      await openPhoneSync(instance)
       await instance.waitForDisplayed('contacts-mass-delete')
       await instance.click('contacts-mass-delete-keep')
       await ctx.waitFor(

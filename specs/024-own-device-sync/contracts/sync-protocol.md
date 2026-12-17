@@ -152,7 +152,7 @@ lp(endpoint_n) ‖ lp(device_h) ‖ lp(device_n) ‖ rolle_x)`, `rolle_x` ∈ {`
   `Done` sendet. Beide Seiten behalten dafür das aus dem einmal verwendeten Code abgeleitete
   Link-Sitzungsgeheimnis; der Code selbst muss nicht erneut vorgelegt werden.
 - Eine Wiederaufnahme nach einem Abbruch regelt Spec 106 (`specs/106-link-transfer-resilience/`),
-  nicht dieser Abschnitt: Die neue Installation wählt das Hauptgerät auf `haex-link-resume/1` an
+  nicht dieser Abschnitt: Die neue Installation wählt das Hauptgerät auf `haex-link-resume/2` an
   und beweist mit dem Sitzungsgeheimnis (`ResumeHello`, `ResumeAccept`), dass sie die Installation
   des ersten Austauschs ist; das Hauptgerät schickt, was ihrem Fortschrittsstand fehlt, und danach
   `Transfer`. Die Aufbewahrung zählt 24 Stunden ab dem Beginn der Übertragung. Die Variante

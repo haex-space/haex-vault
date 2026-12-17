@@ -179,7 +179,7 @@ fn the_code_never_shows_in_debug_output() {
     assert!(!debug.contains(&crate::sync::keys::hex(code.0.as_slice())));
 }
 
-// --- Continuing a paused link (spec 106, contracts/wire.md `haex-link-resume/1`) ---
+// --- Continuing a paused link (spec 106, contracts/wire.md `haex-link-resume/2`) ---
 
 fn hello() -> ResumeHello {
     ResumeHello {
@@ -188,6 +188,7 @@ fn hello() -> ResumeHello {
         endpoint_n: [3; 32],
         endpoint_h: [4; 32],
         vector_hash: [5; 32],
+        schema: crate::sync::handshake::local_schema(),
     }
 }
 
@@ -199,6 +200,7 @@ fn accept() -> ResumeAccept {
         endpoint_n: [3; 32],
         endpoint_h: [4; 32],
         total_remaining: 1_000,
+        schema: crate::sync::handshake::local_schema(),
     }
 }
 
@@ -288,6 +290,7 @@ fn the_two_roles_cannot_stand_in_for_each_other() {
         endpoint_n: [3; 32],
         endpoint_h: [4; 32],
         vector_hash: [0; 32],
+        schema: crate::sync::handshake::local_schema(),
     };
     let accept = ResumeAccept {
         link_id: [1; 32],
@@ -296,6 +299,7 @@ fn the_two_roles_cannot_stand_in_for_each_other() {
         endpoint_n: [3; 32],
         endpoint_h: [4; 32],
         total_remaining: 0,
+        schema: crate::sync::handshake::local_schema(),
     };
 
     let from_new = resume_mac_new(&secret, &hello);
