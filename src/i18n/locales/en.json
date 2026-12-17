@@ -2029,7 +2029,7 @@
         "modelsNeedConnect": "Connect the provider to see its models.",
         "displayName": "Display name",
         "displayNameTooLong": "At most {max} characters.",
-        "enabled": "On"
+        "enabled": "Enable {name}"
       },
       "state": {
         "off": "Switched off"

@@ -60,7 +60,7 @@ scenario('provider-enabled', {}, async (ctx) => {
     async () =>
       (await instance.exec<boolean>(
         `const row = document.querySelector('[data-testid="model-server-row"]')
-         return Boolean(row) && row.querySelector('[data-testid^="provider-switch-"]') === null && /./.test(row.textContent ?? '')`,
+         return Boolean(row) && /Switched off|Ausgeschaltet/.test(row.textContent ?? '')`,
         [],
       )) === true,
   )

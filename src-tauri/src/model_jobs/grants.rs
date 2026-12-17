@@ -107,7 +107,7 @@ pub(crate) fn entries(
     let entry = |model: &JobModel, allowed: Option<Level>| ExtensionModelEntry {
         id: model.id.clone(),
         name: model.name.clone(),
-        provider: model.provider.name.clone(),
+        provider: model.provider.shown_name().to_owned(),
         place: place_of(model),
         takes_images: takes_images(model.capabilities.as_ref()),
         agent: model.runs_agent(),
@@ -153,7 +153,7 @@ pub(crate) fn choice_of(m: &JobModel) -> ExtensionModelChoice {
     ExtensionModelChoice {
         id: m.id.clone(),
         name: m.name.clone(),
-        provider: m.provider.name.clone(),
+        provider: m.provider.shown_name().to_owned(),
         place: place_of(m),
         takes_images: takes_images(m.capabilities.as_ref()),
         agent: m.runs_agent(),
