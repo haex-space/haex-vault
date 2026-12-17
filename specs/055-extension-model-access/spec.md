@@ -113,6 +113,8 @@ Sind mehrere geeignete Modelle freigegeben, geht der Auftrag an das Standardmode
 
 ### User Story 5 - Ein Modell auf einem anderen Gerät, auf einem Server oder in der Cloud nutzen (Priority: P2)
 
+> **Ergänzt durch Spec 121 (Anbieter-Ansichten).** Ein eingetragener Anbieter hat jetzt eine eigene Ansicht in den Einstellungen: Anzeigename, Ein/Aus, Adresse und Schlüssel ändern, Modelle ausblenden oder hinzufügen. Ein ausgeschalteter Anbieter und ein ausgeblendetes Modell erscheinen nicht in der Freigabeliste; Freigaben bleiben gespeichert.
+
 Der Nutzer kann HaexVault um einen allgemeinen Anbieter nach verbreitetem Schnittstellenstandard („OpenAI-kompatibel“) ergänzen, indem er eine Adresse und, falls der Dienst einen verlangt, einen Zugangsschlüssel einträgt. So lassen sich ein eigener Rechner mit Grafikkarte, ein Server (etwa ein Schul-Server mit lokalem Modell) oder ein Cloud-Dienst mit dieser Schnittstelle nutzen. Das Handy nimmt nur das Foto auf; die Analyse läuft dort, wo der Nutzer sie erlaubt hat.
 
 **Why this priority**: Auf dem Handy ist ein lokales Bildmodell heute unbefriedigend. Schüler brauchen einen Weg, ihre Fotos auf einem leistungsfähigeren Ziel auswerten zu lassen.
