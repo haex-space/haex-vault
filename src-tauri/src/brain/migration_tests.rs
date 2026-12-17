@@ -309,6 +309,63 @@ fn brain_migrations_follow_known_devices_in_brain_order() {
     }
 }
 
+/// SHA-256 of each brain migration as it shipped when this vault first applied it (line endings
+/// as LF). haex-crdt stores the digest of every applied migration and refuses to open a vault whose
+/// source changed it (`MigrationContentDrift`). The comparison above reads the SQL from the same
+/// crate, so a bump of the `brain-store` revision that edits an applied file would pass it; this
+/// pins the content on the vault's side.
+const FROZEN_DIGESTS: &[(&str, &str)] = &[
+    (
+        "0000_base.sql",
+        "e7821896aa6cc592171661fc978074477ad5934be93a0e20f93da986a6ad0ea9",
+    ),
+    (
+        "0001_wiki.sql",
+        "5d56e6ead2da33e535d05a5b8d633da12c2a79cebc47da5ae833ac04f2938518",
+    ),
+    (
+        "0002_sources.sql",
+        "a536f1944f07d606c2081e7e6feaf0f6482bddeba936a79609895458db19c81c",
+    ),
+    (
+        "0003_page_link_immutability.sql",
+        "0ffdac11bcd2589b85d40b492e12884fdbe85340fe864b9fb8c022b6c7dc2abd",
+    ),
+];
+
+#[test]
+fn applied_brain_migrations_keep_their_content() {
+    use sha2::{Digest, Sha256};
+
+    let migrations = brain_store::migrate::shared_migrations().expect("brain migrations");
+    for (file, digest) in FROZEN_DIGESTS {
+        let migration = migrations
+            .iter()
+            .find(|m| m.name == *file)
+            .unwrap_or_else(|| panic!("{file} still ships"));
+        let lf = migration.sql.replace("\r\n", "\n");
+        let actual: String = Sha256::digest(lf.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(
+            &actual, digest,
+            "{file} changed after the vault applied it: haex-crdt would refuse to open the vault; \
+             a change goes into a new numbered migration"
+        );
+    }
+    // A new file is pinned here when this vault first ships it.
+    for migration in &migrations {
+        assert!(
+            FROZEN_DIGESTS
+                .iter()
+                .any(|(file, _)| *file == migration.name),
+            "{} ships without a pinned digest",
+            migration.name
+        );
+    }
+}
+
 #[test]
 fn brain_migrations_apply_once_into_the_vault_ledger_only() {
     let dir = tempfile::tempdir().expect("tempdir");

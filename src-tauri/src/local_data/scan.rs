@@ -68,7 +68,7 @@ pub fn table_bytes(conn: &impl Read, tables: &[&str]) -> haex_crdt::rusqlite::Re
          ), \
          shadows(name) AS ( \
              SELECT master.name FROM sqlite_master AS master \
-             WHERE master.type = 'table' AND master.sql IS NULL \
+             WHERE master.type = 'table' AND master.sql NOT LIKE 'CREATE VIRTUAL TABLE%' \
                AND EXISTS ( \
                    SELECT 1 FROM virtuals \
                    WHERE substr(master.name, 1, length(virtuals.name) + 1) = virtuals.name || '_' \

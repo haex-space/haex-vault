@@ -97,6 +97,36 @@ fn the_size_of_a_table_counts_its_pages_and_its_indexes() {
 }
 
 #[test]
+fn the_size_of_a_full_text_index_counts_its_shadow_tables() {
+    let conn = Connection::open_in_memory().expect("memory db");
+    conn.execute_batch(
+        "CREATE VIRTUAL TABLE f_no_sync USING fts5(text); \
+         CREATE TABLE f_notes (id INTEGER PRIMARY KEY);",
+    )
+    .expect("schema");
+    let big = "pendel ".repeat(300);
+    for _ in 0..100 {
+        conn.execute("INSERT INTO f_no_sync (text) VALUES (?1)", [&big])
+            .expect("insert");
+    }
+    let counted = table_bytes(&conn, &["f_no_sync"]).expect("index bytes");
+    let shadows: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(pgsize), 0) FROM dbstat WHERE name LIKE 'f\\_no\\_sync\\_%' ESCAPE '\\'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("shadow bytes");
+    assert!(shadows > 0, "the index has pages");
+    assert_eq!(counted, u64::try_from(shadows).expect("positive"));
+    let other = table_bytes(&conn, &["f_notes"]).expect("other table");
+    assert!(
+        other < counted,
+        "a table that only shares the prefix keeps its own size"
+    );
+}
+
+#[test]
 fn free_pages_inside_the_file_are_counted() {
     let conn = database();
     let big = "x".repeat(2000);
