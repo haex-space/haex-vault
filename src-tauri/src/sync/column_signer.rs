@@ -46,6 +46,13 @@ pub const FORMAT_V2: u8 = 0x02;
 /// Format byte, x-only public key and BIP-340 signature.
 pub const SIGNATURE_LEN: usize = 1 + 32 + 64;
 
+/// The HLC haex-crdt gives the default of a column an `ALTER TABLE ... ADD COLUMN` added, on every
+/// row the table already holds. It is older than any real write so that a value a device wrote
+/// wins over the default. No device wrote it: its node part `1` only reads as a device uuid
+/// (`01000000-0000-0000-0000-000000000000`), which no list names. A trusted device vouches for it
+/// as for a value of another author, without an author to look up.
+pub const ADDED_COLUMN_BASELINE_HLC: &str = "0/1";
+
 /// The provider haex-vault configures for every vault. Clones share one state.
 #[derive(Clone, Default)]
 pub struct DeviceSigner {
@@ -234,6 +241,7 @@ impl SignatureProvider for DeviceSigner {
             )
         })?;
         let foreign = origin != device;
+        let authored = hlc != ADDED_COLUMN_BASELINE_HLC;
         let own_trust = state.signers.get(&own.pubkey);
         if matches!(own_trust, Some(Signer::Removed { limit_hlc }) if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
         {
@@ -241,7 +249,7 @@ impl SignatureProvider for DeviceSigner {
                 "sync: the removed device is past its signing limit",
             ));
         }
-        if foreign {
+        if foreign && authored {
             match state.signers.for_device_uuid(origin) {
                 Some(Signer::Removed { limit_hlc })
                     if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater =>
@@ -299,12 +307,14 @@ impl SignatureProvider for DeviceSigner {
             if !matches!(signer, Signer::Trusted) || origin == device_uuid {
                 return Verdict::Invalid;
             }
-            let Some(author) = state.signers.for_device_uuid(origin) else {
-                return Verdict::UnknownSigner;
-            };
-            if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
-            {
-                return Verdict::Invalid;
+            if hlc != ADDED_COLUMN_BASELINE_HLC {
+                let Some(author) = state.signers.for_device_uuid(origin) else {
+                    return Verdict::UnknownSigner;
+                };
+                if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
+                {
+                    return Verdict::Invalid;
+                }
             }
             Domain::ColumnAttestation
         } else {
@@ -439,3 +449,7 @@ mod tests;
 #[cfg(test)]
 #[path = "column_signer_attest_tests.rs"]
 mod attest_tests;
+
+#[cfg(test)]
+#[path = "column_signer_baseline_tests.rs"]
+mod baseline_tests;
