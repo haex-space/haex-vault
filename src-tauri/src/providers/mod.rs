@@ -40,6 +40,7 @@ mod refresh_all_tests;
 pub(crate) mod sign_out;
 #[cfg(test)]
 mod sign_out_tests;
+pub(crate) mod vendor_lock;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -221,11 +222,11 @@ async fn do_refresh_with(
     // sequence at vault open) asks the stored row again before it contacts anyone (spec 121 FR-013).
     let id = provider.id;
     if db
-        .read(move |r| Ok(storage::get_provider(r, id)?.is_some_and(|p| !p.enabled)))
+        .read(move |r| Ok(storage::get_provider(r, id)?.is_some_and(|p| !p.is_usable())))
         .await?
     {
         return Err(HaexError::InvalidInput {
-            reason: "provider is switched off".to_owned(),
+            reason: "provider is switched off or signed out".to_owned(),
         });
     }
     let provider = repair_legacy_adapter(db, provider).await?;

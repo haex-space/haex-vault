@@ -74,13 +74,17 @@ const canSignIn = computed(() =>
     : props.connected,
 )
 
-/** There is something to remove: a program in any state of its files, or a stored connection. */
+/**
+ * There is something to remove: a program in any state of its files, or a stored provider. A
+ * signed-out provider is not `connected` but keeps its row, which can still be removed.
+ */
 const removable = computed(() => {
   const status = props.status
-  if (!status) return props.connected
+  const stored = Boolean(props.providerId)
+  if (!status) return stored || props.connected
   return (
     !installing(status) &&
-    (usable(status) || status.state === 'needs_reinstall' || props.connected)
+    (usable(status) || status.state === 'needs_reinstall' || stored)
   )
 })
 

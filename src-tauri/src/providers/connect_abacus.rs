@@ -73,6 +73,9 @@ pub(super) async fn save_connection(
     name: String,
     device_code: &Secret,
 ) -> Result<Provider> {
+    // Both writes of the connection under the lifecycle of the vendor: a sign-out never lands
+    // between the marker and the entry.
+    let _lifecycle = super::vendor_lock::hold(VENDOR).await;
     let scope = delegate_credential::scope_of(VENDOR);
     let prior = prior_credential(db, scope).await?;
     // Commit the provider row first. VaultGate may drop this future when the vault closes, while

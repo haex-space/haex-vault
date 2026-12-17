@@ -92,7 +92,8 @@ pub(crate) async fn load_api_key_model(
         })?;
     // A provider that is switched off is not started or contacted (spec 121 FR-013); its models are
     // not offered, so a thread that still names one is told it is gone until the switch is on again.
-    if !provider.enabled {
+    // A subscription that was signed out has no connection to start (spec 121 FR-010).
+    if !provider.is_usable() {
         return Err(HaexError::ModelNotFound {
             id: composite_id.to_string(),
         });

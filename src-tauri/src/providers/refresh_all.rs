@@ -27,8 +27,9 @@ pub(crate) async fn refresh_all_with(
     };
     let mut answered = 0;
     for provider in providers.into_iter().filter(|p| {
-        // A provider that is switched off is not contacted (spec 121 FR-013).
-        p.enabled && p.kind != ProviderKind::Local && p.capability == ProviderCapability::Chat
+        // A provider that is switched off is not contacted (spec 121 FR-013), nor is a
+        // subscription that was signed out (FR-010).
+        p.is_usable() && p.kind != ProviderKind::Local && p.capability == ProviderCapability::Chat
     }) {
         // Never the error itself: a provider's answer can quote what was asked.
         match do_refresh_with(db, &provider, tools.clone(), children.clone()).await {
