@@ -61,10 +61,13 @@ fn limit(message: &str) -> BridgeError {
     BridgeError::new(ExtensionErrorCode::LimitExceeded, message)
 }
 
-/// The settings of every client of extensions: no redirects of its own, no cookie store.
+/// The settings of every client of extensions: no redirects of its own, no cookie store, and no
+/// proxy of the environment or the system. A proxy resolves a name itself and connects wherever
+/// that leads, so it would void the address the host vetted (spec 123 FR-013).
 pub(super) fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .user_agent(concat!("haex/", env!("CARGO_PKG_VERSION")))
 }
 
@@ -326,7 +329,7 @@ async fn send<R: AddressResolver>(
     let mut vetted = vet(&request.method, &request.web).await?;
     for hop in 0..=MAX_REDIRECTS {
         let mut builder = gate
-            .client(&request.web.host, &vetted)
+            .client(request.url.host_str().unwrap_or(&request.web.host), &vetted)
             .request(request.method.clone(), request.url.clone())
             .headers(request.headers.clone());
         if let Some(body) = &request.body {
