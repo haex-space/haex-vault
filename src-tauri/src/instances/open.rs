@@ -218,6 +218,8 @@ pub(super) fn open_existing_database(
             crate::sync::legacy_park_import::run_after_open(&db);
             // Spec 024: vault identity, device keys, first device list and content key.
             crate::sync::genesis::run_after_open(&db, installation_id_file, false);
+            // Spec 118 US4: values of other devices that were signed as the own get signed again.
+            crate::sync::attested_repair::run_after_open(&db);
             // Spec 069: a vault from before the marketplace gets the preset (research R10).
             crate::marketplace::seed::ensure_preset(&db);
             Ok(Arc::new(db))

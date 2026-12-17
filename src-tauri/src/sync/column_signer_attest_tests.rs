@@ -412,3 +412,27 @@ fn an_unknown_version_byte_is_invalid() {
         Verdict::Invalid
     );
 }
+
+#[test]
+fn an_attestation_of_a_removed_authors_value_counts_up_to_the_authors_limit() {
+    let author = device();
+    let voucher = device();
+    let reader = device();
+    // The list binds the removed device to a fixed uuid, which is the origin of the values.
+    trusting(&reader, &[&voucher, &reader], Some((&author, "500/0")));
+    let node = u128::from_le_bytes([0xee; 16]);
+    for (time, verdict) in [
+        (100, Verdict::Valid),
+        (499, Verdict::Valid),
+        (501, Verdict::Invalid),
+        (10_000, Verdict::Invalid),
+    ] {
+        let hlc = format!("{time}/{node:x}");
+        let sig = as_json(&voucher.signer.sign_column(&preimage(&hlc)).expect("sign"));
+        assert_eq!(
+            reader.signer.verify_column(&preimage(&hlc), &sig),
+            verdict,
+            "time {time}"
+        );
+    }
+}

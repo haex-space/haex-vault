@@ -3,6 +3,7 @@
 //! per-session sync service. The transport follows with user story 1.
 
 pub mod admission;
+pub mod attested_repair;
 pub mod change;
 pub mod column_signer;
 pub mod commands;
