@@ -589,7 +589,8 @@ K2 files.
       winning; `analyze` over the revised documents before T115 starts.
       **Partly done**: the e2e helpers and the ten scenarios that use them no longer activate a profile (`activateProfile` and `assignModel`
       are gone, `assignProvider` is new), `agent-profiles.test.ts` covers M1 to M5 for one profile per agent and provider; none of it was run
-      here, the rig needs the CI backend. Open: the later write winning on two devices as an e2e step, and the quickstart by hand.
+      here, the rig needs the CI backend. The later write winning on two devices is the scenario `agent-profiles-two-devices.test.ts`
+      (a provider moved between two profiles from either device, and caught up after a stop). Open: the quickstart by hand.
 
 ---
 
