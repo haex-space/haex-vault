@@ -289,11 +289,11 @@ registry and see the new locations covered.
 - **FR-006**: A CLI vendor MUST have a view while it is not installed and not connected; the view's actions then are
   install, and (after install) connect.
 - **FR-007**: The view MUST have the groups Status, Display name, Setup (Environment, Runtime) and Models, in this order,
-  under a header with icon, name, version and a "Check for update" action. The actions of the provider itself (connect or
-  reconnect, change account, sign out, remove) MUST sit in the Status row at the top, not in a group or row of their own
-  (operator, 2026-12-17). The Runtime row appears only while it has something to offer (install, cancel, update, go back).
-  An action that does not apply in the current state (sign-in while not installed) MUST be absent, and the state line
-  says why.
+  under a header with icon, name, version and a "Check for update" action. The actions offered in Stage A (connect or
+  reconnect, remove) MUST sit in the Status row at the top, not in a group or row of their own (operator, 2026-12-17).
+  When Stage C adds sign-out (FR-010), that action MUST sit there too. The Runtime row appears only while it has something
+  to offer (install, cancel, update, go back). An action that does not apply in the current state (sign-in while not
+  installed) MUST be absent, and the state line says why.
 - **FR-008**: Every action that exists on the delegate row today (install, cancel install, update, go back, remove program
   and connection, connect or reconnect, refresh models, the isolation level, the approvals-unverified notice, the
   not-on-this-device notice) MUST exist in the view with the same behavior, guardrails and confirmation questions; none
