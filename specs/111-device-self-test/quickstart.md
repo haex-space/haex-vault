@@ -3,6 +3,8 @@
 1. Download the `published-test-vault` artifact from the latest successful CI run and import `haex-selftest.db` with the
    paired passphrase in `passphrase.txt`; or
    open any vault and declare it a test vault on the developer page (a banner then names it).
+   The published vault never syncs, links a device, shares or chats with contacts (its device keys are public): those
+   actions are refused with a reason and it opens no connection.
 2. Settings, extensions: switch developer mode on. A category "Entwickler" appears.
 3. Developer, self-test: the suites and their checks are listed. Install the test extension when the page offers it.
 4. Start. Results arrive as the checks end. A failure shows what was tried and what was seen.

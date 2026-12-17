@@ -1,5 +1,6 @@
 //! Tests of T014 (spec 111 SC-004): in the published test vault every entry point that syncs, links
-//! a device or shares refuses with its reason, and nothing starts that could open a connection.
+//! a device, shares or talks to a contact refuses with its reason, and nothing starts that could open
+//! a connection.
 //! A vault that is not the published one is not refused by the flag, so the flag is what decides.
 
 use std::sync::Arc;
@@ -7,6 +8,11 @@ use std::sync::Arc;
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri::{AppHandle, Manager};
 
+use crate::chat::peer::commands::messages::session;
+use crate::chat::peer::commands::requests::{chat_request_answer, AnswerArgs};
+use crate::chat::peer::commands::settings::{chat_blossom_check, BlossomCheckArgs};
+use crate::chat::peer::requests::Answer;
+use crate::chat::peer::session::PeerRegistry;
 use crate::error::HaexError;
 use crate::state::AppState;
 use crate::sync::commands::{
@@ -105,6 +111,52 @@ async fn the_sync_service_does_not_start_and_binds_nothing() {
     assert!(app.state::<Arc<SyncRegistry>>().get().is_none());
 }
 
+/// The device keys of the published vault are public, so its chat never opens a Nostr connection
+/// with them: the delivery does not start, and no chat session exists for a command to find.
+#[tokio::test]
+async fn the_chat_delivery_does_not_start_and_leaves_no_session() {
+    let app = app(true);
+    crate::chat::peer::service::start_for_active_instance(&app, &app.state::<AppState>());
+    assert!(
+        app.try_state::<Arc<PeerRegistry>>().is_none(),
+        "the chat service started something"
+    );
+}
+
+/// Every chat command that sends, answers, downloads or reads through the delivery asks for the
+/// session first, and the session is refused with the reason, not with a missing session.
+#[tokio::test]
+async fn the_chat_session_is_refused_with_the_reason() {
+    let app = app(true);
+    assert!(refused(session(&app).map(|_| ())));
+    // Even a session that exists is not handed out (the flag decides before the registry).
+    app.manage(Arc::new(PeerRegistry::default()));
+    assert!(refused(session(&app).map(|_| ())));
+}
+
+#[tokio::test]
+async fn a_request_is_not_answered() {
+    let app = app(true);
+    let args = AnswerArgs {
+        thread_id: "00000000-0000-0000-0000-000000000000".into(),
+        answer: Answer::Decline,
+    };
+    assert!(refused(
+        chat_request_answer(app.clone(), app.state(), args).await
+    ));
+}
+
+#[tokio::test]
+async fn a_blossom_server_is_not_asked() {
+    let app = app(true);
+    let args = BlossomCheckArgs {
+        url: "https://blossom.invalid".into(),
+    };
+    assert!(refused(
+        chat_blossom_check(app.state(), args).await.map(|_| ())
+    ));
+}
+
 /// The flag decides: the same commands, in a vault that is not the published one, are not refused
 /// for it (they stop at what they need next, a running service).
 #[tokio::test]
@@ -144,16 +196,24 @@ fn the_entry_points_that_cannot_be_called_here_ask_the_flag_first() {
         "the shared writer must refuse before opening the source"
     );
 
-    let (source, function, first_work) = (
-        include_str!("../file_sync/service.rs"),
-        "pub fn start_for_active_instance(",
-        "state.database()",
-    );
-    let body = source.split(function).nth(1).expect(function);
-    let guard = body
-        .find("published_vault_is_restricted()")
-        .or_else(|| body.find("ensure_not_published_test_vault()"))
-        .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
-    let work = body.find(first_work).expect(first_work);
-    assert!(guard < work, "{function} asks the flag after it began");
+    for (source, function, first_work) in [
+        (
+            include_str!("../file_sync/service.rs"),
+            "pub fn start_for_active_instance(",
+            "state.database()",
+        ),
+        (
+            include_str!("../chat/peer/service.rs"),
+            "pub fn start_for_active_instance<",
+            "app.manage(",
+        ),
+    ] {
+        let body = source.split(function).nth(1).expect(function);
+        let guard = body
+            .find("published_vault_is_restricted()")
+            .or_else(|| body.find("ensure_not_published_test_vault()"))
+            .unwrap_or_else(|| panic!("{function} never asks the published-vault flag"));
+        let work = body.find(first_work).expect(first_work);
+        assert!(guard < work, "{function} asks the flag after it began");
+    }
 }

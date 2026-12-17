@@ -145,6 +145,11 @@ rules do not start (`AppState::published_test_vault`, set at the unlock). `link_
 so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
 `published-test-vault`. T019 imports that exact artifact in the e2e shard. The release workflow now downloads and attaches
 the artifact; T067 remains open until a release publishes it and the quickstart can point to that release asset.
+The chat with contacts is restricted the same way (review of PR #1420, operator decision): the per-build device keys are
+public, so `chat::peer::service::start_for_active_instance` does not start (no Nostr connection), and
+`chat::peer::commands::messages::session` (the lookup behind every send, read and download of the chat),
+`chat_request_answer` and `chat_blossom_check` refuse with the published-vault reason. Cases in
+`published_refusals_tests.rs`; `chat_peer_send`, `chat_request_answer` and `chat_blossom_check` are asserted in T019.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
 
