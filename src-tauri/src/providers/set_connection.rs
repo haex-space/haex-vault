@@ -10,6 +10,8 @@ use uuid::Uuid;
 
 use super::add::validate_openai_compatible_base_url;
 use super::{do_refresh_with, format_haex_error, ProviderPayload, OPENAI_COMPATIBLE};
+use crate::chat::model_loading::load_api_key_model;
+use crate::chat::session::ChatState;
 use crate::cli_tools::runtime::DelegateTools;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
@@ -48,15 +50,46 @@ pub struct SetConnectionResult {
 pub async fn set_provider_connection(
     app: AppHandle,
     state: State<'_, AppState>,
+    chat: State<'_, ChatState>,
     args: SetConnectionArgs,
 ) -> Result<SetConnectionResult> {
     let db = active_database(&state)?;
     let tools = crate::cli_tools::tools_of_open_vault(&app, &state).ok();
     let children = state.gate().children();
-    state
+    let provider_id = args.provider_id;
+    let result = state
         .gate()
         .run(set_connection_with(&db, args, tools, children))
-        .await?
+        .await??;
+    reload_open_session(&state, &chat, provider_id).await;
+    Ok(result)
+}
+
+/// The loaded chat session holds an adapter built from the connection it was loaded with: the next
+/// turn would still send the old key to the old address. It is built again from the stored row; if
+/// that no longer works (the model is gone from the new address) the session is dropped, so the
+/// next turn does not run on a connection the person replaced.
+async fn reload_open_session(
+    state: &State<'_, AppState>,
+    chat: &State<'_, ChatState>,
+    provider_id: Uuid,
+) {
+    let open = chat.session.lock().ok().and_then(|session| session.clone());
+    let Some(open) = open.filter(|open| open.provider_id == Some(provider_id)) else {
+        return;
+    };
+    let fresh = load_api_key_model(state, &open.model_id, &provider_id.to_string(), None)
+        .await
+        .ok();
+    if let Ok(mut session) = chat.session.lock() {
+        // Only the session that was seen: another model may have been loaded meanwhile.
+        if session
+            .as_ref()
+            .is_some_and(|now| now.model_id == open.model_id)
+        {
+            *session = fresh;
+        }
+    }
 }
 
 /// [`set_provider_connection`] on a vault at hand.
@@ -95,7 +128,7 @@ pub(crate) async fn set_connection_with(
 
     let id = args.provider_id;
     let clear_key = args.clear_key;
-    let provider = db
+    let (provider, previous_key) = db
         .write(move |tx| {
             let Some(mut provider) = storage::get_provider(tx, id)? else {
                 return Ok(Err(HaexError::InvalidInput {
@@ -110,16 +143,27 @@ pub(crate) async fn set_connection_with(
                         .into(),
                 }));
             }
+            let previous_key = provider.credentials.clone();
+            // Only the columns that change are written: a whole-row update would stamp the switch
+            // and the names too and, synced, overwrite a change another device made to them.
             if let Some(url) = base_url {
+                if provider.base_url.as_deref() != Some(url.as_str()) {
+                    storage::set_base_url(tx, id, &url)?;
+                }
                 provider.base_url = Some(url);
             }
             if let Some(key) = new_key {
+                if provider.credentials.as_deref() != Some(key.as_slice()) {
+                    storage::update_credentials(tx, id, &key)?;
+                }
                 provider.credentials = Some(key);
             } else if clear_key {
+                if provider.credentials.is_some() {
+                    storage::clear_credentials(tx, id)?;
+                }
                 provider.credentials = None;
             }
-            storage::update_provider(tx, &provider)?;
-            Ok(Ok(provider))
+            Ok(Ok((provider, previous_key)))
         })
         .await??;
 
@@ -127,7 +171,11 @@ pub(crate) async fn set_connection_with(
     let (model_count, refresh_error) = if provider.enabled {
         match do_refresh_with(db, &provider, tools, children).await {
             Ok(count) => (Some(count), None),
-            Err(e) => (None, Some(format_haex_error(&e))),
+            Err(e) => {
+                // A server may echo the key it was sent in its error body; it must not reach a toast.
+                let secrets = [previous_key.as_deref(), provider.credentials.as_deref()];
+                (None, Some(redact(&format_haex_error(&e), &secrets)))
+            }
         }
     } else {
         (None, None)
@@ -138,4 +186,21 @@ pub(crate) async fn set_connection_with(
         model_count,
         refresh_error,
     })
+}
+
+/// The shortest key worth hiding by text: a shorter one would garble ordinary words.
+const REDACT_MIN_BYTES: usize = 6;
+
+/// `text` with every occurrence of any of `secrets` (access keys) replaced by an ellipsis.
+fn redact(text: &str, secrets: &[Option<&[u8]>]) -> String {
+    let mut out = text.to_owned();
+    for secret in secrets.iter().flatten() {
+        if let Ok(secret) = std::str::from_utf8(secret) {
+            let secret = secret.trim();
+            if secret.len() >= REDACT_MIN_BYTES {
+                out = out.replace(secret, "…");
+            }
+        }
+    }
+    out
 }

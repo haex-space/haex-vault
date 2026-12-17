@@ -47,7 +47,21 @@ scenario('provider-connection', {}, async (ctx) => {
        return (field?.closest('li') ?? field?.parentElement?.parentElement)?.textContent ?? ''`,
       [],
     )
+  // The controls are disabled while a change and its read of the models run: an edit or a click
+  // before they are enabled again is lost.
+  const waitIdle = () =>
+    ctx.waitFor('the connection controls are enabled again', () =>
+      instance.exec<boolean>(
+        `const ids = ['model-server-address', 'model-server-key', 'model-server-key-clear']
+         return ids.every((id) => {
+           const el = document.querySelector('[data-testid="' + id + '"]')
+           return el === null || !el.disabled
+         })`,
+        [],
+      ),
+    )
   const typeAddress = async (text: string) => {
+    await waitIdle()
     // Select what is there, then type over it and confirm.
     await instance.exec(
       `const el = document.querySelector('[data-testid="model-server-address"]'); el.focus(); el.select()`,
@@ -69,7 +83,7 @@ scenario('provider-connection', {}, async (ctx) => {
   await typeAddress('192.168.1.20:11434')
   await ctx.waitFor(
     'a wrong address shows its problem under the field',
-    async () => /http:\/\/ or https:\/\//.test(await rowText()),
+    async () => /http:\/\/ (or|oder) https:\/\//.test(await rowText()),
   )
   assert.equal(
     (await stored()).baseUrl,
@@ -103,6 +117,7 @@ scenario('provider-connection', {}, async (ctx) => {
 
   const wire = JSON.stringify(await stored())
   assert.ok(!wire.includes(key), `the key never comes back out: ${wire}`)
+  await waitIdle()
   await instance.click('model-server-key-clear')
   await ctx.waitFor(
     'the key is removed',

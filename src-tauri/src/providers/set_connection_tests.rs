@@ -263,3 +263,98 @@ async fn wrong_input_is_refused_and_stores_nothing() {
     assert_eq!(stored.base_url.as_deref(), Some("http://127.0.0.1:1/v1"));
     assert_eq!(stored.credentials, Some(b"old-key".to_vec()));
 }
+
+#[tokio::test]
+async fn a_read_that_began_at_the_old_address_does_not_replace_the_models() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let old = serve(&["from-old"], Some("old-key")).await;
+    let new = serve(&["from-new"], Some("old-key")).await;
+    let provider = endpoint(&db, &format!("{}/v1", old.uri()), true).await;
+    // The snapshot a refresh started with, before the address changed.
+    let stale = provider.clone();
+
+    change(
+        &db,
+        SetConnectionArgs {
+            base_url: Some(format!("{}/v1", new.uri())),
+            ..args(provider.id)
+        },
+    )
+    .await
+    .expect("change");
+    assert_eq!(model_names(&db, provider.id), ["from-new"]);
+
+    let late = super::do_refresh_with(&db, &stale, None, ChildRegistry::default()).await;
+
+    assert!(late.is_err(), "{late:?}");
+    assert_eq!(model_names(&db, provider.id), ["from-new"]);
+}
+
+#[tokio::test]
+async fn changing_the_address_leaves_the_rest_of_the_row_alone() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let server = serve(&["one"], Some("old-key")).await;
+    let provider = endpoint(&db, "http://127.0.0.1:1/v1", true).await;
+    db.write({
+        let id = provider.id;
+        move |tx| store::set_display_name(tx, id, Some("Mine"))
+    })
+    .await
+    .expect("name");
+
+    change(
+        &db,
+        SetConnectionArgs {
+            base_url: Some(format!("{}/v1", server.uri())),
+            ..args(provider.id)
+        },
+    )
+    .await
+    .expect("change");
+
+    let stored = row(&db, provider.id);
+    assert_eq!(stored.display_name.as_deref(), Some("Mine"));
+    assert_eq!(stored.credentials, Some(b"old-key".to_vec()));
+    assert!(stored.enabled);
+}
+
+#[tokio::test]
+async fn a_key_the_server_echoes_in_its_error_is_not_returned() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(500).set_body_string("bad Bearer secret-key-123"))
+        .mount(&server)
+        .await;
+    let provider = endpoint(&db, &format!("{}/v1", server.uri()), true).await;
+
+    let result = change(&db, args_with_key(provider.id, "secret-key-123"))
+        .await
+        .expect("the change itself succeeds");
+
+    let reason = result.refresh_error.expect("the read failed");
+    assert!(!reason.contains("secret-key-123"), "{reason}");
+    assert!(reason.contains("500") || reason.contains("bad"), "{reason}");
+}
+
+#[tokio::test]
+async fn removing_an_endpoint_removes_the_models_it_listed() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let server = serve(&["one", "two"], Some("old-key")).await;
+    let provider = endpoint(&db, &format!("{}/v1", server.uri()), true).await;
+    change(&db, args_with_key(provider.id, "old-key"))
+        .await
+        .expect("read");
+    assert_eq!(model_names(&db, provider.id).len(), 2);
+
+    crate::providers::delete_provider_in(&db, provider.id)
+        .await
+        .expect("delete");
+
+    assert!(model_names(&db, provider.id).is_empty());
+}

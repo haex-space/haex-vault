@@ -28,6 +28,13 @@ watch(
   },
 )
 
+/** Enter that confirms an IME candidate must not apply the half-composed text. */
+function onEnter(event: KeyboardEvent, commit: () => Promise<void>) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void commit()
+}
+
 const problem = computed(() => addressProblem(address.value))
 
 async function commitAddressAsync() {
@@ -84,7 +91,7 @@ async function clearKeyAsync() {
         "
         data-testid="model-server-address"
         @blur="commitAddressAsync"
-        @keydown.enter.prevent="commitAddressAsync"
+        @keydown.enter="onEnter($event, commitAddressAsync)"
       />
     </SettingsField>
   </SettingsRow>
@@ -109,7 +116,7 @@ async function clearKeyAsync() {
         :disabled="busy"
         data-testid="model-server-key"
         @blur="commitKeyAsync"
-        @keydown.enter.prevent="commitKeyAsync"
+        @keydown.enter="onEnter($event, commitKeyAsync)"
       />
     </SettingsField>
     <UiButton
