@@ -234,6 +234,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
       'the same variable as sync-link-pause, which the app on the phone does not get (spec 106)',
     counterCase: 'sync-link',
   },
+  {
+    scenario: 'selftest-published-vault',
+    platform: 'android',
+    kind: 'harness-limited',
+    reason:
+      "the scenario imports the vault that CI built from a file path of the runner, and `import_instance` on a phone takes the file only from the system's file dialog; the published vault on a phone stays a manual check (spec 111 T064)",
+    counterCase: 'selftest-run',
+  },
 ]
 
 /** The entries of `platform`, by scenario. */
