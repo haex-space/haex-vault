@@ -51,7 +51,7 @@ impl SessionBridge {
             clock,
             cancel,
             bounds.user_wait,
-            Arc::new(|ctx, method, params| call_as_backend(ctx, method, params)),
+            Arc::new(call_as_backend),
             Arc::new(end_registered),
         );
         Self { ctx, runner }
