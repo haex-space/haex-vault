@@ -172,7 +172,14 @@ describe('buildDebugApplication', () => {
     assert.deepEqual(calls, [
       {
         command: 'pnpm',
-        args: ['tauri', 'build', '--debug', '--no-bundle'],
+        args: [
+          'tauri',
+          'build',
+          '--debug',
+          '--no-bundle',
+          '--config',
+          'src-tauri/tauri.e2e.conf.json',
+        ],
         cwd: '/repo',
       },
     ])

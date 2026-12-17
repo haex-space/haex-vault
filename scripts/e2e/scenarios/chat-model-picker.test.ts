@@ -8,6 +8,7 @@ import {
   BETA_MODELS,
   attribute,
   focusedTestId,
+  openPicker,
   panelState,
   pressed,
   rowSelector,
@@ -34,7 +35,7 @@ scenario('chat-model-picker', {}, async (ctx) => {
   )[0]
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
   await ctx.waitFor('the models of the chosen provider', () =>
     isShown(instance, rowSelector('alpha-1')),
@@ -173,11 +174,14 @@ scenario('chat-model-picker-locked', {}, async (ctx) => {
   await createAndUnlock(instance, { name: 'e2e-model-picker-locked' })
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
-  assert.ok(
-    !(await isShown(instance, '[data-testid="chat-model-row"]')),
-    'a model row is offered without a model',
+  assert.equal(
+    await instance.exec<number>(
+      `return [...document.querySelectorAll('[data-testid="chat-model-row"]')].filter((row) => !/^delegate-[a-z0-9]+:not-(?:connected|installed)$/.test(row.getAttribute('data-value') ?? '')).length`,
+    ),
+    0,
+    'a selectable model is offered without a configured provider',
   )
   ctx.step('no model offered: the picker opens with an empty list')
 
@@ -185,7 +189,10 @@ scenario('chat-model-picker-locked', {}, async (ctx) => {
     instance.exec<boolean>(
       `return document.querySelector('[data-testid="chat-permission-mode-${mode}"]')?.getAttribute('aria-checked') === 'true'`,
     )
-  await instance.click('chat-permission-mode-trigger')
+  await instance.exec(
+    `document.querySelector('[data-testid="chat-permission-mode-trigger"]')?.focus()`,
+  )
+  await instance.typeToFocused(KEY.enter)
   await instance.waitForDisplayed('chat-permission-mode')
   assert.ok(await checked('manual'), 'the default mode is not manual')
 
@@ -228,7 +235,7 @@ scenario('chat-model-picker-agent-profiles', {}, async (ctx) => {
   await createProfile(instance, 'Extra profile')
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
   await ctx.waitFor('the models of the chosen provider', () =>
     isShown(instance, rowSelector('alpha-1')),
@@ -282,7 +289,7 @@ scenario(
       ),
     )
 
-    await instance.click('chat-settings-trigger')
+    await openPicker(instance)
     await instance.waitForDisplayed('chat-model-picker')
     await ctx.waitFor('the models of the chosen provider', () =>
       isShown(instance, rowSelector('alpha-1')),

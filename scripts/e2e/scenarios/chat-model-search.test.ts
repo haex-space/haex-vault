@@ -7,6 +7,7 @@ import {
   unwrap,
 } from '../lib/flows.ts'
 import { KEY, isShown } from '../lib/settings.ts'
+import { openPicker } from '../lib/model-picker.ts'
 
 const MODELS = [
   { id: 'gpt-4o', displayName: 'GPT-4o' },
@@ -42,7 +43,7 @@ scenario('chat-model-search', {}, async (ctx) => {
   await connectProvider(instance, provider)
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-search')
   // The chat's own initial load still lands asynchronously after the page shows.
   for (const model of MODELS) {
@@ -149,7 +150,7 @@ scenario('chat-model-search', {}, async (ctx) => {
     'the focus to return to the trigger',
     async () => (await focusedTestId(instance)) === 'chat-settings-trigger',
   )
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await ctx.waitFor('the search field to be empty on reopen', async () => {
     const value = await instance.exec<string>(
       'return document.querySelector(\'[data-testid="chat-model-search"]\')?.value ?? ""',
@@ -171,7 +172,7 @@ scenario('chat-model-search', {}, async (ctx) => {
     'the picker to close',
     async () => !(await isShown(instance, '[data-testid="chat-model-picker"]')),
   )
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await ctx.waitFor('the active model to be marked as chosen', async () =>
     instance.exec<boolean>(
       `return document.querySelector('[data-testid="chat-model-row"][data-value$=":claude"]')?.getAttribute('aria-pressed') === 'true'`,

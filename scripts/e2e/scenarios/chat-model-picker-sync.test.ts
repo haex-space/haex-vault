@@ -2,6 +2,7 @@ import { scenario } from '../lib/scenario.ts'
 import { connectProvider, unwrap } from '../lib/flows.ts'
 import { showApp } from '../lib/sync-ui.ts'
 import { isShown } from '../lib/settings.ts'
+import { openPicker } from '../lib/model-picker.ts'
 
 const FAVORITES_KEY = 'chat.model.favorites'
 const STAR = '[data-testid="chat-model-star"]'
@@ -17,7 +18,7 @@ scenario('chat-model-picker-sync', { timeoutMs: 420_000 }, async (ctx) => {
 
   await showApp(laptop.page, 'system.chat')
   await laptop.page.waitForDisplayed('chat-input')
-  await laptop.page.click('chat-settings-trigger')
+  await openPicker(laptop.page)
   await laptop.page.waitForDisplayed('chat-model-picker')
   await ctx.waitFor('the stars to unlock on the laptop', async () =>
     laptop.page.exec<boolean>(
@@ -50,7 +51,7 @@ scenario('chat-model-picker-sync', { timeoutMs: 420_000 }, async (ctx) => {
 
   await showApp(phone.page, 'system.chat')
   await phone.page.waitForDisplayed('chat-input')
-  await phone.page.click('chat-settings-trigger')
+  await openPicker(phone.page)
   await phone.page.waitForDisplayed('chat-model-picker')
   await phone.page.click('chat-model-rail-favorites')
   await ctx.waitFor(
