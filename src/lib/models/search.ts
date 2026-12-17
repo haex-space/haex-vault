@@ -1,12 +1,9 @@
 // Fuzzy model search for the chat composer's model picker (spec 031-chat-model-search, FR-002/003/004,
 // research R1). Pure — no Vue import, so `scripts/check-chat-model-search.ts` runs it without a browser.
 import Fuse from 'fuse.js'
+import type { ModelGroup } from './types.ts'
 
-export type ModelGroup = {
-  providerId: string
-  providerName: string
-  models: { id: string; name: string }[]
-}
+export type { ModelGroup } from './types.ts'
 
 type Entry = {
   providerId: string

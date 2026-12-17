@@ -22,6 +22,7 @@ export type ContactsHeaderCommand =
   | { kind: 'newContact' }
   | { kind: 'newGroup' }
   | { kind: 'import' }
+  | { kind: 'duplicates' }
 
 export function contactsHeader(
   state: ContactsHeaderState,
@@ -76,6 +77,12 @@ export function contactsHeader(
             label: t('contacts.import.menu'),
             icon: 'lucide:scan-qr-code',
           },
+          {
+            type: 'item',
+            id: 'duplicates',
+            label: t('contacts.duplicates.menu'),
+            icon: 'lucide:merge',
+          },
         ],
       },
     ],
@@ -101,7 +108,9 @@ export function contactsHeaderCommand(
           ? { kind: 'newGroup' }
           : event.value === 'import'
             ? { kind: 'import' }
-            : null
+            : event.value === 'duplicates'
+              ? { kind: 'duplicates' }
+              : null
     default:
       return null
   }

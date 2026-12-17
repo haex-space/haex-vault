@@ -22,7 +22,7 @@ Conventional Commits, English, short, with no tool or model attribution lines, a
 descriptions. A pull request merges with rebase-merge or a merge commit, never squash. Cargo builds run in the
 memory-limited scope used by the sibling specs (`quickstart.md` of spec 108), through the devShell and the host
 bridge: `CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_INCREMENTAL=0 systemd-run --user --scope -q -p MemoryMax=10G -p
-MemorySwapMax=0 nix develop --command scripts/with-nix-host-bridge.sh cargo test --manifest-path src-tauri/Cargo.toml
+MemorySwapMax=0 nix develop --command scripts/with-nix-gl.sh cargo test --manifest-path src-tauri/Cargo.toml
 --lib -j 1 <filter>`. wasmtime's compiler is heavy to build: ask before raising the limit. The package is named `haex`.
 Before a task authors a new named function, struct or module, consult the graph (`graphify query "<intent>"`, spaex
 fragment `graphify-first-authoring`); the candidates already evaluated for this spec are in `research.md` R5 and R8.
@@ -440,12 +440,15 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
+      Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted
+      `extension_web_fetch` from a backend, a picker answered after the wall-clock limit, and a shell plus a file watch
+      started by a backend that end when the vault is locked (research R14, `end_all_running`).
 - [x] T058 [P] Add the terms to `CONTEXT.md` in the form it already uses for extension terms (look at how `haextension`,
       `bridge` and `grant` are written): Backend, Invocation, the world, the device pool is not yet a term.
 - [x] T059 [P] Fill in the checkboxes of `specs/110-wasm-extension-backend/checklists/requirements.md` that the finished work
       settles, and check each FR and SC of `spec.md` against a test or a rig step; list any that has none in the pull request.
 - [ ] T060 Run the gates once from the worktree: `nix develop --command pnpm exec prettier --check` on the touched files, the Rust tests of
-      `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-host-bridge.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
+      `extensions::` in the memory-limited scope, `nix develop --command scripts/with-nix-gl.sh cargo clippy --manifest-path src-tauri/Cargo.toml --lib -j 1` for the new
       module (do not fix unrelated warnings), `nix develop --command pnpm typecheck`, and every `pnpm check:*` (also through `nix develop --command`) that the install-dialog change
       touches. Put the exact commands and results in the pull request description.
 - [ ] T061 Open pull request A (feature branch to `main`, rebase-merge), then, after merge, delete the worktree
@@ -479,7 +482,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### Foundation
 
-- [ ] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
+- [x] T063 Inventory, read only: list every non-test site in `src-tauri/src/extensions/` and `src-tauri/src/passwords/` that
       waits (`block_on(`, `recv_timeout`, `.recv()`, `wait_timeout`, `thread::sleep`, `blocking_pick`, `blocking_save`),
       map each to its bridge method (use `bridge/allowlist.rs` and `allowlist/*.rs`), and record in `research.md` R12 a table:
       method, kind (`inline`; `short local`, awaited to its end even after a cancel; `long`, meaning outside party or user, abandoned at
@@ -487,11 +490,11 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       key-value, log and context methods and `extension_permissions_check_database` (the other permission checks go through the
       runner); a method with a wait and no bound is listed as a finding and
       gets a bound in T071. This table is the input of T070 and T071.
-- [ ] T064 [P] Write `src-tauri/src/extensions/backend/clock_tests.rs` first: an `InvocationClock` built from a deadline
+- [x] T064 [P] Write `src-tauri/src/extensions/backend/clock_tests.rs` first: an `InvocationClock` built from a deadline
       reports `deadline()` and `remaining()`; `extend(by)` moves the deadline forward by exactly `by` and every clone of
       the `Arc` sees it; `expired()` is false before and true after; reads from two threads while a third extends never
       see a deadline earlier than before (monotonic). Register in `backend/mod.rs`. See it fail.
-- [ ] T065 Create `src-tauri/src/extensions/backend/clock.rs` (`InvocationClock`, an atomic count of nanoseconds since an
+- [x] T065 Create `src-tauri/src/extensions/backend/clock.rs` (`InvocationClock`, an atomic count of nanoseconds since an
       anchor `Instant`; `new(deadline)`, `deadline()`, `remaining()`, `expired()`, `extend(Duration)`). Replace the plain
       `Instant` deadline by `Arc<InvocationClock>` in `backend/caller.rs`, the epoch callback and the checks in
       `backend/invoke.rs`, `host_call` in `backend/runtime.rs`, the scheduler wait and outer deadline in
@@ -502,18 +505,18 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### User Story 2 - parity (spec FR-009, FR-010, FR-025)
 
-- [ ] T066 [P] [US2] Rewrite `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: `NOT_FOR_BACKENDS` equals
+- [x] T066 [P] [US2] Rewrite `src-tauri/src/extensions/bridge/backend_methods_tests.rs` first: `NOT_FOR_BACKENDS` equals
       `["extension_backend_call"]` (hard-code the one name, so growing the list changes the test); every name in it exists in
       `METHODS`; for every name of `METHODS`, `backend_allows(name)` (a pure function, no handler runs) is true unless the
       name is in the list; `call_as_backend` answers `NotSupported` for `extension_backend_call` and for an invented name. See
       it fail.
-- [ ] T067 [US2] In `src-tauri/src/extensions/bridge/backend_methods.rs` replace `BACKEND_METHODS` by
+- [x] T067 [US2] In `src-tauri/src/extensions/bridge/backend_methods.rs` replace `BACKEND_METHODS` by
       `pub static NOT_FOR_BACKENDS: &[&str] = &["extension_backend_call"]` and rewrite the module comment to say parity,
       with the checklist for the author of a new method from `contracts/bridge-backend.md` §2. Add
       `pub fn backend_allows(method: &str) -> bool`. In `bridge/dispatch.rs::call_as_backend` refuse a name for which it is
       false with `BridgeError::not_supported()` and run every other name through `call`. Update the doc comment. Make
       T066 pass. Do not merge before T071 (a method that blocks would be unbounded).
-- [ ] T068 [P] [US2] Update `src-tauri/src/extensions/backend/host_call_tests.rs` first: the cases that expected 8000 for
+- [x] T068 [P] [US2] Update `src-tauri/src/extensions/backend/host_call_tests.rs` first: the cases that expected 8000 for
       `extension_filesystem_read_file`, a shell method and `extension_dialog_confirm` now expect the same outcome the frame
       path gives (compare the error code, or the result, of `dispatch::call` and of the component for the same request);
       keep the core-table, foreign-table, forged-identity and recursion cases; add the per-method table of
@@ -523,7 +526,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       outcome legitimately differs because the permission prompt is raised after the invocation (R7) is compared by
       code only. Keep the valid frame recursion call (it starts its requested invocation) separate from the backend
       refusal assertion (8000). See the changed cases fail before T067 and pass after it.
-- [ ] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
+- [x] T069 [P] [US2] Add to `host_call_tests.rs` the grant cases (acceptance 2.1a, 2.3): a component whose extension holds a
       grant to read a file in a temp folder reads it through `extension_filesystem_read_file` and gets the frame's bytes; the
       same component without the grant ends with the 1004 of the frame and the open question in `host.permissions`; a
       component that calls `extension_web_fetch` for an address with no grant gets the frame's 1004. Use the grant helpers
@@ -531,7 +534,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### User Story 3 - bounded host calls, user waits, end at close (spec FR-026 to FR-028, FR-027)
 
-- [ ] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
+- [x] T070 [P] [US3] Write `src-tauri/src/extensions/backend/host_runner_tests.rs` first (the runner takes the method
       function as a parameter so a test can pass a stalled one): `INLINE` equals exactly the list of T063 (hard-coded);
       an inline method runs on the calling thread and a non-inline one on another; a stalled method ends the invocation
       with the `timeout` class within 1 s of the clock's deadline while the worker runs to its own bound (SC-011); setting
@@ -545,7 +548,7 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       the next call is refused with `cancelled`; a long fixture is abandoned at the cancel, and if it registers a resource
       afterwards the registry's `end_all` runs again; a worker releases its tracked context before it reports completion; a
       cancel during a user wait ends it at once. See it fail.
-- [ ] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
+- [x] T071 [US3] Create `src-tauri/src/extensions/backend/host_runner.rs` (`HostRunner`, `INLINE`, the worker on
       `tauri::async_runtime::spawn_blocking` with a clone of the `CallContext`, the 10 ms poll of research R12). In
       `bridge/blocking.rs` add `WaitScope` (a thread-local holding the cancel flag and the `user_waiting` flag) and
       `pub fn user_wait<R>(work: impl FnOnce() -> R) -> R`, a no-op outside a scope; the guard records each wait's elapsed
@@ -556,34 +559,34 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
       or the deadline, and abandons `long` ones; a `long` worker that finishes after the extension's change re-runs the
       registry's `end_all` for that extension. For every method T063 listed without a bound, add one in that method's own file (if T063 finds more than a handful,
       split this into its own PR before the rest). Make T070 pass.
-- [ ] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
+- [x] T072 [P] [US3] Add tests first for the three dialogs of haex-vault, in their own `*_tests.rs` (`bridge/dispatch_tests.rs`
       for `extension_dialog_confirm`; the test files next to `remote_storage_dialog.rs` and `encrypted_folder_choose.rs`): a
       dialog open inside a backend invocation ends at once, with its pending entry resolved and the event that withdraws it
       emitted, when the invocation's cancel flag is set; and still ends on the frame's end and on its own 300 s bound as
       before. Add: a component that calls `extension_dialog_confirm` after its frame closed gets a typed error and no
       dialog event is emitted (FR-010). See it fail.
-- [ ] T073 [US3] In `bridge/methods.rs` (`dialog_confirm`), `remote_storage_dialog.rs` (`Dialog::answer`) and
+- [x] T073 [US3] In `bridge/methods.rs` (`dialog_confirm`), `remote_storage_dialog.rs` (`Dialog::answer`) and
       `encrypted_folder_choose.rs` replace the single `recv_timeout(300 s)` by a short `recv_timeout` loop inside
       `blocking::user_wait` that also ends on the scope's cancel flag, keeping the existing withdrawal code that runs after
       the wait. Behaviour outside a backend is unchanged. Make T072 pass and the existing dialog tests stay green.
-- [ ] T074 [US3] In `fs/dialogs.rs` run the calls of the native `Dialogs` implementation (`blocking_save_file`,
+- [x] T074 [US3] In `fs/dialogs.rs` run the calls of the native `Dialogs` implementation (`blocking_save_file`,
       `blocking_pick_folder`, `blocking_pick_files`, `blocking_pick_file`) inside `blocking::user_wait`. Add a test in
       `fs/dialogs_tests.rs` with a fake `Dialogs` that never answers: through a backend the call ends at the shortened
       user-wait bound with `timeout`, and a late answer from the fake does not change the result of the next call. Say in
       the module comment that the operating system's picker is not withdrawn.
-- [ ] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
+- [x] T075 [P] [US3] Write first `backend/close_tests.rs` (SC-010, FR-027): with a test `VaultGate`, an invocation blocked in a
       cancellation-aware worker, and a shell session, a file watch and a model job each started by a component, run
       `gate.request_close()` plus `drain_with` (shortened windows) and assert `DrainOutcome::Drained`, that the invocation
       ended with `cancelled`, the worker released its cloned `CallContext` and tracked `VaultDb` within the drain window,
       and the shell, watch and job are gone (use the registries' counts:
       `host.shells`, `host.fs.watches`, `JobRegistry`). Add to `backend/gate_tests.rs`: after `cancel_all` a new `enter`
       is refused with `Cancelled`. See them fail.
-- [ ] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
+- [x] T076 [US3] In `backend/gate.rs` add `Gate::cancel_all()` (sets every extension's cancel flag, sets a `closed` flag that
       makes `enter` return `Cancelled`, never cleared). Put the hook in one
       function `backend::cancel_on_close(token, backend_gate)` that awaits `token.cancelled()` and calls `cancel_all()`;
       `src-tauri/src/app_setup.rs` (near the media server start) spawns it on the vault gate, and T075 calls the same
       function with its test gate. Make T075's gate case pass.
-- [ ] T077 [US3] Make the rest of T075 pass: whatever a backend starts must end at the close. Read where each ends today
+- [x] T077 [US3] Make the rest of T075 pass: whatever a backend starts must end at the close. Read where each ends today
       (`registry/lifecycle.rs` lines 159-163 `end_all` / `close_all`, the `ChildRegistry` for shell processes, the model job
       registry's `cancel_all`); if the close does not reach a kind (file watch, peer lobby, mail watch, model job), add the
       end to the close path at the smallest place that already owns that kind, and record in `research.md` R14 which kind
@@ -591,20 +594,20 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 
 ### Documents, checks, delivery
 
-- [ ] T078 [P] Correct `docs/plans/2026-12-04-wasm-backend-design.md` line 73 ("not allowlisted for backends") with a pointer to
+- [x] T078 [P] Correct `docs/plans/2026-12-04-wasm-backend-design.md` line 73 ("not allowlisted for backends") with a pointer to
       the amendment (research R6, ADR-0030). Update `specs/110-wasm-extension-backend/checklists/requirements.md` for
       FR-025 to FR-032, SC-010 to SC-012,
       and check each FR and SC changed by the amendment against a test or a rig step; list any that has none in the PR.
-- [ ] T079 [P] Add the author checklist of `contracts/bridge-backend.md` §2 to the doc comments of `bridge/allowlist.rs` (one
+- [x] T079 [P] Add the author checklist of `contracts/bridge-backend.md` §2 to the doc comments of `bridge/allowlist.rs` (one
       comment above `CORE`) so an author adding a bridge method meets it. Open an issue in `haex-space/vault-sdk` for the
       template and docs: the author rule now matters for every method, and a backend can call all of them.
-- [ ] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
+- [x] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
       its task description instead and tick them there): a granted `extension_web_fetch`, a picker answered late, and a
       shell plus a watch ended by locking the vault.
-- [ ] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`
+- [x] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`
       and `vault_gate` in the memory-limited scope, clippy for the touched modules without fixing unrelated warnings,
       `pnpm typecheck`). Put the exact commands and results in the PR description.
-- [ ] T082 Open pull request P (`spec-110-backend-bridge-parity` to `main`, rebase-merge, Conventional Commits, no tool
+- [x] T082 Open pull request P (`spec-110-backend-bridge-parity` to `main`, rebase-merge, Conventional Commits, no tool
       attribution), then after merge remove the worktree (`git worktree remove .worktrees/spec-110-backend-parity`) and tick
       this file.
 

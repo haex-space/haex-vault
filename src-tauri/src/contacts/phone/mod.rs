@@ -18,7 +18,6 @@ mod jobs;
 mod labels;
 mod mapping;
 mod matching;
-mod merge;
 mod photo_write;
 mod reconcile;
 mod run;

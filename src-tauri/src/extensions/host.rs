@@ -202,6 +202,19 @@ impl ExtensionHost {
         })
     }
 
+    /// Ends what every extension with a frame or a backend call has running in this process: its
+    /// file and mail watches, shells, channels and notifications. The vault's close calls it, so
+    /// nothing a frame or a backend started waits for the process to end (spec 110, FR-027).
+    pub fn end_all_running(&self) {
+        let mut ids = self.frames.extension_ids();
+        ids.extend(self.backend_gate.extensions());
+        ids.sort_unstable();
+        ids.dedup();
+        for id in ids {
+            super::registry::lifecycle::end_running(self, id);
+        }
+    }
+
     /// Whether [`ExtensionHost::backends`] has been called yet.
     pub fn backends_started(&self) -> bool {
         self.backends.get().is_some()

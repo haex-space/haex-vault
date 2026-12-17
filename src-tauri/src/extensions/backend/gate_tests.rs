@@ -145,3 +145,73 @@ fn a_panic_in_the_change_does_not_close_the_extension_for_good() {
     assert!(failed.is_err());
     let _inside = enter(&gate, extension);
 }
+
+#[test]
+fn cancel_all_tells_every_entered_call_to_stop() {
+    let gate = Gate::default();
+    let (first, second) = (id(), id());
+    let one = enter(&gate, first);
+    let two = enter(&gate, second);
+    assert!(!one.cancel().load(Ordering::Acquire));
+    gate.cancel_all();
+    assert!(one.cancel().load(Ordering::Acquire));
+    assert!(two.cancel().load(Ordering::Acquire));
+}
+
+#[test]
+fn after_cancel_all_a_new_call_is_refused_even_for_an_extension_never_seen() {
+    let gate = Gate::default();
+    gate.cancel_all();
+    for extension in [id(), id()] {
+        let outcome = gate.enter(extension, Instant::now() + Duration::from_secs(10), 4, 32);
+        assert!(matches!(outcome, Err(InvocationError::Cancelled)));
+    }
+}
+
+#[test]
+fn a_change_that_ends_after_cancel_all_does_not_open_the_gate_again() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let entered = enter(&gate, extension);
+    let flag = Arc::clone(entered.cancel());
+    let change = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || gate.cancel_and_drain(extension, || ()))
+    };
+    wait_until(|| flag.load(Ordering::Acquire));
+    gate.cancel_all();
+    drop(entered);
+    change.join().expect("the change");
+    assert!(flag.load(Ordering::Acquire), "the flag stays set");
+    assert!(matches!(
+        gate.enter(extension, Instant::now() + Duration::from_secs(10), 4, 32),
+        Err(InvocationError::Cancelled)
+    ));
+}
+
+#[test]
+fn a_call_waiting_at_a_change_is_cancelled_by_cancel_all() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let entered = enter(&gate, extension);
+    let change = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || gate.cancel_and_drain(extension, || ()))
+    };
+    wait_until(|| entered.cancel().load(Ordering::Acquire));
+    let waiter = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || {
+            gate.enter(extension, Instant::now() + Duration::from_secs(30), 4, 32)
+                .map(drop)
+        })
+    };
+    wait_until(|| gate.waiting(extension) == 1);
+    gate.cancel_all();
+    assert!(matches!(
+        waiter.join().expect("the waiter"),
+        Err(InvocationError::Cancelled)
+    ));
+    drop(entered);
+    change.join().expect("the change");
+}

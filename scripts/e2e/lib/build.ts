@@ -143,11 +143,24 @@ export async function buildDebugApplication(options: {
   run?: BuildRunner
 }): Promise<void> {
   const run = options.run ?? runWithLog
-  const code = await run('pnpm', ['tauri', 'build', '--debug', '--no-bundle'], {
-    cwd: options.repoRoot,
-    env: { ...process.env, [MARKER_ENV]: options.marker },
-    logFile: options.logFile,
-  })
+  // The shipped 800px window loses 33px to Linux decorations here, leaving a 767px webview and
+  // selecting the compact UI. The regular desktop scenarios need enough room for the popover.
+  const code = await run(
+    'pnpm',
+    [
+      'tauri',
+      'build',
+      '--debug',
+      '--no-bundle',
+      '--config',
+      'src-tauri/tauri.e2e.conf.json',
+    ],
+    {
+      cwd: options.repoRoot,
+      env: { ...process.env, [MARKER_ENV]: options.marker },
+      logFile: options.logFile,
+    },
+  )
   if (code !== 0) {
     throw new BuildError(
       `the build failed with exit status ${code}; the last 40 lines of ${options.logFile}:\n${tail(options.logFile, 40)}`,

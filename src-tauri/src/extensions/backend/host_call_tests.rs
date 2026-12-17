@@ -10,7 +10,7 @@ use super::host_call::SessionBridge;
 use super::limits::RunBounds;
 use super::test_support::{calendar_tables, events, setup, setup_pair, Setup};
 use crate::extensions::backend::fixtures;
-use crate::extensions::bridge::dispatch::call;
+use crate::extensions::bridge::dispatch::{all_methods, call};
 
 /// The answer of the frame's own call, as `(code, ok)`.
 fn by_frame(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
@@ -21,7 +21,9 @@ fn by_frame(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
 fn by_backend(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
     let mut bridge = SessionBridge::new(
         &s.ctx,
-        std::time::Instant::now() + std::time::Duration::from_secs(10),
+        std::sync::Arc::new(super::clock::InvocationClock::new(
+            std::time::Instant::now() + std::time::Duration::from_secs(10),
+        )),
     );
     match bridge.call(method, &params.to_string()) {
         Ok(text) => Ok(serde_json::from_str(&text).expect("a result is JSON")),
@@ -32,27 +34,55 @@ fn by_backend(s: &Setup, method: &str, params: &Value) -> Result<Value, u16> {
     }
 }
 
+/// A request that every method refuses before it acts: no parameter is valid. A method that has
+/// no required parameter answers with its own result or a permission answer; either way the
+/// frame and the backend must agree.
+fn empty() -> Value {
+    json!({})
+}
+
 #[test]
-fn what_a_backend_is_not_offered_answers_not_supported() {
+fn a_method_the_old_list_withheld_answers_as_it_does_for_the_frame() {
     let s = setup(&fixtures::echo());
     for method in [
         "extension_filesystem_read_file",
         "extension_filesystem_read_dir",
         "extension_mail_list_mailboxes",
         "extension_header_set",
-        "extension_not_a_method",
+        "extension_dialog_confirm",
     ] {
-        assert_eq!(by_backend(&s, method, &json!({})), Err(8000), "{method}");
+        let frame = by_frame(&s, method, &empty());
+        assert_ne!(frame, Err(8000), "{method} is a frame method");
+        assert_eq!(by_backend(&s, method, &empty()), frame, "{method}");
     }
 }
 
 #[test]
-fn a_method_that_opens_a_window_is_not_offered() {
+fn an_invented_name_answers_not_supported_on_both_paths() {
     let s = setup(&fixtures::echo());
+    assert_eq!(by_frame(&s, "extension_not_a_method", &empty()), Err(8000));
     assert_eq!(
-        by_backend(&s, "extension_dialog_confirm", &json!({"message": "?"})),
+        by_backend(&s, "extension_not_a_method", &empty()),
         Err(8000)
     );
+}
+
+/// SC-003: every bridge method except `extension_backend_call` gives the backend the answer it
+/// gives the frame for the same request (compared by code or result). A method whose outcome is
+/// a permission prompt is compared by code, because the question itself is raised after the
+/// invocation (research R7).
+#[test]
+fn every_method_answers_a_backend_as_it_answers_the_frame() {
+    let s = setup(&fixtures::echo());
+    for method in all_methods() {
+        if method.name == "extension_backend_call" {
+            continue;
+        }
+        let frame = by_frame(&s, method.name, &empty());
+        let backend = by_backend(&s, method.name, &empty());
+        assert_ne!(backend, Err(8000), "{} is withheld", method.name);
+        assert_eq!(backend, frame, "{}", method.name);
+    }
 }
 
 #[test]
@@ -232,5 +262,135 @@ fn after_a_stored_denial_the_call_ends_with_the_denial() {
             assert_eq!(error.code.as_u16(), 1002);
         }
         other => panic!("the denial: {other:?}"),
+    }
+}
+
+// Parity with a grant (acceptance 2.1a, 2.3): what the extension's own grants allow, the backend
+// may do, and what they do not allow asks as it asks the frame.
+
+/// A folder with one file, made before the component so its path can be put into the component.
+fn a_file() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let dir = tempfile::tempdir().expect("a temp folder");
+    let base = std::fs::canonicalize(dir.path()).expect("canonical");
+    let folder = base.join("granted");
+    std::fs::create_dir_all(&folder).expect("folder");
+    let file = folder.join("note.txt");
+    std::fs::write(&file, "inside").expect("file");
+    (dir, folder, file)
+}
+
+/// A file-system environment on the setup's host that reaches below `base`.
+fn reach(s: &Setup, base: &std::path::Path) {
+    use crate::extensions::fs::test_support::FakeDialogs;
+    use crate::extensions::fs::FsEnvironment;
+    use crate::files::test_support::PathOpener;
+
+    s.ctx.host.fs.set_environment(FsEnvironment {
+        denied: crate::files::local::OwnPlaces::new(vec![base.join("haex-data")]),
+        known: vec![("home", base.to_path_buf())],
+        dialogs: std::sync::Arc::new(FakeDialogs::default()),
+        scratch: base.join("scratch"),
+        free_paths: true,
+        opener: std::sync::Arc::new(PathOpener {
+            roots: None,
+            documents: None,
+        }),
+    });
+}
+
+/// The extension may read below `folder`.
+fn grant_files(s: &Setup, folder: &std::path::Path) {
+    use crate::extensions::permissions::store::{self, NewPermission};
+    use crate::extensions::permissions::VAULT_WIDE;
+
+    let (id, target) = (s.extension, folder.to_string_lossy().into_owned());
+    s.vault
+        .write_blocking(move |tx| {
+            store::put(
+                tx,
+                id,
+                &NewPermission {
+                    kind: "filesystem",
+                    action: "read",
+                    target: &target,
+                    status: "granted",
+                    declared: false,
+                    vault_device_uuid: VAULT_WIDE,
+                },
+                1,
+            )
+            .map(drop)
+            .map_err(Into::into)
+        })
+        .expect("grant");
+}
+
+fn read_params(file: &std::path::Path) -> String {
+    json!({ "path": file.to_string_lossy() }).to_string()
+}
+
+#[test]
+fn a_component_reads_a_file_its_extension_may_read_and_gets_the_frames_bytes() {
+    let (dir, folder, file) = a_file();
+    let component = fixtures::calls_host("extension_filesystem_read_file", &read_params(&file));
+    let s = setup(&component);
+    reach(&s, dir.path());
+    grant_files(&s, &folder);
+    let frame = by_frame(
+        &s,
+        "extension_filesystem_read_file",
+        &serde_json::from_str(&read_params(&file)).expect("json"),
+    )
+    .expect("the frame reads");
+    assert_eq!(frame, json!("aW5zaWRl"));
+    let outcome = super::run_call(&s.ctx, &json!({"operation": "go"}), &RunBounds::DEFAULT);
+    assert_eq!(outcome, Ok(frame));
+}
+
+#[test]
+fn without_the_grant_a_component_ends_with_the_frames_1004_and_the_question_is_open() {
+    let (dir, _folder, file) = a_file();
+    let component = fixtures::calls_host("extension_filesystem_read_file", &read_params(&file));
+    let s = setup(&component);
+    reach(&s, dir.path());
+    // The backend's call comes first, so the one open question is the one it caused.
+    let outcome = crate::extensions::bridge::dispatch::call(
+        &s.ctx,
+        "extension_backend_call",
+        &json!({"operation": "go"}),
+    );
+    match outcome {
+        Err(error) => assert_eq!(error.code.as_u16(), 1004, "the frame gets the prompt"),
+        other => panic!("the prompt: {other:?}"),
+    }
+    assert_eq!(s.questions(), 1, "one question is open for the user");
+    let frame = by_frame(
+        &s,
+        "extension_filesystem_read_file",
+        &serde_json::from_str(&read_params(&file)).expect("json"),
+    );
+    assert_eq!(
+        frame,
+        Err(1004),
+        "the frame's own call gets the same answer"
+    );
+}
+
+#[test]
+fn a_component_that_fetches_an_address_without_a_grant_gets_the_frames_1004() {
+    let params = r#"{"url":"https://no-grant.example.invalid/"}"#;
+    let component = fixtures::calls_host("extension_web_fetch", params);
+    let s = setup(&component);
+    let frame = by_frame(
+        &s,
+        "extension_web_fetch",
+        &serde_json::from_str(params).expect("json"),
+    );
+    assert_eq!(frame, Err(1004));
+    match super::run_call(&s.ctx, &json!({"operation": "go"}), &RunBounds::DEFAULT) {
+        Err(super::error::InvocationError::Permission(error)) => {
+            assert_eq!(error.code.as_u16(), 1004);
+        }
+        other => panic!("the prompt: {other:?}"),
     }
 }

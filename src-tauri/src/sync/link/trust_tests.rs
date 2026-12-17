@@ -154,6 +154,7 @@ async fn an_abort_or_another_message_instead_of_the_lists_ends_the_link() {
     let other = LinkMessage::ResumeAccept {
         nonce_h: [0; 32],
         total_remaining: 0,
+        schema: crate::sync::handshake::local_schema(),
         mac_h: [0; 32],
     };
     let (result, _) = receive(&joiner, &other).await;

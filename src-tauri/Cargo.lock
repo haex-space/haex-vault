@@ -933,7 +933,7 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=f328159b6305ceb82bd6a7b46fba3e189273ed03#f328159b6305ceb82bd6a7b46fba3e189273ed03"
+source = "git+https://github.com/haexhub/haex-brain?rev=d024446ed20f172b30d9604606ff6ef9e0562c79#d024446ed20f172b30d9604606ff6ef9e0562c79"
 dependencies = [
  "regex",
  "serde",
@@ -948,7 +948,7 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=f328159b6305ceb82bd6a7b46fba3e189273ed03#f328159b6305ceb82bd6a7b46fba3e189273ed03"
+source = "git+https://github.com/haexhub/haex-brain?rev=d024446ed20f172b30d9604606ff6ef9e0562c79#d024446ed20f172b30d9604606ff6ef9e0562c79"
 dependencies = [
  "brain-core",
  "gix",
@@ -962,6 +962,19 @@ dependencies = [
  "regex",
  "reqwest",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "brain-store"
+version = "0.1.0"
+source = "git+https://github.com/haexhub/haex-brain?rev=d024446ed20f172b30d9604606ff6ef9e0562c79#d024446ed20f172b30d9604606ff6ef9e0562c79"
+dependencies = [
+ "brain-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -4490,6 +4503,7 @@ dependencies = [
  "base64 0.23.1",
  "brain-core",
  "brain-sources",
+ "brain-store",
  "calamine",
  "chacha20poly1305 0.10.1",
  "ciborium",
@@ -4642,8 +4656,8 @@ dependencies = [
 
 [[package]]
 name = "haex-crdt"
-version = "0.6.6"
-source = "git+https://github.com/haexmas/haex-crdt?tag=v0.6.6#df5387b61abe2fa27367af217bf113ef36b29b9e"
+version = "0.6.7"
+source = "git+https://github.com/haexmas/haex-crdt?tag=v0.6.7#bef022b5116011ff2159b7d1ae732c536e58e0c2"
 dependencies = [
  "base64 0.22.1",
  "fs2",

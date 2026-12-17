@@ -258,18 +258,20 @@ interface AddProviderResult {
 
 /**
  * `add_provider` with the stand-in's base address and a generated key, then `load_model` for the
- * stand-in's model. Returns the model id (`<provider id>:stand-in-model`).
+ * stand-in's model. Returns the model id (`<provider id>:stand-in-model`). `name` is the provider's
+ * name in the model list; a scenario with several providers gives each its own.
  */
 export async function connectProvider(
   instance: FlowInstance,
   provider: Provider,
+  name = 'stand-in',
 ): Promise<string> {
   const added = unwrap<AddProviderResult>(
     'add_provider',
     await instance.invoke('add_provider', {
       args: {
         kind: 'api_key',
-        name: 'stand-in',
+        name,
         adapter: 'anthropic',
         baseUrl: provider.baseUrl,
         apiKey: generateSecret(),

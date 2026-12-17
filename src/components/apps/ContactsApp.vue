@@ -62,6 +62,7 @@ useContactsHeader(() => visible.value, toggle, actions)
           class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
           :inert="overlaying || undefined"
         >
+          <ContactsDuplicatesBanner @review="actions.mergeDuplicates()" />
           <WmRouterView />
         </main>
       </ContactsContextMenu>
@@ -75,6 +76,7 @@ useContactsHeader(() => visible.value, toggle, actions)
       @close="actions.groupBeingDeleted.value = null"
       @deleted="afterGroupDelete"
     />
+    <ContactsDuplicatesDialog v-model:open="actions.duplicatesOpen.value" />
     <ContactsDeleteDialog
       v-model:open="actions.deleteOpen.value"
       :ids="

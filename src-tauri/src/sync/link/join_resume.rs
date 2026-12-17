@@ -1,6 +1,6 @@
 //! What the running join does after the connection broke (spec 106, FR-010 to FR-013, research
 //! R4, R8): it keeps the partly filled vault, shows the link as paused, and lets
-//! [`resume_loop`](crate::sync::link::resume_loop) try to continue it on `haex-link-resume/1`.
+//! [`resume_loop`](crate::sync::link::resume_loop) try to continue it on `haex-link-resume/2`.
 //!
 //! A child of [`super`], which owns the state it updates. The real tries (dial, exchange) are
 //! here; the timing and the rules are the loop's.

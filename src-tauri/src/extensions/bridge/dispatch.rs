@@ -4,12 +4,12 @@
 //! call of a disabled extension "disabled" (8002).
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::frames::{FrameSession, FrameSource};
+use crate::extensions::backend::clock::InvocationClock;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::host::ExtensionHost;
 use crate::storage::query::Query;
@@ -30,12 +30,12 @@ pub struct CallContext {
     /// This device's `vault_device_uuid`.
     pub device: Uuid,
     /// Only backend host calls set this, so blocking SQL also respects the enclosing invocation.
-    pub backend_deadline: Option<Instant>,
+    pub backend_deadline: Option<Arc<InvocationClock>>,
     pub emitter: Arc<dyn Emit>,
 }
 
 pub use super::allowlist::all_methods;
-use super::backend_methods::BACKEND_METHODS;
+use super::backend_methods::backend_allows;
 
 pub type Handler = fn(&CallContext, &Value) -> Result<Value, BridgeError>;
 
@@ -89,10 +89,10 @@ pub fn call(ctx: &CallContext, method: &str, params: &Value) -> Result<Value, Br
     Err(BridgeError::not_supported())
 }
 
-/// [`call`] for a backend's `host.call` (spec 110): only the methods of
-/// [`BACKEND_METHODS`] exist, any other name answers "not supported" as an unknown method does for a
-/// frame. The context is the frame session's of the invocation, so the permission checks, the
-/// prompt and the SQL checks are the ones of the frame's own call.
+/// [`call`] for a backend's `host.call` (spec 110): every method of the frame. A name that
+/// [`backend_allows`] refuses (`extension_backend_call`, an unknown name) answers "not supported"
+/// as an unknown method does for a frame. The context is the frame session's of the invocation,
+/// so the permission checks, the prompt and the SQL checks are the ones of the frame's own call.
 pub fn call_as_backend(
     ctx: &CallContext,
     method: &str,
@@ -104,7 +104,7 @@ pub fn call_as_backend(
             "unknown frame",
         ));
     }
-    if !BACKEND_METHODS.contains(&method) {
+    if !backend_allows(method) {
         return Err(BridgeError::not_supported());
     }
     call(ctx, method, params)

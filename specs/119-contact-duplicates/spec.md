@@ -89,7 +89,8 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   winner's value stays and the loser's value is appended to the winner's note with its field name and source
   contact id. Repeated passes MUST NOT append it again.
 - Contacts with several names (nickname, other order of given and family name) match by the key set of 051 R8.
-- An agent or extension holds a contact id of the loser: reads of that id answer with the winner (FR-009).
+- An agent or extension holds a contact id of the loser: it answers "no such contact" (FR-009), while the phone
+  sync resolves its device-local stale mapping through the hidden merge redirect.
 - The pass runs while the phone's contact run is active on this device: it waits and runs afterwards.
 
 ## Requirements
@@ -109,10 +110,12 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   value to the winner's note with the field name and source contact id, idempotently, (c) move group memberships,
   (d) re-point every phone link (`haex_contacts_phone_links`),
   (e) create the targets of the losers for the winner, (f) re-point every other reference found by the inventory of
-  T001, and only then (g) delete the losers.
-- **FR-005**: Every row a merge creates MUST have a derived id (UUIDv5 of the winner's id and the id of the row it
-  copies, as 051 does for targets, links and members), so that merges on two devices create the same rows and
-  per-column conflict resolution makes them one.
+  T001, and only then (g) retire the losers as hidden redirects to the winner. The loser id stays resolvable for
+  device-local phone mappings left behind while offline.
+- **FR-005**: A merge MUST NOT create a row with a random id. Rows it moves (values, cards, phone links) keep their
+  ids and change only their contact; rows it creates (targets, group memberships) use the derived ids of 051
+  (`target_id`, `member_id`); the position of a moved value follows from the order of the data. So merges on two
+  devices write the same rows, and per-column conflict resolution makes them one.
 - **FR-006**: The "Possible duplicates" overview MUST list uncertain pairs and, when FR-007 holds a pass back, the
   clear groups, each with the names, numbers and addresses of its contacts and the winner, and MUST merge only what
   the person selects. The default for a pair is "keep apart".
@@ -122,17 +125,19 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
   those phones); if no phone links are affected, use all address-book contacts. This applies 051 R9's stricter
   phone-linked denominator even though the duplicate pass waits until a phone run has ended. It then shows the groups
   for confirmation.
-- **FR-008**: A pair the person kept apart MUST be remembered, synchronised, until a name, number or address of one
-  contact changes.
-- **FR-009**: A contact id that no longer exists because of a merge MUST resolve to the winner for agents,
-  extensions and the chat, via a synchronised redirect row. The redirect is kept until no peer holds the id
-  (inventory in T001 decides how long).
+- **FR-008**: A pair the person kept apart MUST be remembered on this device until a name, number or address of one
+  contact changes. The decision is device-local (`haex_contacts_kept_apart_no_sync`): a new synchronised table would
+  raise the trigger version and stop devices of different versions from syncing, for a hint about what a screen asks.
+- **FR-009**: A retired contact id answers like the id of any deleted contact to address-book and extension callers.
+  The phone sync alone follows the hidden redirect, preserving device-local raw-contact mappings that were not
+  available to the device that performed the merge.
 - **FR-010**: The automatic pass MUST run after a sync has applied changes to contact tables, debounced, and never
   while a phone contact run is active on this device.
-- **FR-011**: A merge MUST NOT write to the phone. The phone follows through the re-pointed links, and the phone's
+- **FR-011**: A merge MUST NOT write to the phone. The phone follows through the re-pointed links and hidden redirects, and the phone's
   run deletes a raw contact only when its link points to no contact (051 FR-016 safeguards stay).
-- **FR-012**: Every merge MUST leave an entry in the message history (spec 117): which contacts merged, by which
-  rule (automatic or chosen), with the winner. The entry carries names, never the values.
+- **FR-012**: Every merge MUST leave a line in the diagnostic log: how many contacts merged and by which rule
+  (automatic or chosen). The line carries counts, never names or values. (An entry in the message history of
+  spec 117 is for what the person was shown; the merge shows its result in the address book itself.)
 - **FR-013**: Merging MUST NOT lose a value: after a merge, every value of every loser is on the winner, or the
   merge did not run.
 
@@ -141,7 +146,6 @@ The address book has "Merge duplicates". It shows the overview of FR-006 and mer
 - **Duplicate group**: contacts that one person holds more than once; clear or uncertain.
 - **Winner / loser**: the contact that stays, by FR-003, and the ones merged into it.
 - **Kept-apart pair**: a decision of the person that two contacts are different.
-- **Contact redirect**: loser id → winner id, for references held elsewhere.
 
 ## Success Criteria
 

@@ -3,11 +3,13 @@
 //! extension's manifest: every host request goes through the same dispatch as the frame's.
 
 pub mod caller;
+pub mod clock;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fixtures;
 pub mod gate;
 pub mod host_call;
+pub mod host_runner;
 pub mod install_check;
 pub mod invoke;
 pub mod limits;
@@ -22,6 +24,8 @@ mod bounds_tests;
 #[cfg(test)]
 mod bundle_roundtrip_tests;
 #[cfg(test)]
+mod close_tests;
+#[cfg(test)]
 mod host_call_tests;
 #[cfg(test)]
 mod isolation_tests;
@@ -32,12 +36,16 @@ mod log_tests;
 #[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
+mod user_wait_tests;
+#[cfg(test)]
 mod world_tests;
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::{json, Value};
 
+use self::clock::InvocationClock;
 use self::error::InvocationError;
 use self::host_call::SessionBridge;
 use self::limits::RunBounds;
@@ -99,6 +107,17 @@ pub(crate) fn log_failure(ctx: &CallContext, class: &str, message: &str) {
     );
 }
 
+/// Cancels every backend call when the vault session ends (FR-027, research R14): the token is
+/// the vault gate's, fired by `request_close`. Spawn it once per session; it ends after the
+/// cancel. Without it a call blocked in a host call would hold the drain until its own bound.
+pub async fn cancel_on_close(
+    token: tokio_util::sync::CancellationToken,
+    host: Arc<crate::extensions::host::ExtensionHost>,
+) {
+    token.cancelled().await;
+    host.backend_gate.cancel_all();
+}
+
 /// [`call`] with the bounds a test chooses.
 pub(crate) fn run_call(
     ctx: &CallContext,
@@ -106,10 +125,11 @@ pub(crate) fn run_call(
     bounds: &RunBounds,
 ) -> Result<Value, InvocationError> {
     let (operation, payload) = parameters(params)?;
-    let deadline = Instant::now() + bounds.wall_clock;
+    let clock = Arc::new(InvocationClock::new(Instant::now() + bounds.wall_clock));
+    let deadline = clock.deadline();
     let extension = ctx.session.extension_id;
     source::check(ctx)?;
-    if Instant::now() >= deadline {
+    if clock.expired() {
         return Err(InvocationError::Timeout);
     }
     // Inside the gate until the call is over: an update waits for it; a call that waits through
@@ -128,9 +148,14 @@ pub(crate) fn run_call(
     let prepared = source::load(ctx, bounds)?;
     invoke::run(
         &prepared,
-        Box::new(SessionBridge::new(ctx, deadline)),
+        Box::new(SessionBridge::with_cancel(
+            ctx,
+            Arc::clone(&clock),
+            Arc::clone(entered.cancel()),
+            bounds,
+        )),
         bounds,
-        deadline,
+        &clock,
         entered.cancel(),
         operation,
         payload,

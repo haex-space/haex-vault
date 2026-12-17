@@ -155,6 +155,8 @@ pub(crate) struct Setup {
     _dir: tempfile::TempDir,
     pub db: Database,
     pub vault: VaultDb,
+    /// The gate `vault` belongs to: a test closes the vault session through it.
+    pub gate: VaultGate,
     pub ctx: CallContext,
     pub recorded: Arc<Recorded>,
     pub extension: Uuid,
@@ -176,9 +178,8 @@ pub(crate) fn setup_without_backend() -> Setup {
 /// Install `bytes` and open a frame of it.
 pub(crate) fn setup_bundle(bytes: &[u8]) -> Setup {
     let (dir, db) = open_test_vault();
-    let vault = VaultGate::new()
-        .vault_db(Arc::new(db.clone()))
-        .expect("vault");
+    let gate = VaultGate::new();
+    let vault = gate.vault_db(Arc::new(db.clone())).expect("vault");
     let device = vault
         .read_blocking(|q| known_devices::list_devices(q))
         .expect("devices")[0]
@@ -207,6 +208,7 @@ pub(crate) fn setup_bundle(bytes: &[u8]) -> Setup {
         _dir: dir,
         db,
         vault,
+        gate,
         ctx,
         recorded,
         extension,
@@ -296,9 +298,8 @@ pub(crate) fn setup_pair(component: &[u8]) -> Setup {
     );
     let backed = bundle(component, Some(BACKEND), "{}");
     let (dir, db) = open_test_vault();
-    let vault = VaultGate::new()
-        .vault_db(Arc::new(db.clone()))
-        .expect("vault");
+    let gate = VaultGate::new();
+    let vault = gate.vault_db(Arc::new(db.clone())).expect("vault");
     let device = vault
         .read_blocking(|q| known_devices::list_devices(q))
         .expect("devices")[0]
@@ -324,6 +325,7 @@ pub(crate) fn setup_pair(component: &[u8]) -> Setup {
         _dir: dir,
         db,
         vault: vault.clone(),
+        gate,
         ctx: CallContext {
             db: vault,
             host,

@@ -5,6 +5,7 @@
 
 pub mod cards;
 pub mod contacts;
+pub mod duplicates;
 pub mod phone;
 pub mod targets;
 
