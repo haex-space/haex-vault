@@ -185,3 +185,73 @@ fn an_ipv6_literal_has_the_spelling_of_a_request_host() {
     );
     assert_eq!(pattern.class, Loopback);
 }
+
+#[test]
+fn the_loopback_hosts_are_one_set_and_scheme_port_and_path_still_count() {
+    use crate::extensions::permissions::WebRequest;
+    let request = |url: &str| {
+        WebRequest::parse(url)
+            .unwrap_or_else(|| panic!("{url} should parse"))
+            .with_class(Loopback)
+    };
+    for grant in [
+        "http://127.0.0.1:3791/*",
+        "http://localhost:3791/*",
+        "http://[::1]:3791/*",
+        "loopback+http://localhost:3791/*",
+    ] {
+        let pattern = parse_url_target(grant).unwrap_or_else(|| panic!("{grant} should parse"));
+        for covered in [
+            "http://127.0.0.1:3791/a",
+            "http://localhost:3791/a",
+            "http://localhost.:3791/a",
+            "http://[::1]:3791/a",
+        ] {
+            assert!(
+                pattern.matches(&request(covered)),
+                "grant {grant} should cover {covered}"
+            );
+        }
+        for not_covered in [
+            "http://127.0.0.1:3792/a",
+            "https://127.0.0.1:3791/a",
+            "http://127.0.0.2:3791/a",
+            "http://[::ffff:127.0.0.1]:3791/a",
+            "http://app.localhost:3791/a",
+        ] {
+            assert!(
+                !pattern.matches(&request(not_covered)),
+                "grant {grant} should not cover {not_covered}"
+            );
+        }
+    }
+    let narrow = parse_url_target("http://127.0.0.1:3791/api/").expect("a path");
+    assert!(
+        !narrow.matches(&request("http://localhost:3791/other")),
+        "the path of {narrow:?} still counts across spellings"
+    );
+}
+
+#[test]
+fn a_zone_identifier_is_no_address() {
+    use crate::extensions::permissions::WebRequest;
+    for url in [
+        "http://[fe80::1%25eth0]/",
+        "http://[fe80::1%eth0]/",
+        "ws://[fe80::1%25eth0]:8080/",
+    ] {
+        assert!(
+            WebRequest::parse_socket(url).is_none(),
+            "{url} names an interface and should not parse"
+        );
+    }
+    for target in [
+        "lan+http://[fe80::1%25eth0]/*",
+        "lan+http://[fe80::1%eth0]:8080/*",
+    ] {
+        assert!(
+            parse_url_target(target).is_none(),
+            "{target} should not be a grant"
+        );
+    }
+}

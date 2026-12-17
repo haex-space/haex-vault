@@ -40,6 +40,17 @@ pub fn class_covers(grant: AddressClass, request: AddressClass) -> bool {
     grant == request
 }
 
+/// The hosts that name this computer's loopback interface in an address: a grant for one of them
+/// covers the others (spec 123 FR-012), with scheme, port and path still compared. Other
+/// loopback spellings (`127.0.0.2`, `*.localhost`, `[::ffff:7f00:1]`) are not part of the set.
+const LOOPBACK_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
+
+/// Whether a grant for `pattern` covers a request for `host` because both are in the loopback set.
+pub fn same_loopback_host(pattern: &HostPattern, host: &str) -> bool {
+    matches!(pattern, HostPattern::Exact(own) if LOOPBACK_HOSTS.contains(&own.as_str()))
+        && LOOPBACK_HOSTS.contains(&host)
+}
+
 /// The marker text of a class; `None` for public, which has none.
 pub fn marker_of(class: AddressClass) -> Option<&'static str> {
     match class {

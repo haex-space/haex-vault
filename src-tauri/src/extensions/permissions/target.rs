@@ -7,7 +7,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use super::address_grant::{class_covers, parse_url_target, PortPattern};
+use super::address_grant::{class_covers, parse_url_target, same_loopback_host, PortPattern};
 use super::model::PermissionKind;
 use crate::extensions::ids::{ExtensionName, ExtensionTable, PublicKey, TablePrefix};
 use crate::net_class::AddressClass;
@@ -323,7 +323,7 @@ impl UrlPattern {
     pub fn matches(&self, url: &WebRequest) -> bool {
         self.scheme == url.scheme
             && class_covers(self.class, url.class)
-            && self.host.matches(&url.host)
+            && (self.host.matches(&url.host) || same_loopback_host(&self.host, &url.host))
             && self.port.matches(url.port)
             && if self.path_prefix {
                 url.path.starts_with(&self.path)
