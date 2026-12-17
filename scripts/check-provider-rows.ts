@@ -1,0 +1,290 @@
+// `pnpm check:provider-rows` (spec 121): what a provider row and the header of a provider's view
+// say, and in which order the rows come. The pure module is loaded with Node type stripping.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { CliToolStatusLike } from '../src/lib/cli-tools.ts'
+import {
+  endpointState,
+  lineText,
+  providerListEntries,
+  vendorState,
+  type Msg,
+  type VendorFacts,
+} from '../src/lib/providers/rowState.ts'
+
+function status(overrides: Partial<CliToolStatusLike> = {}): CliToolStatusLike {
+  return {
+    state: 'installed',
+    reason: null,
+    isolation: 'best_effort',
+    installedVersion: '2.1.311',
+    previousVersion: null,
+    untested: false,
+    outdated: false,
+    latestListedVersion: '2.1.311',
+    downloadBytes: 293_776_752,
+    ...overrides,
+  }
+}
+
+/** A readable form of a piece, so a failing assertion names what the line said. */
+function render(msg: Msg): string {
+  if ('text' in msg) return msg.text
+  if (msg.count !== undefined) return `${msg.key}#${msg.count}`
+  const params = msg.params
+    ? `(${Object.entries(msg.params)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(',')})`
+    : ''
+  return `${msg.key}${params}`
+}
+
+function line(facts: VendorFacts): string {
+  return lineText(vendorState(facts), render)
+}
+
+const base = { connected: false, connecting: false }
+
+test('a tool that is not installed says so with the size of the download', () => {
+  const facts = {
+    ...base,
+    status: status({ state: 'not_installed', installedVersion: null }),
+  }
+  assert.equal(
+    line(facts),
+    'settings.cliTools.line.notInstalledSize(download=294 MB)',
+  )
+  assert.equal(vendorState(facts).tone, 'neutral')
+})
+
+test('without a known size the line names no size', () => {
+  const facts = {
+    ...base,
+    status: status({
+      state: 'not_installed',
+      installedVersion: null,
+      downloadBytes: null,
+    }),
+  }
+  assert.equal(line(facts), 'settings.cliTools.line.notInstalled')
+})
+
+test('an installed tool that is not signed in is a warning with its version first', () => {
+  const state = vendorState({ ...base, status: status() })
+  assert.equal(
+    lineText(state, render),
+    'settings.cliTools.line.version(version=2.1.311) · settings.cliDelegate.notConnected',
+  )
+  assert.equal(state.tone, 'warning')
+  assert.equal(state.tail?.success, false)
+})
+
+test('a connected tool is ready and its tail is a success', () => {
+  const state = vendorState({ ...base, connected: true, status: status() })
+  assert.equal(state.tone, 'ready')
+  assert.deepEqual(state.tail, {
+    msg: { key: 'settings.cliDelegate.connected' },
+    success: true,
+  })
+})
+
+test('a running sign-in is neutral and says it is connecting', () => {
+  const state = vendorState({ ...base, connecting: true, status: status() })
+  assert.equal(state.tone, 'neutral')
+  assert.equal(
+    state.tail?.msg && render(state.tail.msg),
+    'settings.cliDelegate.connecting',
+  )
+})
+
+test('an install in progress shows the phase, the percentage and the speed', () => {
+  const state = vendorState({
+    ...base,
+    status: status({ state: 'installing', installedVersion: null }),
+    progress: {
+      phase: 'downloading',
+      bytesDone: 50_000_000,
+      bytesTotal: 100_000_000,
+    },
+    speedText: '8.3 MB/s',
+  })
+  assert.equal(
+    lineText(state, render),
+    'settings.cliTools.phase.downloading · settings.cliTools.downloadProgress(percent=50,done=50 MB,total=100 MB) · 8.3 MB/s',
+  )
+  assert.equal(state.tone, 'neutral')
+  assert.equal(state.tail, null)
+})
+
+test('an install without a known size shows only the phase', () => {
+  const state = vendorState({
+    ...base,
+    status: status({ state: 'installing', installedVersion: null }),
+    progress: { phase: 'verifying', bytesDone: 0, bytesTotal: 0 },
+  })
+  assert.equal(lineText(state, render), 'settings.cliTools.phase.verifying')
+})
+
+test('an update in progress keeps the version in use and the sign-in tail', () => {
+  const state = vendorState({
+    ...base,
+    connected: true,
+    status: status({ state: 'installing' }),
+    progress: { phase: 'unpacking', bytesDone: 0, bytesTotal: 0 },
+  })
+  assert.equal(state.tail, null)
+  assert.equal(state.lead.length, 1)
+})
+
+test('an update on offer sets the mark and a note, and keeps the tone ready', () => {
+  const state = vendorState({
+    ...base,
+    connected: true,
+    status: status({
+      state: 'update_available',
+      latestListedVersion: '2.1.320',
+    }),
+  })
+  assert.equal(state.updateMark, true)
+  assert.deepEqual(state.notes.map(render), [
+    'settings.cliTools.updateAvailable(version=2.1.320)',
+  ])
+  assert.equal(state.tone, 'ready')
+})
+
+test('an update that has not finished a request offers the way back and no mark', () => {
+  const state = vendorState({
+    ...base,
+    connected: true,
+    status: status({ state: 'update_available', previousVersion: '2.1.300' }),
+  })
+  assert.equal(state.updateMark, false)
+  assert.deepEqual(state.notes.map(render), [
+    'settings.cliTools.unconfirmed(previous=2.1.300)',
+  ])
+})
+
+test('an outdated or untested version is noted; outdated is a warning', () => {
+  const outdated = vendorState({
+    ...base,
+    connected: true,
+    status: status({ outdated: true }),
+  })
+  assert.deepEqual(outdated.notes.map(render), ['settings.cliTools.outdated'])
+  assert.equal(outdated.tone, 'warning')
+  const untested = vendorState({
+    ...base,
+    connected: true,
+    status: status({ untested: true }),
+  })
+  assert.deepEqual(untested.notes.map(render), ['settings.cliTools.untested'])
+  assert.equal(untested.tone, 'ready')
+})
+
+test('unverified approvals make a connected tool a warning', () => {
+  const state = vendorState({
+    ...base,
+    connected: true,
+    approvalsUnverified: true,
+    status: status(),
+  })
+  assert.equal(state.tone, 'warning')
+})
+
+test('a program that must be installed again is an error', () => {
+  const incomplete = vendorState({
+    ...base,
+    status: status({
+      state: 'needs_reinstall',
+      reason: 'incomplete',
+      installedVersion: null,
+    }),
+  })
+  assert.equal(incomplete.tone, 'error')
+  assert.equal(
+    lineText(incomplete, render),
+    'settings.cliTools.state.needsReinstallIncomplete',
+  )
+  const platform = vendorState({
+    ...base,
+    status: status({
+      state: 'needs_reinstall',
+      reason: 'platform',
+      installedVersion: null,
+    }),
+  })
+  assert.equal(
+    lineText(platform, render),
+    'settings.cliTools.state.needsReinstallPlatform',
+  )
+})
+
+test('an unsupported platform or a missing tested version is an error', () => {
+  for (const state of ['unsupported', 'no_tested_version'] as const) {
+    const result = vendorState({
+      ...base,
+      status: status({ state, installedVersion: null }),
+    })
+    assert.equal(result.tone, 'error', state)
+  }
+})
+
+test('without a status the row says it is unavailable, unless a connection is stored', () => {
+  assert.equal(line({ ...base }), 'settings.cliTools.statusUnavailable')
+  assert.equal(vendorState({ ...base }).tone, 'neutral')
+  const connected = vendorState({ ...base, connected: true })
+  assert.equal(
+    lineText(connected, render),
+    'settings.cliTools.statusUnavailable · settings.cliDelegate.connected',
+  )
+  assert.equal(connected.tone, 'ready')
+})
+
+test('an endpoint shows its address and its models; no models is a warning', () => {
+  const ready = endpointState({
+    baseUrl: 'http://gpu:11434/v1',
+    modelCount: 14,
+  })
+  assert.equal(
+    lineText(ready, render),
+    'http://gpu:11434/v1 · settings.modelServers.models#14',
+  )
+  assert.equal(ready.tone, 'ready')
+  const empty = endpointState({ baseUrl: null, modelCount: 0 })
+  assert.equal(lineText(empty, render), 'settings.modelServers.models#0')
+  assert.equal(empty.tone, 'warning')
+})
+
+test('the list is the listed vendors in catalog order, the endpoints by name, then the local models', () => {
+  const entries = providerListEntries({
+    vendors: ['claude', 'codex', 'abacusai'],
+    vendorListed: (vendor) => vendor !== 'codex',
+    endpoints: [
+      { id: 'b', name: 'School server' },
+      { id: 'a', name: 'GPU machine' },
+    ],
+  })
+  assert.deepEqual(
+    entries.map((entry) => `${entry.kind}:${entry.key}`),
+    [
+      'vendor:claude',
+      'vendor:abacusai',
+      'endpoint:a',
+      'endpoint:b',
+      'local:local',
+    ],
+  )
+})
+
+test('with no vendor listed (a phone) the list has endpoints and the local models only', () => {
+  const entries = providerListEntries({
+    vendors: ['claude', 'codex', 'abacusai'],
+    vendorListed: () => false,
+    endpoints: [],
+  })
+  assert.deepEqual(
+    entries.map((entry) => entry.kind),
+    ['local'],
+  )
+})

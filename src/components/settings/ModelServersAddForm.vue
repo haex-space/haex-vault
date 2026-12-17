@@ -1,25 +1,20 @@
 <script setup lang="ts">
 /**
- * "Modell-Server" (spec 055 US5, T056): OpenAI-compatible servers such as a GPU machine, a school
- * server or a cloud API, each with its address and an optional key. A row leads to the server's
- * models; below the list a form adds one, and haex-vault reads its models at once. A failed read keeps
- * the server and says why in a toast; with a wrong key the user removes it and adds it again.
- * Writes run the catalog actions.
+ * The form that adds an OpenAI-compatible server (spec 055 US5, T056): a name, an address and an
+ * optional key; haex-vault reads the server's models at once. A failed read keeps the server and
+ * says why in a toast; with a wrong key the user removes it and adds it again. The list of the
+ * servers is part of the providers list now (spec 121); this form stays below it until the
+ * "Add provider" entry replaces it (stage F). Writes run the catalog actions.
  */
 import { toast } from 'vue-sonner'
-import type { Provider } from '~/composables/useProviders'
-import { addressProblem, OPENAI_COMPATIBLE } from '~/lib/models/servers'
+import { addressProblem } from '~/lib/models/servers'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const { input: inputFieldLabels, password: passwordFieldLabels } =
   useFieldLabels()
 const router = useTabRouter()
-const { listAsync, listModelsAsync } = useProviders()
 const addServer = useActionOrThrow('settings.servers.add')
-
-const servers = ref<Provider[]>([])
-const modelCounts = ref<Record<string, number>>({})
 
 const name = ref('')
 const address = ref('')
@@ -31,29 +26,6 @@ const problem = computed(() => addressProblem(address.value))
 const canAdd = computed(
   () => name.value.trim() !== '' && problem.value === null && !busy.value,
 )
-
-async function reloadAsync() {
-  try {
-    const all = await listAsync()
-    servers.value = all.filter((p) => p.adapter === OPENAI_COMPATIBLE)
-    const counts: Record<string, number> = {}
-    await Promise.all(
-      servers.value.map(async (server) => {
-        counts[server.id] = (await listModelsAsync(server.id)).length
-      }),
-    )
-    modelCounts.value = counts
-  } catch (error) {
-    toast.error(errString(error))
-  }
-}
-
-function description(server: Provider): string {
-  return [
-    server.baseUrl ?? '',
-    t('settings.modelServers.models', modelCounts.value[server.id] ?? 0),
-  ].join(' · ')
-}
 
 async function addAsync() {
   tried.value = true
@@ -77,7 +49,6 @@ async function addAsync() {
           reason: added.refreshError,
         }),
       )
-      await reloadAsync()
     } else {
       await router.push(`/ai/providers/${added.providerId}`)
     }
@@ -87,29 +58,10 @@ async function addAsync() {
     busy.value = false
   }
 }
-
-onMounted(reloadAsync)
-onVaultTablesChanged(['providers', 'models'], reloadAsync)
 </script>
 
 <template>
   <section class="flex flex-col gap-3" data-testid="model-servers">
-    <p class="px-1 text-sm text-muted-foreground">
-      {{ t('settings.modelServers.intro') }}
-    </p>
-
-    <SettingsGroup v-if="servers.length > 0">
-      <SettingsRow
-        v-for="server in servers"
-        :key="server.id"
-        icon="lucide:server"
-        :title="server.name"
-        :description="description(server)"
-        :to="`/ai/providers/${server.id}`"
-        data-testid="model-server-row"
-      />
-    </SettingsGroup>
-
     <SettingsGroup :label="t('settings.modelServers.add')">
       <div class="flex flex-col gap-4 p-4">
         <UiInput

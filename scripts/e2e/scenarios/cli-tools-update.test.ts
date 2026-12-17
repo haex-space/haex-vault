@@ -108,34 +108,21 @@ scenario('cli-tools-update', { timeoutMs: 300_000 }, async (ctx) => {
         [],
       )
 
-    // The row shows its actions as buttons from a container width of 48 rem and in a menu below
-    // it, as the window of the suite is narrow: click the button when it is laid out, else open
-    // the menu and take the item.
+    // The actions are buttons of the "Setup" group in the provider's view; no menu.
     const rowAction = async (action: 'update' | 'revert') => {
-      const button = `cli-tool-${action}-claude`
-      const laidOut = await instance.exec<boolean>(
-        `const el = document.querySelector('[data-testid="${button}"]'); return el !== null && el.getClientRects().length > 0`,
-        [],
-      )
-      if (laidOut) {
-        await instance.click(button)
-        return
-      }
-      await instance.click('cli-tool-actions-claude')
-      await instance.waitForDisplayed(`cli-tool-${action}-menu-claude`)
-      await instance.click(`cli-tool-${action}-menu-claude`)
+      await instance.click(`cli-tool-${action}-claude`)
     }
 
     const openProviders = async () => {
       const opened = await runAction(instance, 'wm.app.open', {
         appId: 'system.settings',
-        at: '/ai/providers',
+        at: '/ai/providers/claude',
       })
       assert.ok(opened.ok, JSON.stringify(opened))
       await instance.waitForDisplayed('settings-row-cli-tool-claude')
     }
 
-    // The page reads the tools when it opens, so a change of the stand-in catalog is seen by
+    // The view reads the tools when it opens, so a change of the stand-in catalog is seen by
     // leaving the page and coming back.
     const reopenProviders = async () => {
       const left = await runAction(instance, 'wm.app.open', {
@@ -144,7 +131,7 @@ scenario('cli-tools-update', { timeoutMs: 300_000 }, async (ctx) => {
       })
       assert.ok(left.ok, JSON.stringify(left))
       await ctx.waitFor(
-        'the providers page is left',
+        'the provider view is left',
         async () => !(await displayed('settings-row-cli-tool-claude')),
       )
       await openProviders()

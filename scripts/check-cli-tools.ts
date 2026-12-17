@@ -339,8 +339,8 @@ test('the composable hides cancellation and gives other install errors a fixed t
   assert.ok(!/version/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')))
 })
 
-test('the row offers the install with its size and has no inline success text', () => {
-  const row = read('src/components/settings/DelegateRow.vue')
+test('the provider view offers the install with its size and has no inline success text', () => {
+  const row = read('src/components/settings/provider/RuntimeSection.vue')
   assert.match(row, /settings\.cliTools\.size/)
   assert.match(row, /settings\.cliTools\.install/)
   assert.match(row, /settings\.cliTools\.cancel/)
@@ -386,8 +386,8 @@ test('going back is offered exactly while there is a version to go back to', () 
   )
 })
 
-test('the update, the way back and the notes are in the row and the composable, and nothing is silent', () => {
-  const row = read('src/components/settings/DelegateRow.vue')
+test('the update, the way back and the notes are in the view and the composable, and nothing is silent', () => {
+  const row = read('src/components/settings/provider/RuntimeSection.vue')
   assert.match(row, /updatable\(status\)/)
   assert.match(row, /revertible\(status\)/)
   assert.match(row, /settings\.cliTools\.update/)
@@ -400,18 +400,18 @@ test('the update, the way back and the notes are in the row and the composable, 
   assert.ok(!/setInterval|setTimeout/.test(composable))
 })
 
-test('the chat picker and the connect flow use the same readiness as the row', () => {
-  const page = read('src/components/settings/ConnectDelegateProvider.vue')
-  const row = read('src/components/settings/DelegateRow.vue')
-  assert.match(row, /usable\(status\)/)
-  assert.match(page, /@revert="cliTools\.revertAsync\(vendor\)"/)
+test('the chat picker and the connect flow use the same readiness as the view', () => {
+  const view = read('src/components/settings/provider/VendorView.vue')
+  const rows = read('src/lib/providers/rowState.ts')
+  assert.match(rows, /usable\(/)
+  assert.match(view, /@revert="[^"]*revertAsync\(vendor\)"/)
   const store = read('src/stores/models.ts')
   assert.match(store, /usable\(tool\)/)
   assert.ok(!/state === 'installed'/.test(store))
 })
 
-test('the row says how far the tool is kept in the vault, and the two levels differ', () => {
-  const row = read('src/components/settings/DelegateRow.vue')
+test('the view says how far the tool is kept in the vault, and the two levels differ', () => {
+  const row = read('src/components/settings/provider/StatusSection.vue')
   assert.match(row, /isolationKey\(status\)/)
   assert.notEqual(
     isolationKey({ isolation: 'best_effort' }),
@@ -419,22 +419,21 @@ test('the row says how far the tool is kept in the vault, and the two levels dif
   )
 })
 
-test('a provider is one row with the program and its sign-in together', () => {
-  const page = read('src/components/settings/ConnectDelegateProvider.vue')
-  const row = read('src/components/settings/DelegateRow.vue')
-  // One row per vendor: no second row for the connect, and the sign-in does not grow the row.
-  assert.equal(page.match(/<SettingsDelegateRow/g)?.length, 1)
-  assert.ok(!/<SettingsRow/.test(page))
-  assert.ok(!/#below/.test(row))
-  assert.match(page, /<SettingsDelegateSignInDialog/)
+test('a provider is one list row that opens its view with the program and its sign-in together', () => {
+  const list = read('src/components/settings/ProvidersView.vue')
+  const view = read('src/components/settings/provider/VendorView.vue')
+  const runtime = read('src/components/settings/provider/RuntimeSection.vue')
+  const account = read('src/components/settings/provider/AccountSection.vue')
+  // The list has one row per vendor and no action button on it.
+  assert.match(list, /<SettingsProviderRow/)
+  assert.ok(
+    !/<UiButton/.test(list.split('<SettingsModelServersAddForm')[0] ?? ''),
+  )
+  assert.match(view, /<SettingsDelegateSignInDialog/)
   // Without the program the sign-in and the model refresh are not offered, and the way out is.
-  // (a stored delegate whose program status is not known yet follows its connection instead)
-  assert.match(row, /v-if="status \? usable\(status\) : connected"/)
-  assert.match(row, /cli-tool-install-/)
-  assert.match(row, /cli-tool-remove-/)
-  // What else there is to know sits behind the info button.
-  assert.match(row, /cli-tool-info-/)
-  assert.match(row, /UiDrawerModal/)
+  assert.match(account, /usable\(props\.status\)/)
+  assert.match(runtime, /cli-tool-install-/)
+  assert.match(runtime, /cli-tool-remove-/)
 })
 
 test('removing a provider takes the program and the connection, and only the user can ask', () => {

@@ -1158,7 +1158,7 @@
           "description": "Connect Claude, Codex and OpenAI-compatible services as chat backends.",
           "keywords": "providers subscription connect Claude Code Codex CLI OpenAI compatible OpenRouter Abacus Ollama vLLM llama.cpp server endpoint school server address key API images effort",
           "provider": {
-            "title": "Endpoint"
+            "title": "Provider"
           }
         },
         "access": {
@@ -2017,8 +2017,20 @@
       "remove": "Remove"
     },
     "providers": {
-      "subscriptions": "Subscriptions",
-      "endpoints": "Endpoints"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "setup": "Setup",
+        "environment": "Environment",
+        "environmentThisDevice": "This device runs this provider.",
+        "runtime": "Program",
+        "account": "Account",
+        "accountNeedsInstall": "Install the program first, then sign in.",
+        "models": "Models",
+        "modelsNeedConnect": "Connect the provider to see its models."
+      }
     },
     "localModels": {
       "onDevice": "On this device",

@@ -1158,7 +1158,7 @@
           "description": "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden.",
           "keywords": "Anbieter Abo verbinden Claude Code Codex CLI OpenAI kompatibel OpenRouter Abacus Ollama vLLM llama.cpp Server Endpunkt Schulserver Adresse Schlüssel API Bilder Aufwand",
           "provider": {
-            "title": "Endpunkt"
+            "title": "Anbieter"
           }
         },
         "access": {
@@ -2017,8 +2017,20 @@
       "remove": "Entfernen"
     },
     "providers": {
-      "subscriptions": "Abos",
-      "endpoints": "Endpunkte"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "setup": "Einrichtung",
+        "environment": "Umgebung",
+        "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
+        "runtime": "Programm",
+        "account": "Konto",
+        "accountNeedsInstall": "Installiere zuerst das Programm, dann melde dich an.",
+        "models": "Modelle",
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
+      }
     },
     "localModels": {
       "onDevice": "Auf diesem Gerät",
