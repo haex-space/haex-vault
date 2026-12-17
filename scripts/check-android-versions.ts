@@ -165,3 +165,72 @@ test('the CI workflows use the devShell versions', () => {
     )
   }
 })
+
+// Spec 106 FR-020 (T091): Android 17 (targetSdk 37) drops the local network traffic of an app that
+// does not declare `ACCESS_LOCAL_NETWORK`, so a link on one Wi-Fi would silently go through the
+// relay. The manifest lives in `src-tauri/gen/android`, which a regeneration can overwrite.
+const LOCAL_NETWORK = 'android.permission.ACCESS_LOCAL_NETWORK'
+
+const targetSdk = (gradle: string): number | null => {
+  const value = /targetSdk\s*=\s*(\d+)/.exec(gradle)?.[1]
+  return value ? Number(value) : null
+}
+
+/** What is wrong with the manifest for this `targetSdk`; empty when it declares what it must. */
+function localNetworkProblems(manifest: string, gradle: string): string[] {
+  const target = targetSdk(gradle)
+  if (target === null) return ['build.gradle.kts names no targetSdk']
+  if (target < 37) return []
+  const declared = new RegExp(
+    `<uses-permission[^>]*android:name="${LOCAL_NETWORK}"`,
+  ).test(manifest.replace(/<!--[\s\S]*?-->/g, ''))
+  return declared
+    ? []
+    : [`targetSdk ${target} needs ${LOCAL_NETWORK} in AndroidManifest.xml`]
+}
+
+const GRADLE_37 = 'defaultConfig {\n  targetSdk = 37\n}'
+const MANIFEST_WITH = `<manifest>
+  <uses-permission android:name="${LOCAL_NETWORK}" />
+</manifest>`
+const MANIFEST_WITHOUT = `<manifest>
+  <uses-permission android:name="android.permission.INTERNET" />
+</manifest>`
+
+test('a manifest that declares the local network permission passes', () => {
+  assert.deepEqual(localNetworkProblems(MANIFEST_WITH, GRADLE_37), [])
+})
+
+test('a manifest without it fails from targetSdk 37 on', () => {
+  assert.equal(localNetworkProblems(MANIFEST_WITHOUT, GRADLE_37).length, 1)
+  assert.equal(
+    localNetworkProblems(MANIFEST_WITHOUT, GRADLE_37.replace('37', '38'))
+      .length,
+    1,
+  )
+})
+
+test('an older targetSdk needs no local network permission', () => {
+  assert.deepEqual(
+    localNetworkProblems(MANIFEST_WITHOUT, GRADLE_37.replace('37', '36')),
+    [],
+  )
+})
+
+test('a commented-out declaration does not count', () => {
+  const commented = `<manifest>\n  <!-- <uses-permission android:name="${LOCAL_NETWORK}" /> -->\n</manifest>`
+  assert.equal(localNetworkProblems(commented, GRADLE_37).length, 1)
+})
+
+test('the Android manifest declares the local network permission', () => {
+  assert.deepEqual(
+    localNetworkProblems(
+      readFileSync(
+        'src-tauri/gen/android/app/src/main/AndroidManifest.xml',
+        'utf8',
+      ),
+      readFileSync('src-tauri/gen/android/app/build.gradle.kts', 'utf8'),
+    ),
+    [],
+  )
+})
