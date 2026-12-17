@@ -18,12 +18,16 @@ use serde_json::{json, Map, Value};
 use crate::extensions::bridge::blocking::block_on;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
+use crate::extensions::permissions::address_grant::marker_of;
 use crate::extensions::permissions::store::candidates;
 use crate::extensions::permissions::{
     evaluate, Action, Decision, Permission, PermissionKind, PermissionRequest, RequestTarget,
     Target, WebRequest,
 };
 use crate::extensions::sql::exec::{limits_of, Limits};
+use crate::extensions::web_address::{
+    address_class_name, class_without_lookup, AddressResolver, Gate, SystemResolver,
+};
 
 pub const MODULE: &str = module_path!();
 
@@ -57,24 +61,32 @@ fn limit(message: &str) -> BridgeError {
     BridgeError::new(ExtensionErrorCode::LimitExceeded, message)
 }
 
-/// One client for every extension: no redirects of its own, no cookie store.
-fn client() -> &'static reqwest::Client {
+/// The settings of every client of extensions: no redirects of its own, no cookie store.
+pub(super) fn client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent(concat!("haex/", env!("CARGO_PKG_VERSION")))
+}
+
+/// The client for an address that is an IP literal: nothing to resolve.
+pub(super) fn shared_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("haex/", env!("CARGO_PKG_VERSION")))
+        client_builder()
             .build()
             .expect("the HTTP client of extensions builds with static settings")
     })
 }
 
 /// What a question about `url` asks for: its whole origin (`scheme://host[:port]/*`), so one
-/// answer covers the paths of a service instead of asking for every icon.
+/// answer covers the paths of a service instead of asking for every icon. For an address of this
+/// computer or of the own network it starts with the class (`loopback+`, `lan+`), so the answer
+/// stored is a grant for that class only (spec 123 R4).
 pub fn prompt_target(url: &WebRequest) -> String {
+    let marker = marker_of(url.class).unwrap_or("");
     match url.port {
-        Some(port) => format!("{}://{}:{port}/*", url.scheme, url.host),
-        None => format!("{}://{}/*", url.scheme, url.host),
+        Some(port) => format!("{marker}{}://{}:{port}/*", url.scheme, url.host),
+        None => format!("{marker}{}://{}/*", url.scheme, url.host),
     }
 }
 
@@ -95,15 +107,21 @@ fn grants(ctx: &CallContext) -> Result<Vec<Permission>, BridgeError> {
     Ok(grants)
 }
 
-fn decide(
+/// The `web` action for an HTTP method.
+fn method_action(method: &Method) -> Action {
+    Action::Method(method.as_str().to_owned())
+}
+
+/// The decision for `action` on `url`, whose class is that of the address it would connect to.
+pub(super) fn decide(
     grants: &[Permission],
     device: uuid::Uuid,
-    method: &Method,
+    action: &Action,
     url: &WebRequest,
 ) -> Decision {
     let request = PermissionRequest {
         kind: PermissionKind::Web,
-        action: Action::Method(method.as_str().to_owned()),
+        action: action.clone(),
         target: RequestTarget::Url(url.clone()),
     };
     evaluate(grants, &request, device)
@@ -122,27 +140,29 @@ fn repeatable(method: &Method) -> bool {
 
 /// Allowed, or the 1002/1004 answer with `{resourceType, action, target}`. A target no answer
 /// could ever cover (haex-vault cannot store it) is refused instead of asked.
-fn check(
+pub(super) fn check(
     grants: &[Permission],
     device: uuid::Uuid,
-    method: &Method,
+    action: &Action,
     url: &WebRequest,
 ) -> Result<(), BridgeError> {
     let target = prompt_target(url);
-    let code = match decide(grants, device, method, url) {
+    let code = match decide(grants, device, action, url) {
         Decision::Allow => return Ok(()),
         Decision::Prompt if Target::parse(PermissionKind::Web, &target).is_some() => {
             ExtensionErrorCode::PermissionPromptRequired
         }
         Decision::Prompt | Decision::Deny => ExtensionErrorCode::PermissionDenied,
     };
-    Err(
-        BridgeError::new(code, "permission required").with_details(json!({
-            "resourceType": "web",
-            "action": method.as_str(),
-            "target": target,
-        })),
-    )
+    let mut details = json!({
+        "resourceType": "web",
+        "action": action.as_string(),
+        "target": target,
+    });
+    if let Some(class) = address_class_name(url.class) {
+        details["addressClass"] = json!(class);
+    }
+    Err(BridgeError::new(code, "permission required").with_details(details))
 }
 
 /// An `http`/`https` address.
@@ -287,16 +307,26 @@ fn method_after(status: StatusCode, method: &Method) -> Method {
 /// target that would need one is only asked for when the first method is [`repeatable`];
 /// otherwise the redirect itself is the answer (as `fetch` with `redirect: "manual"`), and the
 /// extension follows it with a request of its own. A `POST` thus reaches the first server once.
-async fn send(
+async fn send<R: AddressResolver>(
     mut request: Request,
     max_body: usize,
-    allowed: impl Fn(&Method, &WebRequest) -> Result<(), BridgeError>,
+    gate: &Gate<'_, R>,
 ) -> Result<Value, BridgeError> {
     let deadline = tokio::time::Instant::now() + request.timeout;
     let first_repeatable = repeatable(&request.method);
-    allowed(&request.method, &request.web)?;
+    let vet = |method: &Method, web: &WebRequest| {
+        let action = method_action(method);
+        let web = web.clone();
+        async move {
+            tokio::time::timeout_at(deadline, gate.vet(&action, &web))
+                .await
+                .map_err(|_| timed_out())?
+        }
+    };
+    let mut vetted = vet(&request.method, &request.web).await?;
     for hop in 0..=MAX_REDIRECTS {
-        let mut builder = client()
+        let mut builder = gate
+            .client(&request.web.host, &vetted)
             .request(request.method.clone(), request.url.clone())
             .headers(request.headers.clone());
         if let Some(body) = &request.body {
@@ -323,8 +353,8 @@ async fn send(
             let web = WebRequest::parse(next.as_str())
                 .ok_or_else(|| web_error("redirect to a scheme other than http or https"))?;
             let method = method_after(status, &request.method);
-            match allowed(&method, &web) {
-                Ok(()) => {}
+            match vet(&method, &web).await {
+                Ok(next_vetted) => vetted = next_vetted,
                 Err(error)
                     if !first_repeatable
                         && error.code == ExtensionErrorCode::PermissionPromptRequired =>
@@ -409,17 +439,26 @@ pub fn fetch(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let limits = limits(ctx)?;
     let request = parse_request(params, &limits)?;
     let grants = grants(ctx)?;
-    let device = ctx.device;
-    block_on(send(request, max_body(&limits), |method, url| {
-        check(&grants, device, method, url)
-    }))
+    let gate = Gate {
+        grants: &grants,
+        device: ctx.device,
+        resolver: &SystemResolver,
+    };
+    block_on(send(request, max_body(&limits), &gate))
 }
 
 /// `extension_web_open`: `{url}`, opened in the system's browser after the check for `GET` on
 /// that address (FR-051).
 pub fn open(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let (url, web) = parse_url(text(params, "url")?)?;
-    check(&grants(ctx)?, ctx.device, &Method::GET, &web)?;
+    // The system's browser connects, not the host: only what the address says by itself counts.
+    let web = web.with_class(class_without_lookup(&web));
+    check(
+        &grants(ctx)?,
+        ctx.device,
+        &method_action(&Method::GET),
+        &web,
+    )?;
     ctx.host
         .desktop()
         .ok_or_else(BridgeError::not_available)?
@@ -438,8 +477,10 @@ pub fn check_web(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError
     let Some(method) = parse_method(params) else {
         return Ok(json!({ "status": "denied" }));
     };
+    // Nothing is resolved to answer a question; a name counts as the public address it is asked as.
+    let web = web.with_class(class_without_lookup(&web));
     Ok(json!({
-        "status": match decide(&grants(ctx)?, ctx.device, &method, &web) {
+        "status": match decide(&grants(ctx)?, ctx.device, &method_action(&method), &web) {
             Decision::Allow => "granted",
             Decision::Deny => "denied",
             Decision::Prompt => "ask",

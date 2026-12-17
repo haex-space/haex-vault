@@ -316,7 +316,7 @@ impl Replacer {
                                 status: PermissionStatus::Granted.as_str(),
                                 declared: false,
                                 vault_device_uuid: PermissionKind::ModelDestination
-                                    .scope_on(device),
+                                    .scope_for(&target, device),
                             },
                             now,
                         )

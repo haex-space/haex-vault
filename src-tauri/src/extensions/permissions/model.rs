@@ -5,6 +5,7 @@ use uuid::Uuid;
 use super::target::{RequestTarget, Target};
 use crate::identity::VAULT_SCOPE_UUID;
 use crate::model_jobs::effort::Level;
+use crate::net_class::AddressClass;
 
 /// The `vault_device_uuid` of a permission that holds on every own device (ADR-0001 sentinel).
 pub const VAULT_WIDE: Uuid = VAULT_SCOPE_UUID;
@@ -84,26 +85,35 @@ impl PermissionKind {
         }
     }
 
-    /// Kinds whose remembered permissions hold only on the device that granted them
-    /// (Clarifications 2026-10-06): programs differ per device. Every other kind, the file system
-    /// included, holds on every own device; nobody chooses.
-    pub fn is_device_scoped(self) -> bool {
-        matches!(self, Self::Shell)
+    /// Whether a remembered permission of this kind with `target` holds only on the device that
+    /// granted it: programs (`shell`) differ per device (Clarifications 2026-10-06), and so does
+    /// what a name or address of this computer or of the own network stands for (spec 123 R5).
+    /// Every other permission, the file system included, holds on every own device; nobody chooses.
+    pub fn device_scoped_for(self, target: &str) -> bool {
+        match self {
+            Self::Shell => true,
+            Self::Web => matches!(
+                Target::parse(self, target),
+                Some(Target::Url(pattern)) if pattern.class != AddressClass::Public
+            ),
+            _ => false,
+        }
     }
 
-    /// The `vault_device_uuid` a remembered permission of this kind is written with on `device`.
-    pub fn scope_on(self, device: Uuid) -> Uuid {
-        if self.is_device_scoped() {
+    /// The `vault_device_uuid` a remembered permission of this kind with `target` is written with
+    /// on `device`.
+    pub fn scope_for(self, target: &str, device: Uuid) -> Uuid {
+        if self.device_scoped_for(target) {
             device
         } else {
             VAULT_WIDE
         }
     }
 
-    /// Whether a remembered permission of this kind may have the scope `vault_device_uuid`: a
-    /// device for a device-scoped kind, vault-wide for every other.
-    pub fn fits(self, vault_device_uuid: Uuid) -> bool {
-        self.is_device_scoped() == (vault_device_uuid != VAULT_WIDE)
+    /// Whether a remembered permission of this kind with `target` may have the scope
+    /// `vault_device_uuid`: a device for a device-scoped one, vault-wide for every other.
+    pub fn fits_target(self, target: &str, vault_device_uuid: Uuid) -> bool {
+        self.device_scoped_for(target) == (vault_device_uuid != VAULT_WIDE)
     }
 }
 
@@ -132,7 +142,8 @@ pub enum Action {
     /// `xhigh` < `max`, a higher one covers a lower one, so that the grant also answers the question
     /// whether the model may be used at all.
     Effort(Level),
-    /// Open channels to other vaults (spec 057); covers only itself.
+    /// Open channels to other vaults (spec 057, `peers`), or a WebSocket through the host (spec 123,
+    /// `web`); covers only itself, so the `*` of `web` (every HTTP method) never includes it.
     Connect,
 }
 
@@ -151,6 +162,7 @@ impl Action {
             ) => Some(Self::ReadWrite),
             (K::Contacts, "read") => Some(Self::Read),
             (K::Web, "*") => Some(Self::AnyMethod),
+            (K::Web, "connect") => Some(Self::Connect),
             (K::Web, method) if is_http_method(method) => Some(Self::Method(method.to_owned())),
             (K::Notifications, "show") => Some(Self::Show),
             (K::Mail, "fetch") => Some(Self::Fetch),
