@@ -1,7 +1,12 @@
 //! Tests for the set of the host's own ports (spec 123 FR-015). Ports come from the OS (port 0)
 //! so the tests never collide with each other or with a running app.
 
-use super::{bind_std, bind_tcp, is_own_port};
+use super::{bind_std, bind_tcp, is_own};
+use crate::net_class::AddressClass::{self, LocalNetwork, Loopback, Public};
+
+fn is_own_port(port: u16) -> bool {
+    is_own(Loopback, port)
+}
 
 #[tokio::test]
 async fn a_bound_port_is_own_until_the_listener_is_dropped() {
@@ -57,4 +62,33 @@ async fn a_port_nobody_listens_on_is_not_own() {
         listener.local_addr().expect("address").port()
     };
     assert!(!is_own_port(free), "port {free} has no listener");
+}
+
+#[tokio::test]
+async fn a_loopback_listener_is_not_reachable_through_a_network_address() {
+    let listener = bind_tcp(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert!(is_own(Loopback, port), "{Loopback:?} port {port}");
+    assert!(
+        !is_own(LocalNetwork, port),
+        "a loopback-only listener on {port} should not refuse a device in the network"
+    );
+    assert!(!is_own(Public, port), "{Public:?} port {port}");
+}
+
+#[tokio::test]
+async fn an_unspecified_bind_is_reachable_through_a_network_address() {
+    let listener = bind_tcp(("0.0.0.0", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let seen: Vec<(AddressClass, bool)> = [Loopback, LocalNetwork, Public]
+        .into_iter()
+        .map(|class| (class, is_own(class, port)))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![(Loopback, true), (LocalNetwork, true), (Public, false)],
+        "answers for the wildcard listener on port {port}"
+    );
+    drop(listener);
+    assert!(!is_own(LocalNetwork, port), "port {port} was released");
 }

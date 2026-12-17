@@ -1,6 +1,6 @@
 //! The TCP ports this process listens on (spec 123 FR-015, research R12). Every listener the
 //! host opens is bound through [`bind_tcp`] (or [`bind_std`]); the ports are kept in one
-//! process-wide set so the `web` permission can refuse a request to the host's own services (the
+//! process-wide set so the `web` permission (`is_own`) can refuse a request to the host's own services (the
 //! browser bridge, the MCP server, the media server): a loopback grant must never turn into a
 //! way to talk to the host's own doors.
 //!
@@ -10,49 +10,87 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::ops::Deref;
 use std::sync::{Mutex, PoisonError};
 
-/// Port → number of live listeners on it. One port can have several (IPv4 and IPv6 loopback of
-/// the browser bridge), which end independently.
-static PORTS: Mutex<Option<HashMap<u16, usize>>> = Mutex::new(None);
+use crate::net_class::AddressClass;
 
-fn ports() -> std::sync::MutexGuard<'static, Option<HashMap<u16, usize>>> {
+/// What the live listeners of one port are: how many, and how many of them are not bound to a
+/// loopback address (an unspecified bind such as `0.0.0.0` counts: the network reaches it).
+#[derive(Debug, Default, Clone, Copy)]
+struct PortEntry {
+    listeners: usize,
+    reachable_from_network: usize,
+}
+
+/// Port to its live listeners. One port can have several (IPv4 and IPv6 loopback of the browser
+/// bridge), which end independently.
+static PORTS: Mutex<Option<HashMap<u16, PortEntry>>> = Mutex::new(None);
+
+fn ports() -> std::sync::MutexGuard<'static, Option<HashMap<u16, PortEntry>>> {
     PORTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether the host itself listens on `port` (on any address: only the port is compared, so
-/// `127.0.0.1`, `[::1]`, `localhost` and every other spelling of this device are caught alike).
-pub fn is_own_port(port: u16) -> bool {
-    ports().as_ref().is_some_and(|map| map.contains_key(&port))
+/// Whether the host itself listens where an address of `class` with `port` would reach it
+/// (FR-015). A loopback-class address matches every port with a listener, whichever loopback
+/// address it was bound to (`127.0.0.2:P` and `[::1]:P` reach a listener on `127.0.0.1:P`'s
+/// port too, and a wildcard bind). A local-network address matches only a port with a listener
+/// that was not bound loopback-only, so a device in the network that merely uses the same port
+/// number is not refused. A public address never matches.
+pub fn is_own(class: AddressClass, port: u16) -> bool {
+    let guard = ports();
+    let Some(entry) = guard.as_ref().and_then(|map| map.get(&port)) else {
+        return false;
+    };
+    match class {
+        AddressClass::Loopback => true,
+        AddressClass::LocalNetwork => entry.reachable_from_network > 0,
+        AddressClass::Public => false,
+    }
 }
 
 /// Keeps one port in the set until it is dropped.
 #[derive(Debug)]
 pub struct ListenerGuard {
     port: u16,
+    reachable_from_network: bool,
 }
 
 impl ListenerGuard {
-    fn new(port: u16) -> Self {
-        *ports()
-            .get_or_insert_with(HashMap::new)
-            .entry(port)
-            .or_insert(0) += 1;
-        Self { port }
+    fn new(address: SocketAddr) -> Self {
+        let port = address.port();
+        let reachable_from_network = !is_loopback_bind(address.ip());
+        let mut guard = ports();
+        let entry = guard.get_or_insert_with(HashMap::new).entry(port).or_default();
+        entry.listeners += 1;
+        entry.reachable_from_network += usize::from(reachable_from_network);
+        Self {
+            port,
+            reachable_from_network,
+        }
     }
+}
+
+/// A bind to a loopback address (`127.0.0.0/8`, `::1`, or `::ffff:127.x`) is reachable from this
+/// device only; the unspecified address and every other address are reachable from the network.
+fn is_loopback_bind(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
 }
 
 impl Drop for ListenerGuard {
     fn drop(&mut self) {
         let mut guard = ports();
         let Some(map) = guard.as_mut() else { return };
-        if let Some(count) = map.get_mut(&self.port) {
-            *count -= 1;
-            if *count == 0 {
-                map.remove(&self.port);
-            }
+        let Some(entry) = map.get_mut(&self.port) else {
+            return;
+        };
+        entry.listeners = entry.listeners.saturating_sub(1);
+        if self.reachable_from_network {
+            entry.reachable_from_network = entry.reachable_from_network.saturating_sub(1);
+        }
+        if entry.listeners == 0 {
+            map.remove(&self.port);
         }
     }
 }
@@ -78,23 +116,24 @@ pub type OwnListener = Owned<tokio::net::TcpListener>;
 /// An own blocking listener.
 pub type OwnStdListener = Owned<std::net::TcpListener>;
 
-/// Binds a tokio listener and records its port (the one the OS chose for port 0).
+/// Binds a tokio listener and records its port (the one the OS chose for port 0) and whether it
+/// is bound to a loopback address only.
 pub async fn bind_tcp<A: tokio::net::ToSocketAddrs>(address: A) -> io::Result<OwnListener> {
     let listener = tokio::net::TcpListener::bind(address).await?;
-    let port = listener.local_addr().map(|a: SocketAddr| a.port())?;
+    let guard = ListenerGuard::new(listener.local_addr()?);
     Ok(Owned {
         listener,
-        _guard: ListenerGuard::new(port),
+        _guard: guard,
     })
 }
 
 /// Binds a blocking listener and records its port.
 pub fn bind_std<A: std::net::ToSocketAddrs>(address: A) -> io::Result<OwnStdListener> {
     let listener = std::net::TcpListener::bind(address)?;
-    let port = listener.local_addr().map(|a: SocketAddr| a.port())?;
+    let guard = ListenerGuard::new(listener.local_addr()?);
     Ok(Owned {
         listener,
-        _guard: ListenerGuard::new(port),
+        _guard: guard,
     })
 }
 
