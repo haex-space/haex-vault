@@ -24,9 +24,15 @@ Expected: all green; `check:provider-rows` covers every state of the table in re
 4. In a vault with an endpoint, click its row: the endpoint page opens as before.
 5. Narrow the window to phone width: one column, no horizontal scroll, every action reachable.
 6. Remove a provider from its view: the confirmation names program and connection; after it, the row says "Not installed".
+7. Switch a provider off on its row and give it a display name in its view (stage B); sign a subscription provider out (stage C).
+8. Open an endpoint: the first group has the status line with "Refresh models" and the delete button, then display name,
+   address and access key. Type `192.168.1.20:11434` into the address and press Enter: the problem stands under the field and
+   nothing is stored. Type an address nobody listens on: it is stored, a toast says the models could not be read, the old models
+   stay. Type the right address: the models are read. The key row says whether a key is stored and never shows it; a new key
+   replaces it, "Remove key" removes it. Delete asks and names grants and profile membership.
 
 ## E2E
 
-`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario (list shows
+`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario, and `provider-enabled` (stage B) and `provider-connection` (stage D: address problem, failed read keeps models, key write-only) (list shows
 the states, a row opens its view, back returns, the endpoint row opens the endpoint page). E2E runs only on `main` or by
 `workflow_dispatch` on the branch (`gh workflow run ci.yml --ref <branch>`).

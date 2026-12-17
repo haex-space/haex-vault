@@ -158,9 +158,12 @@ without removing the endpoint.
 **Acceptance Scenarios**:
 
 1. **Given** an endpoint, **When** Mara changes its address, **Then** the models are read from the new address; on failure
-   a toast says why, the old models stay listed, and the status says "not reachable".
-2. **Given** a stored key, **Then** the field shows "Key stored" and a "Replace key" action; the key is never displayed or
-   copied out; "Remove key" is offered for a server that needs none.
+   a toast says why and the old models stay listed. The address stays stored, so the person corrects it in place; the
+   status line shows the number of models, as the row does (a last-read outcome is not stored, so there is no separate "not
+   reachable" state).
+2. **Given** a stored key, **Then** the row says a key is stored and offers an empty "New key" field that replaces it when
+   it is left or confirmed with Enter; the key is never displayed or copied out; "Remove key" is offered for a server that
+   needs none.
 3. **Given** an endpoint was renamed, **Then** its name changes everywhere it is shown (list, picker, extension grant
    lists, profile page) without changing its identity: extension grants and profile membership are kept.
 4. **Given** the endpoint's capability statements of spec 055 FR-019 (images, effort levels), **Then** they stay in the

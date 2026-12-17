@@ -1988,7 +1988,8 @@
       "keyHint": "Many servers in your own network need none. HaexVault stores it encrypted in the vault.",
       "addButton": "Add",
       "adding": "Adding …",
-      "readFailed": "“{name}” was added, but its models could not be read: {reason}. If the key is wrong, remove the server and add it again.",
+      "readFailed": "“{name}” was added, but its models could not be read: {reason}. You can change the address and the key in the server’s view.",
+      "changeReadFailed": "Saved, but the models of “{name}” could not be read: {reason}. The models read before stay.",
       "missing": "This server no longer exists.",
       "withKey": "With a key",
       "withoutKey": "Without a key",
@@ -2013,7 +2014,14 @@
       "imagesOf": "Images for {name}",
       "levels": "Effort levels, lowest first",
       "saveLevels": "Apply",
-      "removeConfirm": "Remove the server and its models?",
+      "removeTitle": "Remove “{name}”?",
+      "removeBody": "The server and its models are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it.",
+      "keyTitle": "Access key",
+      "keyStored": "A key is stored. It is not shown; enter a new one to replace it.",
+      "keyNone": "No key is stored.",
+      "keyReplace": "New key",
+      "keyReplaceHint": "Enter takes the key and reads the models again.",
+      "keyClear": "Remove key",
       "cancel": "Cancel",
       "remove": "Remove"
     },
@@ -3090,7 +3098,8 @@
       "provider": {
         "setEnabled": "Switch a provider on or off",
         "setDisplayName": "Set a provider's display name",
-        "signOut": "Sign a provider out"
+        "signOut": "Sign a provider out",
+        "setConnection": "Change the address or key of a server"
       }
     },
     "scopes": {

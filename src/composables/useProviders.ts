@@ -43,6 +43,15 @@ export interface AddProviderResult {
   refreshError: string | null
 }
 
+/** What to change on an OpenAI-compatible endpoint (spec 121 FR-017); a field left out stays. The
+ * key goes in and never comes back (FR-018). */
+export interface SetProviderConnectionArgs {
+  providerId: string
+  baseUrl?: string
+  apiKey?: string
+  clearKey?: boolean
+}
+
 export interface ProviderModel {
   id: string
   name: string
@@ -137,6 +146,13 @@ export function useProviders() {
     await invoke('set_provider_display_name', { providerId, displayName })
   }
 
+  /** Changes an endpoint's address and/or key and reads its models again; a failed read is `refreshError`. */
+  async function setConnectionAsync(
+    args: SetProviderConnectionArgs,
+  ): Promise<AddProviderResult> {
+    return await invoke<AddProviderResult>('set_provider_connection', { args })
+  }
+
   /** Signs a subscription vendor out: its credentials and cached models go, the row and program stay. */
   async function signOutCliDelegateAsync(
     vendor: DelegateVendor,
@@ -222,6 +238,7 @@ export function useProviders() {
     setEnabledAsync,
     signOutCliDelegateAsync,
     setDisplayNameAsync,
+    setConnectionAsync,
     refreshModelsAsync,
     listModelsAsync,
     setModelCapabilitiesAsync,
