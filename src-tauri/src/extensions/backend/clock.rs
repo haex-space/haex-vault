@@ -45,7 +45,7 @@ impl InvocationClock {
         let by = nanos(by);
         let _ = self
             .offset_nanos
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |now| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |now| {
                 Some(now.saturating_add(by))
             });
     }
