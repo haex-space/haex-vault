@@ -18,7 +18,7 @@ scenario('provider-views', {}, async (ctx) => {
       args: {
         kind: 'api_key',
         name: 'list-endpoint',
-        adapter: 'anthropic',
+        adapter: 'openai_compatible',
         baseUrl: server.baseUrl,
         apiKey: randomUUID(),
       },
@@ -38,7 +38,7 @@ scenario('provider-views', {}, async (ctx) => {
 
   const buttonsInList = await instance.exec<number>(
     `const list = document.querySelector('[data-testid="settings-providers"]')
-     return list ? list.querySelectorAll('[data-testid^="settings-row-cli-tool-"] button, [data-testid^="cli-tool-install-"]').length : -1`,
+     return list ? list.querySelectorAll('button[data-testid^="cli-tool-"], button[data-testid^="cli-delegate-"]').length : -1`,
     [],
   )
   assert.equal(buttonsInList, 0, 'a vendor row carries no action button')

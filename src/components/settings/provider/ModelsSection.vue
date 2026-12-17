@@ -10,6 +10,7 @@ const props = defineProps<{
   vendor: string
   providerId: string | null
   refreshing: boolean
+  runtimeReady: boolean
 }>()
 
 const emit = defineEmits<{ refresh: [] }>()
@@ -49,7 +50,7 @@ onVaultTablesChanged(['models'], loadAsync)
       :data-testid="`provider-models-${vendor}`"
     >
       <UiButton
-        v-if="providerId"
+        v-if="providerId && runtimeReady"
         type="button"
         variant="outline"
         :disabled="refreshing"

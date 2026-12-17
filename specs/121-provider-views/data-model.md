@@ -31,20 +31,26 @@ the approvals-unverified list, and for an endpoint the model count and the last 
 `codeInput`, `refreshing`, `signInOpen`, `emailOpen`, `emailInput`, `removing`; the provider row if one is stored. The same
 fields as the six maps today, for one vendor.
 
-## Stage B: `providers`
+## Stage B: `provider_settings`
 
-| Column         | Type             | Default | Meaning                                                                                      |
-| -------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `enabled`      | INTEGER NOT NULL | 1       | 0 = not offered to the chat, picker, extension grants, agent lists; not started or contacted |
-| `display_name` | TEXT NULL        | NULL    | override of `name`; NULL or empty means `name`                                               |
+| Column         | Type             | Default | Meaning                                                                                                |
+| -------------- | ---------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `provider_key` | TEXT PRIMARY KEY | —       | `cli:<vendor>` before or after connection; `endpoint:<provider-id>` for an OpenAI-compatible endpoint |
+| `enabled`      | INTEGER NOT NULL | 1       | 0 = not offered to the chat, picker, extension grants, agent lists; not started or contacted          |
+| `display_name` | TEXT NULL        | NULL    | override of the vendor or endpoint name; NULL or empty means the default                              |
+
+The table is CRDT-synced. A settings row exists for every listed CLI vendor before it connects, so its switch and display name
+work without a `providers` row. Endpoint settings use the endpoint's stable provider id. Existing provider connections are
+backfilled during migration.
 
 State: `enabled` 1 to 0 and back, no other transition; nothing else changes on a switch (credentials, models, grants and profile
 membership are kept, FR-013).
 
 ## Stage C
 
-No stored field. "Sign out" deletes the provider row's connection (the row, as `settings.delegate.remove` does for the
-connection) and clears the vendor's sign-in files inside the vault's home folder; the program stays.
+"Sign out" clears the provider's credentials and the vendor's sign-in files inside the vault's home folder, but keeps the
+`providers` row and its id. Reconnect reuses that id, preserving model ids, hidden-model preferences and memberships. The
+installed program and provider settings stay.
 
 ## Stage E (direction, see research R6)
 

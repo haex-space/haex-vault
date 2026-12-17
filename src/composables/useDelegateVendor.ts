@@ -1,6 +1,22 @@
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { toast } from 'vue-sonner'
-import type { DelegateVendor, Provider } from '~/composables/useProviders'
+import type {
+  DelegateConnectProgressEvent,
+  DelegateVendor,
+  Provider,
+} from '~/composables/useProviders'
+
+interface DelegateSignInState {
+  connecting: boolean
+  submitting: boolean
+  awaitingCode: boolean
+  progressUrl: string | null
+  progressCode: string | null
+  codeInput: string
+  signInOpen: boolean
+  emailOpen: boolean
+  emailInput: string
+}
 
 /**
  * Everything one CLI vendor's view needs (spec 121 research R3), drawn out of the old list component
@@ -32,20 +48,32 @@ export function useDelegateVendor(vendor: DelegateVendor) {
   /** The stored provider of this vendor, when the vault has one. */
   const provider = ref<Provider | null>(null)
   const loading = ref(true)
-  const connecting = ref(false)
+  // Keep the active challenge when the person leaves and reopens this vendor's route.
+  const signIn = useState<DelegateSignInState>(`delegate-sign-in:${vendor}`, () => ({
+    connecting: false,
+    submitting: false,
+    awaitingCode: false,
+    progressUrl: null,
+    progressCode: null,
+    codeInput: '',
+    signInOpen: false,
+    emailOpen: false,
+    emailInput: '',
+  }))
+  const connecting = toRef(signIn.value, 'connecting')
   /** A submitted code is being exchanged: the button shows it, since the program may take a while. */
-  const submitting = ref(false)
-  const awaitingCode = ref(false)
-  const progressUrl = ref<string | null>(null)
-  const progressCode = ref<string | null>(null)
-  const codeInput = ref('')
+  const submitting = toRef(signIn.value, 'submitting')
+  const awaitingCode = toRef(signIn.value, 'awaitingCode')
+  const progressUrl = toRef(signIn.value, 'progressUrl')
+  const progressCode = toRef(signIn.value, 'progressCode')
+  const codeInput = toRef(signIn.value, 'codeInput')
   /** "Refresh models" (spec 012 FR-022): re-fetches the models and their capabilities, no new sign-in. */
   const refreshing = ref(false)
   /** The sign-in of a vendor needs more room than a row has: it opens in a dialog of its own. */
-  const signInOpen = ref(false)
+  const signInOpen = toRef(signIn.value, 'signInOpen')
   /** A vendor that signs in with the account's own credentials asks for the e-mail address first. */
-  const emailOpen = ref(false)
-  const emailInput = ref('')
+  const emailOpen = toRef(signIn.value, 'emailOpen')
+  const emailInput = toRef(signIn.value, 'emailInput')
   const removing = ref(false)
   /** The vendors that are not offered until their approvals are verified (spec 096 FR-010). */
   const unverifiedApprovals = ref<DelegateVendor[]>([])
@@ -218,48 +246,72 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     })
   }
 
+  let disposed = false
+
+  async function onProgress(event: DelegateConnectProgressEvent) {
+    if (event.vendor !== vendor) return
+    if (
+      event.status === 'awaiting_browser' ||
+      event.status === 'awaiting_code'
+    ) {
+      progressUrl.value = event.url ?? null
+      progressCode.value = event.code ?? null
+      signInOpen.value = true
+    } else if (event.status === 'success') {
+      // Claude can complete on its own once the browser round-trip finishes, without any
+      // submitCliDelegateCodeAsync call ever resolving: this event is the only signal for that case.
+      awaitingCode.value = false
+      signInOpen.value = false
+      if (!asksForEmail) {
+        connecting.value = false
+        await reloadAsync()
+      }
+    } else if (event.status === 'error') {
+      awaitingCode.value = false
+      signInOpen.value = false
+      // The sign-in of an account vendor reports its failure with the rejected call itself.
+      if (event.message && !asksForEmail) {
+        connectFailed(event.message)
+        connecting.value = false
+      }
+    }
+  }
+
   onMounted(async () => {
+    // Acquire both subscriptions before awaiting reads, so a connection cannot emit its initial
+    // progress before this view starts listening. Late completions are released after disposal.
+    const startPromise = cliTools.startAsync()
+    void startPromise.then(
+      () => {
+        if (disposed) cliTools.stop()
+      },
+      (error) => {
+        if (!disposed) connectFailed(errString(error))
+      },
+    )
+    void onDelegateConnectProgress(onProgress).then(
+      (stop) => {
+        if (disposed) stop()
+        else unlisten = stop
+      },
+      (error) => {
+        if (!disposed) connectFailed(errString(error))
+      },
+    )
+
     await reloadAsync()
+    if (disposed) return
     try {
       unverifiedApprovals.value = await unverifiedApprovalsAsync()
     } catch {
       unverifiedApprovals.value = []
     }
-    // The tools of this vault: a connect needs the vault's own installation (spec 094 FR-004).
-    void cliTools.startAsync()
-    unlisten = await onDelegateConnectProgress(async (event) => {
-      if (event.vendor !== vendor) return
-      if (
-        event.status === 'awaiting_browser' ||
-        event.status === 'awaiting_code'
-      ) {
-        progressUrl.value = event.url ?? null
-        progressCode.value = event.code ?? null
-        signInOpen.value = true
-      } else if (event.status === 'success') {
-        // Claude can complete on its own once the browser round-trip finishes, without any
-        // submitCliDelegateCodeAsync call ever resolving: this event is the only signal for that case.
-        awaitingCode.value = false
-        signInOpen.value = false
-        if (!asksForEmail) {
-          connecting.value = false
-          await reloadAsync()
-        }
-      } else if (event.status === 'error') {
-        awaitingCode.value = false
-        signInOpen.value = false
-        // The sign-in of an account vendor reports its failure with the rejected call itself.
-        if (event.message && !asksForEmail) {
-          connectFailed(event.message)
-          connecting.value = false
-        }
-      }
-    })
   })
 
   onVaultTablesChanged(['providers'], () => reloadAsync(true))
 
   onBeforeUnmount(() => {
+    disposed = true
     unlisten?.()
     if (asksForEmail && connecting.value) {
       void cancelConnectCliDelegateAsync(vendor).catch(() => {

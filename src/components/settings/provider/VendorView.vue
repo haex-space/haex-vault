@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DelegateVendor } from '~/composables/useProviders'
+import { installing, usable } from '~/lib/cli-tools'
 import { vendorState } from '~/lib/providers/rowState'
 import { formatSpeed } from '~/lib/transferSpeed'
 
@@ -35,6 +36,11 @@ const state = computed(() =>
 
 const connectBlocked = computed(
   () => capabilities.value?.cliDelegates === false,
+)
+const runtimeReady = computed(() =>
+  status.value
+    ? usable(status.value) && !installing(status.value)
+    : Boolean(delegate.provider.value),
 )
 const showView = computed(
   () =>
@@ -84,6 +90,7 @@ const showView = computed(
         :vendor="vendor"
         :provider-id="delegate.provider.value?.id ?? null"
         :refreshing="delegate.refreshing.value"
+        :runtime-ready="runtimeReady"
         @refresh="delegate.onRefreshModels()"
       />
     </template>

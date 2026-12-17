@@ -26,8 +26,9 @@ Approach (reasons in [research.md](./research.md)):
   `ConnectDelegateProvider.vue` become `useDelegateVendor(vendor)`; the list reads, the view acts.
 - **One route, two views** (R4). `ai.providers.provider` already takes a free string; a dispatcher component picks the vendor
   view for `claude`, `codex`, `abacusai` and `ModelServerView` for an endpoint id.
-- **Display name and enabled flag are columns of `providers`** (R5, Stage B): a CRDT-synced row already, a precedent
-  migration (`ALTER TABLE providers ADD COLUMN adapter`), and a vendor without a row has nothing to switch.
+- **Provider settings have a stable key independent of a connection row** (R5, Stage B): a CRDT-synced
+  `provider_settings` record keyed by `cli:<vendor>` or `endpoint:<provider-id>` holds enabled and display name. CLI records
+  exist before sign-in, so an unconnected vendor can be switched off or renamed; signing out does not remove its settings.
 - **Seam for 122** (R7): the version rating and the update states are inputs of `rowState`, so 122 adds states, not a second
   mapping.
 
@@ -38,8 +39,9 @@ Approach (reasons in [research.md](./research.md)):
 **Primary Dependencies**: `haex-ui` layer (`ShadcnSwitch`, `ShadcnAlertDialog*`, `UiButton*`, `UiInput*`, `UiDrawerModal`,
 `UiProgress`), `@nuxtjs/i18n`, `vue-sonner`, `@iconify-json/lucide`, `haex_crdt` (Stage B). No new package.
 
-**Storage**: Stage A none. Stage B: two columns on `providers` (`enabled`, `display_name`), migration `0080`. Stage E: hidden
-models in a vault preference, added models in the `models` table (R6).
+**Storage**: Stage A none. Stage B: a synced `provider_settings` table with stable keys for vendors and endpoints, migration
+`0080`; existing provider settings are backfilled. Stage E: hidden models in a vault preference, added models in the `models`
+table (R6).
 
 **Testing**: `node --test` check scripts: `scripts/check-provider-rows.ts` (new, `check:provider-rows`, one CI step),
 `check-cli-tools.ts` (rewritten against the new files), `check-settings.ts` (new locations); `check:templates`,
@@ -93,7 +95,7 @@ no inline success text (constitution ui-feedback); no host CLI lookup (094 FR-00
 | `ModelServerView.vue`                                                                                                                                           | `src/components/settings/ModelServerView.vue`         | the frame of the view: status, display name, connection, models (Stage D)                                                                | route `ai.providers.provider`                                                                  |
 | `scripts/check-settings.ts`                                                                                                                                     | `scripts/check-settings.ts`                           | `LOCATION_PATHS` gets a vendor key for `ai.providers.provider`                                                                           | `check:settings`                                                                               |
 | e2e `cli-tools-install`, `cli-tools-update`                                                                                                                     | `scripts/e2e/scenarios/`                              | test ids (`settings-row-cli-tool-*`, `cli-tool-install-*`, …) move into the view                                                         | both scenarios                                                                                 |
-| `storage/providers.rs`, `providers/mod.rs:99`, the chat model catalog, the picker, extension grant lists (055), agent lists (021), `model_jobs/model_source.rs` | Rust and stores                                       | columns `enabled`, `display_name`; every list filters on `enabled` (Stage B, every call site by grep)                                    | Stage B                                                                                        |
+| `storage/providers.rs`, `providers/mod.rs:99`, the chat model catalog, the picker, extension grant lists (055), agent lists (021), `model_jobs/model_source.rs` | Rust and stores                                       | stable `provider_settings` rows for CLI vendors and endpoint ids; every list filters on `enabled` (Stage B, every call site by grep) | Stage B |
 
 ### New
 

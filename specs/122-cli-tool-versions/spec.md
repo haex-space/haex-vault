@@ -241,15 +241,20 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 **Versions and sources**
 
 - **FR-001**: Each vendor definition MUST name where the newest published version is asked (a version endpoint or a release
-  list of the vendor's own), the hosts it may use, and how a download of a version is verified (FR-005). Adding a vendor is
-  data plus a verifier, as 094 FR-015 requires.
+  list of the vendor's own), the hosts it may use, and how a download of a version is verified (FR-005). The single listing
+  response MUST include enough version and platform asset metadata to decide which newest candidates are installable without
+  another listing request. Adding a vendor is data plus a verifier, as 094 FR-015 requires.
 - **FR-002**: The shipped catalog MUST hold per vendor a **minimum version**, a possibly empty list of **blocked** versions or ranges
   each with a short reason, and the **tested** versions (as today, with integrity data per platform).
 - **FR-003**: A version MUST be installable if it is at or above the minimum, not blocked, published for this platform, from an
   allowed host, and verifiable (FR-005). "Not on the tested list" MUST NOT by itself make a version uninstallable.
 - **FR-004**: The UI offers **the newest installable version** as the update, and, when that is not tested, also the newest
-  tested one. The unit of choice stays "newest of a kind"; an arbitrary version number is not typed in by the user (the
-  command accepts one for tests, as in 094).
+  installable tested version. A version is not a candidate if it is below minimum, blocked, unavailable for this platform,
+  or cannot be verified. If no tested version is installable, no tested alternative is offered. The unit of choice stays
+  "newest of a kind"; an arbitrary version number is not typed in by the user (the command accepts one for tests, as in 094).
+  Choosing an offered version explicitly selects it as that vendor's active version in vault local state. With no explicit
+  selection, request resolution keeps 094 FR-022's highest-complete-version rule. A later update or "Go back" changes the
+  selected version to the version it installs or restores; no arbitrary version can be selected.
 
 **Integrity**
 
@@ -268,22 +273,28 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 
 - **FR-008**: Installing a version that is not on the tested list MUST need a confirmation that states, in the user's
   language: it is not tested with HaexVault, which of the checks did not run (approvals, containment), that the tool's
-  approvals are treated as unverified (FR-010), and that the previous version can be restored until a run with the new one
-  ended normally. The confirmation MUST NOT be skippable by a setting.
+  approvals are treated as unverified (FR-010), and, when there is a previous version, that it can be restored until a run
+  with the new one ended normally. For a first install with no previous version, the confirmation MUST state that no prior
+  version can be restored. The confirmation MUST NOT be skippable by a setting.
 - **FR-009**: The isolation level shown for a tool (094 FR-021) MUST say "not measured" for a version that is not on the
   tested list.
 - **FR-010**: A version that is not on the tested list MUST count as **approvals unverified** for its vendor: the vendor's
   models MUST NOT be offered under a posture in which the tool must ask first, with the reason shown in the picker (120) and
   in the provider's view (121), and the way to the newest tested version offered there. The existing check of the adapters at
   the start of a run (the tool's own protocol answer must match) MUST keep refusing a mismatch for every version. The
-  unverified-vendor mechanism of 096 (`cli_delegate_unverified_approvals`) MUST become per version, not per vendor.
+  unverified-vendor mechanism of 096 (`cli_delegate_unverified_approvals`) MUST become per version, not per vendor. Current
+  builds MUST refuse to start a version whose approval status is unknown or unverified when the posture requires approval
+  checks. Older builds cannot enforce this rule for a version published after they shipped; that compatibility gap is an
+  accepted risk until updated, and the feature MUST NOT claim to constrain those older builds.
 - **FR-011**: A version that is below the minimum or blocked MUST NOT be started and MUST NOT be offered, with the reason
   shown; an installed one MUST remain on disk until the user updates or removes it.
 
 **Checking**
 
 - **FR-012**: The check for the newest version MUST run only on the user's action or when the provider's view (121) opens,
-  MUST NOT run at vault open or in the background, MUST NOT install anything, and MUST be one request per vendor.
+  MUST NOT run at vault open or in the background, MUST NOT install anything, and MUST be one request per vendor. That
+  response MUST include the platform asset facts needed to identify the newest installable and newest installable tested
+  candidates; the app MUST NOT issue per-version listing requests.
 - **FR-013**: The request MUST NOT carry anything about the vault, the account, the device or the user, and MUST use a
   generic client name.
 - **FR-014**: An answer MUST be kept for a limited time (planning sets it; the default is one hour), shown with the time of
@@ -297,7 +308,15 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 - **FR-016**: Install, update, go back, the start check, the unconfirmed state, the refusal of a second update, the
   switched-off self-update of the tool, containment and the vault-only files MUST behave as in 094 (FR-007, FR-008, FR-010,
   FR-011, FR-012, FR-022) for every version, tested or not. A version installed under this spec is **unconfirmed** until a
-  run ends normally, exactly as a tested update.
+  run ends normally, exactly as a tested update. If the first-ever install of an untested version is unconfirmed and its
+  start check fails, the user MUST be offered a one-time recovery action to install the newest installable tested version
+  despite there being no previous version to restore. The replacement MUST be fully verified before switching; if it fails,
+  the current install remains intact. This recovery does not confirm the replacement or alter approval posture; normal
+  confirmation on a successful run still applies. The second-update refusal continues to apply to ordinary updates. The
+  selected version MUST be stored per vendor in vault-local state (not synced); while a selection exists, every new request
+  MUST use it rather than silently resolving to a higher complete version. A successful atomic install or restore updates
+  that selection; a failed or interrupted install leaves it unchanged. If no selection exists, requests continue to use 094
+  FR-022's highest-complete-version rule.
 - **FR-017**: An archive whose layout this build does not know MUST be refused before anything is run, with the reason
   (Codex's package layout version is checked).
 
@@ -333,7 +352,8 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
   be a toast, a lower sequence MUST NOT.
 - **FR-025**: The fetch MUST follow FR-012 to FR-015: only on the user's action or when the provider's view opens, one
   request, no identifiers, a generic client name, the answer kept for a limited time in the vault folder and not synced, a
-  failure a toast that leaves the previous state. It MAY be the same visit as the version check.
+  failure a toast that leaves the previous state. It MAY be the same visit as the version check. The signed list MUST be one
+  JSON envelope asset containing both the canonical payload and its signature, so one fetch obtains both.
 - **FR-026**: A list taken from the vault folder at vault open MUST be checked again (signature and sequence) before it is used;
   a file that fails MUST be discarded and the shipped list used.
 - **FR-027**: The ratings of FR-010 and FR-011 MUST be computed from the list in use at that moment, so that a new list changes
@@ -347,7 +367,7 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 | FR-009: only versions of the tested list are installed; "newer available" means a newer entry in the list; no ask of the vendor | Any version above the minimum and not blocked is installable; "newer available" comes from asking the vendor when the user asks (FR-003, FR-012). The tested list stays and carries the label and the approvals state. |
 | FR-006: every entry carries the integrity information; the check does not depend on the vendor's server                         | Unchanged for tested entries. For others the check uses the vendor's integrity data at install time (FR-005).                                                                                                          |
 | FR-021: a version enters the list only after a containment measurement                                                          | Unchanged for the list; a version outside it is shown "not measured" (FR-009).                                                                                                                                         |
-| FR-022: every new request resolves to the highest complete version; update only to the list's newest                            | Highest complete installed version, as before; the update target is the newest installable (FR-004).                                                                                                                   |
+| FR-022: every new request resolves to the highest complete version; update only to the list's newest                            | Highest complete version unless the user explicitly selected an offered installable version; then requests use that version until a later update or go-back changes the selection (FR-004, FR-016). |
 | Open risk "who keeps the list current"                                                                                          | No longer a release blocker for the user; still how a version gets its "tested" label.                                                                                                                                 |
 
 ### Key Entities
@@ -356,6 +376,8 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 - **Tested version**: a version with integrity data per platform and the checks it passed.
 - **Newest known version**: the vendor's answer at the last check, with the time of the check.
 - **Version rating**: tested, not tested, below minimum or blocked.
+- **Active version selection**: an optional per-vendor version stored in vault-local state; it preserves an explicit choice
+  of an offered update or tested alternative across requests, and is updated by install or go-back.
 
 ## Success Criteria _(mandatory)_
 
@@ -370,7 +392,8 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 - **SC-004**: No request to a vendor's version endpoint happens without the user's action or the opening of the provider view,
   and none carries an identifier of the vault, account or user, in every test run against a recording host.
 - **SC-005**: The state of every unfinished update (verification failed, start check failed, interrupted) leaves the previous
-  version intact and in use.
+  version intact and in use; for a first-ever untested install with no previous version, the recovery in FR-016 can install
+  the newest tested version without losing the current install if recovery fails.
 
 - **SC-006**: A version named as tested by a newly signed list loses "approvals unverified" in the next visit of the provider's
   view, without a haex-vault release, and a list with a bad signature, a lower sequence or a forbidden field changes nothing,
@@ -403,8 +426,9 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 
 Q1 and Q2 are answered (see Clarifications). One decision remains, and it is an operator task, not a design question:
 
-- **Q3 (default stated)**: Where is the signed list published and who holds the signing key? Default: a JSON file and its
-  signature as assets of a release of the haex-vault repository (one stable address, named in the app and allowed as a host),
+- **Q3 (default stated)**: Where is the signed list published and who holds the signing key? Default: one JSON envelope asset
+  containing the canonical payload and its signature, published as an asset of a release of the haex-vault repository (one
+  stable address, named in the app and allowed as a host),
   signed with an Ed25519 key that the operator keeps offline; the app pins its public key and a second key for rotation, and
   verifies with a crate the app already uses for Ed25519 (planning confirms). Rotating both keys needs an app release.
 

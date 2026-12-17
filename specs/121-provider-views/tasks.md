@@ -151,8 +151,9 @@ remove; after each step the view and the row show the new state.
 - [x] T018 [P] Add `scripts/e2e/scenarios/provider-views.test.ts`: the list shows the three vendors in their states and no row
       has an action button; a vendor row opens its view and back returns; an endpoint row opens the endpoint page; a compact
       window has no horizontal overflow. Register it where the other scenarios are listed.
-- [x] T019 Run the full set: `pnpm check:provider-rows check:cli-tools check:settings check:templates typecheck:scripts lint`
-      and `pnpm typecheck`; every failure is read and fixed, none skipped. `pnpm check:fields` if the forms changed.
+- [x] T019 Run the full set: `pnpm check:provider-rows && pnpm check:cli-tools && pnpm check:settings && pnpm check:templates && pnpm
+      typecheck:scripts && pnpm lint` and `pnpm typecheck`; every failure is read and fixed, none skipped. `pnpm check:fields` if
+      the forms changed.
 - [ ] T020 Live check (operator request): start `pnpm tauri:dev:cuda` from the worktree in the nix dev shell (fetch nothing on
       the host; the first start can fail on Vite dependency optimization, restart once or twice), open Settings → KI → Anbieter
       and walk steps 1 to 6 of `quickstart.md`. From then on the worktree is hands-off for edits until the operator is done.

@@ -63,22 +63,20 @@ vendor key.
 **Rejected**: a second location `ai.providers.vendor` (the settings search, `wm.app.open` and the tab history would need a
 second entry for the same page).
 
-## R5. Display name and enabled flag are columns of `providers` (Stage B)
+## R5. Provider settings exist independently of a connection row (Stage B)
 
-**Decision**: migration `0080_providers_enabled_display_name`: `enabled INTEGER NOT NULL DEFAULT 1`, `display_name TEXT`
-(NULL means the default). The shown name is `display_name ?? name`.
+**Decision**: migration `0080_provider_settings` adds a CRDT-synced `provider_settings` table keyed by `provider_key`, with
+`enabled INTEGER NOT NULL DEFAULT 1` and nullable `display_name`. CLI keys are `cli:<vendor>` and exist before sign-in;
+endpoint keys are `endpoint:<provider-id>`. Existing provider rows are backfilled. The shown name is the override or the
+localized vendor/endpoint default.
 
-**Reason**: `providers` is a CRDT table already and so syncs (`CrdtTransaction` in `storage/providers.rs`); a column is the
-smallest change and has a precedent (`0010_providers_add_adapter`). A vendor without a stored row has nothing to switch or
-rename, which matches the spec (a view of an unconnected vendor offers install and connect only). `display_name` is separate
-from `name` because `name` for a delegate is the vendor label localized **at connect time** and stored; an override that can be
-cleared needs its own null.
+**Reason**: provider settings apply to every listed CLI vendor before it has a connection row, so `providers` cannot be the
+source of truth. A stable key also lets sign-out preserve the setting and allows the switch to filter every provider list.
 
 **Risk**: migration numbers collide across open branches (an earlier note: a vault "newer than the build" after a migration from
 an unmerged branch). Take `0080` only at merge time of Stage B and re-check the highest number on `main` then.
 
-**Rejected**: a vault preference per provider id (a second place to read for every list; no value for the vendor without a row);
-reusing `name` (loses the default).
+**Rejected**: columns on `providers` (there is no row before a CLI vendor connects); reusing `name` (loses the default).
 
 ## R6. Models: hidden and added (Stage E, decided later)
 
