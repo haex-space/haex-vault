@@ -15,9 +15,8 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 impl Fixture {
-    /// The agent profile that gives `rights` (spec 083), made on first use and made the active one:
-    /// exactly one profile is active for the vault (FR-006a), and an agent has its rights when it
-    /// is a member. Agents of one test that need the same rights share the profile.
+    /// The agent profile that gives `rights` (spec 083), made on first use. Agents of one test that
+    /// need the same rights share the profile; registration and membership choose it per agent.
     pub async fn profile(&self, rights: Rights) -> Uuid {
         let known = self
             .profiles
@@ -42,10 +41,6 @@ impl Fixture {
                 id
             }
         };
-        self.db
-            .write(move |tx| store::set_active(tx, id))
-            .await
-            .expect("active");
         id
     }
 
@@ -67,7 +62,7 @@ impl Fixture {
     pub async fn give_rights(&self, agent: Uuid, rights: Rights) {
         let profile = self.profile(rights).await;
         self.db
-            .write(move |tx| store::set_agent_profile(tx, &Subject::Agent(agent), profile))
+            .write(move |tx| store::set_membership(tx, &Subject::Agent(agent), profile))
             .await
             .expect("assigned");
         self.announce_profiles();

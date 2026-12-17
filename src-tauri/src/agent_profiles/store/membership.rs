@@ -46,35 +46,54 @@ type MemberRow = (
 /// What the rows of an external agent or a provider say (see [`memberships`]). A row this build
 /// cannot read, or one whose id is not what its subject and profile derive, fails closed.
 fn one_profile(subject: &Subject, rows: &[MemberRow]) -> Memberships {
-    let [(id, profile)] = rows else {
+    if rows.is_empty() {
         return Memberships::default();
-    };
-    let profile = profile
-        .as_ref()
-        .ok()
-        .and_then(|text| Uuid::parse_str(text).ok());
-    match (id, profile) {
-        (Ok(id), Some(profile))
-            if *id == member_id(subject) || *id == scoped_member_id(subject, profile) =>
-        {
-            Memberships {
-                profiles: if profile == STANDARD_PROFILE_ID {
-                    Vec::new()
-                } else {
-                    vec![profile]
-                },
-                ..Memberships::default()
+    }
+    let mut profiles = Vec::with_capacity(rows.len());
+    for (id, profile) in rows {
+        let profile = profile
+            .as_ref()
+            .ok()
+            .and_then(|text| Uuid::parse_str(text).ok());
+        match (id, profile) {
+            (Ok(id), Some(profile))
+                if *id == member_id(subject) || *id == scoped_member_id(subject, profile) =>
+            {
+                profiles.push(profile);
+            }
+            _ => {
+                return Memberships {
+                    unreadable: true,
+                    ..Memberships::default()
+                };
             }
         }
-        _ => Memberships {
-            unreadable: true,
-            ..Memberships::default()
+    }
+    if profiles.len() != 1 {
+        return Memberships::default();
+    }
+    Memberships {
+        profiles: if profiles[0] == STANDARD_PROFILE_ID {
+            Vec::new()
+        } else {
+            profiles
         },
+        ..Memberships::default()
     }
 }
 
+/// Whether any stored row names `subject`, including legacy or unreadable rows.
+pub fn has_membership_rows(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<bool> {
+    Ok(q.query_row(
+        "SELECT EXISTS(SELECT 1 FROM haex_agent_profile_members WHERE subject = ?1)",
+        params![subject.key()],
+        |row| row.get::<_, bool>(0),
+    )?
+    .unwrap_or(false))
+}
+
 /// Whether the row at the id this build derives for `subject` names another subject: a forged row,
-/// which the next write of `subject` would rewrite, so it fails closed (see `resolve`).
+/// which the next explicit assignment repairs (see `set_membership`).
 pub fn row_names_another_subject(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<bool> {
     Ok(member_subject(q, &member_id(subject))?.is_some_and(|stored| stored != subject.key()))
 }
@@ -93,11 +112,10 @@ pub fn member_subject(q: &mut impl Query, id: &str) -> haex_crdt::Result<Option<
 ///
 /// The membership is one row with the id of the subject ([`member_id`]), so this is an upsert of
 /// that row, and two devices that choose different profiles at once write the same row: the sync
-/// decides its `profile_id` column by the later write. "Standard" is written to the row too, never
-/// a delete, so that every choice is one kind of write; a subject with nothing to replace gets no
-/// row for it, since no row is "Standard". A row with another id (a PR H row, or a second row an old
-/// version left) is deleted; one that holds the profile asked for already is kept as it is, as
-/// deleting it and writing the same membership again would only churn.
+/// decides its `profile_id` column by the later write. Every explicit choice updates `profile_id`,
+/// even if its value is unchanged, so a newer choice wins over an older remote write. "Standard" is
+/// written to the row too, never a delete; a subject with nothing to replace gets no row for it.
+/// Rows with another id are removed when a canonical row is written.
 pub fn set_membership(
     tx: &mut CrdtTransaction<'_>,
     subject: &Subject,
@@ -111,25 +129,62 @@ pub fn set_membership(
     }
     let (id, wanted) = (member_id(subject), profile.to_string());
     let own = tx.query_row(
-        "SELECT profile_id FROM haex_agent_profile_members WHERE id = ?1",
+        "SELECT subject, profile_id FROM haex_agent_profile_members WHERE id = ?1",
         params![id],
-        |row| row.get::<_, String>(0),
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
     )?;
     let others = tx.query_map(
-        "SELECT profile_id FROM haex_agent_profile_members WHERE subject = ?1 AND id <> ?2",
+        "SELECT id, profile_id FROM haex_agent_profile_members WHERE subject = ?1 AND id <> ?2",
         params![subject.key(), id],
-        |row| row.get::<_, String>(0),
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
     )?;
     match own {
-        Some(current) if current == wanted => {}
-        Some(_) => {
+        Some((_, existing_profile)) if existing_profile == wanted => {
+            // SQLite's CRDT trigger advances a column HLC only when its value changes. To record
+            // the user's repeated choice as a fresh write, make a reversible intermediate value
+            // inside this transaction; only the final value is visible after commit.
+            let intermediate = if profile == STANDARD_PROFILE_ID {
+                Uuid::nil().to_string()
+            } else {
+                STANDARD_PROFILE_ID.to_string()
+            };
             tx.execute(
                 "UPDATE haex_agent_profile_members SET profile_id = ?2 WHERE id = ?1",
-                params![id, wanted],
+                params![id, intermediate],
+            )?;
+            tx.execute(
+                "UPDATE haex_agent_profile_members SET subject = ?2, profile_id = ?3 WHERE id = ?1",
+                params![id, subject.key(), wanted],
             )?;
         }
-        None if others.is_empty() && profile == STANDARD_PROFILE_ID => {}
-        None if others == [wanted.clone()] => return Ok(()),
+        Some(_) => {
+            // Rewrite subject too: a row at this deterministic id may have been corrupted to name
+            // someone else. The explicit assignment repairs it and refreshes the CRDT clock even
+            // when the selected profile has not changed.
+            tx.execute(
+                "UPDATE haex_agent_profile_members SET subject = ?2, profile_id = ?3 WHERE id = ?1",
+                params![id, subject.key(), wanted],
+            )?;
+        }
+        None if others.is_empty() && profile == STANDARD_PROFILE_ID => return Ok(()),
+        None if others.len() == 1 && others[0].1 == wanted => {
+            // Preserve a valid legacy row id but record that the user chose it again now.
+            let legacy_id = others[0].0.clone();
+            let intermediate = if profile == STANDARD_PROFILE_ID {
+                Uuid::nil().to_string()
+            } else {
+                STANDARD_PROFILE_ID.to_string()
+            };
+            tx.execute(
+                "UPDATE haex_agent_profile_members SET profile_id = ?2 WHERE id = ?1",
+                params![legacy_id, intermediate],
+            )?;
+            tx.execute(
+                "UPDATE haex_agent_profile_members SET profile_id = ?2 WHERE id = ?1",
+                params![legacy_id, wanted],
+            )?;
+            return Ok(());
+        }
         None => {
             tx.execute(
                 "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",

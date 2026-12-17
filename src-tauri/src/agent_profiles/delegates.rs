@@ -59,7 +59,7 @@ pub fn convert_memberships(tx: &mut CrdtTransaction<'_>) -> haex_crdt::Result<us
         }
         for provider in of_vendor {
             let target = Subject::Provider(provider.id);
-            if store::memberships(tx, &target)?.profiles.is_empty() {
+            if !store::has_membership_rows(tx, &target)? {
                 store::set_membership(tx, &target, profile)?;
             }
         }

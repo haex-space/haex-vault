@@ -77,7 +77,6 @@ fn it_is_the_time_of_the_write_that_decides_and_not_the_device() {
         put(&b, &subject, two);
         later();
         put(&a, &subject, one);
-
         a.pull_from(&b);
         b.pull_from(&a);
 
@@ -107,6 +106,32 @@ fn a_change_after_the_sync_moves_the_subject_on_both_devices() {
                 read(device, &subject).profiles,
                 vec![two],
                 "{}",
+                subject.key()
+            );
+        }
+    }
+}
+
+#[test]
+fn choosing_the_current_profile_again_records_a_newer_write() {
+    for subject in subjects() {
+        let (a, b, one, two) = devices();
+        put(&a, &subject, one);
+        b.pull_from(&a);
+
+        // B's different choice has not reached A yet. A then explicitly keeps `one`; that newer
+        // intent must beat B's older write when the devices meet, even though A's value is unchanged.
+        put(&b, &subject, two);
+        later();
+        put(&a, &subject, one);
+        a.pull_from(&b);
+        b.pull_from(&a);
+
+        for device in [&a, &b] {
+            assert_eq!(
+                read(device, &subject).profiles,
+                vec![one],
+                "{}: the last explicit choice wins",
                 subject.key()
             );
         }

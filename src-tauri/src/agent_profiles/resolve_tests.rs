@@ -10,6 +10,7 @@ use super::store;
 use super::test_support::{provider_with_models, vault};
 use super::{member_id, Subject, STANDARD_PROFILE_ID};
 use crate::mcp_server::grants::{default_rights, OperateLevel, Rights};
+use crate::storage::providers::{insert_provider, Provider, ProviderCapability, ProviderKind};
 
 fn writing(scope: &str) -> Rights {
     Rights {
@@ -97,6 +98,46 @@ async fn a_model_without_a_record_is_in_standard() {
 }
 
 #[tokio::test]
+async fn a_rowless_legacy_codex_model_uses_its_codex_providers_profile() {
+    let v = vault();
+    let (provider, profile) = (Uuid::new_v4(), Uuid::new_v4());
+    v.db.write(move |tx| {
+        insert_provider(
+            tx,
+            &Provider {
+                id: provider,
+                kind: ProviderKind::CliDelegate,
+                adapter: Some("codex".to_owned()),
+                name: "Codex".to_owned(),
+                base_url: None,
+                credentials: None,
+                created_at: 1,
+                capability: ProviderCapability::Chat,
+            },
+        )?;
+        store::create_profile(tx, profile, "Streng")?;
+        store::set_rights(tx, profile, &writing("chat.write"))?;
+        store::set_membership(tx, &Subject::Provider(provider), profile)
+    })
+    .await
+    .expect("a Codex provider and its profile");
+
+    let model = Subject::Model(format!("{provider}:codex"));
+    let profile_for_remember = {
+        let subject = model.clone();
+        v.db.read(move |q| super::resolve::profile_for_remember(q, &subject))
+            .await
+            .expect("read profile for admission")
+    };
+    assert_eq!(profile_for_remember, Some(profile));
+    let rights =
+        v.db.read(move |q| rights_of(q, &model))
+            .await
+            .expect("read model rights");
+    assert_eq!(normalized(&rights), normalized(&writing("chat.write")));
+}
+
+#[tokio::test]
 async fn a_profile_that_is_gone_means_standard() {
     let v = vault();
     let gone = Uuid::new_v4();
@@ -127,6 +168,7 @@ async fn a_member_row_this_build_cannot_read_gives_no_right() {
     let v = vault();
     let profile = Uuid::new_v4();
     let (provider, models) = provider_with_models(&v, "Streng", &["m"]).await;
+    let model = Subject::Model(models[0].clone());
     let key = Subject::Provider(provider).key();
     v.db.write(move |tx| {
         store::create_profile(tx, profile, "Streng")?;
@@ -141,7 +183,7 @@ async fn a_member_row_this_build_cannot_read_gives_no_right() {
     .await
     .expect("write");
     let rights =
-        v.db.read(move |q| rights_of(q, &Subject::Model(models[0].clone())))
+        v.db.read(move |q| rights_of(q, &model))
             .await
             .expect("read");
     assert_eq!(
@@ -152,10 +194,49 @@ async fn a_member_row_this_build_cannot_read_gives_no_right() {
 }
 
 #[tokio::test]
+async fn a_readable_and_unreadable_membership_together_fail_closed() {
+    let v = vault();
+    let profile = Uuid::new_v4();
+    let (provider, models) = provider_with_models(&v, "Streng", &["m"]).await;
+    let subject = Subject::Provider(provider);
+    let key = subject.key();
+    v.db.write(move |tx| {
+        store::create_profile(tx, profile, "Streng")?;
+        store::set_rights(tx, profile, &writing("chat.write"))?;
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+            params![member_id(&subject), key, profile.to_string()],
+        )?;
+        tx.execute(
+            "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES ('legacy-unreadable', ?1, 'not-a-uuid')",
+            params![key],
+        )?;
+        Ok(())
+    })
+    .await
+    .expect("write mixed membership rows");
+
+    let model = Subject::Model(models[0].clone());
+    let rights = {
+        let subject = model.clone();
+        v.db.read(move |q| rights_of(q, &subject))
+            .await
+            .expect("read rights")
+    };
+    assert_eq!(rights, Rights::default());
+    let remembered =
+        v.db.read(move |q| super::resolve::profile_for_remember(q, &model))
+            .await
+            .expect("read remember profile");
+    assert_eq!(remembered, None);
+}
+
+#[tokio::test]
 async fn a_membership_id_that_names_another_subject_fails_closed() {
     let v = vault();
     let profile = Uuid::new_v4();
     let (provider, models) = provider_with_models(&v, "Streng", &["m"]).await;
+    let model = Subject::Model(models[0].clone());
     let expected_id = member_id(&Subject::Provider(provider));
     let wrong_key = Subject::Provider(Uuid::new_v4()).key();
     v.db.write(move |tx| {
@@ -170,10 +251,22 @@ async fn a_membership_id_that_names_another_subject_fails_closed() {
     .await
     .expect("write");
     let rights =
-        v.db.read(move |q| rights_of(q, &Subject::Model(models[0].clone())))
-            .await
-            .expect("read");
+        v.db.read({
+            let model = model.clone();
+            move |q| rights_of(q, &model)
+        })
+        .await
+        .expect("read");
     assert_eq!(rights, Rights::default());
+
+    v.db.write(move |tx| store::set_membership(tx, &Subject::Provider(provider), profile))
+        .await
+        .expect("an explicit assignment repairs the stored subject");
+    let rights =
+        v.db.read(move |q| rights_of(q, &model))
+            .await
+            .expect("read repaired membership");
+    assert_eq!(normalized(&rights), normalized(&writing("chat.write")));
 }
 
 #[tokio::test]

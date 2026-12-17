@@ -1,6 +1,6 @@
 //! Spec 083 US1 (T019): an agent profile reaches the agents in it at once. Two live agents start
 //! in "Standard"; putting one in a profile that gives nothing shrinks its tool list and refuses
-//! its calls, the other is unchanged; "Standard" gives it back what it had. A member row that
+//! its calls, the other is unchanged; "Standard" gives it back what it had. A membership row that
 //! arrives from another device (written straight into the table, announced by the table feed)
 //! refreshes the session as well.
 
@@ -29,7 +29,7 @@ async fn an_agent_profile_changes_what_its_agents_can_do_at_once() {
     let nothing = fx.profile(Rights::default()).await;
     let mut changes = first.service().list_changes();
     fx.db
-        .write(move |tx| store::add_member(tx, &Subject::Agent(first_id), nothing))
+        .write(move |tx| store::set_membership(tx, &Subject::Agent(first_id), nothing))
         .await
         .expect("assigned");
     fx.announce_profiles();
@@ -48,9 +48,15 @@ async fn an_agent_profile_changes_what_its_agents_can_do_at_once() {
     // Out of the profile again: the factory rights of "Standard".
     let mut changes = first.service().list_changes();
     fx.db
-        .write(move |tx| store::remove_member(tx, &Subject::Agent(first_id), nothing))
+        .write(move |tx| {
+            store::set_membership(
+                tx,
+                &Subject::Agent(first_id),
+                haex_lib::agent_profiles::STANDARD_PROFILE_ID,
+            )
+        })
         .await
-        .expect("removed again");
+        .expect("moved back to Standard");
     fx.announce_profiles();
     next_list_change(&mut changes).await;
     assert_eq!(tool_names(&first).await, with_standard);
@@ -63,7 +69,7 @@ async fn an_agent_profile_changes_what_its_agents_can_do_at_once() {
                 "INSERT INTO haex_agent_profile_members (id, subject, profile_id) \
                  VALUES (?1, ?2, ?3)",
                 params![
-                    member_id(&Subject::Agent(second_id), nothing),
+                    member_id(&Subject::Agent(second_id)),
                     Subject::Agent(second_id).key(),
                     nothing.to_string()
                 ],
@@ -126,11 +132,10 @@ async fn a_profile_without_the_browser_ends_the_browser_session() {
     server.stop(CloseReason::Disabled).await;
 }
 
-/// Spec 083 FR-006a and FR-012: the active profile does not govern an external agent; its one
-/// profile does. Making another profile active changes none of its tools, and a second membership
-/// (two devices putting it into different profiles) leaves it without a right until one is picked.
+/// Spec 083 FR-006 and FR-012: an external agent follows its one profile. Moving it to another
+/// profile changes its rights at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_external_agent_follows_its_one_profile_not_the_active_one() {
+async fn an_external_agent_follows_its_one_profile() {
     use haex_lib::mcp_server::grants::OperateLevel;
 
     let mut fx = fixture();
@@ -140,7 +145,7 @@ async fn an_external_agent_follows_its_one_profile_not_the_active_one() {
     let with_standard = tool_names(&agent).await;
     assert!(!with_standard.is_empty(), "Standard gives reading");
 
-    let sensitive = fx.profile(Rights::default()).await;
+    let restricted = fx.profile(Rights::default()).await;
     let open = fx
         .profile(Rights {
             operate: [("settings.read".to_owned(), OperateLevel::Read)]
@@ -153,7 +158,7 @@ async fn an_external_agent_follows_its_one_profile_not_the_active_one() {
     // Moving the agent into the open profile gives it what that profile gives.
     let mut changes = agent.service().list_changes();
     fx.db
-        .write(move |tx| store::set_agent_profile(tx, &Subject::Agent(id), open))
+        .write(move |tx| store::set_membership(tx, &Subject::Agent(id), open))
         .await
         .expect("moved into the open profile");
     fx.announce_profiles();
@@ -168,26 +173,17 @@ async fn an_external_agent_follows_its_one_profile_not_the_active_one() {
         "only what the open profile gives"
     );
 
-    // Making the sensitive profile active does not touch an agent that is not in it.
-    fx.db
-        .write(move |tx| store::set_active(tx, sensitive))
-        .await
-        .expect("activate the sensitive one");
-    fx.announce_profiles();
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert_eq!(tool_names(&agent).await, with_open);
-
-    // A second membership is unreadable: no right until the user picks one.
+    // An explicit move replaces the old profile and takes away the old rights.
     let mut changes = agent.service().list_changes();
     fx.db
-        .write(move |tx| store::add_member(tx, &Subject::Agent(id), sensitive))
+        .write(move |tx| store::set_membership(tx, &Subject::Agent(id), restricted))
         .await
-        .expect("a member of both");
+        .expect("moved to the restricted profile");
     fx.announce_profiles();
     next_list_change(&mut changes).await;
     assert!(
         tool_names(&agent).await.is_empty(),
-        "several memberships give no right"
+        "the selected profile gives no right"
     );
     server.stop(CloseReason::Disabled).await;
 }

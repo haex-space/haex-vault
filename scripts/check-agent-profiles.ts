@@ -1,4 +1,4 @@
-// `pnpm check:agent-profiles` (spec 083): the catalog rules of the profile actions (all six are
+// `pnpm check:agent-profiles` (spec 083): the catalog rules of the profile actions (all five are
 // guardrails no agent can call), the labels and the error codes of profiles. Pure modules, loaded with
 // Node type-stripping.
 import assert from 'node:assert/strict'
@@ -110,6 +110,22 @@ test('a model has no bin and is no candidate: it follows its provider (FR-034)',
   assert.match(members, /member\.kind !== 'builtin'/)
   assert.match(members, /subject\.kind !== 'builtin'/)
   assert.doesNotMatch(members, /inStandard|inherited/)
+})
+
+test('a late reload cannot restore a dismissed profile notice', () => {
+  const store = readFileSync(
+    new URL('../src/stores/agentProfiles.ts', import.meta.url),
+    'utf8',
+  )
+  assert.match(store, /const dismissalAtStart = noticeDismissalGeneration/)
+  assert.match(
+    store,
+    /if \(dismissalAtStart === noticeDismissalGeneration\)\s*\{\s*notice\.value = nextNotice/s,
+  )
+  assert.match(
+    store,
+    /await invoke\('agent_profile_notice_dismiss'\)\s*noticeDismissalGeneration \+= 1\s*notice\.value = null/s,
+  )
 })
 
 test('a topic of the notice is named by its group, one that is no topic has no name', () => {

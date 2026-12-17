@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::delegates::convert_memberships;
 use super::subjects::{list_subjects, SubjectKind};
 use super::test_support::vault;
-use super::{store, Subject};
+use super::{scoped_member_id, store, Subject};
 use crate::mcp_server::delegates::delegate_id;
 use crate::mcp_server::registry::{self, AgentKind, AgentMode};
 use crate::storage::models::{upsert_model, IntegrityStatus, ModelRow, SourceKind};
@@ -155,6 +155,64 @@ async fn a_delegate_without_a_provider_keeps_its_membership_until_there_is_one()
             .await
             .expect("read");
     assert_eq!(kept.profiles, vec![profile]);
+}
+
+#[tokio::test]
+async fn a_delegate_does_not_replace_conflicting_provider_rows_before_cleanup() {
+    use haex_crdt::rusqlite::params;
+
+    let v = vault();
+    let (device, provider_id, delegate_profile, one, two) = (
+        v.device,
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    let agent = delegate_id(device, AgentKind::CodexDelegate);
+    v.db.write(move |tx| {
+        insert_provider(tx, &provider(provider_id, "codex"))?;
+        registry::register_delegate(
+            tx,
+            device,
+            AgentKind::CodexDelegate,
+            "Codex",
+            super::STANDARD_PROFILE_ID,
+            AgentMode::Manual,
+            1,
+        )?;
+        for (profile, name) in [(delegate_profile, "Delegate"), (one, "One"), (two, "Two")] {
+            store::create_profile(tx, profile, name)?;
+        }
+        store::set_membership(tx, &Subject::Agent(agent), delegate_profile)?;
+        for profile in [one, two] {
+            tx.execute(
+                "INSERT INTO haex_agent_profile_members (id, subject, profile_id) VALUES (?1, ?2, ?3)",
+                params![
+                    scoped_member_id(&Subject::Provider(provider_id), profile),
+                    Subject::Provider(provider_id).key(),
+                    profile.to_string()
+                ],
+            )?;
+        }
+        assert_eq!(convert_memberships(tx)?, 1);
+        Ok(())
+    })
+    .await
+    .expect("convert the delegate without overwriting conflicting provider rows");
+
+    let provider = Subject::Provider(provider_id);
+    let memberships =
+        v.db.read(move |q| store::memberships(q, &provider))
+            .await
+            .expect("read provider memberships");
+    assert!(!memberships.unreadable);
+    assert!(memberships.profiles.is_empty());
+    let rows =
+        v.db.read(move |q| store::members(q, one))
+            .await
+            .expect("read original profile");
+    assert_eq!(rows, vec![Subject::Provider(provider_id).key()]);
 }
 
 mod autonomy_settings {

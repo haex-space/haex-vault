@@ -138,7 +138,7 @@ async fn every_agent_starts_in_standard_and_the_old_settings_are_gone() {
     fx.db
         .write(move |tx| {
             store::create_profile(tx, profile, "After the update")?;
-            store::add_member(tx, &s, profile)
+            store::set_membership(tx, &s, profile)
         })
         .await
         .expect("a profile");

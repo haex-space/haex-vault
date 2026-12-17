@@ -7,7 +7,32 @@ use uuid::Uuid;
 use super::{store, Subject, STANDARD_PROFILE_ID};
 use crate::mcp_server::grant_rows::{names_memory, rights_of as rights_from_rows};
 use crate::mcp_server::grants::{default_rights, MemoryLevel, Rights};
+use crate::storage::providers::{self, ProviderCapability, ProviderKind};
 use crate::storage::query::Query;
+
+/// A row-less legacy Codex model is still identified by its provider-qualified id. It has no model
+/// catalog row, but authorization must follow the same provider membership as a persisted model.
+fn provider_of_model(q: &mut impl Query, id: &str) -> haex_crdt::Result<Option<Uuid>> {
+    if let Some(model) = crate::storage::models::get_model(q, id)? {
+        return Ok(Some(model.provider_id));
+    }
+    let Some((provider_id, model_id)) = id.split_once(':') else {
+        return Ok(None);
+    };
+    if model_id != crate::adapters::cli_delegate::LEGACY_MODEL_ID {
+        return Ok(None);
+    }
+    let Ok(provider_id) = Uuid::parse_str(provider_id) else {
+        return Ok(None);
+    };
+    let Some(provider) = providers::get_provider(q, provider_id)? else {
+        return Ok(None);
+    };
+    Ok((provider.kind == ProviderKind::CliDelegate
+        && provider.capability == ProviderCapability::Chat
+        && provider.adapter.as_deref() == Some("codex"))
+    .then_some(provider_id))
+}
 
 /// The profile that applies to `subject` now, or `None` when what is stored cannot be read.
 ///
@@ -20,8 +45,8 @@ use crate::storage::query::Query;
 /// - A profile whose row is gone (deleted on another device, not synced yet) is "Standard".
 fn applying(q: &mut impl Query, subject: &Subject) -> haex_crdt::Result<Option<Uuid>> {
     let owner = match subject {
-        Subject::Model(id) => match crate::storage::models::get_model(q, id)? {
-            Some(model) => Subject::Provider(model.provider_id),
+        Subject::Model(id) => match provider_of_model(q, id)? {
+            Some(provider) => Subject::Provider(provider),
             None => return Ok(Some(STANDARD_PROFILE_ID)),
         },
         other => other.clone(),
