@@ -23,15 +23,15 @@ nix develop --command pnpm format:check
 1. Start the app (`nix develop --command pnpm tauri:dev`), open a vault with at least two providers (one API provider and
    a CLI delegate or the local model) and open the chat.
 2. Open the trigger in the composer bar: rail on the left (Favorites, providers, plus), list with a search field,
-   reasoning panel on the right, profile select in the footer when more than one profile exists.
+   reasoning panel on the right, and the approval mode in the footer.
 3. Click a model: it becomes the model, the picker stays open, the panel lists its levels. Click a level: the trigger
    shows it. Esc closes.
 4. Star two models. Reopen: both first, in star order. Open the Favorites entry: only these. Press Ctrl+2: the second row
    is chosen and the picker closes.
 5. With more than five models: five rows and "Show more"; type a few letters: all matches, with the provider name beside
    each, no shortcuts.
-6. Narrow the window below the compact breakpoint: the picker is a drawer with chips, list, levels section and profile
-   select, no shortcut hints.
+6. Narrow the window below the compact breakpoint: the picker is a drawer with chips, list and levels section, with no
+   shortcut hints.
 7. In the footer, switch the approval mode (plan, manual, auto): the active option is marked and the picker stays open;
    the composer bar no longer has an approval select. The trigger shows the provider's mark, the model and the effort.
 8. Disconnect the preference write (for example by making the vault read-only in a test build): a star toggle shows an

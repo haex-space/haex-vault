@@ -10,7 +10,7 @@ keyboard map the e2e tests depend on, and the stored favorites record.
 | Prop                                                         | Type                                | Meaning                                                             |
 | ------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------- |
 | `modelId`, `modelName`                                       | string                              | the displayed model (`displayModelId`, `displayModelName`)          |
-| `modelGroups`                                                | `ModelGroup[]`                      | already profile-filtered (`offeredGroups`)                          |
+| `modelGroups`                                                | `ModelGroup[]`                      | the models currently available to the chat                          |
 | `effortChoices`, `effortLevel`, `effortLabel`, `effortState` | as today                            | the chat's effort state for the displayed model                     |
 | `loadPending`                                                | boolean                             | `modelLoadPending`; the panel renders empty while true              |
 | `disabled`, `modelDisabled`                                  | boolean                             | the model rows, stars and levels are locked; the picker still opens |
@@ -23,7 +23,7 @@ keyboard map the e2e tests depend on, and the stored favorites record.
 
 Behaviour the parent relies on: the picker owns its open state; it closes on Ctrl+N, on Escape, on an outside click, on a
 not-installed delegate pick and on a resize across the compact boundary; it does not close on a model row click, a star
-click, a level click or a profile change.
+click or a level click.
 
 `ModelPickerBody`, `ModelPickerRail`, `ModelPickerList`, `ModelPickerReasoning` are internal to the picker.
 
@@ -44,7 +44,6 @@ click, a level click or a profile change.
 | `[data-testid="chat-permission-mode-trigger"]`                                                                   | the footer button that shows the active mode and opens the popover                                                          |
 | `[data-testid="chat-permission-mode"]`, `[data-testid="chat-permission-mode-<mode>"]` (`plan`, `manual`, `auto`) | the popover's radiogroup and its icon options; `aria-checked` marks the active one; a hover or focus previews the text only |
 | `[data-testid="chat-permission-mode-description"]`                                                               | the description of the active or hovered approval mode; the popover keeps one height for all three texts                    |
-| `[data-testid="chat-profile-select"]`                                                                            | the footer's profile select (unchanged, in `ComposerProfileSelect`)                                                         |
 
 The old selectors `#chat-model-popover`, `#chat-profile-popover`, `#effort-level-popover`, `[role="option"]` on the model
 list and `chat-settings-drawer` disappear; `scripts/e2e/scenarios/chat-model-search.test.ts` is the only consumer in the

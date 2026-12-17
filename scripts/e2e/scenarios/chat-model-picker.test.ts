@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, openChat, connectProvider } from '../lib/flows.ts'
-import { KEY, choose, isShown } from '../lib/settings.ts'
-import { createProfile, setMember } from '../lib/agent-profiles.ts'
+import { KEY, isShown } from '../lib/settings.ts'
+import { createProfile } from '../lib/agent-profiles.ts'
 import {
   ALPHA_MODELS,
   BETA_MODELS,
@@ -53,7 +53,7 @@ scenario('chat-model-picker', {}, async (ctx) => {
     'true',
     'the provider of the model in use is selected',
   )
-  // With "Standard" as the only profile there is nothing to choose, so the footer shows no select.
+  // Profiles now scope agent rights; the chat has no active-profile selector.
   assert.ok(
     !(await isShown(instance, '[data-testid="chat-profile-select"]')),
     'the profile select is shown with a single profile',
@@ -212,10 +212,8 @@ scenario('chat-model-picker-locked', {}, async (ctx) => {
   ctx.step('the approval mode can be changed in the picker')
 })
 
-// US4: the profile select sits in the picker's footer. Changing the profile updates the list while
-// the picker stays open (a nested select must not close the popover), and the panel keeps showing the
-// levels of the model in use when the profile no longer offers it.
-scenario('chat-model-picker-profile', {}, async (ctx) => {
+// Agent profiles no longer filter the chat's model catalog or have a global active selection.
+scenario('chat-model-picker-agent-profiles', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   const beta = await ctx.provider(undefined, { models: BETA_MODELS })
   const alpha = await ctx.provider(undefined, { models: ALPHA_MODELS })
@@ -227,9 +225,7 @@ scenario('chat-model-picker-profile', {}, async (ctx) => {
   const alphaProvider = (await connectProvider(instance, alpha, 'Alpha')).split(
     ':',
   )[0]
-  // A second profile that offers only Beta One; the chat reads the profiles when it mounts.
-  const onlyBeta = await createProfile(instance, 'Only Beta')
-  await setMember(instance, `model:${betaProvider}:beta-1`, onlyBeta)
+  await createProfile(instance, 'Extra profile')
   await openChat(instance)
 
   await instance.click('chat-settings-trigger')
@@ -237,45 +233,30 @@ scenario('chat-model-picker-profile', {}, async (ctx) => {
   await ctx.waitFor('the models of the chosen provider', () =>
     isShown(instance, rowSelector('alpha-1')),
   )
-  await instance.waitForDisplayed('chat-profile-select')
-  await ctx.waitFor('the panel to list the levels of Alpha One', async () => {
-    return (await panelState(instance)) === 'selectable'
-  })
-  ctx.step('with two profiles the footer shows the select')
-
-  await choose(instance, '#chat-profile-picker', onlyBeta)
-  await ctx.waitFor(
-    'the list to follow the profile',
-    async () => !(await isShown(instance, rowSelector('alpha-1'))),
-  )
   assert.ok(
     await isShown(instance, '[data-testid="chat-model-picker"]'),
-    'choosing a profile closed the picker',
+    'the picker closed after creating an agent profile',
   )
   assert.ok(
-    !(await isShown(
-      instance,
-      `[data-testid="chat-model-rail-${alphaProvider}"]`,
-    )),
-    'a provider whose models the profile excludes keeps its rail entry',
+    !(await isShown(instance, '[data-testid="chat-profile-select"]')),
+    'the picker shows a global profile selector',
+  )
+  assert.ok(
+    await isShown(instance, `[data-testid="chat-model-rail-${alphaProvider}"]`),
+    'a provider disappeared after creating an agent profile',
   )
   assert.ok(
     await isShown(instance, `[data-testid="chat-model-rail-${betaProvider}"]`),
   )
+  assert.ok(await isShown(instance, rowSelector('alpha-1')))
+  assert.ok(await isShown(instance, rowSelector('alpha-2')))
+  await instance.click(`chat-model-rail-${betaProvider}`)
+  await ctx.waitFor('Beta models remain available', () =>
+    isShown(instance, rowSelector('beta-1')),
+  )
   assert.ok(await isShown(instance, rowSelector('beta-1')))
-  assert.ok(
-    !(await isShown(instance, rowSelector('beta-2'))),
-    'a model the profile excludes is listed',
-  )
-  ctx.step('a profile change updates the list and keeps the picker open')
-
-  // The model in use left the list; the chat keeps it and the panel keeps showing its levels.
-  assert.equal(await panelState(instance), 'selectable')
-  assert.ok(
-    (await trigger(instance)).includes('Alpha One'),
-    'the chat changed its model with the profile',
-  )
-  ctx.step('the panel keeps the levels of the model in use')
+  assert.ok(await isShown(instance, rowSelector('beta-2')))
+  ctx.step('agent profiles do not filter chat models or add a global selector')
 })
 
 // US5: on a compact window the picker is a drawer, with the providers as chips and no shortcut
