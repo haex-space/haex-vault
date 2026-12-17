@@ -53,6 +53,7 @@ pub const KINDS: &[KindDef] = &[
     kind("contacts-link", Vault, Protected),
     kind("encrypted-folders", Vault, Protected),
     kind("agent-browser", Vault, Protected),
+    kind("brain", Vault, Protected),
     kind("storage-tests", Vault, Protected),
     kind("crdt-state", Vault, Protected),
     kind("agent-host", Shared, Protected),
@@ -113,6 +114,10 @@ pub const TABLES: &[(&str, &str)] = &[
     ("encrypted_folder_entries_no_sync", "encrypted-folders"),
     ("encrypted_folder_heads_no_sync", "encrypted-folders"),
     ("haex_agent_browser_no_sync", "agent-browser"),
+    // haex-brain T066: where this device keeps the brain's archived files, and the search index of
+    // the brain's claims.
+    ("blob_location_no_sync", "brain"),
+    ("claim_fts_no_sync", "brain"),
     ("haex_agent_profile_notice_no_sync", "device-settings"),
     ("storage_tests_no_sync", "storage-tests"),
     ("haex_crdt_configs_no_sync", "crdt-state"),

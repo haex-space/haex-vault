@@ -899,6 +899,11 @@
           "purpose": "The key to the archive of the agent's browser.",
           "reason": "Not yet confirmed which loss this would cause; protected until then."
         },
+        "brain": {
+          "name": "Knowledge base",
+          "purpose": "Where the knowledge base keeps its archived files on this device, and the search index of its statements.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
         "storage-tests": {
           "name": "Storage connection tests",
           "purpose": "The state of the tests of the storage connections.",

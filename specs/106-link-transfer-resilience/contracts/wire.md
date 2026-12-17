@@ -34,13 +34,13 @@ appended to `LinkMessage`; resume variants follow in a later PR. The main device
 progress. A value above the announced total, smaller than a previous one, or advancing by more than one page ends the
 link as a protocol error.
 
-## `haex-link-resume/1` (continue)
+## `haex-link-resume/2` (continue)
 
 The new device dials the main device's endpoint. The main device accepts on its node's router (like `haex-sync/1`).
 
 ```text
-N → H: ResumeHello { link_id, nonce_n: [u8; 32], vector: Vector, mac_n: [u8; 32] }
-H → N: ResumeAccept { nonce_h: [u8; 32], total_remaining: u64, mac_h: [u8; 32] }
+N → H: ResumeHello { link_id, nonce_n: [u8; 32], vector: Vector, schema: SchemaVersion, mac_n: [u8; 32] }
+H → N: ResumeAccept { nonce_h: [u8; 32], total_remaining: u64, schema: SchemaVersion, mac_h: [u8; 32] }
 H → N: Page ... Page, Transfer { ... }   (as in the first exchange)
 N → H: Done { link_id }
 ```
@@ -51,12 +51,16 @@ where it is so the indices of the variants after it do not move; it is documente
 **MACs**: under the session secret of the first exchange, in the signing domain `Domain::LinkResume`
 (`haex-link-resume/v1`):
 
-- `mac_n = MAC(secret, "N" ‖ link_id ‖ nonce_n ‖ endpoint_n ‖ endpoint_h ‖ hash(vector))`
-- `mac_h = MAC(secret, "H" ‖ link_id ‖ nonce_n ‖ nonce_h ‖ endpoint_n ‖ endpoint_h ‖ total_remaining)`
+- `mac_n = MAC(secret, "N" ‖ link_id ‖ nonce_n ‖ endpoint_n ‖ endpoint_h ‖ hash(vector) ‖ schema)`
+- `mac_h = MAC(secret, "H" ‖ link_id ‖ nonce_n ‖ nonce_h ‖ endpoint_n ‖ endpoint_h ‖ total_remaining ‖ schema)`
 
 The two roles are separated by the leading letter, so neither message can be replayed as the other; `nonce_n` and
 `nonce_h` are fresh per attempt, so a recorded `ResumeHello` does not work again. The main device also requires that
 `endpoint_n` is the endpoint of the device the record names.
+
+Both devices compare the authenticated `schema` with their own before exchanging pages. A mismatch ends the
+continuation before transfer, just as an ordinary sync handshake refuses incompatible devices. Version 2 uses a new
+ALPN so an older implementation cannot accept a continuation without this check.
 
 **Refusal**: the main device closes the connection **without any message** when: the link id is unknown, the record is
 not `transferring`, it is older than the retention time, the MAC does not check, the endpoint does not match, or the

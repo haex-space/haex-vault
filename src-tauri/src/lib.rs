@@ -11,6 +11,7 @@ pub mod assistant;
 pub mod assistant;
 #[cfg(feature = "voice")]
 pub mod audio;
+pub mod brain;
 pub mod browser_bridge;
 pub mod caller;
 pub mod camera_gate;
