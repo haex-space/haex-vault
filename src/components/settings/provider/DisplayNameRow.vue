@@ -33,7 +33,15 @@ watch(
   },
 )
 
-const tooLong = computed(() => value.value.trim().length > MAX_CHARS)
+/** Unicode scalar values, as the backend counts them (a UTF-16 length would refuse 41 emoji). */
+const tooLong = computed(() => [...value.value.trim()].length > MAX_CHARS)
+
+/** Enter that confirms an IME candidate must not save the half-composed name. */
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void commitAsync()
+}
 
 async function commitAsync() {
   const name = value.value.trim()
@@ -73,7 +81,7 @@ async function commitAsync() {
         :disabled="busy"
         data-testid="provider-display-name"
         @blur="commitAsync"
-        @keydown.enter.prevent="commitAsync"
+        @keydown.enter="onEnter"
       />
     </SettingsField>
   </SettingsRow>

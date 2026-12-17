@@ -24,6 +24,7 @@ use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
+use crate::storage::providers as providers_store;
 
 /// Where a turn takes its session from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,38 @@ pub(crate) fn decide(thread_model: Option<&str>, open: Option<&str>) -> TurnMode
         Some(id) => TurnModel::Local(id.to_string()),
         None => TurnModel::Open,
     }
+}
+
+/// The provider a composite model id (`<provider>:<remote>`) belongs to; none for a local model.
+pub(crate) fn provider_of(model_id: &str) -> Option<Uuid> {
+    model_id
+        .split_once(':')
+        .and_then(|(provider, _)| Uuid::parse_str(provider).ok())
+}
+
+/// A new turn is refused for a model whose provider is switched off (spec 121 FR-013): it is not
+/// started or contacted, whichever session would carry the turn. A turn that already runs is not
+/// asked. The error names the model, as for one that is gone.
+async fn refuse_if_switched_off(
+    state: &State<'_, AppState>,
+    model_id: &str,
+    provider_id: Option<Uuid>,
+) -> Result<()> {
+    let Some(provider_id) = provider_id else {
+        return Ok(());
+    };
+    let db = active_database(state)?;
+    let off = db
+        .read(move |r| {
+            Ok(providers_store::get_provider(r, provider_id)?.is_some_and(|p| !p.enabled))
+        })
+        .await?;
+    if off {
+        return Err(HaexError::ModelNotFound {
+            id: model_id.to_string(),
+        });
+    }
+    Ok(())
 }
 
 /// The session a turn in `thread_id` (`None`: a new conversation) runs with.
@@ -69,6 +102,11 @@ pub(crate) async fn session_for_turn(
         }
         None => None,
     };
+    // The switch is read when the turn starts: a thread whose model sits behind a switched-off
+    // provider must not fall back to the open model, and the open model itself must not be reused.
+    if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
+        refuse_if_switched_off(state, model_id, provider_of(model_id)).await?;
+    }
     let own = match decide(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
@@ -90,7 +128,9 @@ pub(crate) async fn session_for_turn(
             None => None,
         },
     };
-    own.or(open).ok_or_else(|| HaexError::InvalidInput {
+    let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
-    })
+    })?;
+    refuse_if_switched_off(state, &session.model_id, session.provider_id).await?;
+    Ok(session)
 }

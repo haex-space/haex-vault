@@ -83,6 +83,19 @@ scenario('provider-enabled', {}, async (ctx) => {
   })
   ctx.step('the view takes a display name; it is the name shown everywhere')
 
+  // The view learns the stored name through a separately batched event: clearing before it has
+  // reloaded would look like "unchanged" to the field and be skipped. The group title of the view
+  // shows the reloaded name (the field's own text is not part of the page text).
+  await ctx.waitFor(
+    'the view shows the stored name and its field is enabled again',
+    async () =>
+      (await instance.exec<boolean>(
+        `const field = document.querySelector('[data-testid="provider-display-name"]')
+         return Boolean(field) && !field.disabled && (document.body.textContent ?? '').includes('Work server')`,
+        [],
+      )) === true,
+  )
+
   // Backspace once per character of the name, then Enter.
   await instance.type(
     'provider-display-name',
