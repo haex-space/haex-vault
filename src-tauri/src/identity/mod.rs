@@ -54,6 +54,7 @@ mod migrations_contacts;
 mod migrations_contacts_cards;
 #[cfg(test)]
 mod migrations_contacts_cards_tests;
+mod migrations_contacts_kept_apart;
 mod migrations_contacts_self;
 #[cfg(test)]
 mod migrations_contacts_self_tests;

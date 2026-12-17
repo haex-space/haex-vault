@@ -10,8 +10,8 @@ use tauri_plugin_haex_android::contacts::RawData;
 
 use super::gather::NewGroup;
 use super::mapping::{map_raw, PhoneSide};
-use super::merge::{find, keys, Keys, Match};
 use super::{Pair, PairDecision, PairSide};
+use crate::contacts::duplicates::keys::{find, keys, Keys, Match};
 use crate::contacts::ids::pair_id;
 use crate::contacts::kinds::{EMAIL, PHONE};
 use crate::contacts::model::ContactHeader;

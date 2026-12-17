@@ -18,6 +18,7 @@ function createContactsActions() {
   const groupBeingDeleted = ref<ContactGroup | null>(null)
   const deleteOpen = ref(false)
   const contactBeingDeleted = ref<ContactsDeleteTarget | null>(null)
+  const duplicatesOpen = ref(false)
 
   /** A new contact starts in the group the list shows. */
   function newContact() {
@@ -54,7 +55,12 @@ function createContactsActions() {
     groupBeingDeleted.value = group
   }
 
+  function mergeDuplicates() {
+    duplicatesOpen.value = true
+  }
+
   return {
+    duplicatesOpen,
     groupDialogOpen,
     groupBeingEdited,
     groupBeingDeleted,
@@ -66,6 +72,7 @@ function createContactsActions() {
     newGroup,
     renameGroup,
     deleteGroup,
+    mergeDuplicates,
   }
 }
 

@@ -62,6 +62,9 @@ export function useContactsHeader(
         case 'import':
           void router.push('/import')
           break
+        case 'duplicates':
+          actions.mergeDuplicates()
+          break
       }
     },
   )

@@ -532,7 +532,9 @@ Empfänger beim Senden offline war.
   gleichen Telefonnummer oder E-Mail-Adresse. Unsichere Treffer (nur der Name gleich, oder nur eine
   Telefonnummer beziehungsweise E-Mail-Adresse gleich) MUSS die Übersicht als Paare zeigen, und der
   Nutzer entscheidet je Paar „zusammenführen“ oder „getrennt lassen“ (Standard: getrennt lassen). Wie
-  Namen und Nummern für den Vergleich vereinheitlicht werden, legt der Plan fest.
+  Namen und Nummern für den Vergleich vereinheitlicht werden, legt der Plan fest. Dieselben Schlüssel
+  und Regeln gelten für Doppel im Adressbuch außerhalb dieses ersten Abgleichs: siehe
+  [119 Contact duplicates](../119-contact-duplicates/spec.md).
 - **FR-020**: Bei eingeschaltetem Abgleich MUSS HaexVault Änderungen im Telefon-Adressbuch (Anlegen, Ändern,
   Löschen, aus jedem Telefonkonto) ins Adressbuch übernehmen, solange HaexVault im Vordergrund und die
   Vault offen ist, und Änderungen aus der Zeit davor beim nächsten Öffnen oder Zurückkehren nachholen
@@ -679,7 +681,7 @@ Empfänger beim Senden offline war.
 - Import und Export von vCard-Dateien und ein CardDAV-Abgleich (zum Beispiel mit Nextcloud): eigene
   Spec.
 - Ändern von Kontakten durch Erweiterungen.
-- Doppel im Adressbuch von Hand zusammenführen (über die Zusammenführung beim Einschalten hinaus).
+- Doppel im Adressbuch von Hand zusammenführen (über die Zusammenführung beim Einschalten hinaus) — später gebaut: [119 Contact duplicates](../119-contact-duplicates/spec.md).
 - Kontakte selbst mit anderen Vaults teilen und Nachrichten an Kontakte schicken.
 - Abgleich im Hintergrund, solange HaexVault nicht im Vordergrund ist.
 - Übernahme der Identitäten aus haex-vault 2.x („Kontakte“ dort).

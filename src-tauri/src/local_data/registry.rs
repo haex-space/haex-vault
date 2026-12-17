@@ -108,6 +108,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("device_presence_no_sync", "device-settings"),
     ("haex_file_device_access_no_sync", "device-settings"),
     ("haex_contacts_phone_known_no_sync", "contacts-link"),
+    ("haex_contacts_kept_apart_no_sync", "contacts-link"),
     ("pending_links_no_sync", "contacts-link"),
     ("encrypted_folder_entries_no_sync", "encrypted-folders"),
     ("encrypted_folder_heads_no_sync", "encrypted-folders"),

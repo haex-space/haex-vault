@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::mapping::PhoneSide;
 use crate::contacts::ids::{issue_id, link_id};
+use crate::contacts::redirects;
 use crate::error::Result;
 use crate::storage::query::Query;
 use crate::sync::row_ids::row_id_sql;
@@ -55,7 +56,7 @@ pub struct Link {
 
 /// The links of one phone.
 pub fn links(q: &mut impl Query, device: &str) -> Result<Vec<Link>> {
-    Ok(q.query_map(
+    let mut links = q.query_map(
         "SELECT contact_id, raw_contact_id, lookup_key, account_type, account_name, source_id, \
          version, read_only, base, photo_base FROM haex_contacts_phone_links \
          WHERE vault_device_uuid = ?1 ORDER BY raw_contact_id",
@@ -75,7 +76,11 @@ pub fn links(q: &mut impl Query, device: &str) -> Result<Vec<Link>> {
                 photo_base: r.get(9)?,
             })
         },
-    )?)
+    )?;
+    for link in &mut links {
+        link.contact_id = redirects::canonical_id(q, &link.contact_id)?;
+    }
+    Ok(links)
 }
 
 /// Writes a link: an update when it exists, else an insert (a delete and an insert of the same id
@@ -158,13 +163,18 @@ pub fn forget_raw(tx: &mut CrdtTransaction<'_>, raw_contact_id: i64) -> Result<(
 
 /// The raw contacts this phone linked, with the contact each belonged to.
 pub fn known(q: &mut impl Query) -> Result<BTreeMap<i64, String>> {
-    Ok(q.query_map(
-        "SELECT raw_contact_id, contact_id FROM haex_contacts_phone_known_no_sync",
-        &[],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?
-    .into_iter()
-    .collect())
+    let mut known: BTreeMap<i64, String> = q
+        .query_map(
+            "SELECT raw_contact_id, contact_id FROM haex_contacts_phone_known_no_sync",
+            &[],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .into_iter()
+        .collect();
+    for contact in known.values_mut() {
+        *contact = redirects::canonical_id(q, contact)?;
+    }
+    Ok(known)
 }
 
 /// A sync target: the phone account a contact goes to on one phone.
@@ -177,7 +187,7 @@ pub struct Target {
 
 /// The contacts with this phone as their target.
 pub fn targets(q: &mut impl Query, device: &str) -> Result<Vec<Target>> {
-    Ok(q.query_map(
+    let mut targets = q.query_map(
         "SELECT contact_id, account_type, account_name FROM haex_contacts_targets \
          WHERE vault_device_uuid = ?1 ORDER BY contact_id",
         params![device],
@@ -188,7 +198,11 @@ pub fn targets(q: &mut impl Query, device: &str) -> Result<Vec<Target>> {
                 account_name: r.get(2)?,
             })
         },
-    )?)
+    )?;
+    for target in &mut targets {
+        target.contact_id = redirects::canonical_id(q, &target.contact_id)?;
+    }
+    Ok(targets)
 }
 
 /// Makes this phone a target of a contact, in the given account.

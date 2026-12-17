@@ -116,6 +116,9 @@ use contacts::commands::contacts::{
     contacts_group_save, contacts_groups, contacts_list, contacts_photo, contacts_set_photo,
     contacts_update,
 };
+use contacts::commands::duplicates::{
+    contacts_duplicates_keep_apart, contacts_duplicates_list, contacts_duplicates_merge,
+};
 use contacts::commands::phone::{
     contacts_phone_accounts, contacts_phone_confirm, contacts_phone_disable, contacts_phone_enable,
     contacts_phone_mass_delete, contacts_phone_review, contacts_phone_run,

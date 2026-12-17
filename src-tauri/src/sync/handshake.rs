@@ -27,6 +27,11 @@ use tokio::io::AsyncWrite;
 use uuid::Uuid;
 
 use crate::identity::{haex_migration_source, HAEX_TRIGGER_VERSION};
+
+/// Device-local migrations do not change the replicated schema, so an older peer can safely
+/// exchange CRDT rows with this build. Keep their names here rather than making the handshake
+/// require identical local-only UI state on every device.
+const PEER_NEUTRAL_MIGRATIONS: &[&str] = &["0078_contacts_kept_apart"];
 use crate::sync::device_list::{self, Role, SignedList};
 use crate::sync::keys::DeviceKeys;
 use crate::sync::problems::Problem;
@@ -98,7 +103,12 @@ pub enum HandshakeError {
 /// The schema this build syncs with: all three must match (FR-029).
 pub fn local_schema() -> SchemaVersion {
     let migrations = haex_crdt::MigrationSource::list_migrations(&*haex_migration_source())
-        .map(|names| names.len())
+        .map(|names| {
+            names
+                .iter()
+                .filter(|name| !PEER_NEUTRAL_MIGRATIONS.contains(&name.as_str()))
+                .count()
+        })
         .unwrap_or(0);
     SchemaVersion {
         protocol: u32::from(PROTOCOL_VERSION),
