@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { directBinds, mayBindDirectly } from './lib/hostListeners.ts'
 
-const SOURCE_ROOT = new URL('../src-tauri/src', import.meta.url).pathname
+const SOURCE_ROOT = fileURLToPath(new URL('../src-tauri/src', import.meta.url))
 
 function rustFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -51,10 +52,33 @@ test('the check finds a direct bind in every path form', () => {
   assert.deepEqual(directBinds('let l = TcpListener :: bind (addr)?;'), [1])
 })
 
+test('the check finds a bind that rustfmt split over lines', () => {
+  assert.deepEqual(
+    directBinds('a\nlet l = TcpListener::\n    bind(addr)?;'),
+    [2],
+  )
+  assert.deepEqual(
+    directBinds('a\nlet l = TcpListener\n    ::bind(addr)?;'),
+    [2],
+  )
+})
+
 test('the check lets the wrappers and comments through', () => {
   assert.deepEqual(directBinds('let l = bind_tcp(addr).await?;'), [])
   assert.deepEqual(directBinds('let l = host_listeners::bind_std(addr)?;'), [])
   assert.deepEqual(directBinds('// TcpListener::bind(addr) is wrapped'), [])
+  assert.deepEqual(directBinds('/*\nTcpListener::bind(addr)\n*/'), [])
+  assert.deepEqual(directBinds('/* a /* TcpListener::bind(a) */ b */'), [])
+  assert.deepEqual(directBinds('/// `TcpListener::bind(addr)`\nfn f() {}'), [])
+  assert.deepEqual(directBinds('let s = "TcpListener::bind(a)";'), [])
+  assert.deepEqual(directBinds('let s = r#"TcpListener::bind(a)"#;'), [])
+  assert.deepEqual(directBinds("let q = '\"'; TcpListener::bind(a)"), [1])
+  assert.deepEqual(directBinds('/* x */\nTcpListener::bind(a)'), [2])
+  assert.deepEqual(
+    directBinds('let url = "http://x"; TcpListener::bind(a)'),
+    [1],
+    'a // inside a string is no comment',
+  )
 })
 
 test('only the wrapper module and test helpers may bind directly', () => {
