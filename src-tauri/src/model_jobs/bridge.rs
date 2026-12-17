@@ -269,7 +269,7 @@ pub(super) fn entry(c: &Candidate) -> Value {
     json!({
         "id": c.model.id,
         "name": c.model.name,
-        "provider": c.model.provider.name,
+        "provider": c.model.provider.shown_name(),
         "place": c.model.place,
         "capabilities": { "image": takes_images(capabilities), "effort": effort },
         "maxEffort": c.ceiling.as_str(),
