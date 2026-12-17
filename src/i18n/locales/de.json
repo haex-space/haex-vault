@@ -2026,8 +2026,6 @@
         "environment": "Umgebung",
         "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
         "runtime": "Programm",
-        "account": "Konto",
-        "accountNeedsInstall": "Installiere zuerst das Programm, dann melde dich an.",
         "models": "Modelle",
         "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
       }

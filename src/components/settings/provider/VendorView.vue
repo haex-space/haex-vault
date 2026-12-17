@@ -5,7 +5,7 @@ import { vendorState } from '~/lib/providers/rowState'
 import { formatSpeed } from '~/lib/transferSpeed'
 
 /**
- * The view of one subscription provider (spec 121 US2): status, setup, account and models, with
+ * The view of one subscription provider (spec 121 US2): status (with sign-in and removal), setup and models, with
  * every control the provider's row had before (FR-008). The state it reads and the actions it runs
  * are those of `useDelegateVendor`; this view lays them out and owns the sign-in dialogs.
  */
@@ -63,28 +63,21 @@ const showView = computed(
         :state="state"
         :status="status"
         :approvals-unverified="delegate.approvalsUnverified.value"
-      />
-      <SettingsProviderRuntimeSection
-        :vendor="vendor"
-        :title="delegate.label.value"
-        :status="status"
-        :progress="progress"
         :connected="Boolean(delegate.provider.value)"
         :connecting="delegate.connecting.value"
         :removing="delegate.removing.value"
-        @install="cliTools.installAsync(vendor)"
-        @revert="cliTools.revertAsync(vendor)"
-        @cancel="cliTools.cancelAsync(vendor)"
-        @remove="delegate.onRemove()"
-      />
-      <SettingsProviderAccountSection
-        :vendor="vendor"
-        :status="status"
-        :connected="Boolean(delegate.provider.value)"
-        :connecting="delegate.connecting.value"
         :connect-blocked="connectBlocked"
         @connect="delegate.onConnect()"
         @show-sign-in="delegate.signInOpen.value = true"
+        @remove="delegate.onRemove()"
+      />
+      <SettingsProviderRuntimeSection
+        :vendor="vendor"
+        :status="status"
+        :progress="progress"
+        @install="cliTools.installAsync(vendor)"
+        @revert="cliTools.revertAsync(vendor)"
+        @cancel="cliTools.cancelAsync(vendor)"
       />
       <SettingsProviderModelsSection
         :vendor="vendor"

@@ -111,7 +111,8 @@ Mara opens the view of Claude Code. From top to bottom she finds: a header with 
 version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in");
 **Display name** (a field that shows the default as placeholder); **Setup** with **Environment** ("This device") and
 **Runtime** (installed or not, install, update, go back to the previous version, remove the program, the isolation level,
-with the progress of a running install and a cancel button); **Account** (connect, change account, sign out); and **Models**
+with the progress of a running install and a cancel button; the remove button is in the Status row); the Status row also
+carries connect, change account and sign out; and **Models**
 (US4). The first tab-stop is the switch in the header.
 
 **Why this priority**: Without this the menu rows lead nowhere, and the buttons that exist today would have no home.
@@ -287,9 +288,12 @@ registry and see the new locations covered.
 
 - **FR-006**: A CLI vendor MUST have a view while it is not installed and not connected; the view's actions then are
   install, and (after install) connect.
-- **FR-007**: The view MUST have the sections Status, Display name, Setup (Environment, Runtime), Account and Models, in
-  this order, under a header with icon, name, version and a "Check for update" action. Sections that do not apply in the
-  current state (account while not installed) MUST say what is missing instead of vanishing.
+- **FR-007**: The view MUST have the groups Status, Display name, Setup (Environment, Runtime) and Models, in this order,
+  under a header with icon, name, version and a "Check for update" action. The actions of the provider itself (connect or
+  reconnect, change account, sign out, remove) MUST sit in the Status row at the top, not in a group or row of their own
+  (operator, 2026-12-17). The Runtime row appears only while it has something to offer (install, cancel, update, go back).
+  An action that does not apply in the current state (sign-in while not installed) MUST be absent, and the state line
+  says why.
 - **FR-008**: Every action that exists on the delegate row today (install, cancel install, update, go back, remove program
   and connection, connect or reconnect, refresh models, the isolation level, the approvals-unverified notice, the
   not-on-this-device notice) MUST exist in the view with the same behavior, guardrails and confirmation questions; none

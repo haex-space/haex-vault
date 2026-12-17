@@ -423,7 +423,7 @@ test('a provider is one list row that opens its view with the program and its si
   const list = read('src/components/settings/ProvidersView.vue')
   const view = read('src/components/settings/provider/VendorView.vue')
   const runtime = read('src/components/settings/provider/RuntimeSection.vue')
-  const account = read('src/components/settings/provider/AccountSection.vue')
+  const status = read('src/components/settings/provider/StatusSection.vue')
   // The list has one row per vendor and no action button on it.
   assert.match(list, /<SettingsProviderRow/)
   assert.ok(
@@ -431,9 +431,9 @@ test('a provider is one list row that opens its view with the program and its si
   )
   assert.match(view, /<SettingsDelegateSignInDialog/)
   // Without the program the sign-in and the model refresh are not offered, and the way out is.
-  assert.match(account, /usable\(props\.status\)/)
+  assert.match(status, /usable\(props\.status\)/)
   assert.match(runtime, /cli-tool-install-/)
-  assert.match(runtime, /cli-tool-remove-/)
+  assert.match(status, /cli-tool-remove-/)
 })
 
 test('removing a provider takes the program and the connection, and only the user can ask', () => {

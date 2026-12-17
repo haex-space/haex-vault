@@ -2026,8 +2026,6 @@
         "environment": "Environment",
         "environmentThisDevice": "This device runs this provider.",
         "runtime": "Program",
-        "account": "Account",
-        "accountNeedsInstall": "Install the program first, then sign in.",
         "models": "Models",
         "modelsNeedConnect": "Connect the provider to see its models."
       }

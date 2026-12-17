@@ -6,7 +6,6 @@ import {
   progressFraction,
   revertible,
   updatable,
-  usable,
 } from '~/lib/cli-tools'
 import type { CliToolProgress } from '~/types/bindings/CliToolProgress'
 import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
@@ -14,29 +13,23 @@ import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
 /**
  * The "Setup" group of a vendor's view (spec 121 FR-007, FR-008): where the provider runs (this
  * device) and its program in the vault (spec 094): install with its size and progress, cancel,
- * update, go back from an update that has not run yet, and remove the program together with the
- * connection. Nothing here updates silently; the new state is the feedback of every click.
+ * update and go back from an update that has not run yet. The program row appears only while it has
+ * something to offer; removing the program is in the status row. Nothing here updates silently;
+ * the new state is the feedback of every click.
  */
 const props = defineProps<{
   vendor: string
-  title: string
   status?: CliToolStatus
   progress?: CliToolProgress
-  /** A provider of this vendor is stored in the vault. */
-  connected: boolean
-  connecting: boolean
-  removing: boolean
 }>()
 
 const emit = defineEmits<{
   install: []
   revert: []
   cancel: []
-  remove: []
 }>()
 
 const { t } = useI18n()
-const removeOpen = ref(false)
 
 const percent = computed(() => {
   const fraction = progressFraction(props.progress)
@@ -55,20 +48,17 @@ const sizeNote = computed(() => {
   })
 })
 
-/** There is something to remove: a program in any state of its files, or a stored connection. */
-const removable = computed(() => {
+/** The row has something to offer: an install, a way to stop one, an update or a way back. */
+const offers = computed(() => {
   const status = props.status
-  if (!status) return props.connected
-  return (
-    !installing(status) &&
-    (usable(status) || status.state === 'needs_reinstall' || props.connected)
+  return Boolean(
+    status &&
+    (installing(status) ||
+      installable(status) ||
+      updatable(status) ||
+      revertible(status)),
   )
 })
-
-function confirmRemove() {
-  removeOpen.value = false
-  emit('remove')
-}
 </script>
 
 <template>
@@ -79,6 +69,7 @@ function confirmRemove() {
       :description="t('settings.providers.view.environmentThisDevice')"
     />
     <SettingsRow
+      v-if="offers"
       icon="lucide:package"
       :title="t('settings.providers.view.runtime')"
       :description="sizeNote ?? undefined"
@@ -126,43 +117,7 @@ function confirmRemove() {
             t('settings.cliTools.revert', { version: status.previousVersion })
           }}
         </UiButton>
-        <UiButtonDelete
-          v-if="removable"
-          :label="t('settings.cliTools.remove')"
-          :loading="removing"
-          :disabled="removing || connecting"
-          :data-testid="`cli-tool-remove-${vendor}`"
-          @click="removeOpen = true"
-        />
       </template>
     </SettingsRow>
-
-    <ShadcnAlertDialog
-      :open="removeOpen"
-      @update:open="(value: boolean) => (removeOpen = value)"
-    >
-      <ShadcnAlertDialogContent>
-        <ShadcnAlertDialogHeader>
-          <ShadcnAlertDialogTitle>{{
-            t('settings.cliTools.removeTitle', { name: title })
-          }}</ShadcnAlertDialogTitle>
-          <ShadcnAlertDialogDescription>
-            {{ t('settings.cliTools.removeBody') }}
-          </ShadcnAlertDialogDescription>
-        </ShadcnAlertDialogHeader>
-        <ShadcnAlertDialogFooter>
-          <ShadcnAlertDialogCancel>{{
-            t('settings.cliTools.cancel')
-          }}</ShadcnAlertDialogCancel>
-          <UiButton
-            variant="destructive"
-            :data-testid="`cli-tool-remove-confirm-${vendor}`"
-            @click="confirmRemove"
-          >
-            {{ t('settings.cliTools.remove') }}
-          </UiButton>
-        </ShadcnAlertDialogFooter>
-      </ShadcnAlertDialogContent>
-    </ShadcnAlertDialog>
   </SettingsGroup>
 </template>
