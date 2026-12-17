@@ -142,10 +142,7 @@ export function applyState(
 /** Why the start is blocked, `null` when it is not: the gate (developer mode, a test vault) or a run
  * that is still going. The backend decides again; this only says why the button is off. */
 export type StartBlock =
-  | 'developerModeOff'
-  | 'classificationPending'
-  | 'notATestVault'
-  | 'running'
+  'developerModeOff' | 'classificationPending' | 'notATestVault' | 'running'
 
 export function startBlockOf(
   status: SelfTestStatus,
