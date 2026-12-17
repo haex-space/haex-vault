@@ -898,6 +898,11 @@
           "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
+        "brain": {
+          "name": "Wissensbasis",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
         "storage-tests": {
           "name": "Tests der Speicherverbindungen",
           "purpose": "Der Zustand der Tests der Speicherverbindungen.",
