@@ -21,7 +21,9 @@ use haex_lib::chat::tools::native_action::{NativeCall, NativeError, NativeExecut
 use haex_lib::chat::tools::permission::PermissionMode;
 use haex_lib::mcp_server::grants::{OperateLevel, Rights};
 use haex_lib::mcp_server::hello::CloseReason;
+use haex_lib::storage::models::{self, IntegrityStatus, ModelRow, SourceKind};
 use haex_lib::storage::preferences::{insert_or_update, PrefScope};
+use haex_lib::storage::providers::{self, Provider, ProviderCapability, ProviderKind};
 use mcp_fixture::*;
 
 const THREAD: Uuid = Uuid::from_u128(0x7e57_0121);
@@ -101,9 +103,45 @@ async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_st
             ..Default::default()
         })
         .await;
-    let model = Subject::Model(MODEL.to_owned());
+    let provider =
+        Uuid::parse_str(MODEL.split(':').next().expect("model provider")).expect("provider id");
+    let subject = Subject::Provider(provider);
     fx.db
-        .write(move |tx| store::add_member(tx, &model, profile))
+        .write(move |tx| {
+            providers::insert_provider(
+                tx,
+                &Provider {
+                    id: provider,
+                    kind: ProviderKind::CliDelegate,
+                    adapter: Some("claude".into()),
+                    name: "Claude".into(),
+                    base_url: None,
+                    credentials: None,
+                    created_at: 1,
+                    capability: ProviderCapability::Chat,
+                },
+            )?;
+            models::upsert_model(
+                tx,
+                &ModelRow {
+                    id: MODEL.into(),
+                    provider_id: provider,
+                    name: "Claude Sonnet".into(),
+                    context_window: None,
+                    fetched_at: None,
+                    tokenizer_repo: None,
+                    hf_repo: None,
+                    hf_filename: None,
+                    hf_revision: None,
+                    hf_revision_ref: None,
+                    file_sha256: None,
+                    integrity_status: IntegrityStatus::Unknown,
+                    source_kind: SourceKind::Provider,
+                    capabilities: None,
+                },
+            )?;
+            store::set_membership(tx, &subject, profile)
+        })
         .await
         .expect("the model joins");
     let haex = fx

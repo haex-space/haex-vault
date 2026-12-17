@@ -21,11 +21,13 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
   const loaded = ref(false)
   /** How many agents and models have other rights since the update, until it is dismissed. */
   const notice = ref<number | null>(null)
+  let noticeDismissalGeneration = 0
   const mcp = useMcpAgentsStore()
   const wm = useWindowManagerStore()
 
   /** Loads both lists; throws what the commands throw, for the page to show as a toast. */
   async function reloadAsync(): Promise<void> {
+    const dismissalAtStart = noticeDismissalGeneration
     const [nextProfiles, nextSubjects, nextNotice] = await Promise.all([
       invoke<AgentProfileView[]>('agent_profiles_list'),
       invoke<AgentSubjectView[]>('agent_subjects_list'),
@@ -33,7 +35,9 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
     ])
     profiles.value = nextProfiles
     subjects.value = nextSubjects
-    notice.value = nextNotice
+    if (dismissalAtStart === noticeDismissalGeneration) {
+      notice.value = nextNotice
+    }
     loaded.value = true
   }
 
@@ -77,6 +81,7 @@ export const useAgentProfilesStore = defineStore('agentProfiles', () => {
   /** Dismisses the notice of the update on this device. */
   async function dismissNoticeAsync(): Promise<void> {
     await invoke('agent_profile_notice_dismiss')
+    noticeDismissalGeneration += 1
     notice.value = null
   }
 

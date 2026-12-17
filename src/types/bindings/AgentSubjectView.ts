@@ -6,43 +6,44 @@ import type { SubjectKind } from "./SubjectKind";
 /**
  * One subject with the profile it is in.
  */
-export type AgentSubjectView = { 
+export type AgentSubjectView = {
 /**
- * `agent:<id>` or `model:<id>`, what the assign command takes back.
+ * `agent:<id>` or `provider:<id>` for a membership command; a model is listed with its
+ * provider's profile.
  */
-subject: string, kind: SubjectKind, name: string, 
+subject: string, kind: SubjectKind, name: string,
 /**
  * The alias of the device an agent is registered on; absent for a model.
  */
-device: string | null, 
+device: string | null,
 /**
  * The profile that applies to the subject now: its own, a model's that of its provider
  * (spec 083 FR-006, FR-034); "Standard" when it has none.
  */
-profileId: string, profileName: string, 
+profileId: string, profileName: string,
 /**
  * The profile the subject is a member of: none or one; "Standard", which every subject is in
  * without a row, is not among them. A model has none, it follows its provider.
  */
-profiles: Array<ProfileChoice>, 
+profiles: Array<ProfileChoice>,
 /**
  * Present for registered agents.
  */
-status: AgentStatus | null, 
+status: AgentStatus | null,
 /**
  * A model that is assigned but not offered any more, or a provider whose record disappeared.
  */
-missing: boolean, 
+missing: boolean,
 /**
  * A model of the local provider: downloaded or imported on a device of the vault. The page
  * lists these as rows, the models of the provider APIs in a pick list.
  */
-local: boolean, 
+local: boolean,
 /**
  * The name of the provider whose API or subscription answers a model; the page groups the
  * models by it. Absent for an agent, a local model and a model that is gone.
  */
-provider: string | null, 
+provider: string | null,
 /**
  * `provider:<id>` of the provider a model belongs to: the profile of that subject is the
  * model's too (FR-034).

@@ -38,7 +38,8 @@ pub enum SubjectKind {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct AgentSubjectView {
-    /// `agent:<id>` or `model:<id>`, what the assign command takes back.
+    /// `agent:<id>` or `provider:<id>` for a membership command; a model is listed with its
+    /// provider's profile.
     pub subject: String,
     pub kind: SubjectKind,
     pub name: String,
@@ -222,9 +223,11 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
             }
             _ => model.name.clone(),
         };
-        if !of_provider.contains_key(&model.provider_id) {
+        if let std::collections::hash_map::Entry::Vacant(entry) =
+            of_provider.entry(model.provider_id)
+        {
             let own = profile_of(q, &Subject::Provider(model.provider_id))?;
-            of_provider.insert(model.provider_id, own);
+            entry.insert(own);
         }
         let (profile_id, profile_name, _) = &of_provider[&model.provider_id];
         models_listed.push(AgentSubjectView {

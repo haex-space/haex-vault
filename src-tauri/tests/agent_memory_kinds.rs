@@ -135,9 +135,11 @@ async fn profile_with_memory(fx: &Fixture) {
             ..Default::default()
         })
         .await;
-    let model = Subject::Model(MODEL.to_owned());
+    let provider =
+        Uuid::parse_str(MODEL.split(':').next().expect("model provider")).expect("provider id");
+    let subject = Subject::Provider(provider);
     fx.db
-        .write(move |tx| profiles::add_member(tx, &model, profile))
+        .write(move |tx| profiles::set_membership(tx, &subject, profile))
         .await
         .expect("the model joins");
 }

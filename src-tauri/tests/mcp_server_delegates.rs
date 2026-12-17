@@ -25,6 +25,8 @@ use haex_lib::mcp_server::helper::exit;
 use haex_lib::mcp_server::prompts::CallDecision;
 use haex_lib::mcp_server::registry::AgentKind;
 use haex_lib::mcp_server::session::INSTRUCTIONS_REGISTERED;
+use haex_lib::storage::models::{self, IntegrityStatus, ModelRow, SourceKind};
+use haex_lib::storage::providers::{self, Provider, ProviderCapability, ProviderKind};
 use mcp_fixture::*;
 
 const THREAD: Uuid = Uuid::from_u128(0x7e57_0021);
@@ -54,9 +56,46 @@ async fn refused(fx: &Fixture, args: &[String]) -> i32 {
 /// Makes `model` a member of a new active profile that gives `rights`.
 async fn active_profile_with(fx: &Fixture, model: &str, rights: Rights) -> Uuid {
     let profile = fx.profile(rights).await;
-    let model = Subject::Model(model.to_owned());
+    let provider =
+        Uuid::parse_str(model.split(':').next().expect("model provider")).expect("provider id");
+    let subject = Subject::Provider(provider);
+    let model = model.to_owned();
     fx.db
-        .write(move |tx| store::add_member(tx, &model, profile))
+        .write(move |tx| {
+            providers::insert_provider(
+                tx,
+                &Provider {
+                    id: provider,
+                    kind: ProviderKind::CliDelegate,
+                    adapter: Some("claude".into()),
+                    name: "Claude".into(),
+                    base_url: None,
+                    credentials: None,
+                    created_at: 1,
+                    capability: ProviderCapability::Chat,
+                },
+            )?;
+            models::upsert_model(
+                tx,
+                &ModelRow {
+                    id: model.clone(),
+                    provider_id: provider,
+                    name: model.clone(),
+                    context_window: None,
+                    fetched_at: None,
+                    tokenizer_repo: None,
+                    hf_repo: None,
+                    hf_filename: None,
+                    hf_revision: None,
+                    hf_revision_ref: None,
+                    file_sha256: None,
+                    integrity_status: IntegrityStatus::Unknown,
+                    source_kind: SourceKind::Provider,
+                    capabilities: None,
+                },
+            )?;
+            store::set_membership(tx, &subject, profile)
+        })
         .await
         .expect("the model joins");
     profile
@@ -228,25 +267,20 @@ async fn a_claude_delegate_gets_haex_browser_tools_from_its_agent_profile() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn two_models_of_a_provider_have_the_profile_they_are_in_and_one_the_profile_does_not_offer_gets_none(
-) {
+async fn two_models_of_a_provider_inherit_its_profile_membership() {
     let fx = fixture();
     let server = fx.server().await;
-    // The active profile offers MODEL only: OTHER_MODEL is not a member, so the chat would refuse
-    // it and the delegate gets no server for it.
+    // Membership belongs to the provider, so both models resolve through the same active profile.
     active_profile_with(&fx, MODEL, settings_rights()).await;
     assert!(fx
         .delegates
         .server_for(DelegateVendor::Claude, Some(THREAD), MODEL)
         .await
         .is_ok());
-    // Spec 102 FR-012: the start learns why, for the chat.
-    let reason = fx
-        .delegates
+    fx.delegates
         .server_for(DelegateVendor::Claude, Some(THREAD), OTHER_MODEL)
         .await
-        .expect_err("no server for a model the profile does not offer");
-    assert!(reason.contains("profile does not offer"), "{reason}");
+        .expect("the provider profile is inherited by its other model");
     server.stop(CloseReason::Disabled).await;
 }
 
