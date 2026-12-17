@@ -23,6 +23,7 @@ use crate::vault_gate::VaultDb;
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub enum SelfTestRefusal {
     DeveloperModeOff,
+    ClassificationPending,
     NotATestVault,
 }
 
@@ -65,6 +66,9 @@ impl From<Eligibility> for SelfTestEligibility {
             Eligibility::Refused(Refusal::DeveloperModeOff) => Self::Refused {
                 reason: SelfTestRefusal::DeveloperModeOff,
             },
+            Eligibility::Refused(Refusal::ClassificationPending) => Self::Refused {
+                reason: SelfTestRefusal::ClassificationPending,
+            },
             Eligibility::Refused(Refusal::NotATestVault) => Self::Refused {
                 reason: SelfTestRefusal::NotATestVault,
             },
@@ -78,10 +82,16 @@ pub async fn status_of(
     device: Uuid,
     active_run: Option<String>,
     published_for_session: bool,
+    classification_complete: bool,
 ) -> Result<SelfTestStatus> {
     db.read(move |q| {
         let developer_mode = dev::mode(q, device)?;
-        let eligibility = eligibility::check_session(q, developer_mode, published_for_session)?;
+        let eligibility = eligibility::check_session(
+            q,
+            developer_mode,
+            published_for_session,
+            classification_complete,
+        )?;
         let state = declaration::read_state(q)?;
         Ok(SelfTestStatus {
             developer_mode,
@@ -129,8 +139,15 @@ fn ensure_developer_mode(tx: &mut impl crate::storage::query::Query, device: Uui
 
 async fn status(app: &AppHandle, db: &VaultDb) -> Result<SelfTestStatus> {
     let device = current_device_uuid(app, db)?;
-    let published = app.state::<AppState>().is_published_test_vault();
-    status_of(db, device, RUN.active(), published).await
+    let state = app.state::<AppState>();
+    status_of(
+        db,
+        device,
+        RUN.active(),
+        state.is_published_test_vault(),
+        state.published_test_vault_classified(),
+    )
+    .await
 }
 
 /// Developer mode, the gate, the reference mark and the active run.
@@ -146,6 +163,7 @@ pub async fn selftest_declare(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SelfTestStatus> {
+    state.ensure_not_published_test_vault()?;
     let db = active_database(&state)?;
     let device = current_device_uuid(&app, &db)?;
     declare_in(&db, device, now_ms(), state.is_published_test_vault()).await?;
@@ -166,6 +184,7 @@ pub async fn selftest_undeclare(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SelfTestStatus> {
+    state.ensure_not_published_test_vault()?;
     let db = active_database(&state)?;
     let device = current_device_uuid(&app, &db)?;
     undeclare_in(&db, device, state.is_published_test_vault()).await?;
@@ -181,6 +200,7 @@ pub async fn selftest_set_reference(
     state: State<'_, AppState>,
     on: bool,
 ) -> Result<SelfTestStatus> {
+    state.ensure_not_published_test_vault()?;
     let db = active_database(&state)?;
     let device = current_device_uuid(&app, &db)?;
     db.write(move |tx| {

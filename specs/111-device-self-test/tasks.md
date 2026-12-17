@@ -143,8 +143,8 @@ that opens the vault adds its own rows there (measured, `vault_builder_tests`). 
 `link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
 rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
 so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
-`published-test-vault`. T019 imports that exact artifact in the e2e shard. T067 remains open because the release workflow
-does not attach the artifact yet; until then the quickstart names the CI artifact as its source.
+`published-test-vault`. T019 imports that exact artifact in the e2e shard. The release workflow now downloads and attaches
+the artifact; T067 remains open until a release publishes it and the quickstart can point to that release asset.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
 

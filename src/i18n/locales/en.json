@@ -2360,6 +2360,7 @@
       "intro": "The self-test checks what this device can do and writes a report. It runs only in a test vault, with developer mode on. Results stay on this device until you delete them.",
       "blocked": {
         "developerModeOff": "Developer mode is off. Switch it on under Extensions to run the self-test.",
+        "classificationPending": "The vault identity is still being checked. Try again shortly.",
         "notATestVault": "This is not a test vault. Declare it one below, or open the published test vault.",
         "running": "A run is in progress."
       },

@@ -134,10 +134,14 @@ impl AppState {
         self.published_test_vault.load(Ordering::SeqCst)
     }
 
+    /// Whether this session finished checking the published-vault identity.
+    pub fn published_test_vault_classified(&self) -> bool {
+        self.published_test_vault_classified.load(Ordering::SeqCst)
+    }
+
     /// Whether a published-vault restriction applies, including while its identity is unknown.
     pub fn published_vault_is_restricted(&self) -> bool {
-        !self.published_test_vault_classified.load(Ordering::SeqCst)
-            || self.is_published_test_vault()
+        !self.published_test_vault_classified() || self.is_published_test_vault()
     }
 
     /// The refusal of everything that syncs, links a device or shares in the published test vault

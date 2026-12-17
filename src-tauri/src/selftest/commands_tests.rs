@@ -30,7 +30,7 @@ fn developer_mode(vault: &VaultDb, device: Uuid, on: bool) {
 async fn the_status_follows_developer_mode_and_the_declaration() {
     let (_dir, vault, device) = vault();
 
-    let status = status_of(&vault, device, None, false)
+    let status = status_of(&vault, device, None, false, true)
         .await
         .expect("status");
     assert!(!status.developer_mode);
@@ -42,7 +42,7 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
     );
 
     developer_mode(&vault, device, true);
-    let status = status_of(&vault, device, None, false)
+    let status = status_of(&vault, device, None, false, true)
         .await
         .expect("status");
     assert_eq!(
@@ -55,7 +55,7 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
     declare_in(&vault, device, 42, false)
         .await
         .expect("declare");
-    let status = status_of(&vault, device, Some("run-1".to_owned()), false)
+    let status = status_of(&vault, device, Some("run-1".to_owned()), false, true)
         .await
         .expect("status");
     assert_eq!(status.eligibility, SelfTestEligibility::Declared);
@@ -67,7 +67,7 @@ async fn the_status_follows_developer_mode_and_the_declaration() {
     undeclare_in(&vault, device, false)
         .await
         .expect("undeclare");
-    let status = status_of(&vault, device, None, false)
+    let status = status_of(&vault, device, None, false, true)
         .await
         .expect("status");
     assert_eq!(status.declared_at_ms, None);
@@ -78,7 +78,9 @@ async fn the_status_uses_the_classification_fixed_for_the_session() {
     let (_dir, vault, device) = vault();
     developer_mode(&vault, device, true);
 
-    let status = status_of(&vault, device, None, true).await.expect("status");
+    let status = status_of(&vault, device, None, true, true)
+        .await
+        .expect("status");
     assert!(status.published);
     assert_eq!(status.eligibility, SelfTestEligibility::Published);
 }

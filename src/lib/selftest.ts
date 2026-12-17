@@ -141,7 +141,11 @@ export function applyState(
 
 /** Why the start is blocked, `null` when it is not: the gate (developer mode, a test vault) or a run
  * that is still going. The backend decides again; this only says why the button is off. */
-export type StartBlock = 'developerModeOff' | 'notATestVault' | 'running'
+export type StartBlock =
+  | 'developerModeOff'
+  | 'classificationPending'
+  | 'notATestVault'
+  | 'running'
 
 export function startBlockOf(
   status: SelfTestStatus,
@@ -174,7 +178,13 @@ export type Offers = {
 }
 
 export function offersOf(status: SelfTestStatus): Offers {
-  const own = status.developerMode && !status.published
+  const own =
+    status.developerMode &&
+    !status.published &&
+    !(
+      status.eligibility.kind === 'refused' &&
+      status.eligibility.reason === 'classificationPending'
+    )
   const declared = status.eligibility.kind === 'declared'
   return {
     declare: own && !declared,

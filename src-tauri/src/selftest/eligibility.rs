@@ -12,6 +12,8 @@ use crate::storage::query::Query;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     DeveloperModeOff,
+    /// The published-vault identity check has not finished for this session.
+    ClassificationPending,
     /// Neither the published test vault nor declared by the person.
     NotATestVault,
 }
@@ -40,7 +42,7 @@ pub fn check_with(
     expected: Expected<'_>,
 ) -> haex_crdt::Result<Eligibility> {
     let published = published::matches(q, expected)?;
-    check_session(q, developer_mode, published)
+    check_session(q, developer_mode, published, true)
 }
 
 /// Checks eligibility against the classification fixed at this vault session's unlock.
@@ -50,12 +52,16 @@ pub fn check_session(
     q: &mut impl Query,
     developer_mode: bool,
     published: bool,
+    classification_complete: bool,
 ) -> haex_crdt::Result<Eligibility> {
     if !developer_mode {
         return Ok(Eligibility::Refused(Refusal::DeveloperModeOff));
     }
     if published {
         return Ok(Eligibility::Published);
+    }
+    if !classification_complete {
+        return Ok(Eligibility::Refused(Refusal::ClassificationPending));
     }
     if read_state(q)?.declared {
         return Ok(Eligibility::Declared);

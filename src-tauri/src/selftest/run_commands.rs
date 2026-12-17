@@ -186,6 +186,7 @@ pub async fn selftest_start(
         .await?
         .reference_device;
     let published = state.is_published_test_vault();
+    let classified = state.published_test_vault_classified();
 
     // Validate the request before registering media grants in the shared media server.
     select(suites::all(&Env::default()), &suites)?;
@@ -212,6 +213,7 @@ pub async fn selftest_start(
         db.clone(),
         device,
         published,
+        classified,
         {
             let app = app.clone();
             Arc::new(move |event| emit_to_page(&app, event))
