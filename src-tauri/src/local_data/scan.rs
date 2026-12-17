@@ -66,6 +66,10 @@ pub fn table_bytes(conn: &impl Read, tables: &[&str]) -> haex_crdt::rusqlite::Re
 /// Whether `table` holds at least one row. Independent of the pages it allocates: an emptied table
 /// keeps pages until the file is compacted. A table that does not exist, or a name that is not a plain
 /// identifier, has no data.
+///
+/// A virtual table is not read through its module, which may need more than the read-only view of
+/// the vault allows (FTS5 asks `PRAGMA data_version`). Its rows are those of its shadow table
+/// `<name>_content` (FTS5, FTS4); without one it has no data.
 pub fn table_has_data(conn: &impl Read, table: &str) -> haex_crdt::rusqlite::Result<bool> {
     if !is_plain_name(table) {
         return Ok(false);
@@ -76,6 +80,14 @@ pub fn table_has_data(conn: &impl Read, table: &str) -> haex_crdt::rusqlite::Res
     )?;
     if exists == 0 {
         return Ok(false);
+    }
+    let is_virtual = conn.number(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1 \
+         AND sql LIKE 'CREATE VIRTUAL TABLE%'",
+        &[&table],
+    )?;
+    if is_virtual != 0 {
+        return table_has_data(conn, &format!("{table}_content"));
     }
     let found = conn.number(&format!("SELECT EXISTS(SELECT 1 FROM \"{table}\")"), &[])?;
     Ok(found != 0)

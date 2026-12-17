@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use haex_crdt::rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use haex_crdt::rusqlite::Connection;
 
 use super::scan::{folder_bytes, folder_has_data, free_in_file, table_bytes, table_has_data};
@@ -106,4 +107,34 @@ fn free_pages_inside_the_file_are_counted() {
     assert_eq!(free_in_file(&conn).expect("none yet"), 0);
     conn.execute("DELETE FROM a_no_sync", []).expect("delete");
     assert!(free_in_file(&conn).expect("freed") > 0);
+}
+
+/// Allows only what the vault's read-only view (haex-crdt's `Database::read`) allows: reads, selects,
+/// function calls and recursive CTEs; `on = false` lifts the rule.
+fn read_only(conn: &Connection, on: bool) {
+    fn rule(context: AuthContext<'_>) -> Authorization {
+        match context.action {
+            AuthAction::Read { .. }
+            | AuthAction::Select
+            | AuthAction::Function { .. }
+            | AuthAction::Recursive => Authorization::Allow,
+            _ => Authorization::Deny,
+        }
+    }
+    conn.authorizer(on.then_some(rule as fn(AuthContext<'_>) -> Authorization))
+        .expect("set the authorizer");
+}
+
+#[test]
+fn a_full_text_index_has_data_when_it_has_a_row_under_the_read_only_rule() {
+    let conn = Connection::open_in_memory().expect("memory db");
+    conn.execute_batch("CREATE VIRTUAL TABLE f_no_sync USING fts5(text);")
+        .expect("schema");
+    read_only(&conn, true);
+    assert!(!table_has_data(&conn, "f_no_sync").expect("empty"));
+    read_only(&conn, false);
+    conn.execute("INSERT INTO f_no_sync (text) VALUES ('Pendel')", [])
+        .expect("insert");
+    read_only(&conn, true);
+    assert!(table_has_data(&conn, "f_no_sync").expect("row"));
 }
