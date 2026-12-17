@@ -249,35 +249,6 @@ fn every_kind_is_listed_with_its_size_and_the_sizes_add_up() {
 }
 
 #[test]
-fn one_kind_per_extension_that_has_rows_and_it_is_protected() {
-    let f = fixture();
-    let table = format!("{EXTENSION_KEY}__demo__notes_no_sync");
-    f.db.with_connection(|conn| {
-        conn.execute_batch(&format!(
-            "CREATE TABLE \"{table}\" (id TEXT PRIMARY KEY NOT NULL, body TEXT);\
-             INSERT INTO \"{table}\" VALUES ('1', 'x');"
-        ))?;
-        Ok(())
-    })
-    .expect("create the extension table");
-
-    let overview = list(&f);
-
-    let extensions: Vec<&LocalDataKind> = overview
-        .kinds
-        .iter()
-        .filter(|kind| kind.id.starts_with("extension-data:"))
-        .collect();
-    assert_eq!(extensions.len(), 1);
-    let extension = extensions[0];
-    assert!(extension.extension_id.is_some());
-    assert!(extension.bytes > 0);
-    assert_eq!(extension.class, Class::Protected);
-    assert!(!extension.can_clear, "an extension's kind is protected");
-    assert_eq!(extension.scope, Scope::Vault);
-}
-
-#[test]
 fn can_clear_is_only_for_a_clearable_kind_with_data() {
     let f = fixture();
     f.db.with_connection(|conn| {

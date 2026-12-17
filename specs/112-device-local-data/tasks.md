@@ -188,7 +188,7 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       current file through the sink's own writer and removes the archives (`haex.log.1` …); test in
       `src-tauri/src/diagnostic_log/clear_tests.rs`: after the call the sink writes the next line to a fresh file and no
       old line is in any file.
-- [ ] T032 [P] [US2] Extension data owner: `kind_of_table` and `scan` already group by prefix (T009, T007); include kept
+- [x] T032 [P] [US2] Extension data owner: `kind_of_table` and `scan` already group by prefix (T009, T007); include kept
       data of removed extensions until `purge_kept_data` runs. Protect `_no_sync` tables by default; only clear them when
       the last verified signed manifest explicitly opts in. `clear` removes rows of one extension only and keeps its synced
       tables; a test proves a second extension and the core tables are unchanged (R6).
@@ -198,6 +198,7 @@ before(&self) -> Result<()>; fn after(&self) }` registered per kind in `registry
       Superseded on 2026-12-15 (operator, spec clarification of that day): the manifest declares which tables are safe,
       the rest becomes "at own risk" instead of protected. The work moves to Phase 8 (T048-T055); tick this task with
       T052.
+      Done in PR F with T052.
 - [x] T033 [P] [US2] Development extensions owner: `before` unloads the development versions through the extension host
       (`src-tauri/src/extensions/dev.rs`), then the three tables are cleared; test in `src-tauri/src/extensions/dev_tests.rs`
       or `local_data/clear_tests.rs` that none is loaded afterwards.
@@ -274,44 +275,48 @@ everything" and never through an agent (FR-014, FR-015, SC-009, research R6).
 deletes with the normal confirmation; the other only with the ticked warning; delete-all and an unacknowledged call leave
 it byte for byte; the extension's synced tables, the other extensions and the core kinds are unchanged.
 
-- [ ] T048 [US5] Write the failing tests in `src-tauri/src/local_data/extension_kinds_tests.rs`: an extension whose manifest
+- [x] T048 [US5] Write the failing tests in `src-tauri/src/local_data/extension_kinds_tests.rs`: an extension whose manifest
       declares `localData.clearable: ["a_no_sync"]` and that owns `a_no_sync` and `b_no_sync` gives
       `extension-cache:<id>` (class clearable, `a`) and `extension-data:<id>` (class `atOwnRisk`, `b`); no declaration, a
       field of the wrong type, or a removed extension whose data was kept puts every table in `extension-data:<id>`; a
       declared synced table or a declared table that does not exist is ignored; the classification test of R2 still finds
       every table in exactly one kind.
-- [ ] T049 [US5] Read `localData.clearable` (an array of strings; any other type counts as absent) into `Manifest` in
+- [x] T049 [US5] Read `localData.clearable` (an array of strings; any other type counts as absent) into `Manifest` in
       `src-tauri/src/extensions/bundle/manifest.rs`, and keep it with the installed extension so the registry reads the
       declaration of the last verified manifest (find where install stores the other manifest fields; a migration only if a
       column is needed). Test in the manifest's existing `*_tests.rs` file.
-- [ ] T050 [US5] Split the extension kinds in `src-tauri/src/local_data/mod.rs` and `scan.rs` (today `EXTENSION_DATA`):
+- [x] T050 [US5] Split the extension kinds in `src-tauri/src/local_data/mod.rs` and `scan.rs` (today `EXTENSION_DATA`):
       add `extension-cache:` and the class `AtOwnRisk` to `LocalDataClass` (bindings regenerate), sizes per kind by the
       declaration; `canClear` true for clearable and `atOwnRisk` kinds with data. T048 passes.
-- [ ] T051 [US5] Write the failing tests in `src-tauri/src/local_data/extension_clear_tests.rs`: `local_data_clear` of an
+- [x] T051 [US5] Write the failing tests in `src-tauri/src/local_data/extension_clear_tests.rs`: `local_data_clear` of an
       `atOwnRisk` kind without `acknowledgeRisk` refuses with `NeedsAcknowledgement` and changes nothing; with it, only that
       extension's undeclared `_no_sync` tables are empty, while its synced tables, its `extension-cache` kind, a second
       extension and the core kinds keep their hashes; `local_data_clear_all` with the `atOwnRisk` id named leaves it byte
       for byte (SC-009); the catalog action called by an agent is refused (R7).
-- [ ] T052 [US5] Implement it: `acknowledge_risk` on `local_data_clear` in `src-tauri/src/local_data/commands.rs` and the
+- [x] T052 [US5] Implement it: `acknowledge_risk` on `local_data_clear` in `src-tauri/src/local_data/commands.rs` and the
       error `NeedsAcknowledgement{kind}`; `clear_all` skips `atOwnRisk` kinds; the catalog action
       `settings.localData.clear` takes `acknowledgeRisk`; the owner hook (`owner.rs`) stops the extension's windows and
       backend before either extension kind is deleted, as disabling it does (`src-tauri/src/extensions/registry/remove.rs`
       `set_enabled`), and it starts again afterwards. T051 passes; tick T032.
-- [ ] T053 [US5] The page, `src/components/settings/LocalDataView.vue` and a new warning dialog component: "at own risk"
+- [x] T053 [US5] The page, `src/components/settings/LocalDataView.vue` and a new warning dialog component: "at own risk"
       kinds are marked as such and apart from the clearable ones; the dialog is destructive, names the extension and says
       each point of FR-015; the delete button stays disabled until the person ticks "I understand that this data may be
       lost for good"; the call passes `acknowledgeRisk: true`; the delete-all confirmation never lists an `atOwnRisk` kind.
       Texts in de and en: `localData.kind.extension-cache.*`, `localData.kind.extension-data.warning`, the tick box.
       Errors only as toasts, no success line.
-- [ ] T054 [P] [US5] Checks in `scripts/check-local-data.ts`: the warning text names the extension and holds all four
+- [x] T054 [P] [US5] Checks in `scripts/check-local-data.ts`: the warning text names the extension and holds all four
       statements of FR-015 in both languages; the button is disabled until the tick; the delete-all list leaves out
       `atOwnRisk` kinds.
-- [ ] T055 [P] [US5] vault-sdk (haex-space/vault-sdk): add `localData.clearable` to the manifest type and its documentation,
+- [x] T055 [P] [US5] vault-sdk (haex-space/vault-sdk): add `localData.clearable` to the manifest type and its documentation,
       saying that the listed tables must be ones the extension rebuilds and that the rest is deletable only at the
       person's own risk. No bundle format change: `haex-bundle` signs optional fields as they are. Then the e2e scenario
       `scripts/e2e/scenarios/local-data-extension.test.ts` with a test extension that declares one of two tables, built
       like the existing e2e extension fixtures: the cache kind deletes with the normal confirmation; the other kind's
       button is disabled until the tick, its deletion leaves the synced data, and the extension starts again.
+      Done in PR F: vault-sdk PR #147 adds the type; the test extension is
+      `src-tauri/tests/fixtures/extension_e2e/local-data/` (built by `tests/extension_e2e_fixtures.rs`). The e2e
+      checks the synced data only through the Rust test of T051 (the fixture keeps no synced table); the extension's
+      tabs close in the page before the deletion (`LocalDataView.vue`), its backend calls drain in the command.
 
 ## Dependencies and order
 

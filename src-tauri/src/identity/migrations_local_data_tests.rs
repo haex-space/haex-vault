@@ -130,6 +130,8 @@ fn every_kind_has_its_texts_in_both_languages() {
             let kind = &kinds[def.id];
             let why = match def.class {
                 Class::Clearable => "loss",
+                // Only extensions' kinds are at own risk; their texts are shared, not per kind.
+                Class::AtOwnRisk => "warning",
                 Class::Protected => "reason",
             };
             for key in ["name", "purpose", why] {

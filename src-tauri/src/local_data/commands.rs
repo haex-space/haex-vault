@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Runtime, State};
 
-use super::clear::{authorize, clear_kind, ClearEnv, Clearable};
+use super::clear::{authorize_at_risk, clear_kind, ClearEnv, Clearable};
 use super::clear_all::{clear_all, kinds_to_clear};
 use super::folders::Roots;
 use super::overview::{overview, LocalDataOverview};
@@ -15,6 +15,7 @@ use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::extensions::commands::emit_changed;
 use crate::extensions::dev_clear::DevExtensionsOwner;
+use crate::extensions::registry::lifecycle::end_running;
 use crate::models::clear::ModelsOwner;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -84,6 +85,8 @@ async fn clear_one<R: Runtime>(
     target: Clearable,
 ) -> Result<LocalDataReport> {
     let special = owner_with_app(app, state, chat, db, target.kind.as_str()).await?;
+    let extension = target.kind.extension_id();
+    let host = state.extensions();
     let db = db.clone();
     let roots = roots.clone();
     let report = tauri::async_runtime::spawn_blocking(move || {
@@ -91,7 +94,16 @@ async fn clear_one<R: Runtime>(
             Some(owner) => Some(owner.as_ref()),
             None => owner_of(target.kind.as_str()),
         };
-        clear_kind(&ClearEnv::standard(&db, &roots), &target, owner)
+        let clear = || clear_kind(&ClearEnv::standard(&db, &roots), &target, owner);
+        match extension {
+            // An extension's data goes while its backend calls are drained and none starts, and
+            // after what it runs in this process ended; it starts again with what is left (R6).
+            Some(id) => host.backend_change(id, || {
+                end_running(&host, id);
+                clear()
+            }),
+            None => clear(),
+        }
     })
     .await
     .map_err(|error| HaexError::PathResolution {
@@ -100,11 +112,15 @@ async fn clear_one<R: Runtime>(
     if let Err(error) = app.emit(CHANGED_EVENT, &report) {
         log::warn!("local data: could not announce the deletion: {error}");
     }
+    if let Some(id) = extension {
+        emit_changed(app, vec![id.to_string()]);
+    }
     Ok(report)
 }
 
 /// Deletes one clearable kind for good and says what it freed. The first thing it does is look the id
-/// up in the registry: a protected or unknown id is refused before any code of a deletion runs. It
+/// up in the registry: a protected or unknown id is refused before any code of a deletion runs, and so
+/// is an at-own-risk kind unless `acknowledge_risk` says the person ticked its warning (FR-015). It
 /// never waits: a kind that is in use is refused with the reason (spec 112 R5, R7).
 #[tauri::command]
 pub async fn local_data_clear(
@@ -112,8 +128,9 @@ pub async fn local_data_clear(
     state: State<'_, AppState>,
     chat: State<'_, ChatState>,
     kind_id: String,
+    acknowledge_risk: bool,
 ) -> Result<LocalDataReport> {
-    let target = authorize(&kind_id)?;
+    let target = authorize_at_risk(&kind_id, acknowledge_risk)?;
     let db = active_database(&state)?;
     let vault = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
     let roots = Roots::from_app(&app, Some(&vault))?;
@@ -122,8 +139,8 @@ pub async fn local_data_clear(
 
 /// Deletes every kind the confirmation named, one after the other, and gives one report per kind in the
 /// order of the registry. Only the confirmed ids are deleted, and only when they are clearable; kinds
-/// that are shared with other vaults only when `include_shared` says so; protected kinds never. A kind
-/// in use is reported in `left` and the others still go (spec 112 US4).
+/// that are shared with other vaults only when `include_shared` says so; protected and at-own-risk
+/// kinds never. A kind in use is reported in `left` and the others still go (spec 112 US4).
 #[tauri::command]
 pub async fn local_data_clear_all<R: Runtime>(
     app: AppHandle<R>,

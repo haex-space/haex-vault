@@ -3,24 +3,39 @@
 
 use std::future::Future;
 
+use std::collections::BTreeSet;
+
 use super::clear::{authorize, Clearable};
 use super::registry::KINDS;
 use super::report::{LocalDataLeft, LocalDataReport};
-use super::{Class, Scope};
+use super::{Class, KindId, Scope};
 use crate::error::{HaexError, Result};
 
 /// The kinds a "delete everything" call deletes: the ids the confirmation named, kept to the clearable
-/// ones, in the order of the registry. Shared kinds only when the call includes them; protected and
-/// unknown ids never. The page confirms the kinds it listed, so a kind that gained data after the
-/// dialog opened is not deleted without a confirmation of its own.
+/// ones, in the order of the registry, then the confirmed `extension-cache:<id>` kinds (what the
+/// extensions declare safe to delete, spec 112 R6) in the order of their ids. Shared kinds only when
+/// the call includes them; protected, at-own-risk and unknown ids never. The page confirms the kinds
+/// it listed, so a kind that gained data after the dialog opened is not deleted without a
+/// confirmation of its own.
 pub fn kinds_to_clear(confirmed: &[String], include_shared: bool) -> Vec<Clearable> {
-    KINDS
+    let mut targets: Vec<Clearable> = KINDS
         .iter()
         .filter(|def| def.class == Class::Clearable)
         .filter(|def| include_shared || def.scope == Scope::Vault)
         .filter(|def| confirmed.iter().any(|id| id == def.id))
         .filter_map(|def| authorize(def.id).ok())
-        .collect()
+        .collect();
+    let caches: BTreeSet<KindId> = confirmed
+        .iter()
+        .map(|id| KindId::new(id.as_str()))
+        .filter(KindId::is_extension_cache)
+        .collect();
+    targets.extend(
+        caches
+            .iter()
+            .filter_map(|kind| authorize(kind.as_str()).ok()),
+    );
+    targets
 }
 
 /// A kind that could not be deleted, as a report: nothing freed, the reason in `left`. A kind in use was

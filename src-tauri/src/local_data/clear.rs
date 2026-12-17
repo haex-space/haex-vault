@@ -11,7 +11,8 @@ use haex_crdt::rusqlite::{self, Connection};
 use haex_crdt::Database;
 
 use super::clear_folders::{hidden_name, hide, remove, restore};
-use super::clear_tables::{checkpoint_truncate, compact, delete_rows, tables_of};
+use super::clear_tables::{checkpoint_truncate, compact, delete_rows, tables_of_with};
+use super::extension_kinds::{self, Declarations};
 use super::folders::{LocalFolder, Roots};
 use super::owner::Owner;
 use super::registry::{class_of, scope_of};
@@ -27,6 +28,8 @@ pub enum Refusal {
     NotFound(String),
     /// The kind is protected: deleting it would break the app or its encryption.
     Protected(String),
+    /// The kind is at own risk and the person has not acknowledged the warning (spec 112 FR-015).
+    NeedsAcknowledgement(String),
 }
 
 impl fmt::Display for Refusal {
@@ -34,6 +37,10 @@ impl fmt::Display for Refusal {
         match self {
             Self::NotFound(id) => write!(f, "there is no kind of device data called {id}"),
             Self::Protected(id) => write!(f, "{id} is protected and cannot be deleted"),
+            Self::NeedsAcknowledgement(id) => write!(
+                f,
+                "{id} is deleted only at the person's own risk, after they acknowledge the warning"
+            ),
         }
     }
 }
@@ -47,13 +54,23 @@ pub struct Clearable {
     pub scope: Scope,
 }
 
-/// The first line of every deletion: the kind must exist and be clearable.
+/// The first line of every deletion: the kind must exist and be clearable. See [`authorize_at_risk`]
+/// for an at-own-risk kind.
 pub fn authorize(id: &str) -> std::result::Result<Clearable, Refusal> {
+    authorize_at_risk(id, false)
+}
+
+/// [`authorize`], and an at-own-risk kind passes too when `acknowledged` says the person ticked its
+/// warning (spec 112 FR-015); without it, it is refused before anything runs.
+pub fn authorize_at_risk(id: &str, acknowledged: bool) -> std::result::Result<Clearable, Refusal> {
     let kind = KindId::new(id);
     match class_of(&kind) {
         None => Err(Refusal::NotFound(id.to_owned())),
         Some(Class::Protected) => Err(Refusal::Protected(id.to_owned())),
-        Some(Class::Clearable) => {
+        Some(Class::AtOwnRisk) if !acknowledged => {
+            Err(Refusal::NeedsAcknowledgement(id.to_owned()))
+        }
+        Some(Class::Clearable | Class::AtOwnRisk) => {
             let scope = scope_of(&kind).ok_or_else(|| Refusal::NotFound(id.to_owned()))?;
             Ok(Clearable { kind, scope })
         }
@@ -65,6 +82,9 @@ impl From<Refusal> for HaexError {
         match refusal {
             Refusal::NotFound(kind_id) => Self::LocalDataNotFound { kind_id },
             Refusal::Protected(kind_id) => Self::LocalDataProtected { kind_id },
+            Refusal::NeedsAcknowledgement(kind_id) => {
+                Self::LocalDataNeedsAcknowledgement { kind_id }
+            }
         }
     }
 }
@@ -121,6 +141,16 @@ fn io_error(error: std::io::Error) -> HaexError {
     }
 }
 
+/// The extensions' declarations when `kind` is one of an extension's kinds; the kinds of the app do
+/// not depend on them.
+fn declarations_for(db: &Database, kind: &KindId) -> Result<Declarations> {
+    if kind.extension_id().is_some() {
+        extension_kinds::load(db)
+    } else {
+        Ok(Declarations::default())
+    }
+}
+
 /// What the folders of a kind take.
 fn folder_total(folders: &[PathBuf]) -> Result<u64> {
     folders.iter().try_fold(0u64, |total, folder| {
@@ -167,7 +197,10 @@ pub fn clear_kind(
         .filter(|folder| folder.kind() == target.kind)
         .filter_map(|folder| folder.path(env.roots))
         .collect();
-    let tables = raw(env.db, |conn| tables_of(conn, &target.kind))?;
+    let declarations = declarations_for(env.db, &target.kind)?;
+    let tables = raw(env.db, |conn| {
+        tables_of_with(conn, &target.kind, &declarations)
+    })?;
     let before_folders = folder_total(&accounted_folders(&folders))?;
     let before_tables = (env.table_bytes)(env.db, &tables)?;
 
@@ -221,7 +254,10 @@ pub fn clear_rows(
     delete: &dyn Fn(&Connection) -> rusqlite::Result<()>,
 ) -> Result<LocalDataReport> {
     let _barrier = barrier::begin(&target.kind)?;
-    let tables = raw(env.db, |conn| tables_of(conn, &target.kind))?;
+    let declarations = declarations_for(env.db, &target.kind)?;
+    let tables = raw(env.db, |conn| {
+        tables_of_with(conn, &target.kind, &declarations)
+    })?;
     let before = (env.table_bytes)(env.db, &tables);
     raw(env.db, delete)?;
     let (vault_bytes, room) = vault_file_room(env);

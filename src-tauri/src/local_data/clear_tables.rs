@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use haex_crdt::rusqlite::{self, Connection};
 
-use super::registry::kind_of_table;
+use super::extension_kinds::Declarations;
+use super::registry::kind_of_table_with;
 use super::report::LocalDataLeft;
 use super::scan::Read;
 use super::KindId;
@@ -21,12 +22,23 @@ const CHECKPOINT_WAITS: [Duration; 3] = [
     Duration::from_millis(400),
 ];
 
-/// The device-local tables of `kind` that exist in this vault.
+/// The device-local tables of `kind` that exist in this vault, as if no extension declared a table
+/// safe to delete. For the kinds of the app; an extension's kinds need [`tables_of_with`].
 pub fn tables_of(conn: &impl Read, kind: &KindId) -> rusqlite::Result<Vec<String>> {
+    tables_of_with(conn, kind, &Declarations::default())
+}
+
+/// The device-local tables of `kind` that exist in this vault, with the extensions' declarations
+/// deciding which of an extension's two kinds a table is in (spec 112 R6).
+pub fn tables_of_with(
+    conn: &impl Read,
+    kind: &KindId,
+    declarations: &Declarations,
+) -> rusqlite::Result<Vec<String>> {
     Ok(conn
         .names("SELECT name FROM sqlite_master WHERE type = 'table'")?
         .into_iter()
-        .filter(|name| kind_of_table(name).as_ref() == Some(kind))
+        .filter(|name| kind_of_table_with(name, declarations).as_ref() == Some(kind))
         .collect())
 }
 

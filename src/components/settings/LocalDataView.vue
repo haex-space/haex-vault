@@ -6,7 +6,9 @@
  * kind's id (`lib/localData.ts`). Opening or pressing the button reads the sizes again, and an answer
  * that arrives after a newer request was sent is ignored. A deletion (US2) is confirmed first and runs
  * one at a time (so is the deletion of everything, US4, behind one confirmation); the page reads the sizes again when it ends and whenever the backend says the data
- * changed (`local-data://changed`).
+ * changed (`local-data://changed`). An extension's data its author did not declare safe to delete is
+ * deleted at the person's own risk, behind a warning they tick (US5, FR-015); before either kind of
+ * an extension goes, the extension's tabs close.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
@@ -23,13 +25,16 @@ import {
   formatKindSize,
   groupKinds,
   isExtensionKind,
+  needsAcknowledgement,
   textKey,
   type KindGroup,
 } from '~/lib/localData'
+import { tabOfExtension } from '~/lib/extensions/apps'
 
 const { t } = useI18n()
 const { errString } = useErrorString()
 const extensions = useExtensionsStore()
+const wm = useWindowManagerStore()
 
 const overview = ref<LocalDataOverview | null>(null)
 const loading = ref(false)
@@ -38,6 +43,8 @@ let request = 0
 
 /** The kind the person is asked to confirm, and the one being deleted. */
 const pending = ref<LocalDataKind | null>(null)
+/** The at-own-risk kind whose warning is open (FR-015). */
+const risky = ref<LocalDataKind | null>(null)
 const clearing = ref(false)
 const clearKind = useActionOrThrow('settings.localData.clear')
 const clearEverything = useActionOrThrow('settings.localData.clearAll')
@@ -74,6 +81,11 @@ function groups(section: KindGroup) {
       kinds: section.clearable,
     },
     {
+      id: 'at-own-risk',
+      label: t('settings.localData.atOwnRisk'),
+      kinds: section.atOwnRisk,
+    },
+    {
       id: 'protected',
       label: t('settings.localData.protected'),
       kinds: section.protected,
@@ -99,7 +111,18 @@ function titleOf(kind: LocalDataKind): string {
 
 function ask(kind: LocalDataKind) {
   if (clearing.value) return
-  pending.value = kind
+  if (needsAcknowledgement(kind)) risky.value = kind
+  else pending.value = kind
+}
+
+/** Closes every tab of the extension, so no frame keeps working with data that is about to go. */
+function closeTabsOf(extensionId: string) {
+  // Bounded: a tab that would not close must not keep the deletion waiting.
+  for (let round = 0; round < 100; round++) {
+    const found = tabOfExtension(wm.windows, extensionId)
+    if (!found) return
+    wm.closeTab(found.windowId, found.tabId)
+  }
 }
 
 /** Whether anything may be deleted at all, with the shared kinds counted. */
@@ -189,12 +212,18 @@ async function clearAllAsync() {
 }
 
 async function clearAsync() {
-  const kind = pending.value
+  const kind = pending.value ?? risky.value
   // A second press while one deletion runs does nothing.
   if (!kind || clearing.value) return
+  // Only the warning the person ticked carries the acknowledgement.
+  const acknowledgeRisk = risky.value !== null && kind === risky.value
   clearing.value = true
   try {
-    const report = (await clearKind({ kindId: kind.id })) as LocalDataReport
+    if (isExtensionKind(kind) && kind.extensionId) closeTabsOf(kind.extensionId)
+    const report = (await clearKind({
+      kindId: kind.id,
+      acknowledgeRisk,
+    })) as LocalDataReport
     if (disposed) return
     const outcome = deletionResultOf(report)
     const freed = t('settings.localData.resultFreed', {
@@ -243,6 +272,7 @@ async function clearAsync() {
   } finally {
     clearing.value = false
     pending.value = null
+    risky.value = null
   }
   await reloadAsync()
 }
@@ -315,6 +345,14 @@ onBeforeUnmount(() => {
       :busy="clearing"
       @confirm="clearAsync"
       @cancel="pending = null"
+    />
+
+    <SettingsLocalDataRiskDialog
+      :kind="risky"
+      :name="risky ? (paramsOf(risky).name ?? '') : ''"
+      :busy="clearing"
+      @confirm="clearAsync"
+      @cancel="risky = null"
     />
 
     <SettingsLocalDataClearAllDialog
