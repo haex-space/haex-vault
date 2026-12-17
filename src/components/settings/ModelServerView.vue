@@ -168,7 +168,7 @@ onVaultTablesChanged(['providers', 'models'], reloadAsync)
           <UiButton
             type="button"
             variant="outline"
-            :disabled="refreshing"
+            :disabled="refreshing || !server.enabled"
             data-testid="model-server-refresh"
             @click="refreshAsync"
           >

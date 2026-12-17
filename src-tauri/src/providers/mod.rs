@@ -148,6 +148,12 @@ pub async fn refresh_provider_models(
             reason: format!("provider {provider_id} not found"),
         })?;
 
+    if !provider.enabled {
+        return Err(HaexError::InvalidInput {
+            reason: "provider is switched off".to_owned(),
+        });
+    }
+
     let tools = crate::cli_tools::tools_of_open_vault(&app, &state).ok();
     let children = state.gate().children();
     let model_count = state
