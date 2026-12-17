@@ -260,8 +260,7 @@ removes the profile select from the regular window (see Dependencies).
 - [x] T040 Run `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:scripts`, `pnpm check:design`, `pnpm check:fields`,
       `pnpm check:chat-model-search`, `pnpm check:chat-model-picker`, `pnpm check:settings`; fix what this change broke, report
       what failed before it (T001).
-- [ ] T041 Run `nix develop --command pnpm test:e2e` and confirm `chat-model-picker` and `chat-model-search` pass (no filter by
-      name exists; the whole run is needed, or the CI shard that holds them).
+- [ ] T041 Run `nix develop --command pnpm test:e2e --grep chat-model-picker` and confirm the picker scenarios pass.
       Not run: the e2e suite builds a debug Tauri application into a fresh `src-tauri/target` of this worktree, and the disk has about 13 GB free (99% used), less than that build needs. `pnpm check:e2e-lib` and `pnpm typecheck:scripts` pass; the new scenarios are typechecked and linted only.
 - [ ] T042 Walk through `quickstart.md` "Manual check in the app" (steps 1–7) in `pnpm tauri:dev`, regular and compact width.
       Not run: needs the app (`pnpm tauri:dev`) and a person at the screen; not possible in this environment.

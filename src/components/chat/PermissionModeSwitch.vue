@@ -26,6 +26,7 @@ const MODES: { id: Mode; icon: string }[] = [
 ]
 
 const open = ref(false)
+const focusedMode = ref<Mode>(props.mode)
 /** The mode under the pointer or the focus; its text is shown, the choice is not changed. */
 const preview = ref<Mode | null>(null)
 const shown = computed(() => preview.value ?? props.mode)
@@ -34,8 +35,31 @@ const activeIcon = computed(
 )
 
 watch(open, (isOpen) => {
-  if (!isOpen) preview.value = null
+  if (isOpen) focusedMode.value = props.mode
+  else preview.value = null
 })
+
+function navigateModes(event: KeyboardEvent) {
+  const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']
+  if (!keys.includes(event.key)) return
+  const radios = Array.from(
+    (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '[role="radio"]:not(:disabled)',
+    ),
+  )
+  if (radios.length === 0) return
+  const current = radios.indexOf(document.activeElement as HTMLButtonElement)
+  const direction =
+    event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
+  const next = radios[(current + direction + radios.length) % radios.length]!
+  event.preventDefault()
+  next.focus()
+}
+
+function onModeFocus(mode: Mode) {
+  focusedMode.value = mode
+  preview.value = mode
+}
 </script>
 
 <template>
@@ -74,6 +98,7 @@ watch(open, (isOpen) => {
         aria-describedby="chat-permission-mode-description"
         class="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5"
         @pointerleave="preview = null"
+        @keydown="navigateModes"
       >
         <button
           v-for="item in MODES"
@@ -83,6 +108,7 @@ watch(open, (isOpen) => {
           :data-testid="`chat-permission-mode-${item.id}`"
           :data-value="item.id"
           :aria-checked="mode === item.id"
+          :tabindex="focusedMode === item.id ? 0 : -1"
           :aria-label="t(`chat.permission.${item.id}`)"
           class="flex h-9 cursor-pointer items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
           :class="
@@ -91,7 +117,7 @@ watch(open, (isOpen) => {
               : 'text-muted-foreground hover:bg-hover hover:text-foreground'
           "
           @pointerenter="preview = item.id"
-          @focus="preview = item.id"
+          @focus="onModeFocus(item.id)"
           @blur="preview = null"
           @click="mode !== item.id && emit('update:mode', item.id)"
         >

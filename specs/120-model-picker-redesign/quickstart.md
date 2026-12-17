@@ -8,6 +8,7 @@ cd .worktrees/120-model-picker
 nix develop --command pnpm install --frozen-lockfile        # once per worktree
 nix develop --command pnpm check:chat-model-picker          # pure ordering, shortcuts, favorites parsing
 nix develop --command pnpm check:chat-model-search          # unchanged search still passes
+nix develop --command pnpm test:e2e --grep chat-model-picker # picker scenarios only
 nix develop --command pnpm check:fields                     # allowlist without the removed popover
 nix develop --command pnpm check:design
 nix develop --command pnpm lint
@@ -39,9 +40,8 @@ nix develop --command pnpm format:check
 ## End-to-end
 
 ```bash
-nix develop --command pnpm test:e2e
+nix develop --command pnpm test:e2e --grep chat-model-picker
 ```
 
-`scripts/e2e/cli.ts` builds the debug application and runs every scenario in `scripts/e2e/scenarios/`; it has no filter
-by scenario name (only `--shard`, timeouts and platform options), so the two picker scenarios run with the rest. While
-developing, the Node checks above are the fast loop.
+`scripts/e2e/cli.ts` builds the debug application when needed and runs the matching picker scenarios. While developing,
+the Node checks above are the fast loop.

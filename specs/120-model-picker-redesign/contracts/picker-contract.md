@@ -57,6 +57,7 @@ repository.
 | Enter / Space       | trigger                                          | opens the picker                                                                                  |
 | typing              | picker open, regular window, focus in the picker | goes to the search field                                                                          |
 | ArrowDown / ArrowUp | search field or a row                            | moves focus to the next or previous row button; from the search field ArrowDown enters the list   |
+| Arrow keys          | a reasoning or approval-mode radio               | moves focus through that radio group; reasoning arrows also choose the focused level              |
 | Enter               | a row                                            | chooses the model (stays open)                                                                    |
 | Ctrl+1 … Ctrl+5     | open, regular window, empty query                | chooses the model of that visible row and closes; no row, no effect                               |
 | Escape              | open                                             | closes, focus returns to the trigger                                                              |
@@ -64,7 +65,7 @@ repository.
 
 ## Stored record
 
-See [data-model.md](./data-model.md): preference `chat.model.favorites`, scope vault, JSON array of model ids.
+See [data-model.md](../data-model.md): preference `chat.model.favorites`, scope vault, JSON array of model ids.
 
 ## Text (locale keys)
 

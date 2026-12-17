@@ -106,7 +106,7 @@ const shortcutSlot = computed(
           data-testid="chat-model-star"
           :data-value="row.model.id"
           :aria-pressed="row.favorite"
-          :disabled="starsLocked"
+          :disabled="locked || starsLocked"
           :aria-label="
             t(
               row.favorite
@@ -117,7 +117,9 @@ const shortcutSlot = computed(
           "
           class="mr-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
           :class="row.favorite ? 'opacity-100' : 'opacity-0'"
-          @click="emit('toggleFavorite', row.model.id)"
+          @click="
+            !locked && !starsLocked && emit('toggleFavorite', row.model.id)
+          "
         >
           <Icon
             name="lucide:star"

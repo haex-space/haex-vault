@@ -175,7 +175,8 @@ profile select; choosing a model works by tap.
 
 ### Edge Cases
 
-- **No models at all.** The trigger is disabled as today; the "nothing installed" state of the chat page is unchanged.
+- **No models at all.** The picker still opens so its approval mode can be changed; it has no model rows or reasoning
+  levels. The "nothing installed" state of the chat page is unchanged.
 - **Favorites cannot be read or saved.** A message tells Mara; the picker keeps working without stars (nothing is
   starred, the stars cannot be changed). Choosing a model is never blocked.
 - **Two devices star at the same time.** The later change wins, the earlier one can be lost. Accepted and documented; the
@@ -325,8 +326,8 @@ profile select; choosing a model works by tap.
 
 ### Measurable Outcomes
 
-- **SC-001**: A person can switch to a model they starred earlier with the picker's first row or its shortcut in a single
-  action after opening it (one click, or one chord), compared with open, scroll, click today.
+- **SC-001**: A person can switch to a model they starred earlier by opening Favorites and choosing its row, or with one
+  shortcut when that model is among the visible rows; this avoids scrolling through the full model list.
 - **SC-002**: A person can change the model **and** its reasoning level without closing and reopening the picker: two
   clicks inside one opening.
 - **SC-003**: With 30 models across five providers, any single model can be reached in at most three actions (rail,

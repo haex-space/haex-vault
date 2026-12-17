@@ -48,6 +48,26 @@ const options = computed(() => [
 function isEffective(value: string): boolean {
   return value === (props.level ?? AUTO_VALUE)
 }
+
+function navigateOptions(event: KeyboardEvent) {
+  const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']
+  if (!keys.includes(event.key)) return
+  const group = event.currentTarget as HTMLElement
+  const radios = Array.from(
+    group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+  )
+  if (radios.length === 0) return
+  const current = radios.indexOf(document.activeElement as HTMLButtonElement)
+  const direction =
+    event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
+  const next = radios[(current + direction + radios.length) % radios.length]!
+  event.preventDefault()
+  next.focus()
+  emit(
+    'update:level',
+    next.dataset.value === AUTO_VALUE ? null : next.dataset.value!,
+  )
+}
 </script>
 
 <template>
@@ -69,6 +89,7 @@ function isEffective(value: string): boolean {
       role="radiogroup"
       :aria-label="t('chat.composer.modelPicker.reasoning.title')"
       class="flex flex-col gap-0.5"
+      @keydown="navigateOptions"
     >
       <button
         v-for="option in options"
@@ -78,6 +99,7 @@ function isEffective(value: string): boolean {
         data-testid="chat-reasoning-option"
         :data-value="option.value"
         :aria-checked="isEffective(option.value)"
+        :tabindex="isEffective(option.value) ? 0 : -1"
         :disabled="disabled"
         class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         :class="isEffective(option.value) ? 'bg-hover' : ''"

@@ -42,6 +42,8 @@ export function useModelPicker(input: ModelPickerInput) {
   const expanded = ref(false)
   /** The favorites as they were when the picker opened: a row unstarred since stays in the Favorites view until it closes (FR-015). */
   const openedWith = ref<readonly string[]>(stars.favorites.value)
+  /** Favorites toggled during this open session stay available until the next reset. */
+  const touchedFavorites = ref<readonly string[]>([])
 
   /** The rail's selection, or the default one when its provider left the list (a profile change). */
   const selection = computed<RailSelection>(() => {
@@ -59,7 +61,11 @@ export function useModelPicker(input: ModelPickerInput) {
 
   const viewFavorites = computed(() => [
     ...openedWith.value,
-    ...stars.favorites.value.filter((id) => !openedWith.value.includes(id)),
+    ...touchedFavorites.value.filter((id) => !openedWith.value.includes(id)),
+    ...stars.favorites.value.filter(
+      (id) =>
+        !openedWith.value.includes(id) && !touchedFavorites.value.includes(id),
+    ),
   ])
 
   const view = computed(() =>
@@ -85,6 +91,7 @@ export function useModelPicker(input: ModelPickerInput) {
     query.value = ''
     expanded.value = false
     openedWith.value = stars.favorites.value
+    touchedFavorites.value = []
     // A read that failed or never ran is tried again; the stars unlock once it succeeds.
     if (!stars.loaded.value) void stars.loadAsync()
   }
@@ -103,6 +110,9 @@ export function useModelPicker(input: ModelPickerInput) {
   }
 
   function toggleFavorite(modelId: string) {
+    if (!touchedFavorites.value.includes(modelId)) {
+      touchedFavorites.value = [...touchedFavorites.value, modelId]
+    }
     void stars.toggleAsync(modelId)
   }
 

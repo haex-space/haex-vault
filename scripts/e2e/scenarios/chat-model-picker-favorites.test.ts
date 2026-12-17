@@ -145,6 +145,13 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
   )
   await instance.typeToFocused(KEY.enter)
   await instance.waitForDisplayed('chat-model-picker')
+  if (
+    await instance.exec<boolean>(
+      'return window.matchMedia("(pointer: coarse)").matches',
+    )
+  ) {
+    await instance.click('chat-model-search')
+  }
   await ctx.waitFor(
     'the search field to hold focus',
     async () => (await focusedTestId(instance)) === 'chat-model-search',

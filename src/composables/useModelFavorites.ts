@@ -40,7 +40,9 @@ export function useModelFavorites() {
 
   // A star set on another device shows without reopening anything (FR-016).
   onVaultTablesChanged(['preferences'], loadAsync)
-  if (!current.loaded) void loadAsync()
+  // The component-scoped subscription may have ended while every chat tab was closed. Reconcile
+  // the singleton on every new consumer before its next whole-list write can miss synced favorites.
+  void loadAsync()
 
   return {
     favorites,
