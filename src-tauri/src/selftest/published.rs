@@ -25,7 +25,7 @@ pub const IDENTITY: &str = "cc8a932a148a9a33ab26a3ea2e7581247b3c25f085dea54f3d9b
 
 /// The content fingerprint of the published vault, as `build_test_vault` prints it. CI builds the
 /// vault and fails when this constant differs from what the build produces.
-pub const CONTENT: &str = "0b1875fb1070ae6128d2e2bf715d411a70c012bf9eaeb6d61ee8b74095274f04";
+pub const CONTENT: &str = "485af6ba33d95cb9553c35b3344f90eddad1826980b76ac06127be2e05460f3f";
 
 /// Synced tables that hold what is per device or per build, not the content of the vault: the
 /// device list, the content keys and their envelopes the sync genesis mints, the devices this
