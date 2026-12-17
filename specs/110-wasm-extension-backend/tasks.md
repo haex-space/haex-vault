@@ -604,10 +604,10 @@ quickstart "Parity and bounded host calls" and steps 7 to 9 of section 4.
 - [x] T080 Add the rig steps of `quickstart.md` §4 steps 7 to 9 to the scene of T057 (if T057 has not landed, add them to
       its task description instead and tick them there): a granted `extension_web_fetch`, a picker answered late, and a
       shell plus a watch ended by locking the vault.
-- [ ] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`
+- [x] T081 Run the gates once from the worktree as T060 does for the touched files (prettier, the Rust tests of `extensions::`
       and `vault_gate` in the memory-limited scope, clippy for the touched modules without fixing unrelated warnings,
       `pnpm typecheck`). Put the exact commands and results in the PR description.
-- [ ] T082 Open pull request P (`spec-110-backend-bridge-parity` to `main`, rebase-merge, Conventional Commits, no tool
+- [x] T082 Open pull request P (`spec-110-backend-bridge-parity` to `main`, rebase-merge, Conventional Commits, no tool
       attribution), then after merge remove the worktree (`git worktree remove .worktrees/spec-110-backend-parity`) and tick
       this file.
 
