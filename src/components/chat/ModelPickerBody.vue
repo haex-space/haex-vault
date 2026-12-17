@@ -2,8 +2,7 @@
 /**
  * The content of the model picker (spec 120 FR-002): provider rail, model list and the reasoning
  * panel of the chosen model, with a footer below. The popover of a regular window and the drawer of
- * a compact one both hold it. The footer holds the active-profile select (spec 083 FR-006b) when
- * there is more than one profile, and the approval mode (FR-028). The picker's state comes from
+ * a compact one both hold it. The footer holds the approval mode (FR-028). The picker's state comes from
  * `useModelPicker`.
  */
 import type { EffortState } from '~/composables/useReasoningPreference'
@@ -28,9 +27,6 @@ defineProps<{
   /** The mode is being saved or no device is known: it cannot be changed now. */
   permissionDisabled?: boolean
 }>()
-
-// The profile select hides itself with one profile, so the footer only exists with more.
-const profileStore = useAgentProfilesStore()
 
 const search = useTemplateRef<{ focus: () => void }>('search')
 defineExpose({ focusSearch: () => search.value?.focus() })
@@ -96,11 +92,6 @@ const emit = defineEmits<{
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border"
       :class="compact ? 'mt-3 pt-3' : 'p-2'"
     >
-      <ChatComposerProfileSelect
-        v-if="profileStore.profiles.length > 1"
-        id="chat-profile-picker"
-        :disabled="disabled"
-      />
       <ChatPermissionModeSwitch
         class="ml-auto"
         :mode="permissionMode"

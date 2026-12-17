@@ -12,7 +12,8 @@ Choosing a model in the chat composer takes three stacked selects in a small pop
 effort. The model list is one long grouped list with no way to jump to a provider, no way to keep the few models a
 person uses every day within reach, and the effort is hidden in a second select that only makes sense once the model is
 known. T3 Code solves the same task with one two-column dialog: providers on the left, models in the middle, the
-reasoning levels of the chosen model on the right. This feature gives the chat composer that dialog.
+reasoning levels of the chosen model on the right. This feature gives the chat composer that dialog. Agent profiles are
+assigned in settings; the picker does not switch a global active profile.
 
 ## Clarifications
 
@@ -71,8 +72,8 @@ reasoning level, close the picker, and read the trigger: it shows that model and
    setting shows no panel. With no model chosen there is no panel content.
 6. **Given** a CLI delegate whose tool is not installed in the vault, **When** Mara clicks it, **Then** the settings page
    for installing the tool opens, as today (spec 094), the picker closes, and the chat model does not change.
-7. **Given** the active agent profile excludes some models (spec 083), **When** the picker opens, **Then** those models are
-   not offered.
+7. **Given** multiple agent profiles exist (spec 083), **When** the picker opens, **Then** the model catalog remains
+   available and the picker has no global profile selector.
 
 ---
 
@@ -132,22 +133,19 @@ typing a few letters filters all providers' models at once.
 
 ---
 
-### User Story 4 - Switch the agent profile in the same place (Priority: P3)
+### User Story 4 - Keep agent profile management in settings (Priority: P3)
 
-The profile select that used to sit in the popover is now in the footer of the picker. It behaves as before: shown only
-when more than the "Standard" profile exists, changing it changes the offered models at once.
+Agent profiles determine the rights of their assigned agents and providers (spec 083). They are managed in settings and
+there is no global active profile to switch in the chat composer. The model picker shows the chat's current model
+catalog, independently of how many agent profiles exist.
 
-**Why this priority**: Moving, not new behavior. Without it the profile control would disappear.
-
-**Independent Test**: With two profiles, change the profile in the footer; the model list updates without closing the
-picker.
+**Independent Test**: With multiple agent profiles, open the picker and verify that it has no profile selector and still
+shows the available models.
 
 **Acceptance Scenarios**:
 
-1. **Given** more than one profile, **Then** the footer shows the profile select with the active profile.
-2. **Given** only the "Standard" profile, **Then** the footer shows no profile select.
-3. **Given** a profile change, **Then** models the new profile excludes disappear from the list. The picker does not choose
-   another model by itself.
+1. **Given** one or more agent profiles, **Then** the picker footer has no profile selector.
+2. **Given** multiple agent profiles, **Then** creating or assigning a profile does not filter the chat's model catalog.
 
 ---
 
@@ -159,8 +157,8 @@ levels a section below it, and there are no keyboard shortcuts.
 **Why this priority**: The app runs on Android; the drawer exists today for a reason (the on-screen keyboard moves the
 trigger and the list, spec 031 and the drawer's own notes).
 
-**Independent Test**: At compact width, open the picker: a drawer appears with chips, list, levels section, and the
-profile select; choosing a model works by tap.
+**Independent Test**: At compact width, open the picker: a drawer appears with chips and list, plus the levels section;
+choosing a model works by tap.
 
 **Acceptance Scenarios**:
 
@@ -183,10 +181,10 @@ profile select; choosing a model works by tap.
   list is short and a lost star costs one click.
 - **A starred model disappears for good** (provider removed). It stays in the stored list, invisible, and returns if the
   model does.
-- **A provider has no models offered** (all excluded by the profile). It has no entry in the rail.
+- **A provider has no models offered.** It has no entry in the rail.
 - **A provider has no known icon.** The rail shows its first letter.
-- **The chosen model is excluded while the picker is open** (a profile change). It leaves the list, the chat keeps it
-  until another is chosen, and the panel keeps showing its levels.
+- **The chosen model is no longer available while the picker is open.** It leaves the list, the chat keeps it until
+  another is chosen, and the panel keeps showing its levels.
 - **Model load in progress.** The model controls follow today's rule: no change while a load is pending
   (`modelLoadPending`).
 - **Search and rail together.** Typing searches everything; clearing the search returns to the rail's selection.
@@ -234,8 +232,8 @@ profile select; choosing a model works by tap.
   hint on how to star a model while nothing is starred.
 - **FR-010**: The search MUST be the fuzzy search of spec 031 (provider or model name), empty at every open, and focused
   at open except on touch devices.
-- **FR-011**: Models the active agent profile excludes (spec 083) MUST NOT be offered; a profile change in the footer MUST
-  update the list at once.
+- **FR-011**: The chat model catalog MUST NOT depend on a global active agent profile. Agent profiles are assigned to
+  agents and providers in settings (spec 083).
 
 **Reasoning**
 
@@ -277,14 +275,14 @@ profile select; choosing a model works by tap.
 
 **Profile**
 
-- **FR-022**: The footer MUST show the active-profile select (spec 083 FR-006b) when there is more than one profile, and
-  MUST NOT show it otherwise. The footer also holds the approval mode (FR-028).
+- **FR-022**: The picker MUST NOT show an active-profile select: agent profiles are assigned to agents and providers in
+  settings, with no global active profile (spec 083). The footer holds the approval mode (FR-028).
 
 **Compact window**
 
 - **FR-023**: On a compact window the picker MUST be a drawer with the providers as a row of chips (Favorites first), the
-  list below the search, the reasoning levels as a section below the list, and the profile select at the end. It MUST show
-  no shortcut hints and MUST NOT depend on them.
+  list below the search and the reasoning levels as a section below the list. It MUST show no shortcut hints and MUST NOT
+  depend on them.
 - **FR-024**: The drawer MUST NOT take the focus for the search field by itself (spec 031: the on-screen keyboard would
   shrink the window and move the list under the finger).
 
@@ -320,7 +318,7 @@ profile select; choosing a model works by tap.
 - **Model**: an entry of the picker with an identifier, a display name, its provider, and its effort options.
 - **Effort option**: one reasoning level of a model, or "Auto"; at most one is effective.
 - **Favorites list**: one ordered list of model identifiers per vault, shared by all its devices.
-- **Agent profile**: decides which models are offered (spec 083); chosen in the footer.
+- **Agent profile**: sets the rights of assigned agents and providers (spec 083); managed in settings.
 
 ## Success Criteria _(mandatory)_
 

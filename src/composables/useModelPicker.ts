@@ -15,7 +15,7 @@ import {
 import type { ModelGroup } from '~/lib/models/types'
 
 export type ModelPickerInput = {
-  /** The models the active profile offers. */
+  /** The models currently available to the chat. */
   groups: Ref<ModelGroup[]>
   /** The model in use. */
   chosenId: Ref<string>
@@ -45,7 +45,7 @@ export function useModelPicker(input: ModelPickerInput) {
   /** Favorites toggled during this open session stay available until the next reset. */
   const touchedFavorites = ref<readonly string[]>([])
 
-  /** The rail's selection, or the default one when its provider left the list (a profile change). */
+  /** The rail's selection, or the default one when its provider left the list. */
   const selection = computed<RailSelection>(() => {
     const own = railSelection.value
     const gone =

@@ -19,7 +19,7 @@ const props = defineProps<{
   /** The displayed model. */
   modelId: string
   modelName?: string
-  /** Already limited to the models the active profile offers. */
+  /** Models currently available to the chat. */
   modelGroups: ModelGroup[]
   /** Levels of the displayed model, already labelled for display. Only used while `selectable`. */
   effortChoices: { id: string; label: string }[]

@@ -55,7 +55,7 @@ export type PickerView = {
 }
 
 export type PickerViewInput = {
-  /** Already limited to the models the active profile offers. */
+  /** Models currently available to the chat. */
   groups: readonly ModelGroup[]
   /** Starred model ids, oldest star first. */
   favorites: readonly string[]
