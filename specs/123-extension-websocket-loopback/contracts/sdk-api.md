@@ -31,6 +31,11 @@ client.web.socket: {
   the answer, as `web.fetch` does).
 - The SDK acknowledges every `web:socket-message` after its listeners ran, in one `extension_web_socket_ack` per
   socket per tick, and stops acknowledging when the host answers 8000 to `ack` (the shell's `ackUnsupported`).
+- Early events: the host answers `open` before its reader emits anything. The SDK installs one dispatcher for
+  `web:socket-*` events before the first `open`. Events for a handle it does not know yet, and messages or a close that
+  arrive before the extension's first `onMessage`/`onClose`, are held (at most the host's window of 32 messages and
+  4 MiB, plus one terminal event) and delivered in order when `open` resolves or the listener is registered. The
+  acknowledgement follows delivery, so the held messages stay inside the host's window and nothing is dropped.
 - `onMessage` delivers a `string` for a text message and a `Uint8Array` for a binary one.
 - The SDK registers its event handler before the extension's own, as the shell does (`shell.ts:60-62`), so an
   acknowledgement never comes before delivery.

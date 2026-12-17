@@ -35,4 +35,4 @@
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
 - Finding from the code (`main` at `d31282ea6`): `web.rs` never looks at the address a name resolves to, so loopback was
   reachable through any grant whose name resolves there. US3 closes this for new and stored grants alike (operator, option A).
-- Spec 110's WebAssembly backend gets no WebSocket calls (operator, option A); the exception is written into FR-019.
+- Spec 110's WebAssembly backend gets no WebSocket calls (operator, option A); the exception is written into FR-020.

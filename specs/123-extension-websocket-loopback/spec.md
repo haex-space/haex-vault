@@ -43,7 +43,7 @@ Four findings from reading the code (`main` at `d31282ea6`) and the specs shape 
   the person's own network (a router, a NAS, a printer): a name an attacker controls can resolve to `192.168.1.1`.
 - **A local program is what the person installed, not what the extension shipped.** ADR-0030 and spec 110 keep native
   code out of bundles, in the vault process and as a helper process, and say a signature names an author but limits
-  no behaviour. This spec does not change that. An extension may *use* a program the person installed (and, with the
+  no behaviour. This spec does not change that. An extension may _use_ a program the person installed (and, with the
   `shell` permission it already can have, start it or install it); it never ships one.
 
 The shape of the change:
@@ -165,8 +165,9 @@ the right class (loopback or local network) covers the address that would be con
 **Acceptance Scenarios**:
 
 1. **Given** a grant for `*.example.org` and a name `app.example.org` that resolves to `127.0.0.1`, **When** the
-   extension requests it (HTTP or `connect`), **Then** the host refuses, because the address it would connect to is
-   loopback and no loopback grant covers it.
+   extension requests it (HTTP or `connect`), **Then** the host does not connect, because the address it would
+   connect to is loopback and no loopback grant covers it; it raises the question of the loopback class (1004, naming
+   the class) and the request goes out only after a grant of that class exists.
 2. **Given** a grant for `https://public.example.org/*` and a response that redirects to `http://127.0.0.1:3791/`,
    **When** the host follows redirects, **Then** the redirect target is refused (it needs its own loopback grant).
 3. **Given** a name whose answer is public at the first lookup and `127.0.0.1` at the second, **When** the host connects,
@@ -174,16 +175,19 @@ the right class (loopback or local network) covers the address that would be con
 4. **Given** a grant `*` (any address) or a domain grant that a person gave to an installed extension before this
    feature, **When** the extension requests a loopback address, **Then** the loopback rule applies to it as to a new
    grant: it does not cover loopback, and the host asks for a loopback grant (stored grants are not exempt).
-5. **Given** the spellings `127.1`, `2130706433`, `0x7f.0.0.1`, `[::ffff:127.0.0.1]`, `[::1]` and `localhost.`, **When**
-   the extension requests them, **Then** each is recognised as loopback and treated alike.
+5. **Given** the spellings `127.1`, `2130706433`, `0x7f.0.0.1`, `[::ffff:127.0.0.1]`, `[::1]`, `0.0.0.0`, `[::]` and
+   `localhost.`, **When** the extension requests them, **Then** each is recognised as loopback and treated alike; and
+   **Given** `[64:ff9b::7f00:1]` (an address that a NAT64 gateway translates to `127.0.0.1` away from this device),
+   **Then** it is not "a program on this computer": it is classified as local network.
 
 6. **Given** a loopback grant with all ports and a port on which HaexVault itself listens (the browser bridge, the media
    server, the MCP server), **When** the extension requests it by HTTP or `connect`, **Then** the host refuses, whatever
    the grant, and the answer does not say which service listens there.
 
 7. **Given** a grant for `*.example.org` and a name `nas.example.org` that resolves to `192.168.1.20`, **When** the
-   extension requests it (HTTP or `connect`), **Then** the host refuses, because the address it would connect to is in
-   the local network and no local-network grant covers it.
+   extension requests it (HTTP or `connect`), **Then** the host does not connect, because the address it would
+   connect to is in the local network and no local-network grant covers it; it raises the question of the
+   local-network class (1004, naming the class).
 8. **Given** a grant for a public address and a redirect to `http://192.168.1.1/`, **When** the host follows redirects,
    **Then** the redirect target is refused (it needs its own local-network grant).
 9. **Given** a local-network grant for `http://192.168.1.20:8080/*`, **When** the extension requests exactly that
@@ -209,8 +213,10 @@ and the error codes are the documented ones.
 1. **Given** a server that sends continuously, **When** the frame acknowledges more slowly than the messages arrive,
    **Then** the host stops reading from the connection once 32 unacknowledged messages are out, and the server's
    sending slows through the transport; the host holds no unbounded queue.
-2. **Given** a frame that never acknowledges (an older SDK, a page still loading), **When** messages arrive, **Then**
-   the connection is not stalled by it, as with `shell` (the stall rule applies).
+2. **Given** a frame that never acknowledges (a page still loading, a hung page, a caller that does not use the SDK),
+   **When** messages arrive, **Then** the host stops reading after 32 unacknowledged messages and waits, however long;
+   unlike `shell` there is no stall rule that resumes reading, because that would bypass the bound. The connection
+   ends with the frame (US5); the server's own timeouts apply to a connection that is not read.
 3. **Given** an extension at its limit of open connections, **When** it opens one more, **Then** the call is refused
    with the limit error and the open ones are unaffected.
 4. **Given** a message over the size limit, in either direction, **When** it is sent or received, **Then** the sending
@@ -260,11 +266,15 @@ connection closes and no event reaches a frame afterwards.
 - `wss://` to a server with an invalid certificate: refused; no override for an extension.
 - `ws://` to a public address: allowed only with a grant for the `http` form of that address; the dialog shows the
   scheme, so the person sees that it is unencrypted.
-- Messages that arrive while the frame has not yet registered a listener: held up to the window, then the connection
-  slows (US4), never dropped silently.
+- Messages and a close that arrive before `open` has returned or before the extension has registered a listener: the
+  host starts reading only after it has sent the answer of `open`, and the SDK holds events of a handle it does not
+  know yet and messages before the first listener, up to the window (32 messages, 4 MiB) and one terminal event; none
+  is dropped silently, and an acknowledgement is sent only after delivery (`contracts/sdk-api.md`).
 - An extension that opens connections and never closes them: ends with the frame (US5) and is bounded (US4).
 - A frame whose page loads anew: its connections close; the new page starts with none (like shell sessions).
-- IPv6 literals and zone identifiers: `[::1]` is loopback; `[fe80::1%eth0]` is link-local and so in the local network.
+- IPv6 literals: `[::1]` is loopback; `[fe80::1]` is link-local and so in the local network. A zone identifier
+  (`[fe80::1%eth0]`) is not accepted by the URL parser: the call fails as invalid input (3001), so a zone cannot be used
+  to name an interface.
 - A name in `.local` (multicast DNS) or an address on a VPN (a tailnet): classified by the address it resolves to, like any
   other name. A tailnet address (`100.64.0.0/10`) is in the local network.
 - The loopback address of another device in a synced vault: meaningless on that device; the grant does not travel (US2).
@@ -303,9 +313,11 @@ connection closes and no event reaches a frame afterwards.
 **Flow control and bounds**
 
 - **FR-007**: Received messages MUST be delivered under the flow control of `shell:output`: the SDK acknowledges
-  delivered messages; the host stops reading from the connection while a frame has 32 unacknowledged messages; a frame
-  that never acknowledges is not waited for; a frame that stops acknowledging for 2 s stops slowing the connection until
-  it acknowledges again; an acknowledgement above what was sent is capped.
+  delivered messages; the host stops reading from the connection while a frame has 32 unacknowledged messages or 4 MiB
+  of them, and resumes only when the frame acknowledges; an acknowledgement above what was sent is capped. Two rules of
+  `shell` are **not** taken over, because they let output past the window: "a frame that never acknowledges is not
+  waited for" and the 2 s stall rule. A connection whose frame does not acknowledge simply waits (memory stays bounded,
+  SC-004) until the frame ends or the server gives up.
 - **FR-008**: The host MUST bound, with fixed defaults for this phase (values in Assumptions): the number of open
   connections per extension and per host, the size of one message in either direction, the number of messages waiting
   to be sent per connection, and the time of the handshake. Exceeding one MUST fail with the limit error (7000) or, for a
@@ -317,32 +329,44 @@ connection closes and no event reaches a frame afterwards.
 
 - **FR-010**: A connection MUST end with the frame (tab closed, page loaded anew), the extension (deactivated,
   removed, development extension unloaded), the withdrawal of the `connect` grant it was opened under, and the vault
-  (locked, closed, logged out). After the end no event for it MUST reach any frame.
+  (locked, closed, logged out). After the end no event for it MUST reach any frame. A connection that is still opening
+  is covered too: it takes its place in the registry, with its owner and its cancellation, before the handshake starts;
+  an end event cancels the handshake, and the host checks the grant again before it hands the handle to the frame, so a
+  grant withdrawn during the handshake never yields a connection.
 
 **Loopback and local network**
 
 - **FR-011**: Addresses MUST be classified by the address the host would connect to, not by its spelling, into three
-  classes. *Loopback*: the IPv4 range `127.0.0.0/8` in every notation (dotted, short, decimal, octal, hexadecimal),
-  `::1`, IPv4-mapped forms of those, and `localhost` with or without a trailing dot and any name in `.localhost`.
-  *Local network*: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`,
-  `fe80::/10`, and IPv4-mapped forms of those. *Public*: everything else.
+  classes. _Loopback_: the IPv4 range `127.0.0.0/8` in every notation (dotted, short, decimal, octal, hexadecimal),
+  `::1`, the unspecified addresses `0.0.0.0/8` and `::` (a connection to them reaches this device), IPv4-mapped forms
+  (`::ffff:a.b.c.d`) of those, and `localhost` with or without a trailing dot and any name in `.localhost` (these names
+  are connected to `127.0.0.1` and `::1` directly and never sent to a resolver). _Local network_: `10.0.0.0/8`,
+  `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`, `fe80::/10`, `fec0::/10`, and
+  IPv4-mapped forms of those. An address that a translator carries to an IPv4 address elsewhere (NAT64
+  `64:ff9b::/96`, the IPv4-compatible form) is not on this computer: it is classed by the IPv4 address it carries, but
+  an embedded loopback or unspecified address counts as _local network_, never as loopback. _Public_: everything else.
 - **FR-012**: A request or connection whose target is in the loopback class or the local-network class MUST need a `web`
   grant of that class: a grant that the person gave for exactly that class (the dialog names it) or that the manifest
   declares with it. For loopback the grant's target names a loopback host (`http`/`https`/`ws`/`wss` on `127.0.0.1`,
-  `localhost` or `[::1]`); for the local network it names an address or a name, and the stored grant records the class.
-  Either may name a port or all ports, and the action asked (a method, or `connect`) MUST be covered. The loopback hosts
-  are one set: a grant for one spelling covers the others. A grant of one class never covers the other, and neither
+  `localhost` or `[::1]`) or a name that carries the class marker (a name that resolves to loopback); for the local
+  network it names an address or a name, and the stored grant records the class. Either may name a port or all ports,
+  and the action asked (a method, or `connect`) MUST be covered. The loopback hosts `127.0.0.1`, `localhost` and `[::1]`
+  are one set: a grant for one spelling covers the others, with scheme, port and path still compared. A grant of one class never covers the other, and neither
   covers a public address.
 - **FR-013**: The host MUST resolve a name itself, classify the address it would connect to (FR-011), check it against
   FR-012, and connect to that checked address, so a second answer for the same name is never used. This MUST hold for
-  HTTP requests, WebSocket handshakes and each redirect.
+  HTTP requests, WebSocket handshakes and each redirect, and no system proxy may sit between the host and the checked
+  address (a proxy resolves the name itself). The host MUST NOT resolve a name for which no grant of any class matches
+  the action, host, port and path: the question comes first, because a lookup of an extension-chosen name is a channel
+  to the name's owner.
 - **FR-014**: The target `*` and domain targets MUST NOT cover the loopback class or the local-network class. This
   MUST also hold for grants stored before this feature: the rule is evaluated when a request is made, not when a grant
   is given, so no migration of stored grants is needed. An extension that reached a local program or a device in the
   local network through such a grant asks again, with the question of FR-016.
-- **FR-015**: The host MUST refuse every address and port it listens on itself (the browser bridge, the local media
+- **FR-015**: The host MUST refuse every port it listens on itself (the browser bridge, the local media
   server, the MCP server, and any service added later), for HTTP and for `connect`, whatever grant the extension holds,
-  the form with all ports included. The refusal MUST NOT depend on a list that each new service has to join: the host
+  the form with all ports included. A port counts for every loopback spelling, and for a local-network address too
+  when the host bound that listener to a non-loopback address (so the device's own network address does not reach it). The refusal MUST NOT depend on a list that each new service has to join: the host
   decides from the sockets it has open. The refusal answers like a refused loopback address (FR-021) and tells the
   extension nothing about which service is there.
 
@@ -406,8 +430,9 @@ connection closes and no event reaches a frame afterwards.
 - **SC-005**: For each end event of US5, the server side sees the connection closed within 2 seconds, and no event
   reaches a frame afterwards.
 - **SC-006**: A test extension that starts a local server through `shell` and talks HTTP and WebSocket to it on loopback
-  works after the person has answered exactly two permission questions (the `shell` program and the loopback target),
-  and both dialogs show their warnings.
+  works after the person has approved one install dialog that lists the `shell` program and the loopback target with its
+  actions (the HTTP methods used and `connect`), and that dialog shows both warnings. Without a manifest declaration
+  the host asks once per action and target at run time, each question with its warning.
 - **SC-007**: The bridge contract test covers every new call and event; a host without the feature answers each with
   8000 in the test.
 
@@ -416,6 +441,13 @@ connection closes and no event reaches a frame afterwards.
 - Installed extensions that relied on a `*` or a domain grant to reach a local program or a device in the local network
   (a NAS, a router) will ask again after the update;
   that is the intended effect of FR-014, and the release notes say so.
+- A stored vault-wide grant whose target is an IP literal or `localhost` (`http://127.0.0.1:9000/*`, `http://192.168.1.5/*`)
+  has a class and is therefore device-scoped from this feature on; as a vault-wide row it counts nowhere (plan R5), and
+  each device asks again. The release notes say so as well.
+- Rollback: a host from before this feature does not understand the class marker; per spec 017 FR-022 it ignores such
+  a row. An _allow_ of a class target is then absent (safe). A remembered _denial_ of a class target is not applied by
+  the older host on that device, which falls back to its name-based rules (the behaviour that exists today). This is
+  accepted and stated in the release notes; no downgrade procedure is built.
 - The action `*` of `web` keeps its meaning (any HTTP method) and does not grow to include `connect`. Extensions that
   hold `*` today gain no WebSocket. Extensions that need one declare `connect`.
 - Initial defaults for this phase, fixed in the host like spec 110's limits and adjustable in the plan: 8 open

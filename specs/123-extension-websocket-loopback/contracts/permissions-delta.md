@@ -5,8 +5,8 @@ new scope rule. The data model has the grammar; this file has the behaviour.
 
 ## Table rows
 
-| Kind | Actions | Target | Match | Scope remembered |
-|------|---------|--------|-------|------------------|
+| Kind  | Actions                         | Target                                                                                              | Match                                                                                    | Scope remembered                                                  |
+| ----- | ------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `web` | HTTP method, `*`, **`connect`** | `*`, `schema://host[:port]/path*`, `*.domain`, domain, **`loopback+…`, `lan+…`, port `*` on those** | as before for a name; the class must equal the class of the address the host connects to | vault-wide for `Public`; **this device for `loopback` and `lan`** |
 
 - `connect` is named on its own: the action `*` does not include it.
@@ -14,10 +14,12 @@ new scope rule. The data model has the grammar; this file has the behaviour.
 
 ## Evaluation (added to §Auswertung)
 
-1. The host resolves the name (or reads the literal), classifies the address it would connect to, and keeps only the
+1. A name that no grant of any class covers (host, port, path, action) is not resolved: the question comes first. Then
+   the host resolves the name (or reads the literal; `localhost` and `*.localhost` are not resolved), classifies the address it would connect to, and keeps only the
    addresses of classes some grant of the extension covers (`Public` for a `Public` grant, `Loopback` for a loopback
    grant, `LocalNetwork` for a `lan` grant). No address left: refused, or a question when no grant exists.
-2. A loopback address on a port the host listens on is refused whatever the grant (FR-015), before the question.
+2. A loopback address on a port the host listens on (and a local-network address on a port a host listener bound to a
+   non-loopback address) is refused whatever the grant (FR-015), before the question.
 3. Redirects: steps 1 and 2 for each target.
 4. The decision is then the existing one: a denial wins over a grant, a grant over "ask".
 
@@ -29,6 +31,9 @@ new scope rule. The data model has the grammar; this file has the behaviour.
 - The event carries `deviceScoped: true` and `addressClass`; the dialog shows `PermissionWarning`
   (`caution` for one port, `danger` for all ports), the warning triangle, and for a `ws://` target the hint that it is
   not encrypted.
+- `extension_permissions_check_web` classifies a target by its literal or name rule (no lookup, no network) before it
+  decides, so a `*` grant reports `ask` for `127.0.0.1`, not `granted`; a name that only resolves to a class later can
+  still be refused at request time.
 - Installing: a manifest target with a class marker is listed in the install dialog with the same warning, and is
   stored for this device only.
 
@@ -36,8 +41,8 @@ new scope rule. The data model has the grammar; this file has the behaviour.
 
 No migration. A `Public` grant (a domain, `*`, or a URL with a name) never covers a request whose address is not
 `Public`, so extensions that reached a program on this computer or a device in the network through one ask again.
-A vault-wide *allow* of an IP-literal or `localhost` target counts nowhere (R5) and is asked again on each device.
-A *denied* row of any scope still denies.
+A vault-wide _allow_ of an IP-literal or `localhost` target counts nowhere (R5) and is asked again on each device.
+A _denied_ row of any scope still denies.
 
 ## Settings
 
