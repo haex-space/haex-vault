@@ -245,7 +245,7 @@ fn resume_bytes(link_id: &[u8; 32], state: &str) -> Vec<u8> {
     .concat()
 }
 
-/// What the new device's `ResumeHello` commits to (contracts/wire.md, `haex-link-resume/1`).
+/// What the new device's `ResumeHello` commits to (contracts/wire.md, `haex-link-resume/2`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResumeHello {
     pub link_id: [u8; 32],
@@ -255,6 +255,8 @@ pub struct ResumeHello {
     pub endpoint_h: [u8; 32],
     /// [`vector_hash`] of the vector the new device sends.
     pub vector_hash: [u8; 32],
+    /// The schema it expects the host to send.
+    pub schema: crate::sync::wire::SchemaVersion,
 }
 
 /// What the main device's `ResumeAccept` commits to.
@@ -267,6 +269,8 @@ pub struct ResumeAccept {
     pub endpoint_n: [u8; 32],
     pub endpoint_h: [u8; 32],
     pub total_remaining: u64,
+    /// The schema the host will send.
+    pub schema: crate::sync::wire::SchemaVersion,
 }
 
 /// A SHA-256 over the postcard bytes of `vector`; a `BTreeMap`, so the bytes depend on the content
@@ -277,8 +281,8 @@ pub fn vector_hash(vector: &crate::sync::progress::Vector) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
-/// The new device's MAC of a `ResumeHello`: `MAC(secret, "N" ‖ link_id ‖ nonce_n ‖ endpoint_n ‖
-/// endpoint_h ‖ hash(vector))` in the domain `Domain::LinkResume`.
+/// The new device's MAC of a `ResumeHello`, including its schema, in the domain
+/// `Domain::LinkResume`.
 pub fn resume_mac_new(secret: &[u8; 32], hello: &ResumeHello) -> [u8; 32] {
     let mut mac = resume_hmac(secret);
     mac.update(&resume_hello_bytes(hello));
@@ -292,8 +296,7 @@ pub fn verify_resume_mac_new(secret: &[u8; 32], hello: &ResumeHello, tag: &[u8])
     mac.verify_slice(tag).is_ok()
 }
 
-/// The main device's MAC of a `ResumeAccept`: `MAC(secret, "H" ‖ link_id ‖ nonce_n ‖ nonce_h ‖
-/// endpoint_n ‖ endpoint_h ‖ total_remaining)`.
+/// The main device's MAC of a `ResumeAccept`, including its schema.
 pub fn resume_mac_host(secret: &[u8; 32], accept: &ResumeAccept) -> [u8; 32] {
     let mut mac = resume_hmac(secret);
     mac.update(&resume_accept_bytes(accept));
@@ -316,6 +319,9 @@ fn resume_hello_bytes(hello: &ResumeHello) -> Vec<u8> {
         lp(&hello.endpoint_n),
         lp(&hello.endpoint_h),
         lp(&hello.vector_hash),
+        lp(&hello.schema.protocol.to_be_bytes()),
+        lp(&hello.schema.haex_migration.to_be_bytes()),
+        lp(&hello.schema.crdt_trigger.to_be_bytes()),
     ]
     .concat()
 }
@@ -330,6 +336,9 @@ fn resume_accept_bytes(accept: &ResumeAccept) -> Vec<u8> {
         lp(&accept.endpoint_n),
         lp(&accept.endpoint_h),
         lp(&accept.total_remaining.to_be_bytes()),
+        lp(&accept.schema.protocol.to_be_bytes()),
+        lp(&accept.schema.haex_migration.to_be_bytes()),
+        lp(&accept.schema.crdt_trigger.to_be_bytes()),
     ]
     .concat()
 }

@@ -186,7 +186,7 @@ progress, restore the connection, check the vault is complete and the total sent
 ### Wire and storage
 
 - [x] T049 [P] [US3] Tests in `link/wire_tests.rs` (or `sync/wire_tests.rs`): `ResumeHello` and `ResumeAccept` (contracts/wire.md) round-trip through postcard; the variants after the unused `LinkMessage::Resume` keep their indices (a pinned byte string of `Plan` and `Abort` from before this change still decodes); `ResumeHello` over the handshake limit (64 KiB) is rejected.
-- [x] T050 [US3] In `link/wire.rs` append `ResumeHello { link_id, nonce_n, vector, mac_n }` and `ResumeAccept { nonce_h, total_remaining: u64, mac_h }` at the end of `LinkMessage`; document `Resume` as superseded and leave it in place. In `sync/wire.rs` add `LINK_RESUME_ALPN = b"haex-link-resume/1"`. Make T049 pass.
+- [x] T050 [US3] In `link/wire.rs` append `ResumeHello { link_id, nonce_n, vector, schema, mac_n }` and `ResumeAccept { nonce_h, total_remaining, schema, mac_h }` at the end of `LinkMessage`; document `Resume` as superseded and leave it in place. In `sync/wire.rs` add `LINK_RESUME_ALPN = b"haex-link-resume/2"`. Make T049 pass.
 - [x] T051 [P] [US3] Tests for the MACs in `link/code_tests.rs`: `mac_n` and `mac_h` (contracts/wire.md) under `Domain::LinkResume`; swapping the roles fails; a different `nonce_n`, `link_id`, endpoint or vector hash fails; two attempts with fresh nonces give different MACs.
 - [x] T052 [US3] Add `resume_mac_new(...)` and `resume_mac_host(...)` (and their verifiers, constant-time) to `link/code.rs` over the session secret. Make T051 pass.
 - [x] T053 [P] [US3] Migration tests in `identity/migrations` tests: the new vault gets `link_join_resume_no_sync` with the columns of data-model.md (`link_id BLOB 32`, `host_endpoint BLOB 32`, `host_addr BLOB`, `resume_secret BLOB 32`, `total INTEGER`, `done INTEGER`, `started_at INTEGER`, `refusals INTEGER`), one row at most; `pending_links_no_sync` gets `peer_name TEXT`, `plan_total INTEGER` and `plan_done INTEGER` nullable; an existing database migrates with the added nullable columns `NULL`.
@@ -246,7 +246,7 @@ Only after T072 shows that pause and continue is not enough on a phone (research
 
 ## Phase 9: Closing — PR G
 
-- [x] T083 [P] Amend spec 024's link section with a short pointer to this spec (`Plan` with the link id, `Applied`, `haex-link-resume/1`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
+- [x] T083 [P] Amend spec 024's link section with a short pointer to this spec (`Plan` with the link id, `Applied`, `haex-link-resume/2`, retention from the start of the transfer) in `specs/024-own-device-sync/`; format with prettier.
 - [x] T084 Remove the superseded `LinkMessage::Resume` from the documentation of `specs/024-own-device-sync/contracts/sync-protocol.md` if it is described there as a plan, not as built; leave the enum variant (indices).
 - [ ] T085 Run the quickstart's automated table end to end and the manual M1–M6 on a phone and two desktops; note any gap as a bug, never as "intended" (every device and OS).
 - [ ] T086 Check the CI of `main` after the merges (e2e runs only there); fix or name any flake before a release tag.

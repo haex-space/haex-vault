@@ -25,7 +25,7 @@ Four changes to the link transfer of spec 024, in the order they can land indepe
    the **measurement** that story 4 waits for.
 3. **Pause and continue (story 3)**: when the connection ends before the last page, the new device keeps its
    vault and the main device keeps its `transferring` record (it exists already, with the session secret). The new
-   device dials the main device again on a new ALPN `haex-link-resume/1`, proves itself with a MAC under the session
+   device dials the main device again on a new ALPN `haex-link-resume/2`, proves itself with a MAC under the session
    secret, sends the vector of what it holds, and the main device serves the rest with the same `serve_pull` it uses
    today. Surviving an app restart needs the new device's passphrase once more (the vault is encrypted), so it is a
    separate stage.
@@ -123,7 +123,7 @@ specs/106-link-transfer-resilience/
 ├── quickstart.md            # manual and e2e validation
 ├── contracts/
 │   ├── tauri-commands.md    # new and changed commands and events, bindings
-│   ├── wire.md              # haex-link/1 as changed, and haex-link-resume/1
+│   ├── wire.md              # haex-link/1 as changed, and haex-link-resume/2
 │   └── ui.md                # the shared component, the info, texts, test ids
 ├── checklists/requirements.md
 └── tasks.md                 # by /speckit-tasks
@@ -139,7 +139,7 @@ src-tauri/src/sync/link/
 ├── progress_sync_tests.rs   # NEW (PR A2): host and new device show the same progress
 ├── resume_record.rs         # NEW: the new device's resume record
 ├── path_log.rs              # NEW: link timings and the relay-path reason for the diagnostic log
-├── resume_host.rs           # NEW: the haex-link-resume/1 handler on the main device
+├── resume_host.rs           # NEW: the haex-link-resume/2 handler on the main device
 ├── resume_join.rs           # NEW: the new device's dial, proof and continue loop
 ├── resume_*_tests.rs        # NEW
 ├── join.rs                  # + record at Plan, resume entry that skips the proof exchange
@@ -191,7 +191,7 @@ approaches 1000 lines.
 
 ## Re-check after design
 
-The design adds one inbound handler (`haex-link-resume/1`) to the node. It answers only a message whose MAC checks
+The design adds one inbound handler (`haex-link-resume/2`) to the node. It answers only a message whose MAC checks
 under a stored session secret and closes the connection otherwise, without distinguishing "unknown link" from "wrong
 MAC" (contracts/wire.md), so it adds no oracle. Everything else is within the table above; no violation to justify.
 
