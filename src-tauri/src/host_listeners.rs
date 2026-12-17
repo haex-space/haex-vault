@@ -62,7 +62,10 @@ impl ListenerGuard {
         let port = address.port();
         let reachable_from_network = !is_loopback_bind(address.ip());
         let mut guard = ports();
-        let entry = guard.get_or_insert_with(HashMap::new).entry(port).or_default();
+        let entry = guard
+            .get_or_insert_with(HashMap::new)
+            .entry(port)
+            .or_default();
         entry.listeners += 1;
         entry.reachable_from_network += usize::from(reachable_from_network);
         Self {
