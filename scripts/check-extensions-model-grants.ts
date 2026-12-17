@@ -103,10 +103,20 @@ test('the permissions list leaves the models to their own list', () => {
 
 test('models group by provider, those of this device first', () => {
   const models = [
-    { id: '1', provider: 'Claude Code', place: 'cloud' },
-    { id: '2', provider: 'Abacus AI', place: 'cloud' },
-    { id: '3', provider: 'Lokal', place: 'this_device' },
-    { id: '4', provider: 'Claude Code', place: 'cloud' },
+    {
+      id: '1',
+      provider: 'Claude Code',
+      providerId: 'p-claude',
+      place: 'cloud',
+    },
+    { id: '2', provider: 'Abacus AI', providerId: 'p-abacus', place: 'cloud' },
+    { id: '3', provider: 'Lokal', providerId: 'p-local', place: 'this_device' },
+    {
+      id: '4',
+      provider: 'Claude Code',
+      providerId: 'p-claude',
+      place: 'cloud',
+    },
   ]
   assert.deepEqual(
     groupModelsByProvider(models).map((g) => [
@@ -120,4 +130,19 @@ test('models group by provider, those of this device first', () => {
     ],
   )
   assert.deepEqual(groupModelsByProvider([]), [])
+})
+
+test('two providers with the same display name stay two groups', () => {
+  const groups = groupModelsByProvider([
+    { id: '1', provider: 'Work', providerId: 'p-2', place: 'network' },
+    { id: '2', provider: 'Work', providerId: 'p-1', place: 'network' },
+    { id: '3', provider: 'Work', providerId: 'p-2', place: 'network' },
+  ])
+  assert.deepEqual(
+    groups.map((g) => [g.key, g.items.map((m) => m.id)]),
+    [
+      ['provider:p-1', ['2']],
+      ['provider:p-2', ['1', '3']],
+    ],
+  )
 })

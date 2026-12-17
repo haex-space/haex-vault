@@ -158,3 +158,31 @@ async fn a_provider_that_is_switched_off_is_not_contacted() {
         "the server saw no request"
     );
 }
+
+#[tokio::test]
+async fn a_provider_switched_off_after_it_was_read_is_not_contacted() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = VaultGate::new()
+        .vault_db(Arc::clone(&open_vault(dir.path())))
+        .expect("open gate");
+
+    let live = serve(&["claude-opus-5", "claude-opus-5-5"]).await;
+    let mut stored = provider(ProviderKind::ApiKey, Some("anthropic"), Some(live.uri()));
+    stored.enabled = false;
+    store(&db, &stored, &["claude-opus-5"]);
+
+    // What a refresh that waited its turn holds: the row as it was before the switch.
+    let mut snapshot = stored.clone();
+    snapshot.enabled = true;
+    let refused = super::do_refresh_with(&db, &snapshot, None, Default::default()).await;
+
+    assert!(refused.is_err(), "the refresh is refused");
+    assert_eq!(names(&db, &stored), ["claude-opus-5"], "its list is kept");
+    assert!(
+        live.received_requests()
+            .await
+            .unwrap_or_default()
+            .is_empty(),
+        "the server saw no request"
+    );
+}

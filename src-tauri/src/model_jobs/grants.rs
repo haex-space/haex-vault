@@ -33,6 +33,9 @@ pub struct ExtensionModelEntry {
     pub name: String,
     /// The display name of the provider.
     pub provider: String,
+    /// The id of the provider: two providers may share a display name, the id tells them apart
+    /// (the settings group a bulk grant by it).
+    pub provider_id: String,
     /// `this_device`, `network` or `cloud`.
     pub place: String,
     pub takes_images: bool,
@@ -62,6 +65,8 @@ pub struct ExtensionModelChoice {
     pub id: String,
     pub name: String,
     pub provider: String,
+    /// The id of the provider, which tells apart two providers with the same display name.
+    pub provider_id: String,
     pub place: String,
     pub takes_images: bool,
     /// A subscription: an agent with tools of its own, which the grant says to the user (FR-032).
@@ -108,6 +113,7 @@ pub(crate) fn entries(
         id: model.id.clone(),
         name: model.name.clone(),
         provider: model.provider.shown_name().to_owned(),
+        provider_id: model.provider.id.to_string(),
         place: place_of(model),
         takes_images: takes_images(model.capabilities.as_ref()),
         agent: model.runs_agent(),
@@ -154,6 +160,7 @@ pub(crate) fn choice_of(m: &JobModel) -> ExtensionModelChoice {
         id: m.id.clone(),
         name: m.name.clone(),
         provider: m.provider.shown_name().to_owned(),
+        provider_id: m.provider.id.to_string(),
         place: place_of(m),
         takes_images: takes_images(m.capabilities.as_ref()),
         agent: m.runs_agent(),
