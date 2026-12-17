@@ -26,6 +26,9 @@ pub(crate) mod connect_abacus;
 #[cfg(test)]
 mod connect_tests;
 pub mod delegate_credential;
+pub(crate) mod delete_cleanup;
+#[cfg(test)]
+mod delete_cleanup_tests;
 pub mod local;
 #[cfg(test)]
 mod openai_compatible_tests;
@@ -390,14 +393,14 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
         delegate_credential::delete(db, &vendor).await?;
     }
     if provider.is_some() {
-        // The models an endpoint listed go with it (spec 121 FR-019); they are read again if the
-        // server is added anew. A subscription or local provider keeps its own lifecycle.
+        // The models an endpoint listed and everything that names one of them go with it (spec 121
+        // FR-019); the models are read again if the server is added anew. A subscription or local provider keeps its own lifecycle.
         let endpoint = provider
             .as_ref()
             .is_some_and(|provider| provider.kind == ProviderKind::ApiKey);
         db.write(move |tx| {
             if endpoint {
-                models_store::replace_provider_models(tx, id, &[])?;
+                delete_cleanup::remove_models_and_references(tx, id)?;
             }
             storage::delete_provider(tx, id)?;
             Ok(())
