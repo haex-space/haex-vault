@@ -28,6 +28,8 @@ export interface CliToolStatusLike {
   latestListedVersion: string | null
   /** The size of the download an install would fetch. */
   downloadBytes: number | null
+  /** The size the installed program takes in the vault. */
+  unpackedBytes: number | null
 }
 
 interface CliToolProgress {

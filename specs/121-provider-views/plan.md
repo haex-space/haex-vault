@@ -99,14 +99,14 @@ no inline success text (constitution ui-feedback); no host CLI lookup (094 FR-00
 
 ### New
 
-| What                                                                 | File                                                                                          | Why nothing existing can be extended                                                                                |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| State to row text, tone, update mark (FR-005)                        | `src/lib/providers/rowState.ts` + `scripts/check-provider-rows.ts`                            | drawn out of `DelegateRow`, not a second copy; endpoints have no state logic today                                  |
-| Provider row of the list                                             | `src/components/settings/ProviderRow.vue`                                                     | `SettingsRow` covers the row; this is the thin shell that fills its slots the same way for a vendor and an endpoint |
-| View of a subscription provider                                      | `src/components/settings/provider/VendorView.vue` + `StatusSection.vue`, `RuntimeSection.vue` | `DelegateRow` is a row of buttons, not a page; sections are small for the 500-line limit                            |
-| Route dispatcher                                                     | `src/components/settings/provider/ProviderRoute.vue`                                          | the registry maps one component per location; it picks the vendor view or `ModelServerView` from the parameter      |
-| New catalog actions (switch, display name, sign out, hide/add model) | `src/lib/actions/settingsProviderActions.ts`                                                  | `settingsActions.ts` is at 598 lines and must not grow                                                              |
-| `useDelegateVendor`                                                  | `src/composables/useDelegateVendor.ts`                                                        | extracted from `ConnectDelegateProvider.vue`, not new logic                                                         |
+| What                                                                 | File                                                                    | Why nothing existing can be extended                                                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| State to row text, tone, update mark (FR-005)                        | `src/lib/providers/rowState.ts` + `scripts/check-provider-rows.ts`      | drawn out of `DelegateRow`, not a second copy; endpoints have no state logic today                                  |
+| Provider row of the list                                             | `src/components/settings/ProviderRow.vue`                               | `SettingsRow` covers the row; this is the thin shell that fills its slots the same way for a vendor and an endpoint |
+| View of a subscription provider                                      | `src/components/settings/provider/VendorView.vue` + `StatusSection.vue` | `DelegateRow` is a row of buttons, not a page; sections are small for the 500-line limit                            |
+| Route dispatcher                                                     | `src/components/settings/provider/ProviderRoute.vue`                    | the registry maps one component per location; it picks the vendor view or `ModelServerView` from the parameter      |
+| New catalog actions (switch, display name, sign out, hide/add model) | `src/lib/actions/settingsProviderActions.ts`                            | `settingsActions.ts` is at 598 lines and must not grow                                                              |
+| `useDelegateVendor`                                                  | `src/composables/useDelegateVendor.ts`                                  | extracted from `ConnectDelegateProvider.vue`, not new logic                                                         |
 
 ## UI Building Blocks
 
@@ -219,7 +219,6 @@ src/
 │       ├── VendorView.vue
 │       ├── Section.vue
 │       ├── StatusSection.vue
-│       ├── RuntimeSection.vue
 ├── composables/useDelegateVendor.ts
 └── lib/providers/rowState.ts
 scripts/

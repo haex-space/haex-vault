@@ -95,7 +95,10 @@ function vendorLead(facts: VendorFacts): Msg[] {
         ? { key: 'settings.cliTools.line.notInstalled' }
         : {
             key: 'settings.cliTools.line.notInstalledSize',
-            params: { download: formatBytes(status.downloadBytes) },
+            params: {
+              download: formatBytes(status.downloadBytes),
+              disk: formatBytes(status.unpackedBytes ?? status.downloadBytes),
+            },
           },
     ]
   }

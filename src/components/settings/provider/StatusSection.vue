@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { installing, isolationKey, usable } from '~/lib/cli-tools'
+import {
+  installable,
+  installing,
+  isolationKey,
+  progressFraction,
+  revertible,
+  updatable,
+  usable,
+} from '~/lib/cli-tools'
 import { providerIcon } from '~/lib/models/providerIcon'
+import type { CliToolProgress } from '~/types/bindings/CliToolProgress'
 import type { RowState } from '~/lib/providers/rowState'
 import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
 
 /**
  * The first group of a vendor's view, labelled with the provider's name (spec 121 FR-007): how it
- * stands (the same line as its row), the sign-in and the removal of the provider in the same row,
- * what else is to know about the version in use, how far its processes are kept inside the vault
+ * stands (the same line as its row, with its size before an install) and every action on the
+ * provider itself in that one row: install with its progress, cancel, update, go back from an
+ * update that has not run yet (spec 094), sign-in and removal. Nothing updates silently; the new
+ * state is the feedback of every click. Below: where it runs, what else is to know about the version in use, how far its processes are kept inside the vault
  * (spec 094 FR-021), and, while it is true, that its approvals are not yet verified (spec 096
  * FR-010). While the program is not installed there is no sign-in to offer.
  */
@@ -16,6 +27,7 @@ const props = defineProps<{
   title: string
   state: RowState
   status?: CliToolStatus
+  progress?: CliToolProgress
   approvalsUnverified: boolean
   connected: boolean
   connecting: boolean
@@ -25,6 +37,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  install: []
+  revert: []
+  cancel: []
   connect: []
   showSignIn: []
   remove: []
@@ -37,6 +52,12 @@ const removeOpen = ref(false)
 const icon = computed(() => {
   const found = providerIcon(props.vendor, props.title)
   return 'icon' in found ? found.icon : 'lucide:server'
+})
+
+/** The width of a running install, for the backdrop of the row. */
+const percent = computed(() => {
+  const fraction = progressFraction(props.progress)
+  return fraction === null ? null : fraction * 100
 })
 
 /** The sign-in is offered once the program can run. */
@@ -69,8 +90,51 @@ function confirmRemove() {
       :title="t('settings.providers.view.status')"
       :data-testid="`settings-row-cli-tool-${vendor}`"
     >
+      <template v-if="status && installing(status)" #backdrop>
+        <UiProgress :value="percent" variant="backdrop" />
+      </template>
       <template #description>
         <SettingsProviderStateLine :vendor="vendor" :state="state" />
+      </template>
+      <UiButton
+        v-if="status && installing(status)"
+        type="button"
+        variant="outline"
+        :data-testid="`cli-tool-cancel-${vendor}`"
+        @click="emit('cancel')"
+      >
+        {{ t('settings.cliTools.cancel') }}
+      </UiButton>
+      <template v-else>
+        <UiButton
+          v-if="status && installable(status)"
+          type="button"
+          variant="outline"
+          :data-testid="`cli-tool-install-${vendor}`"
+          @click="emit('install')"
+        >
+          {{ t('settings.cliTools.install') }}
+        </UiButton>
+        <UiButton
+          v-if="status && updatable(status)"
+          type="button"
+          variant="outline"
+          :data-testid="`cli-tool-update-${vendor}`"
+          @click="emit('install')"
+        >
+          {{ t('settings.cliTools.update') }}
+        </UiButton>
+        <UiButton
+          v-else-if="status && revertible(status)"
+          type="button"
+          variant="outline"
+          :data-testid="`cli-tool-revert-${vendor}`"
+          @click="emit('revert')"
+        >
+          {{
+            t('settings.cliTools.revert', { version: status.previousVersion })
+          }}
+        </UiButton>
       </template>
       <template v-if="canSignIn">
         <UiButton
@@ -105,6 +169,11 @@ function confirmRemove() {
         @click="removeOpen = true"
       />
     </SettingsRow>
+    <SettingsRow
+      icon="lucide:laptop"
+      :title="t('settings.providers.view.environment')"
+      :description="t('settings.providers.view.environmentThisDevice')"
+    />
     <SettingsRow
       v-for="(note, index) in state.notes"
       :key="index"

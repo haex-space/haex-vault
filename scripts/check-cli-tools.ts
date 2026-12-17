@@ -174,7 +174,7 @@ test('every state and phase has words in English and German', () => {
     'settings.cliTools.untested',
     'settings.cliTools.outdated',
     'settings.cliTools.cancel',
-    'settings.cliTools.size',
+    'settings.cliTools.line.notInstalledSize',
     'chat.model.delegateNotInstalled',
   ]
   for (const [name, messages] of Object.entries(locales)) {
@@ -339,9 +339,9 @@ test('the composable hides cancellation and gives other install errors a fixed t
   assert.ok(!/version/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')))
 })
 
-test('the provider view offers the install with its size and has no inline success text', () => {
-  const row = read('src/components/settings/provider/RuntimeSection.vue')
-  assert.match(row, /settings\.cliTools\.size/)
+test('the provider view offers the install, its size is in the state line, and there is no inline success text', () => {
+  const row = read('src/components/settings/provider/StatusSection.vue')
+  assert.match(read('src/lib/providers/rowState.ts'), /line\.notInstalledSize/)
   assert.match(row, /settings\.cliTools\.install/)
   assert.match(row, /settings\.cliTools\.cancel/)
   assert.ok(!/toast\.success/.test(row))
@@ -387,7 +387,7 @@ test('going back is offered exactly while there is a version to go back to', () 
 })
 
 test('the update, the way back and the notes are in the view and the composable, and nothing is silent', () => {
-  const row = read('src/components/settings/provider/RuntimeSection.vue')
+  const row = read('src/components/settings/provider/StatusSection.vue')
   assert.match(row, /updatable\(status\)/)
   assert.match(row, /revertible\(status\)/)
   assert.match(row, /settings\.cliTools\.update/)
@@ -422,7 +422,6 @@ test('the view says how far the tool is kept in the vault, and the two levels di
 test('a provider is one list row that opens its view with the program and its sign-in together', () => {
   const list = read('src/components/settings/ProvidersView.vue')
   const view = read('src/components/settings/provider/VendorView.vue')
-  const runtime = read('src/components/settings/provider/RuntimeSection.vue')
   const status = read('src/components/settings/provider/StatusSection.vue')
   // The list has one row per vendor and no action button on it.
   assert.match(list, /<SettingsProviderRow/)
@@ -430,10 +429,11 @@ test('a provider is one list row that opens its view with the program and its si
     !/<UiButton/.test(list.split('<SettingsModelServersAddForm')[0] ?? ''),
   )
   assert.match(view, /<SettingsDelegateSignInDialog/)
-  // Without the program the sign-in and the model refresh are not offered, and the way out is.
-  assert.match(status, /usable\(props\.status\)/)
-  assert.match(runtime, /cli-tool-install-/)
-  assert.match(status, /cli-tool-remove-/)
+  // Without the program the sign-in is not offered; the install and the way out are.
+  assert.match(
+    status,
+    /usable\(props\.status\)[\s\S]*cli-tool-install-[\s\S]*cli-tool-remove-/,
+  )
 })
 
 test('removing a provider takes the program and the connection, and only the user can ask', () => {

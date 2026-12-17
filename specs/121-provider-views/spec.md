@@ -33,7 +33,7 @@ plainly what it leaves out and why.
 ### Session 2026-12-17 (operator, scope of the takeover)
 
 - Q: Which parts of T3 Code's provider settings are taken over? → A: The shape (one row per provider with a switch, one
-  view per provider), the sections **Status, Display name, Setup (runtime), Account, Models**, the update notice on the row
+  view per provider), the groups **Status (with every action on the provider), Display name, Models**, the update notice on the row
   and "Add provider". See "What is taken over from T3 Code and what is not" below for every item, including the ones
   left out.
 - Q: Does "Use existing CLI" or a custom binary path come along? → A: No. Spec 094 FR-003 forbids looking for a tool on the
@@ -108,12 +108,8 @@ with the right state line; click each and see its view; use the back arrow to re
 ### User Story 2 - Configure a subscription provider in its view (Priority: P1)
 
 Mara opens the view of Claude Code. From top to bottom she finds: a header with the icon, the name and the installed
-version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in");
-**Display name** (a field that shows the default as placeholder); **Setup** with **Environment** ("This device") and
-**Runtime** (installed or not, install, update, go back to the previous version, remove the program, the isolation level,
-with the progress of a running install and a cancel button; the remove button is in the Status row); the Status row also
-carries connect, change account and sign out; and **Models**
-(US4). The first tab-stop is the switch in the header.
+version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in"), a row that also carries every action on the provider (install with its progress, cancel, update, go back, connect, change account, sign out, remove) and is followed by **Environment** ("This device") and the isolation level;
+**Display name** (a field that shows the default as placeholder); and **Models** (US4). The first tab-stop is the switch in the header.
 
 **Why this priority**: Without this the menu rows lead nowhere, and the buttons that exist today would have no home.
 
@@ -288,12 +284,11 @@ registry and see the new locations covered.
 
 - **FR-006**: A CLI vendor MUST have a view while it is not installed and not connected; the view's actions then are
   install, and (after install) connect.
-- **FR-007**: The view MUST have the groups Status, Display name, Setup (Environment, Runtime) and Models, in this order,
-  under a header with icon, name, version and a "Check for update" action. The actions offered in Stage A (connect or
-  reconnect, remove) MUST sit in the Status row at the top, not in a group or row of their own (operator, 2026-12-17).
-  When Stage C adds sign-out (FR-010), that action MUST sit there too. The Runtime row appears only while it has something
-  to offer (install, cancel, update, go back). An action that does not apply in the current state (sign-in while not
-  installed) MUST be absent, and the state line says why.
+- **FR-007**: The view MUST have the groups Status (with Environment as its second row), Display name and Models, in this
+  order, under a header with icon, name, version and a "Check for update" action. Every action on the provider itself
+  (install, cancel, update, go back, connect or reconnect, remove; from Stage C also sign out, FR-010) MUST sit in the
+  Status row at the top, not in a group or row of their own (operator, 2026-12-17). An action that does not apply in the
+  current state (sign-in while not installed) MUST be absent, and the state line says why.
 - **FR-008**: Every action that exists on the delegate row today (install, cancel install, update, go back, remove program
   and connection, connect or reconnect, refresh models, the isolation level, the approvals-unverified notice, the
   not-on-this-device notice) MUST exist in the view with the same behavior, guardrails and confirmation questions; none

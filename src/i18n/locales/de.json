@@ -967,7 +967,6 @@
       "update": "Aktualisieren",
       "revert": "Zurück zu {version}",
       "cancel": "Abbrechen",
-      "size": "{download} Download, {disk} in diesem Vault",
       "downloadProgress": "{percent} % · {done} von {total}",
       "updateAvailable": "Version {version} ist verfügbar",
       "unconfirmed": "Diese Version hat noch keine Anfrage beendet. Version {previous} bleibt erhalten, bis sie es hat, und du kannst zu ihr zurückgehen.",
@@ -981,7 +980,7 @@
       "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
       "line": {
         "notInstalled": "Nicht installiert",
-        "notInstalledSize": "Nicht installiert · {download} Download",
+        "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
         "version": "Version {version}"
       },
       "state": {
@@ -2022,10 +2021,8 @@
       },
       "view": {
         "status": "Status",
-        "setup": "Einrichtung",
         "environment": "Umgebung",
         "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
-        "runtime": "Programm",
         "models": "Modelle",
         "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
       }

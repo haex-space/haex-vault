@@ -24,6 +24,7 @@ function status(overrides: Partial<CliToolStatusLike> = {}): CliToolStatusLike {
     outdated: false,
     latestListedVersion: '2.1.311',
     downloadBytes: 293_776_752,
+    unpackedBytes: 497_000_000,
     ...overrides,
   }
 }
@@ -53,7 +54,7 @@ test('a tool that is not installed says so with the size of the download', () =>
   }
   assert.equal(
     line(facts),
-    'settings.cliTools.line.notInstalledSize(download=294 MB)',
+    'settings.cliTools.line.notInstalledSize(download=294 MB,disk=497 MB)',
   )
   assert.equal(vendorState(facts).tone, 'neutral')
 })
@@ -65,6 +66,7 @@ test('without a known size the line names no size', () => {
       state: 'not_installed',
       installedVersion: null,
       downloadBytes: null,
+      unpackedBytes: null,
     }),
   }
   assert.equal(line(facts), 'settings.cliTools.line.notInstalled')

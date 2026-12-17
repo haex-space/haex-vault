@@ -8,10 +8,10 @@ Walked line by line against `DelegateRow.vue`, `ConnectDelegateProvider.vue` and
 | Row `settings-row-cli-tool-<vendor>` (title, whole row)                    | List: `ProviderRow.vue` with the same test id, opens the view. View: status row, same id   |
 | State line `cli-tool-line-<vendor>` (lead, tail, success tail)             | `ProviderStateLine.vue`, same id, in the list row and in the status row of the view        |
 | Update mark (none before)                                                  | `provider-update-mark-<vendor>` in `ProviderStateLine.vue`                                 |
-| Install `cli-tool-install-<vendor>`, size note                             | `RuntimeSection.vue`, same id, size under "Program"                                        |
-| Cancel `cli-tool-cancel-<vendor>`, progress backdrop                       | `RuntimeSection.vue`, same id, `UiProgress` backdrop                                       |
-| Update `cli-tool-update-<vendor>`                                          | `RuntimeSection.vue`, same id                                                              |
-| Revert `cli-tool-revert-<vendor>` with the previous version                | `RuntimeSection.vue`, same id                                                              |
+| Install `cli-tool-install-<vendor>`, size note                             | `StatusSection.vue` (status row), same id; the size is in the state line                   |
+| Cancel `cli-tool-cancel-<vendor>`, progress backdrop                       | `StatusSection.vue` (status row), same id, `UiProgress` backdrop                           |
+| Update `cli-tool-update-<vendor>`                                          | `StatusSection.vue` (status row), same id                                                  |
+| Revert `cli-tool-revert-<vendor>` with the previous version                | `StatusSection.vue` (status row), same id                                                  |
 | Remove `cli-tool-remove-<vendor>` and confirm `cli-tool-remove-confirm-*`  | `StatusSection.vue` (status row), same ids, same `ShadcnAlertDialog`                       |
 | Connect / reconnect `cli-delegate-connect-<vendor>`, disabled when blocked | `StatusSection.vue` (status row), same id, `connectBlocked` from `cliDelegates` capability |
 | "Show sign-in" while connecting                                            | `StatusSection.vue` (status row)                                                           |
