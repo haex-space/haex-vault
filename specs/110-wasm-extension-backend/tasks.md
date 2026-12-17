@@ -623,7 +623,7 @@ stay; kept activity runs without a frame, is listed, and the user ends it from t
 **Independent Test**: `cargo test --lib extensions::background extensions::commands::frames`, `pnpm vitest run` for the files of
 T091 and T093, then quickstart 4a.
 
-- [ ] T083 [US5] Inventory, read only: for shells (`extensions/shell/`), file watches (`extensions/fs/watch.rs`), peer lobbies
+- [x] T083 [US5] Inventory, read only: for shells (`extensions/shell/`), file watches (`extensions/fs/watch.rs`), peer lobbies
       (`extensions/peers/`), mail watches (`extensions/mail/watch.rs`) and model jobs (`model_jobs/state.rs`), record in
       `research.md` R15 a table: how items are listed, how one item and all items of the extension are ended, whether the item
       can run without a frame (what happens to its output or events), and whether it changes state in a way that needs an event.
