@@ -88,3 +88,18 @@ fn a_place_is_named_as_it_is_serialised() {
         assert_eq!(serde_json::to_value(place).unwrap(), place.as_str());
     }
 }
+
+#[test]
+fn an_embedded_ipv4_address_is_judged_by_the_address_it_carries() {
+    // Stricter than before (spec 123 FR-011): a NAT64 or IPv4-compatible form reaches the IPv4
+    // address it carries, so it is not the cloud.
+    for (address, place) in [
+        ("http://[64:ff9b::a00:1]/v1", Place::Network),
+        ("http://[::10.0.0.1]/v1", Place::Network),
+        ("http://[64:ff9b::7f00:1]/v1", Place::ThisDevice),
+        ("http://[::127.0.0.1]/v1", Place::ThisDevice),
+        ("http://[64:ff9b::808:808]/v1", Place::Cloud),
+    ] {
+        assert_eq!(place_of(ApiKey, Some(address)), place, "{address}");
+    }
+}

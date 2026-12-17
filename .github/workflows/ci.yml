@@ -202,6 +202,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:extensions
 
+      - name: Check host listeners
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:host-listeners
+
       - name: Check settings app
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:settings

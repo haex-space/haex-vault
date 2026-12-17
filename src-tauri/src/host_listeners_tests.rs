@@ -1,0 +1,60 @@
+//! Tests for the set of the host's own ports (spec 123 FR-015). Ports come from the OS (port 0)
+//! so the tests never collide with each other or with a running app.
+
+use super::{bind_std, bind_tcp, is_own_port};
+
+#[tokio::test]
+async fn a_bound_port_is_own_until_the_listener_is_dropped() {
+    let listener = bind_tcp(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert!(is_own_port(port), "port {port} is bound and should be own");
+    drop(listener);
+    assert!(
+        !is_own_port(port),
+        "port {port} was released and should no longer be own"
+    );
+}
+
+#[tokio::test]
+async fn port_zero_records_the_port_the_system_chose() {
+    let listener = bind_tcp(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert_ne!(port, 0, "the system should have chosen a port");
+    assert!(is_own_port(port), "the chosen port {port} should be own");
+}
+
+#[tokio::test]
+async fn a_port_with_two_listeners_stays_own_until_both_end() {
+    let v4 = bind_tcp(("127.0.0.1", 0)).await.expect("bind v4");
+    let port = v4.local_addr().expect("address").port();
+    // The same port on the IPv6 loopback; a device without IPv6 loopback has nothing to test.
+    let Ok(v6) = bind_tcp(("::1", port)).await else {
+        return;
+    };
+    drop(v4);
+    assert!(
+        is_own_port(port),
+        "port {port} still has the IPv6 listener and should stay own"
+    );
+    drop(v6);
+    assert!(!is_own_port(port), "port {port} has no listener left");
+}
+
+#[test]
+fn a_blocking_listener_counts_too() {
+    let listener = bind_std("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert!(is_own_port(port), "port {port} is bound and should be own");
+    drop(listener);
+    assert!(!is_own_port(port), "port {port} was released");
+}
+
+#[tokio::test]
+async fn a_port_nobody_listens_on_is_not_own() {
+    // Bind and drop to learn a port that is free now.
+    let free = {
+        let listener = bind_tcp(("127.0.0.1", 0)).await.expect("bind");
+        listener.local_addr().expect("address").port()
+    };
+    assert!(!is_own_port(free), "port {free} has no listener");
+}
