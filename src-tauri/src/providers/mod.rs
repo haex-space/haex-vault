@@ -29,6 +29,9 @@ pub mod delegate_credential;
 pub mod local;
 #[cfg(test)]
 mod openai_compatible_tests;
+pub(crate) mod provider_settings;
+#[cfg(test)]
+mod provider_settings_tests;
 #[cfg(test)]
 mod providers_tests;
 pub mod refresh_all;
@@ -78,18 +81,27 @@ pub struct ProviderPayload {
     /// never returned to the frontend.
     pub has_credentials: bool,
     pub created_at: i64,
+    /// False while the person has switched the provider off (spec 121 FR-013).
+    pub enabled: bool,
+    /// The name the person chose, as typed (spec 121 FR-014); `name` already is the one to show.
+    pub display_name: Option<String>,
+    /// The name the provider was given, shown as the default of an empty display name.
+    pub default_name: String,
 }
 
 impl From<Provider> for ProviderPayload {
     fn from(p: Provider) -> Self {
         ProviderPayload {
+            name: p.shown_name().to_owned(),
+            default_name: p.name.clone(),
             id: p.id,
             kind: p.kind,
             adapter: p.adapter,
-            name: p.name,
             base_url: p.base_url,
             has_credentials: p.credentials.is_some(),
             created_at: p.created_at,
+            enabled: p.enabled,
+            display_name: p.display_name,
         }
     }
 }

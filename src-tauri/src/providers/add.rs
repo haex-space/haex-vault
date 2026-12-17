@@ -145,6 +145,8 @@ pub(crate) async fn add_with(
         // this command — the bundled STT row comes from
         // `ensure_local_transcription_provider` instead).
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     };
     let inserted = provider.clone();
     db.write(move |tx| {

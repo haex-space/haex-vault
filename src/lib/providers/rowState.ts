@@ -53,6 +53,18 @@ export interface VendorFacts {
   connecting: boolean
   /** The vendor's approvals are not yet shown to hold (spec 096 FR-010). */
   approvalsUnverified?: boolean
+  /** The provider is switched off (spec 121 FR-013); absent or true means on. */
+  enabled?: boolean
+}
+
+/** What a provider that is switched off says first; the rest of its line stays as it was. */
+function switchedOff(state: RowState): RowState {
+  return {
+    ...state,
+    tone: 'off',
+    lead: [{ key: 'settings.providers.state.off' }, ...state.lead],
+    updateMark: false,
+  }
 }
 
 function installingLead(
@@ -162,6 +174,11 @@ function vendorTone(facts: VendorFacts): Tone {
 
 /** The state of a CLI vendor's row and of the header of its view. */
 export function vendorState(facts: VendorFacts): RowState {
+  const state = vendorStateOn(facts)
+  return facts.enabled === false ? switchedOff(state) : state
+}
+
+function vendorStateOn(facts: VendorFacts): RowState {
   const { status } = facts
   return {
     tone: vendorTone(facts),
@@ -180,6 +197,8 @@ export interface EndpointFacts {
   baseUrl: string | null
   /** The models read from the endpoint so far. */
   modelCount: number
+  /** The provider is switched off (spec 121 FR-013); absent or true means on. */
+  enabled?: boolean
 }
 
 /** The state of an OpenAI-compatible endpoint's row: its address and how many models it offers. */
@@ -187,13 +206,14 @@ export function endpointState(facts: EndpointFacts): RowState {
   const lead: Msg[] = []
   if (facts.baseUrl) lead.push({ text: facts.baseUrl })
   lead.push({ key: 'settings.modelServers.models', count: facts.modelCount })
-  return {
+  const state: RowState = {
     tone: facts.modelCount > 0 ? 'ready' : 'warning',
     lead,
     tail: null,
     updateMark: false,
     notes: [],
   }
+  return facts.enabled === false ? switchedOff(state) : state
 }
 
 /** The words of a line, joined as the row shows them. `render` turns a piece into text. */

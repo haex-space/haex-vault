@@ -441,6 +441,20 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
     await providers.deleteAsync(providerId)
     return done
   })
+  on('settings.provider.setEnabled', async ({ input }) => {
+    await providers.setEnabledAsync(
+      String(input.providerId),
+      input.enabled === true,
+    )
+    return done
+  })
+  on('settings.provider.setDisplayName', async ({ input }) => {
+    await providers.setDisplayNameAsync(
+      String(input.providerId),
+      typeof input.displayName === 'string' ? input.displayName : null,
+    )
+    return done
+  })
   on('settings.servers.setModelCapabilities', async ({ input }) => {
     await providers.setModelCapabilitiesAsync({
       modelId: String(input.modelId),

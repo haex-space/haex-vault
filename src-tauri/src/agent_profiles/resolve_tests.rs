@@ -113,6 +113,8 @@ async fn a_rowless_legacy_codex_model_uses_its_codex_providers_profile() {
                 credentials: None,
                 created_at: 1,
                 capability: ProviderCapability::Chat,
+                enabled: true,
+                display_name: None,
             },
         )?;
         store::create_profile(tx, profile, "Streng")?;

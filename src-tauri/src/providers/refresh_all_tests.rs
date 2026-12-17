@@ -26,6 +26,8 @@ fn provider(kind: ProviderKind, adapter: Option<&str>, base_url: Option<String>)
         credentials: Some(b"sk-test".to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 
@@ -127,5 +129,32 @@ async fn a_provider_that_answers_gets_its_new_models_and_one_that_does_not_keeps
         names(&db, &local),
         ["gguf-model"],
         "a local model is not a listing"
+    );
+}
+
+#[tokio::test]
+async fn a_provider_that_is_switched_off_is_not_contacted() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = VaultGate::new()
+        .vault_db(Arc::clone(&open_vault(dir.path())))
+        .expect("open gate");
+
+    let live = serve(&["claude-opus-5", "claude-opus-5-5"]).await;
+    let mut off = provider(ProviderKind::ApiKey, Some("anthropic"), Some(live.uri()));
+    off.enabled = false;
+    store(&db, &off, &["claude-opus-5"]);
+
+    assert_eq!(refresh_all(&db).await, 0, "nothing was asked");
+    assert_eq!(
+        names(&db, &off),
+        ["claude-opus-5"],
+        "its list is kept as it was"
+    );
+    assert!(
+        live.received_requests()
+            .await
+            .unwrap_or_default()
+            .is_empty(),
+        "the server saw no request"
     );
 }

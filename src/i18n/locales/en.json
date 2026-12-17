@@ -2023,7 +2023,13 @@
         "environment": "Environment",
         "environmentThisDevice": "This device runs this provider.",
         "models": "Models",
-        "modelsNeedConnect": "Connect the provider to see its models."
+        "modelsNeedConnect": "Connect the provider to see its models.",
+        "displayName": "Display name",
+        "displayNameTooLong": "At most {max} characters.",
+        "enabled": "On"
+      },
+      "state": {
+        "off": "Switched off"
       }
     },
     "localModels": {
@@ -3077,6 +3083,10 @@
       "localData": {
         "clear": "Delete a kind of data on this device",
         "clearAll": "Delete everything that may be deleted on this device"
+      },
+      "provider": {
+        "setEnabled": "Switch a provider on or off",
+        "setDisplayName": "Set a provider's display name"
       }
     },
     "scopes": {

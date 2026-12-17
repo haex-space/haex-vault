@@ -19,6 +19,8 @@ fn insert_legacy_row(tx: &mut CrdtTransaction<'_>, id: Uuid, created_at: i64) ->
             credentials: None,
             created_at,
             capability: ProviderCapability::Chat,
+            enabled: true,
+            display_name: None,
         },
     )?;
     Ok(())
@@ -129,6 +131,8 @@ fn an_older_legacy_row_wins_over_an_existing_fixed_row() {
                 credentials: None,
                 created_at: 20,
                 capability: ProviderCapability::Chat,
+                enabled: true,
+                display_name: None,
             },
         )?;
         Ok(())

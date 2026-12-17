@@ -104,6 +104,8 @@ async fn catalog_import_and_huggingface_rows_coexist_and_roundtrip() {
                     credentials: None,
                     created_at: 0,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             models_store::upsert_model(tx, &catalog_row("qwen3-0.6b", provider_id))?;
@@ -181,6 +183,8 @@ async fn a_hash_mismatch_is_never_silently_upgraded_to_verified() {
                     credentials: None,
                     created_at: 0,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             models_store::upsert_model(tx, &hf_row("hf-freerepo", provider_id))?;
@@ -233,6 +237,8 @@ async fn backfill_source_kind_reclassifies_local_rows_but_never_touches_a_provid
                     credentials: None,
                     created_at: 0,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             insert_provider(
@@ -246,6 +252,8 @@ async fn backfill_source_kind_reclassifies_local_rows_but_never_touches_a_provid
                     credentials: None,
                     created_at: 0,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             // Pre-0015 rows: migration default `source_kind = provider`

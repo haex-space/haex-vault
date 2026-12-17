@@ -14,7 +14,8 @@
  * `below` spans the row's width under it, e.g. an error. With `inline` the control never wraps below
  * the text, whatever the width: for a row whose control is only compact buttons (an actions menu,
  * an info button) that fit beside the title even on a phone; the text shrinks (and truncates)
- * instead.
+ * instead. The `trailing` slot sits beside a row that is a button, outside it (a button must not contain
+ * a switch): the row is the button and, after its chevron, the control that is not part of the navigation.
  */
 const props = defineProps<{
   title?: string
@@ -55,12 +56,18 @@ const BASE = computed(() =>
 </script>
 
 <template>
-  <li class="@container relative">
+  <li
+    :class="['@container relative', $slots.trailing ? 'flex items-center' : '']"
+  >
     <slot name="backdrop" />
     <component
       :is="isButton ? 'button' : 'div'"
       :type="isButton ? 'button' : undefined"
-      :class="[BASE, isButton ? 'w-full text-left hover:bg-foreground/5' : '']"
+      :class="[
+        BASE,
+        isButton ? 'w-full text-left hover:bg-foreground/5' : '',
+        $slots.trailing ? 'min-w-0 flex-1' : '',
+      ]"
       @click="onClick"
     >
       <div
@@ -111,6 +118,9 @@ const BASE = computed(() =>
         class="size-5 shrink-0 text-muted-foreground"
       />
     </component>
+    <div v-if="$slots.trailing" class="relative shrink-0 pr-4">
+      <slot name="trailing" />
+    </div>
     <div v-if="$slots.below" class="relative px-4 pb-3">
       <slot name="below" />
     </div>

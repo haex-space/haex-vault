@@ -31,6 +31,8 @@ fn provider(base_url: String, key: Option<&str>) -> Provider {
         credentials: key.map(|k| k.as_bytes().to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

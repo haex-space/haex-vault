@@ -125,10 +125,11 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     const remoteGroups = providerList.value
       .filter(
         (p) =>
-          p.kind === 'api_key' ||
-          (p.kind === 'cli_delegate' &&
-            delegatesHere() &&
-            !toolMissing(p.adapter ?? '')),
+          p.enabled &&
+          (p.kind === 'api_key' ||
+            (p.kind === 'cli_delegate' &&
+              delegatesHere() &&
+              !toolMissing(p.adapter ?? ''))),
       )
       .map<ModelGroup>((p) => ({
         providerId: p.id,
@@ -255,8 +256,10 @@ export function useModelInventory(deps: ModelInventoryDeps) {
    */
   async function refreshProviders() {
     providerList.value = await providers.listAsync()
+    // A provider that is switched off offers no model (spec 121 FR-013); its row stays in
+    // `providerList` so a message it once answered still names it.
     const relevant = providerList.value.filter(
-      (p) => p.kind === 'api_key' || p.kind === 'cli_delegate',
+      (p) => p.enabled && (p.kind === 'api_key' || p.kind === 'cli_delegate'),
     )
     const next: Record<string, ProviderModel[]> = {}
     const results = await Promise.allSettled(

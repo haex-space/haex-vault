@@ -76,6 +76,7 @@ use super::migrations_passwords_owner::PASSWORDS_OWNER_0027;
 use super::migrations_passwords_pass::PASSWORDS_PASS_0061;
 use super::migrations_passwords_refs::PASSWORDS_REFS_0026;
 use super::migrations_peer_schema::PEER_SCHEMA_0040;
+use super::migrations_providers_enabled::{PROVIDERS_DISPLAY_NAME_0081, PROVIDERS_ENABLED_0080};
 use super::migrations_selftest::SELFTEST_0076;
 use super::migrations_single_column_keys::SINGLE_COLUMN_KEYS_0077;
 use super::migrations_storage::{STORAGE_0028, STORAGE_PROTOCOLS_0031};
@@ -182,7 +183,9 @@ use super::migrations_voice::VOICE_0050;
 /// - 49: `0078_agent_profile_notice` (spec 083 PR N) adds no CRDT-tracked table; the version rises
 ///   so that a build that still knows an active profile and writes its preference and the
 ///   `{subject}:{profile}` member rows is refused by the sync handshake (FR-036).
-pub const HAEX_TRIGGER_VERSION: i32 = 49;
+/// - 50: `0080_providers_enabled` and `0081_providers_display_name` (spec 121) added `enabled` and `display_name` to the
+///   CRDT-tracked `providers`.
+pub const HAEX_TRIGGER_VERSION: i32 = 50;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -467,6 +470,15 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
     m.insert(
         MigrationName::from("0079_contacts_kept_apart"),
         CONTACTS_KEPT_APART_0079.to_owned(),
+    );
+    // Spec 121 FR-013, FR-014: a provider can be switched off and carry its own name.
+    m.insert(
+        MigrationName::from("0080_providers_enabled"),
+        PROVIDERS_ENABLED_0080.to_owned(),
+    );
+    m.insert(
+        MigrationName::from("0081_providers_display_name"),
+        PROVIDERS_DISPLAY_NAME_0081.to_owned(),
     );
 
     Arc::new(StaticMigrationSource(m))

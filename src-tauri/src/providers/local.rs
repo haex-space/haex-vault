@@ -136,6 +136,8 @@ fn ensure_fixed(
                     credentials: None,
                     created_at: now_ms(),
                     capability,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
         }

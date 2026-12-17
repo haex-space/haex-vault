@@ -75,6 +75,8 @@ pub(in super::super) async fn write_delegate_provider(
                     credentials: Some(credentials),
                     created_at: super::super::now_ms(),
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 };
                 storage::insert_provider(tx, &provider)?;
                 Ok(Some(provider))

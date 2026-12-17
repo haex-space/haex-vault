@@ -289,6 +289,8 @@ fn delegate_row(id: &str, vendor: &str, name: &str) -> crate::storage::providers
         credentials: Some(Vec::new()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

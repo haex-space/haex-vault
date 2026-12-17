@@ -290,3 +290,29 @@ test('with no vendor listed (a phone) the list has endpoints and the local model
     ['local'],
   )
 })
+
+test('a provider that is switched off says so first and keeps the rest of its line', () => {
+  const on = {
+    ...base,
+    status: status({ state: 'update_available' }),
+    connected: true,
+  }
+  const off = vendorState({ ...on, enabled: false })
+  assert.equal(off.tone, 'off')
+  assert.equal(off.updateMark, false, 'no update is offered while it is off')
+  assert.deepEqual(
+    off.lead.slice(1).map(render),
+    vendorState(on).lead.map(render),
+    'the version and sign-in stay in the line',
+  )
+  assert.equal(render(off.lead[0]!), 'settings.providers.state.off')
+  assert.equal(vendorState({ ...on, enabled: true }).tone, vendorState(on).tone)
+
+  const endpoint = endpointState({
+    baseUrl: 'http://localhost:1234',
+    modelCount: 3,
+    enabled: false,
+  })
+  assert.equal(endpoint.tone, 'off')
+  assert.equal(render(endpoint.lead[0]!), 'settings.providers.state.off')
+})

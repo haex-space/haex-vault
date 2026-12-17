@@ -180,10 +180,14 @@ then does the view hold every control.
 
 ## Later stages (one line each; tasked when Stage B is merged)
 
-- **B** `feat/121-b-enabled-name`: `Row.vue` `trailing` slot; migration `0080_providers_enabled_display_name`; `enabled` filter at
-  every call site (chat model catalog, picker, extension grants 055, agent lists 021, `model_jobs/model_source.rs`); actions
-  `settings.provider.setEnabled`, `setDisplayName` in `settingsProviderActions.ts`; the switch on the row, the display name
-  field in the view.
+- **B** `feat/121-b-enabled-name` (built; stacked on A): `Row.vue` `trailing` slot; migrations `0080_providers_enabled` and
+  `0081_providers_display_name` (one statement each) with `HAEX_TRIGGER_VERSION` 50; `Provider.enabled` / `display_name`,
+  `shown_name()`; commands `set_provider_enabled`, `set_provider_display_name`; the `enabled` filter where a provider is offered
+  or contacted (`model_jobs::candidates::job_models` for extension grants and agents, `refresh_all`, `load_api_key_model`, the
+  chat model inventory); actions `settings.provider.setEnabled`, `settings.provider.setDisplayName` in
+  `settingsProviderActions.ts`; the switch on the row, the display name row in the vendor view and the endpoint view; e2e
+  `provider-enabled`. The profile page (083) still lists a switched-off provider's models so a person can move them; they
+  are offered to nothing.
 - **C** `feat/121-c-sign-out`: command that clears a vendor's connection and its sign-in files inside the vault home and keeps
   the program; action `settings.provider.signOut`; confirmation in the Account section.
 - **D** `feat/121-d-endpoint-view`: `ModelServerView` in the frame (status, display name, connection with write-only key);
