@@ -4,7 +4,7 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import {
   contactHeaders,
   expectContacts,
-  openContactsSettings,
+  openPhoneSync,
   phoneCommand,
 } from '../lib/contacts.ts'
 
@@ -37,7 +37,7 @@ scenario('android-contacts-import', { needs: { phone: true } }, async (ctx) => {
     await createAndUnlock(instance, { name: 'phone-vault' })
     phone.allowContacts()
 
-    await openContactsSettings(instance)
+    await openPhoneSync(instance)
     await instance.click('contacts-phone-switch')
     await instance.waitForDisplayed('contacts-review-counts', 30_000)
     const counts = await instance.exec<string>(

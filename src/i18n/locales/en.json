@@ -295,7 +295,8 @@
       "group": "Group",
       "entry": "Contact",
       "edit": "Edit contact",
-      "import": "Read a vault address"
+      "import": "Read a vault address",
+      "sync": "Phone sync"
     },
     "marketplace": {
       "catalog": "Discover extensions",
@@ -1867,33 +1868,6 @@
     "contacts": {
       "open": "Open contacts",
       "count": "No contacts yet | One contact | {count} contacts",
-      "phone": {
-        "title": "Sync with the phone's contacts",
-        "description": "Contacts of the phone come into the address book, changes go both ways.",
-        "target": "Target account",
-        "targetHint": "HaexVault writes contacts that newly go to the phone here. Contacts already written stay in their account.",
-        "localAccount": "Phone (no account)",
-        "stateTitle": "State",
-        "state": {
-          "review": "The overview before the first sync is waiting for you.",
-          "permission": "Paused: HaexVault may not access the phone's contacts.",
-          "massDelete": "Paused: many contacts would be deleted. Decide what should happen.",
-          "never": "Not synced yet.",
-          "last": "Last {at}: {imported} taken over, {written} written to the phone, {deleted} deleted."
-        },
-        "reviewOpen": "Show overview",
-        "decide": "Decide",
-        "runNow": "Sync now",
-        "otherVault": "Another vault already syncs on this phone. Contacts will move between both vaults.",
-        "issues": {
-          "title": "Did not reach the phone",
-          "unknown": "Unknown contact",
-          "read_only": "The phone account of this contact is read-only.",
-          "account_removed": "The phone account is no longer on the phone.",
-          "permission": "HaexVault may not access the phone's contacts.",
-          "failed": "The phone refused the change. HaexVault tries again at the next sync."
-        }
-      },
       "blocked": {
         "title": "Blocked vaults",
         "since": "Blocked since {at}",
@@ -4868,11 +4842,39 @@
       "map": "Open in the map",
       "web": "Open in the browser"
     },
+    "sync": {
+      "title": "Phone sync",
+      "description": "Contacts of the phone come into the address book, changes go both ways.",
+      "target": "Target account",
+      "targetHint": "HaexVault writes contacts that newly go to the phone here. Contacts already written stay in their account.",
+      "localAccount": "Phone (no account)",
+      "stateTitle": "State",
+      "state": {
+        "review": "The overview before the first sync is waiting for you.",
+        "permission": "Paused: HaexVault may not access the phone's contacts.",
+        "massDelete": "Paused: many contacts would be deleted. Decide what should happen.",
+        "never": "Not synced yet.",
+        "last": "Last {at}: {imported} taken over, {written} written to the phone, {deleted} deleted."
+      },
+      "reviewOpen": "Show overview",
+      "decide": "Decide",
+      "runNow": "Sync now",
+      "otherVault": "Another vault already syncs on this phone. Contacts will move between both vaults.",
+      "issues": {
+        "title": "Did not reach the phone",
+        "unknown": "Unknown contact",
+        "read_only": "The phone account of this contact is read-only.",
+        "account_removed": "The phone account is no longer on the phone.",
+        "permission": "HaexVault may not access the phone's contacts.",
+        "failed": "The phone refused the change. HaexVault tries again at the next sync."
+      },
+      "switch": "Sync with the phone's contacts"
+    },
     "sidebar": {
       "show": "Show sidebar",
       "hide": "Hide sidebar",
       "all": "All contacts",
-      "settings": "Settings"
+      "sync": "Phone sync"
     },
     "search": {
       "placeholder": "Search contacts",
