@@ -19,9 +19,24 @@ export function createFavoritesStore(deps: FavoritesStoreDeps) {
   /** The last list known to be stored (read or written successfully). */
   let committed: readonly string[] = []
   let state: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
-  let pending = 0
+  let pending: { modelId: string }[] = []
   let loadToken = 0
+  /** Invalidates reads that overlap accepted changes or completed writes. */
+  let mutationVersion = 0
   let queue: Promise<void> = Promise.resolve()
+
+  function applyToggle(base: readonly string[], id: string): readonly string[] {
+    return base.includes(id)
+      ? base.filter((item) => item !== id)
+      : [...base, id]
+  }
+
+  function optimisticList(): readonly string[] {
+    return pending.reduce(
+      (items, operation) => applyToggle(items, operation.modelId),
+      committed,
+    )
+  }
 
   function setList(next: readonly string[]) {
     list = next
@@ -30,16 +45,25 @@ export function createFavoritesStore(deps: FavoritesStoreDeps) {
 
   async function load(): Promise<void> {
     const token = ++loadToken
+    const version = mutationVersion
     // One report per outage: a read that fails again while already failed stays quiet.
     const alreadyReported = state === 'failed'
-    if (state !== 'loaded') state = 'loading'
+    state = 'loading'
     try {
       const stored = await deps.read()
-      if (token !== loadToken) return
+      if (token !== loadToken) {
+        return
+      }
+      if (version !== mutationVersion || pending.length > 0) {
+        // A toggle or write made the cached state newer than this read. It remains safe to write:
+        // the committed list and pending operations still define the complete local state.
+        state = 'loaded'
+        return
+      }
       committed = stored
       state = 'loaded'
       // A toggle still being written owns the list until it settles.
-      if (pending === 0) setList(committed)
+      setList(committed)
     } catch {
       if (token !== loadToken) return
       if (state !== 'loaded') state = 'failed'
@@ -55,23 +79,25 @@ export function createFavoritesStore(deps: FavoritesStoreDeps) {
   function toggle(id: string): Promise<boolean> {
     // A failed read was reported when it failed; the stars are locked meanwhile, so this is a guard.
     if (state !== 'loaded') return Promise.resolve(false)
-    const next = list.includes(id)
-      ? list.filter((item) => item !== id)
-      : [...list, id]
-    pending++
-    setList(next)
+    const operation = { modelId: id }
+    pending = [...pending, operation]
+    mutationVersion++
+    setList(optimisticList())
     const result = queue.then(async () => {
+      const next = applyToggle(committed, id)
       try {
         await deps.write(next)
         committed = next
+        state = 'loaded'
         return true
       } catch {
         deps.onError()
         return false
       } finally {
-        pending--
-        // With nothing left to write, the list is what is stored: a failed toggle is rolled back here.
-        if (pending === 0 && list !== committed) setList(committed)
+        pending = pending.filter((item) => item !== operation)
+        mutationVersion++
+        // Replay the remaining intents over the last list that was actually stored.
+        setList(optimisticList())
       }
     })
     queue = result.then(() => {})

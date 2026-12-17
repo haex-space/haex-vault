@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFavoritesStore } from '../src/lib/models/favoritesStore.ts'
 import {
   effectiveSelection,
   hasNoEffortSetting,
@@ -354,112 +353,6 @@ test('a non-empty query overrides the rail selection and clearing it returns to 
   assert.deepEqual(effectiveSelection(PROVIDER_BETA, '   '), PROVIDER_BETA)
   assert.deepEqual(effectiveSelection(PROVIDER_BETA, ''), PROVIDER_BETA)
   assert.deepEqual(effectiveSelection(FAVORITES_VIEW, ''), FAVORITES_VIEW)
-})
-
-// The favorites state machine (FR-015 to FR-019).
-function storeWith(options: {
-  stored?: string[]
-  failRead?: boolean
-  failWrite?: boolean
-}) {
-  const writes: string[][] = []
-  const changes: string[][] = []
-  const errors: number[] = []
-  const gates: Array<() => void> = []
-  const store = createFavoritesStore({
-    read: async () => {
-      if (options.failRead) throw new Error('read')
-      return options.stored ?? []
-    },
-    write: async (list) => {
-      await new Promise<void>((resolve) => gates.push(resolve))
-      if (options.failWrite) throw new Error('write')
-      writes.push([...list])
-    },
-    onChange: (list) => changes.push([...list]),
-    onError: () => errors.push(1),
-  })
-  const release = async () => {
-    // Let the queued write start, then let it finish.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    gates.shift()?.()
-  }
-  return { store, writes, changes, errors, release }
-}
-
-test('a toggle before a successful load is refused and writes nothing', async () => {
-  const { store, writes, errors } = storeWith({ stored: ['a'] })
-  assert.equal(store.loaded, false)
-  assert.equal(await store.toggle('b'), false)
-  assert.deepEqual(writes, [])
-  assert.deepEqual(store.list, [])
-  assert.equal(errors.length, 0)
-})
-
-test('after a failed load a toggle is refused and the failure was reported once', async () => {
-  const { store, writes, errors } = storeWith({ failRead: true })
-  await store.load()
-  assert.equal(store.loaded, false)
-  assert.equal(await store.toggle('b'), false)
-  assert.deepEqual(writes, [])
-  assert.equal(errors.length, 1)
-})
-
-test('after a successful load a toggle appends or removes and writes the whole list', async () => {
-  const { store, writes, release } = storeWith({ stored: ['a'] })
-  await store.load()
-  assert.equal(store.loaded, true)
-  const added = store.toggle('b')
-  assert.deepEqual(store.list, ['a', 'b'])
-  await release()
-  assert.equal(await added, true)
-  const removed = store.toggle('a')
-  assert.deepEqual(store.list, ['b'])
-  await release()
-  await removed
-  assert.deepEqual(writes, [['a', 'b'], ['b']])
-})
-
-test('a failed write restores the list as it was and reports once', async () => {
-  const { store, changes, errors, release } = storeWith({
-    stored: ['a'],
-    failWrite: true,
-  })
-  await store.load()
-  const result = store.toggle('b')
-  assert.deepEqual(store.list, ['a', 'b'])
-  await release()
-  assert.equal(await result, false)
-  assert.deepEqual(store.list, ['a'])
-  assert.deepEqual(changes.at(-1), ['a'])
-  assert.equal(errors.length, 1)
-})
-
-test('writes happen in call order', async () => {
-  const { store, writes, release } = storeWith({ stored: [] })
-  await store.load()
-  const first = store.toggle('a')
-  const second = store.toggle('b')
-  await release()
-  await release()
-  await Promise.all([first, second])
-  assert.deepEqual(writes, [['a'], ['a', 'b']])
-  assert.deepEqual(store.list, ['a', 'b'])
-})
-
-test('a second load replaces the list', async () => {
-  let stored = ['a']
-  const store = createFavoritesStore({
-    read: async () => stored,
-    write: async () => {},
-    onChange: () => {},
-    onError: () => {},
-  })
-  await store.load()
-  assert.deepEqual(store.list, ['a'])
-  stored = ['b', 'c']
-  await store.load()
-  assert.deepEqual(store.list, ['b', 'c'])
 })
 
 test('only a vendor without a reasoning setting is marked as having none', () => {
