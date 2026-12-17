@@ -1080,7 +1080,6 @@
     },
     "groups": {
       "chat": "Chat-Modell",
-      "local": "Lokale Modelle",
       "speech": "Sprache",
       "agents": "Agenten-Rechte"
     },
@@ -1154,7 +1153,7 @@
         },
         "providers": {
           "title": "Anbieter",
-          "description": "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden.",
+          "description": "Claude, Codex, OpenAI-kompatible Dienste und lokale Modelle als Chat-Backend einrichten.",
           "keywords": "Anbieter Abo verbinden Claude Code Codex CLI OpenAI kompatibel OpenRouter Abacus Ollama vLLM llama.cpp Server Endpunkt Schulserver Adresse Schlüssel API Bilder Aufwand",
           "provider": {
             "title": "Anbieter"

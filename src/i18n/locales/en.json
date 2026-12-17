@@ -1080,7 +1080,6 @@
     },
     "groups": {
       "chat": "Chat model",
-      "local": "Local models",
       "speech": "Speech",
       "agents": "Agent permissions"
     },
@@ -1154,7 +1153,7 @@
         },
         "providers": {
           "title": "Providers",
-          "description": "Connect Claude, Codex and OpenAI-compatible services as chat backends.",
+          "description": "Set up Claude, Codex, OpenAI-compatible services and local models as chat backends.",
           "keywords": "providers subscription connect Claude Code Codex CLI OpenAI compatible OpenRouter Abacus Ollama vLLM llama.cpp server endpoint school server address key API images effort",
           "provider": {
             "title": "Provider"
