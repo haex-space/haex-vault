@@ -119,6 +119,17 @@ fn ensure_fixed(
         Some(provider) if provider.id != id => {
             let provider = Provider { id, ..provider };
             if existing.contains(&id) {
+                // What the person chose on the fixed row (the switch and the display name, spec
+                // 121) is not a value of the legacy row: it survives the move.
+                let chosen = get_provider(tx, id)?;
+                let provider = match chosen {
+                    Some(fixed) => Provider {
+                        enabled: fixed.enabled,
+                        display_name: fixed.display_name,
+                        ..provider
+                    },
+                    None => provider,
+                };
                 update_provider(tx, &provider)?;
             } else {
                 insert_provider(tx, &provider)?;

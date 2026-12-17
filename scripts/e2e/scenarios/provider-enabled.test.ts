@@ -60,7 +60,7 @@ scenario('provider-enabled', {}, async (ctx) => {
     async () =>
       (await instance.exec<boolean>(
         `const row = document.querySelector('[data-testid="model-server-row"]')
-         return Boolean(row) && row.querySelector('[data-testid^="provider-switch-"]') === null && /./.test(row.textContent ?? '')`,
+         return Boolean(row) && /Switched off|Ausgeschaltet/.test(row.textContent ?? '')`,
         [],
       )) === true,
   )
@@ -82,6 +82,19 @@ scenario('provider-enabled', {}, async (ctx) => {
     return now.displayName === 'Work server' && now.name === 'Work server'
   })
   ctx.step('the view takes a display name; it is the name shown everywhere')
+
+  // The view learns the stored name through a separately batched event: clearing before it has
+  // reloaded would look like "unchanged" to the field and be skipped. The group title of the view
+  // shows the reloaded name (the field's own text is not part of the page text).
+  await ctx.waitFor(
+    'the view shows the stored name and its field is enabled again',
+    async () =>
+      (await instance.exec<boolean>(
+        `const field = document.querySelector('[data-testid="provider-display-name"]')
+         return Boolean(field) && !field.disabled && (document.body.textContent ?? '').includes('Work server')`,
+        [],
+      )) === true,
+  )
 
   // Backspace once per character of the name, then Enter.
   await instance.type(

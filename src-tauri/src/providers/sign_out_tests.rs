@@ -9,6 +9,7 @@ use super::connect::write_delegate_provider;
 use super::delegate_credential::{self, Read, KIND_DEVICE_CODE, VAULT_SCOPE};
 use super::providers_tests::open_vault;
 use super::sign_out::sign_out_in;
+use super::vendor_lock;
 use crate::error::HaexError;
 use crate::storage::models::{self as models_store, IntegrityStatus, ModelRow, SourceKind};
 use crate::storage::providers::{self as store, Provider};
@@ -71,7 +72,9 @@ async fn signing_out_clears_the_credentials_and_the_models_and_keeps_the_row() {
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"token").await;
 
-    sign_out_in(&db, "claude", false).await.expect("sign out");
+    sign_out_in(&db, "claude", || false)
+        .await
+        .expect("sign out");
 
     let after = row(&db, provider.id);
     assert_eq!(after.credentials, None, "no credential is kept");
@@ -88,9 +91,9 @@ async fn a_second_sign_out_and_a_vendor_that_was_never_connected_are_fine() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
     connect(&db, "codex", b"{}").await;
-    sign_out_in(&db, "codex", false).await.expect("first");
-    sign_out_in(&db, "codex", false).await.expect("second");
-    sign_out_in(&db, "claude", false)
+    sign_out_in(&db, "codex", || false).await.expect("first");
+    sign_out_in(&db, "codex", || false).await.expect("second");
+    sign_out_in(&db, "claude", || false)
         .await
         .expect("never connected");
 }
@@ -100,7 +103,9 @@ async fn reconnecting_reuses_the_row_so_everything_keyed_to_it_stays() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"old").await;
-    sign_out_in(&db, "claude", false).await.expect("sign out");
+    sign_out_in(&db, "claude", || false)
+        .await
+        .expect("sign out");
 
     let again = write_delegate_provider(&db, "claude", "Name".into(), b"new".to_vec())
         .await
@@ -127,7 +132,9 @@ async fn abacus_loses_its_entry_of_the_password_manager_too() {
     .await
     .expect("save");
 
-    sign_out_in(&db, "abacusai", false).await.expect("sign out");
+    sign_out_in(&db, "abacusai", || false)
+        .await
+        .expect("sign out");
 
     let read = delegate_credential::read(&db, "abacusai", VAULT_SCOPE)
         .await
@@ -142,7 +149,7 @@ async fn a_busy_vendor_is_refused_and_nothing_changes() {
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"token").await;
 
-    let refused = sign_out_in(&db, "claude", true).await;
+    let refused = sign_out_in(&db, "claude", || true).await;
     assert!(matches!(refused, Err(HaexError::InvalidInput { .. })));
     assert_eq!(
         row(&db, provider.id).credentials.as_deref(),
@@ -150,6 +157,74 @@ async fn a_busy_vendor_is_refused_and_nothing_changes() {
     );
     assert_eq!(model_names(&db, provider.id).len(), 2);
 
-    let unknown = sign_out_in(&db, "nope", false).await;
+    let unknown = sign_out_in(&db, "nope", || false).await;
     assert!(matches!(unknown, Err(HaexError::InvalidInput { .. })));
+}
+
+#[tokio::test]
+async fn signing_out_names_the_rows_it_signed_out() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let provider = connect(&db, "claude", b"token").await;
+
+    let cleared = sign_out_in(&db, "claude", || false)
+        .await
+        .expect("sign out");
+
+    assert_eq!(cleared, vec![provider.id]);
+    assert!(row(&db, provider.id).is_signed_out());
+    assert!(!row(&db, provider.id).is_usable());
+}
+
+#[tokio::test]
+async fn a_sign_out_waits_for_a_connection_that_is_being_written() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let provider = connect(&db, "codex", b"{}").await;
+
+    // A sign-in that persists its connection holds the vendor's lifecycle.
+    let writing = vendor_lock::hold("codex").await;
+    let waiting = {
+        let db = db.clone();
+        tokio::spawn(async move { sign_out_in(&db, "codex", || false).await })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!waiting.is_finished(), "the sign-out waits");
+    assert!(row(&db, provider.id).credentials.is_some());
+
+    drop(writing);
+    waiting.await.expect("join").expect("sign out");
+    assert_eq!(row(&db, provider.id).credentials, None);
+
+    // Another vendor's lifecycle is a lock of its own.
+    let _other = vendor_lock::hold("claude").await;
+    sign_out_in(&db, "codex", || false)
+        .await
+        .expect("not held by the other vendor");
+}
+
+#[tokio::test]
+async fn whether_a_request_runs_is_asked_once_the_lifecycle_is_held() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let provider = connect(&db, "claude", b"token").await;
+
+    let writing = vendor_lock::hold("claude").await;
+    let asked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let waiting = {
+        let (db, asked) = (db.clone(), Arc::clone(&asked));
+        tokio::spawn(async move {
+            sign_out_in(&db, "claude", move || {
+                asked.store(true, std::sync::atomic::Ordering::SeqCst);
+                false
+            })
+            .await
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!asked.load(std::sync::atomic::Ordering::SeqCst));
+    drop(writing);
+    waiting.await.expect("join").expect("sign out");
+    assert!(asked.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(row(&db, provider.id).credentials, None);
 }

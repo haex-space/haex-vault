@@ -2037,7 +2037,7 @@
         "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen.",
         "displayName": "Anzeigename",
         "displayNameTooLong": "Höchstens {max} Zeichen.",
-        "enabled": "Eingeschaltet"
+        "enabled": "{name} einschalten"
       },
       "state": {
         "off": "Ausgeschaltet"

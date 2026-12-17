@@ -247,6 +247,9 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     catalogEntries.value = await catalog.listAsync()
   }
 
+  /** Counts the calls of `refreshProviders`; only the newest call commits its result. */
+  let providerRefreshGeneration = 0
+
   /**
    * Refreshes the provider list and re-fetches api_key/cli_delegate model
    * caches. Each provider's fetch is isolated: one provider being
@@ -255,7 +258,13 @@ export function useModelInventory(deps: ModelInventoryDeps) {
    * broader `initialize()` sequence.
    */
   async function refreshProviders() {
-    providerList.value = await providers.listAsync()
+    // Direct callers are not serialised by the event hub: an older call that finishes after a
+    // newer one (a model list read just before its provider was switched off) must not write
+    // its stale lists over the newer ones.
+    const generation = ++providerRefreshGeneration
+    const listed = await providers.listAsync()
+    if (generation !== providerRefreshGeneration) return
+    providerList.value = listed
     // A provider that is switched off offers no model (spec 121 FR-013); its row stays in
     // `providerList` so a message it once answered still names it.
     const relevant = providerList.value.filter(
@@ -275,6 +284,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     }
     const failure = results.find((r) => r.status === 'rejected') as
       PromiseRejectedResult | undefined
+    if (generation !== providerRefreshGeneration) return
     if (failure) setError(errString(failure.reason))
     providerModels.value = next
     // Which tools the vault has: unknown (nothing is hidden) when the question cannot be asked.
