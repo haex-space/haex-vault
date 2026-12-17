@@ -92,7 +92,7 @@ const showView = computed(
       />
       <SettingsProviderModelsSection
         :vendor="vendor"
-        :provider-id="delegate.provider.value?.id ?? null"
+        :provider-id="connected ? (delegate.provider.value?.id ?? null) : null"
         :refreshing="delegate.refreshing.value"
         :runtime-ready="runtimeReady"
         @refresh="delegate.onRefreshModels()"
