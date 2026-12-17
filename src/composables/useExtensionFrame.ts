@@ -210,6 +210,7 @@ export function useExtensionFrame(
         // arrives.
         if (effect.fresh && !documentHandshakeStarted) {
           documentHandshakeStarted = true
+          header.clear()
           startHandshake()
         }
         return
@@ -273,14 +274,14 @@ export function useExtensionFrame(
    * updated tab without its SDK port. */
   function onLoad(): void {
     if (!frame) return
-    const newDocument = state.value === 'ready'
-    // A new document replaces the one whose controls are in the header (spec 090 FR-020).
-    if (newDocument) {
-      header.clear()
+    const wasReady = state.value === 'ready'
+    // Let the shim distinguish a fresh document from a fragment navigation: WebKitGTK also fires
+    // iframe load for the latter, and restarting the one-shot SDK channel there times out.
+    if (wasReady) {
       documentHandshakeStarted = false
     }
     startShim()
-    if (newDocument || state.value !== 'ready') {
+    if (!wasReady && state.value !== 'ready') {
       armDeadline()
       if (!documentHandshakeStarted) {
         documentHandshakeStarted = true
