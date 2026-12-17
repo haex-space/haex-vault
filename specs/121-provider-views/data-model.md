@@ -33,8 +33,8 @@ fields as the six maps today, for one vendor.
 
 ## Stage B: `provider_settings`
 
-| Column         | Type             | Default | Meaning                                                                                                |
-| -------------- | ---------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| Column         | Type             | Default | Meaning                                                                                               |
+| -------------- | ---------------- | ------- | ----------------------------------------------------------------------------------------------------- |
 | `provider_key` | TEXT PRIMARY KEY | —       | `cli:<vendor>` before or after connection; `endpoint:<provider-id>` for an OpenAI-compatible endpoint |
 | `enabled`      | INTEGER NOT NULL | 1       | 0 = not offered to the chat, picker, extension grants, agent lists; not started or contacted          |
 | `display_name` | TEXT NULL        | NULL    | override of the vendor or endpoint name; NULL or empty means the default                              |

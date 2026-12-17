@@ -49,17 +49,20 @@ export function useDelegateVendor(vendor: DelegateVendor) {
   const provider = ref<Provider | null>(null)
   const loading = ref(true)
   // Keep the active challenge when the person leaves and reopens this vendor's route.
-  const signIn = useState<DelegateSignInState>(`delegate-sign-in:${vendor}`, () => ({
-    connecting: false,
-    submitting: false,
-    awaitingCode: false,
-    progressUrl: null,
-    progressCode: null,
-    codeInput: '',
-    signInOpen: false,
-    emailOpen: false,
-    emailInput: '',
-  }))
+  const signIn = useState<DelegateSignInState>(
+    `delegate-sign-in:${vendor}`,
+    () => ({
+      connecting: false,
+      submitting: false,
+      awaitingCode: false,
+      progressUrl: null,
+      progressCode: null,
+      codeInput: '',
+      signInOpen: false,
+      emailOpen: false,
+      emailInput: '',
+    }),
+  )
   const connecting = toRef(signIn.value, 'connecting')
   /** A submitted code is being exchanged: the button shows it, since the program may take a while. */
   const submitting = toRef(signIn.value, 'submitting')
