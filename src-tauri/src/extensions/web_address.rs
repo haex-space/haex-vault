@@ -20,7 +20,7 @@ use super::error::{BridgeError, ExtensionErrorCode};
 use super::permissions::address_grant::{class_of_host, literal_ip};
 use super::permissions::{Action, Decision, Permission, WebRequest};
 use super::web::{check, decide};
-use crate::host_listeners::is_own_port;
+use crate::host_listeners::is_own;
 use crate::net_class::AddressClass;
 
 /// Clients kept for names resolved to a fixed set of addresses (research R2b).
@@ -162,7 +162,7 @@ impl<R: AddressResolver> Gate<'_, R> {
         let mut ask: Option<AddressClass> = None;
         for ip in found {
             let class = AddressClass::of_ip(ip);
-            if class == AddressClass::Loopback && is_own_port(port) {
+            if is_own(class, port) {
                 continue;
             }
             match self.decide(action, &request.with_class(class)) {
@@ -199,7 +199,10 @@ impl<R: AddressResolver> Gate<'_, R> {
     }
 
     /// The client that connects to `vetted` only: for a name, one whose resolution is fixed to
-    /// the vetted addresses, so a second answer of the DNS is never used (US3 scenario 3).
+    /// the vetted addresses, so a second answer of the DNS is never used (US3 scenario 3). `host`
+    /// is the host of the URL the client will request, in the spelling the URL has (`app.example.org.`
+    /// keeps its dot): the override is an exact match on that spelling, and a client pinned under
+    /// another spelling would resolve the name itself.
     pub fn client(&self, host: &str, vetted: &Vetted) -> Client {
         if vetted.literal {
             return super::web::shared_client().clone();

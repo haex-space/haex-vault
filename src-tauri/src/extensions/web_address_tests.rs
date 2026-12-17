@@ -437,3 +437,54 @@ async fn a_name_with_a_grant_connects_through_one_client_per_address_set() {
         "a changed answer builds another client"
     );
 }
+
+/// Answers every request with `200 ok` on a loopback port; the listener is bound without
+/// `host_listeners`, so the port is not one of the host's own.
+async fn local_server() -> u16 {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        while let Ok((mut stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut buffer = [0u8; 1024];
+                let _ = stream.read(&mut buffer).await;
+                let _ = stream
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok",
+                    )
+                    .await;
+            });
+        }
+    });
+    port
+}
+
+#[tokio::test]
+async fn a_client_connects_to_the_vetted_address_under_every_spelling_of_the_name() {
+    // These names exist in no DNS: a request reaches the server only through the pin. A name
+    // with a trailing dot is a second spelling, and a pin on the first would not hold for it.
+    let port = local_server().await;
+    let vetted = Vetted {
+        addresses: vec!["127.0.0.1".parse().unwrap()],
+        literal: false,
+    };
+    let gate = Gate {
+        grants: &[],
+        device: device(),
+        resolver: &Table::default(),
+    };
+    for host in ["pinned.example.test", "pinned.example.test.", "localhost."] {
+        let url = format!("http://{host}:{port}/");
+        let client = gate.client(host, &vetted);
+        let response = client
+            .get(&url)
+            .send()
+            .await
+            .unwrap_or_else(|error| panic!("{url} should reach the pinned address: {error}"));
+        assert_eq!(response.status().as_u16(), 200, "{url}");
+        assert_eq!(response.text().await.unwrap(), "ok", "{url}");
+    }
+}
