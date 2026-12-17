@@ -26,6 +26,7 @@ interface Listed {
   devices: Array<{
     thisDevice: boolean
     status: string
+    error?: string
     version?: string
   }>
 }
@@ -188,7 +189,21 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
       const thisDevice = here?.devices.find((device) => device.thisDevice)
       return thisDevice?.version === '1.1.0' && thisDevice.status === 'ready'
     },
-    { timeoutMs: 60_000, fixed: true },
+    {
+      timeoutMs: 60_000,
+      fixed: true,
+      // The states of both devices as each one lists them (the error kind says why a device stayed).
+      observe: async () => {
+        const [onPhone, onLaptop] = await Promise.all([
+          listed(phone, probe),
+          listed(laptop, probe),
+        ])
+        return {
+          phone: { version: onPhone?.version, devices: onPhone?.devices },
+          laptop: { version: onLaptop?.version, devices: onLaptop?.devices },
+        }
+      },
+    },
   )
   // The frame is replaced while it reloads; a call that lands in the old one counts as not yet.
   await ctx.waitFor(
