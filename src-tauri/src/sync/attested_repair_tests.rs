@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
-use haex_crdt::column_sig_preimage_from_parts;
 use haex_crdt::rusqlite::params;
+use haex_crdt::{column_sig_preimage_from_parts, SignatureProvider, Verdict};
 use serde_json::Value as JsonValue;
 
 use super::*;
 use crate::storage::query::{self, Query};
+use crate::sync::column_signer::DeviceSigner;
 use crate::sync::column_signer::FORMAT_V1;
 use crate::sync::keys;
 use crate::sync::removal::remove_device;
@@ -108,6 +109,36 @@ fn plant_claims_of(member: &Member, id: &str, author: uuid::Uuid) {
         .expect("plant the claims");
 }
 
+/// Damages the cryptographic signature while keeping its format and signer key plausible.
+#[allow(clippy::disallowed_methods)]
+fn damage_claim(member: &Member, id: &str) {
+    member
+        .device
+        .db()
+        .with_connection(|conn| {
+            let raw: String = conn.query_row(
+                "SELECT haex_column_sigs_no_sync FROM chat_threads WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )?;
+            let mut signatures: serde_json::Map<String, JsonValue> =
+                serde_json::from_str(&raw).expect("signature map");
+            let encoded = signatures
+                .get("title")
+                .and_then(JsonValue::as_str)
+                .expect("title signature");
+            let mut bytes = crate::sync::presence::decode_hex(encoded).expect("hex signature");
+            *bytes.last_mut().expect("signature bytes") ^= 1;
+            signatures.insert("title".into(), JsonValue::String(keys::hex(&bytes)));
+            conn.execute(
+                "UPDATE chat_threads SET haex_column_sigs_no_sync = ?1 WHERE id = ?2",
+                params![JsonValue::Object(signatures).to_string(), id],
+            )?;
+            Ok(())
+        })
+        .expect("damage the signature");
+}
+
 fn format_of(sig_hex: &str) -> u8 {
     u8::from_str_radix(&sig_hex[..2], 16).expect("a hex byte")
 }
@@ -140,6 +171,43 @@ fn claims_on_values_of_another_device_become_attestations_and_nothing_else_chang
         stored(&member.device, "own"),
         (own_sigs, own_hlcs),
         "a value this device wrote keeps its signature"
+    );
+}
+
+#[test]
+fn a_damaged_foreign_claim_is_not_repaired_as_an_attestation() {
+    let member = Member::genesis_on(Device::with_device_signer());
+    write_thread(&member.device, "foreign");
+    let author = listed_author(&member);
+    plant_foreign_claims(&member, &author, "foreign");
+    damage_claim(&member, "foreign");
+    let (before_signatures, before_hlcs) = stored(&member.device, "foreign");
+
+    let outcome = run(member.device.db()).expect("repair");
+
+    assert!(matches!(outcome, Outcome::Resigned(_)));
+    let (after_signatures, after_hlcs) = stored(&member.device, "foreign");
+    assert_eq!(
+        after_signatures["title"], before_signatures["title"],
+        "the damaged signature is left untouched"
+    );
+    assert_eq!(after_hlcs, before_hlcs, "the HLCs stay unchanged");
+    let preimage = column_sig_preimage_from_parts(
+        "chat_threads",
+        r#"{"id":"foreign"}"#,
+        "title",
+        &before_hlcs["title"],
+        &JsonValue::String("foreign".into()),
+    );
+    assert_eq!(
+        DeviceSigner::of(member.device.db())
+            .expect("the device signer")
+            .verify_column(
+                &preimage,
+                &JsonValue::String(after_signatures["title"].clone()),
+            ),
+        Verdict::Invalid,
+        "normal signature verification is restored after the repair"
     );
 }
 

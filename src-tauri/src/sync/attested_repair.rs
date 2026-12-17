@@ -3,9 +3,10 @@
 //!
 //! Before the attestation (format `0x02`), the upgrade pass signed every stored value with a claim
 //! of authorship, whoever wrote it. Every other device answers `Invalid` to such a claim and refuses
-//! the change group, so a link or a sync loses those values. `Database::resign_rejected_once` of
-//! haex-crdt signs again the values whose stored signature the provider rejects; the provider now
-//! signs a value of another device as an attestation.
+//! the change group, so a link or a sync loses those values. The repair filter proves the stored
+//! signature is an intact `0x01` signature by this device over a value whose HLC names another
+//! device. Only those verified legacy claims are rejected for `Database::resign_rejected_once` to
+//! replace; malformed signatures remain untouched.
 //!
 //! A value of a removed device counts up to that device's limit, also as an attestation (the
 //! verifier checks it), so the repair vouches for nothing the vault would not accept from its
@@ -46,7 +47,9 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     if !signer.own_is_trusted() {
         return Ok(Outcome::RemovedLocalSigner);
     }
-    db.resign_rejected_once(KEY).map(Outcome::Resigned)
+    signer
+        .with_legacy_repair_filter(|| db.resign_rejected_once(KEY))
+        .map(Outcome::Resigned)
 }
 
 fn has_effective_list(q: &mut impl Query) -> haex_crdt::Result<bool> {
