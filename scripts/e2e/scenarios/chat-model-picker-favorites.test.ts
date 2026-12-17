@@ -14,6 +14,7 @@ import {
   railProvider,
   rowOrder,
   rowSelector,
+  openPicker,
   starSelector,
   tabTo,
   trigger,
@@ -30,7 +31,7 @@ scenario('chat-model-picker-favorites', {}, async (ctx) => {
   await connectProvider(instance, alpha, 'Alpha')
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
   await ctx.waitFor('the models of the chosen provider', () =>
     isShown(instance, rowSelector('alpha-1')),
@@ -74,7 +75,7 @@ scenario('chat-model-picker-favorites', {}, async (ctx) => {
     'the picker to close',
     async () => !(await isShown(instance, '[data-testid="chat-model-picker"]')),
   )
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await ctx.waitFor('the favorite to lead the list', async () => {
     const order = await rowOrder(instance)
     return order[0] === 'alpha-2' && order[1] === 'alpha-1'
@@ -111,7 +112,7 @@ scenario('chat-model-picker-favorites', {}, async (ctx) => {
   ctx.step('Ctrl+2 chooses the second row and closes')
 
   // Ctrl+3 with fewer than three rows does nothing.
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
   await instance.click('chat-model-search')
   await instance.typeToFocused(ctrl(3))
@@ -164,7 +165,9 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
   )
   ctx.step('Enter on the trigger opens the picker with the search focused')
 
-  await instance.typeToFocused('beta two')
+  // Match the model name only. Searching for "beta two" also matches the Beta provider name and
+  // therefore intentionally keeps both Beta models in their original order (spec 031 FR-004).
+  await instance.typeToFocused('two')
   await ctx.waitFor('the list to follow the query', async () => {
     const order = await rowOrder(instance)
     return order.length > 0 && order[0] === 'beta-2'
@@ -180,8 +183,12 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
   )
   ctx.step('arrow keys and Enter choose a model')
 
-  // Tab leads from the row to its star; Space stars the model.
-  await tabTo(instance, '[data-testid="chat-model-star"]')
+  // Picking a model can remount the search field while its query remains. Start from it, then Tab
+  // to Beta Two's own star (the query "two" also shows Alpha Two).
+  await instance.exec(
+    `document.querySelector('[data-testid="chat-model-search"]')?.focus()`,
+  )
+  await tabTo(instance, starSelector('beta-2'), 40)
   await instance.typeToFocused(' ')
   await ctx.waitFor('the star to be set', async () =>
     pressed(instance, starSelector('beta-2')),
@@ -189,8 +196,13 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
   ctx.step('Tab reaches the star and Space toggles it')
 
   // A model with levels: back to the search, then the same way to its level.
-  await instance.click('chat-model-search')
-  await instance.typeToFocused(`${KEY.control}a${KEY.release}alpha one`)
+  await instance.exec(
+    `document.querySelector('[data-testid="chat-model-search"]')?.focus()`,
+  )
+  // The chosen model leaves the previous query in place. Clear its three characters explicitly
+  // before searching for Alpha One; this avoids depending on platform-specific Ctrl+A behavior.
+  await instance.typeToFocused(KEY.backspace.repeat(3))
+  await instance.typeToFocused('alpha one')
   await ctx.waitFor('Alpha One to lead the list', async () => {
     const order = await rowOrder(instance)
     return order[0] === 'alpha-1'
@@ -201,9 +213,17 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
     'the levels of Alpha One',
     async () => (await panelState(instance)) === 'selectable',
   )
-  await tabTo(
-    instance,
-    '[data-testid="chat-reasoning-option"][data-value="low"]',
+  await tabTo(instance, '[data-testid="chat-reasoning-option"][tabindex="0"]')
+  await instance.typeToFocused(KEY.arrowDown)
+  await ctx.waitFor(
+    'the low reasoning option to hold focus',
+    async () =>
+      (await focusedTestId(instance)) === 'chat-reasoning-option' &&
+      (await attribute(
+        instance,
+        '[data-testid="chat-reasoning-option"][data-value="low"]',
+        'tabindex',
+      )) === '0',
   )
   await instance.typeToFocused(KEY.enter)
   await ctx.waitFor('the level to be checked', async () => {
@@ -214,7 +234,7 @@ scenario('chat-model-picker-keyboard', {}, async (ctx) => {
     )
     return checked === 'true'
   })
-  ctx.step('Tab reaches a level and Enter sets it')
+  ctx.step('Tab reaches the reasoning group, then arrows and Enter set a level')
 
   await instance.typeToFocused(KEY.escape)
   await ctx.waitFor(
@@ -242,7 +262,7 @@ scenario('chat-model-picker-limit', {}, async (ctx) => {
   await connectProvider(instance, many, 'Bulk')
   await openChat(instance)
 
-  await instance.click('chat-settings-trigger')
+  await openPicker(instance)
   await instance.waitForDisplayed('chat-model-picker')
   await ctx.waitFor(
     'five rows',

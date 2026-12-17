@@ -43,6 +43,16 @@ export const trigger = (instance: Hook) =>
     "return document.querySelector('[data-testid=\"chat-settings-trigger\"]')?.textContent?.trim() ?? ''",
   )
 
+/** Opens the picker with the trigger's keyboard interaction. The Tauri WebDriver click for this
+ * narrow composer control can miss its hit target on Linux; the trigger itself is still tested by
+ * real keyboard input here, and model rows and controls use ordinary pointer clicks below. */
+export async function openPicker(instance: Page): Promise<void> {
+  await instance.exec(
+    `document.querySelector('[data-testid="chat-settings-trigger"]')?.focus()`,
+  )
+  await instance.typeToFocused(KEY.enter)
+}
+
 export const panelState = (instance: Hook) =>
   instance.exec<string | null>(
     "return document.querySelector('[data-testid=\"chat-model-reasoning\"]')?.getAttribute('data-state') ?? null",
