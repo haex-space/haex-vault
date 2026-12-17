@@ -38,16 +38,13 @@ use crate::vault_gate::VaultDb;
 /// Event for haex-vault's window: an extension's state on this device changed.
 pub const EXTENSION_STATUS_CHANGED: &str = "extension-status-changed";
 
-/// Changes to these tables can change what an extension is on this device, authorize its migration
-/// signatures, or report a migration failure that needs another reconciliation attempt.
-pub const WATCHED: [&str; 7] = [
+/// Changes to these tables can change what an extension is on this device.
+pub const WATCHED: [&str; 5] = [
     "extensions",
     "extension_bundles",
     "extension_bundle_files",
     "extension_blobs",
     "extension_migrations",
-    "extension_device_status",
-    "device_lists",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
