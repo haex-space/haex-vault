@@ -4874,7 +4874,8 @@
       "show": "Show sidebar",
       "hide": "Hide sidebar",
       "all": "All contacts",
-      "sync": "Phone sync"
+      "sync": "Phone sync",
+      "settings": "Settings"
     },
     "search": {
       "placeholder": "Search contacts",

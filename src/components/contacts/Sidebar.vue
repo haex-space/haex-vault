@@ -2,7 +2,8 @@
 /**
  * The sidebar of the address book (spec 051, FR-002, FR-003): all contacts, the groups with their
  * counts, rename and delete of a group (new groups come from the header's "+" and the right-click menus), sending a whole group to a phone of the vault
- * (FR-018c), and the way to the sync with the phone. Only ids travel.
+ * (FR-018c), and the ways to the sync with the phone and to the settings of the address book
+ * (FR-015a). Only ids travel.
  */
 import { toast } from 'vue-sonner'
 import type { ContactGroup } from '@bindings/ContactGroup'
@@ -17,6 +18,7 @@ const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useContactsStore()
 const { groupTargetSetAsync } = useContactTargets()
+const { openApp } = useWmTab()
 const actions = useContactsActions()
 
 const activeGroup = computed(() =>
@@ -146,6 +148,13 @@ async function sendAsync(group: ContactGroup, phone: ContactsPhoneSummary) {
           @click="go('/sync')"
         >
           {{ t('contacts.sidebar.sync') }}
+        </SidebarRow>
+        <SidebarRow
+          icon="lucide:settings-2"
+          data-testid="contacts-settings"
+          @click="openApp('system.settings', '/contacts')"
+        >
+          {{ t('contacts.sidebar.settings') }}
         </SidebarRow>
       </div>
     </div>

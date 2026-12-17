@@ -4874,7 +4874,8 @@
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
-      "sync": "Telefon-Abgleich"
+      "sync": "Telefon-Abgleich",
+      "settings": "Einstellungen"
     },
     "search": {
       "placeholder": "Kontakte durchsuchen",

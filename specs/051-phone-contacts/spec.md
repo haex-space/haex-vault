@@ -500,7 +500,7 @@ Empfänger beim Senden offline war.
   Vault-Adresse (FR-009) und Liste der blockierten Vaults (FR-039). Die App „Kontakte“ MUSS dorthin
   verlinken.
   (Ergänzt durch Spec 060: die Karte der eigenen Vault wird nicht mehr in den Einstellungen gewählt, sondern beim Teilen.)
-  (Geändert 2026-12-17: der Abgleich mit dem Telefon steht nicht mehr in den Einstellungen, sondern in der App „Kontakte“ als eigener Ort „Telefon-Abgleich“ (Route `/sync`, Seitenleiste unten); die Kategorie „Kontakte“ behält den Link auf die App und die blockierten Vaults.)
+  (Geändert 2026-12-17: der Abgleich mit dem Telefon steht nicht mehr in den Einstellungen, sondern in der App „Kontakte“ als eigener Ort „Telefon-Abgleich“ (Route `/sync`, Seitenleiste unten, daneben bleibt der Link auf die Einstellungen); die Kategorie „Kontakte“ behält den Link auf die App und die blockierten Vaults.)
 - **FR-016**: Würde ein Abgleich mehr als 10 Kontakte und zugleich mehr als 10 % der mit diesem Telefon
   abgeglichenen Kontakte auf einmal löschen (in welcher Richtung auch immer), MUSS HaexVault das vorher anzeigen und den Nutzer entscheiden lassen: löschen oder die
   betroffenen Kontakte behalten (im Adressbuch beziehungsweise neu ins Telefon schreiben).
