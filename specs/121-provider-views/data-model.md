@@ -48,9 +48,10 @@ membership are kept, FR-013).
 
 ## Stage C
 
-"Sign out" clears the provider's credentials and the vendor's sign-in files inside the vault's home folder, but keeps the
-`providers` row and its id. Reconnect reuses that id, preserving model ids, hidden-model preferences and memberships. The
-installed program and provider settings stay.
+No new stored field. "Sign out" sets the provider row's `credentials` to NULL (a connected row has `Some`, Abacus AI an empty
+marker), deletes Abacus AI's password-manager entry, and empties the row's cached `models`; the row, its id and the program stay.
+The tools keep no sign-in file of their own (a fresh configuration folder per run), so no file is deleted. A connect writes the
+credentials into the same row again.
 
 ## Stage E (direction, see research R6)
 

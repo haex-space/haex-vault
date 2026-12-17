@@ -128,6 +128,23 @@ impl DelegateConnectState {
         }
     }
 
+    /// Whether a sign-in of `vendor` is waiting for the person. A Claude Code sign-in that cannot
+    /// be looked at because another call holds it counts as waiting.
+    pub(crate) fn is_connecting(&self, vendor: &str) -> bool {
+        match DelegateVendor::parse(vendor) {
+            Some(DelegateVendor::Abacus) => self
+                .abacus
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .is_some(),
+            Some(DelegateVendor::Claude) => self
+                .pending_claude
+                .try_lock()
+                .map_or(true, |pending| pending.is_some()),
+            _ => false,
+        }
+    }
+
     /// Ends the sign-in of Abacus that is waiting, if any. Idempotent.
     pub(super) fn cancel_abacus(&self) {
         let mut slot = self.abacus.lock().unwrap_or_else(|p| p.into_inner());

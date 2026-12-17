@@ -51,4 +51,20 @@ export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
       required: ['providerId', 'displayName'],
     },
   }),
+  {
+    ...provider({
+      id: 'settings.provider.signOut',
+      description:
+        'Sign a subscription provider (claude, codex, abacusai) out: its stored credentials and cached models are removed; the provider, its program, grants and profile stay. Refused while a request or a sign-in of the vendor runs. User only.',
+      input: {
+        type: 'object',
+        properties: {
+          vendor: { type: 'string', enum: ['claude', 'codex', 'abacusai'] },
+        },
+        required: ['vendor'],
+      },
+    }),
+    scope: 'guardrails',
+    agentCallable: false,
+  },
 ]

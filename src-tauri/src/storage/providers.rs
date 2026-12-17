@@ -249,6 +249,14 @@ pub fn update_credentials(
     )
 }
 
+/// Removes a provider's stored credentials; the row, its id and everything else stay.
+pub fn clear_credentials(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET credentials = NULL WHERE id = ?1",
+        params![id.to_string()],
+    )
+}
+
 /// Finds the singleton `cli_delegate` provider row for one vendor, if any
 /// (mirrors `providers::local::find_local_provider`'s one-row-per-kind
 /// pattern, scoped further by `adapter`).

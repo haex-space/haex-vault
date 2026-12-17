@@ -297,10 +297,12 @@ registry and see the new locations covered.
   The e-mail address MUST be hidden until the person reveals it (click or key), and hidden again on request, because a
   settings page is often shown on a screen others can see.
   Planning checks what each vendor's tool reports (research item) and records it.
-- **FR-010**: "Sign out" MUST clear the connection credentials HaexVault stores and the program's own sign-in state inside
-  the vault's home folder, keep the installed program and the provider row's id, and ask for confirmation (094 FR-012:
-  nothing outside the vault folder is touched). Reconnecting MUST reuse that id so models, hidden-model preferences and
-  profile membership stay associated. It MUST be refused while a request or a sign-in of this vendor is running.
+- **FR-010**: "Sign out" MUST clear the connection credentials HaexVault stores (the provider row's credentials and, for
+  Abacus AI, its entry of the password manager) and the provider's cached models, keep the installed program and the provider
+  row's id, and ask for confirmation. The tools keep no sign-in of their own (every run gets a disposable configuration
+  folder, 094 FR-011), so nothing outside the vault is touched (094 FR-012). Reconnecting MUST reuse that id so hidden-model
+  preferences, grants and profile membership stay associated; the models are read again by the connect. It MUST be refused
+  while a request or a sign-in of this vendor is running.
 - **FR-011**: The header MUST show the installed version with its rating (tested, not tested, below minimum, blocked; spec
   122), the newest version known and the time of the last check, a "Check for updates" action, and, when a newer
   installable version is known, an "Update" action. The check also runs when the view opens and never at vault open or in

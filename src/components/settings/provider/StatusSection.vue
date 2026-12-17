@@ -47,12 +47,14 @@ const emit = defineEmits<{
   cancel: []
   connect: []
   showSignIn: []
+  signOut: []
   remove: []
 }>()
 
 const { t } = useI18n()
 const text = useProviderText()
 const removeOpen = ref(false)
+const signOutOpen = ref(false)
 
 const icon = computed(() => {
   const found = providerIcon(props.vendor, props.title)
@@ -81,6 +83,11 @@ const removable = computed(() => {
     (usable(status) || status.state === 'needs_reinstall' || props.connected)
   )
 })
+
+function confirmSignOut() {
+  signOutOpen.value = false
+  emit('signOut')
+}
 
 function confirmRemove() {
   removeOpen.value = false
@@ -165,6 +172,16 @@ function confirmRemove() {
           }}
         </UiButton>
       </template>
+      <UiButton
+        v-if="connected"
+        type="button"
+        variant="outline"
+        :disabled="connecting || removing"
+        :data-testid="`cli-delegate-sign-out-${vendor}`"
+        @click="signOutOpen = true"
+      >
+        {{ t('settings.cliDelegate.signOut') }}
+      </UiButton>
       <UiButtonDelete
         v-if="removable"
         :label="t('settings.cliTools.remove')"
@@ -201,6 +218,34 @@ function confirmRemove() {
       :title="t('errors.delegate.approvals_unverified', { name: title })"
       :data-testid="`delegate-approvals-unverified-${vendor}`"
     />
+
+    <ShadcnAlertDialog
+      :open="signOutOpen"
+      @update:open="(value: boolean) => (signOutOpen = value)"
+    >
+      <ShadcnAlertDialogContent>
+        <ShadcnAlertDialogHeader>
+          <ShadcnAlertDialogTitle>{{
+            t('settings.cliDelegate.signOutTitle', { name: title })
+          }}</ShadcnAlertDialogTitle>
+          <ShadcnAlertDialogDescription>
+            {{ t('settings.cliDelegate.signOutBody') }}
+          </ShadcnAlertDialogDescription>
+        </ShadcnAlertDialogHeader>
+        <ShadcnAlertDialogFooter>
+          <ShadcnAlertDialogCancel>{{
+            t('settings.cliTools.cancel')
+          }}</ShadcnAlertDialogCancel>
+          <UiButton
+            variant="destructive"
+            :data-testid="`cli-delegate-sign-out-confirm-${vendor}`"
+            @click="confirmSignOut"
+          >
+            {{ t('settings.cliDelegate.signOut') }}
+          </UiButton>
+        </ShadcnAlertDialogFooter>
+      </ShadcnAlertDialogContent>
+    </ShadcnAlertDialog>
 
     <ShadcnAlertDialog
       :open="removeOpen"

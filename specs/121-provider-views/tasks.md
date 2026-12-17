@@ -188,8 +188,11 @@ then does the view hold every control.
   `settingsProviderActions.ts`; the switch on the row, the display name row in the vendor view and the endpoint view; e2e
   `provider-enabled`. The profile page (083) still lists a switched-off provider's models so a person can move them; they
   are offered to nothing.
-- **C** `feat/121-c-sign-out`: command that clears a vendor's connection and its sign-in files inside the vault home and keeps
-  the program; action `settings.provider.signOut`; confirmation in the Account section.
+- **C** `feat/121-c-sign-out` (built; stacked on B): command `sign_out_cli_delegate` (`providers/sign_out.rs`: credentials
+  NULL, Abacus password-manager entry deleted, cached models emptied, row and program kept; refused while a request or a
+  sign-in of the vendor runs); action `settings.provider.signOut` (guardrails, user only); a "Sign out" button with
+  confirmation in the Status row, shown while connected; "connected" now means a stored row **with** credentials; e2e step in
+  `abacus-connect`.
 - **D** `feat/121-d-endpoint-view`: `ModelServerView` in the frame (status, display name, connection with write-only key);
   `settings.provider.setConnection`.
 - **E** `feat/121-e-models`: the Models section with filter, counts, stars (`useModelFavorites`), switches, enable all/disable

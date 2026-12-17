@@ -44,6 +44,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
   const connect = useActionOrThrow('settings.delegate.connectProvider')
   const submitCode = useActionOrThrow('settings.delegate.submitCode')
   const removeDelegate = useActionOrThrow('settings.delegate.remove')
+  const signOut = useActionOrThrow('settings.provider.signOut')
 
   /** The stored provider of this vendor, when the vault has one. */
   const provider = ref<Provider | null>(null)
@@ -222,6 +223,23 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
   }
 
+  /**
+   * Signs the vendor out (spec 121 FR-010): the credentials and cached models go, the program and
+   * the provider stay. The row says "not signed in" afterwards; a refusal (a request or a sign-in
+   * is running) is a toast and nothing changes.
+   */
+  async function onSignOut() {
+    removing.value = true
+    try {
+      await signOut({ vendor })
+    } catch (e) {
+      toast.error(errString(e), { id: `cli-delegate-sign-out-${vendor}` })
+    } finally {
+      await reloadAsync(true)
+      removing.value = false
+    }
+  }
+
   /** Removes the vendor's program from this vault and cuts its connection. */
   async function onRemove() {
     removing.value = true
@@ -348,6 +366,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     onSubmitEmail,
     onSubmitCode,
     onRefreshModels,
+    onSignOut,
     onRemove,
   }
 }

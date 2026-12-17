@@ -37,6 +37,9 @@ mod providers_tests;
 pub mod refresh_all;
 #[cfg(test)]
 mod refresh_all_tests;
+pub(crate) mod sign_out;
+#[cfg(test)]
+mod sign_out_tests;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
