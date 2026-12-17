@@ -30,9 +30,15 @@ Expected: all green; `check:provider-rows` covers every state of the table in re
    nothing is stored. Type an address nobody listens on: it is stored, a toast says the models could not be read, the old models
    stay. Type the right address: the models are read. The key row says whether a key is stored and never shows it; a new key
    replaces it, "Remove key" removes it. Delete asks and names grants and profile membership.
+9. Open a provider with models: the Models group says how many models, favorites and hidden ones there are, with "Enable all",
+   "Disable all" and a filter. Star a model (it moves to Favorites and shows in the picker's favorites), switch another off (it
+   moves to the Hidden group and leaves the picker, the search and the extension model lists; a chat already using it keeps
+   working), refresh (it stays hidden). Add a model by its identifier: it is offered like a listed one, survives a refresh, can
+   be renamed and removed; an identifier that is listed already is explained under its field. Switch every model off: the
+   provider has no entry in the picker's rail and the view says so.
 
 ## E2E
 
-`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario, and `provider-enabled` (stage B) and `provider-connection` (stage D: address problem, failed read keeps models, key write-only) (list shows
+`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario, and `provider-enabled` (stage B) and `provider-connection` (stage D: address problem, failed read keeps models, key write-only) and `provider-models` (stage E: hide, refresh, add, enable and disable all, remove) (list shows
 the states, a row opens its view, back returns, the endpoint row opens the endpoint page). E2E runs only on `main` or by
 `workflow_dispatch` on the branch (`gh workflow run ci.yml --ref <branch>`).

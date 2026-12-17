@@ -37,6 +37,9 @@ pub enum SourceKind {
     Imported,
     /// An `api_key` / remote provider's model — never has a local file.
     Provider,
+    /// A model the person added by its identifier (spec 121 FR-023): a provider's refresh keeps it
+    /// and never lists it as its own. Stored as text, so no migration is needed.
+    UserAdded,
 }
 
 impl SourceKind {
@@ -46,6 +49,7 @@ impl SourceKind {
             SourceKind::Huggingface => "huggingface",
             SourceKind::Imported => "imported",
             SourceKind::Provider => "provider",
+            SourceKind::UserAdded => "user_added",
         }
     }
 
@@ -54,6 +58,7 @@ impl SourceKind {
             "catalog" => SourceKind::Catalog,
             "huggingface" => SourceKind::Huggingface,
             "imported" => SourceKind::Imported,
+            "user_added" => SourceKind::UserAdded,
             // Unknown/legacy values fall back to `provider`, the migration
             // default — never misclassified as `catalog`/`huggingface`.
             _ => SourceKind::Provider,
@@ -205,6 +210,28 @@ pub fn list_models_by_provider(
     )
 }
 
+/// Renames a model the person added; a listed model keeps the name its provider gave it. Returns
+/// whether a row changed.
+pub fn rename_user_added(
+    tx: &mut CrdtTransaction<'_>,
+    id: &str,
+    name: &str,
+) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE models SET name = ?1 WHERE id = ?2 AND source_kind = 'user_added'",
+        params![name, id],
+    )
+}
+
+/// Deletes a model the person added; a listed model is never deleted here. Returns whether a row
+/// went.
+pub fn delete_user_added(tx: &mut CrdtTransaction<'_>, id: &str) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "DELETE FROM models WHERE id = ?1 AND source_kind = 'user_added'",
+        params![id],
+    )
+}
+
 /// Lists all models across every provider.
 pub fn list_all_models(q: &mut impl Query) -> haex_crdt::Result<Vec<ModelRow>> {
     q.query_map(
@@ -311,9 +338,10 @@ pub fn replace_provider_models(
     }
 
     let keep: HashSet<&str> = fresh.iter().map(|m| m.id.as_str()).collect();
+    // A model the person added stays through every refresh (spec 121 FR-022).
     let stale: Vec<String> = tx
         .query_map(
-            "SELECT id FROM models WHERE provider_id = ?1",
+            "SELECT id FROM models WHERE provider_id = ?1 AND source_kind <> 'user_added'",
             params![provider_id.to_string()],
             |r| r.get::<_, String>(0),
         )?

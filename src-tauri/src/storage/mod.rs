@@ -21,6 +21,9 @@ pub mod chat_messages;
 #[cfg(test)]
 mod chat_messages_tests;
 pub mod chat_threads;
+pub mod hidden_models;
+#[cfg(test)]
+mod hidden_models_tests;
 pub mod known_devices;
 #[cfg(test)]
 mod known_devices_tests;

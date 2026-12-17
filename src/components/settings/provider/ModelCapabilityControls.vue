@@ -1,0 +1,150 @@
+<script setup lang="ts">
+/**
+ * What a model of an OpenAI-compatible server does not say about itself (spec 055 FR-019, spec 121
+ * FR-023): whether it takes images and which effort levels it knows, as the person states it. What
+ * the server does say is shown as it is and needs no choice; a statement holds through every later
+ * read of the models; "Nicht angegeben" and an empty field withdraw it. Writes run the catalog
+ * action `settings.servers.setModelCapabilities`; the parent reloads on `changed`.
+ */
+import { toast } from 'vue-sonner'
+import type { ProviderModel } from '~/composables/useProviders'
+import type { SettingsSelectOption } from '~/components/settings/Select.vue'
+import {
+  acceptsImagesOf,
+  imagesChoice,
+  imagesReported,
+  kindOf,
+  LEVEL_SUGGESTION,
+  levelsText,
+  parseLevels,
+  showsLevels,
+  suggestsLevels,
+  type ImagesChoice,
+} from '~/lib/models/servers'
+
+const props = defineProps<{ model: ProviderModel }>()
+const emit = defineEmits<{ changed: [] }>()
+
+const { t } = useI18n()
+const { errString } = useErrorString()
+const fieldLabels = useFieldLabels()
+const setCapabilities = useActionOrThrow(
+  'settings.servers.setModelCapabilities',
+)
+
+const levels = ref(levelsText(props.model.capabilities?.user?.effortLevels))
+watch(
+  () => props.model.capabilities?.user?.effortLevels,
+  (stated) => {
+    levels.value = levelsText(stated)
+  },
+)
+
+const imagesOptions = computed<SettingsSelectOption[]>(() =>
+  (['unstated', 'yes', 'no'] as const).map((value) => ({
+    value,
+    label: t(`settings.modelServers.images.${value}`),
+  })),
+)
+
+const levelsChanged = computed(
+  () =>
+    levels.value !== levelsText(props.model.capabilities?.user?.effortLevels),
+)
+
+/** Stores both statements of the model at once: a field left out is not stated. */
+async function stateAsync(images: ImagesChoice, text: string) {
+  const acceptsImages = acceptsImagesOf(images)
+  const effortLevels = parseLevels(text)
+  try {
+    await setCapabilities({
+      modelId: props.model.id,
+      ...(acceptsImages === null ? {} : { acceptsImages }),
+      ...(effortLevels === null ? {} : { effortLevels }),
+    })
+  } catch (error) {
+    toast.error(errString(error))
+  }
+  emit('changed')
+}
+
+function setImagesAsync(choice: string) {
+  return stateAsync(
+    choice as ImagesChoice,
+    levelsText(props.model.capabilities?.user?.effortLevels),
+  )
+}
+
+function setLevelsAsync() {
+  return stateAsync(imagesChoice(props.model.capabilities?.user), levels.value)
+}
+
+/** One click takes the common levels for a model that reasons; the field stays editable. */
+function suggestLevelsAsync() {
+  levels.value = levelsText(LEVEL_SUGGESTION)
+  return setLevelsAsync()
+}
+
+const reported = computed(() => imagesReported(props.model.capabilities))
+</script>
+
+<template>
+  <div class="flex flex-wrap items-end gap-2">
+    <template v-if="kindOf(model.capabilities) === 'text'">
+      <span
+        v-if="reported !== null"
+        class="text-sm text-muted-foreground"
+        :data-testid="`model-server-images-${model.name}`"
+      >
+        {{
+          t(
+            reported
+              ? 'settings.modelServers.imagesReportedYes'
+              : 'settings.modelServers.imagesReportedNo',
+          )
+        }}
+      </span>
+      <SettingsSelect
+        v-else
+        :model-value="imagesChoice(model.capabilities?.user)"
+        :options="imagesOptions"
+        :aria-label="t('settings.modelServers.imagesOf', { name: model.name })"
+        class="w-48"
+        :data-testid="`model-server-images-${model.name}`"
+        @update:model-value="setImagesAsync($event)"
+      />
+    </template>
+    <template v-if="showsLevels(model.capabilities)">
+      <div class="min-w-48 flex-1">
+        <UiInput
+          :id="`model-server-levels-${model.id}`"
+          v-model="levels"
+          :label="t('settings.modelServers.levels')"
+          :labels="fieldLabels.input.value"
+          label-bg="var(--muted)"
+          autocomplete="off"
+          placeholder="low, medium, high"
+          :data-testid="`model-server-levels-${model.name}`"
+          @keyup.enter="setLevelsAsync"
+        />
+      </div>
+      <UiButton
+        v-if="levelsChanged"
+        type="button"
+        variant="outline"
+        @click="setLevelsAsync"
+      >
+        {{ t('settings.modelServers.saveLevels') }}
+      </UiButton>
+      <UiButton
+        v-else-if="suggestsLevels(model.capabilities)"
+        type="button"
+        variant="outline"
+        :data-testid="`model-server-suggest-levels-${model.name}`"
+        @click="suggestLevelsAsync"
+      >
+        {{ levelsText(LEVEL_SUGGESTION) }}
+      </UiButton>
+    </template>
+  </div>
+</template>

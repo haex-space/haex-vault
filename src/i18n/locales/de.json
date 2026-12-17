@@ -2026,6 +2026,31 @@
       "remove": "Entfernen"
     },
     "providers": {
+      "models": {
+        "favorites": "Favoriten",
+        "hiddenGroup": "Ausgeblendet",
+        "favoritesCount": "keine Favoriten | ein Favorit | {n} Favoriten",
+        "hiddenCount": "keines ausgeblendet | eines ausgeblendet | {n} ausgeblendet",
+        "enableAll": "Alle einschalten",
+        "disableAll": "Alle ausschalten",
+        "filter": "Modelle filtern",
+        "filterPlaceholder": "Name oder Kennung",
+        "noMatch": "Kein Modell passt zum Filter.",
+        "allHidden": "Alle Modelle sind ausgeblendet. Der Anbieter erscheint nicht in der Modellauswahl.",
+        "offer": "{name} anbieten",
+        "added": "von dir hinzugefügt",
+        "name": "Name",
+        "remove": "{name} entfernen",
+        "addTitle": "Modell hinzufügen",
+        "addHint": "Für ein neues Modell vor dem nächsten Lesen oder eines, das der Server nicht auflistet. Es wird wie ein gelistetes angeboten.",
+        "addIdentifier": "Kennung des Modells",
+        "addName": "Name (optional)",
+        "addButton": "Hinzufügen",
+        "addProblem": {
+          "empty": "Gib die Kennung des Modells an.",
+          "listed": "Dieses Modell ist schon in der Liste."
+        }
+      },
       "row": {
         "update": "Update"
       },
@@ -3099,7 +3124,11 @@
         "setEnabled": "Anbieter ein- oder ausschalten",
         "setDisplayName": "Anzeigenamen eines Anbieters festlegen",
         "signOut": "Anbieter abmelden",
-        "setConnection": "Adresse oder Schlüssel eines Servers ändern"
+        "setConnection": "Adresse oder Schlüssel eines Servers ändern",
+        "setModelsHidden": "Modelle eines Anbieters ein- oder ausblenden",
+        "addModel": "Modell zu einem Anbieter hinzufügen",
+        "renameModel": "Hinzugefügtes Modell umbenennen",
+        "removeModel": "Hinzugefügtes Modell entfernen"
       }
     },
     "scopes": {
