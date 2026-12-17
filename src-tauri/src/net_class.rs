@@ -22,13 +22,21 @@ pub enum AddressClass {
 }
 
 impl AddressClass {
-    /// The class of `ip`. An IPv6 address that carries an IPv4 address (IPv4-mapped, the
-    /// deprecated IPv4-compatible form, NAT64 `64:ff9b::/96`) has the class of that IPv4 address.
+    /// The class of `ip`. An IPv4-mapped address (`::ffff:a.b.c.d`) has the class of the IPv4
+    /// address it carries: the kernel delivers it as that address. A translated form (NAT64
+    /// `64:ff9b::/96`, the deprecated IPv4-compatible form) is classed by the IPv4 address it
+    /// carries too, except that a carried loopback or unspecified address is `LocalNetwork`: a
+    /// gateway translates the packet away from this device, so it is never "a program on this
+    /// computer" (spec 123 FR-011).
     pub fn of_ip(ip: IpAddr) -> Self {
         match ip {
             IpAddr::V4(v4) => Self::of_v4(v4),
             IpAddr::V6(v6) => match embedded_ipv4(v6) {
-                Some(v4) => Self::of_v4(v4),
+                Some(Embedded::Mapped(v4)) => Self::of_v4(v4),
+                Some(Embedded::Translated(v4)) => match Self::of_v4(v4) {
+                    Self::Loopback => Self::LocalNetwork,
+                    other => other,
+                },
                 None => Self::of_v6(v6),
             },
         }
@@ -67,12 +75,18 @@ impl AddressClass {
     }
 }
 
-/// The IPv4 address `ip` carries, if it carries one: `::ffff:a.b.c.d`, the deprecated
-/// `::a.b.c.d` (not `::` and not `::1`, which are addresses of their own), and the NAT64 prefix
-/// `64:ff9b::/96` (RFC 6052), which a gateway forwards to that IPv4 address.
-fn embedded_ipv4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+/// How an IPv6 address carries an IPv4 address.
+enum Embedded {
+    /// `::ffff:a.b.c.d`: delivered by this device's own stack as the IPv4 address.
+    Mapped(Ipv4Addr),
+    /// NAT64 `64:ff9b::/96` (RFC 6052) and the deprecated `::a.b.c.d` (not `::` and not `::1`,
+    /// which are addresses of their own): forwarded to the IPv4 address by a translator.
+    Translated(Ipv4Addr),
+}
+
+fn embedded_ipv4(ip: Ipv6Addr) -> Option<Embedded> {
     if let Some(mapped) = ip.to_ipv4_mapped() {
-        return Some(mapped);
+        return Some(Embedded::Mapped(mapped));
     }
     let segments = ip.segments();
     let low = || {
@@ -80,9 +94,10 @@ fn embedded_ipv4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
         Ipv4Addr::new(a, b, c, d)
     };
     if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
-        return Some(low());
+        return Some(Embedded::Translated(low()));
     }
-    (segments[..6] == [0; 6] && !ip.is_unspecified() && !ip.is_loopback()).then(low)
+    (segments[..6] == [0; 6] && !ip.is_unspecified() && !ip.is_loopback())
+        .then(|| Embedded::Translated(low()))
 }
 
 #[cfg(test)]
