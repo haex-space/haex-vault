@@ -342,6 +342,10 @@ impl SharesEnv for TauriSharesEnv {
         &self.confirm
     }
 
+    fn published_vault_is_restricted(&self) -> bool {
+        self.app.state::<AppState>().published_vault_is_restricted()
+    }
+
     fn storages(&self) -> Option<crate::files::peer::serve::storage::StorageOpener> {
         Some(crate::files::browser_commands::storage_opener(&self.app))
     }

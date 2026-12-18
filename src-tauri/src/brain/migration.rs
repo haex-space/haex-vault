@@ -1,0 +1,43 @@
+//! The brain's schema migrations as part of the vault's migration source (haex-brain T066).
+//!
+//! `brain-store` embeds its numbered `schema/NNNN_name.sql` files. Each one is registered here under
+//! `brain_NNNN_name` with its SQL as it ships, never copied into the vault. haex-crdt applies a
+//! source's pending migrations in the order of their names: every vault migration name starts with
+//! a digit and `b` sorts after every digit, so the brain's migrations run after the vault's,
+//! `0002_known_devices` included, which their device-scoped tables reference, and among themselves
+//! in brain's four-digit order.
+//!
+//! haex-crdt records them in the vault's ledger `haex_app_migrations_no_sync`.
+//! `brain_store::migrate::migrate` never runs in the vault, so its ledger `brain_schema_migrations`,
+//! which keeps the CLI's state and has no `_no_sync` suffix, is never created here.
+//!
+//! The brain's tables without the suffix are CRDT-tracked; its `_no_sync` tables follow ADR-0018
+//! with a foreign key to `known_devices` (`ON DELETE CASCADE`). `claim_fts_no_sync` is the
+//! exception: an FTS5 virtual table cannot carry a foreign key, so `brain-store` checks its device
+//! before every write.
+
+use std::collections::BTreeMap;
+
+use haex_crdt::MigrationName;
+
+#[cfg(test)]
+#[path = "migration_tests.rs"]
+mod tests;
+
+/// What every brain migration name starts with.
+pub const BRAIN_MIGRATION_PREFIX: &str = "brain_";
+
+/// The name of the brain migration file `file_name` in the vault's migration source.
+fn vault_name(file_name: &str) -> MigrationName {
+    let stem = file_name.strip_suffix(".sql").unwrap_or(file_name);
+    MigrationName::from(format!("{BRAIN_MIGRATION_PREFIX}{stem}"))
+}
+
+/// Adds the brain's numbered migrations to the vault's migration set `m`.
+pub fn register(m: &mut BTreeMap<MigrationName, String>) {
+    let migrations = brain_store::migrate::shared_migrations()
+        .expect("brain-store ships its migrations numbered once each");
+    for migration in migrations {
+        m.insert(vault_name(migration.name), migration.sql.to_owned());
+    }
+}

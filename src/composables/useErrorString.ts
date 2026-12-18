@@ -60,6 +60,7 @@ export function useErrorString() {
         return t('errors.vaultAlreadyOpenElsewhere')
       if (kind === 'VaultAlreadyActive') return t('errors.vaultAlreadyActive')
       if (kind === 'VaultClosed') return t('errors.vaultClosed')
+      if (kind === 'PublishedTestVault') return t('errors.publishedTestVault')
       if (kind === 'TransactionTooLarge') return t('errors.transactionTooLarge')
       // Spec 043 (contract picked-file.md): a chosen file that gives nothing back, a full device.
       if (kind === 'Unreadable') return t('errors.unreadable')

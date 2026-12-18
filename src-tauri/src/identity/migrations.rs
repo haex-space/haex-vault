@@ -183,9 +183,11 @@ use super::migrations_voice::VOICE_0050;
 /// - 49: `0078_agent_profile_notice` (spec 083 PR N) adds no CRDT-tracked table; the version rises
 ///   so that a build that still knows an active profile and writes its preference and the
 ///   `{subject}:{profile}` member rows is refused by the sync handshake (FR-036).
-/// - 50: `0080_providers_enabled` and `0081_providers_display_name` (spec 121) added `enabled` and `display_name` to the
+/// - 50: `brain_0000_base` to `brain_0003_page_link_immutability` (haex-brain T066) added the
+///   brain's CRDT-tracked tables.
+/// - 51: `0080_providers_enabled` and `0081_providers_display_name` (spec 121) added `enabled` and `display_name` to the
 ///   CRDT-tracked `providers`.
-pub const HAEX_TRIGGER_VERSION: i32 = 50;
+pub const HAEX_TRIGGER_VERSION: i32 = 51;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -480,6 +482,9 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
         MigrationName::from("0081_providers_display_name"),
         PROVIDERS_DISPLAY_NAME_0081.to_owned(),
     );
+    // haex-brain T066: the brain's numbered schema files, named `brain_*` so they follow every
+    // vault migration in brain's order.
+    crate::brain::migration::register(&mut m);
 
     Arc::new(StaticMigrationSource(m))
 }

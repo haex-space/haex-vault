@@ -47,6 +47,13 @@ function frameWithBackend() {
     },
     '~/lib/extensions/mcpRelay': {},
     '~/lib/extensions/shim-protocol': {},
+    '~/lib/extensions/frame-shim-channel': {
+      createFrameShimChannel: () => ({
+        close: () => {},
+        start: () => {},
+        post: () => {},
+      }),
+    },
     '~/lib/wm/keybindings': {
       detectPlatform: () => 'linux',
       embeddedShortcuts: () => [],

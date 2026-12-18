@@ -106,7 +106,7 @@ pub enum LinkMessage {
     Applied { done: u64, page_done: bool },
     /// H → N: confirms that the main device has shown this progress value.
     AppliedAck { done: u64 },
-    /// N → H, on `haex-link-resume/1`: continues the link `link_id` after a break, with what the
+    /// N → H, on `haex-link-resume/2`: continues the link `link_id` after a break, with what the
     /// vault of N already holds. Replaces the unused [`LinkMessage::Resume`] above, which stays
     /// where it is so that no variant index moves (spec 106, contracts/wire.md).
     ResumeHello {
@@ -115,6 +115,8 @@ pub enum LinkMessage {
         nonce_n: [u8; 32],
         /// Progress per origin of N's vault: the main device sends what N lacks.
         vector: Vector,
+        /// The schema this device will receive the snapshot under.
+        schema: crate::sync::wire::SchemaVersion,
         mac_n: [u8; 32],
     },
     /// H → N: accepts the continuation; the pages and the `Transfer` follow as in the first
@@ -124,6 +126,8 @@ pub enum LinkMessage {
         nonce_h: [u8; 32],
         /// What the pages that follow add up to.
         total_remaining: u64,
+        /// The schema this device will send the snapshot under.
+        schema: crate::sync::wire::SchemaVersion,
         mac_h: [u8; 32],
     },
     /// H → N: right after the accepted decision, and right after `ResumeAccept` on a

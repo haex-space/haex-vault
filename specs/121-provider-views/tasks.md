@@ -181,7 +181,7 @@ then does the view hold every control.
 ## Later stages (one line each; tasked when Stage B is merged)
 
 - **B** `feat/121-b-enabled-name` (built; stacked on A): `Row.vue` `trailing` slot; migrations `0080_providers_enabled` and
-  `0081_providers_display_name` (one statement each) with `HAEX_TRIGGER_VERSION` 50; `Provider.enabled` / `display_name`,
+  `0081_providers_display_name` (one statement each) with `HAEX_TRIGGER_VERSION` 51; `Provider.enabled` / `display_name`,
   `shown_name()`; commands `set_provider_enabled`, `set_provider_display_name`; the `enabled` filter where a provider is offered
   or contacted (`model_jobs::candidates::job_models` for extension grants and agents, `refresh_all`, `load_api_key_model`, the
   chat model inventory); actions `settings.provider.setEnabled`, `settings.provider.setDisplayName` in

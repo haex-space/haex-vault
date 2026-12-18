@@ -9,6 +9,37 @@ use crate::files::share::{FileShareItemKind, FileShareLevel};
 use crate::files::{FilesErrorCode, SourceRef};
 use crate::sync::test_support::Member;
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn published_vaults_refuse_every_share_mutation_before_storing_a_share() {
+    let (anna, _ben) = anna_and_ben().await;
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let here = Here {
+        db: &anna.db,
+        device: &anna.uuid,
+        own: &own,
+        published_vault_restricted: true,
+    };
+
+    let refused = super::save(&here, args(&anna.root(), "Alles", Vec::new()))
+        .await
+        .expect_err("published test vault cannot share");
+    assert_eq!(refused.code, FilesErrorCode::Blocked);
+    assert_eq!(
+        super::revoke(&here, "missing".into(), "missing".into())
+            .await
+            .expect_err("published test vault cannot revoke shares")
+            .code,
+        FilesErrorCode::Blocked
+    );
+    assert_eq!(
+        super::delete(&here, "missing".into())
+            .await
+            .expect_err("published test vault cannot delete shares")
+            .code,
+        FilesErrorCode::Blocked
+    );
+}
+
 fn grant(vault: [u8; 32], level: FileShareLevel) -> FileShareGrantInput {
     FileShareGrantInput {
         vault_pubkey: crate::sync::keys::hex(&vault),
@@ -44,6 +75,7 @@ async fn a_folder_of_this_device_is_shared_once_with_a_contact() {
         db: &anna.db,
         device: &anna.uuid,
         own: &own,
+        published_vault_restricted: false,
     };
 
     let share = super::save(
@@ -117,6 +149,7 @@ async fn only_vaults_with_a_stored_card_get_a_grant() {
         db: &anna.db,
         device: &anna.uuid,
         own: &own,
+        published_vault_restricted: false,
     };
     let refused = super::save(
         &here,
@@ -143,6 +176,7 @@ async fn haexs_own_data_is_never_shared() {
         db: &anna.db,
         device: &anna.uuid,
         own: &own,
+        published_vault_restricted: false,
     };
     let refused = super::save(&here, args(&anna.own_place(), "haex-vault", Vec::new()))
         .await
@@ -158,6 +192,7 @@ async fn another_own_device_changes_name_and_grants_but_not_the_root() {
         db: &anna.db,
         device: &anna.uuid,
         own: &own,
+        published_vault_restricted: false,
     };
     let share = super::save(&here, args(&anna.root(), "Alles", Vec::new()))
         .await
@@ -168,6 +203,7 @@ async fn another_own_device_changes_name_and_grants_but_not_the_root() {
         db: &anna.db,
         device: &elsewhere,
         own: &own,
+        published_vault_restricted: false,
     };
     let mut change = args(
         &anna.root().join("woanders"),
@@ -210,6 +246,7 @@ async fn a_folder_of_a_storage_is_shared_by_its_window_path_and_another_devices_
         db: &anna.db,
         device: &anna.uuid,
         own: &own,
+        published_vault_restricted: false,
     };
     let of = |storage_id: &str, path: &str| FileShareSaveArgs {
         share_id: None,

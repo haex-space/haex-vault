@@ -22,6 +22,7 @@ pub mod runner;
 pub mod store;
 pub mod suite;
 pub mod suites;
+pub mod vault_builder;
 pub mod window_checks;
 
 /// The kind of the runs, results and saved reports in the registry of spec 112.
@@ -58,6 +59,9 @@ mod measurement_tests;
 #[cfg(test)]
 #[path = "owner_tests.rs"]
 mod owner_tests;
+#[cfg(test)]
+#[path = "published_refusals_tests.rs"]
+mod published_refusals_tests;
 #[cfg(test)]
 #[path = "report_tests.rs"]
 mod report_tests;

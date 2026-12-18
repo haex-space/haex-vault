@@ -157,6 +157,29 @@ impl LinkVault {
         })
     }
 
+    /// Writes why the link ended into `link-failure.log` in the data folder, next to the `vaults`
+    /// folder. The diagnostic log of a vault is attached only after unlocking and goes with the
+    /// vault folder when the link fails, so without this the new device keeps no trace of the
+    /// reason. Never fails the link.
+    pub fn note_failure(&self, reason: &str) {
+        use std::io::Write as _;
+        // `<data>/vaults/<name>/<database file>`.
+        let Some(root) = self.db_path.ancestors().nth(3) else {
+            return;
+        };
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let written = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(root.join("link-failure.log"))
+            .and_then(|mut file| writeln!(file, "[unix {seconds}] {}: {reason}", self.name));
+        if let Err(error) = written {
+            log::warn!("sync: the reason a link ended could not be written: {error}");
+        }
+    }
+
     /// The link did not finish: closes the vault and removes it.
     pub fn discard(self) {
         let Self { db, db_path, .. } = self;
