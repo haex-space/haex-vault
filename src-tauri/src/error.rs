@@ -464,6 +464,16 @@ pub enum HaexError {
         kind_id: String,
     },
 
+    /// The kind is deleted only at the person's own risk (spec 112 FR-015) and the call did not
+    /// carry their acknowledgement of the warning. Nothing was changed.
+    #[error(
+        "{kind_id} is deleted only at the person's own risk, after they acknowledge the warning"
+    )]
+    LocalDataNeedsAcknowledgement {
+        #[serde(rename = "kindId")]
+        kind_id: String,
+    },
+
     /// The kind is in use or already being deleted. Nothing was changed; trying again later is fine.
     #[error("{kind_id} is in use: {reason}")]
     LocalDataBusy {
