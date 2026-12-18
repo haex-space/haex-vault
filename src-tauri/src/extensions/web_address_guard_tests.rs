@@ -65,7 +65,10 @@ async fn a_connection_to_an_own_port_is_refused_after_the_connect() {
         .send()
         .await
         .expect("the listener answers");
-    let error = refuse_own_peer(&get(), response.remote_addr()).expect_err("an own peer");
+    let peer = response.remote_addr();
+    let Err(error) = refuse_own_peer(&get(), peer) else {
+        panic!("an own peer: the connection has the address {peer:?}, the own port is {port}");
+    };
     assert_eq!(error.code.as_u16(), 1002, "{error:?}");
     assert_eq!(details(&error)["reason"], "refused_address");
     drop(done);
