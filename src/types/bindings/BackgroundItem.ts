@@ -4,11 +4,11 @@ import type { ActivityKind } from "./ActivityKind";
 /**
  * One running item with the extension it belongs to.
  */
-export type BackgroundItem = { extensionId: string, extensionName: string, 
+export type BackgroundItem = { extensionId: string, extensionName: string,
 /**
  * Whether the extension has a backend: only then does closing its last frame ask.
  */
-hasBackend: boolean, kind: ActivityKind, id: string, 
+hasBackend: boolean, kind: ActivityKind, id: string,
 /**
  * Milliseconds since the Unix epoch.
  */

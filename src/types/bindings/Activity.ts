@@ -4,15 +4,15 @@ import type { ActivityKind } from "./ActivityKind";
 /**
  * One running item.
  */
-export type Activity = { kind: ActivityKind, 
+export type Activity = { kind: ActivityKind,
 /**
  * The item's key in its registry: a session id, a rule id, a lobby id, `account/mailbox`, a job id.
  */
-id: string, 
+id: string,
 /**
  * Milliseconds since the Unix epoch.
  */
-startedAt: number, 
+startedAt: number,
 /**
  * Whether the user may keep it running when its last frame closes. A file watch only a
  * frame's chooser allowed ends with that frame, and a model job always does.

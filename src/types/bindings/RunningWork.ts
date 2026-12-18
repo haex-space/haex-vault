@@ -4,15 +4,15 @@ import type { KeptItem } from "./KeptItem";
 /**
  * What a change of one extension would stop.
  */
-export type RunningWork = { 
+export type RunningWork = {
 /**
  * Backend calls running now.
  */
-invocations: number, 
+invocations: number,
 /**
  * A running call waits for the user's answer to a dialog: waiting would wait for the user.
  */
-userWaiting: boolean, 
+userWaiting: boolean,
 /**
  * Background activity that ends with the change.
  */

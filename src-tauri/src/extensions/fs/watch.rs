@@ -226,6 +226,9 @@ impl Watches {
     pub fn activity(&self) -> Vec<(uuid::Uuid, crate::extensions::background::Activity)> {
         Vec::new()
     }
+    pub fn stop(&self, _extension_id: uuid::Uuid, _rule_id: &str) -> bool {
+        false
+    }
     pub fn end_frame(&self, _frame: &str) {}
     pub fn end_all(&self, _extension_id: uuid::Uuid) {}
     pub fn end_unless(&self, _allowed: impl Fn(uuid::Uuid, &std::path::Path) -> bool) {}
