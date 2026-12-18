@@ -35,6 +35,7 @@ pub enum ActivityKind {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct Activity {
+    #[ts(inline)]
     pub kind: ActivityKind,
     /// The item's key in its registry: a session id, a rule id, a lobby id, `account/mailbox`, a job id.
     pub id: String,

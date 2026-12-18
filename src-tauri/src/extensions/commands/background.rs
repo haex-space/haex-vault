@@ -24,6 +24,7 @@ pub struct BackgroundItem {
     pub extension_name: String,
     /// Whether the extension has a backend: only then does closing its last frame ask.
     pub has_backend: bool,
+    #[ts(inline)]
     pub kind: ActivityKind,
     pub id: String,
     /// Milliseconds since the Unix epoch.

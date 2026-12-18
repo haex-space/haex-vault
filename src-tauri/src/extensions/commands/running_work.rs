@@ -39,6 +39,7 @@ pub(crate) fn mode_of(choice: Option<RunningChoice>) -> ChangeMode {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct KeptItem {
+    #[ts(inline)]
     pub kind: ActivityKind,
     pub id: String,
 }
@@ -53,6 +54,7 @@ pub struct RunningWork {
     /// A running call waits for the user's answer to a dialog: waiting would wait for the user.
     pub user_waiting: bool,
     /// Background activity that ends with the change.
+    #[ts(inline)]
     pub kept: Vec<KeptItem>,
 }
 

@@ -6,7 +6,7 @@
 import type { Activity } from '@bindings/Activity'
 import type { BackgroundItem } from '@bindings/BackgroundItem'
 import type { ActivityKind } from '@bindings/ActivityKind'
-import type { CloseGuardResult } from '~/lib/wm/types'
+import type { CloseGuardResult } from '../wm/types.ts'
 
 export type { ActivityKind }
 export type ActivityItem = Activity
