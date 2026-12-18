@@ -18,6 +18,7 @@ import {
   runComposable,
 } from './lib/chat-state-harness.ts'
 import { loadScriptSetup } from './lib/script-setup-sandbox.ts'
+import { errorKey } from '../src/lib/onboarding/errorKey.ts'
 
 const repoRoot = resolvePath(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -69,7 +70,10 @@ function loadCreateSheet(
     'src/components/onboarding/CreateSheet.vue',
     ['onSubmit', 'name', 'passphrase', 'passphraseConfirm'],
     {
-      imports: { 'vue-sonner': sonner },
+      imports: {
+        'vue-sonner': sonner,
+        '~/lib/onboarding/errorKey': { errorKey },
+      },
       useInstance,
       useFieldLabels: () => ({
         input: { value: {} },
