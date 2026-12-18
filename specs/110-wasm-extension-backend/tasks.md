@@ -665,7 +665,7 @@ T091 and T093, then quickstart 4a.
       are combined into the one guard the tab holds (a tab has a single guard slot).
       _Done differently:_ the repository has no vitest; the pure parts (`src/lib/extensions/backgroundActivity.ts`: tracker,
       reconciliation, the guard's result and choices) are tested by `scripts/check-extensions-background.ts` (`pnpm
-  check:extensions`). The tab's guard is registered once at mount (`useExtensionCloseGuard.ts`) and decides when the tab
+check:extensions`). The tab's guard is registered once at mount (`useExtensionCloseGuard.ts`) and decides when the tab
       closes whether to ask, so it needs no re-registration when the activity changes.
 - [x] T092 [US5] Frontend: add optional `choices` to `CloseGuardResult` (`src/lib/wm/types.ts`), render them in
       `src/components/wm/CloseConfirm.vue` through `useWmCloseConfirm.ts` (a guard without `choices` renders as today), listen to
