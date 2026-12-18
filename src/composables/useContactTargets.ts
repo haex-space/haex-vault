@@ -48,5 +48,5 @@ export function useContactTargets() {
 export function useAccountLabel() {
   const { t } = useI18n()
   return (accountType: string, name: string) =>
-    accountLine(accountType, name, t('settings.contacts.phone.localAccount'))
+    accountLine(accountType, name, t('contacts.sync.localAccount'))
 }

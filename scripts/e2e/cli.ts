@@ -17,7 +17,7 @@ import {
   targetDirectory,
 } from './lib/build.ts'
 import type { ApplicationInfo } from './lib/build.ts'
-import { buildNostrRelay } from './lib/nostr-relay.ts'
+import { BUILT_VARIABLE, buildNostrRelay } from './lib/nostr-relay.ts'
 import { checkPreflight } from './lib/preflight.ts'
 import type { ToolFacts, ToolName } from './lib/preflight.ts'
 import { newMarker, stopGroup, stopRun, sweepOrphans } from './lib/processes.ts'
@@ -407,12 +407,18 @@ function realDeps(env: NodeJS.ProcessEnv): CliDeps {
       if (names.length === 0) return
       const files = names.map((name) => join(SCENARIOS_DIR, `${name}.test.ts`))
       const childEnv = scenarioEnvWithNeutralBaseline(process.env, scenarioEnv)
-      // A scenario that shares a Nostr relay between instances needs the relay program (built with
-      // `--features e2e`); it is built here, before any scenario's own deadline starts.
+      // A scenario that shares a Nostr relay between instances, or makes a group (which starts one), needs
+      // the relay program (built with `--features e2e`); it is built here, before any scenario's own
+      // deadline starts.
       if (
-        files.some((file) => readFileSync(file, 'utf8').includes('nostrRelay('))
+        files.some((file) =>
+          /nostrRelay\(|\.group\(/.test(readFileSync(file, 'utf8')),
+        )
       ) {
-        await buildNostrRelay(join(runDir, 'nostr-relay-build.log'), childEnv)
+        childEnv[BUILT_VARIABLE] = await buildNostrRelay(
+          join(runDir, 'nostr-relay-build.log'),
+          childEnv,
+        )
       }
       // Own process group, so the terminal's Ctrl-C reaches only this command, which cleans up in order.
       const child = spawn(

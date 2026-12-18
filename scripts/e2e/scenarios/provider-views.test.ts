@@ -46,17 +46,23 @@ scenario('provider-views', {}, async (ctx) => {
 
   await instance.click('settings-row-cli-tool-claude')
   await waitForLocation(instance, 'ai.providers.provider')
-  await instance.waitForDisplayed('cli-tool-line-claude')
   await instance.waitForDisplayed('cli-tool-install-claude')
   await instance.waitForDisplayed('cli-delegate-connect-claude').catch(() => {
     // Not installed here: the account section says so instead of offering the sign-in.
   })
   ctx.step('the row opens the view with the state line and the program section')
 
-  const line = await instance.exec<string>(
-    `return document.querySelector('[data-testid="cli-tool-line-claude"]')?.textContent?.trim() ?? ''`,
-    [],
+  // The line is read as text: it is a truncating element, which the driver may not call displayed
+  // even though it is on screen (the first CI run of this scenario waited for it and failed so).
+  const readLine = () =>
+    instance.exec<string>(
+      `return document.querySelector('[data-testid="cli-tool-line-claude"]')?.textContent?.trim() ?? ''`,
+      [],
+    )
+  await ctx.waitFor(
+    'the state line of the view says something',
+    async () => (await readLine()).length > 0,
   )
-  assert.ok(line.length > 0, 'the state line says something')
+  const line = await readLine()
   ctx.step(`the state line reads: ${line}`)
 })

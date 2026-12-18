@@ -202,6 +202,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:extensions
 
+      - name: Check host listeners
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:host-listeners
+
       - name: Check settings app
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:settings
@@ -394,7 +398,7 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.rust != 'true'
+    if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.full != 'true'
     strategy:
       matrix:
         features: [default, no-default]
@@ -410,7 +414,9 @@ jobs:
     name: Rust checks (${{ matrix.features }})
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # Full CI may be requested for docs-only changes too. Its e2e scenario needs the published-vault
+    # artifact produced by the no-default matrix leg below.
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.full == 'true'
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -620,6 +626,38 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml ${{ matrix.flags }} --all-targets -- -D warnings
 
+      # Spec 111 T017 (ADR 0031): the published test vault is built from a public seed with a
+      # passphrase generated for this build. Its identity and content fingerprint must equal the
+      # constants of the app, and vault and passphrase leave together as one artifact. Neither is
+      # committed, and the passphrase never reaches the log (the example prints only fingerprints).
+      - name: Build the published test vault
+        if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'no-default'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --manifest-path src-tauri/Cargo.toml --no-default-features \
+            --example build_test_vault -- test-vault > "$RUNNER_TEMP/test-vault.out"
+          for field in identity content; do
+            built="$(sed -n "s/^$field=//p" "$RUNNER_TEMP/test-vault.out")"
+            constant="$(sed -n "s/^pub const ${field^^}: &str = \"\(.*\)\";/\1/p" src-tauri/src/selftest/published.rs)"
+            if [ -z "$built" ] || [ "$built" != "$constant" ]; then
+              echo "The built test vault's $field fingerprint differs from the constant in the app." >&2
+              echo "built:    $built" >&2
+              echo "constant: $constant" >&2
+              exit 1
+            fi
+          done
+          ls -l test-vault
+
+      - name: Upload the published test vault
+        if: needs.changes.outputs.non_docs == 'true' && matrix.features == 'no-default'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-test-vault
+          path: test-vault/
+          if-no-files-found: error
+          retention-days: 90
+
   # Full E2E and cross-platform checks run for pull requests, main pushes and manual dispatches.
   e2e-shards:
     # Builds the debug application (default features, the same profile
@@ -629,7 +667,7 @@ jobs:
     # runs the command unchanged here.
     name: End-to-end suite shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    needs: changes
+    needs: [changes, rust]
     if: needs.changes.outputs.full == 'true'
     permissions:
       contents: read
@@ -654,6 +692,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Use the exact vault and passphrase checked and uploaded by the Rust no-default leg (T017).
+      - name: Download the published test vault artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-test-vault
+          path: ${{ runner.temp }}/published-test-vault
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -813,6 +858,12 @@ jobs:
           path: ~/.cache/haex-e2e/models
           key: e2e-model-qwen3-0.6b-9acfc1e001311f34
 
+      # Spec 111 T019: open the same artifact that passed the fingerprint check and was uploaded
+      # by T017, including its paired passphrase (ADR 0031).
+      - name: Set the published test vault path
+        run: |
+          echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
+
       # The run limit (default 30 minutes) was reached by the suite as it grew. Keep the 60-minute
       # limit below the job timeout so the last scenarios finish before the runner is stopped.
       - name: Run the end-to-end suite
@@ -970,7 +1021,7 @@ jobs:
           done
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Spec 044 (T007): with the platform probe, which stays inert unless `debug.haex.probe` is 1.
       - name: Build the debug APK
@@ -1090,7 +1141,7 @@ jobs:
   # shards. Scenarios that do not run on Android are listed in scripts/e2e/platform-exclusions.ts.
   android-e2e:
     name: Android end-to-end (${{ matrix.shard }}/3)
-    needs: [changes, android-build]
+    needs: [changes, android-build, rust]
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -1109,6 +1160,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Use the same published test vault that the Rust job checked (T017).
+      - name: Download the published test vault artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-test-vault
+          path: ${{ runner.temp }}/published-test-vault
+
+      - name: Set the published test vault path
+        run: echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1429,6 +1490,16 @@ jobs:
 
       - name: Install Linux dependencies
         run: |
+          # The hosted runner's Azure mirror can stall even after individual request timeouts.
+          # Use Ubuntu's public mirror, as in the Rust checks, so the probe can start reliably.
+          sudo sed -i \
+            -e 's|http://[^/]*\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://[^/]*\.ec2\.archive\.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
+            /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
           sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get update \
             -o Acquire::Retries=3 \

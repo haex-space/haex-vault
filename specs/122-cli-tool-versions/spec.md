@@ -227,7 +227,11 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 - **Disk space**: the check of 094 (not enough space) applies to the larger download as it does today.
 - **Two windows** of the same vault show the same check result; one check serves both.
 - **A vault opened by an older haex-vault** whose catalog does not know the installed version: shown as "not on this build's
-  list", still started if not below its minimum (094 FR-009, last sentence, unchanged).
+  list", still started if not below its minimum (094 FR-009, last sentence, unchanged). A build from before this spec cannot
+  apply FR-010: its approval gate for Abacus AI does not depend on the version, so under an approving posture it treats an
+  untested version as approvals-verified. This spec records that as a known exception of builds without it, accepted
+  because those builds cannot be changed; a vault is not protected against it until every device runs a build with this
+  spec (operator to confirm the accepted risk).
 - **Platforms with no published build** for the newer version (the vendor publishes for fewer targets): the newest version
   that exists for this platform is offered.
 - **The user installs a version whose tool writes outside the vault folder** (a new temp socket, a config file). It is not

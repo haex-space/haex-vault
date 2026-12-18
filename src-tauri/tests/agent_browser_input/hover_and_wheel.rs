@@ -102,14 +102,25 @@ async fn a_website_that_may_only_be_read_allows_hover_and_the_wheel_but_no_key()
         .await
         .expect("hover on a read-only website");
     open(&scene, "/wheel.html").await;
-    let scrolled = scene
-        .auto(
-            "browser.scroll",
-            json!({ "tab": "t1", "direction": "down" }),
-        )
-        .await
-        .expect("wheel on a read-only website");
-    assert_eq!(scrolled.result["moved"], true);
+    let mut moved = false;
+    for _ in 0..10 {
+        let scrolled = scene
+            .auto(
+                "browser.scroll",
+                json!({ "tab": "t1", "direction": "down" }),
+            )
+            .await
+            .expect("wheel on a read-only website");
+        if scrolled.result["moved"] == true {
+            moved = true;
+            break;
+        }
+        // `browser.open` starts navigation; on a loaded but not yet laid-out page, the first wheel
+        // can land before the document becomes scrollable. Retry briefly, as the page itself does
+        // when growing its list above.
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(moved, "wheel on a read-only website never moved the page");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

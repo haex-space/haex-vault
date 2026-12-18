@@ -295,7 +295,8 @@
       "group": "Gruppe",
       "entry": "Kontakt",
       "edit": "Kontakt bearbeiten",
-      "import": "Vault-Adresse einlesen"
+      "import": "Vault-Adresse einlesen",
+      "sync": "Telefon-Abgleich"
     },
     "marketplace": {
       "catalog": "Erweiterungen entdecken",
@@ -896,6 +897,11 @@
         "agent-browser": {
           "name": "Browser des Agenten",
           "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "brain": {
+          "name": "Wissensbasis",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
@@ -1868,33 +1874,6 @@
     "contacts": {
       "open": "Kontakte öffnen",
       "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "phone": {
-        "title": "Mit Telefon-Adressbuch abgleichen",
-        "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
-        "target": "Zielkonto",
-        "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
-        "localAccount": "Telefon (ohne Konto)",
-        "stateTitle": "Stand",
-        "state": {
-          "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
-          "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
-          "never": "Noch nicht abgeglichen.",
-          "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
-        },
-        "reviewOpen": "Übersicht anzeigen",
-        "decide": "Entscheiden",
-        "runNow": "Jetzt abgleichen",
-        "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
-        "issues": {
-          "title": "Nicht im Telefon angekommen",
-          "unknown": "Unbekannter Kontakt",
-          "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
-          "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
-          "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
-        }
-      },
       "blocked": {
         "title": "Gesperrte Vaults",
         "since": "Gesperrt seit {at}",
@@ -2429,6 +2408,7 @@
       "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
       "blocked": {
         "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "classificationPending": "Die Vault-Identität wird noch geprüft. Versuche es gleich noch einmal.",
         "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
         "running": "Ein Lauf ist im Gang."
       },
@@ -2551,6 +2531,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },
@@ -2805,6 +2789,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
     "notAvailable": "Auf diesem Gerät nicht verfügbar.",
@@ -4926,10 +4911,39 @@
       "map": "In der Karte öffnen",
       "web": "Adresse öffnen"
     },
+    "sync": {
+      "title": "Telefon-Abgleich",
+      "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
+      "target": "Zielkonto",
+      "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
+      "localAccount": "Telefon (ohne Konto)",
+      "stateTitle": "Stand",
+      "state": {
+        "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
+        "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
+        "never": "Noch nicht abgeglichen.",
+        "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
+      },
+      "reviewOpen": "Übersicht anzeigen",
+      "decide": "Entscheiden",
+      "runNow": "Jetzt abgleichen",
+      "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
+      "issues": {
+        "title": "Nicht im Telefon angekommen",
+        "unknown": "Unbekannter Kontakt",
+        "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
+        "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
+        "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
+      },
+      "switch": "Mit Telefon-Adressbuch abgleichen"
+    },
     "sidebar": {
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
+      "sync": "Telefon-Abgleich",
       "settings": "Einstellungen"
     },
     "search": {

@@ -12,7 +12,6 @@ use uuid::Uuid;
 use super::declaration;
 use super::guard::RUN;
 use super::host::{HostEvent, VaultHost};
-use super::published;
 use super::report::{result_of, Environment, ReportResult};
 use super::run_log::DiagnosticLevel;
 use super::run_ops::{
@@ -186,7 +185,8 @@ pub async fn selftest_start(
         .read(|q| declaration::read_state(q))
         .await?
         .reference_device;
-    let published = db.read(|q| published::is_published(q)).await?;
+    let published = state.is_published_test_vault();
+    let classified = state.published_test_vault_classified();
 
     // Validate the request before registering media grants in the shared media server.
     select(suites::all(&Env::default()), &suites)?;
@@ -212,6 +212,8 @@ pub async fn selftest_start(
     let host: Arc<dyn RunHost> = Arc::new(VaultHost::new(
         db.clone(),
         device,
+        published,
+        classified,
         {
             let app = app.clone();
             Arc::new(move |event| emit_to_page(&app, event))
