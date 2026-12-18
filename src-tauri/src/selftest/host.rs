@@ -12,6 +12,7 @@ use super::report::Environment;
 use super::run_log::{LogLevelControl, TARGET};
 use super::runner::RunHost;
 use super::store::{self, NewRun, ResultRow, RunEnd};
+use super::sync_digest::sync_digest;
 use crate::diagnostic_log::level::LogLevel;
 use crate::error::Result;
 use crate::extensions::dev;
@@ -124,6 +125,10 @@ impl RunHost for VaultHost {
             state: "running".to_owned(),
         });
         Ok(())
+    }
+
+    async fn sync_digest(&self) -> Result<[u8; 32]> {
+        self.db.with_database(sync_digest).await
     }
 
     async fn record(&self, run_id: &str, row: &ResultRow) -> Result<()> {

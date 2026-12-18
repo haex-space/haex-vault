@@ -25,7 +25,7 @@ fn passes(_: Progress) -> CheckFuture {
     Box::pin(async { Outcome::Passed })
 }
 
-fn vault() -> (tempfile::TempDir, VaultDb, Uuid) {
+pub(super) fn vault() -> (tempfile::TempDir, VaultDb, Uuid) {
     let (dir, db) = open_test_vault();
     let vault = VaultGate::new().vault_db(Arc::new(db)).unwrap();
     let device = vault
@@ -35,7 +35,7 @@ fn vault() -> (tempfile::TempDir, VaultDb, Uuid) {
     (dir, vault, device)
 }
 
-fn environment() -> Environment {
+pub(super) fn environment() -> Environment {
     Environment {
         os: "linux".to_owned(),
         os_version: "6".to_owned(),
@@ -73,11 +73,11 @@ fn host_at(
     )
 }
 
-fn host(vault: &VaultDb, device: Uuid) -> (VaultHost, Arc<Mutex<Vec<HostEvent>>>) {
+pub(super) fn host(vault: &VaultDb, device: Uuid) -> (VaultHost, Arc<Mutex<Vec<HostEvent>>>) {
     host_at(vault, device, &FakeLevel::at(LogLevel::Standard))
 }
 
-fn declared(vault: &VaultDb, device: Uuid) {
+pub(super) fn declared(vault: &VaultDb, device: Uuid) {
     vault
         .write_blocking(move |tx| {
             dev::set_mode(tx, device, true).map_err(haex_crdt::Error::from)?;
@@ -86,7 +86,7 @@ fn declared(vault: &VaultDb, device: Uuid) {
         .expect("declare");
 }
 
-fn plan<'a>(suites: &'a [super::suite::Suite]) -> RunPlan<'a> {
+pub(super) fn plan<'a>(suites: &'a [super::suite::Suite]) -> RunPlan<'a> {
     RunPlan {
         run_id: "run-1".to_owned(),
         vault_kind: "custom".to_owned(),

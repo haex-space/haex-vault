@@ -1,0 +1,169 @@
+//! Tests of the digest of what the sync would send (spec 111 T041, SC-009, research A2).
+
+use std::sync::Arc;
+
+use haex_crdt::rusqlite::params;
+use haex_crdt::{AuthContext, Authorization, GuardedWriteOptions, SqlGuard};
+
+use super::store::{self, NewRun};
+use super::sync_digest::sync_digest;
+use crate::extensions::sql::test_support::t;
+use crate::sync::outbound::{serve_pull, Outbox};
+use crate::sync::progress::Vector;
+use crate::sync::test_support::Device;
+
+const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
+
+fn digest(device: &Device) -> [u8; 32] {
+    sync_digest(device.db()).expect("digest")
+}
+
+fn write(device: &Device, sql: &str) {
+    let sql = t(sql);
+    device
+        .db()
+        .write(|tx| tx.execute(&sql, &[]).map(drop))
+        .expect("write");
+}
+
+fn thread(device: &Device, id: &str, title: &str) {
+    device
+        .db()
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO chat_threads (id, title, created_at, updated_at) VALUES (?1, ?2, 1, 1)",
+                params![id, title],
+            )
+            .map(drop)
+        })
+        .expect("thread");
+}
+
+/// Runs `sql` as a migration would: guarded, in schema mode.
+fn ddl(device: &Device, sql: &str) {
+    let guard = SqlGuard {
+        authorizer: Arc::new(|_: &AuthContext<'_>| Authorization::Allow),
+        progress: None,
+        max_value_bytes: None,
+    };
+    let sql = t(sql);
+    device
+        .db()
+        .write_guarded_with(
+            &guard,
+            GuardedWriteOptions {
+                schema_mode: true,
+                local: false,
+            },
+            |tx| tx.execute(&sql, &[]).map(drop),
+        )
+        .expect("ddl");
+}
+
+/// How many cells a pull from `device` serves now.
+fn served_cells(device: &Device) -> usize {
+    let mut outbox: Outbox = serve_pull(&device.replica, &Vector::new()).expect("pull");
+    let mut cells = 0;
+    while let Some(page) = outbox.next_page() {
+        cells += page.changes.len();
+    }
+    cells
+}
+
+#[test]
+fn the_digest_stays_while_nothing_is_written() {
+    let device = Device::new();
+    thread(&device, "t1", "one");
+
+    assert_eq!(digest(&device), digest(&device));
+}
+
+#[test]
+fn a_new_row_in_a_table_that_syncs_changes_the_digest() {
+    let device = Device::new();
+    let before = digest(&device);
+
+    thread(&device, "t1", "one");
+
+    assert_ne!(digest(&device), before);
+}
+
+#[test]
+fn a_changed_cell_changes_the_digest() {
+    let device = Device::new();
+    thread(&device, "t1", "one");
+    let before = digest(&device);
+
+    write(
+        &device,
+        "UPDATE chat_threads SET title = 'two' WHERE id = 't1'",
+    );
+
+    assert_ne!(digest(&device), before);
+}
+
+#[test]
+fn a_deleted_row_changes_the_digest() {
+    let device = Device::new();
+    thread(&device, "t1", "one");
+    let before = digest(&device);
+
+    write(&device, "DELETE FROM chat_threads WHERE id = 't1'");
+
+    assert_ne!(digest(&device), before);
+}
+
+#[tokio::test]
+async fn rows_of_the_self_test_tables_are_outside_the_digest() {
+    let _turn = super::test_support::turn_async().await;
+    let device = Device::new();
+    thread(&device, "t1", "one");
+    let before = digest(&device);
+
+    let run = NewRun {
+        run_id: "r1".to_owned(),
+        started_at_ms: 1,
+        vault_kind: "custom".to_owned(),
+    };
+    device
+        .vault_db()
+        .write(move |tx| store::insert_run(tx, &run))
+        .await
+        .expect("a run row");
+
+    assert_eq!(digest(&device), before);
+}
+
+#[test]
+fn a_write_into_a_row_the_transport_cap_holds_back_changes_the_digest() {
+    // `a` holds a group of `x` it cannot apply yet. The cap this puts on what `a` serves keeps the
+    // row `t1` out of a pull, so a pull of `a` cannot show a write into that row.
+    let (x, a) = (Device::new(), Device::new());
+    ddl(&x, PAGES);
+    thread(&x, "t1", "one");
+    write(&x, "INSERT INTO t:pages (id, body) VALUES ('p1', 'one')");
+    write(
+        &x,
+        "UPDATE chat_threads SET title = 'later' WHERE id = 't1'",
+    );
+    a.pull_from(&x);
+    assert_eq!(
+        a.db().held_groups().expect("held groups").len(),
+        1,
+        "a holds the group"
+    );
+    let (digest_before, served_before) = (digest(&a), served_cells(&a));
+
+    // Another column than the one `x` wrote above the cap: the row stays capped as a whole.
+    write(
+        &a,
+        "UPDATE chat_threads SET updated_at = 99 WHERE id = 't1'",
+    );
+
+    assert_eq!(
+        served_cells(&a),
+        served_before,
+        "the cap hides the write from a pull"
+    );
+    assert_ne!(digest(&a), digest_before, "the digest sees it");
+}

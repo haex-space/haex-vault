@@ -34,6 +34,8 @@ pub trait RunHost: Send + Sync {
     async fn record(&self, run_id: &str, row: &ResultRow) -> Result<()>;
     /// Writes how the run ended and tells the page.
     async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()>;
+    /// The digest of what the sync would send now ([`super::sync_digest`]).
+    async fn sync_digest(&self) -> Result<[u8; 32]>;
 }
 
 /// What to run.
@@ -105,6 +107,8 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
 /// Runs an admitted `plan` to its end and gives the guard back.
 pub async fn run(host: &dyn RunHost, running: Running<'_>, plan: RunPlan<'_>) -> Result<RunResult> {
     let _running = &running;
+    // Taken before anything is written: a vault that cannot be scanned proves nothing.
+    let digest_before = host.sync_digest().await?;
     let tag = tag(&plan.run_id);
     log::info!(target: TARGET, "{tag} started, vault {}, reference device {}", plan.vault_kind, plan.reference_device);
     host.begin(&NewRun {
@@ -115,7 +119,10 @@ pub async fn run(host: &dyn RunHost, running: Running<'_>, plan: RunPlan<'_>) ->
     .await?;
 
     let mut walk = Walk::default();
-    let outcome = walk_checks(host, &plan, &running, &mut walk).await;
+    let mut outcome = walk_checks(host, &plan, &running, &mut walk).await;
+    if let Err(error) = prove_nothing_synced(host, &plan, &mut walk, digest_before).await {
+        outcome = outcome.and(Err(error));
+    }
     // The run is finished even when a result could not be stored; the error is returned after.
     let state = if walk.stopped || outcome.is_err() {
         "stopped"
@@ -157,6 +164,49 @@ struct Walk {
     seq: i64,
     /// Ids of the checks that passed or were measured: what a dependant may rely on.
     sound: HashSet<&'static str>,
+}
+
+/// The result that stands for the proof of SC-009; it is recorded only when the proof fails.
+const PROOF_SUITE: &str = "sync-proof";
+const PROOF_CHECK: &str = "sync-proof.nothing-synced";
+const PROOF_NAME: &str = "The run left what syncs unchanged";
+
+/// Compares the digest of what the sync would send with the one taken before the run. A
+/// difference, or a vault that cannot be scanned any more, is a failed result: a check wrote to a
+/// table that syncs, or nothing can show that it did not.
+async fn prove_nothing_synced(
+    host: &dyn RunHost,
+    plan: &RunPlan<'_>,
+    walk: &mut Walk,
+    before: [u8; 32],
+) -> Result<()> {
+    let seen = match host.sync_digest().await {
+        Ok(after) if after == before => return Ok(()),
+        Ok(_) => "what the sync would send differs from before the run".to_owned(),
+        Err(error) => format!("the vault could not be scanned after the run: {error}"),
+    };
+    let tried = "compared what the sync would send before and after the run".to_owned();
+    let seq = walk.seq + 1;
+    let row = ResultRow {
+        seq,
+        suite: PROOF_SUITE.to_owned(),
+        check_id: PROOF_CHECK.to_owned(),
+        name: PROOF_NAME.to_owned(),
+        outcome: "failed".to_owned(),
+        duration_ms: 0,
+        detail: Some(seen.clone()),
+        tried: Some(tried.clone()),
+        value: None,
+        unit: None,
+        target: None,
+        judged: false,
+        source: "app".to_owned(),
+    };
+    host.record(&plan.run_id, &row).await?;
+    walk.seq = seq;
+    count(&mut walk.summary, &Outcome::Failed { tried, seen });
+    log::warn!(target: TARGET, "{} {PROOF_CHECK} failed", tag(&plan.run_id));
+    Ok(())
 }
 
 async fn walk_checks(

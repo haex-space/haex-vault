@@ -27,6 +27,9 @@ pub(super) struct FakeHost {
     /// The answers of `developer_mode`, one per call; `true` once they run out.
     pub developer_mode: Mutex<VecDeque<bool>>,
     pub told: Mutex<Vec<Told>>,
+    /// The answers of `sync_digest`, one per call; the same digest once they run out. `None` is a
+    /// digest that cannot be read.
+    pub digests: Mutex<VecDeque<Option<[u8; 32]>>>,
 }
 
 impl FakeHost {
@@ -35,6 +38,7 @@ impl FakeHost {
             eligibility: Eligibility::Declared,
             developer_mode: Mutex::new(VecDeque::new()),
             told: Mutex::new(Vec::new()),
+            digests: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -75,6 +79,15 @@ impl RunHost for FakeHost {
     async fn eligibility(&self) -> Result<Eligibility> {
         Ok(self.eligibility)
     }
+    async fn sync_digest(&self) -> Result<[u8; 32]> {
+        match self.digests.lock().unwrap().pop_front() {
+            Some(None) => Err(crate::error::HaexError::InvalidInput {
+                reason: "the vault cannot be scanned".to_owned(),
+            }),
+            Some(Some(digest)) => Ok(digest),
+            None => Ok([0; 32]),
+        }
+    }
     async fn begin(&self, run: &NewRun) -> Result<()> {
         self.told
             .lock()
@@ -92,7 +105,7 @@ impl RunHost for FakeHost {
     }
 }
 
-fn passes(_: Progress) -> CheckFuture {
+pub(super) fn passes(_: Progress) -> CheckFuture {
     Box::pin(async { Outcome::Passed })
 }
 
@@ -139,7 +152,7 @@ pub(super) fn suite(id: &'static str, checks: Vec<Check>) -> Suite {
     Suite { id, checks }
 }
 
-fn plan<'a>(suites: &'a [Suite]) -> RunPlan<'a> {
+pub(super) fn plan<'a>(suites: &'a [Suite]) -> RunPlan<'a> {
     RunPlan {
         run_id: "run-1".to_owned(),
         vault_kind: "custom".to_owned(),
@@ -148,7 +161,7 @@ fn plan<'a>(suites: &'a [Suite]) -> RunPlan<'a> {
     }
 }
 
-fn outcomes(host: &FakeHost) -> Vec<(String, String)> {
+pub(super) fn outcomes(host: &FakeHost) -> Vec<(String, String)> {
     host.results()
         .into_iter()
         .map(|r| (r.check_id, r.outcome))
