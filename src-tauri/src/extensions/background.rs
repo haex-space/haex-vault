@@ -50,10 +50,12 @@ pub struct Activity {
 /// until then it does nothing. A registry calls it with none of its own locks held, because the
 /// listener reads the registry again.
 #[derive(Clone, Default)]
-pub struct Changed(Arc<OnceLock<Arc<dyn Fn(Uuid) + Send + Sync>>>);
+pub struct Changed(Arc<OnceLock<Listener>>);
+
+type Listener = Arc<dyn Fn(Uuid) + Send + Sync>;
 
 impl Changed {
-    pub fn set(&self, listener: Arc<dyn Fn(Uuid) + Send + Sync>) {
+    pub fn set(&self, listener: Listener) {
         let _ = self.0.set(listener);
     }
 
