@@ -12,10 +12,19 @@
 //!
 //! An event is counted before it goes out, so its acknowledgement never comes first; a count
 //! beyond what was sent (events of the time before the counting started afresh) is cut off.
+//!
+//! A WebSocket connection (spec 123) uses the same flow with two differences. Its window also
+//! counts bytes ([`Flow::with_window`], [`Flow::sent_sized`]), and it is [strict](Flow::strict):
+//! a frame is waited for from its first message on and for as long as it takes, because the
+//! relaxations above would let messages past the window and so break the bound on what a
+//! flooding server can make the app hold. Its reader waits with
+//! [`Flow::wait_for_room_async`]; the shell's blocking reader keeps [`Flow::wait_for_room`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+use tokio::sync::Notify;
 
 /// Output events a frame may have open before the reading waits; at most 8 KiB each.
 pub const WINDOW: u64 = 32;
@@ -25,10 +34,18 @@ pub const STALL: Duration = Duration::from_secs(2);
 const RECHECK: Duration = Duration::from_millis(250);
 
 /// The output events of one session per frame: sent, and acknowledged by frames that do.
-pub(super) struct Flow {
+pub(crate) struct Flow {
     state: Mutex<State>,
     changed: Condvar,
+    /// The async counterpart of `changed`, for readers that are tasks.
+    wake: Notify,
     stall: Duration,
+    /// Unacknowledged events a frame may have open.
+    window: u64,
+    /// Unacknowledged bytes a frame may have open; none for a flow that counts no bytes.
+    byte_window: Option<u64>,
+    /// No stall rule and no "never acknowledged is not waited for": the window is never bypassed.
+    strict: bool,
 }
 
 impl Default for Flow {
@@ -52,6 +69,10 @@ struct Counter {
     acking: bool,
     /// Since when the frame's window has been full without an acknowledgement.
     full_since: Option<Instant>,
+    /// The sizes of the sized events that are not acknowledged yet, oldest first.
+    sizes: VecDeque<u64>,
+    /// The sum of `sizes`.
+    open_bytes: u64,
 }
 
 impl Counter {
@@ -61,12 +82,39 @@ impl Counter {
 }
 
 impl Flow {
-    pub(super) fn with_stall(stall: Duration) -> Self {
+    pub(crate) fn with_stall(stall: Duration) -> Self {
         Self {
             state: Mutex::default(),
             changed: Condvar::new(),
+            wake: Notify::new(),
             stall,
+            window: WINDOW,
+            byte_window: None,
+            strict: false,
         }
+    }
+
+    /// A flow whose window is `messages` events and `bytes` bytes, whichever is reached first.
+    pub(crate) fn with_window(messages: u64, bytes: u64) -> Self {
+        Self {
+            window: messages,
+            byte_window: Some(bytes),
+            ..Self::default()
+        }
+    }
+
+    /// Makes the flow strict: every frame is waited for from its first event, for as long as it
+    /// takes, and the window is never bypassed.
+    pub(crate) fn strict(self) -> Self {
+        Self {
+            strict: true,
+            ..self
+        }
+    }
+
+    fn wake_all(&self) {
+        self.changed.notify_all();
+        self.wake.notify_waiters();
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -74,18 +122,40 @@ impl Flow {
     }
 
     /// One output event goes to `frame`; called before it goes out.
-    pub(super) fn sent(&self, frame: &str) {
-        self.lock().frames.entry(frame.to_owned()).or_default().sent += 1;
+    pub(crate) fn sent(&self, frame: &str) {
+        self.count(frame, None);
+    }
+
+    /// One event of `bytes` bytes goes to `frame`; called before it goes out. The bytes count
+    /// until the event is acknowledged.
+    pub(crate) fn sent_sized(&self, frame: &str, bytes: u64) {
+        self.count(frame, Some(bytes));
+    }
+
+    fn count(&self, frame: &str, bytes: Option<u64>) {
+        let mut state = self.lock();
+        let counter = state.frames.entry(frame.to_owned()).or_default();
+        counter.sent += 1;
+        counter.acking |= self.strict;
+        if let Some(bytes) = bytes {
+            counter.sizes.push_back(bytes);
+            counter.open_bytes = counter.open_bytes.saturating_add(bytes);
+        }
     }
 
     /// `frame` handed on `count` more events; never more than it was sent. A frame that was not
     /// waited for (never acknowledged, stalled, loaded anew) starts counting afresh: the events
     /// this count is about went out before.
-    pub(super) fn acknowledge(&self, frame: &str, count: u64) {
+    pub(crate) fn acknowledge(&self, frame: &str, count: u64) {
         let mut state = self.lock();
         let counter = state.frames.entry(frame.to_owned()).or_default();
         if counter.acking {
-            counter.acknowledged = counter.acknowledged.saturating_add(count).min(counter.sent);
+            let counted = count.min(counter.open());
+            counter.acknowledged += counted;
+            for _ in 0..counted {
+                let size = counter.sizes.pop_front().unwrap_or(0);
+                counter.open_bytes = counter.open_bytes.saturating_sub(size);
+            }
         } else {
             *counter = Counter {
                 acking: true,
@@ -93,52 +163,94 @@ impl Flow {
             };
         }
         counter.full_since = None;
-        self.changed.notify_all();
+        drop(state);
+        self.wake_all();
     }
 
     /// `frame` loaded a new page: what its old page had open is lost. It is not waited for until
     /// it acknowledges again.
-    pub(super) fn forget(&self, frame: &str) {
+    pub(crate) fn forget(&self, frame: &str) {
         self.lock().frames.remove(frame);
-        self.changed.notify_all();
+        self.wake_all();
     }
 
     /// The session ended: nobody waits any more.
-    pub(super) fn end(&self) {
+    pub(crate) fn end(&self) {
         self.lock().ended = true;
-        self.changed.notify_all();
+        self.wake_all();
+    }
+
+    /// Whether the reading may go on: no acknowledging frame among `frames` has a full window
+    /// for an event of `bytes` bytes. Frames no longer in `frames` are forgotten; a frame whose
+    /// window stays full for the stall time is no longer waited for (never in a strict flow).
+    fn has_room(&self, frames: &[String], bytes: u64) -> bool {
+        let mut state = self.lock();
+        if state.ended {
+            return true;
+        }
+        state.frames.retain(|frame, _| frames.contains(frame));
+        let now = Instant::now();
+        let mut full = false;
+        for counter in state.frames.values_mut() {
+            if !counter.acking || !self.is_full(counter, bytes) {
+                counter.full_since = None;
+                continue;
+            }
+            if self.strict {
+                full = true;
+                continue;
+            }
+            let since = *counter.full_since.get_or_insert(now);
+            if now.duration_since(since) >= self.stall {
+                counter.acking = false;
+                counter.full_since = None;
+            } else {
+                full = true;
+            }
+        }
+        !full
+    }
+
+    /// Whether `counter` has no room for one more event of `bytes` bytes. With no bytes (0) the
+    /// byte window is full once it is reached; an event always fits an empty window.
+    fn is_full(&self, counter: &Counter, bytes: u64) -> bool {
+        let open_bytes = counter.open_bytes;
+        counter.open() >= self.window
+            || self.byte_window.is_some_and(|window| {
+                open_bytes >= window
+                    || (open_bytes > 0 && open_bytes.saturating_add(bytes) > window)
+            })
+    }
+
+    /// How long a waiting reader sleeps before it looks again.
+    fn recheck(&self) -> Duration {
+        RECHECK.min(self.stall)
     }
 
     /// Waits until every acknowledging frame among `open` has room for another event. Frames no
     /// longer in `open` are forgotten; a frame whose window stays full for the stall time is no
     /// longer waited for.
-    pub(super) fn wait_for_room(&self, open: impl Fn() -> Vec<String>) {
+    pub(crate) fn wait_for_room(&self, open: impl Fn() -> Vec<String>) {
         loop {
-            let frames = open();
-            let mut state = self.lock();
-            if state.ended {
+            if self.has_room(&open(), 0) {
                 return;
             }
-            state.frames.retain(|frame, _| frames.contains(frame));
-            let now = Instant::now();
-            let mut full = false;
-            for counter in state.frames.values_mut() {
-                if !counter.acking || counter.open() < WINDOW {
-                    counter.full_since = None;
-                    continue;
-                }
-                let since = *counter.full_since.get_or_insert(now);
-                if now.duration_since(since) >= self.stall {
-                    counter.acking = false;
-                    counter.full_since = None;
-                } else {
-                    full = true;
-                }
-            }
-            if !full {
+            let state = self.lock();
+            let _ = self.changed.wait_timeout(state, self.recheck());
+        }
+    }
+
+    /// [`Flow::wait_for_room`] for a task, for an event of `bytes` bytes (0 before the event is
+    /// read and its size is not known yet).
+    pub(crate) async fn wait_for_room_async(&self, open: impl Fn() -> Vec<String>, bytes: u64) {
+        loop {
+            let woken = self.wake.notified();
+            tokio::pin!(woken);
+            woken.as_mut().enable();
+            if self.has_room(&open(), bytes) {
                 return;
             }
-            let _ = self.changed.wait_timeout(state, RECHECK.min(self.stall));
+            let _ = tokio::time::timeout(self.recheck(), woken).await;
         }
     }
 }

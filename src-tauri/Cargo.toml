@@ -251,7 +251,7 @@ minijinja-contrib = { version = "2", optional = true, features = ["pycompat"] }
 # transitively. The extra `sync` and `fs` features are cheap. `net` is for
 # the cli_delegate approval-bridge IPC hop (Unix domain socket / Windows
 # named pipe, spec 007-cli-delegate data-model.md) — no separate crate.
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "fs", "net", "io-std", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "fs", "net", "io-std", "io-util", "time"] }
 futures = "0.3"
 # `CancellationToken` for cooperative cancellation of an in-flight tool
 # execution or a pending approval wait (spec.md FR-009/FR-010) — already a
