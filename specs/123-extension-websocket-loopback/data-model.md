@@ -36,12 +36,15 @@ port        = 1-65535 | "*"                        ; "*" only when the class is 
 
 ## Request side
 
-`WebRequest { scheme, host, port, path }` is unchanged. A new `RequestClass` is _not_ stored on it: the class of a
-request is the class of the address the host would connect to, known only after resolution, so the address check
-passes it next to the request: `decide(grants, device, action, &request, class)`.
+`WebRequest { scheme, host, port, path, class, given_scheme }`. `class` is the class of the address the host would
+connect to; it is `Public` until the address check has resolved the name and sets the address's own with
+`with_class`. `given_scheme` is the scheme the extension wrote (`ws` or `wss` for a socket, matched as `http` and
+`https`), for the dialog. The class lives on `WebRequest`, not on the generic `PermissionRequest`, because only the
+`web` kind has one; `decide(grants, device, action, &request)` reads it from there.
 
-`Permission::applies_to` for `web`: `grant.class == class && host/port/path match`, with `Public` grants unable to
-cover a non-`Public` class (R4).
+`Target::matches` for `web`: `Any` and `Domain` match only a request of class `Public`; a URL target matches when
+`class_covers(grant.class, request.class)` and host, port and path match, so a `Public` grant never covers a
+non-`Public` class (R4).
 
 ## Scope (R5)
 

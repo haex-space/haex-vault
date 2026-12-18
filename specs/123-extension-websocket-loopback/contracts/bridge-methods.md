@@ -29,17 +29,19 @@ in `NOT_FOR_BACKENDS` and are therefore not listed in `bridge-backend.md`'s allo
 
 ### Errors
 
-| Code | When                                                                                   | `details`                                                          |
-| ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1004 | no grant for the address and action                                                    | `{resourceType: "web", action: "connect", target, addressClass?}`  |
-| 1002 | denied                                                                                 | same                                                               |
-| 2005 | handshake failed, refused address, timed out                                           | `{reason: "refused_address" \| "handshake_failed" \| "timed_out"}` |
-| 7000 | limit: connections (8 per extension, 64 per host), queue, message size, handshake time | `{reason: "limit"}`                                                |
-| 3001 | invalid input                                                                          | none                                                               |
-| 8000 | not supported (host without this feature; backend)                                     | none                                                               |
+| Code | When                                                                                             | `details`                                                             |
+| ---- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| 1004 | no grant for the address and action                                                              | `{resourceType: "web", action: "connect", target, addressClass?}`     |
+| 1002 | denied                                                                                           | same                                                                  |
+| 2005 | handshake failed, timed out                                                                      | `{reason: "handshake_failed" \| "timed_out"}`                         |
+| 1002 | the address is refused whatever the grants (a class no grant covers, a port the host listens on) | `{resourceType: "web", action: "connect", reason: "refused_address"}` |
+| 7000 | limit: connections (8 per extension, 64 per host), queue, message size, handshake time           | `{reason: "limit"}`                                                   |
+| 3001 | invalid input                                                                                    | none                                                                  |
+| 8000 | not supported (host without this feature; backend)                                               | none                                                                  |
 
 A refused address of the loopback or local-network class and a refused own port of the host (FR-015) answer with the
-same `refused_address` and the same text.
+same `refused_address` and the same text. The answer is the one `fetch` gives (`web_address`), so a name that
+resolves to a refused address is refused alike by both.
 
 ## Events
 
