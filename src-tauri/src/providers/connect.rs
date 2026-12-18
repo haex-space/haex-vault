@@ -140,11 +140,19 @@ impl DelegateConnectState {
     }
 
     pub(super) fn end_claude_completion(&self) {
-        let _ = self.completing_claude.fetch_update(
-            std::sync::atomic::Ordering::SeqCst,
-            std::sync::atomic::Ordering::SeqCst,
-            |count| count.checked_sub(1),
-        );
+        // Not `fetch_update`: the toolchain of CI renames it to `try_update`, and a compare-and-swap
+        // loop reads the same on every version. The count never goes below zero.
+        use std::sync::atomic::Ordering::SeqCst;
+        let mut now = self.completing_claude.load(SeqCst);
+        while now > 0 {
+            match self
+                .completing_claude
+                .compare_exchange_weak(now, now - 1, SeqCst, SeqCst)
+            {
+                Ok(_) => break,
+                Err(seen) => now = seen,
+            }
+        }
     }
 
     /// Whether a sign-in of `vendor` is waiting for the person or writing its credential. A Claude
