@@ -32,13 +32,25 @@ const setCapabilities = useActionOrThrow(
   'settings.servers.setModelCapabilities',
 )
 
-const levels = ref(levelsText(props.model.capabilities?.user?.effortLevels))
-watch(
-  () => props.model.capabilities?.user?.effortLevels,
-  (stated) => {
-    levels.value = levelsText(stated)
-  },
+/**
+ * The unsaved text of the levels field. The list owns it (`v-model:draft`) so it survives the row
+ * moving to another section; `undefined` means no edit is pending and the field shows the saved levels.
+ */
+const draft = defineModel<string | undefined>('draft')
+const savedLevels = computed(() =>
+  levelsText(props.model.capabilities?.user?.effortLevels),
 )
+const levels = computed({
+  get: () => draft.value ?? savedLevels.value,
+  set: (text: string) => {
+    draft.value = text
+  },
+})
+// Only a change of what is stored ends a draft: a reload that brings the same levels (a favorite
+// toggled elsewhere in the list) must not discard what the person is typing.
+watch(savedLevels, () => {
+  draft.value = undefined
+})
 
 const imagesOptions = computed<SettingsSelectOption[]>(() =>
   (['unstated', 'yes', 'no'] as const).map((value) => ({
@@ -47,10 +59,7 @@ const imagesOptions = computed<SettingsSelectOption[]>(() =>
   })),
 )
 
-const levelsChanged = computed(
-  () =>
-    levels.value !== levelsText(props.model.capabilities?.user?.effortLevels),
-)
+const levelsChanged = computed(() => levels.value !== savedLevels.value)
 
 /** Stores both statements of the model at once: a field left out is not stated. */
 async function stateAsync(images: ImagesChoice, text: string) {

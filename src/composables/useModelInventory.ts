@@ -79,12 +79,14 @@ export function useModelInventory(deps: ModelInventoryDeps) {
   // same way an `api_key` provider's models do — so this check needs no
   // separate delegate-specific case.
   // Only a text model is a choice in the chat (see `modelGroups`): a provider that lists nothing
-  // but image or audio models leaves the chat without one, so the setup panel must show.
+  // but image or audio models leaves the chat without one, so the setup panel must show. A hidden
+  // model still counts: the person chose to hide it, and the setup panel would replace the
+  // transcript of a chat that still uses it (spec 121 FR-021).
   const noModelsInstalled = computed(
     () =>
       installedModels.value.length === 0 &&
       Object.values(providerModels.value).every((list) =>
-        list.every((m) => m.hidden || kindOf(m.capabilities) !== 'text'),
+        list.every((m) => kindOf(m.capabilities) !== 'text'),
       ),
   )
 

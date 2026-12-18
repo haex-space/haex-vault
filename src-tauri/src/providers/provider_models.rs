@@ -117,7 +117,9 @@ pub(crate) async fn add_model_in(
             capabilities: None,
         };
         models_store::upsert_model(tx, &row)?;
-        Ok(Ok(ProviderModelPayload::of(row, false)))
+        // A hidden model that a refresh stopped listing keeps its hidden entry; report it as is.
+        let hidden = hidden_models::hidden_of(tx, provider_id)?.contains(&row.id);
+        Ok(Ok(ProviderModelPayload::of(row, hidden)))
     })
     .await?
 }

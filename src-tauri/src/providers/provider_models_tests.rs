@@ -130,6 +130,49 @@ async fn an_added_model_is_offered_like_a_listed_one_and_survives_a_refresh() {
 }
 
 #[tokio::test]
+async fn an_added_model_reports_the_hidden_state_the_list_reports() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let server = server(&db, &["a"]).await;
+    let gone = format!("{}:gone", server.id);
+    // Hidden while listed, then a refresh stopped listing it: its hidden entry stays recorded.
+    set_hidden_in(&db, server.id, vec![gone.clone()], true)
+        .await
+        .expect("hide");
+
+    let added = add_model_in(&db, server.id, "gone".into(), None)
+        .await
+        .expect("add");
+
+    assert_eq!(added.id, gone);
+    assert!(
+        added.hidden,
+        "the added model is hidden, as a read of the list says"
+    );
+    assert_eq!(hidden(&db, server.id).len(), 1, "the preference is kept");
+}
+
+#[tokio::test]
+async fn deleting_an_endpoint_deletes_the_models_the_person_added_too() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let server = server(&db, &["a"]).await;
+    add_model_in(&db, server.id, "extra".into(), None)
+        .await
+        .expect("add");
+    assert_eq!(names(&db, server.id).len(), 2);
+
+    super::delete_provider_in(&db, server.id)
+        .await
+        .expect("delete the endpoint");
+
+    assert!(
+        names(&db, server.id).is_empty(),
+        "no model row is left for a provider that is gone"
+    );
+}
+
+#[tokio::test]
 async fn an_added_model_without_a_name_is_shown_under_its_identifier() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());

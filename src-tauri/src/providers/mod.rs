@@ -420,7 +420,7 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
             .is_some_and(|provider| provider.kind == ProviderKind::ApiKey);
         db.write(move |tx| {
             if endpoint {
-                models_store::replace_provider_models(tx, id, &[])?;
+                models_store::delete_provider_models(tx, id)?;
             }
             storage::delete_provider(tx, id)?;
             Ok(())

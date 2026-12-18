@@ -42,6 +42,12 @@ scenario('provider-models', {}, async (ctx) => {
     assert.ok(found, `the model ${name} is listed`)
     return found
   }
+  /** Whether the refresh button is idle again: the refresh has stored its result and the view reloaded. */
+  const refreshIdle = () =>
+    instance.exec<boolean>(
+      `const b = document.querySelector('[data-testid="model-server-refresh"]'); return !!b && !b.disabled`,
+      [],
+    )
   const text = (hook: string) =>
     instance.exec<string>(
       `return document.querySelector('[data-testid="' + arguments[0] + '"]')?.textContent ?? ''`,
@@ -73,7 +79,8 @@ scenario('provider-models', {}, async (ctx) => {
     const reads = server
       .requests()
       .filter((r) => r.path.startsWith('/v1/models'))
-    return reads.length >= 2
+    // The request arriving is not the refresh storing its result: wait for the button to idle.
+    return reads.length >= 2 && (await refreshIdle())
   })
   assert.equal(
     (await byName('alpha-one')).hidden,
@@ -111,7 +118,8 @@ scenario('provider-models', {}, async (ctx) => {
     const reads = server
       .requests()
       .filter((r) => r.path.startsWith('/v1/models'))
-    return reads.length >= 3
+    // The request arriving is not the refresh storing its result: wait for the button to idle.
+    return reads.length >= 3 && (await refreshIdle())
   })
   assert.ok(
     (await models()).some((m) => m.name === 'Gamma'),

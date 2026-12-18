@@ -354,6 +354,24 @@ pub fn replace_provider_models(
     Ok(())
 }
 
+/// Deletes every model of a provider that is going away, the ones the person added included
+/// (spec 121 FR-019). [`replace_provider_models`] keeps those through a refresh; here no provider
+/// is left to own them. Only the rows that exist are touched, for the delete-log's sake.
+pub fn delete_provider_models(
+    tx: &mut CrdtTransaction<'_>,
+    provider_id: Uuid,
+) -> haex_crdt::Result<()> {
+    let ids: Vec<String> = tx.query_map(
+        "SELECT id FROM models WHERE provider_id = ?1",
+        params![provider_id.to_string()],
+        |r| r.get::<_, String>(0),
+    )?;
+    for id in ids {
+        tx.execute("DELETE FROM models WHERE id = ?1", params![id])?;
+    }
+    Ok(())
+}
+
 fn row_to_model(row: &haex_crdt::rusqlite::Row<'_>) -> Result<ModelRow> {
     let integrity_status_str: String = row.get(11)?;
     let source_kind_str: String = row.get(12)?;

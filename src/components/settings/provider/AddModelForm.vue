@@ -38,15 +38,20 @@ async function addAsync() {
   tried.value = true
   if (problem.value !== null || busy.value) return
   busy.value = true
+  // What was sent: a field the person edited while the request ran is not theirs to lose.
+  const sentIdentifier = identifier.value
+  const sentName = name.value
   try {
     await addModel({
       providerId: props.providerId,
-      modelId: identifier.value.trim(),
-      ...(name.value.trim() === '' ? {} : { name: name.value.trim() }),
+      modelId: sentIdentifier.trim(),
+      ...(sentName.trim() === '' ? {} : { name: sentName.trim() }),
     })
-    identifier.value = ''
-    name.value = ''
-    tried.value = false
+    if (identifier.value === sentIdentifier) {
+      identifier.value = ''
+      tried.value = false
+    }
+    if (name.value === sentName) name.value = ''
     emit('added')
   } catch (error) {
     toast.error(errString(error))

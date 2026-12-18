@@ -17,7 +17,12 @@ const props = defineProps<{
   starsLocked: boolean
   /** The model belongs to an OpenAI-compatible endpoint: its capabilities can be stated. */
   endpoint: boolean
+  /** A visibility change of the list is still being stored: the switch waits, so none is lost. */
+  switchLocked?: boolean
 }>()
+
+/** The unsaved effort-levels text of this model, owned by the list (see ModelCapabilityControls). */
+const levelsDraft = defineModel<string | undefined>('levelsDraft')
 
 const emit = defineEmits<{
   star: []
@@ -114,6 +119,7 @@ function commitName() {
     />
     <ShadcnSwitch
       :model-value="!model.hidden"
+      :disabled="switchLocked"
       :aria-label="t('settings.providers.models.offer', { name: model.name })"
       :data-testid="`provider-model-switch-${model.name}`"
       @update:model-value="emit('hide', $event !== true)"
@@ -137,6 +143,7 @@ function commitName() {
         </SettingsField>
         <SettingsProviderModelCapabilityControls
           v-if="showsCapabilities"
+          v-model:draft="levelsDraft"
           :model="model"
           @changed="emit('changed')"
         />

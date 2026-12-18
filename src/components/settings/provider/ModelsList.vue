@@ -38,6 +38,8 @@ const setHidden = useActionOrThrow('settings.provider.setModelsHidden')
 
 const query = ref('')
 const busy = ref(false)
+/** The unsaved effort-levels text per model: it outlives a row moving to another section. */
+const levelDrafts = reactive<Record<string, string | undefined>>({})
 
 const favoriteSet = computed(() => new Set(favorites.value))
 const counts = computed(() => modelCounts(props.models, favoriteSet.value))
@@ -182,6 +184,8 @@ async function hideAsync(ids: string[], hidden: boolean) {
         :favorite="favoriteSet.has(model.id)"
         :stars-locked="!favoritesLoaded"
         :endpoint="endpoint"
+        :switch-locked="busy"
+        v-model:levels-draft="levelDrafts[model.id]"
         @star="toggleAsync(model.id)"
         @hide="hideAsync([model.id], $event)"
         @changed="emit('changed')"
