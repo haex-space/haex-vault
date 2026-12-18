@@ -138,7 +138,7 @@ run caused elsewhere.
 
 **Decision**: `sync_digest.rs` computes a digest of what the sync would send: the pending CRDT writes (the dirty-table set
 and the write log of haex-crdt that the replica reads for outbound changes) and the progress vectors. The run takes it
-before and after; equal digests are the proof. A unit test runs the whole engine against a vault with a fake peer; an e2e
+before and after; a cell in the second that the first lacks fails the proof (see A2). A unit test runs the whole engine against a vault with a fake peer; an e2e
 scenario with two devices checks SC-010 (the second device holds nothing of the run). The exact tables of the haex-crdt log
 are the first thing the task reads (`haex_crdt_dirty_tables` and the change log; the sync code reads them in `sync/replica.rs`),
 because the digest must cover exactly what the replica would send.
@@ -276,11 +276,25 @@ change above the served cap (`Replica::served`, the progress held below every gr
 cells of a row that has both a servable cell and a cell above the cap. A local write into such a row would leave that
 snapshot unchanged and be sent only later.
 
-So the digest of stage E is a SHA-256 over the changes of `scan_table_for_local_changes` for each synced table, called as
-`serve_pull_with_budget` calls it but without `without_capped_rows` and without a cursor (table, row key, column, value,
-hlc; the delete log included), taken before and after a run. It does not read the parked groups themselves: they are
-received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables of the self-test are outside
-it by name. T041-T042 cover the state in which a parked group holds the cap.
+So the digest of stage E is a set of SHA-256 fingerprints, one per change of `scan_table_for_local_changes` for each
+synced table, called as `serve_pull_with_budget` calls it but without `without_capped_rows` and without a cursor (table,
+row key, column, value, hlc, device; the delete log included), taken before and after a run. It does not read the parked
+groups themselves: they are received changes, kept in `sync_parked_groups_no_sync`, and never sent. The `_no_sync` tables
+of the self-test are outside it by name. T041-T042 cover the state in which a parked group holds the cap.
+
+Two rules keep a sync that runs next to the self-test from failing a run that wrote nothing:
+
+- All synced tables are read in one hold of the database connection (`Database::with_connection`), so no commit falls
+  between two tables and the digest is one state of the vault, not a mix of two.
+- Only the cells this device wrote are in it (`ScanFilters::origin_node` is the device id). A run writes through the
+  triggers of this vault, which stamp every cell with the HLC of this device; a cell an inbound apply brings carries the
+  HLC of the device that wrote it, so it is not a write of the run. An inbound apply may also replace a cell of this
+  device by a newer one of another device, which makes the cell leave the digest and never enter it. The proof is
+  therefore "the second digest holds no cell that the first lacks" (`SyncDigest::written_since`), not equal digests. A
+  delete of the run leaves a delete-log cell of this device, and a rewrite of a cell leaves a new HLC, so both count.
+
+The limit: a write that carried the HLC of another device would not be seen. A check has no path to one, since the
+checks write through the vault and not through `apply_remote_changes`.
 
 ### A3. Calling the test extension as a tool (R7, T006)
 

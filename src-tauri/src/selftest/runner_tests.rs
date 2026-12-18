@@ -12,6 +12,7 @@ use super::guard::RunGuard;
 use super::runner::{admit, run, start, RunHost, RunPlan};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, CheckFuture, Outcome, Progress, Suite};
+use super::sync_digest::SyncDigest;
 use crate::error::Result;
 
 /// What a [`FakeHost`] was told, in order.
@@ -29,7 +30,7 @@ pub(super) struct FakeHost {
     pub told: Mutex<Vec<Told>>,
     /// The answers of `sync_digest`, one per call; the same digest once they run out. `None` is a
     /// digest that cannot be read.
-    pub digests: Mutex<VecDeque<Option<[u8; 32]>>>,
+    pub digests: Mutex<VecDeque<Option<Vec<[u8; 32]>>>>,
 }
 
 impl FakeHost {
@@ -79,13 +80,13 @@ impl RunHost for FakeHost {
     async fn eligibility(&self) -> Result<Eligibility> {
         Ok(self.eligibility)
     }
-    async fn sync_digest(&self) -> Result<[u8; 32]> {
+    async fn sync_digest(&self) -> Result<SyncDigest> {
         match self.digests.lock().unwrap().pop_front() {
             Some(None) => Err(crate::error::HaexError::InvalidInput {
                 reason: "the vault cannot be scanned".to_owned(),
             }),
-            Some(Some(digest)) => Ok(digest),
-            None => Ok([0; 32]),
+            Some(Some(cells)) => Ok(SyncDigest::from_cells(cells)),
+            None => Ok(SyncDigest::default()),
         }
     }
     async fn begin(&self, run: &NewRun) -> Result<()> {

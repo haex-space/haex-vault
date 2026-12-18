@@ -242,8 +242,8 @@ names the device, the saved file holds the page's results; a forced failure skip
       a run in a vault that syncs (SC-009); a deliberate write to a synced table by a test check changes it, including when
       a parked group holds the transport cap, so the test proves the digest covers changes that will be sent later.
 - [x] T042 [US6] Implement `sync_digest.rs` until T041 passes and make the runner take the digest before and after and fail
-      the run when they differ. The digest is the one of research A2: every synced cell as the scan reads it, before the served
-      cap drops any.
+      the run when the second holds a cell the first lacks. The digest is the one of research A2: every synced cell this device
+      wrote as the scan reads it, before the served cap drops any, read in one hold of the connection.
 - [x] T043 [P] [US6] Test in `src-tauri/src/selftest/report_content_tests.rs`: a vault seeded with known secrets runs the
       whole engine; none of them is in the report or in its log lines (SC-011); the same run makes no outgoing network call (FR-020: a fake
       endpoint counts zero requests).

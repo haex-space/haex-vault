@@ -12,7 +12,7 @@ async fn a_run_that_leaves_the_sync_digest_alone_adds_no_result() {
     host.digests
         .lock()
         .unwrap()
-        .extend([Some([1; 32]), Some([1; 32])]);
+        .extend([Some(vec![[1; 32]]), Some(vec![[1; 32]])]);
     let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
 
     let result = start(&host, &RunGuard::new(), plan(&suites))
@@ -29,7 +29,7 @@ async fn a_run_that_changed_what_syncs_fails_with_a_result_of_its_own() {
     host.digests
         .lock()
         .unwrap()
-        .extend([Some([1; 32]), Some([2; 32])]);
+        .extend([Some(vec![[1; 32]]), Some(vec![[1; 32], [2; 32]])]);
     let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
 
     let result = start(&host, &RunGuard::new(), plan(&suites))
@@ -49,7 +49,10 @@ async fn a_run_that_changed_what_syncs_fails_with_a_result_of_its_own() {
 #[tokio::test]
 async fn a_digest_that_cannot_be_read_after_the_run_fails_the_proof() {
     let host = FakeHost::new();
-    host.digests.lock().unwrap().extend([Some([1; 32]), None]);
+    host.digests
+        .lock()
+        .unwrap()
+        .extend([Some(vec![[1; 32]]), None]);
     let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
 
     let result = start(&host, &RunGuard::new(), plan(&suites))
@@ -71,4 +74,23 @@ async fn a_digest_that_cannot_be_read_before_the_run_refuses_the_start() {
         .expect_err("a run without a before digest proves nothing");
 
     assert!(host.told().is_empty(), "a refused start leaves no trace");
+}
+
+#[tokio::test]
+async fn a_cell_that_left_the_digest_during_the_run_is_no_write_of_the_run() {
+    // An inbound apply replaced a cell of this device by a newer one of another device: the cell
+    // is gone from the second digest and nothing new came in.
+    let host = FakeHost::new();
+    host.digests
+        .lock()
+        .unwrap()
+        .extend([Some(vec![[1; 32], [2; 32]]), Some(vec![[1; 32]])]);
+    let suites = [suite("platform", vec![check("platform.a", &[], passes)])];
+
+    let result = start(&host, &RunGuard::new(), plan(&suites))
+        .await
+        .expect("run");
+
+    assert_eq!(outcomes(&host), [("platform.a".into(), "passed".into())]);
+    assert_eq!(result.summary.failed, 0);
 }

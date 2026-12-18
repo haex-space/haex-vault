@@ -6,7 +6,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::{AuthContext, Authorization, GuardedWriteOptions, SqlGuard};
 
 use super::store::{self, NewRun};
-use super::sync_digest::sync_digest;
+use super::sync_digest::{sync_digest, SyncDigest};
 use crate::extensions::sql::test_support::t;
 use crate::sync::outbound::{serve_pull, Outbox};
 use crate::sync::progress::Vector;
@@ -14,7 +14,7 @@ use crate::sync::test_support::Device;
 
 const PAGES: &str = "CREATE TABLE t:pages (id TEXT PRIMARY KEY NOT NULL, body TEXT)";
 
-fn digest(device: &Device) -> [u8; 32] {
+fn digest(device: &Device) -> SyncDigest {
     sync_digest(device.db()).expect("digest")
 }
 
@@ -75,7 +75,7 @@ fn the_digest_stays_while_nothing_is_written() {
     let device = Device::new();
     thread(&device, "t1", "one");
 
-    assert_eq!(digest(&device), digest(&device));
+    assert_eq!(digest(&device).written_since(&digest(&device)), 0);
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn a_new_row_in_a_table_that_syncs_changes_the_digest() {
 
     thread(&device, "t1", "one");
 
-    assert_ne!(digest(&device), before);
+    assert!(digest(&device).written_since(&before) > 0);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_changed_cell_changes_the_digest() {
         "UPDATE chat_threads SET title = 'two' WHERE id = 't1'",
     );
 
-    assert_ne!(digest(&device), before);
+    assert!(digest(&device).written_since(&before) > 0);
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn a_deleted_row_changes_the_digest() {
 
     write(&device, "DELETE FROM chat_threads WHERE id = 't1'");
 
-    assert_ne!(digest(&device), before);
+    assert!(digest(&device).written_since(&before) > 0);
 }
 
 #[tokio::test]
@@ -131,7 +131,7 @@ async fn rows_of_the_self_test_tables_are_outside_the_digest() {
         .await
         .expect("a run row");
 
-    assert_eq!(digest(&device), before);
+    assert_eq!(digest(&device).written_since(&before), 0);
 }
 
 #[test]
@@ -165,5 +165,44 @@ fn a_write_into_a_row_the_transport_cap_holds_back_changes_the_digest() {
         served_before,
         "the cap hides the write from a pull"
     );
-    assert_ne!(digest(&a), digest_before, "the digest sees it");
+    assert!(
+        digest(&a).written_since(&digest_before) > 0,
+        "the digest sees it"
+    );
+}
+
+#[test]
+fn what_an_inbound_apply_brings_or_replaces_is_no_write_of_the_run() {
+    let (x, a) = (Device::new(), Device::new());
+    thread(&a, "t1", "mine");
+    x.pull_from(&a);
+    thread(&x, "t2", "theirs");
+    let before = digest(&a);
+
+    // A row of another device arrives, and `x` replaces the title `a` wrote with a newer one.
+    write(
+        &x,
+        "UPDATE chat_threads SET title = 'newer' WHERE id = 't1'",
+    );
+    a.pull_from(&x);
+
+    let after = digest(&a);
+    assert_ne!(after, before, "a cell of this device was replaced");
+    assert_eq!(
+        after.written_since(&before),
+        0,
+        "neither a new row of another device nor the replaced cell is a local write"
+    );
+}
+
+#[test]
+fn a_local_write_after_an_inbound_apply_is_still_a_write_of_the_run() {
+    let (x, a) = (Device::new(), Device::new());
+    thread(&x, "t2", "theirs");
+    let before = digest(&a);
+    a.pull_from(&x);
+
+    thread(&a, "t1", "mine");
+
+    assert!(digest(&a).written_since(&before) > 0);
 }

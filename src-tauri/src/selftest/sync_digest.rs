@@ -1,46 +1,78 @@
-//! The digest of what the sync would send (spec 111 R10, research A2, SC-009).
+//! What the sync would send that this device wrote (spec 111 R10, research A2, SC-009).
 //!
-//! The run takes it before and after; equal digests prove that no check wrote to a table that
-//! syncs. It reads what `serve_pull_with_budget` reads, the cells of every synced table and of the
-//! delete log, but before the served cap drops any: a write into a row that a parked group holds
-//! back would not show in a pull now and would be sent later. The `_no_sync` tables of the
-//! self-test are outside it by name.
+//! The run takes it before and after; a cell in the second that the first lacks is a write of the
+//! run into a table that syncs. It reads what `serve_pull_with_budget` reads, the cells of every
+//! synced table and of the delete log, but before the served cap drops any: a write into a row that
+//! a parked group holds back would not show in a pull now and would be sent later. The `_no_sync`
+//! tables of the self-test are outside it by name.
+//!
+//! Two things keep a concurrent sync from failing a run that wrote nothing. All tables are read in
+//! one hold of the connection, so no commit falls between two tables and the digest is one state of
+//! the vault. And only the cells this device wrote are in it: a run writes through the triggers of
+//! this vault, which stamp every cell with the HLC of this device, so a cell the run wrote is
+//! always one of them, while a cell an inbound apply brings carries the HLC of the device that
+//! wrote it. An inbound apply can also replace a cell of this device by a newer one of another
+//! device; that makes a cell leave the digest, never enter it, which is why the proof asks for
+//! cells that came in and not for equal digests.
 
-use haex_crdt::{Database, ScanFilters};
+use std::collections::HashSet;
+
+use haex_crdt::{scan_table_for_local_changes, Database, ScanFilters};
 use sha2::{Digest, Sha256};
 
-use crate::storage::query;
+use crate::storage::query::Raw;
 use crate::sync::replica::synced_tables;
 
-const DOMAIN: &[u8] = b"haex-vault selftest sync digest v1";
+const DOMAIN: &[u8] = b"haex-vault selftest sync digest v2";
 
-/// A SHA-256 over every synced cell as the scan reads it: table, row key, column, value, the HLC
-/// it would be delivered with and the device that wrote it, in the order of table, row key and
-/// column.
-pub fn sync_digest(db: &Database) -> haex_crdt::Result<[u8; 32]> {
-    let tables = query::read(db, |r| synced_tables(r))?;
-    let mut cells = Vec::new();
-    for table in tables {
-        cells.extend(db.scan_table_for_local_changes(&table, None, ScanFilters::default())?);
+/// A fingerprint of every synced cell this device wrote, as the scan reads it: table, row key,
+/// column, value, the HLC it would be delivered with and the device that wrote it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncDigest {
+    cells: HashSet<[u8; 32]>,
+}
+
+impl SyncDigest {
+    /// A digest of the given cell fingerprints.
+    pub fn from_cells(cells: impl IntoIterator<Item = [u8; 32]>) -> Self {
+        Self {
+            cells: cells.into_iter().collect(),
+        }
     }
-    cells.sort_by(|a, b| {
-        (&a.table_name, &a.row_pks, &a.column_name).cmp(&(
-            &b.table_name,
-            &b.row_pks,
-            &b.column_name,
-        ))
-    });
-    let mut hasher = Sha256::new();
-    put(&mut hasher, DOMAIN);
-    for cell in &cells {
-        put(&mut hasher, cell.table_name.as_bytes());
-        put(&mut hasher, cell.row_pks.as_bytes());
-        put(&mut hasher, cell.column_name.as_bytes());
-        put(&mut hasher, cell.value.to_string().as_bytes());
-        put(&mut hasher, cell.delivery_hlc().as_bytes());
-        put(&mut hasher, cell.device_id.as_bytes());
+
+    /// How many cells this digest holds that `before` lacks: what was written since `before`. A
+    /// cell that `before` holds and this lacks is not counted, an inbound apply may have replaced
+    /// it.
+    pub fn written_since(&self, before: &SyncDigest) -> usize {
+        self.cells.difference(&before.cells).count()
     }
-    Ok(hasher.finalize().into())
+}
+
+/// The digest of this vault now, read in one hold of the connection.
+pub fn sync_digest(db: &Database) -> haex_crdt::Result<SyncDigest> {
+    let device = db.device_id();
+    let device_text = device.to_string();
+    let filters = ScanFilters {
+        origin_node: Some(device),
+        ..ScanFilters::default()
+    };
+    db.with_connection(|conn| {
+        let mut cells = HashSet::new();
+        for table in synced_tables(&mut Raw(conn))? {
+            for cell in scan_table_for_local_changes(conn, &table, None, &device_text, filters)? {
+                let mut hasher = Sha256::new();
+                put(&mut hasher, DOMAIN);
+                put(&mut hasher, cell.table_name.as_bytes());
+                put(&mut hasher, cell.row_pks.as_bytes());
+                put(&mut hasher, cell.column_name.as_bytes());
+                put(&mut hasher, cell.value.to_string().as_bytes());
+                put(&mut hasher, cell.delivery_hlc().as_bytes());
+                put(&mut hasher, cell.device_id.as_bytes());
+                cells.insert(hasher.finalize().into());
+            }
+        }
+        Ok(SyncDigest { cells })
+    })
 }
 
 /// A length prefix keeps two neighbouring values from running into each other.

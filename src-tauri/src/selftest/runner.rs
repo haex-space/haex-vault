@@ -18,6 +18,7 @@ use super::guard::{RunGuard, Running};
 use super::run_log::{tag, TARGET};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, Outcome, Progress, Suite};
+use super::sync_digest::SyncDigest;
 use crate::diagnostic_log::now_ms;
 use crate::error::{HaexError, Result};
 
@@ -35,7 +36,7 @@ pub trait RunHost: Send + Sync {
     /// Writes how the run ended and tells the page.
     async fn finish(&self, run_id: &str, end: &RunEnd) -> Result<()>;
     /// The digest of what the sync would send now ([`super::sync_digest`]).
-    async fn sync_digest(&self) -> Result<[u8; 32]>;
+    async fn sync_digest(&self) -> Result<SyncDigest>;
 }
 
 /// What to run.
@@ -75,13 +76,22 @@ pub struct RunResult {
 const STOPPED_NOTE: &str = "developer mode was switched off during the run";
 const PERSON_NOTE: &str = "stopped by the person";
 
-/// Lets a run in: the gate must say yes and no other run may hold `guard`. Nothing is written when
-/// it refuses, and the guard is held only by the returned [`Running`].
+/// A run the gate and the guard let in, with the digest of what syncs taken before anything is
+/// written. Holds the guard until it is dropped.
+pub struct Admitted<'g> {
+    running: Running<'g>,
+    digest_before: SyncDigest,
+}
+
+/// Lets a run in: the gate must say yes, no other run may hold `guard`, and the vault must be
+/// scannable (a vault that cannot be scanned proves nothing). Nothing is written when it refuses,
+/// and the guard is held only by the returned [`Admitted`]. Every refusal comes back here, before
+/// a run is started in the background, so the caller can return it at once.
 pub async fn admit<'g>(
     host: &dyn RunHost,
     guard: &'g RunGuard,
     run_id: &str,
-) -> Result<Running<'g>> {
+) -> Result<Admitted<'g>> {
     match host.eligibility().await? {
         Eligibility::Published | Eligibility::Declared => {}
         Eligibility::Refused(Refusal::DeveloperModeOff) => {
@@ -94,7 +104,12 @@ pub async fn admit<'g>(
             return Err(refused("this vault is not a test vault"))
         }
     }
-    guard.begin(run_id)
+    let running = guard.begin(run_id)?;
+    let digest_before = host.sync_digest().await?;
+    Ok(Admitted {
+        running,
+        digest_before,
+    })
 }
 
 /// Runs `plan` to its end. Refused with the reason when the gate says no or another run holds
@@ -105,10 +120,15 @@ pub async fn start(host: &dyn RunHost, guard: &RunGuard, plan: RunPlan<'_>) -> R
 }
 
 /// Runs an admitted `plan` to its end and gives the guard back.
-pub async fn run(host: &dyn RunHost, running: Running<'_>, plan: RunPlan<'_>) -> Result<RunResult> {
-    let _running = &running;
-    // Taken before anything is written: a vault that cannot be scanned proves nothing.
-    let digest_before = host.sync_digest().await?;
+pub async fn run(
+    host: &dyn RunHost,
+    admitted: Admitted<'_>,
+    plan: RunPlan<'_>,
+) -> Result<RunResult> {
+    let Admitted {
+        running,
+        digest_before,
+    } = admitted;
     let tag = tag(&plan.run_id);
     log::info!(target: TARGET, "{tag} started, vault {}, reference device {}", plan.vault_kind, plan.reference_device);
     host.begin(&NewRun {
@@ -171,21 +191,26 @@ const PROOF_SUITE: &str = "sync-proof";
 const PROOF_CHECK: &str = "sync-proof.nothing-synced";
 const PROOF_NAME: &str = "The run left what syncs unchanged";
 
-/// Compares the digest of what the sync would send with the one taken before the run. A
-/// difference, or a vault that cannot be scanned any more, is a failed result: a check wrote to a
+/// Compares the digest of what the sync would send with the one taken before the run. A cell
+/// written since, or a vault that cannot be scanned any more, is a failed result: a check wrote to a
 /// table that syncs, or nothing can show that it did not.
 async fn prove_nothing_synced(
     host: &dyn RunHost,
     plan: &RunPlan<'_>,
     walk: &mut Walk,
-    before: [u8; 32],
+    before: SyncDigest,
 ) -> Result<()> {
     let seen = match host.sync_digest().await {
-        Ok(after) if after == before => return Ok(()),
-        Ok(_) => "what the sync would send differs from before the run".to_owned(),
+        Ok(after) => match after.written_since(&before) {
+            0 => return Ok(()),
+            1 => "1 cell that syncs was written during the run".to_owned(),
+            written => format!("{written} cells that sync were written during the run"),
+        },
         Err(error) => format!("the vault could not be scanned after the run: {error}"),
     };
-    let tried = "compared what the sync would send before and after the run".to_owned();
+    let tried =
+        "compared the cells this device wrote that the sync would send, before and after the run"
+            .to_owned();
     let seq = walk.seq + 1;
     let row = ResultRow {
         seq,
