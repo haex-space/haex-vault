@@ -238,6 +238,8 @@ pub(super) struct Seen {
     pub ended: Mutex<Vec<(Option<u16>, Instant)>>,
     pub connections: AtomicUsize,
     pub sent: AtomicUsize,
+    /// Pings the server received.
+    pub pings: AtomicUsize,
 }
 
 pub(super) struct Server {
@@ -387,6 +389,9 @@ async fn serve(tcp: tokio::net::TcpStream, behavior: Behavior, seen: Arc<Seen>) 
                 if matches!(behavior, Behavior::Echo) && ws.send(message).await.is_err() {
                     break;
                 }
+            }
+            Ok(Message::Ping(_)) => {
+                seen.pings.fetch_add(1, Ordering::SeqCst);
             }
             Ok(_) => {}
             Err(_) => break,

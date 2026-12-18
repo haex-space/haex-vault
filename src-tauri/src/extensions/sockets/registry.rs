@@ -16,7 +16,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::limits::{PER_EXTENSION, PER_HOST};
+use super::limits::{Timing, PER_EXTENSION, PER_HOST};
 use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::{Action, Decision, WebRequest};
@@ -186,6 +186,8 @@ struct Registry {
     ends: Mutex<Ends>,
     /// Counts the sweeps for withdrawn grants; see [`SocketState::revision`].
     revision: AtomicU64,
+    /// The idle times new connections run with.
+    timing: Mutex<Timing>,
 }
 
 /// The open connections, kept by [`ExtensionHost`] next to the shells.
@@ -227,6 +229,25 @@ impl Registry {
 }
 
 impl SocketState {
+    /// The idle times new connections run with.
+    pub(super) fn timing(&self) -> Timing {
+        *self
+            .registry
+            .timing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Shortens the idle times of the connections that open from now on (the tests do).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(super) fn set_timing(&self, timing: Timing) {
+        *self
+            .registry
+            .timing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = timing;
+    }
+
     /// The number of end events so far: a call notes it when it starts and hands it to
     /// [`SocketState::begin`].
     pub(super) fn epoch(&self) -> u64 {

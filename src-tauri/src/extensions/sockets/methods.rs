@@ -173,6 +173,7 @@ pub fn open(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
         emitter: Arc::clone(&ctx.emitter),
         extension_id,
         frame,
+        timing: ctx.host.sockets.timing(),
     };
     let handle = opening.handle.clone();
     let connected: WebRequest = dialed.connected.clone();

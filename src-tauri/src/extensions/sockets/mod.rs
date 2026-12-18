@@ -7,6 +7,7 @@ mod connection;
 pub mod limits;
 pub mod methods;
 pub mod registry;
+mod writer;
 
 #[cfg(test)]
 #[path = "sockets_end_tests.rs"]
@@ -14,6 +15,9 @@ mod end_tests;
 #[cfg(test)]
 #[path = "sockets_flow_tests.rs"]
 mod flow_tests;
+#[cfg(test)]
+#[path = "sockets_idle_tests.rs"]
+mod idle_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

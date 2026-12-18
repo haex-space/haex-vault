@@ -21,6 +21,7 @@
 //! [`Flow::wait_for_room_async`]; the shell's blocking reader keeps [`Flow::wait_for_room`].
 
 use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -46,6 +47,8 @@ pub(crate) struct Flow {
     byte_window: Option<u64>,
     /// No stall rule and no "never acknowledged is not waited for": the window is never bypassed.
     strict: bool,
+    /// How many acknowledgements arrived, whatever they counted.
+    acknowledgements: AtomicU64,
 }
 
 impl Default for Flow {
@@ -91,6 +94,7 @@ impl Flow {
             window: WINDOW,
             byte_window: None,
             strict: false,
+            acknowledgements: AtomicU64::new(0),
         }
     }
 
@@ -147,6 +151,7 @@ impl Flow {
     /// waited for (never acknowledged, stalled, loaded anew) starts counting afresh: the events
     /// this count is about went out before.
     pub(crate) fn acknowledge(&self, frame: &str, count: u64) {
+        self.acknowledgements.fetch_add(1, Ordering::SeqCst);
         let mut state = self.lock();
         let counter = state.frames.entry(frame.to_owned()).or_default();
         if counter.acking {
@@ -165,6 +170,12 @@ impl Flow {
         counter.full_since = None;
         drop(state);
         self.wake_all();
+    }
+
+    /// How many acknowledgements arrived so far: a reader that waited for room tells from two
+    /// readings whether any came meanwhile.
+    pub(crate) fn acknowledgements(&self) -> u64 {
+        self.acknowledgements.load(Ordering::SeqCst)
     }
 
     /// `frame` loaded a new page: what its old page had open is lost. It is not waited for until

@@ -12,8 +12,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use base64::Engine;
-use futures::stream::{SplitSink, SplitStream};
-use futures::{SinkExt, StreamExt};
+use futures::stream::SplitStream;
+use futures::StreamExt;
 use reqwest::header::HeaderMap;
 use reqwest::Url;
 use serde_json::{json, Value};
@@ -22,14 +22,14 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::error::{ProtocolError, SubProtocolError};
 use tokio_tungstenite::tungstenite::handshake::client::Request;
-use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{client_async_with_config, WebSocketStream};
 use uuid::Uuid;
 
-use super::limits::{CLOSE_WAIT, MAX_MESSAGE};
+use super::limits::{Timing, CLOSE_WAIT, MAX_MESSAGE};
 use super::registry::{Shared, SocketState};
+use super::writer::write;
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::events::emit_to_frame;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
@@ -45,7 +45,7 @@ pub(super) const MESSAGE: &str = "web:socket-message";
 pub(super) const CLOSE: &str = "web:socket-close";
 pub(super) const ERROR: &str = "web:socket-error";
 
-type Ws = WebSocketStream<MailStream>;
+pub(super) type Ws = WebSocketStream<MailStream>;
 
 /// Reads the extension's `web` grants as they are now.
 pub(super) type Reload = dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<Permission>, BridgeError>> + Send>>
@@ -227,6 +227,7 @@ pub(super) struct Run {
     pub emitter: Arc<dyn Emit>,
     pub extension_id: Uuid,
     pub frame: String,
+    pub timing: Timing,
 }
 
 /// How a read of the connection went on.
@@ -241,6 +242,10 @@ enum Next {
     TooLarge,
     /// The peer broke the protocol after the handshake.
     Protocol,
+    /// The window was full and the frame acknowledged nothing for [`Timing::no_ack`].
+    Starved,
+    /// Nothing came from the peer, no pong either, for [`Timing::silent`].
+    Silent,
     /// The connection dropped without a close frame.
     Dropped,
 }
@@ -268,14 +273,35 @@ impl Run {
         }
     }
 
+    /// Waits for room for an event of `bytes` bytes; `false` when the window stayed full and the
+    /// frame acknowledged nothing for [`Timing::no_ack`] (spec 123 FR-022). An acknowledgement
+    /// that does not make room yet starts the time anew.
+    async fn room(&self, bytes: u64) -> bool {
+        loop {
+            let acknowledged = self.flow.acknowledgements();
+            let wait = self.flow.wait_for_room_async(|| self.open_frames(), bytes);
+            match tokio::time::timeout(self.timing.no_ack, wait).await {
+                Ok(()) => return true,
+                Err(_) if self.flow.acknowledgements() != acknowledged => {}
+                Err(_) => return false,
+            }
+        }
+    }
+
     /// Waits for room in the window, reads the next message, waits for room for its size and
-    /// counts it: the caller emits it right after.
+    /// counts it: the caller emits it right after. A frame of any kind from the peer, a pong
+    /// included, is the sign of life [`Timing::silent`] waits for; it runs only while the host
+    /// reads.
     async fn next(&self, stream: &mut SplitStream<Ws>) -> Next {
         loop {
-            self.flow
-                .wait_for_room_async(|| self.open_frames(), 0)
-                .await;
-            let (kind, data, size) = match stream.next().await {
+            if !self.room(0).await {
+                return Next::Starved;
+            }
+            let read = match tokio::time::timeout(self.timing.silent, stream.next()).await {
+                Ok(read) => read,
+                Err(_) => return Next::Silent,
+            };
+            let (kind, data, size) = match read {
                 None | Some(Err(tungstenite::Error::ConnectionClosed)) => return Next::Dropped,
                 Some(Err(tungstenite::Error::Capacity(_))) => return Next::TooLarge,
                 Some(Err(tungstenite::Error::Protocol(_) | tungstenite::Error::Utf8(_))) => {
@@ -300,9 +326,9 @@ impl Run {
                 return Next::TooLarge;
             }
             let size = size as u64;
-            self.flow
-                .wait_for_room_async(|| self.open_frames(), size)
-                .await;
+            if !self.room(size).await {
+                return Next::Starved;
+            }
             self.flow.sent_sized(&self.frame, size);
             return Next::Message { kind, data };
         }
@@ -384,6 +410,18 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
                 run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
                 false
             }
+            Next::Starved => {
+                run.emit(ERROR, json!({ "reason": "timed_out" }));
+                run.shared.request_close(1001, "idle".to_owned());
+                run.emit(CLOSE, json!({ "code": 1001, "reason": "idle" }));
+                false
+            }
+            Next::Silent => {
+                run.emit(ERROR, json!({ "reason": "timed_out" }));
+                run.shared.request_close(1001, "no answer".to_owned());
+                run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
+                false
+            }
             Next::Dropped => {
                 run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
                 false
@@ -395,81 +433,6 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
     }
     run.state.finish(&run.handle);
     run.shared.done.cancel();
-}
-
-/// The writer task: sends what the extension queued, then the close frame. Whatever way it ends,
-/// the reader is told.
-async fn write(
-    run: Arc<Run>,
-    mut sink: SplitSink<Ws, Message>,
-    mut queued: mpsc::Receiver<Message>,
-) {
-    let closed = send_until_closed(&run, &mut sink, &mut queued).await;
-    run.shared.writer_done.cancel();
-    if closed {
-        // The peer's close was answered by the library; keep the sink until the reader read the
-        // peer's answer to ours.
-        let _ = tokio::time::timeout(CLOSE_WAIT, run.shared.done.cancelled()).await;
-    }
-}
-
-/// The peer closed first: the library queued its answer to the close frame, which this puts on
-/// the wire.
-async fn answered(sink: &mut SplitSink<Ws, Message>) -> bool {
-    let _ = tokio::time::timeout(CLOSE_WAIT, sink.flush()).await;
-    false
-}
-
-/// Sends the queued messages until the connection closes, then what is still queued and the
-/// close frame under one deadline. `true` when the close frame went out.
-async fn send_until_closed(
-    run: &Run,
-    sink: &mut SplitSink<Ws, Message>,
-    queued: &mut mpsc::Receiver<Message>,
-) -> bool {
-    loop {
-        tokio::select! {
-            biased;
-            () = run.shared.closing.cancelled() => break,
-            () = run.shared.done.cancelled() => return answered(sink).await,
-            next = queued.recv() => {
-                let Some(message) = next else { return answered(sink).await };
-                let sent = tokio::select! {
-                    sent = sink.send(message) => sent,
-                    () = run.shared.closing.cancelled() => return false,
-                    // The reader is done: a send the peer does not take must not hold the
-                    // connection open.
-                    () = run.shared.done.cancelled() => return false,
-                };
-                if sent.is_err() {
-                    // A reader waiting for room in the window would not notice.
-                    run.shared.broken.cancel();
-                    return false;
-                }
-            }
-        }
-    }
-    let deadline = tokio::time::Instant::now() + CLOSE_WAIT;
-    // What the extension queued before it closed still goes out; after an end it does not.
-    while run.shared.is_live() {
-        let Ok(message) = queued.try_recv() else {
-            break;
-        };
-        if tokio::time::timeout_at(deadline, sink.send(message))
-            .await
-            .map_or(true, |r| r.is_err())
-        {
-            return false;
-        }
-    }
-    let (code, reason) = run.shared.close_frame();
-    let frame = CloseFrame {
-        code: CloseCode::from(code),
-        reason: reason.into(),
-    };
-    let sent = tokio::time::timeout_at(deadline, sink.send(Message::Close(Some(frame)))).await;
-    let flushed = tokio::time::timeout_at(deadline, sink.flush()).await;
-    sent.is_ok_and(|r| r.is_ok()) && flushed.is_ok_and(|r| r.is_ok())
 }
 
 /// Starts the two tasks of an open connection once `release` fires (the answer of `open` has

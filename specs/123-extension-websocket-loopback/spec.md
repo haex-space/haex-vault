@@ -87,6 +87,15 @@ The shape of the change:
   its own grant; a name that resolves there needs it, `*` and domain grants do not cover it, stored grants are not
   exempt (FR-011 to FR-014, FR-016, FR-017).
 
+### Session 2026-12-18 (operator decisions, review of PR D)
+
+- Q: May a connection stay open for ever without anything happening? → A: Not when nobody is on the other side of
+  it. A full window that the frame never acknowledges ends the connection after 60 s (FR-022); the host pings every
+  30 s and ends a connection from which nothing comes for 60 s (FR-023). A connection with no traffic but a live page
+  and a live peer stays open (FR-005).
+- Q: Do all sockets of a frame or extension close when it unloads? → A: Yes, as FR-010 says; a test covers an
+  extension with several frames (T057).
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - An extension talks to a WebSocket service through the host (Priority: P1)
@@ -214,9 +223,10 @@ and the error codes are the documented ones.
    **Then** the host stops reading from the connection once 32 unacknowledged messages are out, and the server's
    sending slows through the transport; the host holds no unbounded queue.
 2. **Given** a frame that never acknowledges (a page still loading, a hung page, a caller that does not use the SDK),
-   **When** messages arrive, **Then** the host stops reading after 32 unacknowledged messages and waits, however long;
-   unlike `shell` there is no stall rule that resumes reading, because that would bypass the bound. The connection
-   ends with the frame (US5); the server's own timeouts apply to a connection that is not read.
+   **When** messages arrive, **Then** the host stops reading after 32 unacknowledged messages and waits; unlike `shell`
+   there is no stall rule that resumes reading, because that would bypass the bound. After 60 s without an
+   acknowledgement the host closes the connection (FR-022); until then, and whenever the frame acknowledges, the server's
+   sending is slowed through the transport.
 3. **Given** an extension at its limit of open connections, **When** it opens one more, **Then** the call is refused
    with the limit error and the open ones are unaffected.
 4. **Given** a message over the size limit, in either direction, **When** it is sent or received, **Then** the sending
@@ -224,6 +234,8 @@ and the error codes are the documented ones.
    code and the extension is told why.
 5. **Given** an extension that sends faster than the connection takes, **When** its queue of waiting messages is full,
    **Then** the next send fails with the limit error instead of growing a queue.
+6. **Given** a peer that does not answer the host's pings, **When** nothing has come from it for 60 s, **Then** the
+   host closes the connection and the frame is told (FR-023).
 
 ---
 
@@ -306,7 +318,9 @@ connection closes and no event reaches a frame afterwards.
   defines. Received messages MUST reach the owning frame as events that carry the handle, the kind (text or binary) and
   the payload; a close MUST reach it as an event with the code and reason; a failure as an event with a message that
   contains no address.
-- **FR-005**: The host MUST answer the protocol's ping frames and MUST NOT close an idle connection by itself.
+- **FR-005**: The host MUST answer the protocol's ping frames. A connection on which nothing is sent MUST NOT be closed
+  for that alone; the only idle rules are FR-022 (a window the frame does not acknowledge) and FR-023 (a peer that
+  does not answer).
 - **FR-006**: The extension MUST be able to close a connection with a code and reason, and the host MUST complete the
   closing handshake with a bounded wait.
 
@@ -317,7 +331,7 @@ connection closes and no event reaches a frame afterwards.
   of them, and resumes only when the frame acknowledges; an acknowledgement above what was sent is capped. Two rules of
   `shell` are **not** taken over, because they let output past the window: "a frame that never acknowledges is not
   waited for" and the 2 s stall rule. A connection whose frame does not acknowledge simply waits (memory stays bounded,
-  SC-004) until the frame ends or the server gives up.
+  SC-004) until the frame ends, the server gives up, or FR-022 closes it.
 - **FR-008**: The host MUST bound, with fixed defaults for this phase (values in Assumptions): the number of open
   connections per extension and per host, the size of one message in either direction, the number of messages waiting
   to be sent per connection, and the time of the handshake. Exceeding one MUST fail with the limit error (7000) or, for a
@@ -333,6 +347,18 @@ connection closes and no event reaches a frame afterwards.
   is covered too: it takes its place in the registry, with its owner and its cancellation, before the handshake starts;
   an end event cancels the handshake, and the host checks the grant again before it hands the handle to the frame, so a
   grant withdrawn during the handshake never yields a connection.
+
+**Idle connections**
+
+- **FR-022**: When the window of FR-007 is full and no acknowledgement for the connection has arrived for 60 s, the
+  host MUST close the connection: the frame hears `web:socket-error` with the reason `timed_out` and then
+  `web:socket-close` with the code 1001 and the reason `idle`, and the peer gets a close frame with the same code. An
+  acknowledgement, even one that does not free enough room yet, starts the 60 s anew. Without a full window the rule
+  does not apply.
+- **FR-023**: While a connection is open the host MUST send a ping every 30 s, and MUST close the connection when
+  nothing has come from the peer for 60 s, a pong or any other frame being a sign of life: the frame hears
+  `web:socket-error` with the reason `timed_out` and then `web:socket-close` with the code 1006. The 60 s run only while
+  the host reads; while it waits for room in the window, FR-022 applies instead.
 
 **Loopback and local network**
 
@@ -426,7 +452,7 @@ connection closes and no event reaches a frame afterwards.
   under every grant, the form with all ports included: 100% of the test cases.
 - **SC-004**: Against a flooding server and a frame that acknowledges slowly, then never, the host holds at most the
   window (32 messages and 4 MiB) per connection, and the total for one extension stays under the
-  product of its connection limit and that window.
+  product of its connection limit and that window; a frame that never acknowledges loses the connection after 60 s.
 - **SC-005**: For each end event of US5, the server side sees the connection closed within 2 seconds, and no event
   reaches a frame afterwards.
 - **SC-006**: A test extension that starts a local server through `shell` and talks HTTP and WebSocket to it on loopback
@@ -454,7 +480,8 @@ connection closes and no event reaches a frame afterwards.
   connections per extension, 64 per host, 256 KiB per message in either direction (a binary message travels base64-coded
   over the bridge, a third larger), 32 waiting messages per connection to send, 30 s for a handshake (the extension's
   run-time limit applies if lower). The flow-control window is 32 unacknowledged messages and also 4 MiB of them,
-  whichever is reached first (plan, research R6).
+  whichever is reached first (plan, research R6). A full window that is not acknowledged for 60 s, and a peer that sends
+  nothing for 60 s despite a ping every 30 s, end a connection (FR-022, FR-023).
 - The host sends no `Origin` header on the handshake (it is not a browser). A server that refuses a handshake for that
   reason is a limit of this version; the plan may add an `origin` option under the loopback and `connect` rules.
 - Android 17's local-network permission (spec 106) concerns the operating system; this host check is separate and runs
