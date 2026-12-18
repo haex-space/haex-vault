@@ -42,6 +42,7 @@ plainly what it leaves out and why.
 - Q: One view per provider or per vendor? → A: One view for **each thing that can be listed**: each subscription vendor
   (also while it is not installed or not connected, so that install and sign-in have a place) and each OpenAI-compatible
   endpoint. The local models keep their own page (Settings → AI → Local models) and appear as a row that opens it.
+- Q: Where does the on/off switch live? → A: In the Status row of the provider's view, as its last control (operator, live check of stage F); the list row carries no control and says "switched off" in its state line.
 - Q: Which of the settings are per device and which per vault? → A: Everything about the program and the sign-in stays per
   device (094 FR-018: the install does not sync, the credentials live in this device's vault folder). The display name, the
   switch and the model choices (hidden, added) belong to the provider row and the model preferences, which follow the
@@ -49,29 +50,29 @@ plainly what it leaves out and why.
 
 ## What is taken over from T3 Code and what is not
 
-| T3 Code feature                                                                                   | Here                            | Reason                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| List of providers with an on/off switch per row, status line and version                          | **Taken over** (US1)            | The shape the operator asked for.                                                                                                                                                                                            |
-| One view per provider, titled sections                                                            | **Taken over** (US2, US3)       | Same.                                                                                                                                                                                                                        |
-| Status: signed in as …, plan                                                                      | **Taken over** (US2)            | Only what the tool itself reports; never guessed.                                                                                                                                                                            |
-| Display name, "shown in the provider list"                                                        | **Taken over** (US2, US3)       | Also used by the model picker (120) and the profiles (083).                                                                                                                                                                  |
-| Setup → Runtime: install and manage, update, remove downloaded runtime                            | **Taken over** (US2)            | Already exist in spec 094 (install, update, go back, remove); they move into the view unchanged in behavior.                                                                                                                 |
-| Setup → Environment ("device that runs this provider")                                            | **Shown, not selectable** (US2) | A tool runs on the device that installed it (094 FR-017, FR-018). Running a provider on another device of the vault is the remote agent host (114 and its later steps), not this feature.                                    |
-| Account: change account, sign out                                                                 | **Taken over** (US2)            | "Reconnect" exists today; "Sign out" (keep the program, drop the connection) is new.                                                                                                                                         |
-| Models: filter, counts, favorites, hide, "enable/disable all", add and edit custom model, refresh | **Taken over** (US4)            | Hide and add are new; refresh exists.                                                                                                                                                                                        |
-| Update available notice on the row, and the version advisory with "Update now"                    | **Taken over** (US1)            | Taken as T3 Code does it: the vendor is asked when the user asks or opens the view; spec 122 defines the check, the three ratings and the confirmation for a version newer than the tested ones. It never updates by itself. |
-| Add provider                                                                                      | **Taken over** (US5)            | One entry point for a vendor and for an endpoint.                                                                                                                                                                            |
-| Binary path, "Use existing CLI", config directory, extra launch arguments, environment variables  | **Not taken over**              | 094 FR-003 (no host lookup), FR-011 and FR-020 (containment), operator rule "no reliance on environment variables for isolation".                                                                                            |
-| Usage access (reads session history and the sign-in to show limits and reset credits)             | **Not taken over**              | Reads files of the tool and asks the vendor with the stored sign-in; that is a data-flow decision of its own and touches 094 FR-012. Own spec if wanted.                                                                     |
-| Several instances of one driver (two Claude accounts, "Instance ID")                              | **Not taken over now**          | A vault holds one connection per vendor; model identities, profile membership (083: a provider is in exactly one profile) and extension grants are keyed to it. A later spec can lift this.                                  |
-| "Applying settings for All projects on <environment>" scope bar                                   | **Not taken over**              | haex-vault has no projects; provider settings are for the vault (and, for the program and sign-in, this device).                                                                                                             |
-| ACP registry, CLIProxyAPI hub, HTTP quota sources, custom ACP commands                            | **Not taken over**              | Drivers haex-vault does not have.                                                                                                                                                                                            |
-| Custom composer options per provider                                                              | **Not taken over**              | The reasoning levels come from the model (012, 120).                                                                                                                                                                         |
-| Accent color per provider                                                                         | **Not taken over**              | Providers have a fixed mark in 120 (Assumptions: no custom provider icons or colors).                                                                                                                                        |
-| Moving models up and down by hand                                                                 | **Not taken over**              | The order is the provider's; favorites come first (120 "Not in scope": no drag-to-reorder).                                                                                                                                  |
-| Status dot by tone (ready, warning, error, disabled, neutral) with a headline and a detail line   | **Taken over** (US1, FR-005)    | Same five tones on the row and in the Status section; the detail line carries the reason.                                                                                                                                    |
-| Account e-mail hidden until revealed                                                              | **Taken over** (FR-009)         | Cheap and avoids showing an address on a shared screen.                                                                                                                                                                      |
-| Unknown driver kept as a read-only "Driver" row with its configuration preserved                  | **Taken over** (Edge Cases)     | Matches "settings written by a newer build are kept untouched".                                                                                                                                                              |
+| T3 Code feature                                                                                         | Here                            | Reason                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List of providers with a status line and version per row; the on/off switch is in the view's Status row | **Taken over** (US1)            | The shape the operator asked for.                                                                                                                                                                                            |
+| One view per provider, titled sections                                                                  | **Taken over** (US2, US3)       | Same.                                                                                                                                                                                                                        |
+| Status: signed in as …, plan                                                                            | **Taken over** (US2)            | Only what the tool itself reports; never guessed.                                                                                                                                                                            |
+| Display name, "shown in the provider list"                                                              | **Taken over** (US2, US3)       | Also used by the model picker (120) and the profiles (083).                                                                                                                                                                  |
+| Setup → Runtime: install and manage, update, remove downloaded runtime                                  | **Taken over** (US2)            | Already exist in spec 094 (install, update, go back, remove); they move into the view unchanged in behavior.                                                                                                                 |
+| Setup → Environment ("device that runs this provider")                                                  | **Shown, not selectable** (US2) | A tool runs on the device that installed it (094 FR-017, FR-018). Running a provider on another device of the vault is the remote agent host (114 and its later steps), not this feature.                                    |
+| Account: change account, sign out                                                                       | **Taken over** (US2)            | "Reconnect" exists today; "Sign out" (keep the program, drop the connection) is new.                                                                                                                                         |
+| Models: filter, counts, favorites, hide, "enable/disable all", add and edit custom model, refresh       | **Taken over** (US4)            | Hide and add are new; refresh exists.                                                                                                                                                                                        |
+| Update available notice on the row, and the version advisory with "Update now"                          | **Taken over** (US1)            | Taken as T3 Code does it: the vendor is asked when the user asks or opens the view; spec 122 defines the check, the three ratings and the confirmation for a version newer than the tested ones. It never updates by itself. |
+| Add provider                                                                                            | **Taken over** (US5)            | One entry point for a vendor and for an endpoint.                                                                                                                                                                            |
+| Binary path, "Use existing CLI", config directory, extra launch arguments, environment variables        | **Not taken over**              | 094 FR-003 (no host lookup), FR-011 and FR-020 (containment), operator rule "no reliance on environment variables for isolation".                                                                                            |
+| Usage access (reads session history and the sign-in to show limits and reset credits)                   | **Not taken over**              | Reads files of the tool and asks the vendor with the stored sign-in; that is a data-flow decision of its own and touches 094 FR-012. Own spec if wanted.                                                                     |
+| Several instances of one driver (two Claude accounts, "Instance ID")                                    | **Not taken over now**          | A vault holds one connection per vendor; model identities, profile membership (083: a provider is in exactly one profile) and extension grants are keyed to it. A later spec can lift this.                                  |
+| "Applying settings for All projects on <environment>" scope bar                                         | **Not taken over**              | haex-vault has no projects; provider settings are for the vault (and, for the program and sign-in, this device).                                                                                                             |
+| ACP registry, CLIProxyAPI hub, HTTP quota sources, custom ACP commands                                  | **Not taken over**              | Drivers haex-vault does not have.                                                                                                                                                                                            |
+| Custom composer options per provider                                                                    | **Not taken over**              | The reasoning levels come from the model (012, 120).                                                                                                                                                                         |
+| Accent color per provider                                                                               | **Not taken over**              | Providers have a fixed mark in 120 (Assumptions: no custom provider icons or colors).                                                                                                                                        |
+| Moving models up and down by hand                                                                       | **Not taken over**              | The order is the provider's; favorites come first (120 "Not in scope": no drag-to-reorder).                                                                                                                                  |
+| Status dot by tone (ready, warning, error, disabled, neutral) with a headline and a detail line         | **Taken over** (US1, FR-005)    | Same five tones on the row and in the Status section; the detail line carries the reason.                                                                                                                                    |
+| Account e-mail hidden until revealed                                                                    | **Taken over** (FR-009)         | Cheap and avoids showing an address on a shared screen.                                                                                                                                                                      |
+| Unknown driver kept as a read-only "Driver" row with its configuration preserved                        | **Taken over** (Edge Cases)     | Matches "settings written by a newer build are kept untouched".                                                                                                                                                              |
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -80,7 +81,7 @@ plainly what it leaves out and why.
 Mara opens Settings → AI → Providers. She sees one row per provider: Claude Code, Codex, Abacus AI (those this device can
 run, connected or not), each OpenAI-compatible endpoint she added, and a row for the local models. Each row has the
 provider's icon, its name, one line of state ("Version 2.1.311 · Connected", "Not installed · 192 MB download", "Not
-signed in", "Reachable · 14 models"), a switch, and a chevron. A small mark on the row says an update is available. She
+signed in", "Reachable · 14 models") and a chevron. A small mark on the row says an update is available. She
 clicks a row and the provider's own view opens in the same tab, with a back arrow to the list.
 
 **Why this priority**: This is the structure the operator asked for. Every other story fills the view.
@@ -91,8 +92,8 @@ with the right state line; click each and see its view; use the back arrow to re
 **Acceptance Scenarios**:
 
 1. **Given** the three subscription vendors, one connected, one not installed and one installed but not signed in, **When**
-   Mara opens the page, **Then** each has a row with the state line of its state and no row has an action button beside
-   the switch: all actions are in the view.
+   Mara opens the page, **Then** each has a row with the state line of its state and no row has a button or a switch:
+   all actions are in the view.
 2. **Given** an endpoint was added, **Then** it has a row with its display name and the state of its last model read.
 3. **Given** Mara clicks a row, **Then** that provider's view opens in the same tab; the back arrow, the tab's history and
    the keyboard (Backspace/Alt+Left, as everywhere in settings) return to the list.
@@ -109,7 +110,7 @@ with the right state line; click each and see its view; use the back arrow to re
 
 Mara opens the view of Claude Code. From top to bottom she finds: a header with the icon, the name and the installed
 version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in"), a row that also carries every action on the provider (install with its progress, cancel, update, go back, connect, change account, sign out, remove) and is followed by **Environment** ("This device") and the isolation level;
-**Display name** (a field that shows the default as placeholder); and **Models** (US4). The first tab-stop is the switch in the header.
+**Display name** (a field that shows the default as placeholder); and **Models** (US4). The provider's on/off switch is the last control of the Status row.
 
 **Why this priority**: Without this the menu rows lead nowhere, and the buttons that exist today would have no home.
 
@@ -147,7 +148,7 @@ check after each step that the view and the row show the new state.
 The view of an endpoint has the same frame: header with icon and name, **Status** (reachable or not, how many models, when
 they were last read), **Display name**, and **Connection** (address, and the access key as a write-only field: it shows
 whether a key is stored, never the key). A changed address or key is saved when the field is left, followed by a read of
-the models. Below come **Models** (US4) and a "Remove" action. The switch in the header works as in US1.
+the models. Below come **Models** (US4) and a "Remove" action. The switch in the Status row works as in US2.
 
 **Why this priority**: Endpoints already have a page; this brings them into the same frame and closes the gaps (rename,
 switch, change address or key) so that no provider needs a remove-and-add to be corrected.
@@ -273,9 +274,9 @@ registry and see the new locations covered.
 - **FR-001**: The "Providers" page MUST list one row per provider: each CLI vendor this device can run (installed or not,
   connected or not), each OpenAI-compatible endpoint, and one row for the local models that opens the existing page.
 - **FR-002**: A row MUST show the provider's icon (the one the model picker uses, 120 FR-004), its display name, one line
-  of state, a switch (not for the local models row) and a chevron; a row MUST keep its height in every state, as the
+  of state and a chevron (no switch: it lives in the view's Status row, FR-013); a row MUST keep its height in every state, as the
   delegate row does today.
-- **FR-003**: Clicking a row (not its switch) MUST open that provider's view in the same tab, with a back arrow to the
+- **FR-003**: Clicking a row MUST open that provider's view in the same tab, with a back arrow to the
   list. The row MUST NOT carry install, sign-in, refresh or remove buttons: every action lives in the view.
 - **FR-004**: The row MUST show a mark when a newer installable version of an installed tool is known (122 FR-003, tested or not), and MUST NOT
   update anything by itself (094 FR-008).
@@ -380,7 +381,7 @@ registry and see the new locations covered.
 **Design and tests**
 
 - **FR-030**: The list row and the view's section layout MUST reuse the existing settings building blocks (group, row,
-  field wrapper, select, switch); a block that is missing (a menu row with a state line, a switch and a chevron) MUST be
+  field wrapper, select, switch); a block that is missing (a menu row with a state line and a chevron) MUST be
   added to the shared components and to `DESIGN.md` in the same change, not built inside the page (constitution: ui-design).
 - **FR-031**: The mapping from provider state to row state line, the visibility rule for models (enabled provider, hidden
   models, added models, favorites) and the sign-out/refusal rules MUST be pure functions with a check script that needs no

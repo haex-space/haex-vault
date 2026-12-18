@@ -160,7 +160,7 @@ _GATE: passes before research; re-checked after design (below)._
 | project rules (memory and specs): specs in English; no agent attribution in commits; worktrees under `.worktrees/`; "HaexVault" in user texts; every call site; tests carry diagnostics | Pass; tasks name them.                                                                                                |
 | 500-line limit                                                                                                                                                                          | Pass by construction: `DelegateRow` (471) is split, `settingsActions.ts` (598) does not grow.                         |
 
-**Post-design re-check**: unchanged; the one new decision (switch beside a navigating row) is inside `ui-design` and is
+**Post-design re-check**: unchanged; the one new decision (switch beside a navigating row; since stage F the switch is in the view's Status row and the row has none) is inside `ui-design` and is
 recorded in `DESIGN.md`.
 
 ## Stages

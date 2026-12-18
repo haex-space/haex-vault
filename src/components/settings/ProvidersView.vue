@@ -20,8 +20,6 @@ const { errString } = useErrorString()
 const { capabilities } = useDeviceCapabilities()
 const { listAsync, listModelsAsync, unverifiedApprovalsAsync } = useProviders()
 const cliTools = useCliTools()
-const setEnabled = useActionOrThrow('settings.provider.setEnabled')
-const switching = ref<string | null>(null)
 
 const providers = ref<Provider[]>([])
 const modelCounts = ref<Record<string, number>>({})
@@ -89,19 +87,6 @@ function vendorTitle(vendor: string): string {
   )
 }
 
-/** The switch of a row: the new state is the feedback; a failure is a toast and the switch returns. */
-async function toggleAsync(providerId: string, enabled: boolean) {
-  switching.value = providerId
-  try {
-    await setEnabled({ providerId, enabled })
-  } catch (error) {
-    toast.error(errString(error))
-  } finally {
-    switching.value = null
-    await reloadAsync()
-  }
-}
-
 async function reloadAsync() {
   try {
     providers.value = await listAsync()
@@ -150,10 +135,6 @@ onBeforeUnmount(() => cliTools.stop())
           :title="vendorTitle(entry.key)"
           :state="vendorFacts(entry.key)"
           :to="`/ai/providers/${entry.key}`"
-          :provider-id="stored(entry.key)?.id"
-          :enabled="stored(entry.key)?.enabled"
-          :switching="switching === stored(entry.key)?.id"
-          @toggle="(on: boolean) => toggleAsync(stored(entry.key)!.id, on)"
           :data-testid="`settings-row-cli-tool-${entry.key}`"
         />
         <SettingsProviderRow
@@ -162,10 +143,6 @@ onBeforeUnmount(() => cliTools.stop())
           :title="entry.name"
           :state="endpointFacts(entry.key)"
           :to="`/ai/providers/${entry.key}`"
-          :provider-id="entry.key"
-          :enabled="providers.find((p) => p.id === entry.key)?.enabled"
-          :switching="switching === entry.key"
-          @toggle="(on: boolean) => toggleAsync(entry.key, on)"
           data-testid="model-server-row"
         />
         <SettingsRow

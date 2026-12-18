@@ -185,7 +185,7 @@ then does the view hold every control.
   `shown_name()`; commands `set_provider_enabled`, `set_provider_display_name`; the `enabled` filter where a provider is offered
   or contacted (`model_jobs::candidates::job_models` for extension grants and agents, `refresh_all`, `load_api_key_model`, the
   chat model inventory); actions `settings.provider.setEnabled`, `settings.provider.setDisplayName` in
-  `settingsProviderActions.ts`; the switch on the row, the display name row in the vendor view and the endpoint view; e2e
+  `settingsProviderActions.ts`; the switch (first on the row, moved at the operator's request in stage F to the end of the Status row of the view: `provider/EnabledSwitch.vue`), the display name row in the vendor view and the endpoint view; e2e
   `provider-enabled`. The profile page (083) still lists a switched-off provider's models so a person can move them; they
   are offered to nothing.
 - **C** `feat/121-c-sign-out` (built; stacked on B): command `sign_out_cli_delegate` (`providers/sign_out.rs`: credentials
