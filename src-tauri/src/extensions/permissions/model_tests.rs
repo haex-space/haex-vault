@@ -18,7 +18,7 @@ fn the_two_kinds_have_a_stored_name_and_are_part_of_all() {
         assert_eq!(PermissionKind::parse(kind.as_str()), Some(kind));
         assert!(PermissionKind::ALL.contains(&kind));
         // Vault-wide: a grant holds on every own device, nobody chooses.
-        assert!(!kind.is_device_scoped());
+        assert!(!kind.device_scoped_for("*"));
     }
 }
 
@@ -171,9 +171,9 @@ fn peers_is_a_vault_wide_kind_with_the_one_action_connect() {
     assert_eq!(PermissionKind::parse("peers"), Some(PermissionKind::Peers));
     assert!(PermissionKind::ALL.contains(&PermissionKind::Peers));
     // FR-001: one grant holds on every own device.
-    assert!(!PermissionKind::Peers.is_device_scoped());
+    assert!(!PermissionKind::Peers.device_scoped_for("*"));
     assert_eq!(
-        PermissionKind::Peers.scope_on(uuid::Uuid::new_v4()),
+        PermissionKind::Peers.scope_for("*", uuid::Uuid::new_v4()),
         VAULT_WIDE
     );
 
@@ -187,8 +187,9 @@ fn peers_is_a_vault_wide_kind_with_the_one_action_connect() {
     }
     for kind in PermissionKind::ALL
         .into_iter()
-        .filter(|kind| *kind != PermissionKind::Peers)
+        .filter(|kind| !matches!(kind, PermissionKind::Peers | PermissionKind::Web))
     {
+        // `web` has `connect` too since spec 123: a socket, named on its own.
         assert_ne!(
             Action::parse(kind, "connect"),
             Some(Action::Connect),
@@ -218,6 +219,65 @@ fn a_stored_peers_row_reads_back_only_with_connect_on_any() {
             Permission::from_row("peers", action, target, "granted", VAULT_WIDE),
             None,
             "{action} {target}"
+        );
+    }
+}
+
+#[test]
+fn connect_is_an_action_of_web_that_star_does_not_include() {
+    let connect = Action::parse(PermissionKind::Web, "connect").expect("web connect");
+    assert_eq!(connect, Action::Connect);
+    assert_eq!(connect.as_string(), "connect");
+    assert!(connect.covers(&Action::Connect));
+    assert!(!connect.covers(&Action::Method("CONNECT".into())));
+    let any = Action::parse(PermissionKind::Web, "*").expect("web *");
+    assert!(
+        !any.covers(&Action::Connect),
+        "`*` is every HTTP method, never connect"
+    );
+    assert!(any.covers(&Action::Method("GET".into())));
+    let http_connect = Action::parse(PermissionKind::Web, "CONNECT").expect("method CONNECT");
+    assert_ne!(http_connect, Action::Connect);
+    assert!(!http_connect.covers(&Action::Connect));
+    // The existing use stays.
+    assert_eq!(
+        Action::parse(PermissionKind::Peers, "connect"),
+        Some(Action::Connect)
+    );
+    assert_eq!(Action::parse(PermissionKind::Mail, "connect"), None);
+}
+
+#[test]
+fn only_a_web_target_of_this_computer_or_the_own_network_is_device_scoped() {
+    let device = uuid::Uuid::new_v4();
+    for (kind, target, scoped) in [
+        (PermissionKind::Shell, "/usr/bin/git", true),
+        (
+            PermissionKind::Web,
+            "loopback+http://127.0.0.1:3791/*",
+            true,
+        ),
+        (PermissionKind::Web, "http://127.0.0.1:3791/*", true),
+        (PermissionKind::Web, "http://localhost:3791/*", true),
+        (PermissionKind::Web, "lan+https://nas.local/*", true),
+        (PermissionKind::Web, "http://192.168.1.20/*", true),
+        (PermissionKind::Web, "https://example.org/*", false),
+        (PermissionKind::Web, "*.example.org", false),
+        (PermissionKind::Web, "*", false),
+        (PermissionKind::Web, "not understood", false),
+        (PermissionKind::Filesystem, "/tmp", false),
+    ] {
+        assert_eq!(kind.device_scoped_for(target), scoped, "{target}");
+        let scope = kind.scope_for(target, device);
+        assert_eq!(scope, if scoped { device } else { VAULT_WIDE }, "{target}");
+        assert!(
+            kind.fits_target(target, scope),
+            "{target} fits its own scope"
+        );
+        let other = if scoped { VAULT_WIDE } else { device };
+        assert!(
+            !kind.fits_target(target, other),
+            "{target} in the other scope"
         );
     }
 }

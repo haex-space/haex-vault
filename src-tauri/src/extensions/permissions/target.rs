@@ -7,8 +7,10 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use super::address_grant::{class_covers, parse_url_target, same_loopback_host, PortPattern};
 use super::model::PermissionKind;
 use crate::extensions::ids::{ExtensionName, ExtensionTable, PublicKey, TablePrefix};
+use crate::net_class::AddressClass;
 use crate::passwords::ids::fold;
 
 /// The target of a stored permission.
@@ -95,11 +97,13 @@ pub enum HostPattern {
 pub struct UrlPattern {
     pub scheme: String,
     pub host: HostPattern,
-    /// `None`: only the default port of the scheme.
-    pub port: Option<u16>,
+    pub port: PortPattern,
     pub path: String,
     /// `true`: the pattern ended in `*` and matches every path starting with [`Self::path`].
     pub path_prefix: bool,
+    /// The kind of address this grant is for (spec 123 R4); only a request whose address has the
+    /// same class falls under it.
+    pub class: AddressClass,
 }
 
 /// What a request is about, already resolved.
@@ -138,21 +142,53 @@ pub struct WebRequest {
     /// `None` for the default port of the scheme.
     pub port: Option<u16>,
     pub path: String,
+    /// The class of the address the host would connect to (spec 123 FR-011). A request that has
+    /// not been resolved yet is public; [`Self::with_class`] sets the address's own.
+    pub class: AddressClass,
+    /// The scheme as the extension gave it: `ws` or `wss` for a socket, which is matched as
+    /// `http` or `https`; for the dialog.
+    pub given_scheme: String,
 }
 
 impl WebRequest {
     /// Parses an `http` or `https` URL; anything else is not a web request.
     pub fn parse(value: &str) -> Option<Self> {
+        Self::parse_schemes(value, &["http", "https"])
+    }
+
+    /// Parses a `ws`, `wss`, `http` or `https` URL of a socket; `ws` is matched as `http` and
+    /// `wss` as `https`, so one grant names both (spec 123 contracts/permissions-delta.md).
+    pub fn parse_socket(value: &str) -> Option<Self> {
+        Self::parse_schemes(value, &["ws", "wss", "http", "https"])
+    }
+
+    fn parse_schemes(value: &str, allowed: &[&str]) -> Option<Self> {
         let url = reqwest::Url::parse(value).ok()?;
-        if !matches!(url.scheme(), "http" | "https") {
+        let given = url.scheme();
+        if !allowed.contains(&given) {
             return None;
         }
+        let scheme = match given {
+            "ws" => "http",
+            "wss" => "https",
+            other => other,
+        };
         Some(Self {
-            scheme: url.scheme().to_owned(),
+            scheme: scheme.to_owned(),
             host: canonical_host(url.host_str()?),
             port: url.port(),
             path: url.path().to_owned(),
+            class: AddressClass::Public,
+            given_scheme: given.to_owned(),
         })
+    }
+
+    /// This request for the address of class `class`.
+    pub fn with_class(&self, class: AddressClass) -> Self {
+        Self {
+            class,
+            ..self.clone()
+        }
     }
 }
 
@@ -169,7 +205,7 @@ impl Target {
                 clean_absolute(path).map(Self::Path)
             }
             K::Web if value == "*" => Some(Self::Any),
-            K::Web if value.contains("://") => parse_url_pattern(value).map(Self::Url),
+            K::Web if value.contains("://") => parse_url_target(value).map(Self::Url),
             K::Web => parse_domain(value).map(Self::Domain),
             K::Notifications => (value == "*").then_some(Self::Any),
             K::Passwords if value == "*" => Some(Self::Any),
@@ -203,12 +239,16 @@ impl Target {
     pub fn matches(&self, request: &RequestTarget) -> bool {
         match (self, request) {
             (Self::Any, RequestTarget::Table(_) | RequestTarget::EncryptedFolder(_)) => false,
+            // `*` of `web` is every public address, never this computer or the own network.
+            (Self::Any, RequestTarget::Url(url)) => url.class == AddressClass::Public,
             (Self::Any, _) => true,
             (Self::ExtensionTables(prefix), RequestTarget::Table(table)) => &table.prefix == prefix,
             (Self::ExtensionTable(own), RequestTarget::Table(table)) => own == table,
             (Self::Path(root), RequestTarget::Path(path)) => path.starts_with(root),
             (Self::Url(pattern), RequestTarget::Url(url)) => pattern.matches(url),
-            (Self::Domain(host), RequestTarget::Url(url)) => host.matches(&url.host),
+            (Self::Domain(host), RequestTarget::Url(url)) => {
+                url.class == AddressClass::Public && host.matches(&url.host)
+            }
             (
                 Self::MailServer { host, port },
                 RequestTarget::MailServer {
@@ -282,8 +322,9 @@ impl HostPattern {
 impl UrlPattern {
     pub fn matches(&self, url: &WebRequest) -> bool {
         self.scheme == url.scheme
-            && self.host.matches(&url.host)
-            && self.port == url.port
+            && class_covers(self.class, url.class)
+            && (self.host.matches(&url.host) || same_loopback_host(&self.host, &url.host))
+            && self.port.matches(url.port)
             && if self.path_prefix {
                 url.path.starts_with(&self.path)
             } else {
@@ -339,7 +380,7 @@ fn valid_host(host: &str) -> bool {
         })
 }
 
-fn parse_host_pattern(value: &str, bare: bool) -> Option<HostPattern> {
+pub(super) fn parse_host_pattern(value: &str, bare: bool) -> Option<HostPattern> {
     let value = value.to_ascii_lowercase();
     if let Some(domain) = value.strip_prefix("*.") {
         return valid_host(domain).then(|| HostPattern::Subdomains(domain.to_owned()));
@@ -356,33 +397,6 @@ fn parse_host_pattern(value: &str, bare: bool) -> Option<HostPattern> {
 
 fn parse_domain(value: &str) -> Option<HostPattern> {
     parse_host_pattern(value, true)
-}
-
-fn parse_url_pattern(value: &str) -> Option<UrlPattern> {
-    let (scheme, rest) = value.split_once("://")?;
-    if !matches!(scheme, "http" | "https") {
-        return None;
-    }
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) => (host, Some(port.parse::<u16>().ok()?)),
-        None => (authority, None),
-    };
-    let default_port = if scheme == "https" { 443 } else { 80 };
-    let (path, path_prefix) = match path.strip_suffix('*') {
-        Some(prefix) => (prefix, true),
-        None => (path, false),
-    };
-    Some(UrlPattern {
-        scheme: scheme.to_owned(),
-        host: parse_host_pattern(host, false)?,
-        port: port.filter(|port| *port != default_port),
-        path: path.to_owned(),
-        path_prefix,
-    })
 }
 
 /// The host of a storage endpoint (`add`): like a mail server, or an IPv6 address in brackets
