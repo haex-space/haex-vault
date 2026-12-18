@@ -1,19 +1,21 @@
-//! "Sign out" of a subscription provider (spec 121 FR-010): the connection goes, the provider and
-//! its program stay.
+//! "Sign out" of a subscription provider (spec 121 FR-010, FR-019): the connection goes and
+//! everything that belongs to it, the provider row and its program stay.
 //!
 //! What HaexVault stores of a sign-in is the provider row's `credentials` (a Claude token, a Codex
 //! `auth.json`, an empty marker for Abacus AI) and, for Abacus AI, the entry of the password
 //! manager (spec 096). The tools keep no sign-in of their own: every run gets a disposable
 //! configuration folder (spec 094 FR-011), so nothing outside these two places is touched. The row
-//! keeps its id, so profile membership, grants and preferences stay with it; its cached models go,
-//! so no list offers a model that cannot run, and the next connect reads them again. A chat session
-//! that was loaded with the credentials is dropped with them.
+//! keeps its id, but what belongs to the connection goes with it, exactly as when a provider is
+//! deleted (FR-019, [`super::delete_cleanup`]): the cached models, the extensions' grants and
+//! default model, the profile membership and the favorites. No list offers a model that cannot
+//! run, and a reconnect starts clean and reads the models again. A chat session that was loaded
+//! with the credentials is dropped with them.
 
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use super::connect::DelegateConnectState;
-use super::{delegate_credential, vendor_lock};
+use super::{delegate_credential, delete_cleanup, vendor_lock};
 use crate::adapters::cli_delegate::DelegateVendor;
 use crate::chat::session::ChatState;
 use crate::cli_tools::install::InstallError;
@@ -21,11 +23,11 @@ use crate::cli_tools::uses;
 use crate::error::{HaexError, Result};
 use crate::state::AppState;
 use crate::state_utils::active_database;
-use crate::storage::models as models_store;
 use crate::storage::providers as storage;
 use crate::vault_gate::VaultDb;
 
-/// Signs `vendor` out: clears its credentials and cached models, keeps the row and the program.
+/// Signs `vendor` out: clears its credentials, its cached models and everything that names one of
+/// them, keeps the row and the program.
 /// Refused while a request of the vendor runs or its sign-in is waiting for the person.
 #[tauri::command]
 pub async fn sign_out_cli_delegate(
@@ -91,7 +93,7 @@ pub(crate) async fn sign_out_in(
             let ids = storage::cli_delegate_provider_ids(tx, &vendor_owned)?;
             for id in &ids {
                 storage::clear_credentials(tx, *id)?;
-                models_store::replace_provider_models(tx, *id, &[])?;
+                delete_cleanup::remove_models_and_references(tx, *id)?;
             }
             Ok(ids)
         })

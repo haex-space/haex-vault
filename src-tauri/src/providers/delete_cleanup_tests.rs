@@ -1,5 +1,6 @@
-//! Removing an endpoint removes its models and every place that names one of them (spec 121
-//! FR-019); another provider's rows stay. One test per table.
+//! Removing a provider, or signing out of a subscription provider, removes its models and every
+//! place that names one of them (spec 121 FR-019); another provider's rows stay. One test per
+//! table for the removal, one each for a subscription provider and for the sign-out.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -7,7 +8,9 @@ use std::sync::Arc;
 use haex_crdt::rusqlite::params;
 use uuid::Uuid;
 
+use super::connect::write_delegate_provider;
 use super::delete_provider_in;
+use super::sign_out::sign_out_in;
 use crate::agent_profiles::{store as profiles, Subject};
 use crate::extensions::permissions::default_model;
 use crate::extensions::permissions::store::{self, NewPermission};
@@ -277,4 +280,90 @@ async fn the_models_table_loses_the_rows_of_the_provider_only() {
         })
         .expect("counts");
     assert_eq!(counts, (0, 1));
+}
+
+/// Everything the removal tests check one table at a time, set up for `provider` and `other` at once.
+async fn name_provider_everywhere(f: &Fixture, provider: Uuid, other: Uuid) {
+    let profile = Uuid::new_v4();
+    let (ext, own, kept) = (f.extension, f.model(provider, "a"), f.model(other, "b"));
+    grant(f, &own);
+    grant(f, &kept);
+    let list = serde_json::to_string(&[own.clone(), kept.clone()]).expect("json");
+    f.db.write_blocking(move |tx| {
+        default_model::set(tx, ext, &own).map_err(haex_crdt::Error::from)?;
+        profiles::create_profile(tx, profile, "Work")
+            .map_err(|e| haex_crdt::Error::consumer(e.to_string()))?;
+        profiles::set_membership(tx, &Subject::Provider(provider), profile)?;
+        profiles::set_membership(tx, &Subject::Provider(other), profile)?;
+        preferences::insert_or_update(tx, PrefScope::Vault, FAVORITES, &list).map(|_| ())
+    })
+    .expect("names");
+}
+
+fn left_over(f: &Fixture) -> (Vec<String>, Option<String>, Vec<String>, Vec<String>) {
+    let ext = f.extension;
+    let default =
+        f.db.read_blocking(move |q| {
+            default_model::get(q, ext).map_err(|e| haex_crdt::Error::consumer(e.to_string()))
+        })
+        .expect("default");
+    let subjects =
+        f.db.read_blocking(|q| {
+            q.query_map("SELECT subject FROM haex_agent_profile_members", &[], |r| {
+                r.get::<_, String>(0)
+            })
+        })
+        .expect("members");
+    let favorites =
+        f.db.read_blocking(|q| preferences::get(q, PrefScope::Vault, FAVORITES))
+            .expect("favorites")
+            .map(|stored| serde_json::from_str::<Vec<String>>(&stored).expect("json"))
+            .unwrap_or_default();
+    (targets(f), default, subjects, favorites)
+}
+
+#[tokio::test]
+async fn removing_a_subscription_provider_takes_what_names_its_models_with_it() {
+    let f = fixture().await;
+    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+        .await
+        .expect("connect");
+    name_provider_everywhere(&f, provider.id, f.kept).await;
+
+    delete_provider_in(&f.db, provider.id)
+        .await
+        .expect("delete");
+
+    let (grants, default, subjects, favorites) = left_over(&f);
+    assert_eq!(grants, [f.model(f.kept, "b")]);
+    assert_eq!(default, None);
+    assert_eq!(subjects, [format!("provider:{}", f.kept)]);
+    assert_eq!(favorites, [f.model(f.kept, "b")]);
+}
+
+#[tokio::test]
+async fn signing_out_takes_what_names_the_models_with_it_and_keeps_the_row() {
+    let f = fixture().await;
+    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+        .await
+        .expect("connect");
+    name_provider_everywhere(&f, provider.id, f.kept).await;
+
+    sign_out_in(&f.db, "claude", || false)
+        .await
+        .expect("sign out");
+
+    let (grants, default, subjects, favorites) = left_over(&f);
+    assert_eq!(grants, [f.model(f.kept, "b")]);
+    assert_eq!(default, None);
+    assert_eq!(subjects, [format!("provider:{}", f.kept)]);
+    assert_eq!(favorites, [f.model(f.kept, "b")]);
+    let id = provider.id;
+    let row =
+        f.db.read_blocking(move |q| providers_store::get_provider(q, id))
+            .expect("read");
+    assert!(
+        row.is_some_and(|row| row.credentials.is_none()),
+        "the row stays, signed out"
+    );
 }

@@ -49,7 +49,8 @@ membership are kept, FR-013).
 ## Stage C
 
 No new stored field. "Sign out" sets the provider row's `credentials` to NULL (a connected row has `Some`, Abacus AI an empty
-marker), deletes Abacus AI's password-manager entry, and empties the row's cached `models`; the row, its id and the program stay.
+marker), deletes Abacus AI's password-manager entry, and removes the row's cached `models` and everything that names one of them (FR-019, the same routine as removing a
+provider: grants, default model, profile membership, favorites); the row, its id and the program stay.
 The tools keep no sign-in file of their own (a fresh configuration folder per run), so no file is deleted. A connect writes the
 credentials into the same row again.
 
