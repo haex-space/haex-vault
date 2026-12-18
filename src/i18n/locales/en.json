@@ -973,7 +973,6 @@
       "update": "Update",
       "revert": "Go back to {version}",
       "cancel": "Cancel",
-      "size": "{download} to download, {disk} in this vault",
       "downloadProgress": "{percent} % · {done} of {total}",
       "updateAvailable": "Version {version} is available",
       "unconfirmed": "This version has not finished a request yet. Version {previous} is kept until it has, and you can go back to it.",
@@ -987,7 +986,7 @@
       "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
       "line": {
         "notInstalled": "Not installed",
-        "notInstalledSize": "Not installed · {download} to download",
+        "notInstalledSize": "Not installed · {download} to download, {disk} in this vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1087,7 +1086,6 @@
     },
     "groups": {
       "chat": "Chat model",
-      "local": "Local models",
       "speech": "Speech",
       "agents": "Agent permissions"
     },
@@ -1161,10 +1159,10 @@
         },
         "providers": {
           "title": "Providers",
-          "description": "Connect Claude, Codex and OpenAI-compatible services as chat backends.",
+          "description": "Set up Claude, Codex, OpenAI-compatible services and local models as chat backends.",
           "keywords": "providers subscription connect Claude Code Codex CLI OpenAI compatible OpenRouter Abacus Ollama vLLM llama.cpp server endpoint school server address key API images effort",
           "provider": {
-            "title": "Endpoint"
+            "title": "Provider"
           }
         },
         "access": {
@@ -1996,8 +1994,16 @@
       "remove": "Remove"
     },
     "providers": {
-      "subscriptions": "Subscriptions",
-      "endpoints": "Endpoints"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Environment",
+        "environmentThisDevice": "This device runs this provider.",
+        "models": "Models",
+        "modelsNeedConnect": "Connect the provider to see its models."
+      }
     },
     "localModels": {
       "onDevice": "On this device",

@@ -51,6 +51,7 @@
     "check:markdown": "node --test scripts/check-markdown.ts",
     "check:cli-tools-catalog": "node --test scripts/check-cli-tools-catalog.ts",
     "check:cli-tools": "node --test scripts/check-cli-tools.ts",
+    "check:provider-rows": "node --test scripts/check-provider-rows.ts",
     "check:assistant": "node --test scripts/check-assistant-*.ts",
     "check:e2e-lib": "node --test scripts/e2e/lib/*.test.ts scripts/e2e/lib/platform/*.test.ts",
     "test:e2e": "scripts/with-nix-gl.sh node scripts/e2e/cli.ts",

@@ -973,7 +973,6 @@
       "update": "Aktualisieren",
       "revert": "Zurück zu {version}",
       "cancel": "Abbrechen",
-      "size": "{download} Download, {disk} in diesem Vault",
       "downloadProgress": "{percent} % · {done} von {total}",
       "updateAvailable": "Version {version} ist verfügbar",
       "unconfirmed": "Diese Version hat noch keine Anfrage beendet. Version {previous} bleibt erhalten, bis sie es hat, und du kannst zu ihr zurückgehen.",
@@ -987,7 +986,7 @@
       "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
       "line": {
         "notInstalled": "Nicht installiert",
-        "notInstalledSize": "Nicht installiert · {download} Download",
+        "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1087,7 +1086,6 @@
     },
     "groups": {
       "chat": "Chat-Modell",
-      "local": "Lokale Modelle",
       "speech": "Sprache",
       "agents": "Agenten-Rechte"
     },
@@ -1161,10 +1159,10 @@
         },
         "providers": {
           "title": "Anbieter",
-          "description": "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden.",
+          "description": "Claude, Codex, OpenAI-kompatible Dienste und lokale Modelle als Chat-Backend einrichten.",
           "keywords": "Anbieter Abo verbinden Claude Code Codex CLI OpenAI kompatibel OpenRouter Abacus Ollama vLLM llama.cpp Server Endpunkt Schulserver Adresse Schlüssel API Bilder Aufwand",
           "provider": {
-            "title": "Endpunkt"
+            "title": "Anbieter"
           }
         },
         "access": {
@@ -1996,8 +1994,16 @@
       "remove": "Entfernen"
     },
     "providers": {
-      "subscriptions": "Abos",
-      "endpoints": "Endpunkte"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Umgebung",
+        "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
+        "models": "Modelle",
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
+      }
     },
     "localModels": {
       "onDevice": "Auf diesem Gerät",

@@ -234,6 +234,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:chat-model-picker
 
+      - name: Check provider rows
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:provider-rows
+
       - name: Check model checks
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:model-checks
