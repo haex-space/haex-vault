@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The settings category "Kontakte" (spec 051, FR-015a): the way into the address book, the sync
- * with this phone's address book and the blocked vaults.
+ * The settings category "Kontakte" (spec 051, FR-015a): the way into the address book and the
+ * blocked vaults. The sync with the phone's address book lives in the address book app itself
+ * (place "Telefon-Abgleich").
  */
 const { t } = useI18n()
 const store = useContactsStore()
@@ -31,7 +32,6 @@ onMounted(() => {
         @select="openApp('system.contacts')"
       />
     </SettingsGroup>
-    <SettingsContactsPhoneSetting />
     <SettingsContactsBlockedSetting />
   </div>
 </template>

@@ -1,0 +1,14 @@
+{
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "title": "HaexVault",
+        "width": 900,
+        "height": 700,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ]
+  }
+}

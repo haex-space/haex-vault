@@ -47,6 +47,8 @@ pub async fn start(app: &AppHandle, state: &AppState, chat: &ChatState) {
     crate::mcp_server::start_for_active_instance(app, state);
     // Spec 051 (FR-021): changes of contacts reach the phone's address book.
     crate::contacts::phone::trigger::watch(app);
+    // Spec 119: duplicate contacts merge on their own after a sync.
+    crate::contacts::duplicates::trigger::watch(app);
 }
 
 /// The sweep of `cli_tools::open_sweep` for the vault that just opened. It runs off the async

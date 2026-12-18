@@ -52,7 +52,7 @@ function phoneName(device: string): string {
 
 function issueOf(device: string): string | null {
   const issue = props.contact.issues.find((each) => each.device === device)
-  return issue ? t(`settings.contacts.phone.issues.${issue.reason}`) : null
+  return issue ? t(`contacts.sync.issues.${issue.reason}`) : null
 }
 
 function toggle(device: string, on: boolean) {
@@ -118,7 +118,7 @@ async function setAsync(device: string, on: boolean) {
       v-for="issue in strayIssues"
       :key="`issue-${issue.device}`"
       :title="phoneName(issue.device)"
-      :description="t(`settings.contacts.phone.issues.${issue.reason}`)"
+      :description="t(`contacts.sync.issues.${issue.reason}`)"
     >
       <Icon name="lucide:circle-alert" class="size-4 text-destructive" />
     </SettingsRow>

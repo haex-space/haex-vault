@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use tokio::sync::oneshot;
 use ts_rs::TS;
 
+use super::bridge::blocking::recv_answer;
 use super::bridge::dispatch::CallContext;
 use super::error::{BridgeError, ExtensionErrorCode};
 use super::protocol::token;
@@ -227,19 +228,19 @@ impl Dialog<'_> {
     /// The next answer; cancel, the frame's end or [`DIALOG_WAIT`] is 1002.
     pub fn answer(&mut self) -> Result<StorageAnswer, BridgeError> {
         self.end_trial(StorageTrial::Ended);
-        match self.waiting.recv_timeout(DIALOG_WAIT) {
-            Ok(Answered {
+        match recv_answer(&self.waiting, DIALOG_WAIT) {
+            Some(Answered {
                 answer: answer @ StorageAnswer::Confirm { .. },
                 trial,
             }) => {
                 self.trial = trial;
                 Ok(answer)
             }
-            Ok(Answered {
+            Some(Answered {
                 answer: StorageAnswer::Cancel,
                 ..
             })
-            | Err(_) => Err(cancelled()),
+            | None => Err(cancelled()),
         }
     }
 

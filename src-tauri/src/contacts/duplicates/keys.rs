@@ -1,7 +1,8 @@
-//! Matching the phone's contacts with the address book before the first run (spec 051 FR-019,
-//! research R8). A clear match is the same name and at least one same number or e-mail address,
-//! with exactly one candidate; a match on the name alone, on a number or address alone, or with
-//! several candidates is uncertain and goes to the person.
+//! What two contacts are compared by: the first run with a phone matches its contacts with the
+//! address book (spec 051 FR-019, research R8), and the search for duplicates inside the address
+//! book (spec 119) uses the same rule. A clear match is the same name and at least one same number
+//! or e-mail address, with exactly one candidate; a match on the name alone, on a number or address
+//! alone, or with several candidates is uncertain and goes to the person.
 
 use std::collections::BTreeSet;
 
@@ -89,11 +90,11 @@ pub fn phones_match(a: &str, b: &str) -> bool {
     short.len() >= MIN_PHONE_DIGITS && long.ends_with(short)
 }
 
-fn same_name(a: &Keys, b: &Keys) -> bool {
+pub fn same_name(a: &Keys, b: &Keys) -> bool {
     !a.names.is_disjoint(&b.names)
 }
 
-fn same_reach(a: &Keys, b: &Keys) -> bool {
+pub fn same_reach(a: &Keys, b: &Keys) -> bool {
     !a.emails.is_disjoint(&b.emails)
         || a.phones
             .iter()
@@ -132,5 +133,5 @@ pub fn find(phone: &Keys, book: &[(String, Keys)]) -> Match {
 }
 
 #[cfg(test)]
-#[path = "merge_tests.rs"]
+#[path = "keys_tests.rs"]
 mod tests;

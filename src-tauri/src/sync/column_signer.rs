@@ -46,6 +46,13 @@ pub const FORMAT_V2: u8 = 0x02;
 /// Format byte, x-only public key and BIP-340 signature.
 pub const SIGNATURE_LEN: usize = 1 + 32 + 64;
 
+/// The HLC haex-crdt gives the default of a column an `ALTER TABLE ... ADD COLUMN` added, on every
+/// row the table already holds. It is older than any real write so that a value a device wrote
+/// wins over the default. No device wrote it: its node part `1` only reads as a device uuid
+/// (`01000000-0000-0000-0000-000000000000`), which no list names. A trusted device vouches for it
+/// as for a value of another author, without an author to look up.
+pub const ADDED_COLUMN_BASELINE_HLC: &str = "0/1";
+
 /// The provider haex-vault configures for every vault. Clones share one state.
 #[derive(Clone, Default)]
 pub struct DeviceSigner {
@@ -65,6 +72,9 @@ struct State {
     /// A signer change still needs to retry held groups. Keep this set when a retry errors so a
     /// later refresh can make another attempt even though the signer map is already current.
     held_retry_pending: bool,
+    /// During the one-time legacy repair, only an intact 0x01 signature by this device whose HLC
+    /// belongs to another device is repairable. Other invalid values stay held.
+    repair_legacy_claims_only: bool,
 }
 
 struct OwnKey {
@@ -112,6 +122,30 @@ impl DeviceSigner {
             return Ok(false);
         };
         Ok(self.replace(stored, true))
+    }
+
+    /// Whether this device is an active signer on the current effective list.
+    pub fn own_is_trusted(&self) -> bool {
+        let state = self.read();
+        state
+            .own
+            .as_ref()
+            .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted)))
+    }
+
+    /// Runs a repair pass with a verifier that rejects only intact legacy authorship claims by
+    /// this signer and holds every other invalid value. The guard restores normal verification
+    /// even if the pass returns an error or unwinds.
+    pub fn with_legacy_repair_filter<R>(&self, operation: impl FnOnce() -> R) -> R {
+        let previous = std::mem::replace(&mut self.write().repair_legacy_claims_only, true);
+        struct Restore(DeviceSigner, bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                self.0.write().repair_legacy_claims_only = self.1;
+            }
+        }
+        let _restore = Restore(self.clone(), previous);
+        operation()
     }
 
     /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
@@ -234,6 +268,7 @@ impl SignatureProvider for DeviceSigner {
             )
         })?;
         let foreign = origin != device;
+        let authored = hlc != ADDED_COLUMN_BASELINE_HLC;
         let own_trust = state.signers.get(&own.pubkey);
         if matches!(own_trust, Some(Signer::Removed { limit_hlc }) if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
         {
@@ -241,7 +276,7 @@ impl SignatureProvider for DeviceSigner {
                 "sync: the removed device is past its signing limit",
             ));
         }
-        if foreign {
+        if foreign && authored {
             match state.signers.for_device_uuid(origin) {
                 Some(Signer::Removed { limit_hlc })
                     if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater =>
@@ -277,51 +312,69 @@ impl SignatureProvider for DeviceSigner {
     }
 
     fn verify_column(&self, preimage: &[u8], sig: &JsonValue) -> Verdict {
-        let Some((format, pubkey, signature)) = sig.as_str().and_then(parse_any_signature) else {
-            return Verdict::Invalid;
-        };
         let state = self.read();
+        let invalid = || {
+            if state.repair_legacy_claims_only {
+                Verdict::UnknownSigner
+            } else {
+                Verdict::Invalid
+            }
+        };
+        let Some((format, pubkey, signature)) = sig.as_str().and_then(parse_any_signature) else {
+            return invalid();
+        };
         let Some(signer) = state.signers.get(&pubkey) else {
             return Verdict::UnknownSigner;
         };
         let Some(device_uuid) = state.signers.device_uuid(&pubkey) else {
-            return Verdict::Invalid;
+            return invalid();
         };
         let Some(hlc) = preimage_hlc(preimage) else {
-            return Verdict::Invalid;
+            return invalid();
         };
         let Some(origin) = crate::sync::progress::origin_of(hlc) else {
-            return Verdict::Invalid;
+            return invalid();
         };
+        let own_pubkey = state.own.as_ref().map(|own| own.pubkey);
+        if state.repair_legacy_claims_only
+            && format == FORMAT_V1
+            && own_pubkey == Some(pubkey)
+            && origin != device_uuid
+            && signing::verify(Domain::Column, preimage, &signature, &pubkey).is_ok()
+        {
+            return Verdict::Invalid;
+        }
         let domain = if format == FORMAT_V2 {
             // A removed device never vouches: the timestamp is the author's and says nothing
             // about when the removed device signed. The author cannot vouch for itself.
             if !matches!(signer, Signer::Trusted) || origin == device_uuid {
-                return Verdict::Invalid;
+                return invalid();
             }
-            let Some(author) = state.signers.for_device_uuid(origin) else {
-                return Verdict::UnknownSigner;
-            };
-            if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
-            {
-                return Verdict::Invalid;
+            if hlc != ADDED_COLUMN_BASELINE_HLC {
+                let Some(author) = state.signers.for_device_uuid(origin) else {
+                    return Verdict::UnknownSigner;
+                };
+                if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
+                {
+                    return invalid();
+                }
             }
             Domain::ColumnAttestation
         } else {
             if origin != device_uuid {
-                return Verdict::Invalid;
+                return invalid();
             }
             match signer {
                 Signer::Trusted => {}
                 Signer::Removed { limit_hlc }
                     if compare_hlc_strings(hlc, limit_hlc) != Ordering::Greater => {}
-                Signer::Removed { .. } => return Verdict::Invalid,
+                Signer::Removed { .. } => return invalid(),
             }
             Domain::Column
         };
         match signing::verify(domain, preimage, &signature, &pubkey) {
             Ok(()) => Verdict::Valid,
-            Err(_) => Verdict::Invalid,
+            Err(_) => invalid(),
         }
     }
 
@@ -439,3 +492,7 @@ mod tests;
 #[cfg(test)]
 #[path = "column_signer_attest_tests.rs"]
 mod attest_tests;
+
+#[cfg(test)]
+#[path = "column_signer_baseline_tests.rs"]
+mod baseline_tests;

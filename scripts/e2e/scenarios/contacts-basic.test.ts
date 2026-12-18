@@ -58,6 +58,15 @@ scenario('contacts-basic', {}, async (ctx) => {
   )
   ctx.step('header: controls in the row, reachable when narrow')
 
+  // The sync with the phone lives in the app (place "Telefon-Abgleich"), reached from the sidebar,
+  // and no longer in the settings category "Kontakte".
+  await instance.click('contacts-sync-open')
+  await instance.waitForDisplayed('contacts-sync')
+  await instance.waitForDisplayed('contacts-phone-switch')
+  await instance.click('contacts-back')
+  await instance.waitForDisplayed('contacts-self')
+  ctx.step('phone sync page in the app')
+
   // The editor starts with a phone and an e-mail row; a custom value is added from the menu.
   await instance.click('contacts-add')
   await instance.click('contacts-add-new')

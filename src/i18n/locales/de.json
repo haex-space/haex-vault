@@ -295,7 +295,8 @@
       "group": "Gruppe",
       "entry": "Kontakt",
       "edit": "Kontakt bearbeiten",
-      "import": "Vault-Adresse einlesen"
+      "import": "Vault-Adresse einlesen",
+      "sync": "Telefon-Abgleich"
     },
     "marketplace": {
       "catalog": "Erweiterungen entdecken",
@@ -406,10 +407,26 @@
       "newlineHint": "Shift + Enter für eine neue Zeile",
       "settingsLabel": "Chat-Einstellungen",
       "settingsButton": "Modell- und Aufwandseinstellungen öffnen",
+      "modelPicker": {
+        "title": "Modell und Aufwand",
+        "close": "Schließen",
+        "rail": {
+          "label": "Anbieter",
+          "favorites": "Favoriten",
+          "settings": "KI-Einstellungen öffnen"
+        },
+        "showMore": "Mehr anzeigen",
+        "favoritesEmpty": "Noch keine Favoriten. Markiere ein Modell mit dem Stern.",
+        "favoritesError": "Die Favoriten konnten nicht gelesen oder gespeichert werden.",
+        "star": "{name} zu den Favoriten hinzufügen",
+        "unstar": "{name} aus den Favoriten entfernen",
+        "shortcut": "Ctrl+{n}",
+        "reasoning": {
+          "none": "Für dieses Modell lässt sich kein Aufwand einstellen.",
+          "title": "Aufwand"
+        }
+      },
       "settingsPopover": {
-        "title": "Chat-Einstellungen",
-        "modelLabel": "Modell",
-        "effortLabel": "Aufwand",
         "modelSearch": {
           "placeholder": "Modell suchen …",
           "noResults": "Kein Modell gefunden"
@@ -478,6 +495,11 @@
       "manual": "Manuell",
       "auto": "Automatisch",
       "plan": "Plan",
+      "description": {
+        "plan": "Nur Lesen läuft. Änderungen und riskante Aktionen werden blockiert.",
+        "manual": "Fragt vor jeder Aktion nach.",
+        "auto": "Lesen und Ändern laufen von selbst. Riskante Aktionen fragen weiterhin nach."
+      },
       "requestTitle": "Freigabe anfragen: {name}",
       "risky": "Riskante Aktion",
       "change": "Änderung",
@@ -875,6 +897,11 @@
         "agent-browser": {
           "name": "Browser des Agenten",
           "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
+        "brain": {
+          "name": "Wissensbasis",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
@@ -1846,33 +1873,6 @@
     "contacts": {
       "open": "Kontakte öffnen",
       "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "phone": {
-        "title": "Mit Telefon-Adressbuch abgleichen",
-        "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
-        "target": "Zielkonto",
-        "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
-        "localAccount": "Telefon (ohne Konto)",
-        "stateTitle": "Stand",
-        "state": {
-          "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
-          "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
-          "never": "Noch nicht abgeglichen.",
-          "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
-        },
-        "reviewOpen": "Übersicht anzeigen",
-        "decide": "Entscheiden",
-        "runNow": "Jetzt abgleichen",
-        "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
-        "issues": {
-          "title": "Nicht im Telefon angekommen",
-          "unknown": "Unbekannter Kontakt",
-          "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
-          "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
-          "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
-        }
-      },
       "blocked": {
         "title": "Gesperrte Vaults",
         "since": "Gesperrt seit {at}",
@@ -4853,10 +4853,39 @@
       "map": "In der Karte öffnen",
       "web": "Adresse öffnen"
     },
+    "sync": {
+      "title": "Telefon-Abgleich",
+      "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
+      "target": "Zielkonto",
+      "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
+      "localAccount": "Telefon (ohne Konto)",
+      "stateTitle": "Stand",
+      "state": {
+        "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
+        "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
+        "never": "Noch nicht abgeglichen.",
+        "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
+      },
+      "reviewOpen": "Übersicht anzeigen",
+      "decide": "Entscheiden",
+      "runNow": "Jetzt abgleichen",
+      "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
+      "issues": {
+        "title": "Nicht im Telefon angekommen",
+        "unknown": "Unbekannter Kontakt",
+        "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
+        "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
+        "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
+      },
+      "switch": "Mit Telefon-Adressbuch abgleichen"
+    },
     "sidebar": {
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
+      "sync": "Telefon-Abgleich",
       "settings": "Einstellungen"
     },
     "search": {
@@ -4985,6 +5014,27 @@
       "city": "Ort",
       "region": "Bundesland",
       "country": "Land"
+    },
+    "duplicates": {
+      "menu": "Dubletten zusammenführen",
+      "title": "Dubletten zusammenführen",
+      "description": "Diese Kontakte sehen nach derselben Person aus. Beim Zusammenführen bleiben alle Nummern und Adressen am ältesten Kontakt; das lässt sich nicht rückgängig machen.",
+      "loading": "Suche nach Dubletten …",
+      "none": "Keine Dubletten gefunden.",
+      "banner": "Eine mögliche Dublette | {count} mögliche Dubletten",
+      "review": "Prüfen",
+      "heldBack": "Viele Kontakte würden auf einmal zusammengeführt, deshalb ist nichts von selbst passiert. Prüfe die Liste und bestätige.",
+      "clear": "Dieselbe Person",
+      "clearHint": "Gleicher Name und eine gleiche Nummer oder Adresse. Angehakte Gruppen werden zusammengeführt.",
+      "uncertain": "Vielleicht dieselbe Person",
+      "into": "in",
+      "mergeDirection": "{loser} wird in {winner} übernommen",
+      "later": "Später entscheiden",
+      "merge": "Zusammenführen",
+      "apart": "Zwei Personen",
+      "noName": "Kein Name",
+      "cancel": "Schließen",
+      "confirm": "Auswahl zusammenführen"
     },
     "review": {
       "title": "Erster Abgleich mit dem Telefon",

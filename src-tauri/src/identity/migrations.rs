@@ -52,6 +52,7 @@ use super::migrations_chat_ratchet::CHAT_RATCHET_0063;
 use super::migrations_chat_record_relays::CHAT_RECORD_RELAYS_0066;
 use super::migrations_contacts::{CONTACTS_0033, CONTACTS_PHONE_KNOWN_0034};
 use super::migrations_contacts_cards::CONTACTS_CARDS_0043;
+use super::migrations_contacts_kept_apart::CONTACTS_KEPT_APART_0079;
 use super::migrations_contacts_self::CONTACTS_SELF_0042;
 use super::migrations_default_model::DEFAULT_MODEL_0062;
 use super::migrations_diagnostic_log::DIAGNOSTIC_LOG_0068;
@@ -181,7 +182,9 @@ use super::migrations_voice::VOICE_0050;
 /// - 49: `0078_agent_profile_notice` (spec 083 PR N) adds no CRDT-tracked table; the version rises
 ///   so that a build that still knows an active profile and writes its preference and the
 ///   `{subject}:{profile}` member rows is refused by the sync handshake (FR-036).
-pub const HAEX_TRIGGER_VERSION: i32 = 49;
+/// - 50: `brain_0000_base` to `brain_0003_page_link_immutability` (haex-brain T066) added the
+///   brain's CRDT-tracked tables.
+pub const HAEX_TRIGGER_VERSION: i32 = 50;
 
 /// Returns the frozen haex-vault migration set at the pinned haex-crdt revision.
 pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
@@ -462,6 +465,14 @@ pub fn haex_migration_source() -> Arc<StaticMigrationSource> {
         MigrationName::from("0078_agent_profile_notice"),
         AGENT_PROFILE_NOTICE_0078.to_owned(),
     );
+    // Spec 119: the pairs of contacts kept apart (device-local table only).
+    m.insert(
+        MigrationName::from("0079_contacts_kept_apart"),
+        CONTACTS_KEPT_APART_0079.to_owned(),
+    );
+    // haex-brain T066: the brain's numbered schema files, named `brain_*` so they follow every
+    // vault migration in brain's order.
+    crate::brain::migration::register(&mut m);
 
     Arc::new(StaticMigrationSource(m))
 }

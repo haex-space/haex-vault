@@ -86,6 +86,8 @@ function sseEvent(event: string, data: unknown): string {
 export interface StandInModel {
   id: string
   displayName: string
+  /** The `capabilities` object of Anthropic's `GET /v1/models`, e.g. `{ effort: { supported: true, low: { supported: true } } }`; absent: the model reports none. */
+  capabilities?: Record<string, unknown>
 }
 
 const DEFAULT_MODELS: StandInModel[] = [
@@ -101,6 +103,7 @@ function modelsBody(models: StandInModel[]) {
       type: 'model',
       created_at: '2026-01-01T00:00:00Z',
       max_input_tokens: 200000,
+      ...(m.capabilities === undefined ? {} : { capabilities: m.capabilities }),
     })),
     has_more: false,
     first_id: ids[0],

@@ -17,6 +17,19 @@ pub fn all_methods() -> impl Iterator<Item = &'static Method> {
 }
 
 /// The methods of the host and of the areas without a table of their own.
+///
+/// A backend may call every method in these tables (`backend_methods.rs`), so each new method
+/// meets this checklist (spec 110, `contracts/bridge-backend.md` §2):
+///
+/// 1. What happens if it is called twice in a row from a clean state? A backend call that needs a
+///    permission ends with 1004, the prompt is raised after the invocation and the SDK repeats the
+///    call, so work before the first request that may prompt happens again.
+/// 2. Can it block, and on what? Then it is not inline in `backend/host_runner.rs`, and its wait
+///    has a bound of its own. A method in neither list there is bounded as a long call.
+/// 3. Does it wait for the user? Then it waits through `blocking::user_wait` (or `recv_answer`).
+/// 4. Does it start something that outlives the call? Then the extension owns it, and the
+///    existing end conditions (the frame's close, a change of the extension, the vault's close)
+///    must reach it.
 static CORE: &[Method] = &[
     Method {
         name: "extension_backend_call",

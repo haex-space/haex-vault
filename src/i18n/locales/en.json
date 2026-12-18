@@ -295,7 +295,8 @@
       "group": "Group",
       "entry": "Contact",
       "edit": "Edit contact",
-      "import": "Read a vault address"
+      "import": "Read a vault address",
+      "sync": "Phone sync"
     },
     "marketplace": {
       "catalog": "Discover extensions",
@@ -406,10 +407,26 @@
       "newlineHint": "Shift + Enter for a new line",
       "settingsLabel": "Chat settings",
       "settingsButton": "Open model and effort settings",
+      "modelPicker": {
+        "title": "Model and effort",
+        "close": "Close",
+        "rail": {
+          "label": "Providers",
+          "favorites": "Favorites",
+          "settings": "Open AI settings"
+        },
+        "showMore": "Show more",
+        "favoritesEmpty": "No favorites yet. Star a model to add it here.",
+        "favoritesError": "Favorites could not be read or saved.",
+        "star": "Add {name} to favorites",
+        "unstar": "Remove {name} from favorites",
+        "shortcut": "Ctrl+{n}",
+        "reasoning": {
+          "none": "This model has no effort setting.",
+          "title": "Effort"
+        }
+      },
       "settingsPopover": {
-        "title": "Chat settings",
-        "modelLabel": "Model",
-        "effortLabel": "Effort",
         "modelSearch": {
           "placeholder": "Search models …",
           "noResults": "No model found"
@@ -478,6 +495,11 @@
       "manual": "Manual",
       "auto": "Auto",
       "plan": "Plan",
+      "description": {
+        "plan": "Only reading runs. Changes and risky actions are blocked.",
+        "manual": "Asks before every action.",
+        "auto": "Reading and changes run on their own. Risky actions still ask."
+      },
       "requestTitle": "Approve: {name}",
       "risky": "Risky action",
       "change": "Change",
@@ -875,6 +897,11 @@
         "agent-browser": {
           "name": "Browser of the agent",
           "purpose": "The key to the archive of the agent's browser.",
+          "reason": "Not yet confirmed which loss this would cause; protected until then."
+        },
+        "brain": {
+          "name": "Knowledge base",
+          "purpose": "Where the knowledge base keeps its archived files on this device, and the search index of its statements.",
           "reason": "Not yet confirmed which loss this would cause; protected until then."
         },
         "storage-tests": {
@@ -1846,33 +1873,6 @@
     "contacts": {
       "open": "Open contacts",
       "count": "No contacts yet | One contact | {count} contacts",
-      "phone": {
-        "title": "Sync with the phone's contacts",
-        "description": "Contacts of the phone come into the address book, changes go both ways.",
-        "target": "Target account",
-        "targetHint": "HaexVault writes contacts that newly go to the phone here. Contacts already written stay in their account.",
-        "localAccount": "Phone (no account)",
-        "stateTitle": "State",
-        "state": {
-          "review": "The overview before the first sync is waiting for you.",
-          "permission": "Paused: HaexVault may not access the phone's contacts.",
-          "massDelete": "Paused: many contacts would be deleted. Decide what should happen.",
-          "never": "Not synced yet.",
-          "last": "Last {at}: {imported} taken over, {written} written to the phone, {deleted} deleted."
-        },
-        "reviewOpen": "Show overview",
-        "decide": "Decide",
-        "runNow": "Sync now",
-        "otherVault": "Another vault already syncs on this phone. Contacts will move between both vaults.",
-        "issues": {
-          "title": "Did not reach the phone",
-          "unknown": "Unknown contact",
-          "read_only": "The phone account of this contact is read-only.",
-          "account_removed": "The phone account is no longer on the phone.",
-          "permission": "HaexVault may not access the phone's contacts.",
-          "failed": "The phone refused the change. HaexVault tries again at the next sync."
-        }
-      },
       "blocked": {
         "title": "Blocked vaults",
         "since": "Blocked since {at}",
@@ -4853,10 +4853,39 @@
       "map": "Open in the map",
       "web": "Open in the browser"
     },
+    "sync": {
+      "title": "Phone sync",
+      "description": "Contacts of the phone come into the address book, changes go both ways.",
+      "target": "Target account",
+      "targetHint": "HaexVault writes contacts that newly go to the phone here. Contacts already written stay in their account.",
+      "localAccount": "Phone (no account)",
+      "stateTitle": "State",
+      "state": {
+        "review": "The overview before the first sync is waiting for you.",
+        "permission": "Paused: HaexVault may not access the phone's contacts.",
+        "massDelete": "Paused: many contacts would be deleted. Decide what should happen.",
+        "never": "Not synced yet.",
+        "last": "Last {at}: {imported} taken over, {written} written to the phone, {deleted} deleted."
+      },
+      "reviewOpen": "Show overview",
+      "decide": "Decide",
+      "runNow": "Sync now",
+      "otherVault": "Another vault already syncs on this phone. Contacts will move between both vaults.",
+      "issues": {
+        "title": "Did not reach the phone",
+        "unknown": "Unknown contact",
+        "read_only": "The phone account of this contact is read-only.",
+        "account_removed": "The phone account is no longer on the phone.",
+        "permission": "HaexVault may not access the phone's contacts.",
+        "failed": "The phone refused the change. HaexVault tries again at the next sync."
+      },
+      "switch": "Sync with the phone's contacts"
+    },
     "sidebar": {
       "show": "Show sidebar",
       "hide": "Hide sidebar",
       "all": "All contacts",
+      "sync": "Phone sync",
       "settings": "Settings"
     },
     "search": {
@@ -4985,6 +5014,27 @@
       "city": "City",
       "region": "Region",
       "country": "Country"
+    },
+    "duplicates": {
+      "menu": "Merge duplicates",
+      "title": "Merge duplicates",
+      "description": "These contacts look like the same person. A merge keeps every number and address on the oldest contact and cannot be undone.",
+      "loading": "Looking for duplicates …",
+      "none": "No duplicates found.",
+      "banner": "One possible duplicate | {count} possible duplicates",
+      "review": "Review",
+      "heldBack": "Many contacts would merge at once, so nothing merged on its own. Check the list and confirm.",
+      "clear": "Same person",
+      "clearHint": "Same name and a same number or address. Ticked groups merge.",
+      "uncertain": "Maybe the same person",
+      "into": "into",
+      "mergeDirection": "{loser} will be merged into {winner}",
+      "later": "Decide later",
+      "merge": "Merge",
+      "apart": "Two people",
+      "noName": "No name",
+      "cancel": "Close",
+      "confirm": "Merge selected"
     },
     "review": {
       "title": "First sync with the phone",

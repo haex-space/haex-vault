@@ -70,8 +70,10 @@ The guest imports `host.call(method, params_json) -> result<string, error>`. It 
 deny-by-default `dispatch` as the frontend bridge, so permission checks and the two-layer SQL check
 (parser pre-check and SQLite authorizer, ADR-0008) are the same code. There is no second API surface.
 
-- Bridge methods that open a window of their own (dialogs, pickers) are not allowlisted for backends. The
-  permission prompt is the host's own and not such a method; see Permissions.
+- A backend may call every bridge method its frame may, with the same checks and the same prompts; only
+  `extension_backend_call` is withheld. This replaces the first version's 13-method list, which kept dialogs,
+  pickers, files, the network and the shell away from backends (amendment of 2026-12-12: spec 110 FR-025,
+  research R6, ADR-0030). Every host call is bounded by the invocation's clock, except while it waits for the user.
 - `backend.call` is not available to a backend, so a backend cannot start an invocation, its own included.
 - The vault-sdk wraps `host.call` in typed Rust functions. Typed WIT interfaces may replace single
   capabilities later if the typing is missed; that is not needed for the first version.

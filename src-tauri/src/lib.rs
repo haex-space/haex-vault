@@ -11,6 +11,7 @@ pub mod assistant;
 pub mod assistant;
 #[cfg(feature = "voice")]
 pub mod audio;
+pub mod brain;
 pub mod browser_bridge;
 pub mod caller;
 pub mod camera_gate;
@@ -27,6 +28,7 @@ pub mod extensions;
 pub mod file_sync;
 pub mod files;
 pub mod hardware;
+pub mod host_listeners;
 pub mod identity;
 pub mod instances;
 pub mod link_camera;
@@ -40,6 +42,7 @@ pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
 mod navigation_guard;
+pub mod net_class;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;
@@ -115,6 +118,9 @@ use contacts::commands::contacts::{
     contacts_create, contacts_delete, contacts_get, contacts_group_delete, contacts_group_members,
     contacts_group_save, contacts_groups, contacts_list, contacts_photo, contacts_set_photo,
     contacts_update,
+};
+use contacts::commands::duplicates::{
+    contacts_duplicates_keep_apart, contacts_duplicates_list, contacts_duplicates_merge,
 };
 use contacts::commands::phone::{
     contacts_phone_accounts, contacts_phone_confirm, contacts_phone_disable, contacts_phone_enable,

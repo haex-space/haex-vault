@@ -37,10 +37,8 @@ fn go() -> Value {
 
 #[test]
 fn a_method_the_backend_is_not_offered_is_logged_with_its_class() {
-    let s = setup(&fixtures::calls_host(
-        "extension_filesystem_read_file",
-        "{}",
-    ));
+    // The one method a backend is never offered: starting a backend.
+    let s = setup(&fixtures::calls_host("extension_backend_call", "{}"));
     let _ = call_with(&s.ctx, &go(), &RunBounds::DEFAULT);
     let classes = classes(&s);
     assert_eq!(

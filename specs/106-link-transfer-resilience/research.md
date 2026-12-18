@@ -128,7 +128,7 @@ device already reports every page.
 **Decision**: the new device **dials** the main device, with the address it remembers: the endpoint id of the host
 (known from the first exchange, it is the connection's remote id), the direct addresses and relay URL of the path that
 worked, and the iroh-Relays of its `JoinConfig` (from the link text of spec 085 when it carried servers, the built-in
-ones otherwise). The main device accepts on a second ALPN, `haex-link-resume/1`, registered with the node's other
+ones otherwise). The main device accepts on a second ALPN, `haex-link-resume/2`, registered with the node's other
 protocol handlers (`endpoint_protocols.rs`).
 
 **Why**: the first meeting used the Nostr rendezvous of the code, and the code is used up and short-lived (10 minutes).

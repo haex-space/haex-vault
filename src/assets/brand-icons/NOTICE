@@ -1,0 +1,10 @@
+`claude.svg` (the Claude mark, in its brand colour) and `openai.svg` (the OpenAI mark, drawn in the text colour: the
+`fill="currentColor"` on the root is added) are from https://github.com/glincker/thesvg (thesvg.org, MIT License,
+commit a417e5a090a1258d727f5837f1413788b6337845, `public/icons/claude/color.svg` and `public/icons/openai/default.svg`).
+Only the `<title>` element was removed from `claude.svg`. The logos are trademarks of their owners (Anthropic, OpenAI)
+and show here which tool a model belongs to. Spec 120.
+
+`abacusai.svg` wraps the 192 px favicon of https://abacus.ai (`/static/h23c4bfa0/icon2/favicon-192.png`, fetched
+2026-12-17) in an SVG `<image>`: no vector version of the mark is published. It is a raster image with its own dark
+tile and does not follow the text colour. The mark is a trademark of Abacus.AI and shows here which tool a model
+belongs to. Replace it with their vector logo when one is available.

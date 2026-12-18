@@ -5,6 +5,7 @@ use wasmtime::Store;
 
 use super::*;
 use crate::extensions::backend::caller::Caller;
+use crate::extensions::backend::clock::InvocationClock;
 use crate::extensions::backend::limits::{QueueBounds, RunBounds};
 use crate::extensions::backend::runtime::BackendRuntime;
 
@@ -23,7 +24,9 @@ fn run(
         runtime.engine(),
         Caller::new(
             &RunBounds::DEFAULT,
-            Instant::now() + Duration::from_secs(60),
+            Arc::new(InvocationClock::new(
+                Instant::now() + Duration::from_secs(60),
+            )),
             Box::new(Recording {
                 calls: calls.clone(),
                 answer,

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use super::clock::InvocationClock;
 use super::error::InvocationError;
 use super::fixtures::{self, Recording};
 use super::invoke::run;
@@ -41,7 +42,7 @@ fn go(
         &prepared,
         Box::new(bridge),
         bounds,
-        Instant::now() + deadline,
+        &Arc::new(InvocationClock::new(Instant::now() + deadline)),
         &Arc::new(AtomicBool::new(false)),
         "op",
         &json!(null),
@@ -164,7 +165,9 @@ fn a_host_call_the_fuel_cannot_pay_for_is_not_dispatched() {
         &prepared,
         Box::new(bridge),
         &bounds,
-        Instant::now() + Duration::from_secs(30),
+        &Arc::new(InvocationClock::new(
+            Instant::now() + Duration::from_secs(30),
+        )),
         &Arc::new(AtomicBool::new(false)),
         "op",
         &json!(null),

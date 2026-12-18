@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use ts_rs::TS;
 
+use super::bridge::blocking::recv_answer;
 use super::bridge::dispatch::CallContext;
 use super::encrypted_folder::{
     denied, files, limits, place_gate, storage_gate, storage_name, within,
@@ -194,9 +195,7 @@ pub fn choose(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
                 .collect::<Vec<_>>(),
         }),
     );
-    let answer = waiting
-        .recv_timeout(CHOOSE_WAIT)
-        .unwrap_or(ChooseAnswer::Cancel);
+    let answer = recv_answer(&waiting, CHOOSE_WAIT).unwrap_or(ChooseAnswer::Cancel);
     ctx.host
         .encrypted
         .resolve(&request_id, ChooseAnswer::Cancel);
