@@ -34,3 +34,34 @@ export function isEveryAction(kind: string, action: string): boolean {
 export function hasTarget(kind: string): boolean {
   return kind !== 'notifications' && kind !== 'peers'
 }
+
+/**
+ * Whether a permission needs a warning: it allows everything of its kind (a target `*` or the web
+ * action `*`), or its web target is not the public internet but a program on this computer or a
+ * device in the own network. `addressClass` is what the host sends (`loopback`, `localNetwork`);
+ * the UI never classifies an address itself.
+ */
+export function warnsFor(
+  kind: string,
+  action: string,
+  target: string,
+  addressClass?: string | null,
+): boolean {
+  return (
+    everythingKey(kind, action, target) !== null ||
+    isEveryAction(kind, action) ||
+    (kind === 'web' && !!addressClass)
+  )
+}
+
+/** A web target as the person reads it: without the class marker (`loopback+`, `lan+`) and
+ * without the any-port `:*`, which the dialogs spell out in words. */
+export function shownTarget(target: string): string {
+  return target.replace(/^(?:loopback|lan)\+/, '').replace(/:\*(?=\/|$)/, '')
+}
+
+/** Whether a web target names a plain `http` address. A socket is matched as `http` or `https`,
+ * so a `ws://` target arrives as `http://`: both are not encrypted. */
+export function isUnencrypted(target: string): boolean {
+  return /^(?:(?:loopback|lan)\+)?http:\/\//.test(target)
+}

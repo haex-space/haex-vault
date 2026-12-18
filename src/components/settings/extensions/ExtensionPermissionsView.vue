@@ -178,6 +178,8 @@ onMounted(loadAsync)
           :kind="permission.kind"
           :action="permission.action"
           :target="permission.target"
+          :address-class="permission.addressClass"
+          :all-ports="permission.allPorts"
           :folder="permission.folder"
           :destination="permission.destination"
         />

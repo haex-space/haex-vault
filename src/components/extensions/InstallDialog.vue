@@ -309,7 +309,7 @@ watch(open, (isOpen) => {
               "
               :granted="grantedCount(group.rows)"
               :total="group.rows.length"
-              :wide="group.wide"
+              :warn="group.warn"
             >
               <li
                 v-for="permission in group.rows"
@@ -326,6 +326,8 @@ watch(open, (isOpen) => {
                     :kind="permission.kind"
                     :action="permission.action"
                     :target="permission.target"
+                    :address-class="permission.addressClass"
+                    :all-ports="permission.allPorts"
                   />
                 </label>
                 <p
