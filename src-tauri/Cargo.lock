@@ -946,6 +946,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "brain-kb"
+version = "0.1.0"
+source = "git+https://github.com/haexhub/haex-brain?rev=d024446ed20f172b30d9604606ff6ef9e0562c79#d024446ed20f172b30d9604606ff6ef9e0562c79"
+dependencies = [
+ "brain-core",
+ "brain-sources",
+ "brain-store",
+ "rusqlite",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "brain-sources"
 version = "0.1.0"
 source = "git+https://github.com/haexhub/haex-brain?rev=d024446ed20f172b30d9604606ff6ef9e0562c79#d024446ed20f172b30d9604606ff6ef9e0562c79"
@@ -4502,6 +4515,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "brain-core",
+ "brain-kb",
  "brain-sources",
  "brain-store",
  "calamine",
