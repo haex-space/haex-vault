@@ -7,7 +7,6 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -15,6 +14,7 @@ use uuid::Uuid;
 use super::connection;
 use super::prompts::BridgePrompts;
 use super::runtime::{BridgeCore, Limits, Notifier};
+use crate::host_listeners::{bind_tcp, OwnListener};
 use crate::vault_gate::VaultDb;
 
 /// Why the bridge did not start.
@@ -70,7 +70,7 @@ impl Running {
 
 /// Binds and starts accepting.
 pub async fn start(args: StartArgs) -> Result<Running, StartError> {
-    let v4 = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, args.port)))
+    let v4 = bind_tcp(SocketAddr::from((Ipv4Addr::LOCALHOST, args.port)))
         .await
         .map_err(|error| match error.kind() {
             ErrorKind::AddrInUse => StartError::PortInUse,
@@ -83,7 +83,7 @@ pub async fn start(args: StartArgs) -> Result<Running, StartError> {
     let mut listeners = vec![v4];
     // The extension calls `localhost`, which a browser may resolve to ::1 first. Where the device
     // has no IPv6 loopback, IPv4 alone serves; a stranger on [::1] means the port is taken.
-    match TcpListener::bind(SocketAddr::from((Ipv6Addr::LOCALHOST, port))).await {
+    match bind_tcp(SocketAddr::from((Ipv6Addr::LOCALHOST, port))).await {
         Ok(v6) => listeners.push(v6),
         Err(error) if error.kind() == ErrorKind::AddrInUse => return Err(StartError::PortInUse),
         Err(error) => {
@@ -107,7 +107,7 @@ pub async fn start(args: StartArgs) -> Result<Running, StartError> {
     Ok(Running { core, port, loops })
 }
 
-async fn accept_loop(core: Arc<BridgeCore>, listener: TcpListener) {
+async fn accept_loop(core: Arc<BridgeCore>, listener: OwnListener) {
     loop {
         let accepted = tokio::select! {
             _ = core.token.cancelled() => break,

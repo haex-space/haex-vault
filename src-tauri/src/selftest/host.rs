@@ -32,6 +32,8 @@ pub type Emit = Arc<dyn Fn(HostEvent) + Send + Sync>;
 pub struct VaultHost {
     db: VaultDb,
     device: Uuid,
+    published_for_session: bool,
+    classification_complete: bool,
     emit: Emit,
     level: Arc<dyn LogLevelControl>,
     /// What the device is; stored with the run when it ends.
@@ -42,6 +44,8 @@ impl VaultHost {
     pub fn new(
         db: VaultDb,
         device: Uuid,
+        published_for_session: bool,
+        classification_complete: bool,
         emit: Emit,
         level: Arc<dyn LogLevelControl>,
         environment: Environment,
@@ -49,6 +53,8 @@ impl VaultHost {
         Self {
             db,
             device,
+            published_for_session,
+            classification_complete,
             emit,
             level,
             environment,
@@ -82,10 +88,12 @@ impl RunHost for VaultHost {
 
     async fn eligibility(&self) -> Result<Eligibility> {
         let device = self.device;
+        let published = self.published_for_session;
+        let classified = self.classification_complete;
         self.db
             .read(move |q| {
                 let developer_mode = dev::mode(q, device)?;
-                eligibility::check(q, developer_mode)
+                eligibility::check_session(q, developer_mode, published, classified)
             })
             .await
     }

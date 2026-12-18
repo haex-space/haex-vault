@@ -37,7 +37,7 @@
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -119,7 +119,7 @@ pub fn requested() -> bool {
 
 /// Starts the health server and the report watchdog; returns the port for the window.
 pub fn start<R: Runtime>(app: &AppHandle<R>) -> std::io::Result<u16> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let listener = crate::host_listeners::bind_std("127.0.0.1:0")?;
     let port = listener.local_addr()?.port();
     note(app, STARTED_FILE, &format!("port {port}"));
     std::thread::spawn(move || {

@@ -1,8 +1,8 @@
 //! The new device's side of continuing a link after a break (spec 106, research R4 to R6,
-//! contracts/wire.md `haex-link-resume/1`).
+//! contracts/wire.md `haex-link-resume/2`).
 //!
 //! [`run`] is the exchange on one open stream to the main device, which the caller dialed on
-//! `haex-link-resume/1`. The vault is the partly filled one of the first exchange: its pages stay
+//! `haex-link-resume/2`. The vault is the partly filled one of the first exchange: its pages stay
 //! stored, and the main device sends what its vector lacks. The receive loop and the end (store
 //! the list, say `Done`) are the first exchange's functions, so a continued link ends exactly as
 //! an uninterrupted one. A page sent twice changes no row: applying is idempotent (research R6).
@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::sync::device_list::DeviceList;
+use crate::sync::handshake::local_schema;
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::link::code::{
     resume_mac_new, vector_hash, verify_resume_mac_host, ResumeAccept, ResumeHello,
@@ -65,6 +66,7 @@ where
         endpoint_n: join.keys.endpoint_id,
         endpoint_h: record.host_endpoint,
         vector_hash: vector_hash(&vector),
+        schema: local_schema(),
     };
     let mac_n = resume_mac_new(&record.resume_secret, &hello);
     write_value(
@@ -73,6 +75,7 @@ where
             link_id: record.link_id,
             nonce_n,
             vector,
+            schema: hello.schema,
             mac_n,
         },
         HANDSHAKE_FRAME_LIMIT,
@@ -83,6 +86,7 @@ where
     let LinkMessage::ResumeAccept {
         nonce_h,
         total_remaining,
+        schema,
         mac_h,
     } = read_message(recv, HANDSHAKE_FRAME_LIMIT)
         .await
@@ -102,12 +106,16 @@ where
         endpoint_n: join.keys.endpoint_id,
         endpoint_h: record.host_endpoint,
         total_remaining,
+        schema,
     };
     if !verify_resume_mac_host(&record.resume_secret, &accept, &mac_h) {
         return Err(LinkError::BadProof);
     }
     join.reached_proof
         .store(true, std::sync::atomic::Ordering::SeqCst);
+    if schema != local_schema() {
+        return Err(LinkError::Incompatible);
+    }
     let trusted = super::trust::receive_trust(send, recv, join.replica).await?;
 
     // What the vault held before this connection counts as done, and the total only grows: a

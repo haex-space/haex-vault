@@ -23,14 +23,19 @@ scenario('settings-header-back', {}, async (ctx) => {
   const [tab] = settingsTabs(await wmSnapshot(instance))
   if (!tab) throw new Error('no settings tab')
 
-  // S22: KI → Lokale Modelle → Suche, then the arrow twice.
+  // S22: KI → Anbieter → Lokale Modelle (a row of the providers page, spec 121) → Suche, then the
+  // arrow three times.
   await instance.click('settings-category-ai')
-  await instance.click('settings-row-ai.local')
+  await instance.click('settings-row-ai.providers')
+  await waitForLocation(instance, 'ai.providers')
+  await instance.click('provider-row-local')
   await waitForLocation(instance, 'ai.local')
   await instance.click('settings-row-ai.local.search')
   await waitForLocation(instance, 'ai.local.search')
   await instance.click('settings-back')
   await waitForLocation(instance, 'ai.local')
+  await instance.click('settings-back')
+  await waitForLocation(instance, 'ai.providers')
   await instance.click('settings-back')
   await waitForLocation(instance, 'ai')
   ctx.step('S22 arrow walks the places in the category')
@@ -48,7 +53,8 @@ scenario('settings-header-back', {}, async (ctx) => {
   ctx.step('S22 arrow after a jump goes to the parent')
 
   // S4: local models → search → repo, the arrow twice, then forward twice.
-  await instance.click('settings-row-ai.local')
+  await instance.click('settings-row-ai.providers')
+  await instance.click('provider-row-local')
   await instance.click('settings-row-ai.local.search')
   await waitForLocation(instance, 'ai.local.search')
   const pushed = await runAction(instance, 'wm.tab.navigate', {
