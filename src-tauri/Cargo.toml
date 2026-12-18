@@ -234,11 +234,13 @@ haex-autofill = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0
 haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
 # haex-brain's PDF text (its T063n, research R7): one per-page extraction for the vault and the brain
 # CLI; brain-core names its result. brain-store ships the brain's numbered schema migrations, which
-# the vault runs through its own migration source (haex-brain T066). The three crates share one
-# revision of haexhub/haex-brain.
+# the vault runs through its own migration source (haex-brain T066). brain-kb is the facade the
+# vault's port adapters serve (its `Env`, haex-brain T067). The four crates share one revision of
+# haexhub/haex-brain.
 brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 
