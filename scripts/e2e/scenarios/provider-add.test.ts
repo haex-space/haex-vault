@@ -29,13 +29,14 @@ scenario('provider-add', {}, async (ctx) => {
 
   await openList()
   await instance.click('provider-add')
-  await instance.waitForDisplayed('provider-add-vendor-claude')
+  // The vendors are listed once the status of the programs is read, which takes a while on a cold runner.
+  await instance.waitForDisplayed('provider-add-vendor-claude', 20_000)
   await instance.waitForDisplayed('provider-add-choose-endpoint')
   ctx.step('the row offers the unconnected vendors and the endpoint')
 
   await instance.click('provider-add-vendor-claude')
   await waitForLocation(instance, 'ai.providers.provider')
-  await instance.waitForDisplayed('cli-tool-line-claude')
+  await instance.waitForDisplayed('cli-tool-line-claude', 20_000)
   assert.equal(
     (await storedProviders()).length,
     0,
@@ -67,7 +68,7 @@ scenario('provider-add', {}, async (ctx) => {
   await instance.click('provider-add-choose-endpoint')
   await instance.waitForDisplayed('provider-add-name')
   await instance.type('provider-add-name', 'added-endpoint')
-  await instance.type('provider-add-address', server.baseUrl)
+  await instance.type('provider-add-address', `${server.baseUrl}/v1`)
   await instance.click('provider-add-submit')
   await waitForLocation(instance, 'ai.providers.provider')
   await instance.waitForDisplayed('model-server-address')

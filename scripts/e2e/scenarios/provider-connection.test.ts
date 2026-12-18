@@ -20,7 +20,7 @@ scenario('provider-connection', {}, async (ctx) => {
         kind: 'api_key',
         name: 'connection-endpoint',
         adapter: 'openai_compatible',
-        baseUrl: server.baseUrl,
+        baseUrl: `${server.baseUrl}/v1`,
         apiKey: key,
       },
     }),
@@ -106,11 +106,11 @@ scenario('provider-connection', {}, async (ctx) => {
   ctx.step('an unreachable address is kept and the earlier models stay')
 
   const reads = server.requests().length
-  await typeAddress(server.baseUrl)
+  await typeAddress(`${server.baseUrl}/v1`)
   await ctx.waitFor(
     'the models are read again from the new address',
     async () =>
-      (await stored()).baseUrl === server.baseUrl &&
+      (await stored()).baseUrl === `${server.baseUrl}/v1` &&
       server.requests().length > reads,
   )
   ctx.step('a good address is stored and followed by a read')

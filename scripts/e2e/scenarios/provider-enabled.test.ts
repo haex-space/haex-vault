@@ -19,7 +19,7 @@ scenario('provider-enabled', {}, async (ctx) => {
         kind: 'api_key',
         name: 'list-endpoint',
         adapter: 'openai_compatible',
-        baseUrl: server.baseUrl,
+        baseUrl: `${server.baseUrl}/v1`,
         apiKey: randomUUID(),
       },
     }),
