@@ -44,7 +44,7 @@ fn an_acknowledgement_does_not_read_as_a_plan() {
     ));
 }
 
-// --- Continuing a paused link (spec 106, contracts/wire.md `haex-link-resume/1`) ---
+// --- Continuing a paused link (spec 106, contracts/wire.md `haex-link-resume/2`) ---
 
 #[test]
 fn the_continue_messages_survive_a_round_trip() {
@@ -52,12 +52,14 @@ fn the_continue_messages_survive_a_round_trip() {
         link_id: [1; 32],
         nonce_n: [2; 32],
         vector: [(Uuid::from_bytes([3; 16]), "hlc-1".to_string())].into(),
+        schema: crate::sync::handshake::local_schema(),
         mac_n: [4; 32],
     };
     assert_eq!(round_trip(&hello), hello);
     let accept = LinkMessage::ResumeAccept {
         nonce_h: [5; 32],
         total_remaining: 123_456,
+        schema: crate::sync::handshake::local_schema(),
         mac_h: [6; 32],
     };
     assert_eq!(round_trip(&accept), accept);
@@ -102,12 +104,14 @@ fn the_continue_variants_are_appended_at_the_end() {
         link_id: [0; 32],
         nonce_n: [0; 32],
         vector: Vector::new(),
+        schema: crate::sync::handshake::local_schema(),
         mac_n: [0; 32],
     })
     .expect("encode");
     let accept = postcard::to_allocvec(&LinkMessage::ResumeAccept {
         nonce_h: [0; 32],
         total_remaining: 0,
+        schema: crate::sync::handshake::local_schema(),
         mac_h: [0; 32],
     })
     .expect("encode");
@@ -133,6 +137,7 @@ async fn a_hello_over_the_handshake_limit_is_rejected() {
         link_id: [1; 32],
         nonce_n: [2; 32],
         vector,
+        schema: crate::sync::handshake::local_schema(),
         mac_n: [4; 32],
     };
     let mut sink = Vec::new();

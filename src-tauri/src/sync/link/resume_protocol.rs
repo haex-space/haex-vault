@@ -1,4 +1,4 @@
-//! The handler of `haex-link-resume/1` on the main device's endpoint (spec 106, research R4, R8,
+//! The handler of `haex-link-resume/2` on the main device's endpoint (spec 106, research R4, R8,
 //! contracts/wire.md).
 //!
 //! It is registered with the node's other protocols and costs nothing while idle. A connection
