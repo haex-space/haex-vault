@@ -47,7 +47,7 @@ scenario('provider-views', {}, async (ctx) => {
 
   await instance.click('settings-row-cli-tool-claude')
   await waitForLocation(instance, 'ai.providers.provider')
-  await instance.waitForDisplayed('cli-tool-line-claude', 20_000)
+  // The state line truncates, which the driver does not call displayed; it is read as text below.
   await instance.waitForDisplayed('cli-tool-install-claude', 20_000)
   await instance.waitForDisplayed('cli-delegate-connect-claude').catch(() => {
     // Not installed here: the account section says so instead of offering the sign-in.

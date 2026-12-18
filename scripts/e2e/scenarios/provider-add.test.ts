@@ -36,7 +36,8 @@ scenario('provider-add', {}, async (ctx) => {
 
   await instance.click('provider-add-vendor-claude')
   await waitForLocation(instance, 'ai.providers.provider')
-  await instance.waitForDisplayed('cli-tool-line-claude', 20_000)
+  // The view's state line truncates, which the driver does not call displayed: wait on the view.
+  await instance.waitForDisplayed('provider-view-claude', 20_000)
   assert.equal(
     (await storedProviders()).length,
     0,
