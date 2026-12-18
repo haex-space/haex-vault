@@ -248,7 +248,8 @@ names the device, the saved file holds the page's results; a forced failure skip
       whole engine; none of them is in the report or in its log lines (SC-011); the same run makes no outgoing network call (FR-020: a fake
       endpoint counts zero requests).
 - [x] T044 [US6] e2e `scripts/e2e/scenarios/selftest-two-devices.test.ts`: a declared vault in a group of two devices, a run
-      on one; the second holds no result, log line or declaration (SC-010), the vault still syncs.
+      on one; the second holds no result or declaration (SC-010), the vault still syncs. (The log of the second device
+      is not checked: a group device does not expose its data folder.)
 
 ## Phase 7: User Story 3 - checks run inside a real extension frame (P2)
 
