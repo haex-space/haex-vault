@@ -142,6 +142,11 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
         .cloned()
         .ok_or("tauri.conf.json defines no window")?;
     let host = app.state::<AppState>().extensions();
+    // Spec 110 R15: what an extension keeps running reaches the window, which asks at a frame's
+    // close and lists it in the settings.
+    host.wire_background_events(Arc::new(extensions::commands::frames::WindowEmitter(
+        app.handle().clone(),
+    )));
     // Spec 044 (research R4): the media server lives as long as the vault session.
     let media = tauri::async_runtime::block_on(files::media::MediaServer::start(
         app.state::<AppState>().gate().token(),

@@ -21,16 +21,16 @@ const busy = ref(false)
 async function removeAsync(deleteData: boolean) {
   if (busy.value) return
   busy.value = true
+  // The question can stay open for long and the prop can change meanwhile: what is removed is
+  // what the user chose here.
+  const { id, title } = props.extension
   try {
-    const result = await change.runAsync(
-      props.extension.id,
-      props.extension.title,
-      (running?: RunningChoice) =>
-        invoke('extension_remove', {
-          extensionId: props.extension.id,
-          deleteData,
-          running,
-        }),
+    const result = await change.runAsync(id, title, (running?: RunningChoice) =>
+      invoke('extension_remove', {
+        extensionId: id,
+        deleteData,
+        running,
+      }),
     )
     // Cancelled in the question: the removal dialog stays for another choice.
     if (!result.done) return

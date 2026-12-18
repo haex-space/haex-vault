@@ -181,10 +181,13 @@ impl Gate {
             .cloned()
             .collect();
         for gate in gates {
+            // Both flags under the lock: a change ending now clears the cancel flag only while
+            // the gate is not closed, and checks that under this lock too. Taking the lock also
+            // lets a waiter that is between its check and its wait see the flags.
+            let state = gate.state();
             gate.closed.store(true, Ordering::Release);
             gate.cancel.store(true, Ordering::Release);
-            // Take the lock once so a waiter that is between its check and its wait sees it.
-            drop(gate.state());
+            drop(state);
             gate.changed.notify_all();
         }
     }
@@ -256,11 +259,13 @@ struct Restore<'a>(&'a Arc<ExtensionGate>);
 
 impl Drop for Restore<'_> {
     fn drop(&mut self) {
-        // After the vault's close the flag stays set.
+        // The flag clears under the lock, like `escalate` sets it, so a late escalation either
+        // lands before the clear or sees that no change applies. After the vault's close it
+        // stays set.
+        let mut state = self.0.state();
         if !self.0.closed.load(Ordering::Acquire) {
             self.0.cancel.store(false, Ordering::Release);
         }
-        let mut state = self.0.state();
         state.generation = state.generation.wrapping_add(1);
         state.applying = false;
         drop(state);

@@ -86,6 +86,8 @@ export function useExtensionFrame(
   const consoleLines = ref<DevConsoleLine[]>([])
 
   let frame: string | null = null
+  /** The Keep answer of a close that came before the frame had opened. */
+  let pendingKeep = false
   let sdkPort: MessagePort | null = null
   // The controls the extension puts in its window's header (spec 090).
   const header = useExtensionHeader({
@@ -295,9 +297,13 @@ export function useExtensionFrame(
         tabId: tab.tabId,
       })
       if (opening !== generation) {
-        await invoke('extension_frame_close', { frame: opened.frame }).catch(
-          () => {},
-        )
+        // The close came while this open was pending: the answer to its question is for this frame.
+        const keep = pendingKeep
+        pendingKeep = false
+        await invoke('extension_frame_close', {
+          frame: opened.frame,
+          keep,
+        }).catch(() => {})
         return
       }
       frame = opened.frame
@@ -356,6 +362,8 @@ export function useExtensionFrame(
     const closing = frame
     frame = null
     src.value = null
+    // With no frame yet the answer waits for the open that is still pending.
+    pendingKeep = closing ? false : keep
     if (closing)
       await invoke('extension_frame_close', { frame: closing, keep }).catch(
         () => {},

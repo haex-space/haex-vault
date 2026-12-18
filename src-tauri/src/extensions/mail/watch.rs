@@ -50,6 +50,15 @@ const WATCH_OPERATION_TIMEOUT: Duration = Duration::from_secs(60);
 
 type Key = (Uuid, String, String);
 
+/// The id of a watch in the list of what runs: `account/mailbox`, with `%` and `/` of the account
+/// escaped so that no two watches share an id (`a/b` + `c` and `a` + `b/c` do not).
+fn item_id(account: &str, mailbox: &str) -> String {
+    format!(
+        "{}/{mailbox}",
+        account.replace('%', "%25").replace('/', "%2F")
+    )
+}
+
 /// One running watch: what ends it, and the server its permission names.
 struct Watch {
     id: u64,
@@ -94,7 +103,7 @@ impl MailWatches {
                     *extension_id,
                     Activity {
                         kind: ActivityKind::MailWatch,
-                        id: format!("{account}/{mailbox}"),
+                        id: item_id(account, mailbox),
                         started_at: watch.started_at,
                         keepable: true,
                     },
@@ -103,13 +112,13 @@ impl MailWatches {
             .collect()
     }
 
-    /// Ends the watch whose list id (`account/mailbox`) is `item`; `false` if there was none.
+    /// Ends the watch whose list id ([`item_id`]) is `item`; `false` if there was none.
     pub fn end_item(&self, extension_id: Uuid, item: &str) -> bool {
         let key = self
             .lock()
             .keys()
             .find(|(ext, account, mailbox)| {
-                *ext == extension_id && format!("{account}/{mailbox}") == item
+                *ext == extension_id && item_id(account, mailbox) == item
             })
             .cloned();
         key.is_some_and(|(_, account, mailbox)| self.stop(extension_id, &account, &mailbox))

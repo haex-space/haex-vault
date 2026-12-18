@@ -239,3 +239,25 @@ fn what_was_kept_without_a_frame_still_ends_when_the_vault_closes() {
     assert!(host.background_activity(extension).is_empty());
     assert!(host.extensions_with_activity().is_empty());
 }
+
+#[test]
+fn two_mail_watches_whose_names_join_to_the_same_text_keep_their_own_ids() {
+    let host = host();
+    let extension = Uuid::new_v4();
+    host.mail_watches
+        .insert_named_for_test(extension, "a/b", "c");
+    host.mail_watches
+        .insert_named_for_test(extension, "a", "b/c");
+    let items = host.background_activity(extension);
+    let ids: std::collections::HashSet<_> = items.iter().map(|item| item.id.clone()).collect();
+    assert_eq!(ids.len(), 2, "{items:?}");
+
+    let first = items
+        .iter()
+        .find(|item| item.id.starts_with("a%2Fb/"))
+        .expect("first");
+    assert!(host.mail_watches.end_item(extension, &first.id));
+    let left = host.background_activity(extension);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].id, "a/b/c");
+}

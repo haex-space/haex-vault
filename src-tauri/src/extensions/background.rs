@@ -103,8 +103,15 @@ impl ExtensionHost {
     }
 
     /// Ends the items of `extension_id` that match: one (`kind` and `id`), all of a kind, or all.
-    /// Each goes through the registry that owns it. Ending what is gone is no error.
-    pub fn end_background(&self, extension_id: Uuid, kind: Option<ActivityKind>, id: Option<&str>) {
+    /// Each goes through the registry that owns it; a model job's end also reaches the frames through
+    /// `emitter`. Ending what is gone is no error.
+    pub fn end_background(
+        &self,
+        emitter: &dyn Emit,
+        extension_id: Uuid,
+        kind: Option<ActivityKind>,
+        id: Option<&str>,
+    ) {
         for item in self.background_activity(extension_id) {
             if kind.is_some_and(|k| k != item.kind) || id.is_some_and(|i| i != item.id) {
                 continue;
@@ -124,7 +131,12 @@ impl ExtensionHost {
                 }
                 ActivityKind::ModelJob => {
                     if let Ok(job) = item.id.parse() {
-                        self.model_jobs.cancel_of_extension(job, extension_id);
+                        crate::model_jobs::bridge::cancel_announced(
+                            emitter,
+                            self,
+                            extension_id,
+                            job,
+                        );
                     }
                 }
             }

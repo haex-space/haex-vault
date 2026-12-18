@@ -4,12 +4,14 @@
 //! that own the items; they keep nothing of their own.
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
 use crate::extensions::background::ActivityKind;
+use crate::extensions::bridge::dispatch::Emit;
+use crate::extensions::commands::frames::WindowEmitter;
 use crate::extensions::host::ExtensionHost;
 use crate::state::AppState;
 use crate::state_utils::active_database;
@@ -58,12 +60,13 @@ pub(crate) fn list(host: &ExtensionHost, name_of: impl Fn(Uuid) -> String) -> Ve
 /// Ends the matching items of `extension_id` (see [`ExtensionHost::end_background`]).
 pub(crate) fn end(
     host: &ExtensionHost,
+    emitter: &dyn Emit,
     extension_id: &str,
     kind: Option<ActivityKind>,
     id: Option<&str>,
 ) -> Result<()> {
     let extension = Uuid::parse_str(extension_id).map_err(|_| HaexError::ExtensionNotFound)?;
-    host.end_background(extension, kind, id);
+    host.end_background(emitter, extension, kind, id);
     Ok(())
 }
 
@@ -96,13 +99,20 @@ pub async fn extension_background_activity_list(
 /// gone is no error.
 #[tauri::command]
 pub async fn extension_background_activity_end(
+    app: AppHandle,
     state: State<'_, AppState>,
     extension_id: String,
     kind: Option<ActivityKind>,
     id: Option<String>,
 ) -> Result<()> {
     active_database(&state)?;
-    end(&state.extensions(), &extension_id, kind, id.as_deref())
+    end(
+        &state.extensions(),
+        &WindowEmitter(app),
+        &extension_id,
+        kind,
+        id.as_deref(),
+    )
 }
 
 #[cfg(test)]
