@@ -356,7 +356,7 @@ connection closes and no event reaches a frame afterwards.
 - **FR-013**: The host MUST resolve a name itself, classify the address it would connect to (FR-011), check it against
   FR-012, and connect to that checked address, so a second answer for the same name is never used. This MUST hold for
   HTTP requests, WebSocket handshakes and each redirect, and no system proxy may sit between the host and the checked
-  address (a proxy resolves the name itself). The host MUST NOT resolve a name for which no grant of any class matches
+  address (a proxy resolves the name itself). The host MUST NOT resolve a name for which no grant of any class allows
   the action, host, port and path: the question comes first, because a lookup of an extension-chosen name is a channel
   to the name's owner. A row that denies does not count as a match: a name that only denials mention (a refused `GET *`,
   a refused loopback row) is not resolved either, and is answered as the public class (the denial, or the question).
