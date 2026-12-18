@@ -16,9 +16,10 @@ use hyper::http::{header, HeaderMap, HeaderValue, Method, Request, Response, Sta
 use hyper_util::rt::TokioIo;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
-use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use tower_service::Service as _;
+
+use crate::host_listeners::{bind_tcp, OwnListener};
 
 use super::http_session::{HttpAgent, HttpSession, SessionCount};
 use super::oauth::OAuthState;
@@ -45,11 +46,11 @@ pub(super) struct HttpContext {
 
 /// Binds the loopback listener on `port`; when another program holds it, on a free one (the
 /// caller keeps the new port). Port 0 picks a free one.
-pub async fn bind(port: u16) -> std::io::Result<TcpListener> {
-    match TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await {
+pub async fn bind(port: u16) -> std::io::Result<OwnListener> {
+    match bind_tcp(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await {
         Err(error) if port != 0 && error.kind() == std::io::ErrorKind::AddrInUse => {
             log::warn!("mcp server: port {port} is taken, the HTTP way moves");
-            TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await
+            bind_tcp(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await
         }
         bound => bound,
     }
@@ -88,7 +89,7 @@ pub fn too_large(headers: &HeaderMap) -> bool {
 pub(super) async fn serve(
     core: Arc<Core>,
     oauth: Arc<OAuthState>,
-    listener: TcpListener,
+    listener: OwnListener,
     stop: CancellationToken,
 ) {
     let port = match listener.local_addr() {
