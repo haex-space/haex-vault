@@ -448,5 +448,8 @@ async fn serve(tcp: tokio::net::TcpStream, behavior: Behavior, seen: Arc<Seen>) 
             Err(_) => break,
         }
     }
+    // The library queued its answer to a close frame; this puts it on the wire before the
+    // connection is dropped, as a real server's does.
+    let _ = tokio::time::timeout(Duration::from_secs(2), ws.flush()).await;
     seen.ended.lock().unwrap().push((closed, Instant::now()));
 }
