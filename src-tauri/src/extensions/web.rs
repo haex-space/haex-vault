@@ -26,7 +26,8 @@ use crate::extensions::permissions::{
 };
 use crate::extensions::sql::exec::{limits_of, Limits};
 use crate::extensions::web_address::{
-    address_class_name, class_without_lookup, AddressResolver, Gate, SystemResolver,
+    address_class_name, class_without_lookup, refuse_own_peer, AddressResolver, Gate,
+    SystemResolver,
 };
 
 pub const MODULE: &str = module_path!();
@@ -339,6 +340,7 @@ async fn send<R: AddressResolver>(
             .await
             .map_err(|_| timed_out())?
             .map_err(|e| web_error(format!("request failed: {}", without_url(&e))))?;
+        refuse_own_peer(&method_action(&request.method), response.remote_addr())?;
         let status = response.status();
         let location = response
             .headers()
