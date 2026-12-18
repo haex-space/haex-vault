@@ -1192,6 +1192,11 @@
             "keywords": "cookies profile websites logins delete agent browser"
           }
         },
+        "knowledge": {
+          "title": "Knowledge base",
+          "description": "Permitted sources, revisions and how long knowledge stays fresh",
+          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions"
+        },
         "profiles": {
           "title": "Agent profiles",
           "description": "What agents may do, for every kind of access at once",
@@ -2357,6 +2362,44 @@
         "removed": "Will be removed"
       }
     },
+    "knowledge": {
+      "limits": "Limits",
+      "invalidCount": "Enter a whole number from 1.",
+      "sources": {
+        "title": "Permitted sources",
+        "none": "No source permitted",
+        "noneHint": "The knowledge base fetches from nothing until you permit a source.",
+        "add": "Source address",
+        "addButton": "Permit",
+        "remove": "Remove {source}",
+        "hint": "The knowledge base fetches only from the addresses listed here: permitting a page permits neither its neighbours nor the pages below it. Applies to the whole vault, on every device."
+      },
+      "revisions": {
+        "title": "Revision attempts",
+        "hint": "How often a rejected proposal may be revised before it is given up."
+      },
+      "archiveAge": {
+        "title": "Archive report age (days)",
+        "hint": "After how many days the report of where the archived copies are counts as stale."
+      },
+      "freshness": {
+        "title": "Validity per claim type (days)",
+        "never": "Default: never expires",
+        "defaultDays": "Default: {days} days",
+        "placeholder": "Default",
+        "hint": "A claim older than its validity is checked again or shown with a warning. Leave a field empty to use the default."
+      },
+      "claimTypes": {
+        "definition": "Definition",
+        "formula": "Formula",
+        "measured_value": "Measured value",
+        "event": "Event",
+        "software_behaviour": "Software behaviour",
+        "procedure": "Procedure",
+        "assessment": "Assessment",
+        "opinion": "Opinion"
+      }
+    },
     "messageHistory": {
       "entry": {
         "repeats": "shown {count} times"
@@ -3125,6 +3168,9 @@
         "add": "Add a page to the memory",
         "change": "Change a page of the memory",
         "remove": "Remove a page from the memory"
+      },
+      "knowledge": {
+        "set": "Set the knowledge base"
       },
       "localData": {
         "clear": "Delete a kind of data on this device",

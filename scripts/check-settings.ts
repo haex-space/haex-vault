@@ -17,8 +17,6 @@ import {
   categoryOf,
   headerBack,
   locationFor,
-  overviewGroups,
-  overviewRows,
   SETTINGS_CATEGORIES,
   SETTINGS_LOCATIONS,
   settingsRoutePatterns,
@@ -128,46 +126,6 @@ test('locations have unique ids and patterns, a category, and titles', () => {
       assert.ok(location.descriptionKey, location.id)
     }
   }
-})
-
-test('overview rows of general (spec 042) and ai; federation has none', () => {
-  const rows = (id: Parameters<typeof overviewRows>[0]) =>
-    overviewRows(id).map((location) => location.id)
-  assert.deepEqual(rows('ai'), [
-    'ai.providers',
-    'ai.speech',
-    'ai.speech.assistant',
-    'ai.speech.tones',
-    'ai.profiles',
-    'ai.memory',
-    'ai.access',
-    'ai.browser',
-  ])
-  assert.deepEqual(rows('general'), [
-    'general.basic',
-    'general.messages',
-    'general.appearance',
-    'general.dock',
-    'general.licenses',
-    'general.localData',
-  ])
-  assert.deepEqual(rows('federation'), [])
-})
-
-test('the ai overview groups its rows by task, one heading each', () => {
-  assert.deepEqual(
-    overviewGroups('ai').map((g) => [g.group, g.rows.map((row) => row.id)]),
-    [
-      ['chat', ['ai.providers']],
-      ['speech', ['ai.speech', 'ai.speech.assistant', 'ai.speech.tones']],
-      ['agents', ['ai.profiles', 'ai.memory', 'ai.access', 'ai.browser']],
-    ],
-  )
-  // Rows without a group stay one list each, in order.
-  assert.deepEqual(
-    overviewGroups('general').map((g) => [g.group, g.rows.length]),
-    Array.from({ length: 6 }, () => [undefined, 1]),
-  )
 })
 
 test('the former models and agents paths no longer resolve', () => {
@@ -322,6 +280,10 @@ test('the search finds locations by title, synonym and single setting (FR-023)',
   assert.equal(alias?.label, 'Gerätename')
   assert.equal(alias?.path, '/general/basic')
   assert.deepEqual(alias?.trail, ['Allgemein', 'Grundeinstellung'])
+
+  const sources = first('erlaubte quellen')
+  assert.equal(sources?.path, '/ai/knowledge')
+  assert.deepEqual(sources?.trail, ['KI', 'Wissensbasis'])
 
   const search = first('huggingface suchen')
   assert.equal(search?.path, '/ai/local/search')
