@@ -72,6 +72,7 @@ pub async fn extension_remove(
             host.notifications.close_all(id);
             host.mail_watches.end_all(id);
             host.shells.end_all(id);
+            host.sockets.end_extension(id);
             host.peers.end_all(id);
             Ok(())
         })
@@ -121,6 +122,7 @@ pub async fn extension_set_enabled(
             host.notifications.close_all(id);
             host.mail_watches.end_all(id);
             host.shells.end_all(id);
+            host.sockets.end_extension(id);
             host.peers.end_all(id);
             Ok(())
         })

@@ -123,6 +123,8 @@ pub async fn extension_frame_close(
             });
         let last = host.frames.of_extension(closed.extension_id).is_empty();
         host.fs.frame_closed(&frame, closed.extension_id, last);
+        // A connection belongs to its frame: it ends with it, not only with the last one.
+        host.sockets.end_frame(&frame);
         if last {
             host.mail_watches.end_all(closed.extension_id);
             host.shells.end_all(closed.extension_id);
@@ -148,6 +150,8 @@ pub async fn extension_frame_close(
 pub async fn extension_frame_reloaded(state: State<'_, AppState>, frame: String) -> Result<()> {
     let host = state.extensions();
     host.shells.frame_reloaded(&frame);
+    // The new page knows no handle of the old one, and its window counts afresh.
+    host.sockets.end_frame(&frame);
     if let Some(session) = host.frames.get(&frame) {
         host.fs.frame_reloaded(&frame);
         // The new page runs a new MCP server; the agent's next call connects to it.

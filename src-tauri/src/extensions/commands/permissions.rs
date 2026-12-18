@@ -137,6 +137,7 @@ pub fn remove(
         host.permissions.forget(extension_id, kind, action, target);
         end_revoked_watches(db, host, device);
         end_revoked_mail_watches(db, host, device);
+        host.sockets.end_revoked(db, host, device);
         return Ok(());
     }
     let id = parse_id(args.permission_id.as_deref().unwrap_or_default())?;
@@ -182,6 +183,7 @@ pub fn record(
         // No row was written, so no change report reaches the running watches (`remove`).
         end_revoked_watches(db, host, device);
         end_revoked_mail_watches(db, host, device);
+        host.sockets.end_revoked(db, host, device);
         return Ok(());
     }
     if question.kind == PermissionKind::Model {

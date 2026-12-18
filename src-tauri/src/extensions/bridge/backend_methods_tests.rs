@@ -5,9 +5,36 @@ use super::allowlist::all_methods;
 use super::backend_methods::{backend_allows, NOT_FOR_BACKENDS};
 
 #[test]
-fn only_starting_a_backend_is_kept_from_backends() {
-    // The one name is hard-coded: growing the list changes this test and the contract.
-    assert_eq!(NOT_FOR_BACKENDS, ["extension_backend_call"]);
+fn only_starting_a_backend_and_the_web_socket_calls_are_kept_from_backends() {
+    // The names are hard-coded: growing the list changes this test and the contract.
+    assert_eq!(
+        NOT_FOR_BACKENDS,
+        [
+            "extension_backend_call",
+            "extension_web_socket_open",
+            "extension_web_socket_send",
+            "extension_web_socket_ack",
+            "extension_web_socket_close",
+        ]
+    );
+}
+
+/// Spec 123 FR-020: a connection belongs to the frame that opened it; a backend has none. Its
+/// HTTP, `extension_web_fetch`, stays allowed.
+#[test]
+fn a_backend_cannot_open_or_use_a_web_socket_but_can_fetch() {
+    for name in [
+        "extension_web_socket_open",
+        "extension_web_socket_send",
+        "extension_web_socket_ack",
+        "extension_web_socket_close",
+    ] {
+        assert!(
+            !backend_allows(name),
+            "{name} must not be allowed for a backend"
+        );
+    }
+    assert!(backend_allows("extension_web_fetch"));
 }
 
 #[test]

@@ -66,7 +66,7 @@ impl AsyncWrite for MailStream {
 pub type ImapSession = async_imap::Session<MailStream>;
 
 /// One TLS configuration for every mail connection.
-fn tls_config() -> Result<Arc<ClientConfig>, MailError> {
+pub(crate) fn tls_config() -> Result<Arc<ClientConfig>, MailError> {
     static CONFIG: OnceLock<Option<Arc<ClientConfig>>> = OnceLock::new();
     CONFIG
         .get_or_init(|| {
@@ -85,7 +85,7 @@ fn tls_config() -> Result<Arc<ClientConfig>, MailError> {
 }
 
 /// Upgrades a TCP stream to TLS for the requested server name.
-async fn tls(host: &str, tcp: TcpStream) -> Result<TlsStream<TcpStream>, MailError> {
+pub(crate) async fn tls(host: &str, tcp: TcpStream) -> Result<TlsStream<TcpStream>, MailError> {
     let name = ServerName::try_from(host.to_owned())
         .map_err(|_| MailError::Tls(format!("{host} is no valid server name")))?;
     TlsConnector::from(tls_config()?)

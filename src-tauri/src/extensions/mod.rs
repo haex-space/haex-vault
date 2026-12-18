@@ -46,6 +46,7 @@ pub mod remote_storage_propose;
 pub(crate) mod remote_storage_test_support;
 mod remote_storage_tree;
 pub mod shell;
+pub mod sockets;
 pub mod sql;
 pub mod web;
 pub mod web_address;

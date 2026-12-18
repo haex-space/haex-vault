@@ -19,14 +19,13 @@ use crate::extensions::bridge::blocking::block_on;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::permissions::address_grant::marker_of;
-use crate::extensions::permissions::store::candidates;
 use crate::extensions::permissions::{
     evaluate, Action, Decision, Permission, PermissionKind, PermissionRequest, RequestTarget,
     Target, WebRequest,
 };
 use crate::extensions::sql::exec::{limits_of, Limits};
 use crate::extensions::web_address::{
-    address_class_name, class_without_lookup, AddressResolver, Gate, SystemResolver,
+    address_class_name, class_without_lookup, grants_of, AddressResolver, Gate, SystemResolver,
 };
 
 pub const MODULE: &str = module_path!();
@@ -35,7 +34,7 @@ pub const MODULE: &str = module_path!();
 pub const MAX_REDIRECTS: usize = 10;
 
 /// Request headers the extension cannot set: the connection is haex-vault's.
-const FIXED_HEADERS: &[&str] = &[
+pub(crate) const FIXED_HEADERS: &[&str] = &[
     "host",
     "content-length",
     "transfer-encoding",
@@ -47,7 +46,7 @@ const FIXED_HEADERS: &[&str] = &[
 ];
 
 /// Credentials that never travel to another origin.
-const CREDENTIAL_HEADERS: &[&str] = &["authorization", "cookie", "proxy-authorization"];
+pub(crate) const CREDENTIAL_HEADERS: &[&str] = &["authorization", "cookie", "proxy-authorization"];
 
 fn invalid(message: &str) -> BridgeError {
     BridgeError::new(ExtensionErrorCode::Validation, message)
@@ -95,19 +94,7 @@ pub fn prompt_target(url: &WebRequest) -> String {
 
 /// The `web` permissions of the calling extension on this device: remembered and held in memory.
 fn grants(ctx: &CallContext) -> Result<Vec<Permission>, BridgeError> {
-    let (extension_id, device) = (ctx.session.extension_id, ctx.device);
-    let mut grants = ctx
-        .db
-        .read_blocking(move |q| {
-            candidates(q, extension_id, PermissionKind::Web, device).map_err(Into::into)
-        })
-        .map_err(|_| BridgeError::new(ExtensionErrorCode::Database, "database unavailable"))?;
-    grants.extend(
-        ctx.host
-            .permissions
-            .temporary(extension_id, PermissionKind::Web),
-    );
-    Ok(grants)
+    grants_of(&ctx.db, &ctx.host, ctx.session.extension_id, ctx.device)
 }
 
 /// The `web` action for an HTTP method.
@@ -192,7 +179,9 @@ struct Request {
     timeout: Duration,
 }
 
-fn parse_headers(params: &Value) -> Result<HeaderMap, BridgeError> {
+/// The `headers` of `params`; `also_fixed` are names the caller sets itself on top of
+/// [`FIXED_HEADERS`].
+pub(crate) fn parse_headers(params: &Value, also_fixed: &[&str]) -> Result<HeaderMap, BridgeError> {
     let mut headers = HeaderMap::new();
     let Some(given) = params.get("headers").filter(|h| !h.is_null()) else {
         return Ok(headers);
@@ -203,7 +192,7 @@ fn parse_headers(params: &Value) -> Result<HeaderMap, BridgeError> {
     for (name, value) in given {
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| invalid("header name not allowed"))?;
-        if FIXED_HEADERS.contains(&name.as_str()) {
+        if FIXED_HEADERS.contains(&name.as_str()) || also_fixed.contains(&name.as_str()) {
             return Err(invalid("header set by HaexVault"));
         }
         let value = value
@@ -258,13 +247,13 @@ fn parse_request(params: &Value, limits: &Limits) -> Result<Request, BridgeError
         method,
         url,
         web,
-        headers: parse_headers(params)?,
+        headers: parse_headers(params, &[])?,
         body,
         timeout: Duration::from_millis(timeout_ms),
     })
 }
 
-fn same_origin(a: &Url, b: &Url) -> bool {
+pub(crate) fn same_origin(a: &Url, b: &Url) -> bool {
     a.origin() == b.origin()
 }
 
