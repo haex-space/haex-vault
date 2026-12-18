@@ -1,6 +1,6 @@
 # Contract: permission delta
 
-Goes into `specs/017-extension-host/contracts/permissions.md` at delivery D, as a new action, three target forms and a
+Written into `specs/017-extension-host/contracts/permissions.md` (§Address classes and WebSockets) by delivery G, as a new action, three target forms and a
 new scope rule. The data model has the grammar; this file has the behaviour.
 
 ## Table rows
@@ -29,8 +29,9 @@ new scope rule. The data model has the grammar; this file has the behaviour.
   written with the class marker and the origin (`loopback+http://x:3791/*`, `lan+https://nas.local/*`), so the
   answer stored is a class grant. `details.addressClass` is `loopback` or `localNetwork`.
 - The event carries `deviceScoped: true` and `addressClass`; the dialog shows `PermissionWarning`
-  (`caution` for one port, `danger` for all ports), the warning triangle, and for a `ws://` target the hint that it is
-  not encrypted.
+  (`caution` for one port, `danger` for all ports), the warning triangle, and for a plain `http` target the hint that the
+  connection is not encrypted (a socket is matched as `http`, so a `ws://` target arrives as `http://` and the question
+  cannot tell them apart).
 - `extension_permissions_check_web` classifies a target by its literal or name rule (no lookup, no network) before it
   decides, so a `*` grant reports `ask` for `127.0.0.1`, not `granted`; a name that only resolves to a class later can
   still be refused at request time.

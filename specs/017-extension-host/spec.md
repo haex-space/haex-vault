@@ -481,8 +481,9 @@ eine Benachrichtigung und erhält das Klicken darauf.
 2. **Given** keine passende Berechtigung, **When** die Erweiterung eine Adresse anfragt,
    **Then** fragt HaexVault den Nutzer.
 3. **Given** eine Erweiterung, **When** sie am Host vorbei eine Netzverbindung öffnen will
-   (Abruf aus dem iframe, Bild, Formular, WebSocket, eingebettete Seite), **Then** scheitert
-   das immer, unabhängig von Berechtigungen.
+   (Abruf aus dem iframe, Bild, Formular, WebSocket aus dem iframe, eingebettete Seite), **Then** scheitert
+   das immer, unabhängig von Berechtigungen; eine Verbindung, die der Host selbst hält (`client.web.socket`, Spec 123,
+   nur mit der Berechtigung `connect` für die Adresse), ist keine Verbindung am Host vorbei.
 4. **Given** eine Erweiterung, **When** sie eine Adresse im Browser öffnen will, **Then**
    öffnet HaexVault sie im Standardbrowser des Systems, nach der Berechtigung für diese Adresse.
 5. **Given** eine Berechtigung für Benachrichtigungen, **When** die Erweiterung eine zeigt
