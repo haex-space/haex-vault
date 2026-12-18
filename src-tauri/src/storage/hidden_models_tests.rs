@@ -7,6 +7,15 @@ use uuid::Uuid;
 
 use super::hidden_models::{hidden_everywhere, hidden_of, key, parse, store, KEY_PREFIX};
 use crate::passwords::test_support::open_test_vault;
+use crate::vault_gate::{VaultDb, VaultGate};
+
+fn vault() -> (tempfile::TempDir, VaultDb) {
+    let (dir, db) = open_test_vault();
+    (
+        dir,
+        VaultGate::new().vault_db(std::sync::Arc::new(db)).unwrap(),
+    )
+}
 
 fn ids(list: &[&str]) -> BTreeSet<String> {
     list.iter().map(|id| (*id).to_owned()).collect()
@@ -23,7 +32,7 @@ fn a_damaged_or_missing_value_reads_as_empty() {
 
 #[test]
 fn what_is_stored_reads_back_per_provider_and_across_providers() {
-    let (_dir, db) = open_test_vault();
+    let (_dir, db) = vault();
     let (one, two) = (Uuid::new_v4(), Uuid::new_v4());
     assert!(key(one).starts_with(KEY_PREFIX));
 
@@ -49,7 +58,7 @@ fn what_is_stored_reads_back_per_provider_and_across_providers() {
 
 #[test]
 fn an_empty_set_removes_the_preference() {
-    let (_dir, db) = open_test_vault();
+    let (_dir, db) = vault();
     let provider = Uuid::new_v4();
     db.write_blocking(|tx| store(tx, provider, &ids(&["x"])))
         .unwrap();
