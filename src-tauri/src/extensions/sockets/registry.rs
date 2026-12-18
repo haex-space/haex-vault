@@ -17,9 +17,10 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::limits::{Timing, PER_EXTENSION, PER_HOST};
+use crate::extensions::error::BridgeError;
 use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
-use crate::extensions::permissions::{Action, Decision, WebRequest};
+use crate::extensions::permissions::{Action, Decision, Permission, WebRequest};
 use crate::extensions::web::decide;
 use crate::extensions::web_address::grants_of;
 use crate::net_class::AddressClass;
@@ -389,6 +390,17 @@ impl SocketState {
     /// between ends it ([`SocketState::revision`]). When the grants of an extension cannot be
     /// read its connections end: with no way to tell, they must not stay open.
     pub fn end_revoked(&self, db: &VaultDb, host: &ExtensionHost, device: Uuid) {
+        self.end_revoked_with(device, |extension_id| {
+            grants_of(db, host, extension_id, device)
+        });
+    }
+
+    /// [`SocketState::end_revoked`] with the way the grants of an extension are read given.
+    pub(super) fn end_revoked_with(
+        &self,
+        device: Uuid,
+        grants_of: impl Fn(Uuid) -> Result<Vec<Permission>, BridgeError>,
+    ) {
         self.registry.revision.fetch_add(1, Ordering::SeqCst);
         let open: Vec<(Uuid, String, Vec<WebRequest>)> = self
             .registry
@@ -398,7 +410,7 @@ impl SocketState {
             .collect();
         let mut revoked = HashSet::new();
         for extension_id in open.iter().map(|(id, _, _)| *id).collect::<HashSet<_>>() {
-            let grants = grants_of(db, host, extension_id, device).ok();
+            let grants = grants_of(extension_id).ok();
             for (_, handle, requests) in open.iter().filter(|(id, _, _)| *id == extension_id) {
                 let allowed = grants.as_ref().is_some_and(|grants| {
                     requests

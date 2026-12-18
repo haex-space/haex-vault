@@ -22,6 +22,7 @@ use crate::extensions::bridge::events::FRAME_EVENT;
 use crate::extensions::commands::permissions::{set, PermissionSetArgs};
 use crate::extensions::error::BridgeError;
 use crate::extensions::host::ExtensionHost;
+use crate::extensions::permissions::{Permission, PermissionKind};
 use crate::extensions::registry::effective::effective_bundle;
 use crate::extensions::registry::install::install;
 use crate::passwords::test_support::open_test_vault;
@@ -207,6 +208,24 @@ pub(super) fn code(result: &Result<Value, BridgeError>) -> u16 {
     result.as_ref().map_or_else(|e| e.code.as_u16(), |_| 0)
 }
 
+/// Remembered `connect` grants for the loopback servers on `ports`, on `device`.
+pub(super) fn grants_for(ports: &[u16], device: Uuid) -> Vec<Permission> {
+    ports
+        .iter()
+        .map(|port| {
+            let target = format!("loopback+http://127.0.0.1:{port}/*");
+            Permission::from_row(
+                "web",
+                "connect",
+                &target,
+                "granted",
+                PermissionKind::Web.scope_for(&target, device),
+            )
+            .expect("a grant")
+        })
+        .collect()
+}
+
 /// What a test server does with a connection.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Behavior {
@@ -226,6 +245,12 @@ pub(super) enum Behavior {
     Silent,
     /// Completes the handshake and reads nothing more.
     Deaf,
+    /// Sends a frame that breaks the protocol (reserved bits set) right after the handshake.
+    Garbage,
+    /// Sends `count` binary messages of 10 bytes and then drops the TCP connection.
+    FloodThenDrop(usize),
+    /// Completes the handshake, sends a close frame after this long, and reads nothing at all.
+    LateCloseAndDeaf(Duration),
 }
 
 /// What the server saw.
@@ -353,6 +378,32 @@ async fn serve(tcp: tokio::net::TcpStream, behavior: Behavior, seen: Arc<Seen>) 
         }
         Behavior::Deaf => {
             // Never reads: the client's writes back up once the buffers are full.
+            tokio::time::sleep(Duration::from_secs(120)).await;
+            return;
+        }
+        Behavior::Garbage => {
+            use tokio::io::AsyncWriteExt;
+            let _ = ws.get_mut().write_all(&[0xF1, 0x00]).await;
+            let _ = ws.get_mut().flush().await;
+        }
+        Behavior::FloodThenDrop(count) => {
+            for _ in 0..count {
+                if ws.send(Message::binary(vec![7u8; 10])).await.is_err() {
+                    break;
+                }
+                seen.sent.fetch_add(1, Ordering::SeqCst);
+            }
+            drop(ws);
+            seen.ended.lock().unwrap().push((None, Instant::now()));
+            return;
+        }
+        Behavior::LateCloseAndDeaf(after) => {
+            tokio::time::sleep(after).await;
+            let frame = CloseFrame {
+                code: CloseCode::Normal,
+                reason: "late".into(),
+            };
+            let _ = ws.send(Message::Close(Some(frame))).await;
             tokio::time::sleep(Duration::from_secs(120)).await;
             return;
         }

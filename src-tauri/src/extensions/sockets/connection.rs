@@ -109,12 +109,7 @@ async fn stream_to(url: &Url, vetted: &Vetted) -> Result<(MailStream, AddressCla
         if url.scheme() != "wss" {
             return Ok((MailStream::Plain(tcp), class));
         }
-        // TLS wants an IPv6 address without the brackets the URL writes around it.
-        let name = url
-            .host_str()
-            .map(|h| h.trim_start_matches('[').trim_end_matches(']'))
-            .unwrap_or_default();
-        let tls = tls(name, tcp)
+        let tls = tls(tls_name(url), tcp)
             .await
             .map_err(|_| failed("handshake_failed"))?;
         return Ok((MailStream::Tls(Box::new(tls)), class));
@@ -156,6 +151,14 @@ fn chosen(
     } else {
         Err(failed("handshake_failed"))
     }
+}
+
+/// The name TLS verifies the certificate for: an IPv6 address without the brackets the URL
+/// writes around it.
+pub(super) fn tls_name(url: &Url) -> &str {
+    url.host_str()
+        .map(|h| h.trim_start_matches('[').trim_end_matches(']'))
+        .unwrap_or_default()
 }
 
 /// Opens a connection to `url`: every address the host connects to is checked, the first one and

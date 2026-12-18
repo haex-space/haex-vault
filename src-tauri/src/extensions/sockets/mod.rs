@@ -10,6 +10,12 @@ pub mod registry;
 mod writer;
 
 #[cfg(test)]
+#[path = "sockets_close_tests.rs"]
+mod close_tests;
+#[cfg(test)]
+#[path = "sockets_dial_tests.rs"]
+mod dial_tests;
+#[cfg(test)]
 #[path = "sockets_end_tests.rs"]
 mod end_tests;
 #[cfg(test)]
