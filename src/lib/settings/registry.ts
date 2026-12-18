@@ -16,7 +16,7 @@ export type SettingsCategoryId =
   | 'developer'
 
 /** Headings of an overview that groups its rows by task. */
-export type SettingsGroupId = 'chat' | 'local' | 'speech' | 'agents'
+export type SettingsGroupId = 'chat' | 'speech' | 'agents'
 
 export type SettingsCategory = {
   id: SettingsCategoryId
@@ -207,11 +207,10 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     overviewRow: true,
   }),
   subView('ai.providers.provider', 'ai/providers/:providerId', 'ai.providers'),
-  // "Lokale Modelle": the models on this device and the way to get more.
+  // "Lokale Modelle": the models on this device and the way to get more. Not a row of the overview:
+  // it is a row of the providers page (spec 121), and a search finds it.
   subView('ai.local', 'ai/local', 'ai', {
     icon: 'lucide:hard-drive',
-    group: 'local',
-    overviewRow: true,
   }),
   subView('ai.local.search', 'ai/local/search', 'ai.local', {
     icon: 'lucide:search',

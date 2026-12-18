@@ -30,6 +30,8 @@ pub async fn chat_blossom_check(
     state: State<'_, AppState>,
     args: BlossomCheckArgs,
 ) -> Result<Check> {
+    // The check opens a connection to the server, which the published test vault never does.
+    state.ensure_not_published_test_vault()?;
     let db = active_database(&state)?;
     let signer = match upload_key::resolve(&PasswordsService::new(db.clone()), &db).await? {
         Resolved::Unset => Keys::generate(),

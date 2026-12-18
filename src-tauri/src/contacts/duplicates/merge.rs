@@ -58,7 +58,12 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str)
         )?;
     }
     for target in &from.targets {
-        if !into.targets.iter().any(|own| own.device == target.device) {
+        // A target synced from another device can name a phone this device has no row for: the
+        // foreign key of the new target would fail and take the whole merge with it. Such a
+        // target does nothing here, so it is not carried over (it goes with the loser's rows).
+        if !into.targets.iter().any(|own| own.device == target.device)
+            && device_is_known(tx, &target.device)?
+        {
             targets::set(
                 tx,
                 winner,
@@ -68,6 +73,15 @@ fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str)
         }
     }
     retire_loser(tx, winner, loser, now)
+}
+
+fn device_is_known(tx: &mut CrdtTransaction<'_>, device: &str) -> Result<bool> {
+    let found: Vec<i64> = tx.query_map(
+        "SELECT 1 FROM known_devices WHERE vault_device_uuid = ?1",
+        params![device],
+        |row| row.get(0),
+    )?;
+    Ok(!found.is_empty())
 }
 
 fn retire_loser(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str) -> Result<()> {
@@ -331,3 +345,7 @@ fn unite_groups(
 #[cfg(test)]
 #[path = "merge_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "merge_unknown_phone_tests.rs"]
+mod unknown_phone_tests;

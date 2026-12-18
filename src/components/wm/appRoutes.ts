@@ -88,7 +88,7 @@ const SETTINGS_VIEWS: Record<string, Component> = {
     () => import('~/components/settings/ProvidersView.vue'),
   ),
   'ai.providers.provider': defineAsyncComponent(
-    () => import('~/components/settings/ModelServerView.vue'),
+    () => import('~/components/settings/provider/ProviderRoute.vue'),
   ),
   'ai.speech': defineAsyncComponent(
     () => import('~/components/settings/SttModelSetting.vue'),
@@ -248,6 +248,7 @@ const CONTACTS_VIEWS: Partial<Record<string, Component>> = {
   import: defineAsyncComponent(
     () => import('~/components/contacts/ShareImport.vue'),
   ),
+  sync: defineAsyncComponent(() => import('~/components/contacts/Sync.vue')),
 }
 
 /** The address book routes from the registry: `ContactsApp` as the frame, one flat child per

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -49,7 +49,7 @@ pub struct MediaServer {
 impl MediaServer {
     /// Binds `127.0.0.1` on a random port and serves until `stop` is cancelled.
     pub async fn start(stop: CancellationToken) -> std::io::Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+        let listener = crate::host_listeners::bind_tcp(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();
         let grants: Grants = Arc::default();
         let served = Arc::clone(&grants);

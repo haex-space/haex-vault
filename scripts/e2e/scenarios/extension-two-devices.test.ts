@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenario } from '../lib/scenario.ts'
+import { expectOnline } from '../lib/group-expect.ts'
 import { unwrap } from '../lib/flows.ts'
 import type { Page } from '../lib/page.ts'
 import {
@@ -22,6 +23,12 @@ interface Listed {
   state: string
   version?: string
   statusHere?: string
+  devices: Array<{
+    thisDevice: boolean
+    status: string
+    error?: string
+    version?: string
+  }>
 }
 
 async function listed(
@@ -50,8 +57,87 @@ async function rows(
 
 scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
   const group = await ctx.group({ users: { anna: ['laptop', 'phone'] } })
-  const laptop = group.device('anna/laptop').page
-  const phone = group.device('anna/phone').page
+  const laptopDevice = group.device('anna/laptop')
+  const phoneDevice = group.device('anna/phone')
+  const laptop = laptopDevice.page
+  const phone = phoneDevice.page
+
+  const [laptopKey, phoneKey] = await Promise.all([
+    laptopDevice.pubkey(),
+    phoneDevice.pubkey(),
+  ])
+  const [laptopInfo, phoneInfo] = await Promise.all([
+    laptop.invoke('current_device_info'),
+    phone.invoke('current_device_info'),
+  ])
+  const laptopUuid = unwrap<{ vaultDeviceUuid: string }>(
+    'current_device_info',
+    laptopInfo,
+  ).vaultDeviceUuid
+  const phoneUuid = unwrap<{ vaultDeviceUuid: string }>(
+    'current_device_info',
+    phoneInfo,
+  ).vaultDeviceUuid
+  await ctx.waitFor(
+    'both devices to trust the other in the effective device list',
+    async () => {
+      const [laptopDevices, phoneDevices] = await Promise.all([
+        laptopDevice.deviceList(),
+        phoneDevice.deviceList(),
+      ])
+      return (
+        laptopDevices.find((device) => device.isCurrent)?.vaultDeviceUuid ===
+          laptopUuid &&
+        phoneDevices.find((device) => device.isCurrent)?.vaultDeviceUuid ===
+          phoneUuid &&
+        laptopDevices.some(
+          (device) =>
+            device.devicePubkey === laptopKey &&
+            device.vaultDeviceUuid === laptopUuid,
+        ) &&
+        laptopDevices.some(
+          (device) =>
+            device.devicePubkey === phoneKey &&
+            device.vaultDeviceUuid === phoneUuid,
+        ) &&
+        phoneDevices.some(
+          (device) =>
+            device.devicePubkey === laptopKey &&
+            device.vaultDeviceUuid === laptopUuid,
+        ) &&
+        phoneDevices.some(
+          (device) =>
+            device.devicePubkey === phoneKey &&
+            device.vaultDeviceUuid === phoneUuid,
+        )
+      )
+    },
+    {
+      timeoutMs: 60_000,
+      fixed: true,
+      observe: async () => {
+        const [laptopDevices, phoneDevices] = await Promise.all([
+          laptopDevice.deviceList(),
+          phoneDevice.deviceList(),
+        ])
+        return {
+          expected: { laptopKey, laptopUuid, phoneKey, phoneUuid },
+          laptop: laptopDevices.map((device) => ({
+            key: device.devicePubkey,
+            uuid: device.vaultDeviceUuid,
+            isCurrent: device.isCurrent,
+          })),
+          phone: phoneDevices.map((device) => ({
+            key: device.devicePubkey,
+            uuid: device.vaultDeviceUuid,
+            isCurrent: device.isCurrent,
+          })),
+        }
+      },
+    },
+  )
+  await expectOnline(ctx, laptopDevice, phoneDevice, true, 60_000)
+  await expectOnline(ctx, phoneDevice, laptopDevice, true, 60_000)
 
   const probe = await install(laptop, fixture('e2e', 'probe'))
   await ctx.waitFor(
@@ -100,9 +186,24 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
     'the phone to switch to 1.1.0',
     async () => {
       const here = await listed(phone, probe)
-      return here?.version === '1.1.0' && here.statusHere === 'ready'
+      const thisDevice = here?.devices.find((device) => device.thisDevice)
+      return thisDevice?.version === '1.1.0' && thisDevice.status === 'ready'
     },
-    { timeoutMs: 60_000, fixed: true },
+    {
+      timeoutMs: 60_000,
+      fixed: true,
+      // The states of both devices as each one lists them (the error kind says why a device stayed).
+      observe: async () => {
+        const [onPhone, onLaptop] = await Promise.all([
+          listed(phone, probe),
+          listed(laptop, probe),
+        ])
+        return {
+          phone: { version: onPhone?.version, devices: onPhone?.devices },
+          laptop: { version: onLaptop?.version, devices: onLaptop?.devices },
+        }
+      },
+    },
   )
   // The frame is replaced while it reloads; a call that lands in the old one counts as not yet.
   await ctx.waitFor(
@@ -113,7 +214,7 @@ scenario('extension-two-devices', { timeoutMs: 300_000 }, async (ctx) => {
         probe,
         `return window.beforeUpdate === undefined && document.documentElement.dataset.probeReady === '1'`,
       ).catch(() => false),
-    { timeoutMs: 30_000 },
+    { timeoutMs: 60_000, fixed: true },
   )
   assert.notEqual(
     await rows(phone, probe, `SELECT tag FROM "${table}"`),

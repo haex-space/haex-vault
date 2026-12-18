@@ -7,7 +7,7 @@ use crate::contacts::service::test_support::{
 };
 use crate::storage::query::Query;
 
-async fn create(
+pub(super) async fn create(
     vault: &TestVault,
     given: &str,
     family: &str,
@@ -24,7 +24,7 @@ async fn create(
         .expect("create")
 }
 
-fn group(winner: &Contact, losers: &[&Contact]) -> Group {
+pub(super) fn group(winner: &Contact, losers: &[&Contact]) -> Group {
     let mut ids: Vec<String> = losers.iter().map(|c| c.id.clone()).collect();
     ids.sort();
     Group {
@@ -33,7 +33,7 @@ fn group(winner: &Contact, losers: &[&Contact]) -> Group {
     }
 }
 
-async fn merge(vault: &TestVault, group: Group) {
+pub(super) async fn merge(vault: &TestVault, group: Group) {
     vault
         .db
         .write(move |tx| merge_group(tx, &group, "2026-12-16T10:00:00Z").map_err(Into::into))
@@ -41,7 +41,7 @@ async fn merge(vault: &TestVault, group: Group) {
         .expect("merge");
 }
 
-fn load(vault: &TestVault, id: &str) -> Result<Contact> {
+pub(super) fn load(vault: &TestVault, id: &str) -> Result<Contact> {
     let id = id.to_owned();
     vault
         .db

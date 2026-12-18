@@ -165,6 +165,7 @@ pub(super) async fn exchange(
         }
         Err(error) => {
             log::info!("sync: joining ended without a link: {error}");
+            vault.note_failure(&format!("joining ended without a link: {error:?}"));
             connection.close(0u32.into(), b"ended");
             // A break after the plan keeps the vault: the link is paused and continued, not lost
             // (spec 106). Anything else ends it as before.
