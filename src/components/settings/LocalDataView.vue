@@ -121,6 +121,8 @@ function closeTabsOf(extensionId: string) {
   for (let round = 0; round < 100; round++) {
     const found = tabOfExtension(wm.windows, extensionId)
     if (!found) return
+    // action-exempt: closing the extension's tabs is part of the deletion the person confirmed
+    // (the dialog says so); no agent action covers it, the deletion itself is a guardrail.
     wm.closeTab(found.windowId, found.tabId)
   }
 }
@@ -146,6 +148,14 @@ async function clearAllAsync() {
   if (!askingAll.value || clearing.value) return
   clearing.value = true
   try {
+    // The confirmation of an extension's cache says its open windows are closed (FR-005).
+    for (const kind of clearAllPlan(
+      overview.value?.kinds ?? [],
+      includeShared.value,
+    )) {
+      if (isExtensionKind(kind) && kind.extensionId)
+        closeTabsOf(kind.extensionId)
+    }
     const reports = (await clearEverything({
       kindIds: clearAllPlan(
         overview.value?.kinds ?? [],
