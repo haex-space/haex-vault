@@ -39,7 +39,7 @@ Expected: all green; `check:provider-rows` covers every state of the table in re
 10. At the end of the list open "Add provider": it offers the vendors that are not connected yet and "OpenAI-compatible server".
     A vendor opens its view and stores nothing. The server opens a short form: a wrong address stays under its field and creates
     nothing; "Cancel" closes the form; a right address creates the provider, reads its models and opens its view (an address
-    nobody listens on creates it too, with a toast naming the reason). Type a provider's name or its maker ("Codex", "Anthropic",
+    nobody listens on creates it too, opens its view and a toast names the reason). Type a provider's name or its maker ("Codex", "Anthropic",
     the name of an endpoint) into the settings search: the result opens that provider's view.
 
 ## E2E

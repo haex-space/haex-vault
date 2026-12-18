@@ -3,7 +3,7 @@
  * The short form that adds an OpenAI-compatible server (spec 055 US5, spec 121 US5): a name, an
  * address and an optional key; nothing exists before the person confirms. HaexVault reads the
  * server's models at once. A failed read keeps the server and says why in a toast; the new
- * provider's view opens when the read worked, and the list shows the new row when it did not. A
+ * provider's view opens in both cases. A
  * wrong address stays under its field. The write runs the catalog action `settings.servers.add`.
  */
 import { toast } from 'vue-sonner'
@@ -41,6 +41,8 @@ async function addAsync() {
       ...(key.value.trim() === '' ? {} : { apiKey: key.value.trim() }),
     })) as { providerId: string; refreshError?: string }
     emit('done')
+    // The provider exists either way: its view opens, and after a failed read it is where the
+    // address and the key are corrected, so the toast names the reason and the view follows.
     if (added.refreshError !== undefined) {
       toast.error(
         t('settings.modelServers.readFailed', {
@@ -48,9 +50,8 @@ async function addAsync() {
           reason: added.refreshError,
         }),
       )
-    } else {
-      await router.push(`/ai/providers/${added.providerId}`)
     }
+    await router.push(`/ai/providers/${added.providerId}`)
   } catch (error) {
     toast.error(errString(error))
   } finally {

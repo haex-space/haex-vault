@@ -25,7 +25,9 @@ const choices = computed<AddChoice[]>(() =>
   addChoices({ vendors: props.vendors, connected: props.connected }),
 )
 
+/** While the form is open the row does nothing: the form closes with its own Cancel, or when it is done. */
 function toggle() {
+  if (step.value === 'endpoint') return
   step.value = step.value === 'closed' ? 'choose' : 'closed'
 }
 
