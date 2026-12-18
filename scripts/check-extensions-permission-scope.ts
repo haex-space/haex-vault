@@ -85,6 +85,11 @@ test('a web target is shown without its class marker and its any-port star', () 
   )
   assert.equal(shownTarget('https://example.org/*'), 'https://example.org/*')
   assert.equal(shownTarget('*.example.org'), '*.example.org')
+  assert.equal(
+    shownTarget('loopback+http://127.0.0.1:3773/status:*'),
+    'http://127.0.0.1:3773/status:*',
+    'a :* ending the path is not the any-port marker',
+  )
 })
 
 test('plain http, which is also what a ws target arrives as, is not encrypted', () => {
