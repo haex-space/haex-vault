@@ -172,7 +172,11 @@ fn an_unloaded_development_extension_ends_its_connections() {
         })
         .unwrap();
     let request = WebRequest::parse_socket("ws://127.0.0.1:9/").unwrap();
-    let opening = s.host.sockets.begin(id, "dev-tab", request).expect("room");
+    let opening = s
+        .host
+        .sockets
+        .begin(s.host.sockets.epoch(), id, "dev-tab", request)
+        .expect("room");
     unload_and_release(&s.vault, &s.host, device, id).unwrap();
     assert!(
         opening.shared.closing.is_cancelled(),
@@ -203,35 +207,42 @@ fn the_close_of_the_vault_ends_every_connection() {
     assert_ended(&s, &server, &s.notes, &handle, "vault closed");
 }
 
-/// Runs `open` on a thread against a server that never answers the handshake.
-fn opening_against_silence(
-    s: &Setup,
-) -> (
-    Server,
-    std::thread::JoinHandle<Result<serde_json::Value, crate::extensions::error::BridgeError>>,
-) {
+/// What the `open` call on its thread answered.
+type Answer = Result<serde_json::Value, crate::extensions::error::BridgeError>;
+
+/// Runs `open` on a thread against a server that never answers the handshake; the answer comes
+/// through the channel.
+fn opening_against_silence(s: &Setup) -> (Server, std::sync::mpsc::Receiver<Answer>) {
     let server = Server::start(Behavior::Silent);
     s.allow(&s.notes, server.port);
     let (ctx, url) = (s.notes.clone(), server.url());
-    let thread =
-        std::thread::spawn(move || call(&ctx, "extension_web_socket_open", &json!({ "url": url })));
+    let (sender, answers) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(call(
+            &ctx,
+            "extension_web_socket_open",
+            &json!({ "url": url }),
+        ));
+    });
     assert!(
         server.wait_connected(1, WITHIN),
         "the host never connected to the server"
     );
-    (server, thread)
+    (server, answers)
 }
 
 /// The open call returns no handle, the server sees the TCP connection close, no entry is left.
+/// The answer is awaited for as long as a cancellation may take: the call's own time-out of 30 s
+/// would otherwise look like one.
 fn assert_handshake_cancelled(
     s: &Setup,
     server: &Server,
-    thread: std::thread::JoinHandle<
-        Result<serde_json::Value, crate::extensions::error::BridgeError>,
-    >,
+    answers: std::sync::mpsc::Receiver<Answer>,
     what: &str,
 ) {
-    let answer = thread.join().expect("the open call");
+    let answer = answers
+        .recv_timeout(WITHIN)
+        .unwrap_or_else(|_| panic!("{what}: the open call was not cancelled within {WITHIN:?}"));
     assert!(answer.is_err(), "{what}: a handle was returned: {answer:?}");
     assert_eq!(
         server.wait_ended(1, WITHIN),
@@ -341,4 +352,46 @@ fn the_extension_closes_with_its_code_and_hears_the_answer() {
         1001,
         "a closed handle is not found, whatever else is wrong: {invalid:?}"
     );
+}
+
+#[test]
+fn a_close_that_the_peer_never_answers_is_a_drop_not_the_code_the_extension_asked_for() {
+    let s = setup();
+    let server = Server::start(Behavior::Deaf);
+    s.allow(&s.notes, server.port);
+    let handle = s.open(&s.notes, &server);
+    call(
+        &s.notes,
+        "extension_web_socket_close",
+        &json!({ "handle": handle, "code": 1000 }),
+    )
+    .unwrap();
+    let frame = s.notes.session.frame.clone();
+    s.recorded.wait_until("the close event", || {
+        !s.recorded.of(&frame, CLOSE_EVENT, &handle).is_empty()
+    });
+    assert_eq!(
+        s.recorded.of(&frame, CLOSE_EVENT, &handle)[0]["code"],
+        1006,
+        "a peer that sent no close frame"
+    );
+}
+
+#[test]
+fn a_call_that_began_before_its_frame_ended_registers_nothing() {
+    let s = setup();
+    let (id, frame) = (s.notes.session.extension_id, s.notes.session.frame.clone());
+    let request = WebRequest::parse_socket("ws://127.0.0.1:9/").unwrap();
+    let epoch = s.host.sockets.epoch();
+    s.host.sockets.end_frame(&frame);
+    assert!(
+        s.host
+            .sockets
+            .begin(epoch, id, &frame, request.clone())
+            .is_err(),
+        "the frame was ended after the call began"
+    );
+    let other = s.host.sockets.begin(epoch, id, "another-frame", request);
+    assert!(other.is_ok(), "another frame is not affected");
+    assert_eq!(s.host.sockets.count_of(id), 1);
 }
