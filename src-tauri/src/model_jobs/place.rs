@@ -5,6 +5,7 @@ use std::net::IpAddr;
 
 use serde::Serialize;
 
+use crate::net_class::AddressClass;
 use crate::storage::providers::ProviderKind;
 
 /// The place of a model, as shown to the extension and to the user.
@@ -61,27 +62,12 @@ fn place_of_address(address: &str) -> Place {
 }
 
 fn of_ip(ip: IpAddr) -> Place {
-    // `::ffff:10.0.0.1` is the IPv4 address it carries.
-    if let IpAddr::V6(v6) = ip {
-        if let Some(v4) = v6.to_ipv4_mapped() {
-            return of_ip(IpAddr::V4(v4));
-        }
-    }
-    if ip.is_loopback() || ip.is_unspecified() {
-        return Place::ThisDevice;
-    }
-    let private = match ip {
-        // 100.64.0.0/10 is the shared space of carrier NAT and of Tailscale, never the internet.
-        IpAddr::V4(v4) => {
-            let [a, b, ..] = v4.octets();
-            v4.is_private() || v4.is_link_local() || (a == 100 && (64..128).contains(&b))
-        }
-        IpAddr::V6(v6) => v6.is_unique_local() || v6.is_unicast_link_local(),
-    };
-    if private {
-        Place::Network
-    } else {
-        Place::Cloud
+    // The classes are the ones of the `web` permission (spec 123), so a model and an extension
+    // never disagree about what is this device, the own network and the internet.
+    match AddressClass::of_ip(ip) {
+        AddressClass::Loopback => Place::ThisDevice,
+        AddressClass::LocalNetwork => Place::Network,
+        AddressClass::Public => Place::Cloud,
     }
 }
 

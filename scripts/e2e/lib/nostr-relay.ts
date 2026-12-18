@@ -36,6 +36,13 @@ export type LaunchRelay = (port: number) => Promise<RelayProcess>
 /** The environment variable the relay binary reads its port from (src-tauri/src/bin/e2e_nostr_relay.rs). */
 export const PORT_VARIABLE = 'HAEX_E2E_RELAY_PORT'
 
+/**
+ * Set by the run command once it has built the relay (`cli.ts`): the path of that binary. Every scenario
+ * is a process of its own, and a `cargo build` of its own took over four minutes on a phone's runner
+ * (it compiled `haex` again), inside the first relay scenario's deadline.
+ */
+export const BUILT_VARIABLE = 'HAEX_E2E_NOSTR_RELAY_BINARY'
+
 /** The state of a relay that can go down and come back on its address; the process comes from `launch`. */
 export function createRelay(port: number, launch: LaunchRelay): NostrRelay {
   let running: RelayProcess | undefined
@@ -109,11 +116,14 @@ export async function relayEvents(
 
 let built: Promise<string> | undefined
 
-/** Builds the relay once per process and returns its path. */
+/** Builds the relay once per process and returns its path; the binary the run command built, when given. */
 export function buildNostrRelay(
   logFile: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
+  const prebuilt = env[BUILT_VARIABLE]
+  if (prebuilt !== undefined && prebuilt !== '' && existsSync(prebuilt))
+    return Promise.resolve(prebuilt)
   built ??= (async () => {
     const binary = join(
       targetDirectory(REPO_ROOT, env),

@@ -114,15 +114,21 @@ scenario('settings-categories', {}, async (ctx) => {
       'settings-color-scheme',
     ],
     [['settings-category-ai', 'settings-row-ai.speech'], 'ai.speech', null],
+    // Spec 121: the local models are a row of the providers page, no longer of the overview.
     [
-      ['settings-category-ai', 'settings-row-ai.local'],
+      [
+        'settings-category-ai',
+        'settings-row-ai.providers',
+        'provider-row-local',
+      ],
       'ai.local',
       'settings-installed-empty',
     ],
     [
       [
         'settings-category-ai',
-        'settings-row-ai.local',
+        'settings-row-ai.providers',
+        'provider-row-local',
         'settings-row-ai.local.search',
       ],
       'ai.local.search',
@@ -140,7 +146,12 @@ scenario('settings-categories', {}, async (ctx) => {
     ],
   ]
   for (const [clicks, location, hook] of reach) {
-    assert.ok(clicks.length <= 3, `${location} needs ${clicks.length} clicks`)
+    // The search of the local models sits one level deeper since spec 121 (providers, local models, search).
+    const most = location === 'ai.local.search' ? 4 : 3
+    assert.ok(
+      clicks.length <= most,
+      `${location} needs ${clicks.length} clicks`,
+    )
     for (const click of clicks) await instance.click(click)
     await waitForLocation(instance, location)
     if (hook) await instance.waitForDisplayed(hook)

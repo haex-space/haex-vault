@@ -23,8 +23,11 @@ fn tables(s: &Setup) -> Tables {
     s.ctx
         .db
         .read_blocking(|q| {
+            // Read virtual tables through their shadow tables; querying FTS5 itself asks for
+            // PRAGMA data_version, which this read-only connection does not authorize.
             let names: Vec<String> = q.query_map(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
+                 AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'",
                 &[],
                 |r| r.get(0),
             )?;
