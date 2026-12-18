@@ -17,9 +17,13 @@ import {
   groupKinds,
   isExtensionKind,
   lossKey,
+  needsAcknowledgement,
   offersDeletion,
   offersSharedSwitch,
   reasonKey,
+  RISK_WARNING_KEYS,
+  riskConfirmable,
+  testIdOf,
   textKey,
   totalBytes,
 } from '../src/lib/localData.ts'
@@ -64,6 +68,7 @@ test('vault kinds come above shared kinds, clearable apart from protected', () =
     grouped.shared.protected.map((k) => k.id),
     ['installation'],
   )
+  assert.deepEqual(grouped.vault.atOwnRisk, [])
   assert.deepEqual(Object.keys(grouped), ['vault', 'shared'])
 })
 
@@ -101,18 +106,21 @@ test('the texts of a kind are keyed by its id, an extension kind shares one set'
     'settings.localData.kinds.device-keys.reason',
   )
   const extension = kind('extension-data:5b0f1c9e-0000-0000-0000-000000000001')
+  const cache = kind('extension-cache:5b0f1c9e-0000-0000-0000-000000000001')
   assert.equal(isExtensionKind(extension), true)
+  assert.equal(isExtensionKind(cache), true)
   assert.equal(isExtensionKind(kind('agent-log')), false)
   assert.equal(textKey(extension, 'name'), 'settings.localData.extensionName')
-  assert.equal(textKey(extension, 'loss'), 'settings.localData.extensionLoss')
-  assert.equal(
-    textKey(extension, 'reason'),
-    'settings.localData.extensionReason',
-  )
+  assert.equal(textKey(extension, 'risk'), 'settings.localData.extensionRisk')
   assert.equal(
     textKey(extension, 'purpose'),
     'settings.localData.extensionPurpose',
   )
+  assert.equal(textKey(cache, 'name'), 'settings.localData.extensionCacheName')
+  assert.equal(lossKey(cache), 'settings.localData.extensionCacheLoss')
+  assert.equal(testIdOf(cache), 'extension-cache')
+  assert.equal(testIdOf(extension), 'extension-data')
+  assert.equal(testIdOf(kind('agent-log')), 'agent-log')
 })
 
 test('a shared kind adds the sentence that the other vaults lose it too', () => {
@@ -346,4 +354,90 @@ test('the action that deletes everything is a guardrail no agent calls', () => {
     ),
     'not in the actions an agent may call',
   )
+})
+
+test('an at-own-risk kind offers its deletion behind the warning, never in delete everything (FR-015)', () => {
+  const risky = kind('extension-data:5b0f1c9e-0000-0000-0000-000000000001', {
+    class: 'atOwnRisk',
+    canClear: true,
+  })
+  const cache = kind('extension-cache:5b0f1c9e-0000-0000-0000-000000000001', {
+    canClear: true,
+  })
+  assert.equal(offersDeletion(risky), true)
+  assert.equal(needsAcknowledgement(risky), true)
+  assert.equal(needsAcknowledgement(cache), false)
+  assert.equal(
+    offersDeletion({ ...risky, canClear: false }),
+    false,
+    'nothing to delete',
+  )
+  assert.deepEqual(
+    clearAllPlan([risky, cache], true).map((k) => k.id),
+    [cache.id],
+    'what the author declared safe goes with everything else, the rest never',
+  )
+  assert.deepEqual(groupKinds([risky]).vault.atOwnRisk, [risky])
+})
+
+test('the delete button of the warning waits for the tick and for a running deletion', () => {
+  assert.equal(riskConfirmable(false, false), false)
+  assert.equal(riskConfirmable(true, true), false)
+  assert.equal(riskConfirmable(true, false), true)
+})
+
+test('a call without the acknowledgement is a refusal', () => {
+  assert.deepEqual(
+    deletionFailureOf({
+      kind: 'LocalDataNeedsAcknowledgement',
+      kindId: 'extension-data:x',
+    }),
+    { kind: 'refused' },
+  )
+})
+
+test('the warning says each point of FR-015 in both languages and names the extension', () => {
+  for (const language of ['de', 'en']) {
+    const texts = JSON.parse(
+      readFileSync(
+        new URL(`../src/i18n/locales/${language}.json`, import.meta.url),
+        'utf8',
+      ),
+    ).settings.localData as Record<string, unknown>
+    const text = (key: string) => {
+      const value = texts[key.replace('settings.localData.', '')]
+      assert.equal(typeof value, 'string', `${key} in ${language}`)
+      assert.notEqual(value, '', `${key} in ${language}`)
+      return value as string
+    }
+    assert.equal(RISK_WARNING_KEYS.length, 4)
+    for (const key of RISK_WARNING_KEYS) text(key)
+    for (const key of ['riskTitle', 'riskNotMarked', 'riskBreaks']) {
+      assert.match(text(key), /\{name\}/, `${key} names the extension`)
+    }
+    for (const key of [
+      'riskAcknowledge',
+      'riskConfirm',
+      'atOwnRisk',
+      'extensionName',
+      'extensionPurpose',
+      'extensionRisk',
+      'extensionCacheName',
+      'extensionCachePurpose',
+      'extensionCacheLoss',
+    ]) {
+      text(key)
+    }
+  }
+})
+
+test('the action that deletes one kind carries the acknowledgement and stays a guardrail', () => {
+  const action = ALL_ACTIONS.find((a) => a.id === 'settings.localData.clear')
+  assert.ok(action?.input.properties)
+  assert.equal(
+    (action.input.properties.acknowledgeRisk as { type?: string }).type,
+    'boolean',
+  )
+  assert.deepEqual(action.input.required, ['kindId'])
+  assert.equal(action.agentCallable, false)
 })

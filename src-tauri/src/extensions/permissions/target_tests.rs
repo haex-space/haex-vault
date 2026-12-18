@@ -345,7 +345,7 @@ fn an_encrypted_folder_target_names_exactly_one_folder() {
 fn an_agent_tool_permission_names_a_tool_or_every_tool() {
     let kind = PermissionKind::AgentTool;
     assert_eq!(PermissionKind::parse("agentTool"), Some(kind));
-    assert!(!kind.is_device_scoped());
+    assert!(!kind.device_scoped_for("*"));
     assert_eq!(
         Target::parse(kind, "count_unread"),
         Some(Target::Tool("count_unread".into()))
@@ -401,7 +401,7 @@ fn a_contacts_target_is_all_or_a_group_by_its_folded_name() {
         crate::extensions::permissions::VAULT_WIDE
     )
     .is_none());
-    assert!(!PermissionKind::Contacts.is_device_scoped());
+    assert!(!PermissionKind::Contacts.device_scoped_for("*"));
 }
 
 #[test]

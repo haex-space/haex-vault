@@ -5,7 +5,8 @@
  */
 export type DeclaredPermissionView = { kind: string, action: string, target: string,
 /**
- * Remembered only for this device (shell); every other kind holds on every own device.
+ * Remembered only for this device (shell, and a web target of this computer or the own
+ * network); every other permission holds on every own device.
  */
 deviceScoped: boolean,
 /**

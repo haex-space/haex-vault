@@ -12,8 +12,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Runtime};
 use ts_rs::TS;
 
+use super::extension_kinds::{self, Declarations};
 use super::folders::{LocalFolder, Roots};
-use super::registry::{kind_def, kind_of_table, KINDS, NO_SYNC_SUFFIX};
+use super::registry::{class_of, kind_def, kind_of_table_with, KINDS, NO_SYNC_SUFFIX};
 use super::scan::{children_bytes, folder_bytes, free_in_file, table_bytes, table_has_data, Read};
 use super::{Class, KindId, Scope};
 use crate::error::{HaexError, Result};
@@ -37,12 +38,12 @@ pub struct LocalDataKind {
     /// Allocated bytes now.
     #[ts(type = "number")]
     pub bytes: u64,
-    /// The kind is clearable and rows or non-empty files exist. Independent of `bytes`: SQLite keeps
-    /// the pages of a table after its last row is gone.
+    /// The kind is clearable or at own risk, and rows or non-empty files exist. Independent of
+    /// `bytes`: SQLite keeps the pages of a table after its last row is gone.
     pub can_clear: bool,
     /// The owner says it is in use. Nothing reports that yet, so it is always `false` for now.
     pub busy: bool,
-    /// Only for the kind of one extension.
+    /// Only for the kinds of one extension.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub extension_id: Option<String>,
@@ -99,9 +100,19 @@ pub struct FolderFacts {
     pub vault_file_bytes: u64,
 }
 
-/// Reads the device-local tables of the vault: the size and presence of each kind. A kind of an
-/// extension appears when the extension has a device-local table.
+/// Reads the device-local tables of the vault as if no extension declared a table safe to delete. See
+/// [`table_facts_with`].
 pub fn table_facts(conn: &impl Read) -> haex_crdt::rusqlite::Result<TableFacts> {
+    table_facts_with(conn, &Declarations::default())
+}
+
+/// Reads the device-local tables of the vault: the size and presence of each kind. A kind of an
+/// extension appears when the extension has a device-local table in it; `declarations` decides which
+/// of its two kinds that is (spec 112 R6).
+pub fn table_facts_with(
+    conn: &impl Read,
+    declarations: &Declarations,
+) -> haex_crdt::rusqlite::Result<TableFacts> {
     let names = conn.names("SELECT name FROM sqlite_master WHERE type = 'table'")?;
     let mut by_kind: BTreeMap<KindId, Vec<String>> = BTreeMap::new();
     let mut unclassified = Vec::new();
@@ -109,7 +120,7 @@ pub fn table_facts(conn: &impl Read) -> haex_crdt::rusqlite::Result<TableFacts> 
         if !name.to_ascii_lowercase().ends_with(NO_SYNC_SUFFIX) {
             continue;
         }
-        match kind_of_table(&name) {
+        match kind_of_table_with(&name, declarations) {
             Some(kind) => by_kind.entry(kind).or_default().push(name),
             None => unclassified.push(name),
         }
@@ -236,7 +247,7 @@ pub fn assemble(tables: &TableFacts, folders: &FolderFacts) -> LocalDataOverview
         scope,
         class,
         bytes: facts.bytes,
-        can_clear: class == Class::Clearable && facts.has_data,
+        can_clear: matches!(class, Class::Clearable | Class::AtOwnRisk) && facts.has_data,
         busy: false,
         extension_id: kind.extension_id().map(|id| id.to_string()),
     };
@@ -254,7 +265,8 @@ pub fn assemble(tables: &TableFacts, folders: &FolderFacts) -> LocalDataOverview
         .keys()
         .filter(|kind| kind.extension_id().is_some())
     {
-        kinds.push(entry(kind, Scope::Vault, Class::Protected, facts_of(kind)));
+        let class = class_of(kind).unwrap_or(Class::Protected);
+        kinds.push(entry(kind, Scope::Vault, class, facts_of(kind)));
     }
     if let Some(def) = kind_def(OTHER_FILES) {
         let other = Facts {
@@ -287,7 +299,10 @@ pub async fn overview<R: Runtime>(
     // The clone keeps the vault open while the read runs.
     let db = db.clone();
     let tables = tauri::async_runtime::spawn_blocking(move || {
-        let mut tables = db.database().read(|conn| Ok(table_facts(conn)?))?;
+        let declarations = extension_kinds::load(&db.database())?;
+        let mut tables = db
+            .database()
+            .read(|conn| Ok(table_facts_with(conn, &declarations)?))?;
         tables.free_in_file_bytes = free_pages(&db)?;
         Ok::<_, HaexError>(tables)
     })

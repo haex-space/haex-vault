@@ -71,10 +71,13 @@ test('every kind has its texts in German and English', () => {
     const extension = [
       'extensionName',
       'extensionPurpose',
-      'extensionLoss',
-      'extensionReason',
+      'extensionRisk',
+      'extensionCacheName',
+      'extensionCachePurpose',
+      'extensionCacheLoss',
       'sharedWarning',
       'clearable',
+      'atOwnRisk',
       'protected',
       'shared',
     ].filter((key) => typeof texts[key] !== 'string' || texts[key] === '')

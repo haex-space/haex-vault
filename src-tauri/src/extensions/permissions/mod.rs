@@ -2,6 +2,7 @@
 //! permission is, how a request matches it, and the decision. Pure — no database — so every rule
 //! is testable on its own; storage and prompts build on it.
 
+pub mod address_grant;
 pub mod default_model;
 mod evaluate;
 pub mod manifest_map;
@@ -16,6 +17,9 @@ pub use model::{
 };
 pub use target::{FolderRef, HostPattern, RequestTarget, Target, UrlPattern, WebRequest};
 
+#[cfg(test)]
+#[path = "address_grant_tests.rs"]
+mod address_grant_tests;
 #[cfg(test)]
 #[path = "evaluate_tests.rs"]
 mod evaluate_tests;
