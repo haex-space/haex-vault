@@ -2366,6 +2366,7 @@
       "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
       "blocked": {
         "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "classificationPending": "Die Vault-Identität wird noch geprüft. Versuche es gleich noch einmal.",
         "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
         "running": "Ein Lauf ist im Gang."
       },
@@ -2488,6 +2489,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },
@@ -2742,6 +2747,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
     "notAvailable": "Auf diesem Gerät nicht verfügbar.",

@@ -105,7 +105,7 @@ A person who opens an ordinary vault, with developer mode on, cannot start the s
 a message that says why, and nothing is read, written or run. Two kinds of vault are test vaults. The **published** one is
 a vault file built for tests, with known entries and a passphrase generated for that build and delivered with its artifact; anyone can open it on their own device. A
 **declared** one is a vault the person declared a test vault themselves (story 6). Both show on
-screen that they are test vaults. The published one never syncs, links or shares; a declared one keeps whatever sync it
+screen that they are test vaults. The published one never syncs, links, shares or chats; a declared one keeps whatever sync it
 had.
 
 **Why this priority**: This is the guarantee that the self-test does not run where nobody agreed to it. Without it the
@@ -119,7 +119,7 @@ linking and sharing are refused, and that a banner names it a test vault.
 
 1. **Given** an ordinary vault is open and developer mode is on, **When** the person tries to start the self-test,
    **Then** it is refused with a reason and no check runs.
-2. **Given** the published test vault is open, **When** the person looks for sync, linking or sharing, **Then** each is
+2. **Given** the published test vault is open, **When** the person looks for sync, linking, sharing or the chat with contacts, **Then** each is
    refused or absent, and the vault never opens a connection for them.
 3. **Given** the published test vault artifact and its paired passphrase, **When** anyone opens it on any supported system,
    **Then** it opens and holds exactly the documented entries.
@@ -299,8 +299,9 @@ private channel and check that what reaches the mailbox cannot be read without t
   documented, it holds no personal data, and it has a build-generated passphrase delivered with its artifact. It MUST be possible to
   rebuild it from the project and to verify a copy against a published fingerprint. It MUST open on every supported
   system.
-- **FR-004**: The published test vault MUST never sync, link to another device or share, and the actions for these MUST
-  be refused or absent in it. Every test vault MUST show on screen that it is a test vault.
+- **FR-004**: The published test vault MUST never sync, link to another device, share or exchange chat and contact
+  messages (its per-build device keys are public, so a connection made with them would be open to impersonation), and the
+  actions for these MUST be refused or absent in it. Every test vault MUST show on screen that it is a test vault.
 - **FR-005**: The published test vault MUST be recognised by its fixed identity and the fingerprint of its content, never
   by a stored setting; a copy that differs from it is not the published test vault.
 - **FR-006**: Developer mode (spec 017 US12) MUST be on for the self-test and its developer page to be available, and
@@ -393,7 +394,7 @@ private channel and check that what reaches the mailbox cannot be read without t
 - **SC-003**: In a vault that is neither the published test vault nor declared, starting the self-test runs no check, and
   the vault file is byte for byte the same before and after the attempt.
 - **SC-004**: The published test vault opens on Linux, macOS, Windows and Android with the passphrase paired with its artifact, holds
-  exactly the documented entries, and opens no connection for sync, linking or sharing.
+  exactly the documented entries, and opens no connection for sync, linking, sharing or the chat.
 - **SC-005**: A maintainer merges the reports of at least four devices (one per system) with one command and gets one table
   with each check in a row and each device in a column.
 - **SC-006**: A person who has not seen the project opens the test vault, switches on developer mode, runs the suite and

@@ -6,12 +6,13 @@ use std::io::Read;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use ts_rs::TS;
 use uuid::Uuid;
 
+use super::messages::session;
 use crate::chat::peer::files::transfers::{ChatFiles, Picked, Source, MAX_MESSAGE_PLAINTEXT};
-use crate::chat::peer::session::{PeerRegistry, Session};
+use crate::chat::peer::session::Session;
 use crate::error::{HaexError, Result};
 use crate::files::encrypted::source::EncryptedFileSource;
 use crate::files::kind::{mime_for, streams, viewer_kind, ViewerKind};
@@ -97,14 +98,6 @@ pub async fn chat_attachment_size(app: AppHandle, file: PickedFile) -> Result<Ch
         size,
         limit: MAX_MESSAGE_PLAINTEXT,
     })
-}
-
-pub(super) fn session(app: &AppHandle) -> Result<Arc<Session>> {
-    app.try_state::<Arc<PeerRegistry>>()
-        .ok_or_else(|| HaexError::NotFound {
-            name: "chat session".into(),
-        })?
-        .require()
 }
 
 fn chat_files(session: &Session) -> Result<Arc<ChatFiles>> {

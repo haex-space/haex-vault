@@ -32,6 +32,7 @@ pub async fn file_shares_list(
         db: &db,
         device: &device,
         own: &files.own,
+        published_vault_restricted: state.published_vault_is_restricted(),
     })
     .await
 }
@@ -50,6 +51,7 @@ pub async fn file_share_of(
             db: &db,
             device: &device,
             own: &files.own,
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         source,
         path,
@@ -65,12 +67,14 @@ pub async fn file_share_save(
     args: FileShareSaveArgs,
 ) -> Result<FileShare, FilesError> {
     let (db, device) = here(&app, &state).await?;
+    let here = Here {
+        db: &db,
+        device: &device,
+        own: &files.own,
+        published_vault_restricted: state.published_vault_is_restricted(),
+    };
     manage::save_from(
-        &Here {
-            db: &db,
-            device: &device,
-            own: &files.own,
-        },
+        &here,
         args,
         Some(&crate::files::browser_commands::storage_opener(&app)),
     )
@@ -90,6 +94,7 @@ pub async fn file_share_revoke(
         db: &db,
         device: &device,
         own: &files.own,
+        published_vault_restricted: state.published_vault_is_restricted(),
     };
     manage::revoke(&here, share_id, vault_pubkey).await
 }
@@ -107,6 +112,7 @@ pub async fn file_share_delete(
             db: &db,
             device: &device,
             own: &files.own,
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         share_id,
     )
@@ -126,6 +132,7 @@ pub async fn file_shares_of_contact(
             db: &db,
             device: &device,
             own: &files.own,
+            published_vault_restricted: state.published_vault_is_restricted(),
         },
         contact_id,
     )
