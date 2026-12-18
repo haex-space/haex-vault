@@ -99,17 +99,17 @@ impl<R: AddressResolver> Gate<'_, R> {
         decide(self.grants, self.device, action, request)
     }
 
-    /// Whether any grant of the extension, of any class, says something about this request. A
-    /// name is only looked up once one does: without it nothing is resolved, so an extension
-    /// cannot send names into the DNS without a permission.
-    fn mentioned(&self, action: &Action, request: &WebRequest) -> bool {
+    /// Whether any grant of the extension, of any class, allows this request. A name is only
+    /// looked up once one does: a denial does not count, since the lookup of an extension-chosen
+    /// name is a channel to the name's owner and a refused extension must not have it either.
+    fn allowed_somewhere(&self, action: &Action, request: &WebRequest) -> bool {
         [
             AddressClass::Public,
             AddressClass::Loopback,
             AddressClass::LocalNetwork,
         ]
         .into_iter()
-        .any(|class| self.decide(action, &request.with_class(class)) != Decision::Prompt)
+        .any(|class| self.decide(action, &request.with_class(class)) == Decision::Allow)
     }
 
     async fn addresses(
@@ -131,8 +131,9 @@ impl<R: AddressResolver> Gate<'_, R> {
                 false,
             ));
         }
-        if !self.mentioned(action, request) {
-            // The ordinary question for a public address; nothing is resolved before it.
+        if !self.allowed_somewhere(action, request) {
+            // The ordinary question (or, under a denial, the refusal) for a public address;
+            // nothing is resolved before it.
             return Err(self.refusal(action, request, AddressClass::Public));
         }
         let found = self
