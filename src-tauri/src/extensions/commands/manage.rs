@@ -5,6 +5,7 @@ use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::extensions::commands::running_work::{mode_of, RunningChoice};
 use crate::extensions::logs::{self, LogEntry, LogQuery};
 use crate::extensions::registry::limits::{self, ExtensionLimits, ExtensionLimitsView};
 use crate::extensions::registry::list::{icon_data_url, list, with_dev_projects, ExtensionSummary};
@@ -60,11 +61,12 @@ pub async fn extension_remove(
     state: State<'_, AppState>,
     extension_id: String,
     delete_data: bool,
+    running: Option<RunningChoice>,
 ) -> Result<()> {
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
         // The backend calls of the extension end first and none starts until it is gone (spec 110).
-        host.backend_change(id, || {
+        host.backend_change_with(id, mode_of(running), || {
             remove(db, id, delete_data, now)?;
             // An install of the same key and name gets the same id again: no decision carries over.
             host.permissions.forget_extension(id);
@@ -106,6 +108,7 @@ pub async fn extension_set_enabled(
     state: State<'_, AppState>,
     extension_id: String,
     enabled: bool,
+    running: Option<RunningChoice>,
 ) -> Result<()> {
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
@@ -115,7 +118,7 @@ pub async fn extension_set_enabled(
             return set_enabled(db, id, enabled, now);
         }
         // A disable ends the backend calls and keeps new ones out until it is applied (spec 110).
-        host.backend_change(id, || {
+        host.backend_change_with(id, mode_of(running), || {
             set_enabled(db, id, enabled, now)?;
             host.fs.watches.end_all(id);
             host.notifications.close_all(id);

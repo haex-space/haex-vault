@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -22,10 +22,12 @@ use uuid::Uuid;
 
 use super::connect::{imap_login, ImapSession};
 use super::{check_mailbox, decision, MailError, ServerConfig};
+use crate::extensions::background::{Activity, ActivityKind, Changed};
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::events::emit_to_frames;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::{Action, Decision};
+use crate::passwords::clock::unix_millis;
 use crate::vault_gate::VaultDb;
 #[cfg(test)]
 pub use test_support::MIN_INTERVAL;
@@ -54,6 +56,8 @@ struct Watch {
     stop: CancellationToken,
     host: String,
     port: u16,
+    /// Milliseconds since the Unix epoch, for the list of what runs.
+    started_at: i64,
 }
 
 /// The running watches of this process.
@@ -61,6 +65,8 @@ struct Watch {
 pub struct MailWatches {
     running: Mutex<HashMap<Key, Watch>>,
     next_id: AtomicU64,
+    /// Told after every start and end, with the lock released.
+    pub changed: Changed,
 }
 
 impl MailWatches {
@@ -72,7 +78,41 @@ impl MailWatches {
     /// Ends the watch of `account`/`mailbox` of `extension_id`; `false` if there was none.
     pub fn stop(&self, extension_id: Uuid, account: &str, mailbox: &str) -> bool {
         let key = (extension_id, account.to_owned(), mailbox.to_owned());
-        self.lock().remove(&key).map(|w| w.stop.cancel()).is_some()
+        let removed = self.lock().remove(&key).map(|w| w.stop.cancel()).is_some();
+        if removed {
+            self.changed.notify(extension_id);
+        }
+        removed
+    }
+
+    /// Every running watch as an item of the list of what runs. A watch goes on without a frame.
+    pub fn activity(&self) -> Vec<(Uuid, Activity)> {
+        self.lock()
+            .iter()
+            .map(|((extension_id, account, mailbox), watch)| {
+                (
+                    *extension_id,
+                    Activity {
+                        kind: ActivityKind::MailWatch,
+                        id: format!("{account}/{mailbox}"),
+                        started_at: watch.started_at,
+                        keepable: true,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// Ends the watch whose list id (`account/mailbox`) is `item`; `false` if there was none.
+    pub fn end_item(&self, extension_id: Uuid, item: &str) -> bool {
+        let key = self
+            .lock()
+            .keys()
+            .find(|(ext, account, mailbox)| {
+                *ext == extension_id && format!("{account}/{mailbox}") == item
+            })
+            .cloned();
+        key.is_some_and(|(_, account, mailbox)| self.stop(extension_id, &account, &mailbox))
     }
 
     /// Ends every watch of `extension_id`.
@@ -82,21 +122,35 @@ impl MailWatches {
 
     /// Ends every watch for which `end(extension, host, port)` holds.
     fn end_where(&self, end: impl Fn(Uuid, &str, u16) -> bool) {
+        let mut owners = Vec::new();
         self.lock().retain(|(ext, _, _), watch| {
             if end(*ext, &watch.host, watch.port) {
                 watch.stop.cancel();
+                owners.push(*ext);
                 false
             } else {
                 true
             }
         });
+        owners.sort_unstable();
+        owners.dedup();
+        for owner in owners {
+            self.changed.notify(owner);
+        }
     }
 
     /// Takes the watch `key` out of the registry if it is still the one with `id` (not replaced).
     fn finish(&self, key: &Key, id: u64) {
-        let mut running = self.lock();
-        if running.get(key).is_some_and(|w| w.id == id) {
-            running.remove(key);
+        let removed = {
+            let mut running = self.lock();
+            if running.get(key).is_some_and(|w| w.id == id) {
+                running.remove(key).is_some()
+            } else {
+                false
+            }
+        };
+        if removed {
+            self.changed.notify(key.0);
         }
     }
 
@@ -314,11 +368,13 @@ pub fn start(
             stop: stop.clone(),
             host: config.host.to_ascii_lowercase(),
             port: config.port,
+            started_at: unix_millis(SystemTime::now()),
         };
         if let Some(old) = running.insert(key, watch) {
             old.stop.cancel();
         }
     }
+    watches.changed.notify(extension_id);
     let report = Report {
         host: Arc::clone(host),
         emitter: Arc::clone(emitter),

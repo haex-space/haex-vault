@@ -15,7 +15,9 @@ impl MailWatches {
                 stop: CancellationToken::new(),
                 host: "imap.example.org".into(),
                 port: 993,
+                started_at: unix_millis(SystemTime::now()),
             },
         );
+        self.changed.notify(extension_id);
     }
 }

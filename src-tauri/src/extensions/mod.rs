@@ -6,6 +6,7 @@
 
 pub mod agent_tools;
 pub mod backend;
+pub mod background;
 pub mod bridge;
 pub mod bundle;
 pub mod commands;
@@ -68,6 +69,10 @@ pub mod default_limits {
     /// Run-time limit of one migration (contracts/sql-policy.md §Migrationen).
     pub const MIGRATION_TIMEOUT_MS: u64 = 60_000;
 }
+
+#[cfg(test)]
+#[path = "background_tests.rs"]
+mod background_tests;
 
 #[cfg(test)]
 #[path = "capabilities_tests.rs"]

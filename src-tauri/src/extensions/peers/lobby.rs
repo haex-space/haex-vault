@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use serde_json::{json, Value};
@@ -27,7 +27,9 @@ use super::wire::{
     self, join_proof_holds, JoinCode, JoinStatus, Message, ADMISSION_FRAME_LIMIT, VERSION,
 };
 use super::{contact_in_scope, ExtensionRef, PeerError, PeerState};
+use crate::extensions::background::{Activity, ActivityKind};
 use crate::extensions::host::ExtensionHost;
+use crate::passwords::clock::unix_millis;
 use crate::sync::foreign_auth::{Trust, Verified};
 use crate::sync::keys::random_bytes;
 
@@ -57,6 +59,8 @@ struct Lobby {
     secret: Zeroizing<[u8; 16]>,
     banned_endpoints: HashSet<[u8; 32]>,
     banned_vaults: HashSet<[u8; 32]>,
+    /// Milliseconds since the Unix epoch, for the list of what runs.
+    started_at: i64,
 }
 
 /// Which lobbies are open on this device, as the admission needs to know before a `Join`.
@@ -127,6 +131,7 @@ impl Lobbies {
                 secret: secret.clone(),
                 banned_endpoints: HashSet::new(),
                 banned_vaults: HashSet::new(),
+                started_at: unix_millis(SystemTime::now()),
             },
         );
         Ok((key, secret))
@@ -145,6 +150,24 @@ impl Lobbies {
 
     pub(super) fn clear(&mut self) {
         self.0.clear();
+    }
+
+    /// Every open lobby as an item of the list of what runs. A lobby stays open without a frame.
+    pub(super) fn activity(&self) -> Vec<(Uuid, Activity)> {
+        self.0
+            .values()
+            .map(|lobby| {
+                (
+                    lobby.extension_id,
+                    Activity {
+                        kind: ActivityKind::PeerLobby,
+                        id: lobby.lobby_id.clone(),
+                        started_at: lobby.started_at,
+                        keepable: true,
+                    },
+                )
+            })
+            .collect()
     }
 
     /// The extensions with open lobbies.
@@ -235,6 +258,7 @@ pub fn open(
         lobby: key,
         secret,
     };
+    peers.lobbies_changed.notify(extension_id);
     Ok(code.text())
 }
 
@@ -242,6 +266,7 @@ pub fn open(
 /// channels stay (FR-022). An unknown `lobby_id` is no error.
 pub fn close(peers: &PeerState, extension_id: Uuid, lobby_id: &str) {
     peers.lobbies().close(extension_id, lobby_id);
+    peers.lobbies_changed.notify(extension_id);
 }
 
 /// Removes a joined device (`extension_peers_remove`, FR-027): its channel closes, and its

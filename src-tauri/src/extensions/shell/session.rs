@@ -13,17 +13,19 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 use uuid::Uuid;
 
 use super::flow::Flow;
 use super::{shell_error, EXIT, MAX_SESSIONS, OUTPUT};
+use crate::extensions::background::{Activity, ActivityKind, Changed};
 use crate::extensions::bridge::dispatch::{is_enabled, CallContext, Emit};
 use crate::extensions::bridge::events::{emit_to_frames, emit_to_frames_counted};
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::host::ExtensionHost;
+use crate::passwords::clock::unix_millis;
 use crate::vault_gate::{kill_process_tree, ChildGuard, ChildRegistry};
 
 /// How long a shell has to end its jobs after the hangup before its session is killed.
@@ -124,6 +126,8 @@ pub(super) struct Session {
     input: SyncSender<Vec<u8>>,
     leader: Leader,
     flow: Arc<Flow>,
+    /// Milliseconds since the Unix epoch, for the list of what runs.
+    started_at: i64,
 }
 
 impl Session {
@@ -179,6 +183,8 @@ impl Session {
 pub struct ShellState {
     sessions: Mutex<HashMap<String, Session>>,
     children: OnceLock<ChildRegistry>,
+    /// Told after every start and end of a session, with the lock released.
+    pub changed: Changed,
 }
 
 impl ShellState {
@@ -202,9 +208,49 @@ impl ShellState {
                 .collect();
             ids.iter().filter_map(|id| sessions.remove(id)).collect()
         };
+        let any = !ended.is_empty();
         for session in ended {
             session.end();
         }
+        if any {
+            self.changed.notify(extension_id);
+        }
+    }
+
+    /// Ends the shell `session_id` of `extension_id`; `false` when it is not open or is another
+    /// extension's.
+    pub fn end_one(&self, extension_id: Uuid, session_id: &str) -> bool {
+        let session = {
+            let mut sessions = self.lock();
+            match sessions.get(session_id) {
+                Some(s) if s.extension_id == extension_id => sessions.remove(session_id),
+                _ => None,
+            }
+        };
+        let found = session.is_some();
+        if let Some(session) = session {
+            session.end();
+            self.changed.notify(extension_id);
+        }
+        found
+    }
+
+    /// Every open shell as an item of the list of what runs. A shell goes on without a frame.
+    pub fn activity(&self) -> Vec<(Uuid, Activity)> {
+        self.lock()
+            .iter()
+            .map(|(id, session)| {
+                (
+                    session.extension_id,
+                    Activity {
+                        kind: ActivityKind::Shell,
+                        id: id.clone(),
+                        started_at: session.started_at,
+                        keepable: true,
+                    },
+                )
+            })
+            .collect()
     }
 
     /// `frame` loaded a new page with a new SDK: the output events its old page had open are
@@ -285,12 +331,16 @@ pub(super) fn start(
                 input,
                 leader: leader.clone(),
                 flow: Arc::clone(&flow),
+                started_at: unix_millis(SystemTime::now()),
             },
         );
     }
+    ctx.host.shells.changed.notify(extension_id);
     let ended = |shells: &ShellState| {
-        if let Some(session) = shells.lock().remove(&session_id) {
+        let removed = shells.lock().remove(&session_id);
+        if let Some(session) = removed {
             session.end();
+            shells.changed.notify(extension_id);
         }
     };
     let pump = Pump {
@@ -395,7 +445,10 @@ impl Pump {
         self.leader.kill_before_reaping();
         drop(self.registered.take());
         let exit_code = child.wait().ok().map(|status| status.exit_code());
-        self.host.shells.lock().remove(&self.session_id);
+        let removed = self.host.shells.lock().remove(&self.session_id).is_some();
+        if removed {
+            self.host.shells.changed.notify(self.extension_id);
+        }
         self.emit(
             EXIT,
             json!({ "sessionId": self.session_id, "exitCode": exit_code }),

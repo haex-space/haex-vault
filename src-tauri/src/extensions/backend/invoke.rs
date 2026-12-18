@@ -32,6 +32,32 @@ pub fn run(
     name: &str,
     payload: &Value,
 ) -> Result<Value, InvocationError> {
+    run_for_frame(
+        prepared,
+        bridge,
+        bounds,
+        clock,
+        cancel,
+        Arc::new(|| true),
+        name,
+        payload,
+    )
+}
+
+/// [`run`] for a call that belongs to a frame: when `frame_open` says the frame has closed, the
+/// invocation ends with `cancelled` at the next tick (spec 110 FR-029). `cancel` stays the
+/// extension-wide flag of an update, a disable or a removal.
+#[allow(clippy::too_many_arguments)]
+pub fn run_for_frame(
+    prepared: &Prepared,
+    bridge: Box<dyn HostBridge>,
+    bounds: &RunBounds,
+    clock: &Arc<InvocationClock>,
+    cancel: &Arc<AtomicBool>,
+    frame_open: Arc<dyn Fn() -> bool + Send + Sync>,
+    name: &str,
+    payload: &Value,
+) -> Result<Value, InvocationError> {
     let payload_text = serde_json::to_string(payload)
         .map_err(|_| InvocationError::InvalidPayload("the payload is not JSON".to_owned()))?;
     if payload_text.len() > bounds.max_payload {
@@ -54,8 +80,9 @@ pub fn run(
     store.set_epoch_deadline(1);
     let cancelled = cancel.clone();
     let epoch_clock = Arc::clone(clock);
+    let epoch_frame_open = Arc::clone(&frame_open);
     store.epoch_deadline_callback(move |_| {
-        if cancelled.load(Ordering::Acquire) {
+        if cancelled.load(Ordering::Acquire) || !epoch_frame_open() {
             return Err(wasmtime::Error::new(Cancelled));
         }
         if epoch_clock.expired() {
@@ -70,7 +97,7 @@ pub fn run(
     let outcome = call_handle(prepared, &mut store, &invocation);
     let refusal = store.data_mut().refusal.take();
     let refused_memory = store.data().limiter.refused();
-    let outcome = if cancel.load(Ordering::Acquire) {
+    let outcome = if cancel.load(Ordering::Acquire) || !frame_open() {
         Err(wasmtime::Error::new(Cancelled))
     } else if clock.expired() {
         Err(wasmtime::Error::new(DeadlineExceeded))
