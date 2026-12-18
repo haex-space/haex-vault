@@ -15,7 +15,7 @@ export type CliToolState =
 
 export type CliToolIsolation = 'best_effort' | 'enforced'
 
-interface CliToolStatus {
+export interface CliToolStatusLike {
   state: CliToolState
   reason: string | null
   isolation: CliToolIsolation
@@ -24,6 +24,12 @@ interface CliToolStatus {
   previousVersion: string | null
   untested: boolean
   outdated: boolean
+  /** The newest listed version that has a program for this device. */
+  latestListedVersion: string | null
+  /** The size of the download an install would fetch. */
+  downloadBytes: number | null
+  /** The size the installed program takes in the vault. */
+  unpackedBytes: number | null
 }
 
 interface CliToolProgress {
@@ -33,10 +39,16 @@ interface CliToolProgress {
 }
 
 /** The tools the Settings page lists, in the order of the catalog. */
-export type CliToolVendor = 'claude' | 'codex' | 'abacusai'
+export const CLI_TOOL_VENDORS = ['claude', 'codex', 'abacusai'] as const
+export type CliToolVendor = (typeof CLI_TOOL_VENDORS)[number]
+
+/** Whether a route parameter names a CLI tool's vendor (and not a stored provider's id). */
+export function isCliToolVendor(value: string): value is CliToolVendor {
+  return (CLI_TOOL_VENDORS as readonly string[]).includes(value)
+}
 
 /** The install is offered in these two states, and only in these. */
-export function installable(status: Pick<CliToolStatus, 'state'>): boolean {
+export function installable(status: Pick<CliToolStatusLike, 'state'>): boolean {
   return status.state === 'not_installed' || status.state === 'needs_reinstall'
 }
 
@@ -45,7 +57,7 @@ export function installable(status: Pick<CliToolStatus, 'state'>): boolean {
  * while one is on offer, so the chat and the connect flow keep working through both.
  */
 export function usable(
-  status: Pick<CliToolStatus, 'state' | 'installedVersion'>,
+  status: Pick<CliToolStatusLike, 'state' | 'installedVersion'>,
 ): boolean {
   return (
     status.state === 'installed' ||
@@ -60,14 +72,14 @@ export function usable(
  * it would take the way back away.
  */
 export function updatable(
-  status: Pick<CliToolStatus, 'state' | 'previousVersion'>,
+  status: Pick<CliToolStatusLike, 'state' | 'previousVersion'>,
 ): boolean {
   return status.state === 'update_available' && status.previousVersion === null
 }
 
 /** "Go back" is offered while the version in use is an update that has not run to its end yet. */
 export function revertible(
-  status: Pick<CliToolStatus, 'state' | 'previousVersion'>,
+  status: Pick<CliToolStatusLike, 'state' | 'previousVersion'>,
 ): boolean {
   return (
     status.previousVersion !== null &&
@@ -76,7 +88,7 @@ export function revertible(
 }
 
 /** An install of this tool runs in this vault. */
-export function installing(status: Pick<CliToolStatus, 'state'>): boolean {
+export function installing(status: Pick<CliToolStatusLike, 'state'>): boolean {
   return status.state === 'installing'
 }
 
@@ -103,7 +115,7 @@ export function formatBytes(bytes: number): string {
 
 /** The i18n key of the words that name the state of a tool. */
 export function stateKey(
-  status: Pick<CliToolStatus, 'state' | 'reason'>,
+  status: Pick<CliToolStatusLike, 'state' | 'reason'>,
 ): string {
   if (status.state === 'needs_reinstall') {
     return status.reason === 'platform'
@@ -123,7 +135,9 @@ export function stateKey(
 }
 
 /** The i18n key of the words that say how far a tool's processes are kept inside the vault. */
-export function isolationKey(status: Pick<CliToolStatus, 'isolation'>): string {
+export function isolationKey(
+  status: Pick<CliToolStatusLike, 'isolation'>,
+): string {
   return status.isolation === 'enforced'
     ? 'settings.cliTools.isolation.enforced'
     : 'settings.cliTools.isolation.bestEffort'

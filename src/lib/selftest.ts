@@ -141,7 +141,8 @@ export function applyState(
 
 /** Why the start is blocked, `null` when it is not: the gate (developer mode, a test vault) or a run
  * that is still going. The backend decides again; this only says why the button is off. */
-export type StartBlock = 'developerModeOff' | 'notATestVault' | 'running'
+export type StartBlock =
+  'developerModeOff' | 'classificationPending' | 'notATestVault' | 'running'
 
 export function startBlockOf(
   status: SelfTestStatus,
@@ -155,6 +156,16 @@ export function startBlockKey(block: StartBlock): string {
   return `${TEXTS}.blocked.${block}`
 }
 
+/** Which banner a vault carries: the published test vault, a vault the person declared, or none. The
+ * published vault wins (a copy of it may also carry a declaration), and developer mode does not
+ * matter: a test vault is named wherever it is open. */
+export function bannerOf(
+  status: SelfTestStatus,
+): 'published' | 'declared' | null {
+  if (status.published) return 'published'
+  return status.declaredAtMs !== null ? 'declared' : null
+}
+
 /** What the page offers for the declaration. The published test vault is a test vault by what it
  * is, so it offers none of the three; with developer mode off nothing is offered. */
 export type Offers = {
@@ -164,7 +175,13 @@ export type Offers = {
 }
 
 export function offersOf(status: SelfTestStatus): Offers {
-  const own = status.developerMode && !status.published
+  const own =
+    status.developerMode &&
+    !status.published &&
+    !(
+      status.eligibility.kind === 'refused' &&
+      status.eligibility.reason === 'classificationPending'
+    )
   const declared = status.eligibility.kind === 'declared'
   return {
     declare: own && !declared,
