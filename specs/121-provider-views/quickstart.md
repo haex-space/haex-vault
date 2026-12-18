@@ -8,7 +8,7 @@
 ## Checks without a browser
 
 ```text
-pnpm check:provider-rows && pnpm check:cli-tools && pnpm check:settings && pnpm check:templates
+pnpm check:provider-rows && pnpm check:provider-search && pnpm check:cli-tools && pnpm check:settings && pnpm check:templates
 pnpm typecheck:scripts && pnpm lint
 ```
 
@@ -36,9 +36,14 @@ Expected: all green; `check:provider-rows` covers every state of the table in re
    working), refresh (it stays hidden). Add a model by its identifier: it is offered like a listed one, survives a refresh, can
    be renamed and removed; an identifier that is listed already is explained under its field. Switch every model off: the
    provider has no entry in the picker's rail and the view says so.
+10. At the end of the list open "Add provider": it offers the vendors that are not connected yet and "OpenAI-compatible server".
+    A vendor opens its view and stores nothing. The server opens a short form: a wrong address stays under its field and creates
+    nothing; "Cancel" closes the form; a right address creates the provider, reads its models and opens its view (an address
+    nobody listens on creates it too, with a toast naming the reason). Type a provider's name or its maker ("Codex", "Anthropic",
+    the name of an endpoint) into the settings search: the result opens that provider's view.
 
 ## E2E
 
-`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario, and `provider-enabled` (stage B) and `provider-connection` (stage D: address problem, failed read keeps models, key write-only) and `provider-models` (stage E: hide, refresh, add, enable and disable all, remove) (list shows
+`cli-tools-install`, `cli-tools-update` (unchanged flow, open the row first) and the new `provider-views` scenario, and `provider-enabled` (stage B) and `provider-connection` (stage D: address problem, failed read keeps models, key write-only) and `provider-models` (stage E: hide, refresh, add, enable and disable all, remove) and `provider-add` (stage F: the offer, a vendor stores nothing, a wrong address creates nothing, a right one creates and opens the view) (list shows
 the states, a row opens its view, back returns, the endpoint row opens the endpoint page). E2E runs only on `main` or by
 `workflow_dispatch` on the branch (`gh workflow run ci.yml --ref <branch>`).

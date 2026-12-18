@@ -3,8 +3,7 @@
  * "Anbieter" (spec 121 US1): every provider is one menu row: the CLI vendors (Claude Code, Codex,
  * Abacus AI) this device can run, the OpenAI-compatible endpoints, and the local models. A click
  * opens the provider's view, where everything about it is done; a row carries no action. The
- * form that adds an endpoint stays below the list until the "Add provider" entry replaces it
- * (stage F).
+ * group below the list adds a provider (stage F): a vendor not connected yet, or an endpoint.
  */
 import { toast } from 'vue-sonner'
 import { CLI_TOOL_VENDORS, usable } from '~/lib/cli-tools'
@@ -50,6 +49,13 @@ const entries = computed(() =>
       .filter((p) => p.adapter === OPENAI_COMPATIBLE)
       .map((p) => ({ id: p.id, name: p.name })),
   }),
+)
+
+/** The vendors the list shows, in list order: what the "Add provider" row may offer. */
+const vendorKeys = computed(() =>
+  entries.value.flatMap((entry) =>
+    entry.kind === 'vendor' ? [entry.key] : [],
+  ),
 )
 
 function vendorFacts(vendor: string) {
@@ -172,6 +178,11 @@ onBeforeUnmount(() => cliTools.stop())
         />
       </template>
     </SettingsGroup>
-    <SettingsModelServersAddForm />
+    <SettingsProviderAddSection
+      v-if="!loading"
+      :vendors="vendorKeys"
+      :connected="(vendor: string) => Boolean(stored(vendor)?.hasCredentials)"
+      :vendor-title="vendorTitle"
+    />
   </div>
 </template>

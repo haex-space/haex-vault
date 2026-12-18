@@ -426,7 +426,7 @@ test('a provider is one list row that opens its view with the program and its si
   // The list has one row per vendor and no action button on it.
   assert.match(list, /<SettingsProviderRow/)
   assert.ok(
-    !/<UiButton/.test(list.split('<SettingsModelServersAddForm')[0] ?? ''),
+    !/<UiButton/.test(list.split('<SettingsProviderAddSection')[0] ?? ''),
   )
   assert.match(view, /<SettingsDelegateSignInDialog/)
   // Without the program the sign-in is not offered; the install and the way out are.
