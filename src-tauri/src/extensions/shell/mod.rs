@@ -5,13 +5,12 @@
 //! haex-vault's window warns that the extension can then do anything the user can on this device. A
 //! session belongs to the extension that started it: only it writes, resizes or closes it, and its
 //! output and its end reach only that extension's frames (`shell:output`, `shell:exit`), read
-//! only as fast as the frames acknowledge it ([`flow`]). A session
+//! only as fast as the frames acknowledge it ([`flow`](super::flow)). A session
 //! ends with the extension's last frame, when it is disabled or removed, and with the vault: the
 //! whole session of the shell, registered with the vault's
 //! [`ChildRegistry`](crate::vault_gate::ChildRegistry) ([`session`]). Mobile devices have no
 //! shell (8001).
 
-pub(super) mod flow;
 mod program;
 mod session;
 
@@ -340,7 +339,7 @@ pub fn resize(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
 }
 
 /// `extension_shell_ack {sessionId, count}`: the calling frame handed on `count` more
-/// `shell:output` events ([`flow`]).
+/// `shell:output` events ([`flow`](super::flow)).
 pub fn ack(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let count = params
         .get("count")

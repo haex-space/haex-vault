@@ -20,6 +20,7 @@ pub mod encrypted_folder_choose;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fake_desktop;
+pub(crate) mod flow;
 pub mod fs;
 pub mod host;
 pub mod icon_file;

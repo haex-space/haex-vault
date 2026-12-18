@@ -11,8 +11,8 @@ use crate::extensions::bridge::dispatch::{call, CallContext, Emit};
 use crate::extensions::bridge::events::FRAME_EVENT;
 use crate::extensions::bridge::frames::FrameSource;
 use crate::extensions::error::BridgeError;
+use crate::extensions::flow::{STALL, WINDOW};
 use crate::extensions::host::ExtensionHost;
-use crate::extensions::shell::flow::{STALL, WINDOW};
 
 /// About 1 MB of output, then a line the typed command does not contain.
 const FLOOD: &str = "head -c 1000000 /dev/zero | tr '\\0' x; echo; echo flood-$((6 * 7))\n";

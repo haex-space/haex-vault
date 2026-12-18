@@ -18,11 +18,11 @@ use std::time::Duration;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::flow::Flow;
 use super::{shell_error, EXIT, MAX_SESSIONS, OUTPUT};
 use crate::extensions::bridge::dispatch::{is_enabled, CallContext, Emit};
 use crate::extensions::bridge::events::{emit_to_frames, emit_to_frames_counted};
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
+use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
 use crate::vault_gate::{kill_process_tree, ChildGuard, ChildRegistry};
 
