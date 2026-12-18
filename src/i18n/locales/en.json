@@ -4115,6 +4115,18 @@
       },
       "use": "Use another model",
       "cancel": "Cancel"
+    },
+    "runningChange": {
+      "title": "“{name}” is still working",
+      "body": "no call is running | One call of this extension is still running. | {n} calls of this extension are still running.",
+      "userWaiting": "A running call waits for your answer to a dialog, so waiting would wait for you.",
+      "endsAlong": "This also ends: {items}.",
+      "cancel": "Cancel",
+      "wait": "Wait until it is done",
+      "end": "End now and continue",
+      "waitingTitle": "Waiting for “{name}”",
+      "waitingBody": "The change is applied as soon as the running calls are done.",
+      "endNow": "End now"
     }
   },
   "files": {

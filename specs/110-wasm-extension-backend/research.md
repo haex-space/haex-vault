@@ -604,6 +604,10 @@ What the inventory means for T085:
    (the question never concerns them).
 6. `end_running` (`registry/lifecycle.rs`) and `end_all_running` stay "end everything": disable, update, remove and the
    vault's close do not keep anything.
+7. **The vault's close must find kept items too.** `ExtensionHost::end_all_running` (PR P) visits the extensions that have a
+   frame or entered the backend gate. A kept item outlives its frame, so its extension may be in neither set, and the
+   close would leave a shell or a lobby running (FR-027, SC-010). It also visits `extensions_with_activity()`, the
+   extensions any registry lists, and the close test covers a kept item of an extension with no frame.
 
 **Alternatives.** Ask in the host (a native dialog at `extension_frame_close`): the frame is already torn down, and the
 tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides

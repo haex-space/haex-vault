@@ -4115,6 +4115,18 @@
       },
       "use": "Anderes Modell nutzen",
       "cancel": "Abbrechen"
+    },
+    "runningChange": {
+      "title": "„{name}“ arbeitet noch",
+      "body": "kein Aufruf läuft | Ein Aufruf dieser Erweiterung läuft noch. | {n} Aufrufe dieser Erweiterung laufen noch.",
+      "userWaiting": "Ein laufender Aufruf wartet auf deine Antwort in einem Dialog, Warten hieße also auf dich warten.",
+      "endsAlong": "Das beendet auch: {items}.",
+      "cancel": "Abbrechen",
+      "wait": "Warten, bis er fertig ist",
+      "end": "Jetzt beenden und fortfahren",
+      "waitingTitle": "Warte auf „{name}“",
+      "waitingBody": "Die Änderung wird angewendet, sobald die laufenden Aufrufe fertig sind.",
+      "endNow": "Jetzt beenden"
     }
   },
   "files": {
