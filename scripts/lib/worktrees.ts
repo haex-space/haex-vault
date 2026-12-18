@@ -2,7 +2,9 @@
 //
 // Why this exists: a worktree that gets its own reflinked `src-tauri/target` looks free on btrfs, but
 // every build in it forks gigabytes of `deps` and `incremental`, and the disk filled up twice in one
-// day. Reviews and test runs share ONE target without incremental builds instead, and worktrees whose
+// day. Reviews and test runs share ONE target without incremental builds instead (and with line tables
+// only: every integration test is a linked executable, and with full debug info each was 0.5-3.7 GB,
+// seven copies of it per worktree/feature combination, 526 GB in `deps`), and worktrees whose
 // pull request is merged or closed are listed (and on request removed) so their targets go with them.
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -14,8 +16,9 @@ export function sharedTargetDir(gitCommonDir: string): string {
 
 /**
  * The environment `cargo` runs in for a review or a test run: one shared target, no incremental
- * cache, and the system AWS-LC kept out of the link (`aws-lc-sys` would pick it up and fail).
- * A `CARGO_TARGET_DIR` the caller already set stays.
+ * cache, line tables instead of full debug info (backtraces keep their lines, the binaries shrink
+ * several-fold), and the system AWS-LC kept out of the link (`aws-lc-sys` would pick it up and fail).
+ * A `CARGO_TARGET_DIR` or `CARGO_PROFILE_DEV_DEBUG` the caller already set stays.
  */
 export function cargoEnvironment(
   base: NodeJS.ProcessEnv,
@@ -25,6 +28,7 @@ export function cargoEnvironment(
     ...base,
     CARGO_TARGET_DIR: base.CARGO_TARGET_DIR || sharedTargetDir(gitCommonDir),
     CARGO_INCREMENTAL: '0',
+    CARGO_PROFILE_DEV_DEBUG: base.CARGO_PROFILE_DEV_DEBUG || 'line-tables-only',
     AWS_LC_SYS_USE_SYSTEM: '0',
   }
 }

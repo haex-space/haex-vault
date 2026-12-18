@@ -118,6 +118,7 @@ test('reviews share one target without incremental builds', () => {
   const env = cargoEnvironment({ PATH: '/bin' }, '/repo/.git')
   assert.equal(env.CARGO_TARGET_DIR, '/repo/.worktrees/.targets/shared')
   assert.equal(env.CARGO_INCREMENTAL, '0')
+  assert.equal(env.CARGO_PROFILE_DEV_DEBUG, 'line-tables-only')
   assert.equal(env.AWS_LC_SYS_USE_SYSTEM, '0')
   assert.equal(env.PATH, '/bin')
 })
@@ -125,6 +126,11 @@ test('reviews share one target without incremental builds', () => {
 test('a target the caller chose stays', () => {
   const env = cargoEnvironment({ CARGO_TARGET_DIR: '/mine' }, '/repo/.git')
   assert.equal(env.CARGO_TARGET_DIR, '/mine')
+})
+
+test('a debug level the caller chose stays', () => {
+  const env = cargoEnvironment({ CARGO_PROFILE_DEV_DEBUG: '2' }, '/repo/.git')
+  assert.equal(env.CARGO_PROFILE_DEV_DEBUG, '2')
 })
 
 test('the list of worktrees leaves the main checkout out', () => {
