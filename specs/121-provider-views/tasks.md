@@ -205,7 +205,8 @@ then does the view hold every control.
   `lib/providers/modelList.ts`, `pnpm check:provider-models`); commands `set_provider_models_hidden`, `add_provider_model`,
   `rename_provider_model`, `remove_provider_model` (`providers/provider_models.rs`); hidden list in the preference
   `providers.hidden_models.<providerId>` (`storage/hidden_models.rs`), added models as `source_kind = 'user_added'` (no
-  migration), kept by `replace_provider_models`; hidden models filtered in `useModelInventory` and `job_models`; actions
+  migration), kept by `replace_provider_models` and deleted with the provider by `delete_provider_models` (with the hidden
+  list, `hidden_models::forget_provider`; FR-019); hidden models filtered in `useModelInventory` and `job_models`; actions
   `settings.provider.setModelsHidden` (agent callable) and `addModel`, `renameModel`, `removeModel` (user only); e2e
   `provider-models`.
 - **F** `feat/121-f-add-search`: "Add provider" row and flow replacing the temporary add form; settings search keywords and

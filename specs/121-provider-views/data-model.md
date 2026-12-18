@@ -55,10 +55,10 @@ credentials into the same row again.
 
 ## Stage E (decided, see research R6)
 
-| Where                                                           | Field                        | Meaning                                                                                                                   |
-| --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| preference `providers.hidden_models.<providerId>` (vault scope) | JSON list of model ids       | models hidden from every offer; kept when a refresh no longer lists them; the preference is removed when the list empties |
-| `models.source_kind`                                            | TEXT, new value `user_added` | a model the person added; a refresh keeps these rows; no new column and no migration                                      |
+| Where                                                           | Field                        | Meaning                                                                                                                                                             |
+| --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| preference `providers.hidden_models.<providerId>` (vault scope) | JSON list of model ids       | models hidden from every offer; kept when a refresh no longer lists them; the preference is removed when the list empties and when the provider is removed (FR-019) |
+| `models.source_kind`                                            | TEXT, new value `user_added` | a model the person added; a refresh keeps these rows; no new column and no migration                                                                                |
 
 The model id of an added model is `<providerId>:<identifier>`, as for a listed one, so a model the provider lists later takes
 the row over (the refresh rewrites it as `provider`). The payload of `list_provider_models` gains `hidden` and `userAdded`.

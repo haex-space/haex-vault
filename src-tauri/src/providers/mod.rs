@@ -58,6 +58,7 @@ use crate::error::{HaexError, Result};
 use crate::model_capabilities::ModelCapabilities;
 use crate::state::AppState;
 use crate::state_utils::active_database;
+use crate::storage::hidden_models;
 use crate::storage::models::{self as models_store, IntegrityStatus, ModelRow, SourceKind};
 use crate::storage::providers::{self as storage, Provider, ProviderKind};
 use crate::vault_gate::{ChildRegistry, VaultDb};
@@ -413,14 +414,16 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
         delegate_credential::delete(db, &vendor).await?;
     }
     if provider.is_some() {
-        // The models an endpoint listed go with it (spec 121 FR-019); they are read again if the
-        // server is added anew. A subscription or local provider keeps its own lifecycle.
-        let endpoint = provider
+        // The models of an endpoint or a subscription provider go with it, the ones the person
+        // added too, and so does what was hidden under it (spec 121 FR-019); the listed ones are
+        // read again if the provider is added anew. A local provider keeps its own lifecycle.
+        let remote = provider
             .as_ref()
-            .is_some_and(|provider| provider.kind == ProviderKind::ApiKey);
+            .is_some_and(|provider| provider.kind != ProviderKind::Local);
         db.write(move |tx| {
-            if endpoint {
+            if remote {
                 models_store::delete_provider_models(tx, id)?;
+                hidden_models::forget_provider(tx, id)?;
             }
             storage::delete_provider(tx, id)?;
             Ok(())
