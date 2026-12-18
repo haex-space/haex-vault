@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use haex_crdt::rusqlite::{self, Connection};
 
-use super::registry::kind_of_table;
+use super::extension_kinds::Declarations;
+use super::registry::kind_of_table_with;
 use super::report::LocalDataLeft;
 use super::scan::Read;
 use super::KindId;
@@ -21,12 +22,62 @@ const CHECKPOINT_WAITS: [Duration; 3] = [
     Duration::from_millis(400),
 ];
 
-/// The device-local tables of `kind` that exist in this vault.
+/// The tables outside `tables` that deleting every row of `tables` changes through a foreign key
+/// that cascades, nulls or defaults (a child of a child counts too). The writer enforces foreign
+/// keys, so such a child loses rows without being named in the deletion.
+pub fn cascade_reach(conn: &Connection, tables: &[String]) -> rusqlite::Result<Vec<String>> {
+    let mut edges: Vec<(String, String)> = Vec::new();
+    for child in conn.names("SELECT name FROM sqlite_master WHERE type = 'table'")? {
+        let mut statement =
+            conn.prepare("SELECT \"table\", on_delete FROM pragma_foreign_key_list(?1)")?;
+        let rows = statement.query_map([&child], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (parent, on_delete) = row?;
+            if matches!(
+                on_delete.to_ascii_uppercase().as_str(),
+                "CASCADE" | "SET NULL" | "SET DEFAULT"
+            ) {
+                edges.push((parent.to_ascii_lowercase(), child.clone()));
+            }
+        }
+    }
+    let mut reached: Vec<String> = tables.iter().map(|t| t.to_ascii_lowercase()).collect();
+    let mut outside: Vec<String> = Vec::new();
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for (parent, child) in &edges {
+            let lower = child.to_ascii_lowercase();
+            if reached.contains(parent) && !reached.contains(&lower) {
+                reached.push(lower);
+                outside.push(child.clone());
+                grew = true;
+            }
+        }
+    }
+    outside.sort();
+    Ok(outside)
+}
+
+/// The device-local tables of `kind` that exist in this vault, as if no extension declared a table
+/// safe to delete. For the kinds of the app; an extension's kinds need [`tables_of_with`].
 pub fn tables_of(conn: &impl Read, kind: &KindId) -> rusqlite::Result<Vec<String>> {
+    tables_of_with(conn, kind, &Declarations::default())
+}
+
+/// The device-local tables of `kind` that exist in this vault, with the extensions' declarations
+/// deciding which of an extension's two kinds a table is in (spec 112 R6).
+pub fn tables_of_with(
+    conn: &impl Read,
+    kind: &KindId,
+    declarations: &Declarations,
+) -> rusqlite::Result<Vec<String>> {
     Ok(conn
         .names("SELECT name FROM sqlite_master WHERE type = 'table'")?
         .into_iter()
-        .filter(|name| kind_of_table(name).as_ref() == Some(kind))
+        .filter(|name| kind_of_table_with(name, declarations).as_ref() == Some(kind))
         .collect())
 }
 

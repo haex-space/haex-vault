@@ -13,8 +13,8 @@ id: string, scope: import("./LocalDataScope.js").LocalDataScope, class: import("
  */
 bytes: number,
 /**
- * The kind is clearable and rows or non-empty files exist. Independent of `bytes`: SQLite keeps
- * the pages of a table after its last row is gone.
+ * The kind is clearable or at own risk, and rows or non-empty files exist. Independent of
+ * `bytes`: SQLite keeps the pages of a table after its last row is gone.
  */
 canClear: boolean,
 /**
@@ -22,6 +22,6 @@ canClear: boolean,
  */
 busy: boolean,
 /**
- * Only for the kind of one extension.
+ * Only for the kinds of one extension.
  */
 extensionId?: string, };

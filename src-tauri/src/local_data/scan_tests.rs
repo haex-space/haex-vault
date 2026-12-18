@@ -140,10 +140,15 @@ fn free_pages_inside_the_file_are_counted() {
 }
 
 /// Allows only what the vault's read-only view (haex-crdt's `Database::read`) allows: reads, selects,
-/// function calls and recursive CTEs; `on = false` lifts the rule.
+/// function calls, recursive CTEs and the `data_version` pragma FTS5 asks on every read;
+/// `on = false` lifts the rule.
 fn read_only(conn: &Connection, on: bool) {
     fn rule(context: AuthContext<'_>) -> Authorization {
         match context.action {
+            AuthAction::Pragma {
+                pragma_name,
+                pragma_value: None,
+            } if pragma_name.eq_ignore_ascii_case("data_version") => Authorization::Allow,
             AuthAction::Read { .. }
             | AuthAction::Select
             | AuthAction::Function { .. }
