@@ -3,4 +3,4 @@
 /**
  * Whether a person may delete a kind.
  */
-export type LocalDataClass = "clearable" | "protected";
+export type LocalDataClass = "clearable" | "atOwnRisk" | "protected";
