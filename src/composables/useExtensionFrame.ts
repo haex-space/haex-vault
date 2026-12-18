@@ -20,11 +20,11 @@ import {
 import { readyFrames } from '~/lib/extensions/agentFrames'
 import { mcpPortMessage, readMcpMessage } from '~/lib/extensions/mcpRelay'
 import {
-  initMessage,
   navigateMessage,
   readShimMessage,
   sameLocation,
 } from '~/lib/extensions/shim-protocol'
+import { createFrameShimChannel } from '~/lib/extensions/frame-shim-channel'
 import { detectPlatform, embeddedShortcuts } from '~/lib/wm/keybindings'
 import { useFrameStorageDialog } from '~/composables/useStorageRequests'
 import { formatLocation, type TabLocation } from '~/lib/wm/navigation'
@@ -91,11 +91,11 @@ export function useExtensionFrame(
     frame: () => frame,
     post: (message) => sdkPort?.postMessage(message),
   })
-  let shimPort: MessagePort | null = null
+  let shimChannel: ReturnType<typeof createFrameShimChannel> | null = null
   let attempts: MessageChannel[] = []
   let initTimer: ReturnType<typeof setInterval> | null = null
   let initDeadline: ReturnType<typeof setTimeout> | null = null
-  let devHandshakeStarted = false
+  let documentHandshakeStarted = false
   let unregisterGuard: (() => void) | null = null
   let lastShimLocation: TabLocation | null = null
   const unlisten: UnlistenFn[] = []
@@ -135,10 +135,10 @@ export function useExtensionFrame(
   }
 
   function closePorts(): void {
-    devHandshakeStarted = false
+    documentHandshakeStarted = false
     closeSdkPorts()
-    shimPort?.close()
-    shimPort = null
+    shimChannel?.close()
+    shimChannel = null
   }
 
   /** The frame does not answer in time: shown as an error with "Neu laden". */
@@ -146,6 +146,7 @@ export function useExtensionFrame(
     if (initDeadline) clearTimeout(initDeadline)
     initDeadline = setTimeout(() => {
       stopInit()
+      shimChannel?.close()
       state.value = 'error'
       header.clear()
       toast.error(t('extensions.frame.timeout'))
@@ -207,8 +208,9 @@ export function useExtensionFrame(
         // installed the message listener. The load-time fallback below may already have offered
         // the SDK port in that case; do not reset that live handshake when the late shim hello
         // arrives.
-        if (effect.fresh && !devHandshakeStarted) {
-          if (dev.value) devHandshakeStarted = true
+        if (effect.fresh && !documentHandshakeStarted) {
+          documentHandshakeStarted = true
+          header.clear()
           startHandshake()
         }
         return
@@ -250,11 +252,8 @@ export function useExtensionFrame(
   function startShim(): void {
     const target = iframe.value?.contentWindow
     if (!target) return
-    shimPort?.close()
-    const channel = new MessageChannel()
-    shimPort = channel.port1
-    shimPort.onmessage = (event: MessageEvent) => applyShim(event.data)
-    target.postMessage(initMessage(shortcuts), '*', [channel.port2])
+    shimChannel ??= createFrameShimChannel(INIT_INTERVAL_MS, applyShim)
+    shimChannel.start(target, shortcuts)
   }
 
   /** A new document in the frame: a fresh SDK channel. */
@@ -271,21 +270,21 @@ export function useExtensionFrame(
     armDeadline()
   }
 
-  /** Every `load` of the frame; the shim's `hello` then says whether its document is new. A
-   * development page starts its SDK handshake directly after load because its init script may
-   * run before the page's message listener and the one-shot shim hello can then be lost. */
+  /** Every document load starts a fresh SDK handshake; a missed shim message cannot leave an
+   * updated tab without its SDK port. */
   function onLoad(): void {
     if (!frame) return
-    // A new document replaces the one whose controls are in the header (spec 090 FR-020).
-    if (state.value === 'ready') header.clear()
-    // A development frame can reload in place while the old SDK state is still ready. Its shim
-    // will then send a fresh hello for the new document; allow that hello to start a new port.
-    if (dev.value && state.value === 'ready') devHandshakeStarted = false
+    const wasReady = state.value === 'ready'
+    // Let the shim distinguish a fresh document from a fragment navigation: WebKitGTK also fires
+    // iframe load for the latter, and restarting the one-shot SDK channel there times out.
+    if (wasReady) {
+      documentHandshakeStarted = false
+    }
     startShim()
-    if (state.value !== 'ready') {
+    if (!wasReady && state.value !== 'ready') {
       armDeadline()
-      if (dev.value && !devHandshakeStarted) {
-        devHandshakeStarted = true
+      if (!documentHandshakeStarted) {
+        documentHandshakeStarted = true
         startHandshake()
       }
     }
@@ -326,8 +325,8 @@ export function useExtensionFrame(
       )
       src.value = opened.url + currentHash()
       // A WebKitGTK load event can be lost while the development page is already rendered. Run
-      // the same direct handshake after Vue has mounted the frame; the interval in
-      // startHandshake() keeps retrying until the page's listener exists.
+      // the same handshake after Vue has mounted the frame; its interval retries until the page's
+      // listener exists.
       if (opened.dev) void nextTick(() => onLoad())
     } catch (e) {
       if (opening !== generation) return
@@ -387,7 +386,7 @@ export function useExtensionFrame(
     (location) => {
       if (lastShimLocation && sameLocation(location, lastShimLocation)) return
       lastShimLocation = location
-      shimPort?.postMessage(navigateMessage(location))
+      shimChannel?.post(navigateMessage(location))
     },
   )
 
