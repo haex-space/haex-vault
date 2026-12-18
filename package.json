@@ -37,6 +37,8 @@
     "check:vault-passphrase-lifetime": "node scripts/check-vault-passphrase-lifetime.ts",
     "check:templates": "node scripts/check-vue-templates.ts",
     "check:android-versions": "node --test scripts/check-android-versions.ts",
+    "check:worktrees": "node --test scripts/check-worktrees.ts",
+    "worktrees": "node scripts/worktrees.ts",
     "check:e2e-exclusions": "node --test scripts/check-e2e-exclusions.ts",
     "setup:git-hooks": "bash scripts/setup-git-hooks.sh",
     "check:files": "node --test scripts/check-files-*.ts",
