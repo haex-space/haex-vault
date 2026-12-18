@@ -63,6 +63,17 @@ impl Recorded {
             .collect()
     }
 
+    /// The payload of every window event named `event` (not a frame event), in order.
+    pub fn named(&self, event: &str) -> Vec<Value> {
+        self.events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(e, _)| e == event)
+            .map(|(_, p)| p.clone())
+            .collect()
+    }
+
     /// Every event of `frame`, whatever it is about, as `(type, data)`.
     pub fn all_of(&self, frame: &str) -> Vec<(String, Value)> {
         self.events

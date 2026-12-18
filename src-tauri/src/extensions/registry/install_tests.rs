@@ -216,6 +216,61 @@ fn only_a_shell_permission_is_remembered_for_this_device() {
 }
 
 #[test]
+fn a_loopback_grant_is_remembered_for_this_device_and_a_wildcard_one_for_all() {
+    let v = vault();
+    let loopback = "loopback+http://127.0.0.1:*/*";
+    let perms = format!(
+        r#"{{"shell":[{{"target":"/usr/bin/git"}}],"web":[{{"target":"{loopback}","action":"connect"}},{{"target":"*","action":"connect"}}]}}"#
+    );
+    let bytes = build("demo", "1.0.0", "Demo", &perms, 1);
+    let preview = v.preview(&bytes);
+    let web: Vec<_> = preview
+        .declared
+        .iter()
+        .filter(|d| d.kind == "web")
+        .map(|d| {
+            (
+                d.target.as_str(),
+                d.device_scoped,
+                d.address_class.clone(),
+                d.all_ports,
+            )
+        })
+        .collect();
+    assert_eq!(
+        web,
+        vec![
+            (loopback, true, Some("loopback".to_owned()), true),
+            ("*", false, None, false),
+        ]
+    );
+    let installed = v
+        .install(
+            &bytes,
+            vec![
+                choice("shell", "execute", "/usr/bin/git", true),
+                choice("web", "connect", loopback, true),
+                choice("web", "connect", "*", true),
+            ],
+            false,
+        )
+        .unwrap();
+    let rows = v.permissions(installed.ids.extension_id);
+    let scope_of = |target: &str| {
+        rows.iter()
+            .find(|r| r.0 == "web" && r.1 == target)
+            .map(|r| r.4)
+    };
+    assert_eq!(scope_of(loopback), Some(v.device));
+    assert_eq!(scope_of("*"), Some(VAULT_WIDE));
+    assert_eq!(
+        rows.iter().filter(|r| r.0 == "web").count(),
+        2,
+        "the two connect rows stay separate: {rows:?}"
+    );
+}
+
+#[test]
 fn an_update_deletes_dropped_declarations_keeps_runtime_rows_and_puts_only_new_ones_before_the_user(
 ) {
     let v = vault();

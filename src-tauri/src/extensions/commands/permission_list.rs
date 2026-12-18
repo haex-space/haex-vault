@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::error::Result;
 use crate::extensions::host::ExtensionHost;
+use crate::extensions::permissions::address_grant::AddressNote;
 use crate::extensions::permissions::prompts::FolderNames;
 use crate::extensions::permissions::store as permission_store;
 use crate::extensions::permissions::{FolderRef, Permission, PermissionKind, VAULT_WIDE};
@@ -37,6 +38,12 @@ pub struct PermissionView {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<String>,
+    /// For `web`: `loopback` or `localNetwork` when the target is not public (a program on this
+    /// device, a device in the own network), and whether it names every port.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address_class: Option<String>,
+    pub all_ports: bool,
     /// Held only until haex-vault is closed.
     pub temporary: bool,
     /// haex-vault cannot read the row (FR-022); it counts as absent.
@@ -111,6 +118,12 @@ fn destination_of(
     destinations::destination(q, target)
 }
 
+/// The address note of a stored row; empty when its kind is not one haex-vault knows.
+fn permission_note(kind: &str, target: &str) -> AddressNote {
+    PermissionKind::parse(kind)
+        .map_or_else(AddressNote::default, |kind| AddressNote::of(kind, target))
+}
+
 /// Remembered rows of every device and the decisions held in memory.
 pub fn list(db: &VaultDb, host: &ExtensionHost, extension_id: Uuid) -> Result<Vec<PermissionView>> {
     let held = host.permissions.held(extension_id);
@@ -154,7 +167,10 @@ pub fn list(db: &VaultDb, host: &ExtensionHost, extension_id: Uuid) -> Result<Ve
         .into_iter()
         .map(|row| {
             let (folder, destination) = names.next().unwrap_or_default();
+            let note = permission_note(&row.kind, &row.target);
             PermissionView {
+                address_class: note.class_name(),
+                all_ports: note.all_ports,
                 title_de: tool(&row.kind, &row.target).map(|t| t.title_de.clone()),
                 title_en: tool(&row.kind, &row.target).map(|t| t.title_en.clone()),
                 supported: tool(&row.kind, &row.target).map(|t| t.supported),
@@ -184,7 +200,10 @@ pub fn list(db: &VaultDb, host: &ExtensionHost, extension_id: Uuid) -> Result<Ve
         .collect();
     views.extend(held.into_iter().map(|held| {
         let (folder, destination) = names.next().unwrap_or_default();
+        let note = AddressNote::of(held.kind, &held.target);
         PermissionView {
+            address_class: note.class_name(),
+            all_ports: note.all_ports,
             id: None,
             kind: held.kind.as_str().to_owned(),
             action: held.action,

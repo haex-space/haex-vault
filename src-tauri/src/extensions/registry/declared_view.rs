@@ -5,6 +5,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::extensions::bundle::Manifest;
+use crate::extensions::permissions::address_grant::AddressNote;
 use crate::extensions::permissions::manifest_map::DeclaredPermission;
 use crate::extensions::permissions::PermissionKind;
 
@@ -19,6 +20,12 @@ pub struct DeclaredPermissionView {
     /// Remembered only for this device (shell, and a web target of this computer or the own
     /// network); every other permission holds on every own device.
     pub device_scoped: bool,
+    /// For `web`: `loopback` (a program on this device) or `localNetwork` (a device in the own
+    /// network) when the target is not public, and whether it names every port.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address_class: Option<String>,
+    pub all_ports: bool,
     /// For `agentTool`: the tool's title per locale, from the manifest.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,11 +45,14 @@ impl DeclaredPermissionView {
         let tool = (d.kind == PermissionKind::AgentTool)
             .then(|| manifest.tools.iter().find(|t| t.name == d.target_text))
             .flatten();
+        let note = AddressNote::of(d.kind, &d.target_text);
         Self {
             kind: d.kind.as_str().to_owned(),
             action: d.action.as_string(),
             target: d.target_text.clone(),
             device_scoped: d.kind.device_scoped_for(&d.target_text),
+            address_class: note.class_name(),
+            all_ports: note.all_ports,
             title_de: tool.map(|t| t.title_de.clone()),
             title_en: tool.map(|t| t.title_en.clone()),
             supported: tool.map(|t| t.supported),
