@@ -632,7 +632,9 @@ refuses new entries, waits for running invocations to end and then applies the c
    caller without a user interface (and a change that is not started by the user) gets. `extension_change_escalate
 {extensionId}` switches a waiting change to `end`.
 3. The frontend asks in the three places, with one dialog (wait, end now, cancel) that names what else ends. While a change
-   waits, the dialog stays and offers "end now". Nothing is asked when `running_work` is empty.
+   waits, the dialog stays and offers "end now". It asks only when a call runs (`invocations > 0`); kept activity alone
+   ends with the change without a question, as it always did. A dialog of the extension is the proxy for "waits for the
+   user"; an operating-system picker is not tracked.
 
 **Why one mode on the gate and not a second mechanism.** The gate already owns "keep new calls out, wait for the running
 ones, then apply" (R8); `Wait` is that without the cancel flag. The only new behaviour is that the flag is set later or
