@@ -11,7 +11,9 @@ use haex_crdt::rusqlite::{self, Connection};
 use haex_crdt::Database;
 
 use super::clear_folders::{hidden_name, hide, remove, restore};
-use super::clear_tables::{checkpoint_truncate, compact, delete_rows, tables_of_with};
+use super::clear_tables::{
+    cascade_reach, checkpoint_truncate, compact, delete_rows, tables_of_with,
+};
 use super::extension_kinds::{self, Declarations};
 use super::folders::{LocalFolder, Roots};
 use super::owner::Owner;
@@ -151,6 +153,37 @@ fn declarations_for(db: &Database, kind: &KindId) -> Result<Declarations> {
     }
 }
 
+/// The refusals that only an extension's kind has, checked before anything runs (spec 112 FR-015):
+/// a development version of the extension is loaded (its tables carry the same prefix, but it runs
+/// under an id of its own that the deletion cannot quiesce), and the clearable kind's tables
+/// would take undeclared tables with them through a foreign key that cascades. Both are refused as
+/// busy, with the reason, and change nothing.
+fn guard_extension(db: &Database, target: &Clearable, tables: &[String]) -> Result<()> {
+    let Some(extension) = target.kind.extension_id() else {
+        return Ok(());
+    };
+    let busy = |reason: String| HaexError::LocalDataBusy {
+        kind_id: target.kind.to_string(),
+        reason,
+    };
+    if extension_kinds::dev_version_loaded(db, extension)? {
+        return Err(busy(
+            "a development version of this extension is loaded; unload it first".to_owned(),
+        ));
+    }
+    if target.kind.is_extension_cache() {
+        let reached = raw(db, |conn| cascade_reach(conn, tables))?;
+        if !reached.is_empty() {
+            return Err(busy(format!(
+                "deleting it would also change {}, which the author did not mark as safe to delete; \
+                 delete the data of the extension at your own risk instead",
+                reached.join(", ")
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// What the folders of a kind take.
 fn folder_total(folders: &[PathBuf]) -> Result<u64> {
     folders.iter().try_fold(0u64, |total, folder| {
@@ -185,7 +218,19 @@ pub fn clear_kind(
     target: &Clearable,
     owner: Option<&dyn Owner>,
 ) -> Result<LocalDataReport> {
-    let _barrier = barrier::begin(&target.kind)?;
+    let barrier = barrier::begin(&target.kind)?;
+    clear_kind_held(env, target, owner, &barrier)
+}
+
+/// [`clear_kind`] for a caller that already holds the barrier of the kind, so it can reserve the kind
+/// before it waits for something else (an extension's backend calls to drain). The barrier stays with
+/// the caller until the deletion is over.
+pub fn clear_kind_held(
+    env: &ClearEnv<'_>,
+    target: &Clearable,
+    owner: Option<&dyn Owner>,
+    _barrier: &barrier::Clearing,
+) -> Result<LocalDataReport> {
     if let Some(reason) = owner.and_then(|owner| owner.busy()) {
         return Err(HaexError::LocalDataBusy {
             kind_id: target.kind.to_string(),
@@ -201,6 +246,7 @@ pub fn clear_kind(
     let tables = raw(env.db, |conn| {
         tables_of_with(conn, &target.kind, &declarations)
     })?;
+    guard_extension(env.db, target, &tables)?;
     let before_folders = folder_total(&accounted_folders(&folders))?;
     let before_tables = (env.table_bytes)(env.db, &tables)?;
 

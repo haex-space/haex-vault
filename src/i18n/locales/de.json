@@ -775,6 +775,7 @@
       "riskStops": "Offene Fenster von {name} werden geschlossen und die Erweiterung wird angehalten. Ihre synchronisierten Daten bleiben unberührt.",
       "riskAcknowledge": "Ich verstehe, dass diese Daten für immer verloren sein können.",
       "riskConfirm": "Auf eigene Gefahr löschen",
+      "tabsStillOpen": "Ein Fenster von {name} ließ sich nicht schließen. Schließe es und versuche es erneut.",
       "busyNow": "Das lässt sich gerade nicht löschen",
       "clearFailed": "Die Daten konnten nicht gelöscht werden",
       "resultTitle": "{name} gelöscht",

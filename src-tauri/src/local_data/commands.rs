@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Runtime, State};
 
-use super::clear::{authorize_at_risk, clear_kind, ClearEnv, Clearable};
+use super::barrier;
+use super::clear::{authorize_at_risk, clear_kind, clear_kind_held, ClearEnv, Clearable};
 use super::clear_all::{clear_all, kinds_to_clear};
 use super::folders::Roots;
 use super::overview::{overview, LocalDataOverview};
@@ -94,15 +95,20 @@ async fn clear_one<R: Runtime>(
             Some(owner) => Some(owner.as_ref()),
             None => owner_of(target.kind.as_str()),
         };
-        let clear = || clear_kind(&ClearEnv::standard(&db, &roots), &target, owner);
+        let env = ClearEnv::standard(&db, &roots);
         match extension {
             // An extension's data goes while its backend calls are drained and none starts, and
             // after what it runs in this process ended; it starts again with what is left (R6).
-            Some(id) => host.backend_change(id, || {
-                end_running(&host, id);
-                clear()
-            }),
-            None => clear(),
+            // The kind is reserved first, so a second deletion of it is refused as busy at once
+            // instead of waiting for the drain and then deleting again.
+            Some(id) => {
+                let barrier = barrier::begin(&target.kind)?;
+                host.backend_change(id, || {
+                    end_running(&host, id);
+                    clear_kind_held(&env, &target, owner, &barrier)
+                })
+            }
+            None => clear_kind(&env, &target, owner),
         }
     })
     .await

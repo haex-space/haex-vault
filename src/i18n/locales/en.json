@@ -775,6 +775,7 @@
       "riskStops": "Open windows of {name} are closed and the extension is stopped. Its synced data stays as it is.",
       "riskAcknowledge": "I understand that this data may be lost for good.",
       "riskConfirm": "Delete at my own risk",
+      "tabsStillOpen": "A window of {name} would not close. Close it and try again.",
       "busyNow": "This cannot be deleted right now",
       "clearFailed": "The data could not be deleted",
       "resultTitle": "{name} deleted",

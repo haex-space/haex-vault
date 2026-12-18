@@ -115,15 +115,30 @@ function ask(kind: LocalDataKind) {
   else pending.value = kind
 }
 
-/** Closes every tab of the extension, so no frame keeps working with data that is about to go. */
-function closeTabsOf(extensionId: string) {
-  // Bounded: a tab that would not close must not keep the deletion waiting.
-  for (let round = 0; round < 100; round++) {
+/** Closes every tab of the extension, so no frame keeps working with data that is about to go.
+ * Gives `false` when a tab would not close: the deletion must not run while one is open. */
+function closeTabsOf(extensionId: string): boolean {
+  let last = ''
+  for (;;) {
     const found = tabOfExtension(wm.windows, extensionId)
-    if (!found) return
+    if (!found) return true
+    // The same tab twice in a row: closing it did nothing.
+    if (found.tabId === last) return false
+    last = found.tabId
     // action-exempt: closing the extension's tabs is part of the deletion the person confirmed
     // (the dialog says so); no agent action covers it, the deletion itself is a guardrail.
     wm.closeTab(found.windowId, found.tabId)
+  }
+}
+
+/** Closes the tabs of the extension of `kind`, if it is one of an extension's; throws when one stays
+ * open, which the caller shows as a toast. */
+function closeTabsOfKind(kind: LocalDataKind) {
+  if (!isExtensionKind(kind) || !kind.extensionId) return
+  if (!closeTabsOf(kind.extensionId)) {
+    throw new Error(
+      t('settings.localData.tabsStillOpen', { name: titleOf(kind) }),
+    )
   }
 }
 
@@ -153,8 +168,7 @@ async function clearAllAsync() {
       overview.value?.kinds ?? [],
       includeShared.value,
     )) {
-      if (isExtensionKind(kind) && kind.extensionId)
-        closeTabsOf(kind.extensionId)
+      closeTabsOfKind(kind)
     }
     const reports = (await clearEverything({
       kindIds: clearAllPlan(
@@ -229,7 +243,7 @@ async function clearAsync() {
   const acknowledgeRisk = risky.value !== null && kind === risky.value
   clearing.value = true
   try {
-    if (isExtensionKind(kind) && kind.extensionId) closeTabsOf(kind.extensionId)
+    closeTabsOfKind(kind)
     const report = (await clearKind({
       kindId: kind.id,
       acknowledgeRisk,
@@ -369,6 +383,7 @@ onBeforeUnmount(() => {
       v-model:include-shared="includeShared"
       :open="askingAll"
       :kinds="overview?.kinds ?? []"
+      :params-of="paramsOf"
       :busy="clearing"
       @confirm="clearAllAsync"
       @cancel="askingAll = false"
