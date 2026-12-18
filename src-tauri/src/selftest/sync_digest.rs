@@ -48,7 +48,11 @@ impl SyncDigest {
     }
 }
 
-/// The digest of this vault now, read in one hold of the connection.
+/// The digest of this vault now, read in one hold of the connection. The scanner of haex-crdt takes
+/// the connection itself, and only on it can the table list and every scan be read from one state of
+/// the vault; the read view has no scan, and a scan of its own per table locks the connection once
+/// per table. It only reads.
+#[allow(clippy::disallowed_methods)]
 pub fn sync_digest(db: &Database) -> haex_crdt::Result<SyncDigest> {
     let device = db.device_id();
     let device_text = device.to_string();
