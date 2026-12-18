@@ -63,6 +63,13 @@ function frameWithBackend() {
       useExtensionHeader: () => ({ clear: () => {}, reset: () => {} }),
     },
     '~/composables/useWmTab': { useWmTab: () => ({ tabId: 'tab' }) },
+    '~/composables/useExtensionCloseGuard': {
+      useExtensionCloseGuard: () => ({
+        setUnsaved: () => {},
+        takeKeep: () => false,
+        unregister: () => {},
+      }),
+    },
   }
   const { useExtensionFrame } = runComposable(
     composablePath('useExtensionFrame'),

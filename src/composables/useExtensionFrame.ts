@@ -32,6 +32,7 @@ import { useErrorString } from '~/composables/useErrorString'
 import { useTabRouter } from '~/composables/useTabRouter'
 import { useExtensionHeader } from '~/composables/useExtensionHeader'
 import { useWmTab } from '~/composables/useWmTab'
+import { useExtensionCloseGuard } from '~/composables/useExtensionCloseGuard'
 
 const PORT_INIT = 'haexspace:port:init'
 const PORT_READY = 'haexspace:port:ready'
@@ -96,7 +97,7 @@ export function useExtensionFrame(
   let initTimer: ReturnType<typeof setInterval> | null = null
   let initDeadline: ReturnType<typeof setTimeout> | null = null
   let devHandshakeStarted = false
-  let unregisterGuard: (() => void) | null = null
+  const closeGuard = useExtensionCloseGuard(tab, extensionId)
   let lastShimLocation: TabLocation | null = null
   const unlisten: UnlistenFn[] = []
   // Counts closes: an open that resolves after a close (unmount, "Neu laden") is closed at once.
@@ -224,13 +225,7 @@ export function useExtensionFrame(
         tab.setTitle(effect.title || null)
         return
       case 'closeGuard':
-        unregisterGuard?.()
-        unregisterGuard = effect.active
-          ? tab.registerCloseGuard(() => ({
-              reasonKey: 'extensions.frame.closeGuard',
-              confirmAsync: async () => {},
-            }))
-          : null
+        closeGuard.setUnsaved(effect.active)
         return
       case 'close':
         tab.closeSelf()
@@ -356,13 +351,16 @@ export function useExtensionFrame(
     dialog.value = null
     header.reset()
     closePorts()
-    unregisterGuard?.()
-    unregisterGuard = null
+    // A new page starts without the old one's unsaved changes.
+    closeGuard.setUnsaved(false)
+    const keep = closeGuard.takeKeep()
     const closing = frame
     frame = null
     src.value = null
     if (closing)
-      await invoke('extension_frame_close', { frame: closing }).catch(() => {})
+      await invoke('extension_frame_close', { frame: closing, keep }).catch(
+        () => {},
+      )
   }
 
   /** "Neu laden": a new frame session and a fresh document. Reloads run one after the other: two
@@ -469,6 +467,7 @@ export function useExtensionFrame(
     unmounted = true
     window.removeEventListener('message', onWindowMessage)
     for (const off of unlisten) off()
+    closeGuard.unregister()
     void closeAsync()
   })
 
