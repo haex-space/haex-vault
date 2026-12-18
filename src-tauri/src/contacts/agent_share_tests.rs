@@ -17,6 +17,7 @@ struct Env {
     db: VaultDb,
     prompt: PermissionPrompt,
     confirm: ContactShareConfirm,
+    published_vault_restricted: bool,
 }
 
 impl ContactsShareEnv for Env {
@@ -30,6 +31,10 @@ impl ContactsShareEnv for Env {
 
     fn confirm(&self) -> &ContactShareConfirm {
         &self.confirm
+    }
+
+    fn published_vault_is_restricted(&self) -> bool {
+        self.published_vault_restricted
     }
 }
 
@@ -77,6 +82,7 @@ fn agent(vault: &TestVault, grant: Option<AgentFileStatus>) -> ContactsShareAgen
         db: vault.db.clone(),
         prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
         confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
+        published_vault_restricted: false,
     })
 }
 
@@ -111,6 +117,22 @@ async fn call(
         .run("contacts.share", input, &builtin_call(), cancel)
         .await
         .map(|reply| reply.result)
+}
+
+#[tokio::test]
+async fn the_agent_cannot_export_contacts_from_the_published_test_vault() {
+    let vault = test_vault();
+    let agent = ContactsShareAgent::builtin(Env {
+        db: vault.db.clone(),
+        prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
+        confirm: ContactShareConfirm::with_timeout(Duration::from_secs(5)),
+        published_vault_restricted: true,
+    });
+
+    let refused = call(&agent, json!({}), &CancellationToken::new())
+        .await
+        .expect_err("published test vault cannot export contacts");
+    assert_eq!(refused.code, "blocked");
 }
 
 /// The values of the text the agent got.
@@ -361,6 +383,7 @@ async fn no_window_a_cancelled_turn_and_a_timeout_refuse_the_same_way() {
         db: vault.db.clone(),
         prompt: PermissionPrompt::with_timeout(Duration::from_secs(5)),
         confirm: ContactShareConfirm::with_timeout(Duration::from_millis(100)),
+        published_vault_restricted: false,
     });
     env_of(&slow).confirm.set_emitter(Arc::new(|_| true));
     let error = call(&slow, json!({ "contactId": id }), &CancellationToken::new())

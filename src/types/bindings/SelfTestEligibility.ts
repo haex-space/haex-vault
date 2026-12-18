@@ -3,4 +3,4 @@
 /**
  * What the gate says.
  */
-export type SelfTestEligibility = { "kind": "declared" } | { "kind": "refused", reason: import("./SelfTestRefusal.js").SelfTestRefusal, };
+export type SelfTestEligibility = { "kind": "published" } | { "kind": "declared" } | { "kind": "refused", reason: import("./SelfTestRefusal.js").SelfTestRefusal, };

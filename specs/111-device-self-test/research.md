@@ -26,7 +26,9 @@ order), and it ignores the tables that do not sync, so a run does not change it 
 
 Refusing sync, link and share in it is one flag, `AppState::published_test_vault`, set at the unlock after the check, and
 read in the places that start them: the sync endpoint start in `instances/session_services.rs`, the link commands
-(`instances/link_vault.rs`, `sync/connection_commands.rs`), the share commands of the files and contacts. The inventory of
+(`instances/link_vault.rs`, `sync/connection_commands.rs`), the share commands of the files and contacts, and the chat with contacts (the delivery over Nostr-Relays does not start,
+and the commands that send, answer, download or probe a server refuse, because the device keys of this vault are public and
+anyone could answer as this device). The inventory of
 those places is the first task of the story, with a test that fails when one of them ignores the flag (SC-004: no
 connection is opened).
 
@@ -251,15 +253,16 @@ Found while writing stage A. Each answer names the file and function the code ta
 The refusals of the published vault go at these places. Each has one decision point, so the gate is a single check at its
 start and not a scatter through the code.
 
-| Doing                       | Where it starts                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Sync service of the session | `sync::start_for_active_instance` (`sync/service/active_instance.rs`), called from `instances/session_services.rs` |
-| Link this vault to a device | `link_code_create`, `link_confirm` (`sync/commands/link.rs`): this vault is the host                               |
-| Join another vault          | `link_join_start`, `link_join_resume_after_restart`, `link_join_resume_now` (`sync/commands/link.rs`)              |
-| Server lists                | `sync_servers_set` (`sync/commands/server_lists.rs`): the lists the sync dials                                     |
-| Admit or remove a device    | `admission_decide`, `device_remove` (`sync/commands/membership.rs`)                                                |
-| Share files                 | `file_share_save` (`files/share/commands.rs`), and serving to a peer (`files/peer/serve/`)                         |
-| Sync rules (files)          | `file_sync::service::start_for_active_instance` (`instances/session_services.rs`)                                  |
+| Doing                       | Where it starts                                                                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Sync service of the session | `sync::start_for_active_instance` (`sync/service/active_instance.rs`), called from `instances/session_services.rs`                     |
+| Link this vault to a device | `link_code_create`, `link_confirm` (`sync/commands/link.rs`): this vault is the host                                                   |
+| Join another vault          | `link_join_start`, `link_join_resume_after_restart`, `link_join_resume_now` (`sync/commands/link.rs`)                                  |
+| Server lists                | `sync_servers_set` (`sync/commands/server_lists.rs`): the lists the sync dials                                                         |
+| Admit or remove a device    | `admission_decide`, `device_remove` (`sync/commands/membership.rs`)                                                                    |
+| Share files                 | `file_share_save` (`files/share/commands.rs`), and serving to a peer (`files/peer/serve/`)                                             |
+| Sync rules (files)          | `file_sync::service::start_for_active_instance` (`instances/session_services.rs`)                                                      |
+| Chat with contacts          | `chat::peer::service::start_for_active_instance`; the session lookup of the chat commands, `chat_request_answer`, `chat_blossom_check` |
 
 The published vault is recognised before the session services start, so the first row is a skip, not a refusal at each
 network call. Stage B re-runs `grep` for `#[tauri::command]` in `sync/`, `files/`, `contacts/` and `chat/` when it wires the

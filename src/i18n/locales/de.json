@@ -984,7 +984,6 @@
       "update": "Aktualisieren",
       "revert": "Zurück zu {version}",
       "cancel": "Abbrechen",
-      "size": "{download} Download, {disk} in diesem Vault",
       "downloadProgress": "{percent} % · {done} von {total}",
       "updateAvailable": "Version {version} ist verfügbar",
       "unconfirmed": "Diese Version hat noch keine Anfrage beendet. Version {previous} bleibt erhalten, bis sie es hat, und du kannst zu ihr zurückgehen.",
@@ -998,7 +997,7 @@
       "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
       "line": {
         "notInstalled": "Nicht installiert",
-        "notInstalledSize": "Nicht installiert · {download} Download",
+        "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1098,7 +1097,6 @@
     },
     "groups": {
       "chat": "Chat-Modell",
-      "local": "Lokale Modelle",
       "speech": "Sprache",
       "agents": "Agenten-Rechte"
     },
@@ -1172,10 +1170,10 @@
         },
         "providers": {
           "title": "Anbieter",
-          "description": "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden.",
+          "description": "Claude, Codex, OpenAI-kompatible Dienste und lokale Modelle als Chat-Backend einrichten.",
           "keywords": "Anbieter Abo verbinden Claude Code Codex CLI OpenAI kompatibel OpenRouter Abacus Ollama vLLM llama.cpp Server Endpunkt Schulserver Adresse Schlüssel API Bilder Aufwand",
           "provider": {
-            "title": "Endpunkt"
+            "title": "Anbieter"
           }
         },
         "access": {
@@ -2007,8 +2005,16 @@
       "remove": "Entfernen"
     },
     "providers": {
-      "subscriptions": "Abos",
-      "endpoints": "Endpunkte"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Umgebung",
+        "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
+        "models": "Modelle",
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
+      }
     },
     "localModels": {
       "onDevice": "Auf diesem Gerät",
@@ -2371,6 +2377,7 @@
       "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
       "blocked": {
         "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "classificationPending": "Die Vault-Identität wird noch geprüft. Versuche es gleich noch einmal.",
         "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
         "running": "Ein Lauf ist im Gang."
       },
@@ -2493,6 +2500,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },
@@ -2747,6 +2758,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
     "notAvailable": "Auf diesem Gerät nicht verfügbar.",
