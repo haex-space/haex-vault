@@ -198,8 +198,10 @@ then does the view hold every control.
   models and comes back as `refreshError`; a switched-off endpoint is changed but not contacted); action
   `settings.provider.setConnection` (guardrails, user only); `provider/EndpointStatusSection.vue` (status line, refresh and
   delete in one row, display name, then `EndpointConnectionRows.vue`: address and write-only key); the remove dialog names
-  grants and profile membership (FR-019); `useEndpointConnection`; e2e `provider-connection`. The models list below stays
-  as it was until stage E.
+  grants and profile membership (FR-019); `useEndpointConnection`; e2e `provider-connection`. Removing a provider of any
+  kind and signing out of a subscription provider (stage C's command, wired here) both call
+  `providers/delete_cleanup.rs` (FR-019): model rows, grants, default model, profile membership and favorites go in the
+  same transaction, chat history stays. The models list below stays as it was until stage E.
 - **E** `feat/121-e-models` (built; stacked on D): the Models section for vendor and endpoint views (`provider/ModelsList.vue`,
   `ModelListRow.vue`, `ModelCapabilityControls.vue`, `AddModelForm.vue`; pure order, filter and counts in
   `lib/providers/modelList.ts`, `pnpm check:provider-models`); commands `set_provider_models_hidden`, `add_provider_model`,
