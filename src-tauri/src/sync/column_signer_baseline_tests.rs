@@ -93,7 +93,7 @@ fn the_baseline_of_an_added_column_is_vouched_for_without_an_author() {
     );
     for signer in [&author_signer, &voucher_signer] {
         signer
-            .trust_lists(&vault.pubkey, &[list.clone()])
+            .trust_lists(&vault.pubkey, std::slice::from_ref(&list))
             .expect("list");
     }
 
