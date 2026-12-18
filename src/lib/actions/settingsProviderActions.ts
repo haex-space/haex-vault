@@ -80,6 +80,12 @@ export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
         },
         required: ['providerId', 'modelId'],
       },
+      // The handler answers with the id of the new row; a result the schema does not declare fails.
+      result: {
+        type: 'object',
+        properties: { modelId: { type: 'string' } },
+        required: ['modelId'],
+      },
     }),
     scope: 'guardrails',
     agentCallable: false,

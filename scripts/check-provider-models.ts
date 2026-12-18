@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { SETTINGS_PROVIDER_ACTIONS } from '../src/lib/actions/settingsProviderActions.ts'
+import { validate } from '../src/lib/actions/schema.ts'
 import {
   addProblem,
   filterModels,
@@ -109,4 +111,17 @@ test('an identifier is refused when empty or when the provider lists it already'
   assert.equal(addProblem('llama3:8b', list), 'listed')
   assert.equal(addProblem('gpt-6', list), null)
   assert.equal(addProblem('8b', list), null)
+})
+
+test('adding a model answers with the new id and the action declares it', () => {
+  const action = SETTINGS_PROVIDER_ACTIONS.find(
+    (a) => a.id === 'settings.provider.addModel',
+  )
+  assert.ok(action, 'the action exists')
+  const answer = { modelId: `${P}:gpt-x` }
+  const verdict = validate(action.result, answer)
+  assert.ok(
+    verdict.ok,
+    `the answer ${JSON.stringify(answer)} validates: ${JSON.stringify(verdict)}`,
+  )
 })
