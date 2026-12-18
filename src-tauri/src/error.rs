@@ -88,6 +88,11 @@ pub enum HaexError {
     #[error("This device is not a main device")]
     NotMainDevice,
 
+    /// The published test vault (spec 111) never syncs, links a device or shares; it holds public
+    /// test content only.
+    #[error("The published test vault does not sync, link or share")]
+    PublishedTestVault,
+
     /// The camera of the link sheet cannot be used (spec 085, research R4); `reason` is one of
     /// `noCamera`, `busy`, `denied`, `unsupported`, `failed`.
     #[error("The camera cannot be used: {reason}")]

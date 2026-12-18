@@ -164,6 +164,8 @@ pub async fn create_main(vault_name: &str, nostr_relay: &str) -> Instance {
     .expect("read genesis state");
     set_nostr_relay(&db, nostr_relay);
 
+    // The app classifies the vault at unlock before any service starts (spec 111 FR-005).
+    haex_lib::selftest::published::apply_at_unlock(&state).await;
     sync::start_for_active_instance(&app, &state).await;
     Instance {
         app,
@@ -282,6 +284,8 @@ pub async fn join(main: &Instance, nostr_relay: &str) -> Instance {
         )
         .expect("install linked instance");
 
+    // The app classifies the vault at unlock before any service starts (spec 111 FR-005).
+    haex_lib::selftest::published::apply_at_unlock(&state).await;
     sync::start_for_active_instance(&app, &state).await;
     Instance {
         app,
@@ -342,6 +346,8 @@ pub async fn copy_of(source: &Instance, nostr_relay: &str) -> Instance {
             || Ok(()),
         )
         .expect("install the copy");
+    // The app classifies the vault at unlock before any service starts (spec 111 FR-005).
+    haex_lib::selftest::published::apply_at_unlock(&state).await;
     sync::start_for_active_instance(&app, &state).await;
     Instance {
         app,

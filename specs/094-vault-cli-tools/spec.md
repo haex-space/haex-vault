@@ -12,6 +12,16 @@ a tool once before first use and updates it later, both from the UI. HaexVault m
 leave as few traces as possible when used on a foreign computer." (operator, 2026-11-16, while scoping the Abacus AI CLI
 as a third delegate, which becomes spec 096 on top of this one.)
 
+> **Amended by spec 122 (newer CLI tool versions).** FR-009 no longer limits installs to the tested list: a version above the
+> minimum and not blocked can be installed after a confirmation, is verified with the vendor's own integrity data, and counts
+> as "approvals unverified" until listed as tested. FR-006, FR-021 and FR-022 are adjusted as `specs/122-cli-tool-versions/spec.md`
+> states; the rest of this spec stands.
+
+> **Amended by spec 121 (provider views).** Where this spec says that "the Settings page" shows a tool's version, isolation
+> level, update, go-back, install or removal, those controls now live in the view of the provider (Settings → AI → Providers →
+> the provider's row), not on a row of the providers list. Their behavior is unchanged; spec 121 adds "Sign out" (keep the
+> program, drop the connection). See `specs/121-provider-views/spec.md`.
+
 ## Background
 
 - **Today the delegates run the host's tools.** Spec 007 spawns `claude` and `codex` from the host `PATH`. HaexVault ships

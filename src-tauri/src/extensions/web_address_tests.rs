@@ -489,5 +489,8 @@ async fn a_client_connects_to_the_vetted_address_under_every_spelling_of_the_nam
     }
 }
 
+#[path = "web_address_guard_tests.rs"]
+mod guard;
+
 #[path = "web_address_denial_tests.rs"]
 mod denial;

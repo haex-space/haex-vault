@@ -973,7 +973,6 @@
       "update": "Update",
       "revert": "Go back to {version}",
       "cancel": "Cancel",
-      "size": "{download} to download, {disk} in this vault",
       "downloadProgress": "{percent} % · {done} of {total}",
       "updateAvailable": "Version {version} is available",
       "unconfirmed": "This version has not finished a request yet. Version {previous} is kept until it has, and you can go back to it.",
@@ -987,7 +986,7 @@
       "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
       "line": {
         "notInstalled": "Not installed",
-        "notInstalledSize": "Not installed · {download} to download",
+        "notInstalledSize": "Not installed · {download} to download, {disk} in this vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1087,7 +1086,6 @@
     },
     "groups": {
       "chat": "Chat model",
-      "local": "Local models",
       "speech": "Speech",
       "agents": "Agent permissions"
     },
@@ -1161,10 +1159,10 @@
         },
         "providers": {
           "title": "Providers",
-          "description": "Connect Claude, Codex and OpenAI-compatible services as chat backends.",
+          "description": "Set up Claude, Codex, OpenAI-compatible services and local models as chat backends.",
           "keywords": "providers subscription connect Claude Code Codex CLI OpenAI compatible OpenRouter Abacus Ollama vLLM llama.cpp server endpoint school server address key API images effort",
           "provider": {
-            "title": "Endpoint"
+            "title": "Provider"
           }
         },
         "access": {
@@ -1996,8 +1994,16 @@
       "remove": "Remove"
     },
     "providers": {
-      "subscriptions": "Subscriptions",
-      "endpoints": "Endpoints"
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Environment",
+        "environmentThisDevice": "This device runs this provider.",
+        "models": "Models",
+        "modelsNeedConnect": "Connect the provider to see its models."
+      }
     },
     "localModels": {
       "onDevice": "On this device",
@@ -2360,6 +2366,7 @@
       "intro": "The self-test checks what this device can do and writes a report. It runs only in a test vault, with developer mode on. Results stay on this device until you delete them.",
       "blocked": {
         "developerModeOff": "Developer mode is off. Switch it on under Extensions to run the self-test.",
+        "classificationPending": "The vault identity is still being checked. Try again shortly.",
         "notATestVault": "This is not a test vault. Declare it one below, or open the published test vault.",
         "running": "A run is in progress."
       },
@@ -2482,6 +2489,10 @@
           "published": "Published vault",
           "custom": "Own vault"
         }
+      },
+      "banner": {
+        "published": "Test vault: published for the self-test. It syncs, links and shares nothing.",
+        "declared": "Test vault: you declared this vault a test vault."
       }
     }
   },
@@ -2736,6 +2747,7 @@
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",
     "vaultClosed": "The vault was closed.",
+    "publishedTestVault": "This published test vault cannot sync, link devices, or share.",
     "transactionTooLarge": "The change is too large to save. Large files do not belong in the vault database.",
     "unreadable": "The chosen file cannot be read.",
     "notAvailable": "Not available on this device.",

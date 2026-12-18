@@ -3,4 +3,4 @@
 /**
  * Why the self-test may not run here.
  */
-export type SelfTestRefusal = "developerModeOff" | "notATestVault";
+export type SelfTestRefusal = "developerModeOff" | "classificationPending" | "notATestVault";

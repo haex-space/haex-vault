@@ -155,6 +155,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     counterCase: 'android-not-available',
   },
   {
+    scenario: 'provider-views',
+    platform: 'android',
+    kind: 'excluded',
+    reason:
+      'CLI delegates and their tools are not offered on a phone (spec 043 FR-016, spec 094 FR-016)',
+    counterCase: 'android-not-available',
+  },
+  {
     scenario: 'abacus-connect',
     platform: 'android',
     kind: 'excluded',
@@ -233,6 +241,14 @@ export const EXCLUSIONS: PlatformExclusion[] = [
     reason:
       'the same variable as sync-link-pause, which the app on the phone does not get (spec 106)',
     counterCase: 'sync-link',
+  },
+  {
+    scenario: 'selftest-published-vault',
+    platform: 'android',
+    kind: 'harness-limited',
+    reason:
+      "the scenario imports the vault that CI built from a file path of the runner, and `import_instance` on a phone takes the file only from the system's file dialog; the published vault on a phone stays a manual check (spec 111 T064)",
+    counterCase: 'selftest-run',
   },
 ]
 

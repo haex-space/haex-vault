@@ -384,7 +384,10 @@ connection closes and no event reaches a frame afterwards.
   HTTP requests, WebSocket handshakes and each redirect, and no system proxy may sit between the host and the checked
   address (a proxy resolves the name itself). The host MUST NOT resolve a name for which no grant of any class allows
   the action, host, port and path: the question comes first, because a lookup of an extension-chosen name is a channel
-  to the name's owner.
+  to the name's owner. A row that denies does not count as a match: a name that only denials mention (a refused `GET *`,
+  a refused loopback row) is not resolved either, and is answered as the public class (the denial, or the question).
+  The host resolves a name only once some grant of the extension could allow it for some class; a denial for a class the
+  name reaches after the lookup (for example loopback) still refuses that answer when an allowing row opened the lookup.
 - **FR-014**: The target `*` and domain targets MUST NOT cover the loopback class or the local-network class. This
   MUST also hold for grants stored before this feature: the rule is evaluated when a request is made, not when a grant
   is given, so no migration of stored grants is needed. An extension that reached a local program or a device in the
@@ -394,7 +397,10 @@ connection closes and no event reaches a frame afterwards.
   the form with all ports included. A port counts for every loopback spelling, and for a local-network address too
   when the host bound that listener to a non-loopback address (so the device's own network address does not reach it). The refusal MUST NOT depend on a list that each new service has to join: the host
   decides from the sockets it has open. The refusal answers like a refused loopback address (FR-021) and tells the
-  extension nothing about which service is there.
+  extension nothing about which service is there. A listener that starts between the check and the
+  connect is covered in part: after the connection is made, a peer address whose port is one of the host's own is
+  refused and its answer is discarded unread (no redirect is followed), but the request itself has then reached that
+  service, which is expected to authenticate its own callers; closing that gap would need a check inside the connector.
 
 **Dialogs and scope**
 

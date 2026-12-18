@@ -47,6 +47,23 @@ impl AddressResolver for SystemResolver {
     }
 }
 
+/// The check after the connection: `peer` is the address the client actually connected to. A
+/// listener of the host can start between [`Gate::vet`] and the connect; its port is then
+/// refused here, before the answer is read or a redirect is followed, so the extension never
+/// sees what that service replied. It cannot undo that the request reached the service: only a
+/// check inside the connector could, and the client has none (see the spec, FR-015).
+pub(super) fn refuse_own_peer(
+    action: &Action,
+    peer: Option<SocketAddr>,
+) -> Result<(), BridgeError> {
+    match peer {
+        Some(peer) if is_own(AddressClass::of_ip(peer.ip()), peer.port()) => {
+            Err(refused_address(action))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The addresses a request may connect to, all checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vetted {
@@ -106,7 +123,7 @@ fn default_port(request: &WebRequest) -> u16 {
 /// The one answer for an address HaexVault refuses without a question. It is the same text for a
 /// port the host listens on as for any other refused address, so it does not say which service
 /// is there (FR-015).
-fn refused_address(action: &Action) -> BridgeError {
+pub(super) fn refused_address(action: &Action) -> BridgeError {
     BridgeError::new(ExtensionErrorCode::PermissionDenied, "address not allowed").with_details(
         json!({
             "resourceType": "web",
@@ -121,10 +138,13 @@ impl<R: AddressResolver> Gate<'_, R> {
         decide(self.grants, self.device, action, request)
     }
 
-    /// Whether any grant of the extension, of any class, allows this request. A name is only
-    /// looked up once one does: a denial does not count, since the lookup of an extension-chosen
-    /// name is a channel to the name's owner and a refused extension must not have it either.
-    fn allowed_somewhere(&self, action: &Action, request: &WebRequest) -> bool {
+    /// Whether any grant of the extension could allow this request for some class. A name is
+    /// only looked up once one does: without it nothing is resolved, so an extension cannot send
+    /// names into the DNS without a permission, and a name that only denials mention (a refused
+    /// `GET *`, a refused loopback row) is not sent to the resolver either (FR-013). The cost is
+    /// that a denial for a class the name would only reach after a lookup is answered as the
+    /// public-class refusal or question; it never turns a denial into an allowance.
+    fn could_allow(&self, action: &Action, request: &WebRequest) -> bool {
         [
             AddressClass::Public,
             AddressClass::Loopback,
@@ -153,9 +173,9 @@ impl<R: AddressResolver> Gate<'_, R> {
                 false,
             ));
         }
-        if !self.allowed_somewhere(action, request) {
-            // The ordinary question (or, under a denial, the refusal) for a public address;
-            // nothing is resolved before it.
+        if !self.could_allow(action, request) {
+            // The ordinary question (or denial) for a public address; nothing is resolved before
+            // it.
             return Err(self.refusal(action, request, AddressClass::Public));
         }
         let found = self
