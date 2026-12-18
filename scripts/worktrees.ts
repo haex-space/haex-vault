@@ -1,23 +1,40 @@
 // `pnpm worktrees prune [--remove]` lists the worktrees that can go (pull request merged or closed,
-// nothing uncommitted, no process inside); with `--remove` it removes them and their local branches.
+// every commit on a remote branch or in a pull request, nothing uncommitted, no process inside); with
+// `--remove` it removes them and their local branches. It runs `git fetch --prune origin` first and
+// needs `gh`; a worktree it cannot inspect is kept with the reason, the others are still listed.
 // `pnpm worktrees cargo <cargo arguments>` runs cargo in the Nix devShell on the target all reviews
 // share, without incremental builds. Why: scripts/lib/worktrees.ts.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readdirSync, readlinkSync } from 'node:fs'
+import { existsSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
 
 import {
   cargoEnvironment,
   parseWorktreeList,
+  unpublishedCommits,
   verdict,
+  type ListedWorktree,
   type PullRequestRef,
+  type Verdict,
+  type WorktreeFacts,
 } from './lib/worktrees.ts'
 
-const run = (command: string, args: string[], cwd?: string): string =>
-  execFileSync(command, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  })
+const run = (command: string, args: string[], cwd?: string): string => {
+  try {
+    return execFileSync(command, args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    // Name what failed: `gh` missing, offline or not logged in must not read like a git problem.
+    const failure = error as NodeJS.ErrnoException & { stderr?: string }
+    const detail =
+      failure.code === 'ENOENT'
+        ? `${command} is not installed`
+        : (failure.stderr?.trim().split('\n')[0] ?? failure.message)
+    throw new Error(`${command} ${args[0]}: ${detail}`)
+  }
+}
 
 /** Whether a process has `path` or a folder below it as its working directory. */
 function busy(path: string): boolean | null {
@@ -27,10 +44,17 @@ function busy(path: string): boolean | null {
   } catch {
     return null
   }
+  // /proc shows resolved paths; git may list the worktree through a symlink.
+  let real = path
+  try {
+    real = realpathSync(path)
+  } catch {
+    // keep the listed path
+  }
   return processes.some((pid) => {
     try {
       const cwd = readlinkSync(`/proc/${pid}/cwd`)
-      return cwd === path || cwd.startsWith(`${path}/`)
+      return cwd === real || cwd.startsWith(`${real}/`)
     } catch {
       return false
     }
@@ -38,49 +62,106 @@ function busy(path: string): boolean | null {
 }
 
 function pullRequests(branch: string | null, head: string): PullRequestRef[] {
-  const json = branch
-    ? run('gh', [
+  if (branch) {
+    const prs = JSON.parse(
+      run('gh', [
         'pr',
         'list',
         '--head',
         branch,
         '--state',
         'all',
+        '--limit',
+        '100',
         '--json',
-        'number,state',
-      ])
-    : run('gh', [
-        'api',
-        `repos/{owner}/{repo}/commits/${head}/pulls`,
-        '--jq',
-        '[.[] | {number, state: (if .merged_at then "MERGED" else (.state | ascii_upcase) end)}]',
-      ])
-  return JSON.parse(json) as PullRequestRef[]
+        'number,state,headRefOid',
+      ]),
+    ) as { number: number; state: string; headRefOid: string }[]
+    return prs.map(({ number, state, headRefOid }) => ({
+      number,
+      state,
+      headOid: headRefOid,
+    }))
+  }
+  return JSON.parse(
+    run('gh', [
+      'api',
+      `repos/{owner}/{repo}/commits/${head}/pulls`,
+      '--jq',
+      '[.[] | {number, headOid: .head.sha, state: (if .merged_at then "MERGED" else (.state | ascii_upcase) end)}]',
+    ]),
+  ) as PullRequestRef[]
+}
+
+/** What `verdict` needs to know; throws when git or GitHub cannot be asked. */
+function inspect(worktree: ListedWorktree): WorktreeFacts {
+  const { path, branch, head, locked, prunable } = worktree
+  const base = { path, branch, locked }
+  if (prunable || !existsSync(path)) {
+    return {
+      ...base,
+      status: [],
+      busy: false,
+      pullRequests: [],
+      unpublished: null,
+      missing: true,
+    }
+  }
+  const prs = pullRequests(branch, head)
+  return {
+    ...base,
+    status: run('git', ['status', '--porcelain'], path)
+      .split('\n')
+      .filter(Boolean),
+    busy: busy(path),
+    pullRequests: prs,
+    unpublished: unpublishedCommits(
+      path,
+      prs.flatMap((pr) => (pr.headOid ? [pr.headOid] : [])),
+    ),
+  }
 }
 
 function prune(remove: boolean): void {
+  // Remote branches deleted after a merge must not still count as a place the commits live.
+  try {
+    run('git', ['fetch', '--prune', '--quiet', 'origin'])
+  } catch (error) {
+    console.error(`${(error as Error).message}`)
+    console.error('Remote branches may be out of date: nothing is removed.')
+    remove = false
+  }
+  let failed = false
   const listing = run('git', ['worktree', 'list', '--porcelain'])
-  for (const { path, branch, head } of parseWorktreeList(listing)) {
-    const answer = verdict({
-      path,
-      branch,
-      status: run('git', ['status', '--porcelain'], path)
-        .split('\n')
-        .filter(Boolean),
-      busy: busy(path),
-      pullRequests: pullRequests(branch, head),
-    })
+  for (const worktree of parseWorktreeList(listing)) {
+    const { path, branch } = worktree
+    let answer: Verdict
+    try {
+      answer = verdict(inspect(worktree))
+    } catch (error) {
+      // One worktree git or GitHub cannot be asked about must not hide the others.
+      answer = {
+        remove: false,
+        reason: `could not inspect: ${(error as Error).message}`,
+      }
+    }
     console.log(
       `${answer.remove ? 'REMOVE' : 'keep  '} ${path}  (${answer.reason})`,
     )
     if (answer.remove && remove) {
-      run('git', ['worktree', 'remove', '--force', path])
-      if (branch) run('git', ['branch', '-D', branch])
+      try {
+        run('git', ['worktree', 'remove', '--force', path])
+        if (branch) run('git', ['branch', '-D', branch])
+      } catch (error) {
+        failed = true
+        console.error(`  failed: ${(error as Error).message}`)
+      }
     }
   }
   console.log(
     remove ? 'Done.' : 'Dry run. Add --remove to delete the REMOVE lines.',
   )
+  if (failed) process.exitCode = 1
 }
 
 function cargo(args: string[]): never {
@@ -102,7 +183,7 @@ if (command === 'prune') prune(rest.includes('--remove'))
 else if (command === 'cargo') cargo(rest)
 else {
   console.error(
-    'usage: worktrees.ts prune [--remove] | cargo <cargo arguments>',
+    'usage: worktrees.ts prune [--remove] (fetches origin first) | cargo <cargo arguments>',
   )
   process.exit(2)
 }
