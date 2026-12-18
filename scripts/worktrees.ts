@@ -32,7 +32,7 @@ const run = (command: string, args: string[], cwd?: string): string => {
       failure.code === 'ENOENT'
         ? `${command} is not installed`
         : (failure.stderr?.trim().split('\n')[0] ?? failure.message)
-    throw new Error(`${command} ${args[0]}: ${detail}`)
+    throw new Error(`${command} ${args[0]}: ${detail}`, { cause: error })
   }
 }
 
