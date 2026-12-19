@@ -3,8 +3,9 @@ name: Desktop release
 # Installers for Linux, Windows and macOS. `release.yml` calls this workflow for a tag `v*` and
 # publishes the installers together with the Android APKs once the whole CI is green; this file
 # only builds and uploads them as artifacts (`haex-desktop-<platform>`). `workflow_dispatch`
-# builds them without a release. A pull request that changes this file builds them too, so a
-# change to the workflow is tried before a tag depends on it.
+# builds them without a release. A pull request that changes this file, the packaging settings,
+# the program's library path (src-tauri/build.rs) or the install probe builds and installs them
+# too, so such a change is tried before a tag depends on it.
 #
 # The installers are not signed yet: Windows SmartScreen and macOS Gatekeeper warn about them.
 # macOS signing and notarization switch on by themselves once the repository has the secrets
@@ -29,7 +30,13 @@ on:
       APPLE_TEAM_ID:
         required: false
   pull_request:
-    paths: ['.github/workflows/desktop-release.yml']
+    paths:
+      - '.github/workflows/desktop-release.yml'
+      - 'src-tauri/build.rs'
+      - 'src-tauri/tauri.conf.json'
+      - 'src-tauri/tauri.linux-x86_64.conf.json'
+      - 'src-tauri/tauri.windows.conf.json'
+      - 'scripts/ci/linux-install-probe.sh'
   workflow_dispatch:
 
 permissions:
@@ -84,8 +91,12 @@ jobs:
             os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             bundles: deb,rpm,appimage
-            # Linux links Sherpa as shared libraries (see Cargo.toml); the deb and the rpm have to
-            # carry them beside the executable, where its `$ORIGIN` rpath looks.
+            # Linux links Sherpa as shared libraries (see Cargo.toml); the deb and the rpm carry
+            # them in /usr/lib/HaexVault, where the program's rpath looks (src-tauri/build.rs).
+            # The same file declares ALSA (cpal's libasound.so.2), which neither Tauri's default
+            # dependencies nor a minimal system bring: the deb as `libasound2t64 | libasound2`
+            # (renamed for 64-bit time_t since Debian 13 and Ubuntu 24.04), the rpm by its soname,
+            # which Fedora's alsa-lib and openSUSE's libasound2 both provide.
             args: --config src-tauri/tauri.linux-x86_64.conf.json
           - name: windows-x86_64
             os: windows-latest
@@ -282,7 +293,63 @@ jobs:
           find "$RUNNER_TEMP/squashfs-root" \( -name 'libsherpa*' -o -name 'libonnxruntime*' \) || true
           for lib in libsherpa-onnx-c-api.so libonnxruntime.so; do
             # Listings go through variables: `grep -q` closing a pipe early would fail `pipefail`.
-            grep -q "usr/bin/$lib\$" <<< "$deb" || { echo "::error::the deb lacks $lib"; exit 1; }
+            grep -q "usr/lib/HaexVault/$lib\$" <<< "$deb" || { echo "::error::the deb lacks $lib"; exit 1; }
             found=$(find "$RUNNER_TEMP/squashfs-root" -name "$lib*")
             [ -n "$found" ] || { echo "::error::the AppImage lacks $lib"; exit 1; }
           done
+
+  # Installs each Linux package the way the install page tells users to, on the distributions it
+  # names, and starts the program (scripts/ci/linux-install-probe.sh). Carrying the libraries is not
+  # enough: v3.2.2 carried them and still stopped at start on Fedora and Ubuntu, because the program
+  # had no path to them. `release.yml` publishes only when these pass.
+  linux-install:
+    name: Install and start (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04, deb
+            image: ubuntu:24.04
+            ext: deb
+          - name: Debian 13, deb
+            image: debian:13
+            ext: deb
+          - name: Fedora 43, rpm
+            image: fedora:43
+            ext: rpm
+          - name: openSUSE Tumbleweed, rpm
+            image: opensuse/tumbleweed
+            ext: rpm
+          - name: Fedora 43, AppImage
+            image: fedora:43
+            ext: AppImage
+          - name: Ubuntu 24.04, AppImage
+            image: ubuntu:24.04
+            ext: AppImage
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the Linux installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-desktop-linux-x86_64
+          path: installers
+
+      - name: Install and start the program
+        env:
+          IMAGE: ${{ matrix.image }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          set -euo pipefail
+          file=$(cd installers && ls -- *."$EXT")
+          docker run --rm \
+            -v "$PWD/scripts/ci:/probe:ro" \
+            -v "$PWD/installers:/pkg:ro" \
+            "$IMAGE" bash /probe/linux-install-probe.sh "/pkg/$file"
