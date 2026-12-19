@@ -1867,7 +1867,7 @@
         "generateKey": "Generate key",
         "copyPublicKey": "Copy public key",
         "copied": "Copied",
-        "readKeyFile": "Or read it from a file:",
+        "readKeyFile": "Read from a file",
         "confirmHostKey": "Confirm and save",
         "acceptHostKey": "Accept the new key"
       },
