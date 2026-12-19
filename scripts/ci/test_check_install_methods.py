@@ -137,7 +137,7 @@ class InstallMethodsCheckTest(unittest.TestCase):
 
     def test_a_tested_file_left_in_the_waiting_list_is_named(self):
         data = methods()
-        data["methods"][0]["files"].append("haexvault-{version}-windows-x86_64.msi")
+        data["methods"][0]["files"].append("haexvault-{version}-x86_64.apk")
         self.assertTrue(any("remove it from NOT_YET_TESTED" in e for e in errors(data)))
 
     def test_a_candidate_text_missing_from_the_commands_is_named(self):

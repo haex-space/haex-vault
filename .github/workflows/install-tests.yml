@@ -6,9 +6,10 @@ name: Install tests
 # change to this file, and `scripts/ci/check-install-methods.py` fails when a platform has no job.
 #
 # Parts (research R7):
-#   downloads  every release file on a clean system of its platform, before anything is published.
-#              Called by `desktop-release.yml` after its build, in the same run, so the installers
-#              are this run's artifacts (`haex-desktop-<platform>`).
+#   downloads  every release file on a clean system of its platform, before anything is published:
+#              Linux in distribution containers, Windows and macOS on their runners. Called by
+#              `desktop-release.yml` after its build, in the same run, so the installers are this
+#              run's artifacts (`haex-desktop-<platform>`).
 #
 # Every probe prints the system, the file, its install log and what it observed; contract:
 # specs/124-install-method-tests/contracts/install-probes.md.
@@ -34,6 +35,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       linux: ${{ steps.matrix.outputs.linux }}
+      windows: ${{ steps.matrix.outputs.windows }}
+      macos: ${{ steps.matrix.outputs.macos }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,3 +94,84 @@ jobs:
             -v "$PWD/scripts/ci:/probe:ro" \
             -v "$PWD/installers:/pkg:ro" \
             "$IMAGE" bash /probe/linux-install-probe.sh "/pkg/$FILE"
+
+  # The setup program and the MSI on a Windows runner: silent install, start, uninstall
+  # (scripts/ci/windows-install-probe.ps1). The runner has developer tools a user's PC lacks; the
+  # "no VC++ runtime DLL" check of desktop-release.yml covers the fault they would hide (R5).
+  windows:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.windows != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.windows) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the Windows installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-desktop-windows-x86_64
+          path: installers
+
+      - name: Install, start and uninstall the program
+        shell: pwsh
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          $file = Join-Path $PWD "installers/$env:FILE"
+          if (-not (Test-Path $file)) {
+            Write-Output "::error::$env:FILE is not among the installers:"
+            Get-ChildItem installers | Format-Table Name, Length
+            exit 1
+          }
+          ./scripts/ci/windows-install-probe.ps1 -File $file
+
+  # Both disk images on an Apple Silicon runner, the x86_64 one through Rosetta 2
+  # (scripts/ci/macos-install-probe.sh).
+  macos:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.macos != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.macos) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the macOS installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: haex-desktop-macos-*
+          merge-multiple: true
+          path: installers
+
+      - name: Install and start the program
+        env:
+          FILE: ${{ matrix.file }}
+          EMULATION: ${{ matrix.emulation }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "installers/$FILE" ]; then
+            echo "::error::$FILE is not among the installers:"
+            ls -l installers
+            exit 1
+          fi
+          # macOS's bash 3.2 refuses an empty array under `set -u`, hence no flag array.
+          if [ "$EMULATION" = rosetta ]; then
+            scripts/ci/macos-install-probe.sh --dmg "installers/$FILE" --rosetta
+          else
+            scripts/ci/macos-install-probe.sh --dmg "installers/$FILE"
+          fi
