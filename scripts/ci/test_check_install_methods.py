@@ -82,6 +82,11 @@ class InstallMethodsCheckTest(unittest.TestCase):
         data["methods"][0]["kind"] = "store"
         self.assertTrue(any("'store' is not one of" in e for e in errors(data)))
 
+    def test_a_boolean_does_not_match_the_numeric_version_constant(self):
+        data = methods()
+        data["version"] = True
+        self.assertTrue(any("install-methods.json.version: must be 1" in e for e in errors(data)))
+
     def test_a_system_needs_an_image_or_a_runner(self):
         data = methods()
         data["methods"][0]["systems"] = [{"name": "Nowhere"}]
@@ -107,6 +112,18 @@ class InstallMethodsCheckTest(unittest.TestCase):
         del data["methods"][1]
         self.assertIn(
             "haexvault-{version}-linux-x86_64.rpm: the release publishes it, but no install method tests it",
+            errors(data),
+        )
+
+    def test_a_declared_file_must_be_selected_by_a_system(self):
+        data = methods()
+        del data["methods"][1]
+        data["methods"][0]["files"].append("haexvault-{version}-linux-x86_64.rpm")
+        data["methods"][0]["systems"][0]["files"] = [
+            "haexvault-{version}-linux-x86_64.deb"
+        ]
+        self.assertIn(
+            "haexvault-{version}-linux-x86_64.rpm: declared by an install method, but no system tests it",
             errors(data),
         )
 
