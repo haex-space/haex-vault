@@ -71,6 +71,14 @@ def _type_ok(value: object, expected: str) -> bool:
     }[expected]
 
 
+def _json_equal(actual: object, expected: object) -> bool:
+    # Python treats booleans as integers (`True == 1`), but JSON Schema does not. Keep JSON's
+    # numeric equality so 1 and 1.0 still compare equal.
+    if isinstance(actual, bool) or isinstance(expected, bool):
+        return isinstance(actual, bool) and isinstance(expected, bool) and actual == expected
+    return actual == expected
+
+
 def _matches(value: object, schema: dict, root: dict) -> bool:
     return not validate(value, schema, root, "$")
 
@@ -82,7 +90,7 @@ def validate(value: object, schema: dict, root: dict, where: str) -> list[str]:
     errors: list[str] = []
     if "type" in schema and not _type_ok(value, schema["type"]):
         return [f"{where}: expected {schema['type']}"]
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _json_equal(value, schema["const"]):
         errors.append(f"{where}: must be {schema['const']!r}")
     if "enum" in schema and value not in schema["enum"]:
         errors.append(f"{where}: {value!r} is not one of {schema['enum']}")
@@ -158,6 +166,7 @@ def check(
         seen.add(method["id"])
 
     covered: set[str] = set()
+    tested: set[str] = set()
     for method in methods:
         name = method["id"]
         for pattern in method.get("files", []):
@@ -165,6 +174,8 @@ def check(
             if pattern not in built:
                 errors.append(f"{name}: no release workflow builds {pattern}")
         for system in method["systems"]:
+            selected = system.get("files", method.get("files", []))
+            tested.update(selected)
             for pattern in system.get("files", []):
                 if pattern not in method.get("files", []):
                     errors.append(f"{name} on {system['name']}: {pattern} is not a file of the method")
@@ -179,6 +190,8 @@ def check(
 
     for pattern in sorted(built - covered - NOT_YET_TESTED):
         errors.append(f"{pattern}: the release publishes it, but no install method tests it")
+    for pattern in sorted(covered - tested):
+        errors.append(f"{pattern}: declared by an install method, but no system tests it")
     for pattern in sorted(NOT_YET_TESTED & covered):
         errors.append(f"{pattern}: has a method now, remove it from NOT_YET_TESTED")
 
