@@ -79,4 +79,6 @@ echo "start: exit $status"
 echo "$output"
 grep -q "missing the agent's slug" <<< "$output" \
   || fail "$name did not start on macOS $(sw_vers -productVersion) (exit $status): $(head -n 3 <<< "$output")"
+[[ $status -eq 1 ]] \
+  || fail "$name exited with status $status after the expected startup diagnostic"
 echo "OK: $name installs and starts on macOS $(sw_vers -productVersion)$([ "$rosetta" = true ] && echo ' under Rosetta 2')"
