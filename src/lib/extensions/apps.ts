@@ -100,6 +100,17 @@ export function tabOfExtension(
   return null
 }
 
+/** The ids of every open tab of the extension, in any window. */
+export function tabsOfExtension(
+  windows: readonly WmWindow[],
+  extensionId: string,
+): string[] {
+  const appId = extensionAppId(extensionId)
+  return windows.flatMap((window) =>
+    window.tabs.filter((t) => t.appId === appId).map((t) => t.id),
+  )
+}
+
 /** haex-vault's own apps followed by the extension apps. */
 export function allApps(
   extensionAppList: readonly AppDefinition[],
