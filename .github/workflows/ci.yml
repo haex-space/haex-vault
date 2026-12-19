@@ -388,6 +388,10 @@ jobs:
       - name: Vault paths are built in one place
         run: python3 scripts/ci/check-vault-paths.py
 
+      # Spec 124 (FR-016): every install method has a test, every release file a method.
+      - name: Check the install methods
+        run: python3 scripts/ci/check-install-methods.py
+
       - name: Check the old name
         run: python3 scripts/ci/check-old-name.py
 

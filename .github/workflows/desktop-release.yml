@@ -4,8 +4,8 @@ name: Desktop release
 # publishes the installers together with the Android APKs once the whole CI is green; this file
 # only builds and uploads them as artifacts (`haex-desktop-<platform>`). `workflow_dispatch`
 # builds them without a release. A pull request that changes this file, the packaging settings,
-# the program's library path (src-tauri/build.rs) or the install probe builds and installs them
-# too, so such a change is tried before a tag depends on it.
+# the program's library path (src-tauri/build.rs), the install methods or their tests builds and
+# installs them too, so such a change is tried before a tag depends on it.
 #
 # The installers are not signed yet: Windows SmartScreen and macOS Gatekeeper warn about them.
 # macOS signing and notarization switch on by themselves once the repository has the secrets
@@ -36,7 +36,10 @@ on:
       - 'src-tauri/tauri.conf.json'
       - 'src-tauri/tauri.linux-x86_64.conf.json'
       - 'src-tauri/tauri.windows.conf.json'
-      - 'scripts/ci/linux-install-probe.sh'
+      - '.github/workflows/install-tests.yml'
+      - 'packaging/install-methods.json'
+      - 'scripts/ci/*-install-probe.*'
+      - 'scripts/ci/install_test_matrix.py'
   workflow_dispatch:
 
 permissions:
@@ -66,15 +69,10 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)
-          if [ "$version" != "$cargo_version" ]; then
-            echo "::error::src-tauri/tauri.conf.json says $version, src-tauri/Cargo.toml says $cargo_version"
-            exit 1
-          fi
-          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
-            echo "::error::tag $REF_NAME does not match version $version in src-tauri/tauri.conf.json"
-            exit 1
+          if [ "$REF_TYPE" = tag ]; then
+            version=$(scripts/ci/app-version.sh --tag "$REF_NAME")
+          else
+            version=$(scripts/ci/app-version.sh)
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -301,58 +299,14 @@ jobs:
             [ -n "$found" ] || { echo "::error::the AppImage lacks $lib"; exit 1; }
           done
 
-  # Installs each Linux package the way the install page tells users to, on the distributions it
-  # names, and starts the program (scripts/ci/linux-install-probe.sh). Carrying the libraries is not
-  # enough: v3.2.2 carried them and still stopped at start on Fedora and Ubuntu, because the program
-  # had no path to them. `release.yml` publishes only when these pass.
-  linux-install:
-    name: Install and start (${{ matrix.name }})
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Ubuntu 24.04, deb
-            image: ubuntu:24.04
-            ext: deb
-          - name: Debian 13, deb
-            image: debian:13
-            ext: deb
-          - name: Fedora 43, rpm
-            image: fedora:43
-            ext: rpm
-          - name: openSUSE Tumbleweed, rpm
-            image: opensuse/tumbleweed
-            ext: rpm
-          - name: Fedora 43, AppImage
-            image: fedora:43
-            ext: AppImage
-          - name: Ubuntu 24.04, AppImage
-            image: ubuntu:24.04
-            ext: AppImage
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts/ci
-
-      - name: Download the Linux installers
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: haex-desktop-linux-x86_64
-          path: installers
-
-      - name: Install and start the program
-        env:
-          IMAGE: ${{ matrix.image }}
-          EXT: ${{ matrix.ext }}
-        run: |
-          set -euo pipefail
-          file=$(cd installers && ls -- *."$EXT")
-          docker run --rm \
-            -v "$PWD/scripts/ci:/probe:ro" \
-            -v "$PWD/installers:/pkg:ro" \
-            "$IMAGE" bash /probe/linux-install-probe.sh "/pkg/$file"
+  # Installs every downloaded file the way the install page tells users to and starts the program
+  # (spec 124): the methods and the systems come from packaging/install-methods.json. Carrying the
+  # libraries is not enough: v3.2.2 carried them and still stopped at start on Fedora and Ubuntu,
+  # because the program had no path to them. `release.yml` publishes only when these pass.
+  install-tests:
+    name: Install tests
+    needs: [version, build]
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: downloads
+      version: ${{ needs.version.outputs.version }}
