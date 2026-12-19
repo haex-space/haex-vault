@@ -207,3 +207,53 @@ async fn a_session_command_needs_a_known_session() {
         assert_eq!(host.last_result(0)["reason"], "malformed", "{kind:?}");
     }
 }
+
+/// Sends `start` and, before its agent was launched, a command of `kind` on the new session; the
+/// id of the session and the result of the command.
+fn start_then(host: &HostHarness, kind: MessageType, body: Value) -> (String, Value) {
+    let started = start(host, start_body(PROJECT));
+    let id = started["data"]["session"]
+        .as_str()
+        .expect("an id")
+        .to_owned();
+    host.send_command(0, kind, Some(&id), body);
+    (id, host.last_result(0))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_right_after_start_ends_the_session_and_no_agent_runs() {
+    let host = HostHarness::new([Script::new().pause("end").finish()], 1, 4);
+
+    let (id, stopped) = start_then(&host, MessageType::Stop, json!({}));
+    assert_eq!(stopped["outcome"], "accepted", "{stopped}");
+    host.settle().await;
+
+    assert!(host.launcher.specs().is_empty(), "no agent was launched");
+    assert_eq!(
+        session_row(&host, &id),
+        ("done".to_owned(), Some("stopped".to_owned()))
+    );
+    assert_eq!(host.log_outcomes("start"), ["cancelled"]);
+    assert_eq!(host.log_outcomes("stop"), ["accepted"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_instruction_right_after_start_waits_for_the_agent_and_reaches_it() {
+    let host = HostHarness::new([Script::new().pause("end").finish()], 1, 4);
+
+    let (id, instructed) = start_then(
+        &host,
+        MessageType::Instruction,
+        json!({ "text": "also this" }),
+    );
+    assert_eq!(instructed["outcome"], "accepted", "{instructed}");
+    host.settle().await;
+
+    assert_eq!(
+        host.launcher.agent(0).calls(),
+        [ControlCall::Instruct("also this".to_owned())]
+    );
+    assert_eq!(host.log_outcomes("start"), ["accepted"]);
+    assert_eq!(host.log_outcomes("instruction"), ["accepted"]);
+    assert_eq!(session_row(&host, &id).0, "running");
+}
