@@ -77,7 +77,7 @@ class WorkflowTest(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "dependabot-auto-merge.yml").read_text()
         self.assertIn("workflow_run:", workflow)
         self.assertIn("scripts/ci/dependabot-merge-gate.py", workflow)
-        merges = re.findall(r"gh pr merge[^\n]*", workflow)
+        merges = re.findall(r"run: gh pr merge[^\n]*", workflow)
         self.assertEqual(len(merges), 1, merges)
         self.assertIn("--merge", merges[0])
         self.assertIn("--match-head-commit", merges[0])
