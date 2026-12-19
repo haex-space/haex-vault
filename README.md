@@ -123,6 +123,8 @@ that provider to be reachable.
 
 Download an installer or APK from the [latest GitHub release](https://github.com/haex-space/haex-vault/releases/latest). HaexVault currently targets Linux, macOS, Windows and Android. On first launch, create a vault or link this device to one you already use.
 
+Every file of a release has a build provenance attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify <file> --repo haex-space/haex-vault` checks that the release workflow of this repository built the file from the tagged commit.
+
 The project is under active development. Installer availability and feature coverage can change between releases; check the release notes for the current build.
 
 ## Build from source
@@ -357,8 +359,9 @@ The tag starts `.github/workflows/release.yml`. It first checks that the tag
 is on `main` and equals the version, then runs, side by side, the whole CI
 (including the Android end-to-end suite and the Windows and macOS platform
 probes, which branch protection leaves optional), the desktop installers and
-the signed APKs. Only when every job passed does it create the GitHub release
-and attach all files with `SHA256SUMS.txt`; until then no release exists. A
+the signed APKs. Only when every job passed does it attest the build
+provenance of every file, create the GitHub release and attach all files with
+`SHA256SUMS.txt`; until then no release exists. A
 flaky job is repeated with "Re-run failed jobs" of the run.
 
 ### Desktop releases
