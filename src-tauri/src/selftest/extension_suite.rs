@@ -118,6 +118,7 @@ enum Why {
     NotFinite,
     DuplicateSeq,
     TooManyRows,
+    NotRead,
     TooMuchText,
 }
 
@@ -132,6 +133,7 @@ impl Why {
             Self::NotFinite => "number not finite",
             Self::DuplicateSeq => "duplicate seq",
             Self::TooManyRows => "more than 500 rows",
+            Self::NotRead => "not read: past the read window",
             Self::TooMuchText => "more than 256 KiB",
         }
     }
@@ -164,8 +166,8 @@ fn valid(extension: &ExtensionRef, suites: &[String], raw: RawRow) -> Result<Val
     if check_id.is_empty() || name.is_empty() {
         return Err(Why::MissingField);
     }
-    if check_id.len() > MAX_CHECK_ID
-        || name.len() > MAX_NAME
+    if check_id.chars().count() > MAX_CHECK_ID
+        || name.chars().count() > MAX_NAME
         || raw.detail.as_ref().is_some_and(|d| d.len() > MAX_DETAIL)
     {
         return Err(Why::TextTooLong);
@@ -249,7 +251,7 @@ pub fn harvest(
         }
     }
     if raw.omitted > 0 {
-        count_drop(Why::TooManyRows, raw.omitted);
+        count_drop(Why::NotRead, raw.omitted);
     }
     Harvest {
         rows: kept
@@ -313,31 +315,32 @@ pub async fn run_suite(
     let called = backend.call(run_id, suite, deadline).await;
     let elapsed = || i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
 
-    let mut read_failed = false;
+    let mut progress = None;
     let mut delivered = match backend.read_rows(run_id, READ_LIMIT).await {
-        Ok(raw) => harvest(extension, suites, raw, first_seq),
-        Err(error) => {
-            read_failed = true;
-            Harvest {
-                rows: vec![failed(
-                    extension,
-                    suite,
-                    first_seq,
-                    "read",
-                    "read the results the extension wrote",
-                    error,
-                    elapsed(),
-                )],
-                dropped: Vec::new(),
+        Ok(raw) => {
+            if raw.omitted == 0 {
+                progress = Some(raw.rows.iter().max_by_key(|row| row.seq).map(|row| {
+                    row.check_id
+                        .clone()
+                        .or_else(|| row.seq.map(|seq| format!("seq {seq}")))
+                        .unwrap_or_else(|| "the last returned result".to_owned())
+                }));
             }
+            harvest(extension, suites, raw, first_seq)
         }
+        Err(error) => Harvest {
+            rows: vec![failed(
+                extension,
+                suite,
+                first_seq,
+                "read",
+                "read the results the extension wrote",
+                error,
+                elapsed(),
+            )],
+            dropped: Vec::new(),
+        },
     };
-    // The last result the extension itself wrote, for a call that stopped.
-    let last_written = delivered
-        .rows
-        .last()
-        .filter(|_| !read_failed)
-        .map(|row| row.check_id.clone());
     let next = |delivered: &Harvest| first_seq + i64::try_from(delivered.rows.len()).unwrap_or(0);
 
     if let Err(failure) = called {
@@ -346,10 +349,11 @@ pub async fn run_suite(
                 ("frame", "start the frame of the extension", failure.message)
             }
             FailureKind::TimedOut => {
-                let stopped = last_written.map_or_else(
-                    || "before its first result".to_owned(),
-                    |id| format!("after the result {id}"),
-                );
+                let stopped = match progress.as_ref() {
+                    Some(Some(id)) => format!("after the result {id}"),
+                    Some(None) => "before its first result".to_owned(),
+                    None => "at an unknown point (the result buffer was incomplete)".to_owned(),
+                };
                 (
                     "deadline",
                     "run the suite inside its deadline",
