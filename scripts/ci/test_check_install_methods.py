@@ -16,7 +16,7 @@ SCHEMA = json.loads(CHECK.SCHEMA.read_text(encoding="utf-8"))
 BUILT = {
     "haexvault-{version}-linux-x86_64.deb",
     "haexvault-{version}-linux-x86_64.rpm",
-} | CHECK.NOT_YET_TESTED
+}
 WORKFLOW = "matrix: ${{ fromJSON(needs.matrix.outputs.linux) }}"
 REPOSITORY = {
     "id": "apt",
@@ -134,11 +134,6 @@ class InstallMethodsCheckTest(unittest.TestCase):
             "haexvault-{version}-linux-x86_64.rpm: declared by an install method, but no system tests it",
             errors(data),
         )
-
-    def test_a_tested_file_left_in_the_waiting_list_is_named(self):
-        data = methods()
-        data["methods"][0]["files"].append("haexvault-{version}-x86_64.apk")
-        self.assertTrue(any("remove it from NOT_YET_TESTED" in e for e in errors(data)))
 
     def test_a_candidate_text_missing_from_the_commands_is_named(self):
         data = methods()

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The install tests of each part, read from packaging/install-methods.json (spec 124, R8).
 
-    python3 scripts/ci/install_test_matrix.py <part> <version>
+    python3 scripts/ci/install_test_matrix.py <part> <version> [<platform>,...]
 
-prints one line per platform, `<platform>=<JSON matrix>`, for `$GITHUB_OUTPUT`. The workflow
+prints one line per platform (an empty matrix for a platform left out), `<platform>=<JSON matrix>`, for `$GITHUB_OUTPUT`. The workflow
 `.github/workflows/install-tests.yml` runs a job per platform over that matrix, so a method or a
 system added to the file is tested without touching the workflow. `check-install-methods.py`
 imports this module to check that the workflow has a job for every platform it emits.
@@ -53,11 +53,18 @@ def entries(methods: list[dict], part: str, version: str) -> dict[str, list[dict
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print("usage: install_test_matrix.py <part> <version>", file=sys.stderr)
+    if len(argv) not in (3, 4):
+        print("usage: install_test_matrix.py <part> <version> [<platform>,...]", file=sys.stderr)
         return 2
-    _, part, version = argv
+    part, version = argv[1], argv[2]
+    wanted = argv[3].split(",") if len(argv) == 4 else list(PLATFORMS)
+    unknown = sorted(set(wanted) - set(PLATFORMS))
+    if unknown:
+        print(f"unknown platform {', '.join(unknown)}, expected {', '.join(PLATFORMS)}", file=sys.stderr)
+        return 2
     for platform, tests in entries(load_methods(), part, version).items():
+        if platform not in wanted:
+            tests = []
         # An empty matrix is refused by Actions; the workflow skips a platform with `[]`.
         print(f"{platform}={json.dumps({'include': tests}) if tests else '[]'}")
     return 0
