@@ -71,8 +71,14 @@ async fn an_unlisted_key_of_another_schema_version_is_refused_without_a_halt() {
     let mut newer = stranger.local();
     newer.schema.haex_migration += 1;
 
-    let (at_main, at_stranger) =
-        run(&main, &stranger, main.local(), newer, stranger.keys.endpoint_id).await;
+    let (at_main, at_stranger) = run(
+        &main,
+        &stranger,
+        main.local(),
+        newer,
+        stranger.keys.endpoint_id,
+    )
+    .await;
 
     assert!(
         matches!(
