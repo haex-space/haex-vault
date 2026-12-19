@@ -118,8 +118,11 @@ jobs:
       - name: Enable corepack
         run: corepack enable
 
+      # No install scripts (issue #1336, SEC-12): the build needs none of the packages' scripts, and
+      # it does the root `postinstall` itself (`nuxt generate` prepares Nuxt, "Fetch sherpa-onnx"
+      # fetches the libraries).
       - name: Install frontend dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts
 
       # The packages Tauri needs on Linux, plus libasound (cpal) and libclang (bindgen for
       # haex-crdt's SQLCipher hooks).
