@@ -18,6 +18,16 @@ use std::time::Instant;
 use super::error::InvocationError;
 use uuid::Uuid;
 
+/// How a change meets the calls that run (spec 110 FR-033, research R16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangeMode {
+    /// Cancel the running calls and apply the change when they have left.
+    End,
+    /// Keep new calls out and let the running ones finish with their own results; the change is
+    /// applied after them. [`Gate::escalate`] turns it into [`ChangeMode::End`].
+    Wait,
+}
+
 #[derive(Default)]
 struct State {
     /// Calls that entered and have not left.
@@ -171,17 +181,49 @@ impl Gate {
             .cloned()
             .collect();
         for gate in gates {
+            // Both flags under the lock: a change ending now clears the cancel flag only while
+            // the gate is not closed, and checks that under this lock too. Taking the lock also
+            // lets a waiter that is between its check and its wait see the flags.
+            let state = gate.state();
             gate.closed.store(true, Ordering::Release);
             gate.cancel.store(true, Ordering::Release);
-            // Take the lock once so a waiter that is between its check and its wait sees it.
-            drop(gate.state());
+            drop(state);
             gate.changed.notify_all();
         }
+    }
+
+    /// How many calls of `extension` run now.
+    pub fn running(&self, extension: Uuid) -> usize {
+        self.of(extension).state().entered
+    }
+
+    /// Whether a change of `extension` is being applied now (waiting for calls or running).
+    pub fn is_applying(&self, extension: Uuid) -> bool {
+        self.of(extension).state().applying
+    }
+
+    /// A waiting change of `extension` stops waiting: its running calls are cancelled. Does
+    /// nothing when no change is being applied, so a stray call cannot cancel the next call.
+    pub fn escalate(&self, extension: Uuid) {
+        let gate = self.of(extension);
+        let state = gate.state();
+        if state.applying {
+            gate.cancel.store(true, Ordering::Release);
+        }
+        drop(state);
+        gate.changed.notify_all();
     }
 
     /// End the running calls of `extension` and apply `change` with none running and none starting.
     /// Calls waiting to enter during the change are cancelled. Returns what `change` returns.
     pub fn cancel_and_drain<R>(&self, extension: Uuid, change: impl FnOnce() -> R) -> R {
+        self.change(extension, ChangeMode::End, change)
+    }
+
+    /// Apply `change` to `extension` with none of its calls running and none starting: `End`
+    /// cancels the running calls first, `Wait` lets them finish. Calls waiting to enter during the
+    /// change are cancelled. Returns what `change` returns.
+    pub fn change<R>(&self, extension: Uuid, mode: ChangeMode, change: impl FnOnce() -> R) -> R {
         let gate = self.of(extension);
         let mut state = gate.state();
         // Another change on the same extension goes first.
@@ -193,7 +235,9 @@ impl Gate {
         }
         state.applying = true;
         state.generation = state.generation.wrapping_add(1);
-        gate.cancel.store(true, Ordering::Release);
+        if mode == ChangeMode::End {
+            gate.cancel.store(true, Ordering::Release);
+        }
         gate.changed.notify_all();
         while state.entered > 0 {
             state = gate
@@ -215,11 +259,13 @@ struct Restore<'a>(&'a Arc<ExtensionGate>);
 
 impl Drop for Restore<'_> {
     fn drop(&mut self) {
-        // After the vault's close the flag stays set.
+        // The flag clears under the lock, like `escalate` sets it, so a late escalation either
+        // lands before the clear or sees that no change applies. After the vault's close it
+        // stays set.
+        let mut state = self.0.state();
         if !self.0.closed.load(Ordering::Acquire) {
             self.0.cancel.store(false, Ordering::Release);
         }
-        let mut state = self.0.state();
         state.generation = state.generation.wrapping_add(1);
         state.applying = false;
         drop(state);

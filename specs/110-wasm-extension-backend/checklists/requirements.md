@@ -71,11 +71,15 @@ Each requirement and success criterion against the test that holds it. Tests are
 | FR-026 bounded host calls               | `backend/host_runner_tests.rs`                                                                              |
 | FR-027 end of the vault session         | `backend/gate_tests.rs` (`cancel_all`), `backend/close_tests.rs`; per-kind ends: see research R14           |
 | FR-028 waiting for the user             | `backend/host_runner_tests.rs`, `backend/user_wait_tests.rs`, `bridge/blocking_tests.rs`                    |
-| FR-029 to FR-033 frame close, change    | PR Q (T083 to T103), not yet                                                                                |
+| FR-029 frame close ends the call        | `backend/invoke_tests.rs` (`a_loop_ends_cancelled_within_a_tick_when_its_frame_closes`)                     |
+| FR-030 the question, keepable kinds     | `commands/frames_close_tests.rs`, `scripts/check-extensions-background.ts` (guard result, choices)          |
+| FR-031 list, end, ends with the vault   | `background_tests.rs`, `commands/background_tests.rs` (list, end), `background_tests.rs` (vault close)      |
+| FR-032 whole extension, named, by user  | `commands/frames_close_tests.rs` (extension-wide), `scripts/check-extensions-background.ts` (names kinds)   |
+| FR-033 wait, end now or cancel          | `backend/gate_tests.rs`, `commands/running_work_tests.rs`, `scripts/check-extensions-running-change.ts`     |
 | SC-002 end within a second of the clock | `backend/bounds_tests.rs`                                                                                   |
 | SC-010 end at the close                 | `backend/close_tests.rs` (blocked call, no new call); shell, watch and job per kind: not automated, T080    |
 | SC-011 bounded host call                | `backend/host_runner_tests.rs` (stalled worker, timeout within a second)                                    |
-| SC-012, SC-013                          | PR Q, not yet                                                                                               |
+| SC-012, SC-013                          | the tests above; the two rig scenes (quickstart §4a, §4b) are on T057 and not run                           |
 | SC-003 corpus of bypass attempts        | `backend/host_call_tests.rs`                                                                                |
 | SC-004 next call after a failure        | `backend/isolation_tests.rs`                                                                                |
 | SC-005 nothing kept between calls       | `backend/invoke_tests.rs`, `backend/fixtures_tests.rs`                                                      |

@@ -1654,6 +1654,12 @@
       "keepData": "Keep data",
       "deleteData": "Delete data",
       "keptData": "Kept data",
+      "background": {
+        "title": "Running in the background: {name}",
+        "end": "End",
+        "endAll": "End everything this extension keeps running",
+        "endAllButton": "End all"
+      },
       "keptDataSize": "Size on this device",
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
@@ -3931,7 +3937,18 @@
       "loading": "Loading extension …",
       "timeout": "The extension does not respond.",
       "reload": "Reload",
-      "closeGuard": "The extension has unsaved changes."
+      "closeGuard": "The extension has unsaved changes.",
+      "keepQuestion": "{name} has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepQuestionUnsaved": "The extension has unsaved changes. {name} also has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepEnd": "End and close",
+      "keepKeep": "Keep running and close",
+      "activityKind": {
+        "shell": "no shell | 1 shell | {n} shells",
+        "fileWatch": "no folder watch | 1 folder watch | {n} folder watches",
+        "peerLobby": "no lobby | 1 lobby | {n} lobbies",
+        "mailWatch": "no mailbox watch | 1 mailbox watch | {n} mailbox watches",
+        "modelJob": "no model job | 1 model job | {n} model jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Question from the extension",
@@ -4110,6 +4127,18 @@
       },
       "use": "Use another model",
       "cancel": "Cancel"
+    },
+    "runningChange": {
+      "title": "“{name}” is still working",
+      "body": "no call is running | One call of this extension is still running. | {n} calls of this extension are still running.",
+      "userWaiting": "A running call waits for your answer to a dialog, so waiting would wait for you.",
+      "endsAlong": "This also ends: {items}.",
+      "cancel": "Cancel",
+      "wait": "Wait until it is done",
+      "end": "End now and continue",
+      "waitingTitle": "Waiting for “{name}”",
+      "waitingBody": "The change is applied as soon as the running calls are done.",
+      "endNow": "End now"
     }
   },
   "files": {

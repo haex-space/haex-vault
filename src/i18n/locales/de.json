@@ -1654,6 +1654,12 @@
       "keepData": "Daten behalten",
       "deleteData": "Daten löschen",
       "keptData": "Behaltene Daten",
+      "background": {
+        "title": "Läuft im Hintergrund: {name}",
+        "end": "Beenden",
+        "endAll": "Alles beenden, was diese Erweiterung laufen lässt",
+        "endAllButton": "Alles beenden"
+      },
       "keptDataSize": "Größe auf diesem Gerät",
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
@@ -3931,7 +3937,18 @@
       "loading": "Erweiterung wird geladen …",
       "timeout": "Die Erweiterung antwortet nicht.",
       "reload": "Neu laden",
-      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen."
+      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen.",
+      "keepQuestion": "{name} hat {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepQuestionUnsaved": "Die Erweiterung hat ungesicherte Änderungen. {name} hat außerdem {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepEnd": "Beenden und schließen",
+      "keepKeep": "Weiterlaufen lassen und schließen",
+      "activityKind": {
+        "shell": "keine Shell | 1 Shell | {n} Shells",
+        "fileWatch": "keine Ordnerüberwachung | 1 Ordnerüberwachung | {n} Ordnerüberwachungen",
+        "peerLobby": "keine Lobby | 1 Lobby | {n} Lobbys",
+        "mailWatch": "keine Postfachüberwachung | 1 Postfachüberwachung | {n} Postfachüberwachungen",
+        "modelJob": "kein Modell-Job | 1 Modell-Job | {n} Modell-Jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Frage der Erweiterung",
@@ -4110,6 +4127,18 @@
       },
       "use": "Anderes Modell nutzen",
       "cancel": "Abbrechen"
+    },
+    "runningChange": {
+      "title": "„{name}“ arbeitet noch",
+      "body": "kein Aufruf läuft | Ein Aufruf dieser Erweiterung läuft noch. | {n} Aufrufe dieser Erweiterung laufen noch.",
+      "userWaiting": "Ein laufender Aufruf wartet auf deine Antwort in einem Dialog, Warten hieße also auf dich warten.",
+      "endsAlong": "Das beendet auch: {items}.",
+      "cancel": "Abbrechen",
+      "wait": "Warten, bis er fertig ist",
+      "end": "Jetzt beenden und fortfahren",
+      "waitingTitle": "Warte auf „{name}“",
+      "waitingBody": "Die Änderung wird angewendet, sobald die laufenden Aufrufe fertig sind.",
+      "endNow": "Jetzt beenden"
     }
   },
   "files": {

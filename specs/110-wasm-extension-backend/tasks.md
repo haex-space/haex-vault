@@ -440,6 +440,8 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with
       `cancelled`.
+      Steps added by T094 (quickstart §4a and §4b; the scene has not landed): close the last tab with a shell and a file
+      watch (end, keep, stay), and disable, update and remove while a call runs (wait, end now, cancel).
       Steps added by T080 (quickstart §4 steps 7 to 9; the scene has not landed, so they are listed here): a granted
       `extension_web_fetch` from a backend, a picker answered after the wall-clock limit, and a shell plus a file watch
       started by a backend that end when the vault is locked (research R14, `end_all_running`).
@@ -623,37 +625,37 @@ stay; kept activity runs without a frame, is listed, and the user ends it from t
 **Independent Test**: `cargo test --lib extensions::background extensions::commands::frames`, `pnpm vitest run` for the files of
 T091 and T093, then quickstart 4a.
 
-- [ ] T083 [US5] Inventory, read only: for shells (`extensions/shell/`), file watches (`extensions/fs/watch.rs`), peer lobbies
+- [x] T083 [US5] Inventory, read only: for shells (`extensions/shell/`), file watches (`extensions/fs/watch.rs`), peer lobbies
       (`extensions/peers/`), mail watches (`extensions/mail/watch.rs`) and model jobs (`model_jobs/state.rs`), record in
       `research.md` R15 a table: how items are listed, how one item and all items of the extension are ended, whether the item
       can run without a frame (what happens to its output or events), and whether it changes state in a way that needs an event.
       It checks that the kinds FR-030 settles (shell, file watch, peer lobby and mail watch kept; model job always ended) can run without a frame as assumed, and is the input of T085. A kind that cannot is reported to the operator before T085.
-- [ ] T084 [P] [US5] Write `src-tauri/src/extensions/background_tests.rs` first: `background_activity(extension_id)` lists a started
+- [x] T084 [P] [US5] Write `src-tauri/src/extensions/background_tests.rs` first: `background_activity(extension_id)` lists a started
       shell, ordinary and chooser-authorized file watches, a peer lobby, a mail watch and a model job (fakes from the existing
       test supports) with kind, id, start time and `keepable`; chooser-authorized file watches and model jobs are not keepable;
       ending one removes it; the change event is emitted on start and on end with `hasBackend`; an extension
       without activity gives an empty list. Register in `extensions/mod.rs`. See it fail.
-- [ ] T085 [US5] Create `src-tauri/src/extensions/background.rs`: `Activity`, `ExtensionHost::background_activity`, and the emit of
+- [x] T085 [US5] Create `src-tauri/src/extensions/background.rs`: `Activity`, `ExtensionHost::background_activity`, and the emit of
       `extension-background-activity` from the places where each registry starts and ends an item (the smallest hook each
       registry already has; no second owner). Make T084 pass.
-- [ ] T086 [P] [US5] Write `src-tauri/src/extensions/commands/frames_close_tests.rs` first (`extension_frame_close`): `keep: false`
+- [x] T086 [P] [US5] Write `src-tauri/src/extensions/commands/frames_close_tests.rs` first (`extension_frame_close`): `keep: false`
       ends everything as today; `keep: true` on the last frame of an extension with a backend leaves the keepable kinds
       running and ends the model jobs of the frame; `keep: true` with another frame still open changes nothing; chooser-
       authorized file watches end with their frame and are never kept; model jobs end with their frame and do not trigger the
       question by themselves; an extension without a backend ignores `keep`; reload (`extension_frame_reloaded`) asks
       nothing and ends nothing. See it fail.
-- [ ] T087 [US5] Cancel an invocation when its frame closes (FR-029): in `backend/invoke.rs` the epoch callback also checks
+- [x] T087 [US5] Cancel an invocation when its frame closes (FR-029): in `backend/invoke.rs` the epoch callback also checks
       `ctx.session.is_open()` (one atomic read) and traps `Cancelled`; `host_runner.rs` already leaves its wait on a closed
       frame and now answers `cancelled`. Test in `invoke_tests.rs`: a looping component whose frame closes ends with
       `cancelled` within a tick, with another frame of the extension still open. Write the test first.
-- [ ] T088 [US5] In `commands/frames.rs` add `keep: Option<bool>` to `extension_frame_close` and apply R15 step 2; regenerate the
+- [x] T088 [US5] In `commands/frames.rs` add `keep: Option<bool>` to `extension_frame_close` and apply R15 step 2; regenerate the
       ts-rs bindings the repository commits (`src/types/bindings/`, only the files this change touches). Make T086 pass.
-- [ ] T089 [P] [US5] Write `src-tauri/src/extensions/commands/background_tests.rs` first: `extension_background_activity_list`
+- [x] T089 [P] [US5] Write `src-tauri/src/extensions/commands/background_tests.rs` first: `extension_background_activity_list`
       returns the items of all extensions with the extension's name; `extension_background_activity_end` ends one item, a kind
       or all of an extension, is idempotent, and refuses an unknown extension id with the repository's usual error. See it fail.
-- [ ] T090 [US5] Implement both commands in `commands/` and register them in the invoke handler (`lib.rs`); they need a vault
+- [x] T090 [US5] Implement both commands in `commands/` and register them in the invoke handler (`lib.rs`); they need a vault
       session, so they are not in `APP_SCOPED_COMMANDS`. Make T089 pass.
-- [ ] T091 [P] [US5] Write the vitest cases first for `src/composables/useExtensionFrame.ts` (next to its existing tests): register
+- [x] T091 [P] [US5] Write the vitest cases first for `src/composables/useExtensionFrame.ts` (next to its existing tests): register
       the activity event listener before loading `extension_background_activity_list`; reconcile the loaded snapshot with
       events received while it loads so an activity start before listener registration cannot be missed and a stale snapshot
       cannot overwrite a newer event. The close guard is registered only while the current activity says the extension has
@@ -661,38 +663,46 @@ T091 and T093, then quickstart 4a.
       `choices` are end and keep; confirming with keep calls `extension_frame_close` with `keep: true`, with end with
       `false`; reload does not run the guard; the existing unsaved-changes guard (`closeGuard` effect) still works and the two
       are combined into the one guard the tab holds (a tab has a single guard slot).
-- [ ] T092 [US5] Frontend: add optional `choices` to `CloseGuardResult` (`src/lib/wm/types.ts`), render them in
+      _Done differently:_ the repository has no vitest; the pure parts (`src/lib/extensions/backgroundActivity.ts`: tracker,
+      reconciliation, the guard's result and choices) are tested by `scripts/check-extensions-background.ts` (`pnpm
+check:extensions`). The tab's guard is registered once at mount (`useExtensionCloseGuard.ts`) and decides when the tab
+      closes whether to ask, so it needs no re-registration when the activity changes.
+- [x] T092 [US5] Frontend: add optional `choices` to `CloseGuardResult` (`src/lib/wm/types.ts`), render them in
       `src/components/wm/CloseConfirm.vue` through `useWmCloseConfirm.ts` (a guard without `choices` renders as today), listen to
       the event in `useExtensionFrame.ts`, combine both guards into one, pass `keep` in `closeAsync`, and add the texts to
       `src/i18n/locales/en.json` and `de.json` next to `extensions.frame.closeGuard` (the question names the extension and
       the kinds and number of items). Make T091 pass.
-- [ ] T093 [US5] The background activity view: a store `src/stores/extensionBackgroundActivity.ts` (list command plus event), a
+- [x] T093 [US5] The background activity view: a store `src/stores/extensionBackgroundActivity.ts` (list command plus event), a
       component that lists items with kind, extension and start time and ends one or all, placed where the repository
       keeps vault-wide extension settings (find it with `graphify query "extension permissions settings view"`), texts in
-      both locale files. Vitest first for the store (list, event update, end).
-- [ ] T098 [P] [US6] Write first in `src-tauri/src/extensions/backend/gate_tests.rs`: `change(extension, End, f)` keeps today's
+      both locale files. Vitest first for the store (list, event update, end). _Done as_ the node check of T091; the store
+      only wires the tracker to the command and the event.
+- [x] T098 [P] [US6] Write first in `src-tauri/src/extensions/backend/gate_tests.rs`: `change(extension, End, f)` keeps today's
       behaviour (flag set, running calls end with `cancelled`, `f` runs after); `change(extension, Wait, f)` refuses new
       `enter` calls with `cancelled`, lets a running fixture invocation finish with its own result, and runs `f` only after
       it; `escalate` during a wait sets the flag and the invocation ends with `cancelled`; a wait is finite (a fixture that
       runs to the wall clock ends with `timeout` and `f` then runs). See it fail.
-- [ ] T099 [US6] In `backend/gate.rs` add `ChangeMode { End, Wait }`, make `cancel_and_drain` take it (callers in
+- [x] T099 [US6] In `backend/gate.rs` add `ChangeMode { End, Wait }`, make `cancel_and_drain` take it (callers in
       `extensions/host.rs::backend_change` and the registry hooks pass `End` unless a mode is given), and add `escalate`.
       Make T098 pass.
-- [ ] T100 [P] [US6] Write first in `src-tauri/src/extensions/commands/running_work_tests.rs`: `extension_running_work` reports
+- [x] T100 [P] [US6] Write first in `src-tauri/src/extensions/commands/running_work_tests.rs`: `extension_running_work` reports
       running invocations, a waiting dialog and the kept activity of R15, and zeros when idle; `extension_set_enabled`,
       `extension_remove` and `extension_install` (update) with `running: "wait"` apply after the call finished and return its
       result to the frame, with `"end"` or no value at once; `extension_change_escalate` ends a waiting change. See it fail.
-- [ ] T101 [US6] Implement `extension_running_work` and `extension_change_escalate`, add `running` to the three commands in
+- [x] T101 [US6] Implement `extension_running_work` and `extension_change_escalate`, add `running` to the three commands in
       `commands/manage.rs` and `commands/install.rs`, register the new commands in `lib.rs`, and regenerate the ts-rs bindings
       this change touches. Make T100 pass.
-- [ ] T102 [P] [US6] Write the vitest cases first for `src/components/settings/extensions/ExtensionManageView.vue`,
+- [x] T102 [P] [US6] Write the vitest cases first for `src/components/settings/extensions/ExtensionManageView.vue`,
       `src/components/extensions/RemoveDialog.vue` and the install dialog: each asks (wait, end now, cancel) only when
       `extension_running_work` says something runs, names the kept activity that ends too, passes `running` on, keeps the
-      dialog open while a change waits and offers "end now", and asks nothing when idle.
-- [ ] T103 [US6] Implement the frontend of T102 with one shared dialog component and the texts in `src/i18n/locales/en.json` and
+      dialog open while a change waits and offers "end now", and asks nothing when idle. _Done as_
+      `scripts/check-extensions-running-change.ts` over `src/lib/extensions/runningChange.ts` (asks only when a call runs,
+      passes the answer on, cancel changes nothing, names what ends along); the three components are wired to it and are not
+      covered by a component test, the repository has none. Kept activity alone does not ask: it ends with the change as before.
+- [x] T103 [US6] Implement the frontend of T102 with one shared dialog component and the texts in `src/i18n/locales/en.json` and
       `de.json`. Make T102 pass.
-- [ ] T094 [US5] Rig scene: add quickstart 4a and 4b to the scene of T057 (or to its description if T057 has not landed).
-- [ ] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-033 and SC-012 and SC-013; add the term "background activity" to `CONTEXT.md`;
+- [x] T094 [US5] Rig scene: add quickstart 4a and 4b to the scene of T057 (or to its description if T057 has not landed).
+- [x] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-033 and SC-012 and SC-013; add the term "background activity" to `CONTEXT.md`;
       note in the contract that kept items are not taken over by a new frame.
 - [ ] T096 Gates as T081, plus `pnpm vitest run` for the touched files, `nix develop --command pnpm typecheck`, and every
       `pnpm check:*` the frontend change touches (i18n key checks included).

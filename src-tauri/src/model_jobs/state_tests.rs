@@ -102,6 +102,8 @@ fn a_record_holds_no_more_than_what_cancels_and_limits_it() {
         owner: _,
         cancel: _,
         deadline: _,
+        // When it started, for the list of what runs: no input, result or provenance.
+        started_at: _,
     } = record;
 }
 

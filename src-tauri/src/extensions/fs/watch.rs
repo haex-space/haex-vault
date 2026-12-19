@@ -40,15 +40,18 @@ mod desktop {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+    use std::time::SystemTime;
 
     use serde_json::json;
     use uuid::Uuid;
 
     use super::FILE_CHANGED;
+    use crate::extensions::background::{Activity, ActivityKind, Changed};
     use crate::extensions::bridge::dispatch::Emit;
     use crate::extensions::bridge::events::emit_to_frames;
     use crate::extensions::host::ExtensionHost;
     use crate::files::local::watch::{watch_folder, FolderWatch};
+    use crate::passwords::clock::unix_millis;
 
     /// A running watch, its folder and, when only a dialog choice allowed it, the frame of that
     /// choice. Dropping it ends the watch (`files::local::watch`).
@@ -56,15 +59,60 @@ mod desktop {
         _watch: FolderWatch,
         root: PathBuf,
         frame: Option<String>,
+        /// Milliseconds since the Unix epoch, for the list of what runs.
+        started_at: i64,
     }
 
     /// The running watches, by (extension, `ruleId`).
     #[derive(Default)]
-    pub struct Watches(Mutex<HashMap<(Uuid, String), Watch>>);
+    pub struct Watches {
+        running: Mutex<HashMap<(Uuid, String), Watch>>,
+        /// Told after every start and end, with the lock released.
+        pub changed: Changed,
+    }
 
     impl Watches {
         fn map(&self) -> MutexGuard<'_, HashMap<(Uuid, String), Watch>> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner)
+            self.running.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+
+        /// Ends every watch `ended` picks; each extension that lost one hears of it once.
+        /// Returns how many ended.
+        fn end_where(&self, ended: impl Fn(Uuid, &Watch) -> bool) -> usize {
+            let mut owners = Vec::new();
+            self.map().retain(|(extension_id, _), watch| {
+                let end = ended(*extension_id, watch);
+                if end {
+                    owners.push(*extension_id);
+                }
+                !end
+            });
+            let count = owners.len();
+            owners.sort_unstable();
+            owners.dedup();
+            for owner in owners {
+                self.changed.notify(owner);
+            }
+            count
+        }
+
+        /// Every running watch as an item of the list of what runs. One only a dialog choice
+        /// allowed is not keepable: its grant ends with its frame.
+        pub fn activity(&self) -> Vec<(Uuid, Activity)> {
+            self.map()
+                .iter()
+                .map(|((extension_id, rule), watch)| {
+                    (
+                        *extension_id,
+                        Activity {
+                            kind: ActivityKind::FileWatch,
+                            id: rule.clone(),
+                            started_at: watch.started_at,
+                            keepable: watch.frame.is_none(),
+                        },
+                    )
+                })
+                .collect()
         }
 
         /// Watches `root`; with `frame`, the watch ends when that frame closes. Links below
@@ -107,21 +155,27 @@ mod desktop {
                     _watch: watch,
                     root,
                     frame,
+                    started_at: unix_millis(SystemTime::now()),
                 },
             );
+            self.changed.notify(extension_id);
             Ok(())
         }
 
         /// Ends the watches only a choice of `frame` allowed.
         pub fn end_frame(&self, frame: &str) {
-            self.map()
-                .retain(|_, watch| watch.frame.as_deref() != Some(frame));
+            self.end_where(|_, watch| watch.frame.as_deref() == Some(frame));
         }
 
         pub fn stop(&self, extension_id: Uuid, rule_id: &str) -> bool {
-            self.map()
+            let removed = self
+                .map()
                 .remove(&(extension_id, rule_id.to_owned()))
-                .is_some()
+                .is_some();
+            if removed {
+                self.changed.notify(extension_id);
+            }
+            removed
         }
 
         pub fn running(&self, extension_id: Uuid, rule_id: &str) -> bool {
@@ -129,24 +183,21 @@ mod desktop {
         }
 
         pub fn end_all(&self, extension_id: Uuid) {
-            self.map().retain(|(owner, _), _| *owner != extension_id);
+            self.end_where(|owner, _| owner == extension_id);
         }
 
         /// Ends every watch a permission allowed whose folder `allowed` no longer grants its
         /// extension; a watch a dialog choice allowed ends with its frame instead.
         pub fn end_unless(&self, allowed: impl Fn(Uuid, &Path) -> bool) {
-            self.map().retain(|(extension_id, _), watch| {
-                watch.frame.is_some() || allowed(*extension_id, &watch.root)
+            self.end_where(|extension_id, watch| {
+                watch.frame.is_none() && !allowed(extension_id, &watch.root)
             });
         }
 
         /// Ends every watch of a folder at or below `prefix`, also one a dialog choice allowed,
         /// before a drive is released (spec 064 research R9); returns how many ended.
         pub fn end_under(&self, prefix: &Path) -> usize {
-            let mut map = self.map();
-            let before = map.len();
-            map.retain(|_, watch| !watch.root.starts_with(prefix));
-            before - map.len()
+            self.end_where(|_, watch| watch.root.starts_with(prefix))
         }
     }
 
@@ -166,10 +217,18 @@ pub use desktop::Watches;
 /// No watching on this platform.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[derive(Default)]
-pub struct Watches;
+pub struct Watches {
+    pub changed: crate::extensions::background::Changed,
+}
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 impl Watches {
+    pub fn activity(&self) -> Vec<(uuid::Uuid, crate::extensions::background::Activity)> {
+        Vec::new()
+    }
+    pub fn stop(&self, _extension_id: uuid::Uuid, _rule_id: &str) -> bool {
+        false
+    }
     pub fn end_frame(&self, _frame: &str) {}
     pub fn end_all(&self, _extension_id: uuid::Uuid) {}
     pub fn end_unless(&self, _allowed: impl Fn(uuid::Uuid, &std::path::Path) -> bool) {}
