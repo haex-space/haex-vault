@@ -38,10 +38,9 @@ const canAdd = computed(
     addSource(view.value.settings.permittedSources, sourceDraft.value) !== null,
 )
 
-function show(next: KnowledgeSettingsView) {
-  view.value = next
+function draftsFor(next: KnowledgeSettingsView): Record<string, string> {
   const { settings } = next
-  drafts.value = {
+  return {
     revisions: String(settings.maxRevisionAttempts),
     archiveAge: String(settings.archiveReportMaxAgeDays),
     ...Object.fromEntries(
@@ -51,6 +50,11 @@ function show(next: KnowledgeSettingsView) {
       ]),
     ),
   }
+}
+
+function show(next: KnowledgeSettingsView) {
+  view.value = next
+  drafts.value = draftsFor(next)
   errors.value = {}
 }
 
@@ -78,6 +82,28 @@ function changeAsync(
     if (isUnchanged?.(settings)) return true
     const draftsAtStart = { ...drafts.value }
     const sourceDraftAtStart = sourceDraft.value
+    const displayedAtStart = draftsFor(view.value)
+    const dirtyAtStart = new Set(
+      Object.entries(draftsAtStart)
+        .filter(([field, draft]) => draft !== displayedAtStart[field])
+        .map(([field]) => field),
+    )
+    const restoreDrafts = (
+      draftsAfterEdit: Record<string, string>,
+      sourceDraftAfterEdit: string,
+    ) => {
+      for (const [field, draft] of Object.entries(draftsAfterEdit)) {
+        if (dirtyAtStart.has(field) || draft !== draftsAtStart[field]) {
+          drafts.value[field] = draft
+        }
+      }
+      if (
+        sourceDraftAtStart !== '' ||
+        sourceDraftAfterEdit !== sourceDraftAtStart
+      ) {
+        sourceDraft.value = sourceDraftAfterEdit
+      }
+    }
     try {
       const next = (await setKnowledge({
         settings: change(settings),
@@ -85,24 +111,14 @@ function changeAsync(
       const draftsAfterEdit = { ...drafts.value }
       const sourceDraftAfterEdit = sourceDraft.value
       show(next)
-      for (const [field, draft] of Object.entries(draftsAfterEdit)) {
-        if (draft !== draftsAtStart[field]) drafts.value[field] = draft
-      }
-      if (sourceDraftAfterEdit !== sourceDraftAtStart) {
-        sourceDraft.value = sourceDraftAfterEdit
-      }
+      restoreDrafts(draftsAfterEdit, sourceDraftAfterEdit)
       return true
     } catch (error) {
       toast.error(errString(error))
       const draftsAfterEdit = { ...drafts.value }
       const sourceDraftAfterEdit = sourceDraft.value
       await reloadAsync()
-      for (const [field, draft] of Object.entries(draftsAfterEdit)) {
-        if (draft !== draftsAtStart[field]) drafts.value[field] = draft
-      }
-      if (sourceDraftAfterEdit !== sourceDraftAtStart) {
-        sourceDraft.value = sourceDraftAfterEdit
-      }
+      restoreDrafts(draftsAfterEdit, sourceDraftAfterEdit)
       return false
     }
   }
