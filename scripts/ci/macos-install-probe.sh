@@ -56,10 +56,10 @@ echo "program: $executable $version, $(file -b "$program")"
 
 if xattr -p com.apple.quarantine "$app" > /dev/null 2>&1; then
   echo "quarantine: set (Gatekeeper asks before the first start); removed as 'Open Anyway' does"
+  xattr -dr com.apple.quarantine "$app"
 else
   echo "quarantine: not set (the file did not come through a browser)"
 fi
-xattr -dr com.apple.quarantine "$app"
 
 start=("$program")
 if [ "$rosetta" = true ]; then
