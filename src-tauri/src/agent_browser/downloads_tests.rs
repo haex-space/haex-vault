@@ -4,8 +4,8 @@ use serde_json::json;
 
 use super::cdp::Event;
 use super::downloads::{
-    folder, frames_of, move_into, numbered, report_of, safe_name, upload_path, Report, State, Step,
-    Tracker, UploadRefusal, LIMIT,
+    folder, frames_of, move_into, numbered, report_of, safe_name, upload_path, Claims, Report,
+    State, Step, Tracker, UploadRefusal, LIMIT,
 };
 use crate::caller::Caller;
 use crate::files::access::{AgentGrants, DeviceGrant};
@@ -22,6 +22,7 @@ fn event(method: &str, params: serde_json::Value) -> Event {
 fn began(guid: &str) -> Report {
     Report::Began {
         guid: guid.to_owned(),
+        frame: "main".to_owned(),
         name: "Rechnung.pdf".to_owned(),
     }
 }
@@ -124,6 +125,7 @@ fn only_a_download_of_the_tab_counts() {
         report_of(&ours, &frames),
         Some(Report::Began {
             guid: "g1".to_owned(),
+            frame: "inner".to_owned(),
             name: "a.pdf".to_owned()
         })
     );
@@ -212,6 +214,60 @@ fn a_download_the_website_ended_fails() {
         tracker.feed(progress("g1", 0, 5, State::Canceled)),
         Step::Canceled
     );
+}
+
+fn tab() -> Vec<String> {
+    vec!["main".to_owned()]
+}
+
+#[test]
+fn a_download_no_running_call_claims_is_refused() {
+    let claims = Claims::default();
+    assert!(!claims.wanted("g1", "main"), "no call runs");
+    let call = claims.open(tab());
+    assert!(
+        !claims.wanted("g1", "main"),
+        "decided before the call began"
+    );
+    assert!(!claims.wanted("g2", "another tab"));
+    assert_eq!(claims.follow(call, "g3", "main"), Some(Vec::new()));
+    assert!(
+        claims.wanted("g3", "main"),
+        "the watcher agrees with the call"
+    );
+    assert!(!claims.wanted("g4", "main"), "a call follows one download");
+    assert_eq!(claims.follow(call, "g4", "main"), None);
+    claims.keep(call, "g3");
+    assert!(claims.close(call).is_empty(), "the kept download stays");
+    assert!(!claims.wanted("g5", "main"), "the call ended");
+}
+
+#[test]
+fn downloads_given_to_a_call_and_not_kept_are_cancelled() {
+    let claims = Claims::default();
+    let call = claims.open(tab());
+    // The watcher saw two downloads of the tab before the call saw either.
+    assert!(claims.wanted("g1", "main"));
+    assert!(claims.wanted("g2", "main"));
+    assert_eq!(
+        claims.follow(call, "g2", "main"),
+        Some(vec!["g1".to_owned()])
+    );
+    assert_eq!(
+        claims.close(call),
+        ["g2"],
+        "the call ended before it kept g2"
+    );
+}
+
+#[test]
+fn two_calls_in_one_tab_follow_one_download_each() {
+    let claims = Claims::default();
+    let first = claims.open(tab());
+    let second = claims.open(tab());
+    assert_eq!(claims.follow(first, "g1", "main"), Some(Vec::new()));
+    assert_eq!(claims.follow(second, "g1", "main"), None);
+    assert_eq!(claims.follow(second, "g2", "main"), Some(Vec::new()));
 }
 
 fn external() -> Caller {

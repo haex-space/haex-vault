@@ -154,7 +154,11 @@ async fn a_download_no_call_follows_is_cancelled() {
     };
     let page = files_page(&scene).await;
     let tab = page.result["tab"].as_str().unwrap().to_owned();
-    let work = scene.browser.downloads_dir().await.expect("the browser runs");
+    let work = scene
+        .browser
+        .downloads_dir()
+        .await
+        .expect("the browser runs");
 
     // A plain click, not `browser.download`: the website starts 150 MB and holds the line open.
     let big = element(&page, "Großen Download starten");
@@ -167,7 +171,10 @@ async fn a_download_no_call_follows_is_cancelled() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    assert!(scene.site.count("GET", "/big.bin") > 0, "the download began");
+    assert!(
+        scene.site.count("GET", "/big.bin") > 0,
+        "the download began"
+    );
     // The first 64 KB arrive at once; without the cancel they stay for the minute the site holds.
     tokio::time::sleep(Duration::from_secs(1)).await;
     let mut left = Vec::new();

@@ -6,9 +6,11 @@
 //! the user allowed it. An upload takes only a file the agent's file rights reach, and says the same
 //! for a file that is not there as for one it may not take.
 
+use std::collections::{HashMap, VecDeque};
 use std::fs::OpenOptions;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 
@@ -140,7 +142,11 @@ pub fn move_into(source: &Path, dir: &Path, name: &str) -> io::Result<(PathBuf, 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Report {
     /// A download began in one of the frames haex-vault watches.
-    Began { guid: String, name: String },
+    Began {
+        guid: String,
+        frame: String,
+        name: String,
+    },
     Progress {
         guid: String,
         /// `0` when the website did not say.
@@ -176,6 +182,7 @@ pub fn report_of(event: &Event, frames: &[String]) -> Option<Report> {
             }
             Some(Report::Began {
                 guid: text("guid")?,
+                frame,
                 name: text("suggestedFilename").unwrap_or_default(),
             })
         }
@@ -227,7 +234,7 @@ impl Tracker {
     /// Takes in `report`; the first download that begins is the one, any other is ignored.
     pub fn feed(&mut self, report: Report) -> Step {
         match report {
-            Report::Began { guid, name } => {
+            Report::Began { guid, name, .. } => {
                 if self.guid.is_some() {
                     return Step::Wait;
                 }
@@ -265,6 +272,133 @@ impl Tracker {
                 }
             }
         }
+    }
+}
+
+/// How many refused downloads [`Claims`] remembers, so a page that starts one download after the
+/// other does not make it grow without end.
+const REFUSED_KEPT: usize = 1024;
+
+/// Which `browser.download` call follows which download (research R11). The browser saves every
+/// download of every page; one that no running call claims is cancelled at once, so a page cannot
+/// fill the disk with a download nobody asked for. The watcher of the whole browser and the call
+/// both ask when they see a download begin; the first one decides, the other gets the same answer.
+#[derive(Debug, Default)]
+pub struct Claims {
+    inner: Mutex<ClaimsInner>,
+}
+
+#[derive(Debug, Default)]
+struct ClaimsInner {
+    next: u64,
+    /// The running calls, in the order they began.
+    open: Vec<OpenClaim>,
+    /// The call each download that began belongs to, `None` for a refused one.
+    decided: HashMap<String, Option<u64>>,
+    /// The refused downloads in `decided`, oldest first.
+    refused: VecDeque<String>,
+}
+
+#[derive(Debug)]
+struct OpenClaim {
+    id: u64,
+    frames: Vec<String>,
+    /// The downloads given to this call: the one it follows and those it does not want.
+    guids: Vec<String>,
+    followed: bool,
+    kept: Option<String>,
+}
+
+impl ClaimsInner {
+    /// The call the download `guid` from `frame` belongs to: the first running call whose tab
+    /// has the frame and that follows no download yet.
+    fn owner(&mut self, guid: &str, frame: &str) -> Option<u64> {
+        if let Some(owner) = self.decided.get(guid) {
+            return *owner;
+        }
+        let owner = self
+            .open
+            .iter_mut()
+            .find(|claim| !claim.followed && claim.frames.iter().any(|f| f == frame))
+            .map(|claim| {
+                claim.guids.push(guid.to_owned());
+                claim.id
+            });
+        self.decided.insert(guid.to_owned(), owner);
+        if owner.is_none() {
+            self.refused.push_back(guid.to_owned());
+            if self.refused.len() > REFUSED_KEPT {
+                if let Some(oldest) = self.refused.pop_front() {
+                    self.decided.remove(&oldest);
+                }
+            }
+        }
+        owner
+    }
+}
+
+impl Claims {
+    fn inner(&self) -> std::sync::MutexGuard<'_, ClaimsInner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A `browser.download` call begins: the downloads that begin in `frames` from now on may be
+    /// its own. Returns the call's id.
+    pub fn open(&self, frames: Vec<String>) -> u64 {
+        let mut inner = self.inner();
+        inner.next += 1;
+        let id = inner.next;
+        inner.open.push(OpenClaim {
+            id,
+            frames,
+            guids: Vec::new(),
+            followed: false,
+            kept: None,
+        });
+        id
+    }
+
+    /// Whether a running call takes the download `guid` that began in `frame`; `false`: cancel it.
+    pub fn wanted(&self, guid: &str, frame: &str) -> bool {
+        self.inner().owner(guid, frame).is_some()
+    }
+
+    /// Call `id` follows the download `guid` that began in `frame`: the other downloads given to
+    /// the call, to cancel; `None` when the download is not the call's.
+    pub fn follow(&self, id: u64, guid: &str, frame: &str) -> Option<Vec<String>> {
+        let mut inner = self.inner();
+        if inner.owner(guid, frame) != Some(id) {
+            return None;
+        }
+        let claim = inner.open.iter_mut().find(|claim| claim.id == id)?;
+        claim.followed = true;
+        let others = claim.guids.iter().filter(|g| *g != guid).cloned().collect();
+        claim.guids.retain(|g| g == guid);
+        Some(others)
+    }
+
+    /// Call `id` kept the download `guid`.
+    pub fn keep(&self, id: u64, guid: &str) {
+        if let Some(claim) = self.inner().open.iter_mut().find(|claim| claim.id == id) {
+            claim.kept = Some(guid.to_owned());
+        }
+    }
+
+    /// Call `id` ended: the downloads it was given and did not keep, to cancel.
+    pub fn close(&self, id: u64) -> Vec<String> {
+        let mut inner = self.inner();
+        let Some(at) = inner.open.iter().position(|claim| claim.id == id) else {
+            return Vec::new();
+        };
+        let claim = inner.open.remove(at);
+        for guid in &claim.guids {
+            inner.decided.remove(guid);
+        }
+        claim
+            .guids
+            .into_iter()
+            .filter(|guid| claim.kept.as_ref() != Some(guid))
+            .collect()
     }
 }
 

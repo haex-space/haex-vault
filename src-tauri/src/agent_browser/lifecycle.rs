@@ -1,6 +1,7 @@
 //! Starting the browser, watching it for an unexpected end and stopping it in order.
 
-use super::cdp::browser;
+use super::cdp::{browser, Connection, Event};
+use super::downloads::Claims;
 use super::error::{BrowserError, Result};
 use super::process::Launch;
 use super::{dns, process};
@@ -8,6 +9,7 @@ use super::{save, AgentBrowser, Running, StartConfig, CLOSE_GRACE};
 use crate::vault_gate::VaultGate;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 impl AgentBrowser {
     pub(super) async fn start(&self, config: StartConfig) -> Result<Running> {
@@ -59,6 +61,7 @@ impl AgentBrowser {
                 return Err(error);
             }
         };
+        let launched_events = launched.events;
         let process = Arc::new(launched.process);
         let child = config
             .gate
@@ -74,6 +77,11 @@ impl AgentBrowser {
             _child: child,
         };
         self.watch(&run);
+        tokio::spawn(refuse_unclaimed(
+            Arc::clone(&run.connection),
+            launched_events,
+            self.download_claims(),
+        ));
         if let Some(watch) = self.filter_watch() {
             let connection = Arc::clone(&run.connection);
             tokio::spawn(async move { watch.cover_existing(&connection).await });
@@ -177,5 +185,30 @@ impl AgentBrowser {
         let workdir = run.workdir.clone();
         let _ = tokio::task::spawn_blocking(move || workdir.remove()).await;
         saved
+    }
+}
+
+/// Cancels every download no running `browser.download` call takes (research R11): a page cannot
+/// fill the disk with a download nobody asked for. Ends with the connection.
+async fn refuse_unclaimed(
+    connection: Arc<Connection>,
+    mut events: UnboundedReceiver<Event>,
+    claims: Arc<Claims>,
+) {
+    while let Some(event) = events.recv().await {
+        if event.method != "Browser.downloadWillBegin" {
+            continue;
+        }
+        let params = &event.params;
+        let (Some(guid), Some(frame)) = (params["guid"].as_str(), params["frameId"].as_str())
+        else {
+            continue;
+        };
+        if !claims.wanted(guid, frame) {
+            log::info!("agent browser: cancelled a download no browser.download call started");
+            if let Err(error) = browser::cancel_download(&connection, guid).await {
+                log::warn!("agent browser: cancelling a download: {error}");
+            }
+        }
     }
 }
