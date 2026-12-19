@@ -29,7 +29,6 @@ export const LOCATION_PATHS: Record<string, string> = {
   'storage.connection': '/storage/connections/new',
   'storage.storage': '/storage/connections/c1/storages/new',
   'storage.remove': '/storage/remove/connection/c1',
-  contacts: '/contacts',
   chat: '/chat',
   extensions: '/extensions',
   'extensions.browserBridge': '/extensions/browser-bridge',

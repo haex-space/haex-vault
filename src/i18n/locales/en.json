@@ -1085,13 +1085,9 @@
         "title": "Federation",
         "keywords": "devices vault synchronization sync"
       },
-      "contacts": {
-        "title": "Contacts",
-        "keywords": "contacts address book phone book people groups"
-      },
       "chat": {
         "title": "Chat",
-        "keywords": "chat messages contacts files Blossom server attachments"
+        "keywords": "chat messages contacts files Blossom server attachments blocked unblock"
       },
       "developer": {
         "title": "Developer",
@@ -1888,16 +1884,6 @@
         "changedHint": "Open the storage and test it: the test shows both fingerprints."
       }
     },
-    "contacts": {
-      "open": "Open contacts",
-      "count": "No contacts yet | One contact | {count} contacts",
-      "blocked": {
-        "title": "Blocked vaults",
-        "since": "Blocked since {at}",
-        "unblock": "Unblock",
-        "history": "View history"
-      }
-    },
     "chat": {
       "server": {
         "label": "Blossom server for files",
@@ -1926,6 +1912,12 @@
       "groups": {
         "files": "Files",
         "messages": "Messages"
+      },
+      "blocked": {
+        "title": "Blocked vaults",
+        "since": "Blocked since {at}",
+        "unblock": "Unblock",
+        "history": "View history"
       },
       "allowStrangers": {
         "label": "Allow requests from strangers",
@@ -5008,8 +5000,7 @@
       "show": "Show sidebar",
       "hide": "Hide sidebar",
       "all": "All contacts",
-      "sync": "Phone sync",
-      "settings": "Settings"
+      "sync": "Phone sync"
     },
     "search": {
       "placeholder": "Search contacts",
