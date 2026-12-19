@@ -131,7 +131,8 @@ async fn an_expired_registration_dialog_mutes_nobody() {
 async fn a_registration_no_window_heard_mutes_nobody() {
     let mut fx = fixture();
     let (server, base) = http_server(&mut fx).await;
-    fx.prompts.set_emitter(Arc::new(|_: &str, _: &RegistrationQuestion| false));
+    fx.prompts
+        .set_emitter(Arc::new(|_: &str, _: &RegistrationQuestion| false));
     let wait = authorize(&base).await;
     assert_eq!(redirect_error(wait).await.as_deref(), Some("access_denied"));
     window_answers(&mut fx);
