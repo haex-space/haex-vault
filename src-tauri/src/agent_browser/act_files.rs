@@ -17,7 +17,8 @@ use super::{element_gone, Acting, Target};
 use crate::agent_browser::calls::{browser_error, site_of, tab_error};
 use crate::agent_browser::cdp::{browser as cdp_browser, input, Connection, Event};
 use crate::agent_browser::downloads::{
-    frames_of, move_into, report_of, safe_name, upload_path, Step, Tracker, UploadRefusal,
+    frames_of, move_into, report_of, safe_name, upload_path, Claims, Report, Step, Tracker,
+    UploadRefusal,
 };
 use crate::agent_browser::error::BrowserError;
 use crate::agent_browser::prompts::{BrowserPromptKind, BrowserQuestion, Effect};
@@ -26,24 +27,32 @@ use crate::agent_browser::submit::{element_asks, shown};
 use crate::agent_browser::tab::{Tab, TabError, LOAD_TIMEOUT};
 use crate::chat::tools::native_action::{NativeError, NativeReply};
 
-/// Cancels a download nobody takes any more: the call ended (stop, error) before it was kept.
-struct Unclaimed {
+/// The downloads one call claims: when the call ends (kept, stop, error), every one it did not keep
+/// is cancelled.
+struct Claim {
     connection: Arc<Connection>,
-    guid: Option<String>,
-    kept: bool,
+    claims: Arc<Claims>,
+    id: u64,
 }
 
-impl Drop for Unclaimed {
+impl Drop for Claim {
     fn drop(&mut self) {
-        let (Some(guid), false) = (self.guid.take(), self.kept) else {
-            return;
-        };
-        let connection = Arc::clone(&self.connection);
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move {
+        cancel(&self.connection, self.claims.close(self.id));
+    }
+}
+
+/// Cancels the downloads `guids`; the browser removes their files.
+fn cancel(connection: &Arc<Connection>, guids: Vec<String>) {
+    if guids.is_empty() {
+        return;
+    }
+    let connection = Arc::clone(connection);
+    if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+        runtime.spawn(async move {
+            for guid in guids {
                 let _ = cdp_browser::cancel_download(&connection, &guid).await;
-            });
-        }
+            }
+        });
     }
 }
 
@@ -96,6 +105,13 @@ impl Acting<'_> {
             .unwrap_or_else(|_| vec![tab.target.clone()]);
         tab.take_refusal();
         let events = self.connection.subscribe(None);
+        // After the subscription: every download given to the call reaches its events.
+        let claims = self.tools.download_claims();
+        let claim = Claim {
+            connection: Arc::clone(self.connection),
+            id: claims.open(frames.clone()),
+            claims,
+        };
         let clicked = self
             .session
             .own(input::click(
@@ -106,7 +122,7 @@ impl Acting<'_> {
             ))
             .await;
         let followed = match clicked {
-            Ok(()) => self.follow(tab, &frames, events, &target).await,
+            Ok(()) => self.follow(tab, &frames, events, &target, &claim).await,
             Err(error) => Err(browser_error(error)),
         };
         self.session.disarm();
@@ -120,13 +136,9 @@ impl Acting<'_> {
         frames: &[String],
         mut events: mpsc::UnboundedReceiver<Event>,
         target: &Target,
+        claim: &Claim,
     ) -> Result<NativeReply, NativeError> {
         let mut tracker = Tracker::default();
-        let mut unclaimed = Unclaimed {
-            connection: Arc::clone(self.connection),
-            guid: None,
-            kept: false,
-        };
         let (answer_to, mut answer) = oneshot::channel::<Result<(), NativeError>>();
         let mut answer_to = Some(answer_to);
         // An open question closes its dialog when the call ends without its answer.
@@ -160,10 +172,16 @@ impl Acting<'_> {
                     let Some(report) = report_of(&event, frames) else {
                         continue;
                     };
+                    if let Report::Began { guid, frame, .. } = &report {
+                        // Another call's download, or one the watcher already cancelled.
+                        let Some(others) = claim.claims.follow(claim.id, guid, frame) else {
+                            continue;
+                        };
+                        cancel(self.connection, others);
+                    }
                     match tracker.feed(report) {
                         Step::Wait => continue,
-                        Step::Progress => {}
-                        Step::Began => unclaimed.guid = tracker.guid.clone(),
+                        Step::Progress | Step::Began => {}
                         Step::Ask(bytes) => {
                             let question = BrowserQuestion {
                                 kind: BrowserPromptKind::Download,
@@ -213,9 +231,10 @@ impl Acting<'_> {
                 }
             }
         }
-        let kept = self.keep(&tracker).await;
-        unclaimed.kept = kept.is_ok();
-        let (path, size) = kept?;
+        let (path, size) = self.keep(&tracker).await?;
+        if let Some(guid) = &tracker.guid {
+            claim.claims.keep(claim.id, guid);
+        }
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())

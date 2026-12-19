@@ -121,6 +121,13 @@ impl BrowserTools {
         self.browser.downloads_dir().await
     }
 
+    /// Which `browser.download` call follows which download.
+    pub(in crate::agent_browser) fn download_claims(
+        &self,
+    ) -> Arc<crate::agent_browser::downloads::Claims> {
+        self.browser.download_claims()
+    }
+
     /// The app as the browser tools see it.
     pub(in crate::agent_browser) fn env(&self) -> &Arc<dyn super::BrowserEnv> {
         &self.env
