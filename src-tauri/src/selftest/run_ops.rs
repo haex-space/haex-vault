@@ -4,17 +4,24 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Serialize;
 use ts_rs::TS;
+use uuid::Uuid;
 
+use super::extension_backend::VaultExtensionBackend;
+use super::extension_discovery::TestExtension;
+use super::extension_suite::ExtensionRef;
 use super::guard::RunGuard;
 use super::report::{self, Environment, Report};
 use super::runner::{self, RunHost, RunPlan};
+use super::runner_extensions::ExtensionPlan;
 use super::store;
 use super::suite::Suite;
 use super::KIND;
 use crate::error::{HaexError, Result};
+use crate::extensions::agent_tools::tool::Links;
 use crate::local_data::clear::{authorize, clear_rows, ClearEnv};
 use crate::local_data::report::LocalDataReport;
 use crate::vault_gate::VaultDb;
@@ -80,6 +87,106 @@ pub fn select(suites: Vec<Suite>, ids: &[String]) -> Result<Vec<Suite>> {
         .collect())
 }
 
+/// The id a choice uses for a suite of an extension: the extension and the suite, joined by `/`. The
+/// app's own suite ids hold no `/`, so the two never meet.
+pub fn ext_suite_id(extension: Uuid, suite: &str) -> String {
+    format!("{extension}/{suite}")
+}
+
+/// The suites of one extension the person chose.
+pub struct ExtensionChoice {
+    pub extension: TestExtension,
+    /// Their ids, in the order of the extension's manifest.
+    pub suites: Vec<String>,
+}
+
+/// What a start chose: app suites, and suites of extensions.
+pub struct Selection {
+    pub suites: Vec<Suite>,
+    pub extensions: Vec<ExtensionChoice>,
+}
+
+/// [`select`] for a choice that may include suites of the extensions in `found`. An unknown suite or
+/// extension, or an empty choice, is refused. Extensions keep their order, and each one's suites
+/// the order of its manifest.
+pub fn select_all(
+    suites: Vec<Suite>,
+    found: &[TestExtension],
+    ids: &[String],
+) -> Result<Selection> {
+    if ids.is_empty() {
+        return Err(invalid("choose at least one suite".to_owned()));
+    }
+    let (of_extensions, of_app): (Vec<String>, Vec<String>) =
+        ids.iter().cloned().partition(|id| id.contains('/'));
+    let suites = if of_app.is_empty() {
+        Vec::new()
+    } else {
+        select(suites, &of_app)?
+    };
+    let known = |id: &String| {
+        found.iter().any(|ext| {
+            ext.suites
+                .iter()
+                .any(|suite| ext_suite_id(ext.id, &suite.id) == *id)
+        })
+    };
+    if let Some(unknown) = of_extensions.iter().find(|id| !known(id)) {
+        return Err(invalid(format!("there is no suite {unknown}")));
+    }
+    let extensions = found
+        .iter()
+        .filter_map(|ext| {
+            let chosen: Vec<String> = ext
+                .suites
+                .iter()
+                .filter(|suite| of_extensions.contains(&ext_suite_id(ext.id, &suite.id)))
+                .map(|suite| suite.id.clone())
+                .collect();
+            (!chosen.is_empty()).then(|| ExtensionChoice {
+                extension: ext.clone(),
+                suites: chosen,
+            })
+        })
+        .collect();
+    Ok(Selection { suites, extensions })
+}
+
+/// What a run is given to run: the suites of the app and the extensions with their suites.
+pub struct Chosen {
+    pub suites: Vec<Suite>,
+    pub extensions: Vec<ExtensionPlan>,
+}
+
+/// How long one suite of an extension may take: the frame opens, the suite runs, its results are
+/// written.
+pub const EXTENSION_SUITE_DEADLINE: Duration = Duration::from_secs(120);
+
+/// What the runner needs for the extensions that were chosen: the call goes through `links`, the
+/// results are read from `db`.
+pub fn extension_plans(
+    db: &VaultDb,
+    links: &Arc<dyn Links>,
+    choices: Vec<ExtensionChoice>,
+) -> Vec<ExtensionPlan> {
+    choices
+        .into_iter()
+        .map(|choice| ExtensionPlan {
+            extension: ExtensionRef {
+                id: choice.extension.id.to_string(),
+                name: choice.extension.title.clone(),
+            },
+            suites: choice.suites,
+            backend: Arc::new(VaultExtensionBackend::new(
+                db.clone(),
+                Arc::clone(links),
+                choice.extension,
+            )),
+            deadline: EXTENSION_SUITE_DEADLINE,
+        })
+        .collect()
+}
+
 /// Admits a run, and when the gate and the guard let it in, runs it in the background. A refusal
 /// comes back at once with its reason and writes nothing. `after` runs when the run has ended.
 pub async fn begin_run(
@@ -88,7 +195,7 @@ pub async fn begin_run(
     run_id: &str,
     vault_kind: &str,
     reference_device: bool,
-    suites: Vec<Suite>,
+    chosen: Chosen,
     after: impl FnOnce() + Send + 'static,
 ) -> Result<()> {
     let running = runner::admit(&*host, guard, run_id).await?;
@@ -97,9 +204,9 @@ pub async fn begin_run(
         let plan = RunPlan {
             run_id: run_id.clone(),
             vault_kind,
-            suites: &suites,
+            suites: &chosen.suites,
             reference_device,
-            extensions: &[],
+            extensions: &chosen.extensions,
         };
         if let Err(error) = runner::run(&*host, running, plan).await {
             log::warn!(target: super::run_log::TARGET, "{} failed: {error}", super::run_log::tag(&run_id));

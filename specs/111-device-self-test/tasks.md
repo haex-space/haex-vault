@@ -75,7 +75,7 @@ research.md ("Answers, 2026-12-..") with file and function names, so the code ta
 - [x] T005 [P] Find the tables the replica reads for outbound changes (R10): `haex_crdt_dirty_tables`, the change log and the
       progress vectors, read in `sync/replica.rs`. Record exactly which rows and columns make up "what the sync would send".
 - [x] T006 [P] Read `src-tauri/src/extensions/agent_tools/` (`tool.rs`, `frame_request.rs`, `registration.rs`) and decide how
-      the app calls `selftest.run` without the agent's per-call prompt (R7): call the registry's link directly, or add a
+      the app calls `selftest_run` without the agent's per-call prompt (R7): call the registry's link directly, or add a
       host caller with the same limits. Record the decision and the limits.
 - [x] T007 [P] Decide where the embedded bundle of the test extension lives in the app's resources and what it adds to the
       installers (R7), and record it.
@@ -264,7 +264,7 @@ refused addresses and close appear with outcomes from the real frame.
       name; rows with an unknown outcome, over-long text, non-finite numbers are dropped and counted in `droppedRows` with
       the reason; at most 500 rows and 256 KiB per run and extension; after harvesting every buffer row of the run is
       deleted; text is never markup.
-- [ ] T046 [US3] Implement `extension_suite.rs` until T045 passes: the call of `selftest.run` per T006's decision, the raw read
+- [x] T046 [US3] Implement `extension_suite.rs` until T045 passes: the call of `selftest_run` per T006's decision, the raw read
       of the extension's `selftest_results_no_sync`, validation, storing into the core table with `source` set; a frame that
       does not start is a failed check with the reason, a call over its deadline is a failed check that says where it
       stopped, and the app's own suites still run (US3 scenarios 2 and 3).
@@ -272,10 +272,13 @@ refused addresses and close appear with outcomes from the real frame.
       behind the trait `ExtensionBackend`, tested with a fake. Stage F2: `runner_extensions.rs` runs the suites of the
       extensions of a `RunPlan` after the app's own (a stop or developer mode off skips them, one skipped result per
       suite), records and counts what they deliver, and `Summary.dropped` keeps what the limits dropped, which the report
-      shows as `droppedRows`. Still open for F3: the real backend (the call through `ExtensionTool` and a `Links` that
-      opens the frame, the raw read and delete of the extension's table), finding the extensions that declare
-      `selftest.suites`, and the call from the commands._
-- [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest.run`
+      shows as `droppedRows`. Stage F3: `extension_discovery.rs` finds the
+      installed, enabled extensions that declare the tool `selftest_run` with the effect `read` and a `selftest.suites`
+      block in the manifest; `extension_backend.rs` calls the tool through an `ExtensionTool` and a frame the way an agent's
+      call does, and reads and deletes the extension's table on the raw connection; `selftest_start` takes the suites of an
+      extension as `<extension id>/<suite id>` next to the app's. A row must name the suite that was called. The page
+      does not list them yet (T050)._
+- [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest_run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).
 - [ ] T048 [US3] The file stream suite of the extension: the same checks as

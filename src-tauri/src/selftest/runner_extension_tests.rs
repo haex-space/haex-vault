@@ -28,6 +28,10 @@ struct FakeExtension {
     rows: Vec<RawRow>,
     omitted: u64,
     call: Result<(), CallFailure>,
+    /// The suite called last: the rows the fake answers with belong to it.
+    suite: Mutex<String>,
+    /// Answer with the rows as they are, whatever suite they name.
+    keep_suite: bool,
     asked: Mutex<Vec<Asked>>,
 }
 
@@ -37,6 +41,8 @@ impl FakeExtension {
             rows,
             omitted: 0,
             call: Ok(()),
+            suite: Mutex::new(String::new()),
+            keep_suite: false,
             asked: Mutex::new(Vec::new()),
         }
     }
@@ -54,6 +60,7 @@ impl ExtensionBackend for FakeExtension {
         suite: &str,
         _deadline: Duration,
     ) -> Result<(), CallFailure> {
+        *self.suite.lock().unwrap() = suite.to_owned();
         self.asked.lock().unwrap().push(Asked::Call {
             run_id: run_id.to_owned(),
             suite: suite.to_owned(),
@@ -66,8 +73,21 @@ impl ExtensionBackend for FakeExtension {
             .lock()
             .unwrap()
             .push(Asked::Read(run_id.to_owned()));
+        let suite = self.suite.lock().unwrap().clone();
         Ok(RawRows {
-            rows: self.rows.clone(),
+            rows: self
+                .rows
+                .iter()
+                .cloned()
+                .map(|row| RawRow {
+                    suite: if self.keep_suite {
+                        row.suite
+                    } else {
+                        Some(suite.clone())
+                    },
+                    ..row
+                })
+                .collect(),
             omitted: self.omitted,
         })
     }
@@ -308,4 +328,23 @@ async fn the_proof_that_nothing_synced_covers_the_extension_suites_too() {
     assert_eq!(rows[0].source, "ext-1");
     assert_eq!(rows[1].check_id, "sync-proof.nothing-synced");
     assert_eq!(rows[1].seq, 2);
+}
+
+#[tokio::test]
+async fn a_result_that_names_another_suite_than_the_one_called_is_dropped() {
+    let host = FakeHost::new();
+    let mut backend = FakeExtension::new(vec![raw(1, "media", "passed")]);
+    backend.keep_suite = true;
+    let extensions = [extension_plan(Arc::new(backend), &["files", "media"])];
+
+    start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
+        .await
+        .expect("run");
+
+    // The first call is for `files` and the row names `media`: dropped. The second call is for
+    // `media`: kept.
+    assert_eq!(host.results().len(), 1);
+    let dropped = summary_of(&host).dropped.expect("dropped rows");
+    assert_eq!(dropped[0].reason, "unknown suite");
+    assert_eq!(dropped[0].count, 1);
 }

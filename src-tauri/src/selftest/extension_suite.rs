@@ -1,7 +1,7 @@
 //! Suites delivered by an extension (spec 111 R7, R8, contracts/test-extension.md).
 //!
 //! An extension that follows the contract writes its results into its own table
-//! `selftest_results_no_sync`; the app calls its tool `selftest.run`, reads the rows of the run,
+//! `selftest_results_no_sync`; the app calls its tool `selftest_run`, reads the rows of the run,
 //! validates every one, keeps the valid ones labelled with the extension, counts the rest with the
 //! reason, and empties the buffer. The extension is not trusted: its rows are a claim, bounded in
 //! number, size and form, and shown as text only (FR-011).
@@ -25,9 +25,9 @@ pub const MAX_BYTES: usize = 256 * 1024;
 /// without reading a table a hostile extension filled.
 pub const READ_LIMIT: usize = 2 * MAX_ROWS;
 
-const MAX_CHECK_ID: usize = 128;
-const MAX_NAME: usize = 256;
-const MAX_DETAIL: usize = 8 * 1024;
+pub(super) const MAX_CHECK_ID: usize = 128;
+pub(super) const MAX_NAME: usize = 256;
+pub(super) const MAX_DETAIL: usize = 8 * 1024;
 const MAX_DURATION_MS: i64 = 3_600_000;
 const OUTCOMES: [&str; 5] = [
     "passed",
@@ -78,7 +78,7 @@ pub struct Harvest {
 /// app adds when the call or the buffer went wrong.
 pub type Delivered = Harvest;
 
-/// Why a call of `selftest.run` did not end well.
+/// Why a call of `selftest_run` did not end well.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FailureKind {
     /// The frame did not start (a policy, the web view): nothing ran.
@@ -99,7 +99,7 @@ pub struct CallFailure {
 /// What the app needs from the extension and its table.
 #[async_trait]
 pub trait ExtensionBackend: Send + Sync {
-    /// Calls `selftest.run` for `suite` and waits for its end or `deadline`.
+    /// Calls `selftest_run` for `suite` and waits for its end or `deadline`.
     async fn call(&self, run_id: &str, suite: &str, deadline: Duration) -> Result<(), CallFailure>;
     /// Reads at most `limit` rows of `run_id`, in `seq` order.
     async fn read_rows(&self, run_id: &str, limit: usize) -> Result<RawRows, String>;

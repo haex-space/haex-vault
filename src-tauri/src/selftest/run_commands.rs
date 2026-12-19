@@ -10,12 +10,14 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::declaration;
+use super::extension_discovery::find;
 use super::guard::RUN;
 use super::host::{HostEvent, VaultHost};
 use super::report::{result_of, Environment, ReportResult};
 use super::run_log::DiagnosticLevel;
 use super::run_ops::{
-    begin_run, delete_run, read_report, save_report, select, suite_infos, SuiteInfo,
+    begin_run, delete_run, extension_plans, read_report, save_report, select_all, suite_infos,
+    Chosen, SuiteInfo,
 };
 use super::runner::RunHost;
 use super::store::{self, RunSummary};
@@ -25,6 +27,8 @@ use super::window_checks::{
 };
 use super::{EVENT_PROGRESS, EVENT_STATE, EVENT_WINDOW_CHECKS};
 use crate::error::{HaexError, Result};
+use crate::extensions::agent_tools::frame_request::WindowLinks;
+use crate::extensions::agent_tools::tool::Links;
 use crate::files::media::MediaServer;
 use crate::files::streaming::BytesSource;
 use crate::local_data::clear::ClearEnv;
@@ -188,8 +192,12 @@ pub async fn selftest_start(
     let published = state.is_published_test_vault();
     let classified = state.published_test_vault_classified();
 
+    let found = db
+        .read(move |q| find(q, device).map_err(Into::into))
+        .await?;
+
     // Validate the request before registering media grants in the shared media server.
-    select(suites::all(&Env::default()), &suites)?;
+    select_all(suites::all(&Env::default()), &found, &suites)?;
 
     let media = media.inner().clone();
     let files = serve_media(&media, &run_id);
@@ -236,9 +244,24 @@ pub async fn selftest_start(
             }
         }
     };
-    let chosen = select(suites::all(&env), &suites)?;
+    let chosen = select_all(suites::all(&env), &found, &suites)?;
+    let links: Arc<dyn Links> = Arc::new(WindowLinks(app.clone()));
+    let extensions = extension_plans(&db, &links, chosen.extensions);
     let kind = if published { "published" } else { "custom" };
-    if let Err(refused) = begin_run(host, &RUN, &run_id, kind, reference, chosen, cleanup).await {
+    if let Err(refused) = begin_run(
+        host,
+        &RUN,
+        &run_id,
+        kind,
+        reference,
+        Chosen {
+            suites: chosen.suites,
+            extensions,
+        },
+        cleanup,
+    )
+    .await
+    {
         media.release_tab(&run_id);
         return Err(refused);
     }

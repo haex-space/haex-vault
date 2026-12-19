@@ -52,7 +52,7 @@ pub(super) async fn walk_extensions(
                 run_suite(
                     &*extension.backend,
                     &extension.extension,
-                    &extension.suites,
+                    std::slice::from_ref(suite),
                     suite,
                     &plan.run_id,
                     extension.deadline,
