@@ -10,6 +10,7 @@ pub mod cleanup;
 pub mod commands;
 pub mod declaration;
 pub mod eligibility;
+pub mod extension_suite;
 pub mod guard;
 pub mod host;
 pub mod owner;
@@ -48,6 +49,10 @@ mod declaration_tests;
 #[cfg(test)]
 #[path = "eligibility_tests.rs"]
 mod eligibility_tests;
+#[cfg(test)]
+#[path = "extension_suite_tests.rs"]
+mod extension_suite_tests;
+
 #[cfg(test)]
 #[path = "guard_tests.rs"]
 mod guard_tests;
