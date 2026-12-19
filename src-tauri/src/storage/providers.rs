@@ -37,6 +37,22 @@ pub struct Provider {
     /// transcription adapter). Defaults to `Chat` for every row that
     /// predates this column (migration `0016_providers_add_capability`).
     pub capability: ProviderCapability,
+    /// False while the person has switched the provider off (spec 121 FR-013): it is not offered,
+    /// started or contacted, and everything stored for it is kept. Every row from before the
+    /// column (migration `0080_providers_enabled` and `0081_providers_display_name`) is on.
+    pub enabled: bool,
+    /// A name the person chose (spec 121 FR-014); `None` or empty means `name`.
+    pub display_name: Option<String>,
+}
+
+impl Provider {
+    /// The name shown to a person: the display name when there is one, else `name`.
+    pub fn shown_name(&self) -> &str {
+        match self.display_name.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => name,
+            _ => &self.name,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,8 +114,9 @@ impl ProviderCapability {
 pub fn insert_provider(tx: &mut CrdtTransaction<'_>, p: &Provider) -> haex_crdt::Result<usize> {
     tx.execute(
         "INSERT INTO providers \
-           (id, kind, adapter, name, base_url, credentials, created_at, capability) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+           (id, kind, adapter, name, base_url, credentials, created_at, capability, \
+            enabled, display_name) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             p.id.to_string(),
             p.kind.as_str(),
@@ -109,6 +126,8 @@ pub fn insert_provider(tx: &mut CrdtTransaction<'_>, p: &Provider) -> haex_crdt:
             p.credentials,
             p.created_at,
             p.capability.as_str(),
+            p.enabled,
+            p.display_name,
         ],
     )
 }
@@ -117,7 +136,8 @@ pub fn insert_provider(tx: &mut CrdtTransaction<'_>, p: &Provider) -> haex_crdt:
 pub fn update_provider(tx: &mut CrdtTransaction<'_>, p: &Provider) -> haex_crdt::Result<usize> {
     tx.execute(
         "UPDATE providers SET kind = ?1, adapter = ?2, name = ?3, base_url = ?4, \
-         credentials = ?5, created_at = ?6, capability = ?7 WHERE id = ?8",
+         credentials = ?5, created_at = ?6, capability = ?7, enabled = ?8, display_name = ?9 \
+         WHERE id = ?10",
         params![
             p.kind.as_str(),
             p.adapter,
@@ -126,6 +146,8 @@ pub fn update_provider(tx: &mut CrdtTransaction<'_>, p: &Provider) -> haex_crdt:
             p.credentials,
             p.created_at,
             p.capability.as_str(),
+            p.enabled,
+            p.display_name,
             p.id.to_string(),
         ],
     )
@@ -184,6 +206,31 @@ pub fn set_adapter(
     tx.execute(
         "UPDATE providers SET adapter = ?1 WHERE id = ?2",
         params![adapter, id.to_string()],
+    )
+}
+
+/// Switches a provider on or off (spec 121 FR-013); nothing else of the row changes.
+pub fn set_enabled(
+    tx: &mut CrdtTransaction<'_>,
+    id: Uuid,
+    enabled: bool,
+) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET enabled = ?1 WHERE id = ?2",
+        params![enabled, id.to_string()],
+    )
+}
+
+/// Sets or clears (`None`) a provider's display name (spec 121 FR-014); the id and the stored name
+/// stay as they are.
+pub fn set_display_name(
+    tx: &mut CrdtTransaction<'_>,
+    id: Uuid,
+    display_name: Option<&str>,
+) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET display_name = ?1 WHERE id = ?2",
+        params![display_name, id.to_string()],
     )
 }
 
@@ -273,7 +320,8 @@ pub fn find_provider_by_kind_and_capability(
 /// Lists all providers ordered by creation time (oldest first).
 pub fn list_providers(q: &mut impl Query) -> haex_crdt::Result<Vec<Provider>> {
     q.query_map(
-        "SELECT id, kind, adapter, name, base_url, credentials, created_at, capability \
+        "SELECT id, kind, adapter, name, base_url, credentials, created_at, capability, \
+                enabled, display_name \
          FROM providers ORDER BY created_at ASC",
         &[],
         row_to_provider,
@@ -283,7 +331,8 @@ pub fn list_providers(q: &mut impl Query) -> haex_crdt::Result<Vec<Provider>> {
 /// Fetches one provider by id.
 pub fn get_provider(q: &mut impl Query, id: Uuid) -> haex_crdt::Result<Option<Provider>> {
     q.query_row(
-        "SELECT id, kind, adapter, name, base_url, credentials, created_at, capability \
+        "SELECT id, kind, adapter, name, base_url, credentials, created_at, capability, \
+                enabled, display_name \
          FROM providers WHERE id = ?1",
         params![id.to_string()],
         row_to_provider,
@@ -315,5 +364,7 @@ fn row_to_provider(row: &haex_crdt::rusqlite::Row<'_>) -> Result<Provider> {
                 format!("unknown provider capability: {capability_str}").into(),
             )
         })?,
+        enabled: row.get::<_, i64>(8)? != 0,
+        display_name: row.get(9)?,
     })
 }

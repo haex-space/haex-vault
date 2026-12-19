@@ -73,6 +73,8 @@ async fn active_profile_with(fx: &Fixture, model: &str, rights: Rights) -> Uuid 
                     credentials: None,
                     created_at: 1,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             models::upsert_model(

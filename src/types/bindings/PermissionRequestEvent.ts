@@ -34,7 +34,11 @@ onDevice: boolean, },
  * For `model` (spec 055): the models of the vault that fit the job, the proposed one
  * (`target`) first. The user picks one and the effort it is used with.
  */
-models?: Array<{ id: string, name: string, provider: string, place: string, takesImages: boolean,
+models?: Array<{ id: string, name: string, provider: string,
+/**
+ * The id of the provider, which tells apart two providers with the same display name.
+ */
+providerId: string, place: string, takesImages: boolean,
 /**
  * A subscription: an agent with tools of its own, which the grant says to the user (FR-032).
  */

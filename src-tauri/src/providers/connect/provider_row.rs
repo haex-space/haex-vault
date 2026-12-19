@@ -23,11 +23,13 @@ pub(super) async fn upsert_delegate_provider(
     let db = active_database(state)?;
     let provider = write_delegate_provider(&db, vendor, name, credentials).await?;
 
-    // Fixed text only: the error may carry what the tool printed.
+    // Fixed text only: the error may carry what the tool printed. A provider that is switched off
+    // keeps the new sign-in but is not contacted (spec 121 FR-013).
     let tools = crate::cli_tools::tools_of_open_vault(app, state).ok();
-    if super::super::do_refresh_with(&db, &provider, tools, state.gate().children())
-        .await
-        .is_err()
+    if provider.enabled
+        && super::super::do_refresh_with(&db, &provider, tools, state.gate().children())
+            .await
+            .is_err()
     {
         log::warn!("cli_delegate model refresh after connect failed");
     }
@@ -75,6 +77,8 @@ pub(in super::super) async fn write_delegate_provider(
                     credentials: Some(credentials),
                     created_at: super::super::now_ms(),
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 };
                 storage::insert_provider(tx, &provider)?;
                 Ok(Some(provider))

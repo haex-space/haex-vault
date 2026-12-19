@@ -168,7 +168,7 @@ onVaultTablesChanged(['providers', 'models'], reloadAsync)
           <UiButton
             type="button"
             variant="outline"
-            :disabled="refreshing"
+            :disabled="refreshing || !server.enabled"
             data-testid="model-server-refresh"
             @click="refreshAsync"
           >
@@ -179,6 +179,11 @@ onVaultTablesChanged(['providers', 'models'], reloadAsync)
             }}
           </UiButton>
         </SettingsRow>
+        <SettingsProviderDisplayNameRow
+          :provider-id="server.id"
+          :display-name="server.displayName"
+          :default-name="server.defaultName"
+        />
       </SettingsGroup>
 
       <p class="px-1 text-sm text-muted-foreground">

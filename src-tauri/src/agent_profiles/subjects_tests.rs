@@ -156,6 +156,8 @@ async fn a_provider_model_names_its_provider_and_a_local_model_does_not() {
                 credentials: Some(vec![1]),
                 created_at: 1,
                 capability: ProviderCapability::Chat,
+                enabled: true,
+                display_name: None,
             },
         )?;
         upsert_model(

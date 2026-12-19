@@ -83,6 +83,8 @@ async fn disconnect_during_a_response_does_not_affect_that_response() {
         credentials: Some(b"fake-token".to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     };
     db.write(|tx| {
         storage::insert_provider(tx, &provider)?;

@@ -14,6 +14,12 @@ export interface Provider {
   baseUrl: string | null
   hasCredentials: boolean
   createdAt: number
+  /** False while the provider is switched off (spec 121 FR-013). */
+  enabled: boolean
+  /** The name the person chose (spec 121 FR-014); `name` already is the one to show. */
+  displayName: string | null
+  /** The name the provider was given: the default of an empty display name. */
+  defaultName: string
 }
 
 export interface AddProviderArgs {
@@ -115,6 +121,22 @@ export function useProviders() {
     await invoke('delete_provider', { id })
   }
 
+  /** Switches a provider on or off; its key, models, grants and memberships are kept. */
+  async function setEnabledAsync(
+    providerId: string,
+    enabled: boolean,
+  ): Promise<void> {
+    await invoke('set_provider_enabled', { providerId, enabled })
+  }
+
+  /** Sets the name a provider is shown under; an empty name clears it. */
+  async function setDisplayNameAsync(
+    providerId: string,
+    displayName: string | null,
+  ): Promise<void> {
+    await invoke('set_provider_display_name', { providerId, displayName })
+  }
+
   /** Re-fetches the given provider's model list and replaces its cache. */
   async function refreshModelsAsync(
     providerId: string,
@@ -190,6 +212,8 @@ export function useProviders() {
     listAsync,
     addAsync,
     deleteAsync,
+    setEnabledAsync,
+    setDisplayNameAsync,
     refreshModelsAsync,
     listModelsAsync,
     setModelCapabilitiesAsync,

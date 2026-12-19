@@ -77,6 +77,8 @@ fn anthropic_provider(base_url: String) -> Provider {
         credentials: Some(b"sk-test".to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 
@@ -266,6 +268,8 @@ mod delegate_rows {
             credentials: Some(Vec::new()),
             created_at: 0,
             capability: ProviderCapability::Chat,
+            enabled: true,
+            display_name: None,
         }
     }
 

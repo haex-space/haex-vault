@@ -23,8 +23,14 @@ const speed = useTransferSpeed(() =>
   progress.value?.phase === 'downloading' ? progress.value.bytesDone : null,
 )
 
+/** The name the person chose for the provider, else the vendor's own. */
+const title = computed(
+  () => delegate.provider.value?.displayName?.trim() || delegate.label.value,
+)
+
 const state = computed(() =>
   vendorState({
+    enabled: delegate.provider.value?.enabled,
     status: status.value,
     progress: progress.value,
     speedText: speed.value === null ? null : formatSpeed(speed.value),
@@ -59,7 +65,10 @@ const showView = computed(
     <template v-else-if="showView">
       <SettingsProviderStatusSection
         :vendor="vendor"
-        :title="delegate.label.value"
+        :title="title"
+        :default-name="delegate.label.value"
+        :provider-id="delegate.provider.value?.id ?? null"
+        :display-name="delegate.provider.value?.displayName ?? null"
         :state="state"
         :status="status"
         :progress="progress"

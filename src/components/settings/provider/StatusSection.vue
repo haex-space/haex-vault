@@ -29,6 +29,11 @@ const props = defineProps<{
   status?: CliToolStatus
   progress?: CliToolProgress
   approvalsUnverified: boolean
+  /** The stored provider of this vendor, if any: only a stored provider can be renamed. */
+  providerId?: string | null
+  displayName?: string | null
+  /** What the provider is called without a display name. */
+  defaultName: string
   connected: boolean
   connecting: boolean
   removing: boolean
@@ -173,6 +178,12 @@ function confirmRemove() {
       icon="lucide:laptop"
       :title="t('settings.providers.view.environment')"
       :description="t('settings.providers.view.environmentThisDevice')"
+    />
+    <SettingsProviderDisplayNameRow
+      v-if="providerId"
+      :provider-id="providerId"
+      :display-name="displayName ?? null"
+      :default-name="defaultName"
     />
     <SettingsRow
       v-for="(note, index) in state.notes"

@@ -30,12 +30,13 @@ pub(crate) struct Candidate {
     pub ceiling: Level,
 }
 
-/// The models of the vault that can take a job: the chat models of every provider, whatever their
-/// source (spec 055 FR-031): a local one, one with an address, a connected subscription.
+/// The models of the vault that can take a job: the chat models of every provider that is switched
+/// on, whatever their source (spec 055 FR-031, spec 121 FR-013): a local one, one with an address,
+/// a connected subscription.
 pub(crate) fn job_models(q: &mut impl Query) -> Result<Vec<JobModel>> {
     let providers: HashMap<Uuid, Provider> = list_providers(q)?
         .into_iter()
-        .filter(|p| p.capability == ProviderCapability::Chat)
+        .filter(|p| p.capability == ProviderCapability::Chat && p.enabled)
         .map(|p| (p.id, p))
         .collect();
     Ok(list_all_models(q)?

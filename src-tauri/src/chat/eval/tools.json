@@ -968,6 +968,44 @@
     }
   },
   {
+    "toolName": "settings_provider_setEnabled",
+    "actionId": "settings.provider.setEnabled",
+    "description": "Switch a provider on or off. A provider that is off is not offered to the chat, the model picker, extension grants or agents, and is not started or contacted; its sign-in or address, models, grants and profile are kept.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["providerId", "enabled"]
+    },
+    "effect": "write",
+    "core": false,
+    "titles": {
+      "de": "Anbieter ein- oder ausschalten",
+      "en": "Switch a provider on or off"
+    }
+  },
+  {
+    "toolName": "settings_provider_setDisplayName",
+    "actionId": "settings.provider.setDisplayName",
+    "description": "Set the name a provider is shown under, at most 80 characters; an empty name clears it and the provider is shown under the name it was given. The provider keeps its id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string" },
+        "displayName": { "type": "string" }
+      },
+      "required": ["providerId", "displayName"]
+    },
+    "effect": "write",
+    "core": false,
+    "titles": {
+      "de": "Anzeigenamen eines Anbieters festlegen",
+      "en": "Set a provider's display name"
+    }
+  },
+  {
     "toolName": "passwords_items_search",
     "actionId": "passwords.items.search",
     "description": "Search the saved logins (credentials) of the password manager by title, tag name or folder name, e.g. for the entry behind \"my Netflix password\". Returns id, title, tag names, folder name and whether the entry has a one-time code; logins are the default and type pass or any adds the cards and tickets (a pass has no secret for you: its codes are never returned). It never returns usernames, addresses or any secret. To show the user a password, open its entry with wm_app_open, appId \"system.passwords\" and at \"/entry/<id>\"; a card or ticket opens in the app Wallet, appId \"system.wallet\", at \"/entry/<id>\".",

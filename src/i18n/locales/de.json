@@ -2013,7 +2013,13 @@
         "environment": "Umgebung",
         "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
         "models": "Modelle",
-        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen.",
+        "displayName": "Anzeigename",
+        "displayNameTooLong": "Höchstens {max} Zeichen.",
+        "enabled": "{name} einschalten"
+      },
+      "state": {
+        "off": "Ausgeschaltet"
       }
     },
     "localModels": {
@@ -3073,6 +3079,10 @@
       "localData": {
         "clear": "Eine Art von Daten auf diesem Gerät löschen",
         "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
+      },
+      "provider": {
+        "setEnabled": "Anbieter ein- oder ausschalten",
+        "setDisplayName": "Anzeigenamen eines Anbieters festlegen"
       }
     },
     "scopes": {

@@ -236,6 +236,7 @@ use providers::connect::{
     cancel_cli_delegate_connect, cli_delegate_unverified_approvals, connect_cli_delegate,
     submit_cli_delegate_code, DelegateConnectState,
 };
+use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
 use providers::{
     add_provider, delete_provider, list_provider_models, list_providers, refresh_provider_models,
 };

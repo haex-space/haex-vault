@@ -1,0 +1,54 @@
+// The settings actions every provider has in its view (spec 121 US1, US2): switch it on or off and
+// give it a name of the person's own. Neither touches a key, a model, a grant or a membership.
+// Part of `SETTINGS_SERVER_ACTIONS` (and so of `SETTINGS_ACTIONS`); handlers in
+// `stores/settingsActionHandlers.ts`. Pure, relative `.ts` imports only.
+import type { ActionDefinition, JsonSchema } from './types.ts'
+
+const DONE: JsonSchema = {
+  type: 'object',
+  properties: { done: { type: 'boolean' } },
+}
+
+function provider(
+  spec: Pick<ActionDefinition, 'id' | 'description' | 'input'>,
+): ActionDefinition {
+  return {
+    titleKey: `actions.${spec.id}`,
+    target: 'none',
+    scope: 'settings.models',
+    agentCallable: true,
+    binding: 'global',
+    result: DONE,
+    effect: 'write',
+    ...spec,
+  }
+}
+
+export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
+  provider({
+    id: 'settings.provider.setEnabled',
+    description:
+      'Switch a provider on or off. A provider that is off is not offered to the chat, the model picker, extension grants or agents, and is not started or contacted; its sign-in or address, models, grants and profile are kept.',
+    input: {
+      type: 'object',
+      properties: {
+        providerId: { type: 'string' },
+        enabled: { type: 'boolean' },
+      },
+      required: ['providerId', 'enabled'],
+    },
+  }),
+  provider({
+    id: 'settings.provider.setDisplayName',
+    description:
+      'Set the name a provider is shown under, at most 80 characters; an empty name clears it and the provider is shown under the name it was given. The provider keeps its id.',
+    input: {
+      type: 'object',
+      properties: {
+        providerId: { type: 'string' },
+        displayName: { type: 'string' },
+      },
+      required: ['providerId', 'displayName'],
+    },
+  }),
+]
