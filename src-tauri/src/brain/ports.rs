@@ -77,6 +77,18 @@ impl VaultBlobs {
     fn path(&self, id: &BlobId) -> PathBuf {
         self.dir.join(id.as_str())
     }
+
+    fn staging_dir(&self) -> PathBuf {
+        self.dir.join(".staging")
+    }
+
+    fn clear_staging(&self) -> std::io::Result<()> {
+        match std::fs::remove_dir_all(self.staging_dir()) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 impl BlobPort for VaultBlobs {
@@ -87,9 +99,15 @@ impl BlobPort for VaultBlobs {
             return Ok(id);
         }
         std::fs::create_dir_all(&self.dir).map_err(blob_failed)?;
-        // Written beside the target and renamed, so a file under its hash is always complete.
-        let partial = self.dir.join(format!(".{id}.{}", Uuid::new_v4()));
-        std::fs::write(&partial, bytes).map_err(blob_failed)?;
+        // Isolated staging files can be reconciled on the next open after a process interruption.
+        let staging = self.staging_dir();
+        std::fs::create_dir_all(&staging).map_err(blob_failed)?;
+        let partial = staging.join(Uuid::new_v4().to_string());
+        if let Err(error) = std::fs::write(&partial, bytes) {
+            let _ = std::fs::remove_file(&partial);
+            return Err(blob_failed(error));
+        }
+        // Same filesystem: a file under its hash is always complete.
         std::fs::rename(&partial, &path).map_err(|error| {
             let _ = std::fs::remove_file(&partial);
             blob_failed(error)
@@ -105,7 +123,11 @@ impl BlobPort for VaultBlobs {
     }
 
     fn exists(&self, id: &BlobId) -> PortResult<bool> {
-        Ok(self.path(id).is_file())
+        match std::fs::metadata(self.path(id)) {
+            Ok(metadata) => Ok(metadata.is_file()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(blob_failed(error)),
+        }
     }
 
     fn delete(&self, id: &BlobId) -> PortResult<()> {
@@ -176,6 +198,13 @@ impl Ports {
         settings: Settings,
         device: Uuid,
     ) -> Result<Self, BrainError> {
+        let blobs = VaultBlobs::new(paths, vault);
+        blobs.clear_staging().map_err(|error| {
+            BrainError::Port(PortError::Failed {
+                port: "BlobPort",
+                detail: format!("could not clear staging files: {error}"),
+            })
+        })?;
         Ok(Self {
             permit: SettingsPermit::new(&settings),
             settings,
@@ -185,7 +214,7 @@ impl Ports {
             rules: Rules::builtin()?,
             fetch: NativeFetch::new(AccessRules::default(), SystemClock)?,
             pdf: VaultPdfText,
-            blobs: VaultBlobs::new(paths, vault),
+            blobs,
             clock: SystemClock,
         })
     }

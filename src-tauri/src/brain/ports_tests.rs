@@ -125,6 +125,18 @@ async fn a_full_copy_is_written_only_under_brain_and_touches_no_table() {
 }
 
 #[tokio::test]
+async fn opening_ports_clears_staging_files_left_by_an_interrupted_write() {
+    let f = fixture();
+    let staging = VaultPaths::new(f.dir.path()).brain(VAULT).join(".staging");
+    std::fs::create_dir_all(&staging).expect("staging directory");
+    std::fs::write(staging.join("abandoned"), b"partial blob").expect("partial write");
+
+    let _ports = ports(&f).await;
+
+    assert!(!staging.exists());
+}
+
+#[tokio::test]
 async fn env_device_is_this_devices_registered_vault_device_uuid() {
     let f = fixture();
     let registered = registered_device(&f);
