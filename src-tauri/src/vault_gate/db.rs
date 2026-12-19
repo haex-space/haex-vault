@@ -70,6 +70,22 @@ impl VaultDb {
             })?
     }
 
+    /// Runs `f` on the open database, for what the read view does not offer: a scan of the cells
+    /// the sync would send (spec 111, research R10). It must not write.
+    pub async fn with_database<R, F>(&self, f: F) -> Result<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&Database) -> haex_crdt::Result<R> + Send + 'static,
+    {
+        let this = self.clone();
+        tauri::async_runtime::spawn_blocking(move || f(&this.db))
+            .await
+            .map_err(|e| HaexError::CrdtInit {
+                reason: format!("vault scan join: {e}"),
+            })?
+            .map_err(Into::into)
+    }
+
     /// [`Self::write`] for callers already on a blocking thread.
     pub fn write_blocking<R>(
         &self,
