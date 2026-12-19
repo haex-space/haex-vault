@@ -68,7 +68,8 @@ class DocumentationChecksTest(unittest.TestCase):
                 '{"a": "/home/haex", "b": "C:\\\\Users\\\\Max\\\\x", "c": "/home/user/Documents"}\n'
             )
             (root / "notes.md").write_text(
-                "See `/Users/maria/Desktop` and `/home/anna/x`, `<vault>/home/run/`, `/home/...`.\n"
+                "See `/Users/maria/Desktop`, `/home/anna/x`, `/home/_builder/x`, "
+                "`<vault>/home/run/`, `/home/...`.\n"
             )
             (root / "src.ts").write_text("const p = '/home/bob'\n")
 
@@ -79,8 +80,11 @@ class DocumentationChecksTest(unittest.TestCase):
                 reported,
                 [
                     "- home folder of a machine in notes.md: /Users/maria",
+                    "- home folder of a machine in notes.md: /home/anna",
+                    "- home folder of a machine in notes.md: /home/_builder",
                     "- home folder of a machine in specs/999-x/runs/report.json: /home/haex",
                     "- home folder of a machine in specs/999-x/runs/report.json: C:\\\\Users\\\\Max",
+                    "- home folder of a machine in specs/999-x/runs/report.json: /home/user",
                 ],
             )
 
