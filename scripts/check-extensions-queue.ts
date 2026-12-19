@@ -24,6 +24,7 @@ function question(
     target,
     declared: false,
     deviceScoped: false,
+    allPorts: false,
     targetMissing: false,
     byAgent: false,
   }

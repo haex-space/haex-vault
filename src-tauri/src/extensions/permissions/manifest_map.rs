@@ -99,6 +99,10 @@ fn default_action(kind: PermissionKind) -> Option<&'static str> {
 fn normalise_action(kind: PermissionKind, action: &str) -> String {
     match (kind, action) {
         (_, "read_write") => "readWrite".to_owned(),
+        // `connect` is the action for a socket, not the HTTP method of that name (spec 123).
+        (PermissionKind::Web, method) if method.eq_ignore_ascii_case("connect") => {
+            "connect".to_owned()
+        }
         (PermissionKind::Web, method) => method.to_ascii_uppercase(),
         (_, other) => other.to_owned(),
     }

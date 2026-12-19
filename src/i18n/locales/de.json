@@ -3966,7 +3966,7 @@
       "replaceSameVersion": "Die Fassung {version} ist schon mit anderem Inhalt in der Vault. Welche läuft, wäre dann zufällig; installieren ersetzt sie auf allen Geräten.",
       "confirmReplace": "Vorhandene Fassung ersetzen",
       "permissions": "Berechtigungen",
-      "groupWide": "Weitreichend: enthält eine Berechtigung für alles dieser Art",
+      "groupWarn": "Mit Vorsicht: enthält eine Berechtigung für alles dieser Art oder für ein Programm auf diesem Computer oder ein Gerät in deinem Netzwerk",
       "groupCount": "{granted} von {total} angehakt",
       "agentTools": {
         "title": "Werkzeuge für den Agenten",
@@ -4035,6 +4035,12 @@
         "destructive": "löscht oder ist nicht rückgängig zu machen"
       },
       "everyMethod": "alle Anfragen",
+      "addressClass": {
+        "loopback": "Ein Programm auf diesem Computer",
+        "localNetwork": "Ein Gerät in deinem Netzwerk"
+      },
+      "allPorts": "{label}, jeder Port",
+      "unencrypted": "Die Verbindung ist nicht verschlüsselt.",
       "contactsGroup": "Kontakte der Gruppe „{name}“",
       "peers": {
         "description": "Kanäle zu derselben Erweiterung auf Geräten anderer Vaults öffnen. Mitspieler können bei direkter Verbindung die Netzwerkadresse dieses Geräts sehen."
@@ -4069,6 +4075,10 @@
       "byAgent": "Ausgelöst durch einen Aufruf des Agenten.",
       "targetMissing": "Die Erweiterung, deren Daten angefragt werden, ist nicht installiert.",
       "shellWarning": "Achtung: Mit dieser Berechtigung kann die Erweiterung Programme auf diesem Gerät ausführen.",
+      "loopbackWarning": "Achtung: Die Erweiterung würde ein Programm auf diesem Computer erreichen, das HaexVault nicht kontrolliert. Erlaube es nur, wenn du weißt, um welches Programm es geht.",
+      "loopbackAllPortsWarning": "Achtung: Die Erweiterung würde jedes Programm auf diesem Computer erreichen, das auf irgendeinem Port lauscht. HaexVault kontrolliert keines davon. Erlaube es nur, wenn du der Erweiterung alle anvertraust.",
+      "localNetworkWarning": "Achtung: Die Erweiterung würde ein Gerät in deinem Netzwerk erreichen, das HaexVault nicht kontrolliert. Erlaube es nur, wenn du weißt, um welches Gerät es geht.",
+      "localNetworkAllPortsWarning": "Achtung: Die Erweiterung würde jeden Dienst eines Geräts in deinem Netzwerk erreichen, auf jedem Port. HaexVault kontrolliert keinen davon. Erlaube es nur, wenn du der Erweiterung alle anvertraust.",
       "remember": "Merken",
       "scopeVault": "Gilt dann auf allen deinen Geräten.",
       "scopeDevice": "Gilt dann nur auf diesem Gerät. Auf deinen anderen Geräten fragt HaexVault erneut.",

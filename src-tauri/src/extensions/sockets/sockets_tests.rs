@@ -72,6 +72,13 @@ fn without_a_grant_the_question_names_the_address_and_repeats() {
         0,
         "nothing connected before an answer"
     );
+    // One question for both rounds, and it carries what the dialog warns with.
+    let questions = s.recorded.named("extension-permission-request");
+    assert_eq!(questions.len(), 1, "{questions:?}");
+    assert_eq!(questions[0]["target"], target.as_str(), "{questions:?}");
+    assert_eq!(questions[0]["addressClass"], "loopback", "{questions:?}");
+    assert_eq!(questions[0]["allPorts"], false, "{questions:?}");
+    assert_eq!(questions[0]["deviceScoped"], true, "{questions:?}");
 }
 
 #[test]

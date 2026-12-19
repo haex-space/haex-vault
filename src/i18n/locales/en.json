@@ -3966,7 +3966,7 @@
       "replaceSameVersion": "Version {version} is already in the vault with other content. Which one runs would then be chance; installing replaces it on all devices.",
       "confirmReplace": "Replace the existing version",
       "permissions": "Permissions",
-      "groupWide": "Far-reaching: contains a permission for everything of its kind",
+      "groupWarn": "Needs care: contains a permission for everything of its kind, or for a program on this computer or a device in your network",
       "groupCount": "{granted} of {total} ticked",
       "agentTools": {
         "title": "Tools for the agent",
@@ -4035,6 +4035,12 @@
         "destructive": "deletes or cannot be undone"
       },
       "everyMethod": "all requests",
+      "addressClass": {
+        "loopback": "A program on this computer",
+        "localNetwork": "A device in your network"
+      },
+      "allPorts": "{label}, every port",
+      "unencrypted": "The connection is not encrypted.",
       "contactsGroup": "Contacts in the group “{name}”",
       "peers": {
         "description": "Open channels to the same extension on devices of other vaults. Other players can see this device’s network address on a direct connection."
@@ -4069,6 +4075,10 @@
       "byAgent": "Triggered by a call of the agent.",
       "targetMissing": "The extension whose data is requested is not installed.",
       "shellWarning": "Caution: with this permission the extension can run programs on this device.",
+      "loopbackWarning": "Caution: the extension would reach a program on this computer that HaexVault does not control. Allow it only if you know which program it is.",
+      "loopbackAllPortsWarning": "Caution: the extension would reach every program on this computer that listens on any port. HaexVault controls none of them. Allow it only if you trust the extension with all of them.",
+      "localNetworkWarning": "Caution: the extension would reach a device in your network that HaexVault does not control. Allow it only if you know which device it is.",
+      "localNetworkAllPortsWarning": "Caution: the extension would reach every service of a device in your network, on any port. HaexVault controls none of them. Allow it only if you trust the extension with all of them.",
       "remember": "Remember",
       "scopeVault": "Then holds on all your devices.",
       "scopeDevice": "Then holds on this device only. HaexVault asks again on your other devices.",

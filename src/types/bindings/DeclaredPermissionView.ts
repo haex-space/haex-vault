@@ -10,6 +10,11 @@ export type DeclaredPermissionView = { kind: string, action: string, target: str
  */
 deviceScoped: boolean,
 /**
+ * For `web`: `loopback` (a program on this device) or `localNetwork` (a device in the own
+ * network) when the target is not public, and whether it names every port.
+ */
+addressClass?: string, allPorts: boolean,
+/**
  * For `agentTool`: the tool's title per locale, from the manifest.
  */
 titleDe?: string, titleEn?: string,
