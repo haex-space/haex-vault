@@ -121,7 +121,6 @@
     "firstOpen": {
       "loadFailed": {
         "title": "Something went wrong",
-        "description": "Reading the device information failed, so the device cannot be named yet.",
         "retry": "Try again"
       },
       "contact": {
@@ -5677,7 +5676,7 @@
       },
       "folderUnknown": "Encrypted folder",
       "sourcesUnavailable": "Other devices or received shares could not be loaded.",
-      "retrySources": "Retry",
+      "retrySources": "Load devices and shares again",
       "folderDescription": "Encrypted folder in “{storage}” · {status} · {reach}",
       "folderDescriptionDevice": "Encrypted folder on this device · {status} · {reach}",
       "reach": {
