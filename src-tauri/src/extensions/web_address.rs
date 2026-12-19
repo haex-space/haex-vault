@@ -22,7 +22,7 @@ use super::permissions::address_grant::{class_of_host, literal_ip};
 use super::permissions::store::candidates;
 use super::permissions::{Action, Decision, Permission, PermissionKind, WebRequest};
 use super::web::{check, decide};
-use crate::host_listeners::is_own;
+use crate::host_listeners::reaches_own_listener;
 use crate::net_class::AddressClass;
 use crate::vault_gate::VaultDb;
 
@@ -57,9 +57,7 @@ pub(super) fn refuse_own_peer(
     peer: Option<SocketAddr>,
 ) -> Result<(), BridgeError> {
     match peer {
-        Some(peer) if is_own(AddressClass::of_ip(peer.ip()), peer.port()) => {
-            Err(refused_address(action))
-        }
+        Some(peer) if reaches_own_listener(peer.ip(), peer.port()) => Err(refused_address(action)),
         _ => Ok(()),
     }
 }
@@ -205,7 +203,7 @@ impl<R: AddressResolver> Gate<'_, R> {
         let mut ask: Option<AddressClass> = None;
         for ip in found {
             let class = AddressClass::of_ip(ip);
-            if is_own(class, port) {
+            if reaches_own_listener(ip, port) {
                 continue;
             }
             match self.decide(action, &request.with_class(class)) {

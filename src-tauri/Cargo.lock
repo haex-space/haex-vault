@@ -4552,6 +4552,7 @@ dependencies = [
  "minijinja",
  "minijinja-contrib",
  "ndk-context",
+ "netdev 0.46.3",
  "nostr",
  "nostr-sdk",
  "notify",

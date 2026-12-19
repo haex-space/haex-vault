@@ -395,7 +395,7 @@ connection closes and no event reaches a frame afterwards.
 - **FR-015**: The host MUST refuse every port it listens on itself (the browser bridge, the local media
   server, the MCP server, and any service added later), for HTTP and for `connect`, whatever grant the extension holds,
   the form with all ports included. A port counts for every loopback spelling, and for a local-network address too
-  when the host bound that listener to a non-loopback address (so the device's own network address does not reach it). The refusal MUST NOT depend on a list that each new service has to join: the host
+  when the host bound that listener to a non-loopback address (so the device's own network address does not reach it). That holds for every address of one of the device's own interfaces, also a public one (a global IPv6 address of the device): it counts like a local-network address. The refusal MUST NOT depend on a list that each new service has to join: the host
   decides from the sockets it has open. The refusal answers like a refused loopback address (FR-021) and tells the
   extension nothing about which service is there. A listener that starts between the check and the
   connect is covered in part: after the connection is made, a peer address whose port is one of the host's own is
