@@ -197,6 +197,16 @@ impl Tx<'_> {
             .map_err(StoreError::from)
     }
 
+    /// Notes that a copy of the command with this nonce was refused `replay`; `false` when one
+    /// was already, so that a later copy gets no result and no log row of its own.
+    pub fn note_replay(&self, sender: &PeerKey, nonce: &str) -> Result<bool, StoreError> {
+        let changed = self.tx.execute(
+            "UPDATE nonces SET replayed = 1 WHERE sender = ?1 AND nonce = ?2 AND replayed = 0",
+            params![sender.0.as_slice(), nonce],
+        )?;
+        Ok(changed == 1)
+    }
+
     /// Runs handler work in a savepoint, rolling back its writes when `keep` rejects the reply.
     pub fn handler_savepoint<R>(
         &self,

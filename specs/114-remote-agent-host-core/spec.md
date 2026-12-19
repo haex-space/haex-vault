@@ -289,7 +289,8 @@ without repeating the spike.
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
 - **FR-004**: The host MUST refuse a command from a sender whose nonce it has seen before in a command that passed the
   validity check, accepted or refused, for as long as that command could still be valid, also after a restart of the
-  host. A different sender using the same nonce is a different command. A command whose transaction cannot commit
+  host. A different sender using the same nonce is a different command. Only the first replay copy is refused with a result and log
+  row; later copies get neither, so repeated delivery cannot grow the store. A command whose transaction cannot commit
   (FR-018) records no nonce; the same message sent again is evaluated anew. A refusal that says the command was not carried
   out now (`limitReached`, `storeUnavailable`) tells the controller to send it again later as a new command, with a fresh
   nonce (contracts/protocol.md, "Nonces").
@@ -321,8 +322,7 @@ without repeating the spike.
   commands still waiting in it, as does the end of the session; a cancelled command is logged `cancelled`, and a cancelled
   `answer` closes its request. A full queue refuses with `limitReached`. When local storage cannot commit a
   command, its refusal `storeUnavailable` is held and sent once the store can safely allocate a result sequence; a refusal
-  that is not held, or is lost in a restart, and a command of a sender not on the list beyond its first (FR-009), are the
-  exceptions to "exactly one result" (FR-018).
+  that is not held, or is lost in a restart, a command of a sender not on the list beyond its first (FR-009), and a copy of a used nonce after its first (FR-004), are the exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
   looks up in its own configuration; an unknown id is refused. Its agent MUST be one the host's configuration lists; an
   unknown agent is refused as `unknownAgent` and never reaches the launcher.
@@ -337,7 +337,7 @@ without repeating the spike.
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
   because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first; rows of a message that was logged
   and ignored (a type that is no command) are removed after 30 days as well. A command whose `storeUnavailable`
-  refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it. Messages of senders not on
+  refusal is not held or is lost in a restart (FR-018), and a copy of a used nonce after its first (FR-004), has no log row; the host's diagnostic log names it. Messages of senders not on
   the list are not logged row by row: each such sender has one row with a count, its first and last time and the type of
   its last message, for at most `UNLISTED_SENDERS_MAX` senders; the messages of every further sender are counted in one
   shared row. These rows are kept until the person deletes them.
