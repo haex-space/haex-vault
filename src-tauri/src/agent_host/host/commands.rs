@@ -291,6 +291,9 @@ impl Intake {
             ) {
                 Reply::Refused(reason)
             } else if tx.contains_nonce(&sender, &envelope.nonce)? {
+                if !tx.note_replay(&sender, &envelope.nonce)? {
+                    return Ok((Received::Dropped(Dropped::Replay), None));
+                }
                 Reply::Refused(Reason::Replay)
             } else {
                 // A refused command spends its nonce as well, so that a copy of it cannot run

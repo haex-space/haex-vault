@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use serde_json::json;
 
-use crate::agent_host::host::commands::Received;
+use crate::agent_host::host::commands::{Dropped, Received};
 use crate::agent_host::protocol::envelope::{Envelope, MessageType, Outcome, Reason};
 use crate::agent_host::testing::controller_rig::ControllerRig;
 use crate::agent_host::testing::fake_agent::Script;
@@ -146,6 +146,7 @@ async fn sc005_restarts_at_random_points_reuse_no_number_lose_no_event_and_accep
     let mut host = HostHarness::seeded([], 1, 1_000, rng.next_u64());
     let mut sessions: Vec<String> = Vec::new();
     let mut accepted: Vec<Envelope> = Vec::new();
+    let mut replayed: HashSet<String> = HashSet::new();
     let mut last_result_seq = 0;
 
     for round in 0..SC005_RESTARTS {
@@ -206,20 +207,30 @@ async fn sc005_restarts_at_random_points_reuse_no_number_lose_no_event_and_accep
                 "round {round}: no number reused or skipped"
             );
         }
-        // Every used nonce that is still valid is refused.
+        // Every used nonce that is still valid is refused: its first copy is answered `replay`,
+        // a later one dropped.
         let now = host.clock.now();
         accepted.retain(|envelope| envelope.expires_at > now);
         for envelope in &accepted {
-            assert_eq!(
-                host.send_from(0, envelope),
-                Received::Answered {
-                    result_seq: last_result_seq + 1,
-                    outcome: Outcome::Refused,
-                    reason: Some(Reason::Replay),
-                },
-                "round {round}"
-            );
-            last_result_seq += 1;
+            let received = host.send_from(0, envelope);
+            if replayed.insert(envelope.nonce.clone()) {
+                assert_eq!(
+                    received,
+                    Received::Answered {
+                        result_seq: last_result_seq + 1,
+                        outcome: Outcome::Refused,
+                        reason: Some(Reason::Replay),
+                    },
+                    "round {round}"
+                );
+                last_result_seq += 1;
+            } else {
+                assert_eq!(
+                    received,
+                    Received::Dropped(Dropped::Replay),
+                    "round {round}"
+                );
+            }
         }
         host.advance(i64::try_from(rng.below(20_000)).expect("small"))
             .await;

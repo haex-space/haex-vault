@@ -80,10 +80,13 @@ fn only_the_first_copy_of_a_used_nonce_is_answered_and_logged() {
     let rows = rig.store.command_log().expect("log").len();
 
     for _ in 0..3 {
-        let copy = rig.send(&command);
-        assert!(!matches!(copy, Received::Answered { .. }), "{copy:?}");
+        assert_eq!(rig.send(&command), Received::Dropped(Dropped::Replay));
     }
-    assert_eq!(rig.results_for(&controller()).len(), 2, "no result per copy");
+    assert_eq!(
+        rig.results_for(&controller()).len(),
+        2,
+        "no result per copy"
+    );
     assert_eq!(
         rig.store.command_log().expect("log").len(),
         rows,
