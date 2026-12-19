@@ -18,6 +18,7 @@ use crate::sync::wire::{write_value, Signature};
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::io::{AsyncRead, AsyncWrite};
+use zeroize::Zeroizing;
 
 /// Writes each page, waits until the new device has stored it, then sends the transfer record.
 /// `first_exchange` is false for a continuation after a break: the e2e hold of the pages
@@ -100,7 +101,7 @@ pub(super) async fn prepare(
     host: &Host<'_>,
     joiner: Joiner,
     as_main: bool,
-    resume_secret: [u8; 32],
+    resume_secret: Zeroizing<[u8; 32]>,
 ) -> Result<Prepared, LinkError> {
     let replica = Arc::clone(host.replica);
     let (own, vault, now) = (host.keys.clone(), host.vault, host.now_ms);
