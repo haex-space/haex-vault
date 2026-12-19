@@ -1,6 +1,13 @@
 // Pure helpers of `scripts/cli-tools/add-version.ts` (spec 094): turn a vendor's published
 // release data into a catalog entry, and insert it into `catalog.json`. No network, no process
 // is started here, so `scripts/check-cli-tools-catalog.ts` can test all of it.
+//
+// Maintainability exception (spaex 500-LoC rule): the pure helpers for all three vendors in one
+// module, so `check-cli-tools-catalog.ts` tests them without network; Abacus (spec 096) added zip
+// listings, platform selection and the Sigstore command. Split plan: `lib/abacus.ts` for the Abacus
+// part (`abacusKind` through `abacusEntry`, with `summariseZipListing`), `lib/codex.ts` for
+// `codexAssetName` through `codexEntry`; the catalog types, `compareSemver`, `claudeEntry`,
+// `insertVersion`, `catalogToWrite` and `catalogProblems` stay here.
 
 export type PlatformKey =
   | 'linux-x64'

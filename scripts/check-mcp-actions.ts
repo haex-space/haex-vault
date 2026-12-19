@@ -2,6 +2,12 @@
 // and the catalog rules the MCP server relies on. Rust refuses a whole push when one definition is
 // invalid, so the full list has to pass the same checks the built-in agent's share passes; the
 // guardrails of the MCP access must never reach any agent (FR-016).
+//
+// Maintainability exception (spaex 500-LoC rule): 25 tests of what the frontend pushes to the MCP
+// server and of the rights rows of an agent profile (specs 021, 065, 083). The rows were added here
+// because they produce the scopes the push carries. Split plan: move the rights-row tests (from
+// `every scope of "HaexVault bedienen" is in exactly one row` on, with `passwordRow`, `browserRow`
+// and `profileTakes`) to `check-mcp-rights-rows.ts`, added to `check:mcp-actions`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
