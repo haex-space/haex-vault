@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://haex.space/schemas/install-methods.json",
+  "title": "HaexVault install methods",
+  "description": "packaging/install-methods.json: every way the install page offers, with the commands it shows and the systems the release tests them on (spec 124, R8).",
+  "type": "object",
+  "required": ["version", "methods"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "Format version. The website ignores a file with an unknown version and keeps its last good copy."
+    },
+    "methods": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/method" }
+    }
+  },
+  "$defs": {
+    "method": {
+      "type": "object",
+      "required": ["id", "platform", "kind", "systems"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Stable key, also the website's translation key (installMethods.<platform>.<id>)."
+        },
+        "platform": { "enum": ["linux", "macos", "windows", "android"] },
+        "kind": {
+          "enum": ["repository", "download", "homebrew"],
+          "description": "repository: package manager with our repository; download: a release file; homebrew: the cask."
+        },
+        "recommended": { "type": "boolean", "default": false },
+        "files": {
+          "type": "array",
+          "description": "download: release file name patterns, '{version}' replaced. One test per file and system.",
+          "items": {
+            "type": "string",
+            "pattern": "^haexvault-\\{version\\}-[a-z0-9_.-]+$"
+          }
+        },
+        "commands": {
+          "type": "object",
+          "description": "repository and homebrew: shown on the page as they are and run by the tests as they are.",
+          "required": ["install", "update"],
+          "additionalProperties": false,
+          "properties": {
+            "install": {
+              "type": "string",
+              "description": "The whole snippet: trust the key, add the repository or tap, install."
+            },
+            "update": { "type": "string" }
+          }
+        },
+        "candidate": {
+          "type": "array",
+          "description": "repository and homebrew: literal replacements that turn the stable commands into the candidate channel's (contracts/candidate-channel.md). Each 'from' must occur in commands.install.",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "systems": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Where the tests run this method (research R5).",
+          "items": { "$ref": "#/$defs/system" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "download" } } },
+          "then": { "required": ["files"], "not": { "required": ["commands"] } }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "enum": ["repository", "homebrew"] } }
+          },
+          "then": { "required": ["commands", "candidate"] }
+        }
+      ]
+    },
+    "system": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Shown in the job name, e.g. 'Fedora 43'."
+        },
+        "image": {
+          "type": "string",
+          "description": "Linux: container image the test starts from."
+        },
+        "runner": {
+          "enum": ["ubuntu-24.04", "windows-latest", "macos-latest"],
+          "description": "Non-container systems; Android runs on ubuntu-24.04 with the emulator."
+        },
+        "emulation": {
+          "enum": ["rosetta", "android-arm64-translation"],
+          "description": "The file runs translated on this system (spec edge case); the test prints it."
+        }
+      },
+      "oneOf": [{ "required": ["image"] }, { "required": ["runner"] }]
+    }
+  }
+}
