@@ -7,11 +7,12 @@ use std::sync::Arc;
 use tauri::{AppHandle, Runtime};
 use tokio::sync::Notify;
 
-/// Builds the closure [`SyncNode::bind`] calls after applying a pull: finishes
-/// join records when a remote device-list update is evidence of host
-/// publication and tells the device view when the device list changed. Announcing the changed
-/// data to the frontend is not its job: `crate::vault_events` does that for every writer
-/// (FR-032).
+/// Builds the closure [`SyncNode::bind`] calls after applying a pull: merges device lists of one
+/// generation on a main device (FR-043), finishes join records when a remote device-list update
+/// is evidence of host publication and tells the device view when the device list changed.
+/// Announcing the changed data to the frontend is not its job: `crate::vault_events` does that
+/// for every writer (FR-032). `commits` is the vault's commit signal; a merged list is written
+/// behind `VaultDb`, so the sink raises it as a commit would.
 pub(super) fn applied_event_sink<R: Runtime>(
     app: AppHandle<R>,
     replica: Arc<Replica>,
@@ -19,6 +20,7 @@ pub(super) fn applied_event_sink<R: Runtime>(
     vault: [u8; 32],
     changed: Arc<tokio::sync::watch::Sender<u64>>,
     servers_wake: Arc<Notify>,
+    commits: Arc<Notify>,
 ) -> Arc<dyn Fn(std::collections::BTreeSet<String>) + Send + Sync> {
     Arc::new(move |tables| {
         // A server list that arrived by sync applies to the running endpoint and presence (spec 105);
@@ -35,6 +37,7 @@ pub(super) fn applied_event_sink<R: Runtime>(
         if let Some(Ok(held)) = tables.contains("device_lists").then(|| replica.hold()) {
             let replica = Arc::clone(&replica);
             let keys = keys.clone();
+            let (app, commits) = (app.clone(), Arc::clone(&commits));
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -43,6 +46,15 @@ pub(super) fn applied_event_sink<R: Runtime>(
                 match tokio::task::spawn_blocking(move || {
                     let _held = held;
                     let (replica, keys) = (replica, keys);
+                    let now_ms = u64::try_from(now).unwrap_or(0);
+                    match crate::sync::list_merge::merge_forks(&replica, &keys, vault, now_ms) {
+                        Ok(true) => {
+                            commits.notify_one();
+                            events::emit(&app, SYNC_DEVICES_CHANGED, ());
+                        }
+                        Ok(false) => {}
+                        Err(error) => log::warn!("sync: merging device lists failed: {error}"),
+                    }
                     crate::sync::link::host::drop_listed(&replica, vault)?;
                     crate::sync::link::join::finish_pending_after_host_publication(
                         &replica, &keys, vault, now,
