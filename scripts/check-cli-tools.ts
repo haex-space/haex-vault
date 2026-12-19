@@ -1,6 +1,13 @@
 // `pnpm check:cli-tools` (spec 094): what the Settings page and the chat say about the per-vault
 // CLI tools. The pure module is loaded with Node type stripping; the composable, the row and the
 // language files are read as text, because they need Vue and Tauri to run.
+//
+// Maintainability exception (spaex 500-LoC rule): 30 tests of spec 094 in three groups that grew
+// side by side: the install state and texts of the Settings page, the provider view (update, way
+// back, readiness), and the maintainer script's signing identity, Abacus entries and archive
+// listings. Split plan: move the maintainer-script tests (from `the signing identity accepts the
+// tag` on, with `HASH`, `tarSummary`, `zipSummary`, `measuredFor` and `verifyFixture`) to
+// `check-cli-tools-maintainer.ts`, run by `check:cli-tools` next to this file.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { runInNewContext } from 'node:vm'

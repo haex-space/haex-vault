@@ -4,6 +4,14 @@
 // tool that changes something asks the user itself (`confirmsItself`), so the general call prompt
 // does not ask twice; before anything is submitted it asks in Auto too. Pure, relative `.ts`
 // imports only.
+//
+// Maintainability exception (spaex 500-LoC rule): one catalog entry with its input schema for each
+// of the 25 browser tools of contracts/browser-tools.md, in one file so catalog and contract can be
+// read side by side. Split plan: by what a tool does: reading and navigation (`browser.open` to
+// `browser.press_key`, `browser.tabs.*`, `browser.wait`, `browser.takeover.request`) stay; pointer
+// and input (`browser.media` to `browser.select`, `browser.download`, `browser.upload`) go to
+// `browserInputActions.ts`, credentials and entries (`browser.credentials.*`, `browser.entry.fill`)
+// to `browserCredentialActions.ts`; `forDevice` and the shared schemas stay here.
 import type { ActionDefinition, JsonSchema } from './types.ts'
 
 const TAB: JsonSchema = {

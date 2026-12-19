@@ -1,6 +1,14 @@
 // `pnpm check:settings` (spec 023-settings-app): the settings registry, header back, color
 // scheme and the alias of the removed federation app (research R11). Pure modules, loaded with
 // Node type-stripping like check-wm-state.ts.
+//
+// Maintainability exception (spaex 500-LoC rule): 32 tests of the pure settings modules (registry,
+// header back, search, appearance values, devices, servers); one file because they share the locale
+// readers `flatKeys`, `localeTree`, `localeKeys` and `germanT`. Split plan: move the readers to
+// `scripts/lib/locales.ts`, the device tests (`device status` to `only a main device manages
+// devices`) to `check-settings-devices.ts` and the server and relay tests (from `server entries
+// list the built-in servers first` on) to `check-settings-servers.ts`; add both to
+// `check:settings`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
