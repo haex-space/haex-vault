@@ -242,6 +242,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:provider-models
 
+      - name: Check provider search
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:provider-search
+
       - name: Check model checks
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:model-checks

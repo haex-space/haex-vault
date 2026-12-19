@@ -185,7 +185,7 @@ then does the view hold every control.
   `shown_name()`; commands `set_provider_enabled`, `set_provider_display_name`; the `enabled` filter where a provider is offered
   or contacted (`model_jobs::candidates::job_models` for extension grants and agents, `refresh_all`, `load_api_key_model`, the
   chat model inventory); actions `settings.provider.setEnabled`, `settings.provider.setDisplayName` in
-  `settingsProviderActions.ts`; the switch on the row, the display name row in the vendor view and the endpoint view; e2e
+  `settingsProviderActions.ts`; the switch (first on the row, moved at the operator's request in stage F to the end of the Status row of the view: `provider/EnabledSwitch.vue`), the display name row in the vendor view and the endpoint view; e2e
   `provider-enabled`. The profile page (083) still lists a switched-off provider's models so a person can move them; they
   are offered to nothing.
 - **C** `feat/121-c-sign-out` (built; stacked on B): command `sign_out_cli_delegate` (`providers/sign_out.rs`: credentials
@@ -211,5 +211,10 @@ then does the view hold every control.
   list, `hidden_models::forget_provider`; FR-019); hidden models filtered in `useModelInventory` and `job_models`; actions
   `settings.provider.setModelsHidden` (agent callable) and `addModel`, `renameModel`, `removeModel` (user only); e2e
   `provider-models`.
-- **F** `feat/121-f-add-search`: "Add provider" row and flow replacing the temporary add form; settings search keywords and
-  `wm.app.open` for the provider views.
+- **F** `feat/121-f-add-provider` (built; stacked on E): `provider/AddSection.vue` (the row "Add provider": the vendors not
+  connected yet, from `lib/providers/addChoices.ts`, and "OpenAI-compatible server") and `provider/AddEndpointForm.vue` (the
+  former `ModelServersAddForm.vue`, now a form behind that row with Cancel; ids `provider-add-*`); the settings search finds
+  the provider views by name and maker (`lib/providers/searchEntries.ts`, `useProviderSearchEntries`, an `extras` argument of
+  `searchSettings`: the registry location has a route parameter and so no keywords of its own); `wm.app.open` already reaches
+  `/ai/providers/<vendor or id>` through the registry pattern, now covered by `pnpm check:provider-search`; e2e
+  `provider-add`.

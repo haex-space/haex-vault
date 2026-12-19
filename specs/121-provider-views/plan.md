@@ -160,7 +160,7 @@ _GATE: passes before research; re-checked after design (below)._
 | project rules (memory and specs): specs in English; no agent attribution in commits; worktrees under `.worktrees/`; "HaexVault" in user texts; every call site; tests carry diagnostics | Pass; tasks name them.                                                                                                |
 | 500-line limit                                                                                                                                                                          | Pass by construction: `DelegateRow` (471) is split, `settingsActions.ts` (598) does not grow.                         |
 
-**Post-design re-check**: unchanged; the one new decision (switch beside a navigating row) is inside `ui-design` and is
+**Post-design re-check**: unchanged; the one new decision (switch beside a navigating row; since stage F the switch is in the view's Status row and the row has none) is inside `ui-design` and is
 recorded in `DESIGN.md`.
 
 ## Stages
@@ -172,7 +172,7 @@ recorded in `DESIGN.md`.
 | C     | `feat/121-c-sign-out`       | FR-010                                                                                                          | command that clears a vendor's connection and its sign-in files, keeps the program | "Sign out"                                                                                                                                   |
 | D     | `feat/121-d-endpoint-view`  | US3, FR-017 to FR-019                                                                                           | change address and key command                                                     | endpoint view with the same frame                                                                                                            |
 | E     | `feat/121-e-models`         | US4, FR-020 to FR-024                                                                                           | `user_added` on models, hidden models preference                                   | the Models section                                                                                                                           |
-| F     | `feat/121-f-add-search`     | US5, US6, FR-025, FR-026                                                                                        | none                                                                               | "Add provider", settings search, agent open                                                                                                  |
+| F     | `feat/121-f-add-provider`   | US5, US6, FR-025, FR-026                                                                                        | none                                                                               | "Add provider", settings search, agent open                                                                                                  |
 
 Stages D to F are planned in detail when B is merged (as the AI settings rework did for its stages 3 and 4), because they read
 code that B changes (the provider payload, the catalog actions). Stage A is tasked below to the step.

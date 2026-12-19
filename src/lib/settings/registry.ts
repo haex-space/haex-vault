@@ -199,8 +199,8 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // "KI" gathers the models and the agents, grouped by task in the overview.
   categoryLocation('ai'),
   // "Anbieter": Claude, Codex and OpenAI-compatible endpoints (spec 055 US5) on one page; an
-  // endpoint's page is reached from its row, never searched for. An agent opens it with
-  // `wm.app.open`.
+  // endpoint's page is reached from its row. Its views have a route parameter, so the search gets
+  // them as data (`useProviderSearchEntries`, spec 121 US6); an agent opens one with `wm.app.open`.
   subView('ai.providers', 'ai/providers', 'ai', {
     icon: 'lucide:plug',
     group: 'chat',

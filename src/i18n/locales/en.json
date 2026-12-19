@@ -1969,7 +1969,6 @@
     "modelServers": {
       "intro": "A machine with a graphics card, a school server or a service with an OpenAI-compatible API (Ollama, vLLM, llama.cpp and others). HaexVault reads the server's models and offers them like the others.",
       "models": "no models | one model | {n} models",
-      "add": "Add a server",
       "name": "Name",
       "address": "Address",
       "addressHint": "Up to and including /v1, such as http://192.168.1.20:11434/v1 or https://openrouter.ai/api/v1.",
@@ -2022,6 +2021,22 @@
       "remove": "Remove"
     },
     "providers": {
+      "add": {
+        "title": "Add provider",
+        "description": "Connect a subscription or add an OpenAI-compatible server.",
+        "vendor": "Install and sign in",
+        "endpoint": "OpenAI-compatible server",
+        "endpointHint": "A machine of your own, a school server or a service such as OpenRouter.",
+        "cancel": "Cancel"
+      },
+      "search": {
+        "vendor": {
+          "claude": "Anthropic subscription CLI sign in install update",
+          "codex": "OpenAI ChatGPT subscription CLI sign in install update",
+          "abacusai": "Abacus ChatLLM RouteLLM subscription CLI sign in install update"
+        },
+        "endpoint": "OpenAI-compatible server endpoint address key models Ollama vLLM llama.cpp OpenRouter"
+      },
       "models": {
         "favorites": "Favorites",
         "hiddenGroup": "Hidden",

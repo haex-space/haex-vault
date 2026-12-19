@@ -55,6 +55,7 @@
     "check:cli-tools": "node --test scripts/check-cli-tools.ts",
     "check:provider-rows": "node --test scripts/check-provider-rows.ts",
     "check:provider-models": "node --test scripts/check-provider-models.ts",
+    "check:provider-search": "node --test scripts/check-provider-search.ts",
     "check:assistant": "node --test scripts/check-assistant-*.ts",
     "check:e2e-lib": "node --test scripts/e2e/lib/*.test.ts scripts/e2e/lib/platform/*.test.ts",
     "test:e2e": "scripts/with-nix-gl.sh node scripts/e2e/cli.ts",

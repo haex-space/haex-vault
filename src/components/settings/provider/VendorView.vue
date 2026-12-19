@@ -74,6 +74,7 @@ const showView = computed(
         :default-name="delegate.label.value"
         :provider-id="delegate.provider.value?.id ?? null"
         :display-name="delegate.provider.value?.displayName ?? null"
+        :enabled="delegate.provider.value?.enabled"
         :state="state"
         :status="status"
         :progress="progress"

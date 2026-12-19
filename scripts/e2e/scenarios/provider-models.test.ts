@@ -25,7 +25,7 @@ scenario('provider-models', {}, async (ctx) => {
         kind: 'api_key',
         name: 'models-endpoint',
         adapter: 'openai_compatible',
-        baseUrl: server.baseUrl,
+        baseUrl: `${server.baseUrl}/v1`,
         apiKey: randomUUID(),
       },
     }),
