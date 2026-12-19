@@ -25,6 +25,7 @@ import type { ChatSearchHit } from '@bindings/ChatSearchHit'
 import type { Message, SendMessageArgs } from '~/composables/useChat'
 import type { PendingPrompt } from '~/lib/chat/prompts'
 import { promptSubscriptions } from '~/composables/useChatChoices'
+import { useVoiceTranscript } from '~/composables/useVoiceTranscript'
 import { followsAfterScroll } from '~/lib/chat/scrollFollow'
 
 const wm = useWindowManagerStore()
@@ -100,6 +101,14 @@ const {
 const peers = useConversations(errString)
 const { activePeerId } = peers
 const newContactOpen = ref(false)
+// "Verlauf" of the agent: its button is in the window's header, the list hangs from the agent's row.
+const historyOpen = ref(false)
+watch(
+  () => activePeerId.value !== null,
+  (peerOpen) => {
+    if (peerOpen) historyOpen.value = false
+  },
+)
 
 const { attachments, addAttachments, addPasted, removeAttachment } =
   useComposerAttachments(chat, displayModelId, errString, lastError)
@@ -227,39 +236,15 @@ const activeMessages = computed<Message[]>(() => {
   return messagesByThread.value[activeThreadId.value] ?? []
 })
 
-// Spec 066 T127: a spoken session can show its transcript instead of its messages. A search hit
-// in "Verlauf" opens the session with the transcript at that entry; another session starts with
-// its messages.
-const transcriptOpen = ref(false)
-// `request` counts the selections, so choosing the same hit again scrolls to it again.
-const transcriptFocus = ref<{ id: string; request: number } | null>(null)
-let focusRequests = 0
-let pendingTranscript: { threadId: string; id: string } | null = null
-const activeIsVoice = computed(
-  () =>
-    threads.value.find((thread) => thread.id === activeThreadId.value)
-      ?.origin === 'voice',
-)
-watch(activeThreadId, (threadId) => {
-  const pending = pendingTranscript
-  pendingTranscript = null
-  const hit = pending?.threadId === threadId ? pending : null
-  transcriptOpen.value = hit !== null
-  transcriptFocus.value = hit ? { id: hit.id, request: ++focusRequests } : null
-})
-// Closing the transcript returns to the newest message.
-watch(transcriptOpen, (isOpen) => {
-  if (!isOpen) void scrollToBottom({ force: true })
-})
-function openTranscript(hit: { threadId: string; id: string }) {
-  if (hit.threadId === activeThreadId.value) {
-    transcriptOpen.value = true
-    transcriptFocus.value = { id: hit.id, request: ++focusRequests }
-    return
-  }
-  pendingTranscript = hit
-  void ui.openConversation(hit.threadId)
-}
+// Spec 066 T127: a spoken session can show its transcript instead of its messages; the button is in
+// the window's header.
+const { transcriptOpen, transcriptFocus, activeIsVoice, openTranscript } =
+  useVoiceTranscript({
+    threads,
+    activeThreadId,
+    scrollToBottom: () => scrollToBottom({ force: true }),
+    openConversation: (threadId) => ui.openConversation(threadId),
+  })
 
 /** Whether the viewport follows new content: true while the reader is at its end, false once
  * they scrolled up to read earlier messages. */
@@ -482,7 +467,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ChatSidebarLayout @new-conversation="newContactOpen = true">
+  <ChatSidebarLayout
+    :header="{
+      agentOpen: activePeerId === null,
+      busy,
+      voiceSession: activeIsVoice,
+      transcriptOpen,
+      historyOpen,
+    }"
+    @new-contact="newContactOpen = true"
+    @new-session="ui.newConversation"
+    @history="historyOpen = !historyOpen"
+    @transcript="transcriptOpen = !transcriptOpen"
+  >
     <template #sidebar="{ run }">
       <ChatThreadSidebar
         :threads="threads"
@@ -495,6 +492,7 @@ onBeforeUnmount(() => {
         @select-peer="(id) => run(() => ui.openPeerConversation(id))"
         @mute-peer="ui.mute"
         @select-hit="(hit) => run(() => openHit(hit))"
+        @new-conversation="run(() => (newContactOpen = true))"
       />
     </template>
 
@@ -511,14 +509,9 @@ onBeforeUnmount(() => {
     />
 
     <section v-else class="min-h-0 min-w-0 flex-1 flex flex-col">
-      <ChatAgentHeader
-        v-model:transcript="transcriptOpen"
-        :threads="threads"
-        :active-thread-id="activeThreadId"
-        :busy="busy"
-        @new-session="ui.newConversation"
-      >
+      <ChatAgentHeader :threads="threads" :active-thread-id="activeThreadId">
         <ChatAgentSessionsPopover
+          v-model:open="historyOpen"
           :threads="threads"
           :active-thread-id="activeThreadId"
           :editing-thread-id="editingThreadId"

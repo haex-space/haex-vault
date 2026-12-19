@@ -635,7 +635,9 @@ are in the input field.
 - **FR-002a**: Only the agent's conversation view MUST offer "Neue Sitzung" (opens an empty agent
   conversation) and "Verlauf" (every agent conversation with title and time of last activity, newest
   first; open, rename, delete). Direct and group conversations have no sessions: their whole history is
-  one conversation.
+  one conversation. Both buttons are in the window's header (_changed 2026-12-19, operator; they were in
+  the conversation's own row), and while the agent is open the header's pencil is "Neue Sitzung", not
+  "Neue Unterhaltung"; a new conversation with a contact starts from the title row of the sidebar.
 - **FR-003**: Existing agent conversations MUST be kept with all their messages and keep working as
   before; the update MUST NOT need any action of the user.
 - **FR-002b**: The list MUST always show exactly one entry "Notiz an mich selber" (_changed 2026-11-20,

@@ -6,8 +6,9 @@
  * Requests (FR-002, FR-040) are not in the list either: an entry "Anfragen" with their count leads
  * to them, as a list of its own in the sidebar; with requests of strangers off (spec 099) it is gone.
  * Where the sidebar sits and how wide it is, the frame (`SidebarLayout.vue`) decides; it fills what
- * it is given, and the buttons that hide it and start a new conversation are in the window's
- * header. Spec 076: it has the title "Chats" and a search field (US2) that narrows the list by name at once
+ * it is given, and the button that hides it is in the window's header. Spec 076: it has the title
+ * "Chats", with the button for a new conversation with a contact (the header's pencil is "Neue
+ * Sitzung" while the agent is open), and a search field (US2) that narrows the list by name at once
  * and lists the messages that contain the text.
  */
 import { Search } from '@lucide/vue'
@@ -39,6 +40,7 @@ const emit = defineEmits<{
   selectPeer: [id: string]
   mutePeer: [id: string, muted: boolean]
   selectHit: [hit: ChatSearchHit]
+  newConversation: []
 }>()
 
 const { t } = useI18n()
@@ -148,9 +150,19 @@ function resolveHit(hit: ChatSearchHit) {
   <aside
     class="flex h-full w-full min-w-64 flex-col gap-3 overflow-hidden border-r border-border bg-background p-3"
   >
-    <h2 class="truncate text-sm font-semibold">
-      {{ t('chat.sidebar.title') }}
-    </h2>
+    <div class="flex shrink-0 items-center justify-between gap-2">
+      <h2 class="truncate text-sm font-semibold">
+        {{ t('chat.sidebar.title') }}
+      </h2>
+      <UiButtonIcon
+        :label="t('chat.list.newConversation')"
+        size="icon-sm"
+        data-testid="chat-sidebar-new-conversation"
+        @click="emit('newConversation')"
+      >
+        <Icon name="lucide:user-plus" class="size-4" />
+      </UiButtonIcon>
+    </div>
 
     <div
       v-if="showingRequests"

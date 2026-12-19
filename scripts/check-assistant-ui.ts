@@ -556,11 +556,10 @@ test('the chat shows the transcript of a spoken session and searches transcripts
     app.includes('v-if="transcriptOpen && activeIsVoice && activeThreadId"'),
     'only a spoken session shows a transcript',
   )
-  assert.ok(app.includes('v-model:transcript="transcriptOpen"'))
+  assert.ok(app.includes('@transcript="transcriptOpen = !transcriptOpen"'))
   assert.ok(app.includes('@open-transcript="openTranscript"'))
-  const header = read('src/components/chat/AgentHeader.vue')
-  assert.match(header, /v-if="session\?\.origin === 'voice'"\s+variant="ghost"/)
-  assert.match(header, /:aria-pressed="transcript"/)
+  const header = read('src/lib/chat/header.ts')
+  assert.match(header, /voiceSession[\s\S]*'transcript'[\s\S]*transcriptOpen/)
   const view = read('src/components/chat/VoiceTranscript.vue')
   assert.ok(view.includes("'assistant_transcript_list'"))
   assert.ok(view.includes("'assistant-transcript'"))

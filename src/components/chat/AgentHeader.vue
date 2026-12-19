@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * The header of the agent's conversation (spec 072 FR-002a): the agent's name, the open session's
- * title, "Neue Sitzung" and, in the slot, "Verlauf" (`AgentSessionsPopover`). Only the agent has
- * sessions; contact conversations have one history each. A spoken session also gets
- * "Mitschrift" (spec 066 T127), which shows its transcript instead of its messages.
+ * The header of the agent's conversation (spec 072 FR-002a): the agent's name and the open
+ * session's title. The buttons — "Neue Sitzung", "Verlauf" and, for a spoken session, "Mitschrift"
+ * (spec 066 T127) — are in the window's header (`lib/chat/header.ts`); the slot holds the list
+ * "Verlauf" opens, which hangs from this row (`AgentSessionsPopover`). Only the agent has
+ * sessions; contact conversations have one history each.
  */
 import type { Thread } from '~/composables/useChat'
 import { VOICE_THREAD_ICON } from '~/lib/chat/threadOrigin'
@@ -12,12 +13,7 @@ const props = defineProps<{
   threads: Thread[]
   /** The open session; none for a new, still empty one. */
   activeThreadId: string | null
-  busy: boolean
 }>()
-
-const emit = defineEmits<{ newSession: [] }>()
-/** Whether the transcript of a spoken session is shown instead of its messages (T127). */
-const transcript = defineModel<boolean>('transcript', { default: false })
 
 const { t } = useI18n()
 
@@ -56,34 +52,6 @@ const session = computed(() =>
         {{ session?.title ?? t('chat.agent.unnamedSession') }}
       </div>
     </div>
-    <UiButton
-      v-if="session?.origin === 'voice'"
-      variant="ghost"
-      size="sm"
-      class="gap-2"
-      :class="{ 'bg-hover': transcript }"
-      :aria-pressed="transcript"
-      data-testid="chat-agent-transcript"
-      :aria-label="t('assistant.transcript.title')"
-      @click="transcript = !transcript"
-    >
-      <Icon name="lucide:scroll-text" class="h-4 w-4" />
-      <span class="hidden @md:inline">{{
-        t('assistant.transcript.title')
-      }}</span>
-    </UiButton>
-    <UiButton
-      variant="ghost"
-      size="sm"
-      class="gap-2"
-      :disabled="busy"
-      data-testid="chat-new"
-      :aria-label="t('chat.agent.newSession')"
-      @click="emit('newSession')"
-    >
-      <Icon name="lucide:plus" class="h-4 w-4" />
-      <span class="hidden @md:inline">{{ t('chat.agent.newSession') }}</span>
-    </UiButton>
     <slot />
   </header>
 </template>
