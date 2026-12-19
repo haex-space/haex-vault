@@ -47,6 +47,21 @@ export function frontmostWindow(
     )
 }
 
+/** The windows the desktop renders (FR-013, research R8): every window of the active workspace,
+ * and a window of another workspace once one of its tabs was mounted, so a workspace switch hides
+ * it instead of unmounting a running reply or a draft. A window never shown in this session is
+ * left out until its workspace is shown. */
+export function windowsToRender(
+  state: Pick<WmState, 'windows' | 'activeWorkspaceId'>,
+  mounted: (tabId: string) => boolean,
+): WmWindow[] {
+  return state.windows.filter(
+    (w) =>
+      w.workspaceId === state.activeWorkspaceId ||
+      w.tabs.some((tab) => mounted(tab.id)),
+  )
+}
+
 /** Restores (if minimized), brings to front, and activates `tab` within its window and workspace
  * — the shared "make this tab visible" step behind `openApp`'s singleton path and, later, tab
  * selection (tabs.ts, T033). */
