@@ -70,15 +70,27 @@ let queue: Promise<unknown> = Promise.resolve()
 /** Sends the settings `change` makes of the ones shown; `false` when that failed (a toast). */
 function changeAsync(
   change: (settings: KnowledgeSettings) => KnowledgeSettings,
+  isUnchanged?: (settings: KnowledgeSettings) => boolean,
 ): Promise<boolean> {
   const run = async (): Promise<boolean> => {
     if (!view.value) return false
+    const settings = view.value.settings
+    if (isUnchanged?.(settings)) return true
+    const draftsAtStart = { ...drafts.value }
+    const sourceDraftAtStart = sourceDraft.value
     try {
-      show(
-        (await setKnowledge({
-          settings: change(view.value.settings),
-        })) as KnowledgeSettingsView,
-      )
+      const next = (await setKnowledge({
+        settings: change(settings),
+      })) as KnowledgeSettingsView
+      const draftsAfterEdit = { ...drafts.value }
+      const sourceDraftAfterEdit = sourceDraft.value
+      show(next)
+      for (const [field, draft] of Object.entries(draftsAfterEdit)) {
+        if (draft !== draftsAtStart[field]) drafts.value[field] = draft
+      }
+      if (sourceDraftAfterEdit !== sourceDraftAtStart) {
+        sourceDraft.value = sourceDraftAfterEdit
+      }
       return true
     } catch (error) {
       toast.error(errString(error))
@@ -99,7 +111,7 @@ async function addSourceAsync() {
     permittedSources:
       addSource(settings.permittedSources, typed) ?? settings.permittedSources,
   }))
-  if (added) sourceDraft.value = ''
+  if (added && sourceDraft.value === typed) sourceDraft.value = ''
 }
 
 function removeSource(source: string) {
@@ -117,8 +129,10 @@ function commitCount(field: CountField) {
   }
   errors.value[field] = undefined
   const key = COUNT_FIELDS[field]
-  if (view.value?.settings[key] === count) return
-  void changeAsync((settings) => ({ ...settings, [key]: count }))
+  void changeAsync(
+    (settings) => ({ ...settings, [key]: count }),
+    (settings) => settings[key] === count,
+  )
 }
 
 /** An empty field gives the claim type back to the built-in policy. */
@@ -130,16 +144,18 @@ function commitFreshness(claimType: string) {
     return
   }
   errors.value[claimType] = undefined
-  if ((view.value?.settings.freshness[claimType] ?? null) === days) return
-  void changeAsync((settings) => {
-    const others = Object.entries(settings.freshness).filter(
-      ([type]) => type !== claimType,
-    )
-    const freshness = Object.fromEntries(
-      days === null ? others : [...others, [claimType, days]],
-    )
-    return { ...settings, freshness }
-  })
+  void changeAsync(
+    (settings) => {
+      const others = Object.entries(settings.freshness).filter(
+        ([type]) => type !== claimType,
+      )
+      const freshness = Object.fromEntries(
+        days === null ? others : [...others, [claimType, days]],
+      )
+      return { ...settings, freshness }
+    },
+    (settings) => (settings.freshness[claimType] ?? null) === days,
+  )
 }
 </script>
 
