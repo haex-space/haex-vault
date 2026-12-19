@@ -118,15 +118,22 @@ pub fn local_schema() -> SchemaVersion {
 }
 
 /// The error for a refusal of `code` toward a peer whose key is verified:
-/// version and duplicate refusals halt sync with that device, the rest are
-/// plain refusals.
-fn halted(code: RejectCode, device: [u8; 32]) -> HandshakeError {
+/// version and duplicate refusals halt sync with that device when the
+/// effective list of `lists` names it, the rest are plain refusals. A halted
+/// device gets a stored problem and a notice to the view, which a key the list
+/// does not name must never cause: anyone can make one.
+fn halted(
+    code: RejectCode,
+    device: [u8; 32],
+    lists: &BTreeMap<[u8; 32], SignedList>,
+) -> HandshakeError {
+    let listed = device_list::effective(lists).is_some_and(|e| e.list.device(&device).is_some());
     match code {
-        RejectCode::Incompatible => HandshakeError::Halted {
+        RejectCode::Incompatible if listed => HandshakeError::Halted {
             problem: Problem::IncompatibleVersion,
             device,
         },
-        RejectCode::Duplicate => HandshakeError::Halted {
+        RejectCode::Duplicate if listed => HandshakeError::Halted {
             problem: Problem::Duplicate,
             device,
         },
@@ -192,9 +199,10 @@ async fn refuse<W: AsyncWrite + Unpin>(
     send: &mut W,
     code: RejectCode,
     device: &[u8; 32],
+    lists: &BTreeMap<[u8; 32], SignedList>,
 ) -> Result<Peer, HandshakeError> {
     write_frame(send, &Message::Reject { code }, HANDSHAKE_FRAME_LIMIT).await?;
-    Err(halted(code, *device))
+    Err(halted(code, *device, lists))
 }
 
 #[cfg(test)]

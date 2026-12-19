@@ -102,7 +102,7 @@ where
         }
     };
     if let Err(code) = checked {
-        return refuse(send, code, &device_d).await;
+        return refuse(send, code, &device_d, &lists).await;
     }
 
     let (lists, changed) = store_pushed(replica, local.vault, pushed, lists).await?;
@@ -111,7 +111,7 @@ where
     push_if_better(send, &lists, &own, &their_list).await?;
     let peer = match admit(&lists, &device_d, &remote_endpoint, local) {
         Ok(peer) => peer,
-        Err(code) => return refuse(send, code, &device_d).await,
+        Err(code) => return refuse(send, code, &device_d, &lists).await,
     };
 
     let own_transcript = transcript(
