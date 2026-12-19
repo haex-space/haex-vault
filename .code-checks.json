@@ -7,7 +7,7 @@
   "baseline": {
     "max-lines": {
       "scripts/check-agent-actions.ts": 670,
-      "scripts/check-assistant-ui.ts": 711,
+      "scripts/check-assistant-ui.ts": 710,
       "scripts/check-chat-queue-flow.ts": 777,
       "scripts/check-chat-state.ts": 1532,
       "scripts/check-cli-tools.ts": 772,
@@ -18,7 +18,7 @@
       "scripts/cli-tools/add-version.ts": 539,
       "scripts/cli-tools/lib/entry.ts": 581,
       "scripts/lib/chat-state-harness.ts": 561,
-      "src/components/apps/ChatApp.vue": 644,
+      "src/components/apps/ChatApp.vue": 637,
       "src/components/chat/PeerConversation.vue": 533,
       "src/composables/useChatTranscript.ts": 541,
       "src/lib/actions/browserActions.ts": 647,

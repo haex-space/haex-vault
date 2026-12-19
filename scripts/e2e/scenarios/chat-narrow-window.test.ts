@@ -37,8 +37,11 @@ scenario('chat-narrow-window', {}, async (ctx) => {
   await waitForState('hidden', 'the button to close the sidebar')
   ctx.step('narrow: the sidebar is gone, the button opens it over the content')
 
-  // The button for a new conversation is in the window's header too (the sidebar no longer has one).
-  await instance.click('chat-new-conversation')
+  // The agent is open, so the header's pencil starts a new session; a new conversation with a
+  // contact starts from the sidebar's title row, which opens over the content in a narrow window.
+  await instance.click('chat-sidebar-toggle')
+  await waitForState('overlay', 'the sidebar over the content')
+  await instance.click('chat-sidebar-new-conversation')
   await instance.waitForDisplayed('chat-new-contact')
-  ctx.step('the new-conversation button in the header opens the dialog')
+  ctx.step('the new-conversation button in the sidebar opens the dialog')
 })
