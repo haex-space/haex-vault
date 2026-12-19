@@ -203,6 +203,62 @@ async fn ending_the_registry_ends_a_running_command_without_the_tools_own_cancel
     assert!(result.is_error, "a killed command is not a success");
 }
 
+/// A command never reads the app's own stdin (#1336 CHAT-4): one that waits for input would block
+/// until the timeout, and one of an app started from a terminal would take what the person types
+/// there. This test binary's own stdin is often `/dev/null` already, so the check runs in a copy of
+/// it whose stdin is a pipe with a line waiting.
+#[cfg(unix)]
+#[test]
+fn a_command_reads_nothing_from_the_apps_stdin() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut probe = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "chat::tools::cli_tests::stdin_probe",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    probe
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"typed into the app's terminal\n")
+        .unwrap();
+    let output = probe.wait_with_output().unwrap();
+    let report = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.status.success(), "{report}");
+    assert!(
+        report.contains("1 passed"),
+        "the probe did not run: {report}"
+    );
+}
+
+/// Run by [`a_command_reads_nothing_from_the_apps_stdin`] with a stdin of its own.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "run by a_command_reads_nothing_from_the_apps_stdin"]
+async fn stdin_probe() {
+    let result = CliTool::default()
+        .execute(
+            serde_json::json!({ "command": "read -r line; printf '[%s]' \"$line\"" }),
+            CancellationToken::new(),
+        )
+        .await;
+    assert!(!result.is_error, "{}", result.content);
+    assert_eq!(result.content.trim(), "[]");
+}
+
 #[test]
 fn the_description_keeps_the_model_from_reaching_haex_data_through_the_shell() {
     let description = CliTool::default().description().to_owned();
