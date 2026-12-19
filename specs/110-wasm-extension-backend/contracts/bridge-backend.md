@@ -112,7 +112,7 @@ Disable, update and remove (research R16):
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `extension_running_work {extensionId}`                           | `{invocations, userWaiting, kept:[{kind, id}]}`; all zero and empty when nothing runs.                                     |
 | `extension_set_enabled`, `extension_remove`, `extension_install` | gain `running?: "wait" \| "end"`. Absent means `end`. `wait` keeps new calls out, lets running calls finish, then applies. |
-| `extension_change_escalate {extensionId}`                        | switches a change that waits to `end`; idempotent.                                                                         |
+| `extension_change_escalate {extensionId, changeId}`               | switches only the matching change that waits to `end`; retries for a finished change cannot affect a later change.          |
 
 ## 3. Tests this contract implies
 

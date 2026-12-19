@@ -19,6 +19,7 @@ import {
   type FrameEvent,
 } from '~/lib/extensions/bridge'
 import { readyFrames } from '~/lib/extensions/agentFrames'
+import { frameSessions } from '~/lib/extensions/frameSessions'
 import { mcpPortMessage, readMcpMessage } from '~/lib/extensions/mcpRelay'
 import {
   navigateMessage,
@@ -311,6 +312,7 @@ export function useExtensionFrame(
         return
       }
       frame = opened.frame
+      frameSessions.opened(extensionId, tab.tabId)
       dev.value = opened.dev
       events = new FrameEventQueue(
         opened.frame,
@@ -372,6 +374,7 @@ export function useExtensionFrame(
       await invoke('extension_frame_close', { frame: closing, keep }).catch(
         () => {},
       )
+    if (closing) frameSessions.closed(extensionId, tab.tabId)
   }
 
   /** "Neu laden": a new frame session and a fresh document. Reloads run one after the other: two

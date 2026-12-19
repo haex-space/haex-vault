@@ -116,9 +116,12 @@ fn a_waiting_change_applies_after_the_call_and_escalating_ends_it_at_once() {
         }
         drop(stuck);
     });
+    let change_id = Uuid::new_v4();
     let changer = {
         let host = Arc::clone(&host);
-        std::thread::spawn(move || host.backend_change_with(extension, ChangeMode::Wait, || 1))
+        std::thread::spawn(move || {
+            host.backend_change_with_id(extension, ChangeMode::Wait, Some(change_id), || 1)
+        })
     };
     let start = Instant::now();
     while host.backend_gate.running(extension) == 0 || !changer_waiting(&host, extension) {
@@ -128,7 +131,7 @@ fn a_waiting_change_applies_after_the_call_and_escalating_ends_it_at_once() {
         );
         std::thread::sleep(Duration::from_millis(2));
     }
-    escalate(&host, &extension.to_string()).expect("escalate");
+    escalate(&host, &extension.to_string(), &change_id.to_string()).expect("escalate");
     assert_eq!(changer.join().expect("the change"), 1);
     stuck_thread.join().expect("thread");
 }
@@ -142,7 +145,7 @@ fn changer_waiting(host: &ExtensionHost, extension: Uuid) -> bool {
 fn an_extension_id_that_is_no_id_is_refused_with_the_usual_error() {
     let host = ExtensionHost::default();
     assert!(matches!(
-        escalate(&host, "not-a-uuid"),
+        escalate(&host, "not-a-uuid", "not-a-change-id"),
         Err(crate::error::HaexError::ExtensionNotFound)
     ));
 }

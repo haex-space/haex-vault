@@ -207,13 +207,25 @@ impl ExtensionHost {
         mode: ChangeMode,
         change: impl FnOnce() -> R,
     ) -> R {
-        self.backend_gate.change(extension, mode, || {
-            let result = change();
-            if let Some(runtime) = self.backends_if_started() {
-                runtime.forget_extension(extension);
-            }
-            result
-        })
+        self.backend_change_with_id(extension, mode, None, change)
+    }
+
+    /// [`Self::backend_change_with`] with an operation id that owns any user escalation.
+    pub fn backend_change_with_id<R>(
+        &self,
+        extension: Uuid,
+        mode: ChangeMode,
+        operation_id: Option<Uuid>,
+        change: impl FnOnce() -> R,
+    ) -> R {
+        self.backend_gate
+            .change_for(extension, mode, operation_id, || {
+                let result = change();
+                if let Some(runtime) = self.backends_if_started() {
+                    runtime.forget_extension(extension);
+                }
+                result
+            })
     }
 
     /// Ends what every extension with a frame or a backend call has running in this process: its

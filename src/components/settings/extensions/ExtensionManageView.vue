@@ -35,11 +35,12 @@ async function runAsync(action: () => Promise<unknown>): Promise<boolean> {
 
 /** Disabling ends the extension's backend calls, so it asks first when one runs (spec 110). */
 function setEnabledAsync(enabled: boolean) {
-  const set = (running?: RunningChoice) =>
+  const set = (running?: RunningChoice, changeId?: string) =>
     invoke('extension_set_enabled', {
       extensionId: props.extension.id,
       enabled,
       running,
+      changeId,
     })
   return runAsync(() =>
     enabled

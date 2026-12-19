@@ -94,40 +94,50 @@ test('a failing read of the work stops before anything changes', async () => {
 
 test('"End now" is repeated until the change is over, so a click before the change reached the gate is not lost', async () => {
   let escalations = 0
+  let secondEscalation: () => void = () => {}
+  const second = new Promise<void>((resolve) => (secondEscalation = resolve))
   let finish: () => void = () => {}
   const change = new Promise<void>((resolve) => (finish = resolve))
   const ended = escalateUntilSettled(
     change,
     async () => {
       escalations++
+      if (escalations === 2) secondEscalation()
     },
-    5,
+    0,
   )
-  await new Promise((resolve) => setTimeout(resolve, 40))
-  assert.ok(escalations >= 3, `escalated ${escalations} times`)
-  finish()
-  await ended
-  const after = escalations
-  await new Promise((resolve) => setTimeout(resolve, 30))
-  assert.equal(escalations, after, 'no escalation after the change is over')
+  try {
+    await second
+    assert.equal(escalations, 2)
+  } finally {
+    finish()
+    await ended
+  }
+  assert.equal(escalations, 2, 'no escalation after the change is over')
 })
 
 test('"End now" stops when the change fails, and a failed escalation does not stop it', async () => {
   let escalations = 0
+  let secondEscalation: () => void = () => {}
+  const second = new Promise<void>((resolve) => (secondEscalation = resolve))
   let fail: (error: Error) => void = () => {}
   const change = new Promise<void>((_, reject) => (fail = reject))
   const ended = escalateUntilSettled(
     change,
     async () => {
       escalations++
+      if (escalations === 2) secondEscalation()
       throw new Error('window closed')
     },
-    5,
+    0,
   )
-  await new Promise((resolve) => setTimeout(resolve, 25))
-  assert.ok(escalations >= 2)
-  fail(new Error('the change failed'))
-  await ended
+  try {
+    await second
+    assert.equal(escalations, 2)
+  } finally {
+    fail(new Error('the change failed'))
+    await ended
+  }
 })
 
 test('"End now" for a change that is already over escalates once and returns', async () => {
