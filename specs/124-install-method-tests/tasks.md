@@ -87,15 +87,15 @@ quickstart L1 and R2.
 
 ### Windows and macOS (PR B)
 
-- [ ] T010 [P] [US2] Write `scripts/ci/windows-install-probe.ps1` per contracts/install-probes.md: `.exe` with `/S`,
+- [x] T010 [P] [US2] Write `scripts/ci/windows-install-probe.ps1` per contracts/install-probes.md: `.exe` with `/S`,
       `.msi` with `msiexec /i … /qn /l*v`, find the program through the uninstall registry entry, start check
       (`--mcp-agent`, stderr redirected, 60 s, expect "missing the agent's slug"), uninstall, require program and entry
       gone; print install log and observations on failure
-- [ ] T011 [P] [US2] Write `scripts/ci/macos-install-probe.sh --dmg` per contracts/install-probes.md: `hdiutil attach`,
+- [x] T011 [P] [US2] Write `scripts/ci/macos-install-probe.sh --dmg` per contracts/install-probes.md: `hdiutil attach`,
       copy `HaexVault.app` into a fresh folder, detach, report and remove `com.apple.quarantine`, start check on
       `HaexVault.app/Contents/MacOS/haex`; the x86_64 file through `arch -x86_64` (install Rosetta 2 with
       `softwareupdate --install-rosetta --agree-to-license` when missing), print which machine ran it
-- [ ] T012 [US2] Add the methods `windows-setup`, `windows-msi` (runner `windows-latest`) and `dmg` to `packaging/install-methods.json` (remove their files from `NOT_YET_TESTED`) (`macos-latest`,
+- [x] T012 [US2] Add the methods `windows-setup`, `windows-msi` (runner `windows-latest`) and `dmg` to `packaging/install-methods.json` (remove their files from `NOT_YET_TESTED`) (`macos-latest`,
       the x86_64 file with `emulation: rosetta`) to the `downloads` part of `.github/workflows/install-tests.yml`,
       downloading the artifacts `haex-desktop-windows-x86_64`, `haex-desktop-macos-aarch64`,
       `haex-desktop-macos-x86_64`
@@ -105,12 +105,12 @@ quickstart L1 and R2.
 
 ### Android (PR C)
 
-- [ ] T014 [P] [US2] Write `scripts/ci/android-install-probe.sh <apk> [--update-from <previous.apk>]` per
+- [x] T014 [P] [US2] Write `scripts/ci/android-install-probe.sh <apk> [--update-from <previous.apk>]` per
       contracts/install-probes.md: uninstall, optional previous install, `adb install -r`, update check
       (`versionName`, `firstInstallTime` < `lastUpdateTime`), `am start -W -n space.haex.vault/.MainActivity`, process
       alive after 15 s, no `FATAL EXCEPTION` for the package in logcat, print the ABI it ran under; logcat saved as
       failure material
-- [ ] T015 [US2] Add the method `apk` to `packaging/install-methods.json` (remove its files from `NOT_YET_TESTED` in `scripts/ci/check-install-methods.py`) and to the `downloads` part of `.github/workflows/install-tests.yml`: one job on
+- [x] T015 [US2] Add the method `apk` to `packaging/install-methods.json` (remove its files from `NOT_YET_TESTED` in `scripts/ci/check-install-methods.py`) and to the `downloads` part of `.github/workflows/install-tests.yml`: one job on
       `ubuntu-24.04` with the emulator setup of `ci.yml` "Android end-to-end" (KVM, AVD snapshot cache key, x86_64 API
       35), artifact `haex-android-release`, both APKs, `--update-from` the latest release's APK of the same ABI
       (`gh release download --pattern`), skipped with a printed notice when no earlier release has that file
@@ -210,7 +210,7 @@ Rosetta.
       prerelease (`gh release edit --draft=false --prerelease`)
 - [ ] T032 [US4] `.github/workflows/release.yml`: job `candidate-tests` calling `install-tests.yml` with
       `part: candidate`, then job `promote` (`gh release edit "$TAG" --prerelease=false --latest`, then `gh workflow
-  run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKEN`), then `published-tests`
+run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKEN`), then `published-tests`
       with `part: published`; failure messages name method, system and observation (FR-012)
 - [ ] T033 [US4] Update the header comment of `.github/workflows/release.yml` and README "Releases" with the new order,
       what a failure in each part means, and the operator's choice after a failure in `published` (fix release, or
