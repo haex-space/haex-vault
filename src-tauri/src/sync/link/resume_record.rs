@@ -6,6 +6,7 @@
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
+use zeroize::Zeroizing;
 
 use crate::storage::query::Query;
 
@@ -19,7 +20,7 @@ pub struct ResumeRecord {
     /// The main device's last known address (direct addresses and relay URL), as bytes.
     pub host_addr: Vec<u8>,
     /// The session secret of the first exchange. Key material.
-    pub resume_secret: [u8; 32],
+    pub resume_secret: Zeroizing<[u8; 32]>,
     /// The snapshot's total in the size the pages are filled by; only ever grows.
     pub total: u64,
     /// Bytes of pages stored across all attempts; only ever grows.
@@ -89,11 +90,12 @@ pub fn load(q: &mut impl Query) -> haex_crdt::Result<Option<ResumeRecord>> {
         return Ok(None);
     };
     let bad = |what: &str| haex_crdt::Error::consumer(format!("resume record: {what}"));
+    let secret = Zeroizing::new(secret);
     Ok(Some(ResumeRecord {
         link_id: link_id.try_into().map_err(|_| bad("link id"))?,
         host_endpoint: host_endpoint.try_into().map_err(|_| bad("endpoint"))?,
         host_addr,
-        resume_secret: secret.try_into().map_err(|_| bad("secret"))?,
+        resume_secret: Zeroizing::new(secret.as_slice().try_into().map_err(|_| bad("secret"))?),
         total: u64::try_from(total).map_err(|_| bad("total"))?,
         done: u64::try_from(done).map_err(|_| bad("done"))?,
         started_at,

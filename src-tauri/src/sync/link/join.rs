@@ -151,7 +151,7 @@ where
                     link_id,
                     host_endpoint: remote_endpoint,
                     host_addr: join.host_addr.to_vec(),
-                    resume_secret: *join.code.session_secret(&nonce_h, &nonce_n),
+                    resume_secret: join.code.session_secret(&nonce_h, &nonce_n),
                     total,
                     done: 0,
                     started_at: i64::try_from(join.now_ms).unwrap_or(i64::MAX),
@@ -196,7 +196,7 @@ where
         join.keys,
         join.now_ms,
         snapshot,
-        *join.code.session_secret(&nonce_h, &nonce_n),
+        join.code.session_secret(&nonce_h, &nonce_n),
         device_h,
         trusted,
     )
@@ -213,7 +213,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
     keys: &DeviceKeys,
     now_ms: u64,
     snapshot: Snapshot,
-    resume_secret: [u8; 32],
+    resume_secret: Zeroizing<[u8; 32]>,
     peer_device: [u8; 32],
     trusted: Trusted,
 ) -> Result<Joined, LinkError> {
@@ -360,7 +360,7 @@ struct Received {
     list_payload: Vec<u8>,
     list_signature: [u8; 64],
     secret: Option<Zeroizing<[u8; 32]>>,
-    resume_secret: [u8; 32],
+    resume_secret: Zeroizing<[u8; 32]>,
     peer_device: [u8; 32],
     trusted: Trusted,
 }
