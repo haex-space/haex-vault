@@ -32,6 +32,23 @@ fn catch_up(member: &Member, from: &Member) {
         .expect("unwrap envelopes");
 }
 
+/// Stores every list `from` holds at `member`, as a handshake push does. A pull would not do
+/// here: a device the receiver's list removed gets nothing past its limit through, its list
+/// included.
+fn hand_over_lists(member: &Member, from: &Member) {
+    let lists = valid_of(from);
+    member
+        .device
+        .db()
+        .write(|tx| {
+            for signed in &lists {
+                device_list::insert(tx, signed)?;
+            }
+            Ok(())
+        })
+        .expect("store lists");
+}
+
 fn valid_of(member: &Member) -> Vec<SignedList> {
     query::read(member.device.db(), |r| {
         let valid = device_list::valid_lists(&device_list::load_all(r)?, &member.vault);
@@ -177,8 +194,9 @@ fn a_main_device_the_effective_list_removed_does_not_merge() {
     let (a, b, _e) = two_mains();
     remove_device(&a.device.replica, &a.keys, &b.keys.device_pubkey, NOW).expect("a removes b");
     remove_device(&b.device.replica, &b.keys, &a.keys.device_pubkey, NOW).expect("b removes a");
-    catch_up(&a, &b);
-    catch_up(&b, &a);
+    hand_over_lists(&a, &b);
+    hand_over_lists(&b, &a);
+    assert_eq!(top_lists(&a).len(), 2, "both lists of the fork are valid");
     let winner = effective_of(&a);
     let (kept, gone) = if winner.list.removes(&b.keys.device_pubkey) {
         (&a, &b)
