@@ -181,6 +181,9 @@ the intake does not wait for the agent.
   delivered is cancelled. `interrupt` closes the session's open requests with `interrupted` in the transaction that accepts
   it; commands accepted after it queue as usual. After an accepted `stop`, `answer`, `instruction` and `interrupt` of the
   session are refused `notOpen`, as they are for a session that has ended.
+- A session started by `start` takes these commands from the commit of the `start`, also while its agent launches; they
+  wait until the launcher returns. A `stop` accepted before the launch began ends the session `done` with reason
+  `stopped` without launching the agent; its log row becomes `accepted`, and that of the `start` `cancelled`.
 - When a control call returns, its log row becomes `accepted`. When it fails, it becomes `delivery-uncertain`, the session
   ends `error` with reason `agentControlFailed` and nothing is retried, unless an `interrupt` or `stop` was delivered while
   the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`).
