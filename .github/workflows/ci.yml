@@ -79,6 +79,9 @@ jobs:
           rust=false
           while IFS= read -r path; do
             case "$path" in
+              # Rust tests read these spec files (bridge contracts, transcripts, the backend world,
+              # the eval sets); scripts/ci/test_rust_change_classes.py keeps the list complete.
+              specs/*/contracts/*|specs/*/analysis/*) rust=true; break ;;
               .github/*|docs/*|specs/*|.spaex/*|*.md) ;;
               *) rust=true; break ;;
             esac
