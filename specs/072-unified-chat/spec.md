@@ -136,7 +136,8 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
   by the sender's device key, unsigned inner message. Its area "Von Unbekannten" is this spec's
   requests (FR-040). 051 US7 itself stays with spec 027/028.
 - **Spec 056** (file shares): stays the way to give live access to folders and big files. A file too
-  large for the chat (FR-034) points the user there.
+  large for the chat (FR-034) points the user there. _Since spec 125, such a file is sent as a large file in
+  the chat instead._
 - **Spec 057** (extension peer channels): unrelated channels between extension frames; no change.
 - **Spec 060** (contact sharing): this is the "later messenger spec" 060 names. The share dialog gets
   the target "Im Chat senden" (US6), and a contact passed on in a chat carries its photo.
@@ -747,7 +748,8 @@ are in the input field.
   device added to a vault after the file was removed from the server does not get it.
 - **FR-034**: The chat MUST accept files up to 200 MiB (209,715,200 bytes) each, and the Blossom-Server's
   own limit when it is lower; a larger file is refused before sending and the user is offered a file share
-  (spec 056) instead. Sending and receiving MUST NOT hold a file in memory beyond a few segments, so the
+  (spec 056) instead. _Replaced 2026-12-19 for larger files by spec 125 FR-001: a larger file is sent as a large
+  file (directly or over the own storage) instead of being refused._ Sending and receiving MUST NOT hold a file in memory beyond a few segments, so the
   limit is the same on a phone as on a desktop.
 - **FR-035**: Once every device that received the message confirmed it has the file, the sender's vault
   MUST remove it from the Blossom-Server. A file not confirmed within 30 days MUST be removed then; recipients that
