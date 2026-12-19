@@ -1866,7 +1866,7 @@
         "generateKey": "Schlüssel erzeugen",
         "copyPublicKey": "Öffentlichen Schlüssel kopieren",
         "copied": "Kopiert",
-        "readKeyFile": "Oder aus einer Datei lesen:",
+        "readKeyFile": "Aus einer Datei lesen",
         "confirmHostKey": "Bestätigen und speichern",
         "acceptHostKey": "Neuen Schlüssel annehmen"
       },
