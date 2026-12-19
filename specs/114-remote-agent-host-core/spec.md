@@ -329,7 +329,8 @@ without repeating the spike.
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
-  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first. A command whose `storeUnavailable`
+  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first; rows of a message that was logged
+  and ignored (a type that is no command) are removed after 30 days as well. A command whose `storeUnavailable`
   refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it. Messages of senders not on
   the list are not logged row by row: each such sender has one row with a count, its first and last time and the type of
   its last message, for at most `UNLISTED_SENDERS_MAX` senders; the messages of every further sender are counted in one

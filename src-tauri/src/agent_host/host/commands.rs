@@ -165,7 +165,7 @@ impl Intake {
 
     /// The host's periodic 60-second tick: the probe, which advances the durable clock high-water
     /// mark, then the refusals held while the store could not be written, then the removal of
-    /// results and read-only log rows older than 30 days. An error that
+    /// results, read-only log rows and rows of ignored messages older than 30 days. An error that
     /// [`StoreError::is_unavailable`] means the store still cannot be written. The caller owns the
     /// timer so tests can drive it with their manual clock.
     pub fn tick(&self) -> Result<i64, StoreError> {
