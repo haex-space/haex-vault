@@ -50,6 +50,9 @@ export interface ScriptSetupGlobals {
   emit?: (event: string, ...args: unknown[]) => void
   /** Explicit module dependencies; every import absent from this map still fails loudly. */
   imports?: Record<string, unknown>
+  /** Further Nuxt auto-imports (`useFiles`, `reactive`, ...) by name, for a block that uses one this
+   * list does not name. */
+  autoImports?: Record<string, unknown>
   /** Bare `window`/`document` stand-ins for a page that registers real DOM listeners. Left
    * unprovided, using either throws the same loud "not provided" error as the Nuxt auto-imports. */
   window?: unknown
@@ -149,6 +152,7 @@ export function loadScriptSetup<T>(
     window: 'window' in globals ? globals.window : notProvided('window'),
     document:
       'document' in globals ? globals.document : notProvided('document'),
+    ...globals.autoImports,
   }
   const names = Object.keys(scope)
   const result = new Function(
