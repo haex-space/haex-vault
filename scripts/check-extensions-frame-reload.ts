@@ -40,6 +40,7 @@ function frameWithBackend() {
     '@tauri-apps/api/event': { listen: async () => () => {} },
     'vue-sonner': { toast: { error: assert.fail } },
     '~/lib/extensions/devConsole': {},
+    '~/lib/extensions/frameConsole': { forwardFrameWindowMessage: () => {} },
     '~/lib/actions/catalog': { ALL_ACTIONS: [] },
     '~/lib/extensions/bridge': bridge,
     '~/lib/extensions/agentFrames': {
