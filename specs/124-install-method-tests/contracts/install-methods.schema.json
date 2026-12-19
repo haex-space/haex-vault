@@ -7,6 +7,10 @@
   "required": ["version", "methods"],
   "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path to this schema, for editors."
+    },
     "version": {
       "const": 1,
       "description": "Format version. The website ignores a file with an unknown version and keeps its last good copy."
@@ -14,7 +18,9 @@
     "methods": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/method" }
+      "items": {
+        "$ref": "#/$defs/method"
+      }
     }
   },
   "$defs": {
@@ -28,18 +34,23 @@
           "pattern": "^[a-z][a-z0-9-]*$",
           "description": "Stable key, also the website's translation key (installMethods.<platform>.<id>)."
         },
-        "platform": { "enum": ["linux", "macos", "windows", "android"] },
+        "platform": {
+          "enum": ["linux", "macos", "windows", "android"]
+        },
         "kind": {
           "enum": ["repository", "download", "homebrew"],
           "description": "repository: package manager with our repository; download: a release file; homebrew: the cask."
         },
-        "recommended": { "type": "boolean", "default": false },
+        "recommended": {
+          "type": "boolean",
+          "default": false
+        },
         "files": {
           "type": "array",
           "description": "download: release file name patterns, '{version}' replaced. One test per file and system.",
           "items": {
             "type": "string",
-            "pattern": "^haexvault-\\{version\\}-[a-z0-9_.-]+$"
+            "pattern": "^haexvault-\\{version\\}-[A-Za-z0-9_.-]+$"
           }
         },
         "commands": {
@@ -52,19 +63,27 @@
               "type": "string",
               "description": "The whole snippet: trust the key, add the repository or tap, install."
             },
-            "update": { "type": "string" }
+            "update": {
+              "type": "string"
+            }
           }
         },
         "candidate": {
           "type": "array",
-          "description": "repository and homebrew: literal replacements that turn the stable commands into the candidate channel's (contracts/candidate-channel.md). Each 'from' must occur in commands.install.",
+          "description": "repository: literal replacements that turn the stable commands into the candidate channel's (contracts/candidate-channel.md). Each 'from' must occur in commands.install. Homebrew has none: its candidate test renders the cask (research R3).",
           "items": {
             "type": "object",
             "required": ["from", "to"],
             "additionalProperties": false,
             "properties": {
-              "from": { "type": "string", "minLength": 1 },
-              "to": { "type": "string", "minLength": 1 }
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
@@ -72,19 +91,53 @@
           "type": "array",
           "minItems": 1,
           "description": "Where the tests run this method (research R5).",
-          "items": { "$ref": "#/$defs/system" }
+          "items": {
+            "$ref": "#/$defs/system"
+          }
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "download" } } },
-          "then": { "required": ["files"], "not": { "required": ["commands"] } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "download"
+              }
+            }
+          },
+          "then": {
+            "required": ["files"],
+            "not": {
+              "required": ["commands"]
+            }
+          }
         },
         {
           "if": {
-            "properties": { "kind": { "enum": ["repository", "homebrew"] } }
+            "properties": {
+              "kind": {
+                "const": "repository"
+              }
+            }
           },
-          "then": { "required": ["commands", "candidate"] }
+          "then": {
+            "required": ["commands", "candidate"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "homebrew"
+              }
+            }
+          },
+          "then": {
+            "required": ["commands"],
+            "not": {
+              "required": ["candidate"]
+            }
+          }
         }
       ]
     },
@@ -108,9 +161,24 @@
         "emulation": {
           "enum": ["rosetta", "android-arm64-translation"],
           "description": "The file runs translated on this system (spec edge case); the test prints it."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "description": "download: only these of the method's files run on this system (default: all of them).",
+          "items": {
+            "type": "string"
+          }
         }
       },
-      "oneOf": [{ "required": ["image"] }, { "required": ["runner"] }]
+      "oneOf": [
+        {
+          "required": ["image"]
+        },
+        {
+          "required": ["runner"]
+        }
+      ]
     }
   }
 }
