@@ -6,9 +6,9 @@ import type { ExtensionStatusChanged } from '@bindings/ExtensionStatusChanged'
 import type { FrameOpened } from '@bindings/FrameOpened'
 import {
   DEV_CONSOLE_LINES,
-  readConsoleForward,
   type DevConsoleLine,
 } from '~/lib/extensions/devConsole'
+import { forwardFrameWindowMessage } from '~/lib/extensions/frameConsole'
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import {
   FrameEventQueue,
@@ -405,22 +405,16 @@ export function useExtensionFrame(
 
   // Console output of the extension counts only from this frame's own window.
   function onWindowMessage(event: MessageEvent): void {
-    if (!iframe.value || event.source !== iframe.value.contentWindow) return
-    if (dev.value) {
-      const line = readConsoleForward(event.data)
-      if (line)
+    forwardFrameWindowMessage(event, {
+      frame: iframe.value,
+      dev: dev.value,
+      extensionId,
+      onConsoleLine: (line) => {
         consoleLines.value = [...consoleLines.value, line].slice(
           -DEV_CONSOLE_LINES,
         )
-      return
-    }
-    const data = event.data as { type?: unknown } | null
-    if (
-      data &&
-      typeof data.type === 'string' &&
-      data.type.startsWith('haexspace:')
-    )
-      console.debug('[extension]', extensionId, data.type)
+      },
+    })
   }
   window.addEventListener('message', onWindowMessage)
 

@@ -101,6 +101,7 @@ impl Rig {
                 accepted: vec![],
                 confirmed,
                 running: None,
+                change_id: None,
             },
             self.device,
             1_000,
