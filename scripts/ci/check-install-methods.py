@@ -55,6 +55,15 @@ BUNDLE_EXTENSIONS = {
     "dmg": "dmg",
 }
 
+# Keep the tested distribution bound to its approved container image independently of the registry.
+# Otherwise a registry edit could label Debian checks as Ubuntu while Docker runs a different OS.
+LINUX_SYSTEM_IMAGES = {
+    "Ubuntu 24.04": "ubuntu:24.04",
+    "Debian 13": "debian:13",
+    "Fedora 43": "fedora:43",
+    "openSUSE Tumbleweed": "opensuse/tumbleweed",
+}
+
 FOREIGN_ARCHITECTURES = re.compile(r"\b(arm64|aarch64|i386|i686|armhf)\b")
 
 
@@ -176,6 +185,15 @@ def check(
         for system in method["systems"]:
             selected = system.get("files", method.get("files", []))
             tested.update(selected)
+            if method["platform"] == "linux":
+                expected_image = LINUX_SYSTEM_IMAGES.get(system["name"])
+                if expected_image is None:
+                    errors.append(f"{name} on {system['name']}: no approved Linux test image")
+                elif system.get("image") != expected_image:
+                    errors.append(
+                        f"{name} on {system['name']}: image must be {expected_image!r}, "
+                        f"not {system.get('image')!r}"
+                    )
             for pattern in system.get("files", []):
                 if pattern not in method.get("files", []):
                     errors.append(f"{name} on {system['name']}: {pattern} is not a file of the method")

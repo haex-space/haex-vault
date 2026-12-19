@@ -92,6 +92,14 @@ class InstallMethodsCheckTest(unittest.TestCase):
         data["methods"][0]["systems"] = [{"name": "Nowhere"}]
         self.assertTrue(any("must fit exactly one" in e for e in errors(data)))
 
+    def test_a_linux_system_uses_its_approved_image(self):
+        data = methods()
+        data["methods"][0]["systems"][0]["image"] = "debian:13"
+        self.assertIn(
+            "deb on Ubuntu 24.04: image must be 'ubuntu:24.04', not 'debian:13'",
+            errors(data),
+        )
+
     def test_a_repository_needs_candidate_replacements(self):
         data = methods()
         del data["methods"][2]["candidate"]
