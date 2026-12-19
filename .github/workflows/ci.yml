@@ -325,6 +325,22 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:markdown
 
+      - name: Check agent profiles
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:agent-profiles
+
+      - name: Check agent memory
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:agent-memory
+
+      - name: Check the CLI tools catalog
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:cli-tools-catalog
+
+      - name: Check CLI tools
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:cli-tools
+
       # Neither `typecheck` nor `lint` parses template expressions, so an
       # SFC the build cannot compile passes both — one did, and broke
       # `pnpm generate` on main unnoticed. This compiles every template
