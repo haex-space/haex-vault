@@ -94,7 +94,15 @@ function changeAsync(
       return true
     } catch (error) {
       toast.error(errString(error))
+      const draftsAfterEdit = { ...drafts.value }
+      const sourceDraftAfterEdit = sourceDraft.value
       await reloadAsync()
+      for (const [field, draft] of Object.entries(draftsAfterEdit)) {
+        if (draft !== draftsAtStart[field]) drafts.value[field] = draft
+      }
+      if (sourceDraftAfterEdit !== sourceDraftAtStart) {
+        sourceDraft.value = sourceDraftAfterEdit
+      }
       return false
     }
   }
