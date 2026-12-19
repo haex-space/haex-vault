@@ -16,6 +16,8 @@ const props = defineProps<{
   open: boolean
   /** Every kind the page lists; the dialog picks what is deleted. */
   kinds: LocalDataKind[]
+  /** The texts' parameters of a kind: the extension's name for the kinds of an extension. */
+  paramsOf: (kind: LocalDataKind) => Record<string, string>
   busy: boolean
 }>()
 
@@ -54,9 +56,9 @@ const sharedSwitch = computed(() => offersSharedSwitch(props.kinds))
                 :data-testid="`local-data-clear-all-loss-${item.kind.id}`"
               >
                 <span class="font-medium">
-                  {{ t(textKey(item.kind, 'name')) }}:
+                  {{ t(textKey(item.kind, 'name'), paramsOf(item.kind)) }}:
                 </span>
-                {{ t(item.lossKey) }}
+                {{ t(item.lossKey, paramsOf(item.kind)) }}
               </li>
             </ul>
             <p>{{ t('settings.localData.confirmPermanent') }}</p>

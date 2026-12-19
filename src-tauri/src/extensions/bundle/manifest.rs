@@ -42,6 +42,10 @@ pub struct Manifest {
     pub openers: Vec<String>,
     /// The WebAssembly backend the extension ships (spec 110); `None` when it has none.
     pub backend: Option<BackendDecl>,
+    /// The extension's device-local tables its author declares safe to delete
+    /// (`localData.clearable`, spec 112 R6), lower case, as the extension names them without the
+    /// prefix. Empty when the manifest declares none or the field has another shape.
+    pub local_data_clearable: Vec<String>,
 }
 
 /// The `backend` block of the manifest (spec 110, `contracts/manifest-backend.md`). `haex-bundle`
@@ -159,6 +163,23 @@ fn openers(manifest: &BTreeMap<String, JsonValue>) -> Vec<String> {
     entries
         .into_iter()
         .map(|entry| entry.as_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
+}
+
+/// `localData.clearable`: a list of table names. Anything else, or a list with an entry that is not
+/// a string, declares nothing: a declaration lets data be deleted, so a doubtful one counts as none.
+fn local_data_clearable(manifest: &BTreeMap<String, JsonValue>) -> Vec<String> {
+    let Some(serde_json::Value::Array(entries)) = manifest
+        .get("localData")
+        .map(serde_json::Value::from)
+        .and_then(|block| block.get("clearable").cloned())
+    else {
+        return Vec::new();
+    };
+    entries
+        .into_iter()
+        .map(|entry| entry.as_str().map(str::to_ascii_lowercase))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default()
 }
@@ -329,6 +350,7 @@ impl Manifest {
             tools,
             openers: openers(manifest),
             backend: backend(manifest),
+            local_data_clearable: local_data_clearable(manifest),
         })
     }
 
