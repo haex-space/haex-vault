@@ -4,6 +4,7 @@ use super::OTHER_MAILBOXES;
 use crate::sync::admission::{self};
 use crate::sync::presence::PresenceError;
 use std::collections::HashSet;
+use zeroize::Zeroizing;
 
 /// Where this device stands on the effective list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,9 +22,9 @@ pub(crate) enum Standing {
 /// (R9: skipping a generation wrapped for a removed device), the effective
 /// list's generation, and the device keys that list currently names.
 pub(crate) struct Roster {
-    pub(super) content_key: [u8; 32],
+    pub(super) content_key: Zeroizing<[u8; 32]>,
     /// Other keys this device holds (content_keys::listening_keys); presence only listens with them.
-    pub(super) other_keys: Vec<[u8; 32]>,
+    pub(super) other_keys: Vec<Zeroizing<[u8; 32]>>,
     pub(super) list_generation: u64,
     /// Each device the list names, with the endpoint it names for it.
     pub(super) effective_devices: Vec<([u8; 32], [u8; 32])>,
@@ -38,9 +39,9 @@ pub(crate) struct Roster {
 
 impl Roster {
     /// The keys whose mailboxes presence listens on: the current one first.
-    pub(super) fn listening_keys(&self) -> Vec<[u8; 32]> {
-        std::iter::once(self.content_key)
-            .chain(self.other_keys.iter().copied())
+    pub(super) fn listening_keys(&self) -> Vec<Zeroizing<[u8; 32]>> {
+        std::iter::once(self.content_key.clone())
+            .chain(self.other_keys.iter().cloned())
             .collect()
     }
 
@@ -92,12 +93,9 @@ pub(crate) fn read_roster(
         } else {
             Standing::Unlisted
         };
-        let other_keys = crate::sync::content_keys::listening_keys(r, &key, OTHER_MAILBOXES)?
-            .into_iter()
-            .map(|key| *key)
-            .collect();
+        let other_keys = crate::sync::content_keys::listening_keys(r, &key, OTHER_MAILBOXES)?;
         Ok(Some(Roster {
-            content_key: *key.key,
+            content_key: key.key.clone(),
             other_keys,
             list_generation: effective.list.generation,
             effective_devices: effective

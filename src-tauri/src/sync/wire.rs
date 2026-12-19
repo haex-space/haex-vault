@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use zeroize::Zeroizing;
 
 use crate::sync::change::Page;
 use crate::sync::progress::Vector;
@@ -208,7 +209,8 @@ pub async fn write_value<W: AsyncWrite + Unpin, T: Serialize>(
     message: &T,
     limit: usize,
 ) -> Result<(), WireError> {
-    let bytes = postcard::to_stdvec(message).map_err(WireError::Codec)?;
+    // A frame may carry key material (the link's `Transfer`): wiped once written.
+    let bytes = Zeroizing::new(postcard::to_stdvec(message).map_err(WireError::Codec)?);
     if bytes.len() > limit {
         return Err(WireError::FrameTooLarge {
             len: bytes.len(),
@@ -241,6 +243,8 @@ pub async fn read_value<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
     let Some(bytes) = read_raw(reader, limit).await? else {
         return Ok(None);
     };
+    // Wiped once decoded, like the frames written.
+    let bytes = Zeroizing::new(bytes);
     postcard::from_bytes(&bytes)
         .map(Some)
         .map_err(WireError::Codec)
