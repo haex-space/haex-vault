@@ -93,7 +93,7 @@ pub(crate) async fn sign_out_in(
             let ids = storage::cli_delegate_provider_ids(tx, &vendor_owned)?;
             for id in &ids {
                 storage::clear_credentials(tx, *id)?;
-                delete_cleanup::remove_models_and_references(tx, *id)?;
+                delete_cleanup::sign_out(tx, *id)?;
             }
             Ok(ids)
         })

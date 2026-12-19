@@ -79,7 +79,9 @@ export function useModelInventory(deps: ModelInventoryDeps) {
   // same way an `api_key` provider's models do — so this check needs no
   // separate delegate-specific case.
   // Only a text model is a choice in the chat (see `modelGroups`): a provider that lists nothing
-  // but image or audio models leaves the chat without one, so the setup panel must show.
+  // but image or audio models leaves the chat without one, so the setup panel must show. A hidden
+  // model still counts: the person chose to hide it, and the setup panel would replace the
+  // transcript of a chat that still uses it (spec 121 FR-021).
   const noModelsInstalled = computed(
     () =>
       installedModels.value.length === 0 &&
@@ -140,8 +142,10 @@ export function useModelInventory(deps: ModelInventoryDeps) {
           : {}),
         // The chat answers in text: a model that produces images or audio is no choice here
         // (spec 012 FR-024); the provider's settings page lists it.
+        // A model the person hid is no choice either (spec 121 FR-021); a provider left with none
+        // has no group, so the picker's rail omits it (FR-024).
         models: (providerModels.value[p.id] ?? [])
-          .filter((m) => kindOf(m.capabilities) === 'text')
+          .filter((m) => kindOf(m.capabilities) === 'text' && !m.hidden)
           .map((m) => ({
             id: m.id,
             name: m.name,
@@ -218,7 +222,12 @@ export function useModelInventory(deps: ModelInventoryDeps) {
       const found = group.models.find((m) => m.id === id)
       if (found) return found.name
     }
-    // An installed local model that is not active is no choice in the picker, but has a name.
+    // An installed local model that is not active is no choice in the picker, but has a name; so
+    // has a hidden one that a chat still uses (spec 121 FR-021).
+    for (const list of Object.values(providerModels.value)) {
+      const hidden = list.find((m) => m.id === id)
+      if (hidden) return hidden.name
+    }
     return installedModels.value.find((m) => m.id === id)?.name ?? id
   }
 

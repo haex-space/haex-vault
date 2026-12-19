@@ -202,7 +202,14 @@ then does the view hold every control.
   kind and signing out of a subscription provider (stage C's command, wired here) both call
   `providers/delete_cleanup.rs` (FR-019): model rows, grants, default model, profile membership and favorites go in the
   same transaction, chat history stays. The models list below stays as it was until stage E.
-- **E** `feat/121-e-models`: the Models section with filter, counts, stars (`useModelFavorites`), switches, enable all/disable
-  all, add/edit/remove model; `models.user_added`; hidden-models preference; picker and lists honor it.
+- **E** `feat/121-e-models` (built; stacked on D): the Models section for vendor and endpoint views (`provider/ModelsList.vue`,
+  `ModelListRow.vue`, `ModelCapabilityControls.vue`, `AddModelForm.vue`; pure order, filter and counts in
+  `lib/providers/modelList.ts`, `pnpm check:provider-models`); commands `set_provider_models_hidden`, `add_provider_model`,
+  `rename_provider_model`, `remove_provider_model` (`providers/provider_models.rs`); hidden list in the preference
+  `providers.hidden_models.<providerId>` (`storage/hidden_models.rs`), added models as `source_kind = 'user_added'` (no
+  migration), kept by `replace_provider_models` and deleted with the provider by `delete_provider_models` (with the hidden
+  list, `hidden_models::forget_provider`; FR-019); hidden models filtered in `useModelInventory` and `job_models`; actions
+  `settings.provider.setModelsHidden` (agent callable) and `addModel`, `renameModel`, `removeModel` (user only); e2e
+  `provider-models`.
 - **F** `feat/121-f-add-search`: "Add provider" row and flow replacing the temporary add form; settings search keywords and
   `wm.app.open` for the provider views.

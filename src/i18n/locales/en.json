@@ -2022,6 +2022,31 @@
       "remove": "Remove"
     },
     "providers": {
+      "models": {
+        "favorites": "Favorites",
+        "hiddenGroup": "Hidden",
+        "favoritesCount": "no favorites | one favorite | {n} favorites",
+        "hiddenCount": "none hidden | one hidden | {n} hidden",
+        "enableAll": "Enable all",
+        "disableAll": "Disable all",
+        "filter": "Filter models",
+        "filterPlaceholder": "Name or identifier",
+        "noMatch": "No model matches the filter.",
+        "allHidden": "Every model is hidden. The provider does not appear in the model picker.",
+        "offer": "Offer {name}",
+        "added": "added by you",
+        "name": "Name",
+        "remove": "Remove {name}",
+        "addTitle": "Add model",
+        "addHint": "For a new model before the next read, or one the server does not list. It is offered like a listed one.",
+        "addIdentifier": "Model identifier",
+        "addName": "Name (optional)",
+        "addButton": "Add",
+        "addProblem": {
+          "empty": "Enter the model's identifier.",
+          "listed": "This model is already in the list."
+        }
+      },
       "row": {
         "update": "Update"
       },
@@ -3101,7 +3126,11 @@
         "setEnabled": "Switch a provider on or off",
         "setDisplayName": "Set a provider's display name",
         "signOut": "Sign a provider out",
-        "setConnection": "Change the address or key of a server"
+        "setConnection": "Change the address or key of a server",
+        "setModelsHidden": "Hide or show models of a provider",
+        "addModel": "Add a model to a provider",
+        "renameModel": "Rename an added model",
+        "removeModel": "Remove an added model"
       }
     },
     "scopes": {
