@@ -23,7 +23,7 @@
     "check:wallet": "node --test scripts/check-wallet-*.ts",
     "check:contacts": "node --test scripts/check-contacts-*.ts",
     "check:marketplace": "node --test scripts/check-marketplace-*.ts",
-    "check:fields": "node --test scripts/check-fields.ts",
+    "check:fields": "node --test scripts/check-fields.ts scripts/check-fields-shared-controls.ts",
     "check:appearance": "node --test scripts/check-appearance*.ts",
     "check:design": "node node_modules/@haex-space/ui/scripts/check-design.js && node --test scripts/check-old-neutral-names.ts",
     "check:extensions": "node --test scripts/check-extensions-*.ts",
