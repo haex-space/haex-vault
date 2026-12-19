@@ -4113,7 +4113,11 @@
       "console": "Konsole ({count})",
       "loadTitle": "Erweiterung im Entwicklermodus laden",
       "loadHint": "Unsigniert vom Entwicklungsserver auf diesem Gerät. Tabellen, Berechtigungen und Speicher bleiben auf diesem Gerät und gehen beim Entladen.",
-      "load": "Laden"
+      "load": "Laden",
+      "level": {
+        "error": "Fehler",
+        "warn": "Warnung"
+      }
     },
     "storageDialog": {
       "title": {
@@ -4457,7 +4461,8 @@
         "page": "Seite {page} von {pages}",
         "zoomIn": "Vergrößern",
         "zoomOut": "Verkleinern"
-      }
+      },
+      "zoom": "Bild {name} vergrößern"
     },
     "info": {
       "name": "Name",

@@ -38,6 +38,14 @@ const previewOpen = computed({
       :title="attachment.info.reason ?? attachment.info.name"
       data-testid="chat-attachment"
     >
+      <template v-if="!attachment.info.usable">
+        <Icon
+          name="lucide:circle-alert"
+          class="size-3 shrink-0"
+          aria-hidden="true"
+        />
+        <span class="sr-only">{{ attachment.info.reason }}</span>
+      </template>
       <button
         v-if="attachment.info.kind === 'image'"
         type="button"

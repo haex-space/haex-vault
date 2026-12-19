@@ -4113,7 +4113,11 @@
       "console": "Console ({count})",
       "loadTitle": "Load an extension in developer mode",
       "loadHint": "Unsigned, from the development server on this device. Its tables, permissions and storage stay on this device and go when it is unloaded.",
-      "load": "Load"
+      "load": "Load",
+      "level": {
+        "error": "Error",
+        "warn": "Warning"
+      }
     },
     "storageDialog": {
       "title": {
@@ -4457,7 +4461,8 @@
         "page": "Page {page} of {pages}",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out"
-      }
+      },
+      "zoom": "Enlarge image {name}"
     },
     "info": {
       "name": "Name",
