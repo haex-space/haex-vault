@@ -1,0 +1,54 @@
+{
+  "$schema": "./install-methods.schema.json",
+  "version": 1,
+  "methods": [
+    {
+      "id": "deb",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.deb"],
+      "systems": [
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        },
+        {
+          "name": "Debian 13",
+          "image": "debian:13"
+        }
+      ]
+    },
+    {
+      "id": "rpm",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.rpm"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "openSUSE Tumbleweed",
+          "image": "opensuse/tumbleweed"
+        }
+      ]
+    },
+    {
+      "id": "appimage",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.AppImage"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        }
+      ]
+    }
+  ]
+}
