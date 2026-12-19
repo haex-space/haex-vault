@@ -38,6 +38,7 @@ on:
       - 'src-tauri/tauri.windows.conf.json'
       - '.github/workflows/install-tests.yml'
       - 'packaging/install-methods.json'
+      - 'scripts/ci/app-version.sh'
       - 'scripts/ci/*-install-probe.*'
       - 'scripts/ci/install_test_matrix.py'
   workflow_dispatch:
