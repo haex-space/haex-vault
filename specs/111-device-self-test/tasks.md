@@ -259,7 +259,7 @@ results by the published contract.
 **Independent Test**: on Windows or macOS, run the suite with the test extension: open, read ranges, play and seek a video,
 refused addresses and close appear with outcomes from the real frame.
 
-- [ ] T045 [P] [US3] Write `src-tauri/src/selftest/extension_suite_tests.rs` first for the harvest of
+- [x] T045 [P] [US3] Write `src-tauri/src/selftest/extension_suite_tests.rs` first for the harvest of
       [contracts/test-extension.md](contracts/test-extension.md): valid rows are kept and labelled with the extension id and
       name; rows with an unknown outcome, over-long text, non-finite numbers are dropped and counted in `droppedRows` with
       the reason; at most 500 rows and 256 KiB per run and extension; after harvesting every buffer row of the run is
@@ -268,6 +268,10 @@ refused addresses and close appear with outcomes from the real frame.
       of the extension's `selftest_results_no_sync`, validation, storing into the core table with `source` set; a frame that
       does not start is a failed check with the reason, a call over its deadline is a failed check that says where it
       stopped, and the app's own suites still run (US3 scenarios 2 and 3).
+      _Stage F1: `extension_suite.rs` holds the harvest, the validation and the run of one suite
+      behind the trait `ExtensionBackend`, tested with a fake. Still open for F2: the real backend (the call through
+      `ExtensionTool` and a `Links` that opens the frame, the raw read and delete of the extension's table), the
+      call from the runner and the host, and `droppedRows` stored with the run and shown in the report._
 - [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest.run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).
