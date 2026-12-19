@@ -3,7 +3,7 @@
 /**
  * `brain_core::settings::Settings` as the window sees it.
  */
-export type KnowledgeSettings = { permittedSources: Array<string>, maxRevisionAttempts: number, archiveReportMaxAgeDays: number, 
+export type KnowledgeSettings = { permittedSources: Array<string>, maxRevisionAttempts: number, archiveReportMaxAgeDays: number,
 /**
  * Validity in days by claim type (`measured_value`); a type without an entry follows the
  * built-in freshness policy.
