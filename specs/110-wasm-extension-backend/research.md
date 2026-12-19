@@ -551,8 +551,8 @@ two-way confirm (close or stay).
    UI task) reads `extension_background_activity_list` and the event, and ends items through
    `extension_background_activity_end {extensionId, kind?, id?}`. The command routes to the existing `end_all` and
    per-item ends of each registry; it adds no second owner.
-5. **Without a frame.** Kept shells stall on unacknowledged output (the shell flow already stalls and resumes on
-   acknowledgement), file watch events and mail watch events have no receiver and are dropped, peer lobbies stay open.
+5. **Without a frame.** Kept shells keep running and their output is dropped (inventory below: the shell flow does not
+   wait for a closed frame), file watch events and mail watch events have no receiver and are dropped, peer lobbies stay open.
    A new frame of the same extension does not take kept items over in this phase (stated as a limit in the contract).
 
 **Why not keep model jobs (this phase).** A model job delivers its result to its frame as an event and keeps nothing
@@ -571,6 +571,43 @@ needs to know that, so the activity event carries `hasBackend`.
 **Risk.** Keeping a shell without a frame is a power the extension did not have before (a process that outlives its
 page). It is bounded by what the extension could already start (the same grant), by the user's explicit choice per
 close, by the visible list and by the vault's close, and FR-031 states that it adds no right.
+
+**Inventory (T083, read from the code on 2026-12-17).** One row per kind: how the registry lists and ends its items, and
+what the item does when its last frame is gone.
+
+| Kind       | Where, and the item's key                                                                    | List by extension                          | End one                                               | End all of the extension                              | Without a frame                                                                                                                                                                                                                                                                                | Changes that need an event                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Shell      | `shell/session.rs` `ShellState`, session id (a UUID)                                         | none; `count(extension)` only              | none public (`lock().remove(id)` then `Session::end`) | `end_all`                                             | Runs on. `Flow::wait_for_room` does not wait for a closed frame, so the output is read and dropped and the shell does not stall (R15 step 5 said it would; corrected below). The exit event has no receiver. `start` refuses with no open frame, so a kept shell cannot be started without one | start (`session::start`), end (`Pump::run` removes the session, `end_all`, `close`)                    |
+| File watch | `fs/watch.rs` `Watches`, `(extension, ruleId)`; `frame: Some` when only a chooser allowed it | none                                       | `stop(extension, rule)`                               | `end_all`                                             | Runs on. Events go through `emit_to_frames` and reach no frame. `frame.is_none()` is the `keepable` test. No watching on Android and iOS (the stub has no items)                                                                                                                               | start, `stop`, `end_frame`, `end_all`, `end_unless` (permission revoked), `end_under` (drive released) |
+| Mail watch | `mail/watch.rs` `MailWatches`, `(extension, accountId, mailbox)`                             | none; `count(extension)` only              | `stop(extension, account, mailbox)`                   | `end_all`                                             | Runs on (IDLE or polling); `mail:new-messages` has no receiver. Ends on its own when the server refuses the login                                                                                                                                                                              | start (also a replacement), `stop`, `end_all`, `end_where` (revoked), `finish` (the run ended)         |
+| Peer lobby | `peers/lobby.rs` `Lobbies`, lobby id within the extension                                    | none; `extensions()` lists extensions only | `lobby::close(peers, extension, lobby_id)`            | `Lobbies::close_all`, inside `PeerState::end_all`     | Stays open. A device that joins gets a channel; `PeerState::opened` asks haex-vault's window to open the extension and holds the channel's events, and the channel closes after `pending_open` (60 s) with no frame                                                                            | `lobby::open`, `close`, `close_all`                                                                    |
+| Model job  | `model_jobs/state.rs` `JobRegistry`, `JobId`; owner is `(extension, frame)`                  | none (`pub(crate)`, no iterator)           | `cancel(id, owner)`                                   | none by extension; `cancel_owned_by(owner)` per frame | Cannot: it delivers its result to its frame as an event and keeps nothing (spec 055 FR-028)                                                                                                                                                                                                    | `start`, `finish`, `cancel`, `cancel_owned_by`, `cancel_all`                                           |
+
+What the inventory means for T085:
+
+1. **The kinds FR-030 settles can run without a frame** as assumed, with one correction: a kept shell does not stall on
+   unacknowledged output (R15 step 5). Its output is read and dropped and the process runs on. That is what the user
+   chooses when they keep it; the contract says so instead of promising a stall.
+2. **No registry lists its items by extension, and none records a start time.** Each needs a read method (`list(extension)`)
+   and a `started_at` field on its record; that is the smallest change and keeps each registry the one owner. Model jobs
+   have a `deadline` only; a `started_at` joins it.
+3. **No registry has a change hook, and `ExtensionHost` holds no emitter.** The event needs one: `ExtensionHost` gets a
+   window emitter set once at setup (as `set_stream_origin` is), and `host.background_changed(extension)` recomputes the
+   list and emits. Each place in the last column calls it. A change that ends many items at once (`end_all`,
+   `end_running`) calls it once.
+4. **Peers: only the lobby is keepable.** `PeerState::end_all` also ends channels, withdraws sent invitations and clears
+   the prompt for received ones. FR-030 names lobbies; a channel exists to deliver messages to a frame (`hold` drops or
+   ends it with `lost` once its queue is full), and an invitation waits for a person looking at the frame. So `keep`
+   ends channels and invitations as before and leaves lobbies open: it needs a `PeerState::end_all_but_lobbies`. This is
+   reported to the operator before T085.
+5. **Model jobs end with the frame, by owner.** `cancel_owned_by` is per frame, which is right: jobs belong to a frame
+   (the question never concerns them).
+6. `end_running` (`registry/lifecycle.rs`) and `end_all_running` stay "end everything": disable, update, remove and the
+   vault's close do not keep anything.
+7. **The vault's close must find kept items too.** `ExtensionHost::end_all_running` (PR P) visits the extensions that have a
+   frame or entered the backend gate. A kept item outlives its frame, so its extension may be in neither set, and the
+   close would leave a shell or a lobby running (FR-027, SC-010). It also visits `extensions_with_activity()`, the
+   extensions any registry lists, and the close test covers a kept item of an extension with no frame.
 
 **Alternatives.** Ask in the host (a native dialog at `extension_frame_close`): the frame is already torn down, and the
 tab cannot be kept open. Poll the host from the guard: the guard is synchronous. Keep by default and ask nothing: hides
@@ -595,7 +632,9 @@ refuses new entries, waits for running invocations to end and then applies the c
    caller without a user interface (and a change that is not started by the user) gets. `extension_change_escalate
 {extensionId}` switches a waiting change to `end`.
 3. The frontend asks in the three places, with one dialog (wait, end now, cancel) that names what else ends. While a change
-   waits, the dialog stays and offers "end now". Nothing is asked when `running_work` is empty.
+   waits, the dialog stays and offers "end now". It asks only when a call runs (`invocations > 0`); kept activity alone
+   ends with the change without a question, as it always did. A dialog of the extension is the proxy for "waits for the
+   user"; an operating-system picker is not tracked.
 
 **Why one mode on the gate and not a second mechanism.** The gate already owns "keep new calls out, wait for the running
 ones, then apply" (R8); `Wait` is that without the cancel flag. The only new behaviour is that the flag is set later or

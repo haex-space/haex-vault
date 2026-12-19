@@ -291,7 +291,7 @@ pub fn preview_of(
 
 /// Writes the declared permissions (contracts/permissions.md §Installation): a declaration without
 /// any row becomes `granted` (ticked) or `ask` (unticked) with `declared = 1`, in the scope of
-/// its kind (`PermissionKind::scope_on`); a runtime row (`declared = 0`) the
+/// its kind and target (`PermissionKind::scope_for`); a runtime row (`declared = 0`) the
 /// manifest now declares becomes `declared = 1` with its state kept; a declared row the manifest
 /// no longer declares is deleted; every other row stays.
 pub fn apply_declarations(
@@ -329,7 +329,7 @@ pub fn apply_declarations(
         } else {
             PermissionStatus::Ask
         };
-        let scope = declaration.kind.scope_on(device);
+        let scope = declaration.kind.scope_for(&declaration.target_text, device);
         permission_store::put(
             tx,
             extension_id,

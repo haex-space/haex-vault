@@ -742,12 +742,15 @@
       "title": "Data on this device",
       "description": "What stays on this device and never goes to other devices, and what you may delete.",
       "clearable": "May be deleted",
+      "atOwnRisk": "Delete at your own risk",
       "protected": "Protected",
       "shared": "Shared by all vaults of this device",
       "extensionName": "Data of {name}",
-      "extensionPurpose": "What the extension {name} keeps only on this device.",
-      "extensionLoss": "{name} starts as if new for what it keeps only on this device.",
-      "extensionReason": "Protected: this extension has not said that its device data may be cleared.",
+      "extensionPurpose": "What the extension {name} keeps only on this device and has not marked as safe to delete.",
+      "extensionRisk": "At your own risk: the extension has not said that this data may be deleted.",
+      "extensionCacheName": "Cache of {name}",
+      "extensionCachePurpose": "What the extension {name} keeps only on this device and has marked as safe to delete.",
+      "extensionCacheLoss": "According to the extension, {name} makes this data again when it needs it. Open windows of {name} are closed for this.",
       "sharedWarning": "The other vaults of this device lose this too.",
       "total": "Total on this device",
       "totalHint": "What the list below adds up to. The vault file is not part of it.",
@@ -765,6 +768,14 @@
       "confirm": "Delete for good",
       "confirmTitle": "Delete {name}?",
       "confirmPermanent": "This cannot be undone. The data is removed from this device, not only hidden.",
+      "riskTitle": "Delete the data of {name} at your own risk?",
+      "riskNotMarked": "Whoever made {name} has not marked this data as safe to delete.",
+      "riskOnlyHere": "It may hold keys or data that exist only on this device. No other device and no backup inside the vault brings them back.",
+      "riskBreaks": "{name} may lose data for good or stop working until you set the extension up again.",
+      "riskStops": "Open windows of {name} are closed and the extension is stopped. Its synced data stays as it is.",
+      "riskAcknowledge": "I understand that this data may be lost for good.",
+      "riskConfirm": "Delete at my own risk",
+      "tabsStillOpen": "A window of {name} would not close. Close it and try again.",
       "busyNow": "This cannot be deleted right now",
       "clearFailed": "The data could not be deleted",
       "resultTitle": "{name} deleted",
@@ -1646,6 +1657,12 @@
       "keepData": "Keep data",
       "deleteData": "Delete data",
       "keptData": "Kept data",
+      "background": {
+        "title": "Running in the background: {name}",
+        "end": "End",
+        "endAll": "End everything this extension keeps running",
+        "endAllButton": "End all"
+      },
       "keptDataSize": "Size on this device",
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
@@ -3962,7 +3979,18 @@
       "loading": "Loading extension …",
       "timeout": "The extension does not respond.",
       "reload": "Reload",
-      "closeGuard": "The extension has unsaved changes."
+      "closeGuard": "The extension has unsaved changes.",
+      "keepQuestion": "{name} has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepQuestionUnsaved": "The extension has unsaved changes. {name} also has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepEnd": "End and close",
+      "keepKeep": "Keep running and close",
+      "activityKind": {
+        "shell": "no shell | 1 shell | {n} shells",
+        "fileWatch": "no folder watch | 1 folder watch | {n} folder watches",
+        "peerLobby": "no lobby | 1 lobby | {n} lobbies",
+        "mailWatch": "no mailbox watch | 1 mailbox watch | {n} mailbox watches",
+        "modelJob": "no model job | 1 model job | {n} model jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Question from the extension",
@@ -4141,6 +4169,18 @@
       },
       "use": "Use another model",
       "cancel": "Cancel"
+    },
+    "runningChange": {
+      "title": "“{name}” is still working",
+      "body": "no call is running | One call of this extension is still running. | {n} calls of this extension are still running.",
+      "userWaiting": "A running call waits for your answer to a dialog, so waiting would wait for you.",
+      "endsAlong": "This also ends: {items}.",
+      "cancel": "Cancel",
+      "wait": "Wait until it is done",
+      "end": "End now and continue",
+      "waitingTitle": "Waiting for “{name}”",
+      "waitingBody": "The change is applied as soon as the running calls are done.",
+      "endNow": "End now"
     }
   },
   "files": {

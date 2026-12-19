@@ -6,6 +6,7 @@
 
 pub mod agent_tools;
 pub mod backend;
+pub mod background;
 pub mod bridge;
 pub mod bundle;
 pub mod commands;
@@ -47,6 +48,7 @@ mod remote_storage_tree;
 pub mod shell;
 pub mod sql;
 pub mod web;
+pub mod web_address;
 
 // The limits of a bundle (size, entries, ratio) belong to the bundle format and live in the crate
 // `haex-bundle` (`haex_bundle::format::limits`), the one implementation shared with the `haex` tool.
@@ -68,6 +70,10 @@ pub mod default_limits {
     /// Run-time limit of one migration (contracts/sql-policy.md §Migrationen).
     pub const MIGRATION_TIMEOUT_MS: u64 = 60_000;
 }
+
+#[cfg(test)]
+#[path = "background_tests.rs"]
+mod background_tests;
 
 #[cfg(test)]
 #[path = "capabilities_tests.rs"]

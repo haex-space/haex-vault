@@ -7,12 +7,14 @@
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
 import type { ExtensionSummary } from '@bindings/ExtensionSummary'
+import type { RunningChoice } from '@bindings/RunningChoice'
 
 const props = defineProps<{ extension: ExtensionSummary }>()
 const { t } = useI18n()
 const { errString } = useErrorString()
 const tabRouter = useTabRouter()
 
+const change = useRunningChange()
 const busy = ref(false)
 const updating = ref(false)
 const removing = ref(false)
@@ -31,12 +33,18 @@ async function runAsync(action: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+/** Disabling ends the extension's backend calls, so it asks first when one runs (spec 110). */
 function setEnabledAsync(enabled: boolean) {
-  return runAsync(() =>
+  const set = (running?: RunningChoice) =>
     invoke('extension_set_enabled', {
       extensionId: props.extension.id,
       enabled,
-    }),
+      running,
+    })
+  return runAsync(() =>
+    enabled
+      ? set()
+      : change.runAsync(props.extension.id, props.extension.title, set),
   )
 }
 
@@ -86,6 +94,8 @@ function onRemoved(deleteData: boolean) {
   </SettingsGroup>
 
   <ExtensionsInstallDialog v-model:open="updating" />
+
+  <ExtensionsRunningChangeDialog :change="change" />
 
   <ExtensionsRemoveDialog
     v-model:open="removing"

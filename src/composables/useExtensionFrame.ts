@@ -32,6 +32,7 @@ import { useErrorString } from '~/composables/useErrorString'
 import { useTabRouter } from '~/composables/useTabRouter'
 import { useExtensionHeader } from '~/composables/useExtensionHeader'
 import { useWmTab } from '~/composables/useWmTab'
+import { useExtensionCloseGuard } from '~/composables/useExtensionCloseGuard'
 
 const PORT_INIT = 'haexspace:port:init'
 const PORT_READY = 'haexspace:port:ready'
@@ -85,6 +86,8 @@ export function useExtensionFrame(
   const consoleLines = ref<DevConsoleLine[]>([])
 
   let frame: string | null = null
+  /** The Keep answer of a close that came before the frame had opened. */
+  let pendingKeep = false
   let sdkPort: MessagePort | null = null
   // The controls the extension puts in its window's header (spec 090).
   const header = useExtensionHeader({
@@ -96,7 +99,7 @@ export function useExtensionFrame(
   let initTimer: ReturnType<typeof setInterval> | null = null
   let initDeadline: ReturnType<typeof setTimeout> | null = null
   let documentHandshakeStarted = false
-  let unregisterGuard: (() => void) | null = null
+  const closeGuard = useExtensionCloseGuard(tab, extensionId)
   let lastShimLocation: TabLocation | null = null
   const unlisten: UnlistenFn[] = []
   // Counts closes: an open that resolves after a close (unmount, "Neu laden") is closed at once.
@@ -226,13 +229,7 @@ export function useExtensionFrame(
         tab.setTitle(effect.title || null)
         return
       case 'closeGuard':
-        unregisterGuard?.()
-        unregisterGuard = effect.active
-          ? tab.registerCloseGuard(() => ({
-              reasonKey: 'extensions.frame.closeGuard',
-              confirmAsync: async () => {},
-            }))
-          : null
+        closeGuard.setUnsaved(effect.active)
         return
       case 'close':
         tab.closeSelf()
@@ -300,9 +297,13 @@ export function useExtensionFrame(
         tabId: tab.tabId,
       })
       if (opening !== generation) {
-        await invoke('extension_frame_close', { frame: opened.frame }).catch(
-          () => {},
-        )
+        // The close came while this open was pending: the answer to its question is for this frame.
+        const keep = pendingKeep
+        pendingKeep = false
+        await invoke('extension_frame_close', {
+          frame: opened.frame,
+          keep,
+        }).catch(() => {})
         return
       }
       frame = opened.frame
@@ -355,13 +356,18 @@ export function useExtensionFrame(
     dialog.value = null
     header.reset()
     closePorts()
-    unregisterGuard?.()
-    unregisterGuard = null
+    // A new page starts without the old one's unsaved changes.
+    closeGuard.setUnsaved(false)
+    const keep = closeGuard.takeKeep()
     const closing = frame
     frame = null
     src.value = null
+    // With no frame yet the answer waits for the open that is still pending.
+    pendingKeep = closing ? false : keep
     if (closing)
-      await invoke('extension_frame_close', { frame: closing }).catch(() => {})
+      await invoke('extension_frame_close', { frame: closing, keep }).catch(
+        () => {},
+      )
   }
 
   /** "Neu laden": a new frame session and a fresh document. Reloads run one after the other: two
@@ -468,6 +474,7 @@ export function useExtensionFrame(
     unmounted = true
     window.removeEventListener('message', onWindowMessage)
     for (const off of unlisten) off()
+    closeGuard.unregister()
     void closeAsync()
   })
 

@@ -24,6 +24,7 @@ use super::limits::{CHANNELS_PER_EXTENSION, INVITE_LIFETIME, PENDING_OPEN_LIMIT}
 use super::lobby::{Lobbies, Openness};
 use super::pending::{Hold, PendingOpens};
 use super::PeerError;
+use crate::extensions::background::{Activity, Changed};
 use crate::extensions::notifications::CLICKED;
 use crate::sync::endpoint::SyncNode;
 use crate::sync::foreign_auth::{SeenGenerations, Verified};
@@ -52,6 +53,8 @@ pub struct PeerState {
     /// Frame sessions that completed their SDK handshake, by extension.
     ready_frames: Mutex<HashMap<Uuid, BTreeSet<String>>>,
     lobbies: Mutex<Lobbies>,
+    /// Told after a lobby opened or closed, with its lock released (spec 110, R15).
+    pub lobbies_changed: Changed,
     /// Invitations this device sent and has no end of yet.
     outgoing: Mutex<OutgoingInvites>,
     /// Invitations of contacts this device asks its user about.
@@ -123,6 +126,11 @@ impl PeerState {
         })
     }
 
+    /// Every open lobby as an item of the list of what an extension has running.
+    pub fn lobby_activity(&self) -> Vec<(Uuid, Activity)> {
+        self.lobbies().activity()
+    }
+
     /// Which lobbies are open, for the admission of devices that are not verified (FR-031).
     pub fn openness(&self) -> Openness {
         self.lobbies().openness()
@@ -190,6 +198,14 @@ impl PeerState {
     /// go from the prompt.
     pub fn end_all(&self, extension_id: Uuid) {
         self.lobbies().close_all(extension_id);
+        self.lobbies_changed.notify(extension_id);
+        self.end_all_but_lobbies(extension_id);
+    }
+
+    /// [`Self::end_all`] without the lobbies: the user kept them when the last frame closed
+    /// (spec 110 FR-030). A channel delivers to a frame and an invitation waits for a person at
+    /// one, so those end with the frame; a lobby only waits for a device that joins.
+    pub fn end_all_but_lobbies(&self, extension_id: Uuid) {
         let withdrawn = self.outgoing().take_all(extension_id);
         withdrawn.iter().for_each(|stop| stop.cancel());
         self.invitations().end_all(extension_id);
@@ -344,7 +360,10 @@ impl PeerState {
     /// session's endpoint and list generations: the vault session ended.
     pub fn clear(&self) {
         *self.session_slot() = None;
+        let had: BTreeSet<Uuid> = self.lobbies().extensions().collect();
         self.lobbies().clear();
+        had.into_iter()
+            .for_each(|extension_id| self.lobbies_changed.notify(extension_id));
         let withdrawn = self.outgoing().clear();
         withdrawn.iter().for_each(|stop| stop.cancel());
         self.invitations().clear();

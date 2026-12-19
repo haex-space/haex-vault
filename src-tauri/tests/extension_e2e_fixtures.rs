@@ -1,4 +1,5 @@
-//! The extension bundles of the e2e scenes of specs 017, 018, 055, 057 and 063 (`scripts/e2e/scenarios/extension-*.test.ts`),
+//! The extension bundles of the e2e scenes of specs 017, 018, 055, 057, 063 and 112 (`scripts/e2e/scenarios/extension-*.test.ts`,
+//! `local-data-extension.test.ts`),
 //! built with the one implementation of the bundle format (`haex-bundle`) and a test key derived
 //! from a public seed: it signs these fixtures only and must never be trusted elsewhere.
 //!
@@ -167,6 +168,46 @@ fn mail_opener() -> Vec<u8> {
     build_archive(files, manifest, &key).expect("mail-opener bundle")
 }
 
+/// The test extension of spec 112 (T055): `manifest.json` and `index.html` in `local-data/`. Its
+/// migration creates two device-local tables with one row each; the manifest declares only
+/// `cache_no_sync` safe to delete.
+fn local_data() -> Vec<u8> {
+    let key = test_key();
+    let public_key: String = key
+        .verifying_key()
+        .as_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let source = dir().join("local-data");
+    let read = |name: &str| std::fs::read(source.join(name)).expect("local-data source");
+    let manifest =
+        parse_restricted(&String::from_utf8(read("manifest.json")).expect("manifest text"))
+            .expect("manifest");
+    let cache = format!("{public_key}__local-data__cache_no_sync");
+    let keys = format!("{public_key}__local-data__keys_no_sync");
+    let migration = format!(
+        "CREATE TABLE `{cache}` (`id` text PRIMARY KEY NOT NULL, `body` text);\n\
+         --> statement-breakpoint\n\
+         CREATE TABLE `{keys}` (`id` text PRIMARY KEY NOT NULL, `body` text);\n\
+         --> statement-breakpoint\n\
+         INSERT INTO `{cache}` (`id`, `body`) VALUES ('1', 'rebuilt when needed');\n\
+         --> statement-breakpoint\n\
+         INSERT INTO `{keys}` (`id`, `body`) VALUES ('1', 'only on this device');"
+    );
+    let files = vec![
+        Entry {
+            path: "index.html".into(),
+            data: read("index.html"),
+        },
+        Entry {
+            path: "db/0000_init.sql".into(),
+            data: migration.into_bytes(),
+        },
+    ];
+    build_archive(files, manifest, &key).expect("local-data bundle")
+}
+
 #[test]
 fn the_committed_e2e_bundles_are_what_this_builds() {
     let bundles = [
@@ -176,6 +217,7 @@ fn the_committed_e2e_bundles_are_what_this_builds() {
         ("model-jobs.xt", model_jobs()),
         ("peers.xt", peers()),
         ("mail-opener.xt", mail_opener()),
+        ("local-data.xt", local_data()),
     ];
     for (file, built) in bundles {
         let path = dir().join(file);

@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { CloseGuardResult } from '~/lib/wm/types'
+import type { CloseChoice, CloseGuardResult } from '~/lib/wm/types'
 
 /** A `CloseGuardResult` (its `reasonKey`) is a valid `ConfirmationReason` — this is the broader
  * shape so workspace deletion (T040) can add its own unconditional "N windows will close" reason,
@@ -7,6 +7,8 @@ import type { CloseGuardResult } from '~/lib/wm/types'
 export type ConfirmationReason = {
   reasonKey: string
   params?: Record<string, unknown>
+  /** Answers that replace the single "close" button (spec 110 FR-030). */
+  choices?: CloseChoice[]
 }
 
 type PendingConfirmation = {

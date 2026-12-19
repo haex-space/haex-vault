@@ -111,6 +111,21 @@ pub(crate) fn try_bundle(
     haex_bundle::build_archive(files, manifest, &key(seed))
 }
 
+/// A signed bundle of the extension `name` whose manifest carries `local_data` as its `localData`
+/// field (spec 112 R6), verbatim; none: no such field.
+pub(crate) fn bundle_with_local_data(seed: u8, name: &str, local_data: Option<&str>) -> Vec<u8> {
+    let field = local_data.map_or(String::new(), |block| format!(r#","localData":{block}"#));
+    let manifest = haex_bundle::jcs::parse_restricted(&format!(
+        r#"{{"name":"{name}","version":"1.0.0","displayName":"{name}","permissions":{{}}{field}}}"#
+    ))
+    .expect("manifest");
+    let files = vec![haex_bundle::Entry {
+        path: "index.html".into(),
+        data: b"<!doctype html><title>t</title>".to_vec(),
+    }];
+    haex_bundle::build_archive(files, manifest, &key(seed)).expect("bundle")
+}
+
 /// [`bundle`] that gives the format's refusal back.
 pub(crate) fn try_backend_bundle(
     component: &[u8],

@@ -13,6 +13,7 @@ export function registerLocalDataActionHandlers(wm: WmStore): void {
   wm.registerGlobalActionHandler('settings.localData.clear', ({ input }) =>
     invoke<LocalDataReport>('local_data_clear', {
       kindId: String(input.kindId ?? ''),
+      acknowledgeRisk: input.acknowledgeRisk === true,
     }),
   )
   wm.registerGlobalActionHandler('settings.localData.clearAll', ({ input }) =>
