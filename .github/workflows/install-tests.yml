@@ -1,0 +1,93 @@
+name: Install tests
+
+# Spec 124: installs HaexVault the way the install page tells users to and starts it, for every
+# method and system in packaging/install-methods.json. `scripts/ci/install_test_matrix.py` turns
+# that file into one matrix per platform; a method or system added there is tested here without a
+# change to this file, and `scripts/ci/check-install-methods.py` fails when a platform has no job.
+#
+# Parts (research R7):
+#   downloads  every release file on a clean system of its platform, before anything is published.
+#              Called by `desktop-release.yml` after its build, in the same run, so the installers
+#              are this run's artifacts (`haex-desktop-<platform>`).
+#
+# Every probe prints the system, the file, its install log and what it observed; contract:
+# specs/124-install-method-tests/contracts/install-probes.md.
+
+on:
+  workflow_call:
+    inputs:
+      part:
+        description: 'downloads'
+        required: true
+        type: string
+      version:
+        description: 'The app version the files are named after'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: Read the install methods
+    runs-on: ubuntu-24.04
+    outputs:
+      linux: ${{ steps.matrix.outputs.linux }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packaging
+            scripts/ci
+
+      - name: Build the matrices
+        id: matrix
+        env:
+          PART: ${{ inputs.part }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/install_test_matrix.py "$PART" "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
+  # deb, rpm and AppImage in a fresh container of each distribution, installed with its own package
+  # manager (scripts/ci/linux-install-probe.sh).
+  linux:
+    name: ${{ matrix.method }} on ${{ matrix.system }}
+    needs: matrix
+    if: needs.matrix.outputs.linux != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.linux) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download the Linux installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-desktop-linux-x86_64
+          path: installers
+
+      - name: Install and start the program
+        env:
+          IMAGE: ${{ matrix.image }}
+          FILE: ${{ matrix.file }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "installers/$FILE" ]; then
+            echo "::error::$FILE is not among the installers:"
+            ls -l installers
+            exit 1
+          fi
+          docker run --rm \
+            -v "$PWD/scripts/ci:/probe:ro" \
+            -v "$PWD/installers:/pkg:ro" \
+            "$IMAGE" bash /probe/linux-install-probe.sh "/pkg/$FILE"

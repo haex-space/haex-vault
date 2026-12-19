@@ -59,16 +59,7 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)
-          if [ "$version" != "$cargo_version" ]; then
-            echo "::error::src-tauri/tauri.conf.json says $version, src-tauri/Cargo.toml says $cargo_version"
-            exit 1
-          fi
-          if [ "$REF_NAME" != "v$version" ]; then
-            echo "::error::tag $REF_NAME does not match version $version in src-tauri/tauri.conf.json"
-            exit 1
-          fi
+          version=$(scripts/ci/app-version.sh --tag "$REF_NAME")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   ci:
