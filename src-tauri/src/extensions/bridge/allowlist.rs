@@ -9,11 +9,15 @@ use crate::extensions::{
 };
 
 mod mail;
+mod sockets;
 mod storage;
 
 /// Every method an extension frame can call, the tables of all areas in turn.
 pub fn all_methods() -> impl Iterator<Item = &'static Method> {
-    CORE.iter().chain(mail::METHODS).chain(storage::METHODS)
+    CORE.iter()
+        .chain(mail::METHODS)
+        .chain(sockets::METHODS)
+        .chain(storage::METHODS)
 }
 
 /// The methods of the host and of the areas without a table of their own.

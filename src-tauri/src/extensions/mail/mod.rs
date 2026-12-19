@@ -12,7 +12,7 @@
 //! `SmtpConfig`); haex-vault keeps them only for the length of the call and stores none.
 
 pub mod commands;
-mod connect;
+pub(crate) mod connect;
 mod imap;
 mod imap_manage;
 mod parsing;

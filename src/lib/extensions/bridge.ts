@@ -110,6 +110,28 @@ function droppable(event: FrameEvent): boolean {
   return (event.data as { reliable?: unknown } | null)?.reliable === false
 }
 
+/** The events of a WebSocket connection (spec 123); each carries the `handle` of its connection. */
+const SOCKET_EVENTS = new Set([
+  'web:socket-message',
+  'web:socket-close',
+  'web:socket-error',
+])
+export const SOCKET_OPEN = 'extension_web_socket_open'
+
+/** The handle a socket event is about, or `null` for any other event. */
+function socketHandle(event: FrameEvent): string | null {
+  if (!SOCKET_EVENTS.has(event.type)) return null
+  const handle = (event.data as { handle?: unknown } | null)?.handle
+  return typeof handle === 'string' ? handle : ''
+}
+
+/** The handle `response` (the answer to a bridge call) opened, if the call was a socket open. */
+export function openedSocket(method: string, response: unknown): string | null {
+  if (method !== SOCKET_OPEN) return null
+  const result = (response as { result?: { handle?: unknown } } | null)?.result
+  return typeof result?.handle === 'string' ? result.handle : null
+}
+
 /**
  * Events for one frame. Until the SDK confirms its port (`haexspace:port:ready`) they are held
  * (FR-042); a new port (the frame loaded again) starts holding again. At most
@@ -119,6 +141,13 @@ function droppable(event: FrameEvent): boolean {
  * oldest event of any type goes. Losing a reliable `peers:message` is reported once per channel
  * through `onLost`, so haex-vault ends that channel instead of delivering it with a gap (spec 057
  * R8).
+ *
+ * The events of a WebSocket connection (spec 123) are delivered only for a handle the page knows:
+ * [`learn`](FrameEventQueue.learn) is called once the answer of its `open` has been handed to the
+ * page. A connection that reads at once can have its first message here before that answer is on
+ * the port, and a page that loaded anew gets no event of the connections of the page before it,
+ * which share its frame id; both wait here until the handle is learned, which for the old page
+ * never happens.
  */
 export class FrameEventQueue {
   private held: FrameEvent[] = []
@@ -127,6 +156,10 @@ export class FrameEventQueue {
   private readonly deliver: (event: FrameEvent) => void
   private readonly onLost: (channelId: string) => void
   private readonly reported = new Set<string>()
+  /** Handles of connections the page was told about, until their close was delivered. */
+  private readonly known = new Set<string>()
+  /** Socket events of handles the page was not told about (yet). */
+  private pending: FrameEvent[] = []
 
   constructor(
     frame: string,
@@ -141,12 +174,39 @@ export class FrameEventQueue {
   /** Takes an event of any frame; events of other frames are dropped. */
   push(event: FrameEvent): void {
     if (event.frame !== this.frame) return
+    const handle = socketHandle(event)
+    if (handle !== null && !this.known.has(handle)) {
+      if (this.pending.length >= MAX_HELD_EVENTS) this.pending.shift()
+      this.pending.push(event)
+      return
+    }
+    this.route(event)
+  }
+
+  /** The answer that opened the connection `handle` is with the page: its events may go on. */
+  learn(handle: string): void {
+    this.known.add(handle)
+    const mine = this.pending.filter((e) => socketHandle(e) === handle)
+    this.pending = this.pending.filter((e) => socketHandle(e) !== handle)
+    for (const event of mine) this.route(event)
+  }
+
+  private route(event: FrameEvent): void {
     if (this.open) {
-      this.deliver(event)
+      this.out(event)
       return
     }
     if (this.held.length >= MAX_HELD_EVENTS) this.dropOne()
     this.held.push(event)
+  }
+
+  private out(event: FrameEvent): void {
+    this.deliver(event)
+    // The close is the last event of a handle.
+    if (event.type === 'web:socket-close') {
+      const handle = socketHandle(event)
+      if (handle !== null) this.known.delete(handle)
+    }
   }
 
   private dropOne(): void {
@@ -168,11 +228,17 @@ export class FrameEventQueue {
     this.open = true
     const held = this.held
     this.held = []
-    for (const event of held) this.deliver(event)
+    for (const event of held) this.out(event)
   }
 
-  /** The frame loads again; hold until its new port is confirmed. */
+  /**
+   * The frame loads again; hold until its new port is confirmed. The connections of the page
+   * before are gone with it: nothing of them is delivered.
+   */
   reset(): void {
     this.open = false
+    this.known.clear()
+    this.pending = []
+    this.held = this.held.filter((event) => socketHandle(event) === null)
   }
 }

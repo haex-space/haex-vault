@@ -160,6 +160,7 @@ fn handle(
     {
         end_revoked_watches(db, host, device);
         end_revoked_mail_watches(db, host, device);
+        host.sockets.end_revoked(db, host, device);
     }
     if batch.lagged || batch.tables.contains(MIGRATION_JOURNAL) {
         match db.read_blocking(|q| schema(q)) {

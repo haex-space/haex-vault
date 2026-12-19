@@ -12,6 +12,7 @@ import {
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import {
   FrameEventQueue,
+  openedSocket,
   encodeBytes,
   eventMessage,
   readRequest,
@@ -178,6 +179,9 @@ export function useExtensionFrame(
       error: { code: 1000, message: errString(e) },
     }))
     port.postMessage(response)
+    // Events of a new connection may go on now; a page loaded anew meanwhile never learns it.
+    const handle = openedSocket(request.method, response)
+    if (handle !== null && sdkPort === port) events.learn(handle)
   }
 
   /** One handshake attempt: a fresh channel, since a port can be transferred only once. */

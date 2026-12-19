@@ -117,6 +117,8 @@ pub struct ExtensionHost {
     pub mail_watches: super::mail::watch::MailWatches,
     /// Shells started by extensions (US11).
     pub shells: super::shell::ShellState,
+    /// WebSocket connections opened by extensions (spec 123).
+    pub sockets: super::sockets::SocketState,
     /// Provider and dialogs of the remote storage of extensions (spec 038).
     pub storage: super::remote_storage_dialog::StorageState,
     /// Opened encrypted folders and the open folder choosers of extensions (spec 048 US6).
@@ -227,6 +229,7 @@ impl ExtensionHost {
         for id in ids {
             super::registry::lifecycle::end_running(self, id);
         }
+        self.sockets.end_all();
     }
 
     /// Whether [`ExtensionHost::backends`] has been called yet.

@@ -49,7 +49,7 @@ the first write, or make writes idempotent.
 `host.call(method, params_json) -> result<json, error_json>` (see `backend-world.wit`).
 
 1. The method name is looked up in `NOT_FOR_BACKENDS` (below). In the list, or not a method at all: `8000` not
-   supported, as for an unknown method. `extension_backend_call` is the one name in the list (FR-024).
+   supported, as for an unknown method. The list is `extension_backend_call` (FR-024) and the four WebSocket calls (spec 123 FR-020).
 2. Otherwise `dispatch::call` runs it with the `CallContext` of the frame that started the invocation, so the enabled
    check, every permission check, the two-layer SQL check and the permission prompt are the ones the frame gets
    (FR-009, FR-011, FR-012). Identity is that session's `extension_id` and nothing the component sends (FR-013).
@@ -68,11 +68,12 @@ the first write, or make writes idempotent.
 ### `NOT_FOR_BACKENDS` (parity, amended 2026-12-12)
 
 A backend may call every method the frame may call (FR-009), with the same checks, the same prompts and the same
-effect. The one exception:
+effect. The exceptions:
 
-| Method                   | Why                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `extension_backend_call` | a backend must not start an invocation, its own included (FR-024, recursion) |
+| Method                                                                                                             | Why                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extension_backend_call`                                                                                           | a backend must not start an invocation, its own included (FR-024, recursion)                                                                            |
+| `extension_web_socket_open`, `extension_web_socket_send`, `extension_web_socket_ack`, `extension_web_socket_close` | a connection belongs to the frame that opened it and ends with it; a backend has no frame of its own to own one (spec 123 FR-020, checklist question 4) |
 
 Methods that show something or act on the frame (dialogs, pickers, header, tab attention, events) act on the frame that
 started the invocation. If that frame is closed they fail with a typed error and show nothing (FR-010).
@@ -115,12 +116,13 @@ Disable, update and remove (research R16):
 
 ## 3. Tests this contract implies
 
-- Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` and every name in it exists in `METHODS`. For every
+- Parity: `NOT_FOR_BACKENDS` equals `["extension_backend_call"]` plus the four `extension_web_socket_*` names and every
+  name in it exists in `METHODS`. For every
   name of `METHODS` not in it, `call_as_backend` does not answer `8000`.
 - The bypass corpus (SC-003), once through the frame and once through a fixture component: method not in the table,
   foreign table, core table and a forged identity in the payload. Each case has the same outcome both ways, and the
   outcome for a grantable request waits on the user's answer.
-- A per-method table run (SC-003): for every method of `METHODS` except `extension_backend_call`, the same request gives
+- A per-method table run (SC-003): for every method of `METHODS` except those in `NOT_FOR_BACKENDS`, the same request gives
   the same outcome (result, prompt `1004`, denial `1002`, validation error) from the frame and from a fixture component.
 - The prompt rule: a fixture that calls a method needing a permission and returns `err`, with the prompt raised and the
   frame receiving `1004`; then a repeat after a granted answer that returns the result; then after a denial that ends
