@@ -12,6 +12,7 @@ use std::time::Instant;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
 use crate::storage::query;
 use crate::sync::change::PAGE_BUDGET;
@@ -228,7 +229,7 @@ pub(super) async fn finish<W: AsyncWrite + Unpin + Send>(
         envelopes,
         list_payload,
         list_signature,
-        secret: vault_secret.map(|s| s.0),
+        secret: vault_secret.map(|s| Zeroizing::new(s.0)),
         resume_secret,
         peer_device,
         trusted,
@@ -358,7 +359,7 @@ struct Received {
     envelopes: Vec<content_keys::StoredEnvelope>,
     list_payload: Vec<u8>,
     list_signature: [u8; 64],
-    secret: Option<[u8; 32]>,
+    secret: Option<Zeroizing<[u8; 32]>>,
     resume_secret: [u8; 32],
     peer_device: [u8; 32],
     trusted: Trusted,
@@ -431,7 +432,7 @@ fn store(
                 list_payload: received.list_payload.clone(),
                 list_signature: received.list_signature,
                 as_main,
-                resume_secret: received.resume_secret,
+                resume_secret: received.resume_secret.into(),
                 state: State::AwaitingPublication,
                 created_at: i64::try_from(now_ms).unwrap_or(i64::MAX),
                 peer_name: None,

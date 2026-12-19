@@ -157,7 +157,7 @@ pub(super) async fn prepare(
                     list_payload: signed.payload.clone(),
                     list_signature: signed.signature,
                     as_main,
-                    resume_secret,
+                    resume_secret: resume_secret.into(),
                     state: State::Transferring,
                     created_at: i64::try_from(now).unwrap_or(i64::MAX),
                     peer_name: Some(joiner.name.clone()),
