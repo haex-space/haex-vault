@@ -39,29 +39,31 @@ workflow every story adds to.
 
 **⚠️ CRITICAL**: no user story work before this phase is merged.
 
-- [ ] T002 [P] Add `scripts/ci/app-version.sh` (prints the version; fails naming both values when
+- [x] T002 [P] Add `scripts/ci/app-version.sh` (prints the version; fails naming both values when
       `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` disagree; `--tag <ref>` also fails when the tag is not
       `v<version>`), and replace the three copies in `.github/workflows/release.yml` (`guard`),
       `.github/workflows/desktop-release.yml` (`version`) and `.github/workflows/android-release.yml` ("Read the app
       version") with calls to it (research R10)
-- [ ] T003 [P] Copy `specs/124-install-method-tests/contracts/install-methods.schema.json` to
-      `packaging/install-methods.schema.json` and write `packaging/install-methods.json` with the 12 methods of
-      data-model.md: commands verbatim from `site: app/composables/useInstallMethods.ts` (the `apt` line with
-      `arch=amd64` only, FR-010), the Homebrew commands from `site: app/pages/install/index.vue` (`brewCmd`, `brew
-    upgrade --cask haex-vault`), file patterns `haexvault-{version}-linux-x86_64.deb` etc., `candidate` replacements
-      per contracts/candidate-channel.md, systems per data-model.md
-- [ ] T004 Write `scripts/ci/check-install-methods.py`: validate `packaging/install-methods.json` against the schema;
+- [x] T003 [P] Copy `specs/124-install-method-tests/contracts/install-methods.schema.json` to
+      `packaging/install-methods.schema.json` and write `packaging/install-methods.json`. A method enters the file
+      together with its test (FR-016 holds at every step): PR A has `deb`, `rpm`, `appimage`; PR B adds
+      `windows-setup`, `windows-msi`, `dmg`; PR C `apk`; PR F `apt`, `dnf`, `zypper`, `pacman` (commands taken
+      programmatically from `site: app/composables/useInstallMethods.ts`, `arch=amd64` only, FR-010) and `homebrew`
+      (`brewCmd`, `brew upgrade --cask haex-vault` from `site: app/pages/install/index.vue`). File patterns
+      `haexvault-{version}-linux-x86_64.deb` etc., `candidate` replacements per contracts/candidate-channel.md,
+      systems per data-model.md; a system may restrict the method's files (`files`)
+- [x] T004 Write `scripts/ci/check-install-methods.py`: validate `packaging/install-methods.json` against the schema;
       "`id` unique; every `download` file pattern matches a file name the release produces"; "Every `candidate.from`
       occurs in `commands.install`"; "Commands name only `amd64` / `x86_64`"; every method and system has a job in
       `.github/workflows/install-tests.yml` and no job runs a method that is not in the file (FR-016). Each failure
       names the method and system
-- [ ] T005 [P] Write `scripts/ci/test_check_install_methods.py` (unittest, like `scripts/ci/test_check_docs.py`): one
+- [x] T005 [P] Write `scripts/ci/test_check_install_methods.py` (unittest, like `scripts/ci/test_check_docs.py`): one
       case per rule of T004 with a broken copy of the file, plus the real file passing
-- [ ] T006 Create the reusable `.github/workflows/install-tests.yml` (`workflow_call`, input `part`:
+- [x] T006 Create the reusable `.github/workflows/install-tests.yml` (`workflow_call`, input `part`:
       `downloads|candidate|published`, input `version`) with a first job that reads `packaging/install-methods.json`
       and emits the matrix per part (methods of kind `download` for `downloads`; `repository` and `homebrew` for the
       others)
-- [ ] T007 Add `python3 scripts/ci/check-install-methods.py` to the "Documentation consistency" job of
+- [x] T007 Add `python3 scripts/ci/check-install-methods.py` to the "Documentation consistency" job of
       `.github/workflows/ci.yml` (next to `check-docs.py`); the existing unittest step picks up T005
 
 **Checkpoint**: the methods file exists, is checked in CI, and the test workflow can be called.
@@ -78,7 +80,7 @@ quickstart L1 and R2.
 
 ### Linux (PR A)
 
-- [ ] T008 [US2] Move the job `linux-install` from `.github/workflows/desktop-release.yml` into the `downloads` part of
+- [x] T008 [US2] Move the job `linux-install` from `.github/workflows/desktop-release.yml` into the `downloads` part of
       `.github/workflows/install-tests.yml`, matrix from the methods `deb`, `rpm`, `appimage` and their systems (no
       hard-coded image list left); `desktop-release.yml` calls `install-tests.yml` with `part: downloads` after `build`
 - [ ] T009 [US2] Rerun the T008 jobs on the PR and check every system of `deb`, `rpm`, `appimage` passes
@@ -93,7 +95,7 @@ quickstart L1 and R2.
       copy `HaexVault.app` into a fresh folder, detach, report and remove `com.apple.quarantine`, start check on
       `HaexVault.app/Contents/MacOS/haex`; the x86_64 file through `arch -x86_64` (install Rosetta 2 with
       `softwareupdate --install-rosetta --agree-to-license` when missing), print which machine ran it
-- [ ] T012 [US2] Add the methods `windows-setup`, `windows-msi` (runner `windows-latest`) and `dmg` (`macos-latest`,
+- [ ] T012 [US2] Add the methods `windows-setup`, `windows-msi` (runner `windows-latest`) and `dmg` to `packaging/install-methods.json` (remove their files from `NOT_YET_TESTED`) (`macos-latest`,
       the x86_64 file with `emulation: rosetta`) to the `downloads` part of `.github/workflows/install-tests.yml`,
       downloading the artifacts `haex-desktop-windows-x86_64`, `haex-desktop-macos-aarch64`,
       `haex-desktop-macos-x86_64`
@@ -108,7 +110,7 @@ quickstart L1 and R2.
       (`versionName`, `firstInstallTime` < `lastUpdateTime`), `am start -W -n space.haex.vault/.MainActivity`, process
       alive after 15 s, no `FATAL EXCEPTION` for the package in logcat, print the ABI it ran under; logcat saved as
       failure material
-- [ ] T015 [US2] Add the method `apk` to the `downloads` part of `.github/workflows/install-tests.yml`: one job on
+- [ ] T015 [US2] Add the method `apk` to `packaging/install-methods.json` (remove its files from `NOT_YET_TESTED` in `scripts/ci/check-install-methods.py`) and to the `downloads` part of `.github/workflows/install-tests.yml`: one job on
       `ubuntu-24.04` with the emulator setup of `ci.yml` "Android end-to-end" (KVM, AVD snapshot cache key, x86_64 API
       35), artifact `haex-android-release`, both APKs, `--update-from` the latest release's APK of the same ABI
       (`gh release download --pattern`), skipped with a printed notice when no earlier release has that file
@@ -157,7 +159,7 @@ FR-010).
 - [ ] T024 [P] [US1] Write `scripts/ci/wait-for-channel.sh <method> <channel> <version> <minutes>` per
       contracts/candidate-channel.md "How the tests see that a channel serves a version": poll every 30 s, on timeout
       fail and print what each address served
-- [ ] T025 [US1] Add the `candidate` and `published` parts for `apt`, `dnf`, `zypper`, `pacman` to
+- [ ] T025 [US1] Add the methods `apt`, `dnf`, `zypper`, `pacman` to `packaging/install-methods.json`, and the `candidate` and `published` parts for them (with the parts in `scripts/ci/install_test_matrix.py`) to
       `.github/workflows/install-tests.yml`: wait (T024, 20 / 60 min), then the probe in method mode with update from
       the latest stable version (skipped with a notice when stable is empty, the first release after T022)
 
@@ -186,7 +188,7 @@ Rosetta.
 - [ ] T028 [US3] Extend `scripts/ci/macos-install-probe.sh` with `--cask <file> [--update-from <version>]` per
       contracts/install-probes.md (local tap via `brew tap-new`, `brew install --cask`, quarantine reported and
       removed, start check; update via `brew upgrade --cask haex-vault`)
-- [ ] T029 [US3] Add `homebrew` to the `candidate` part (cask rendered with `tap: scripts/render-cask.sh` from the
+- [ ] T029 [US3] Add the method `homebrew` to `packaging/install-methods.json` and to the `candidate` part (cask rendered with `tap: scripts/render-cask.sh` from the
       tap's `main` for the candidate's `.dmg` SHA-256) and the `published` part (the page's commands unchanged, after
       the tap names the version) of `.github/workflows/install-tests.yml`, on Apple Silicon and with
       `emulation: rosetta`
@@ -208,7 +210,7 @@ Rosetta.
       prerelease (`gh release edit --draft=false --prerelease`)
 - [ ] T032 [US4] `.github/workflows/release.yml`: job `candidate-tests` calling `install-tests.yml` with
       `part: candidate`, then job `promote` (`gh release edit "$TAG" --prerelease=false --latest`, then `gh workflow
-    run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKEN`), then `published-tests`
+  run sync-cask.yml -R haex-space/homebrew-vault` with `HOMEBREW_TAP_DISPATCH_TOKEN`), then `published-tests`
       with `part: published`; failure messages name method, system and observation (FR-012)
 - [ ] T033 [US4] Update the header comment of `.github/workflows/release.yml` and README "Releases" with the new order,
       what a failure in each part means, and the operator's choice after a failure in `published` (fix release, or
