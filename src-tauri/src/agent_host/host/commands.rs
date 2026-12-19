@@ -6,7 +6,7 @@
 //! 3. a type that is no command is logged and ignored, never fatal,
 //! 4. the sender must be on the list (`notAllowed` once per sender, then only counted: `unlisted.rs`),
 //! 5. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
-//! 6. the `(sender, nonce)` (`replay`),
+//! 6. the `(sender, nonce)` (`replay`); from here on the nonce is spent, whatever the answer,
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
@@ -262,6 +262,15 @@ impl Intake {
             } else if tx.contains_nonce(&sender, &envelope.nonce)? {
                 Reply::Refused(Reason::Replay)
             } else {
+                // A refused command spends its nonce as well, so that a copy of it cannot run
+                // once the reason is gone (contracts/protocol.md, "Nonces"). The transaction lock
+                // prevents another command from inserting this nonce after the check above; if
+                // that invariant is broken, abort so no handler effect commits.
+                if !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)? {
+                    return Err(StoreError::Corrupt(
+                        "nonce appeared during command transaction",
+                    ));
+                }
                 match Command::parse(kind, &envelope.body) {
                     Err(reason) => Reply::Refused(reason),
                     Ok(command) => match self.handlers.get(&kind) {
@@ -284,15 +293,6 @@ impl Intake {
                     },
                 }
             };
-            if reply.is_accepted()
-                && !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)?
-            {
-                // The transaction lock prevents another command from inserting this nonce after
-                // the check above. If that invariant is broken, abort so no handler effect commits.
-                return Err(StoreError::Corrupt(
-                    "nonce appeared during command transaction",
-                ));
-            }
             let (answer, after) = match reply {
                 Reply::Accepted(data) => (Some((Outcome::Accepted, None, data)), None),
                 Reply::Pending(data, after) => (Some((Outcome::Accepted, None, data)), Some(after)),

@@ -157,8 +157,9 @@ refusal reason, each checked for "no effect" or "effect exactly once".
 4. **Given** a start command older than the start validity (10 min by default), **When** it arrives, **Then** it is
    refused as "expired" and no agent starts; **When** the same wish is sent again with fresh time and nonce, **Then** it is
    accepted.
-5. **Given** an accepted message, **When** the same message (same nonce) arrives again within its validity, **Then** it is
-   refused as a replay for that same sender; this also holds after the host restarted in between.
+5. **Given** an accepted message, or one refused after its validity was checked, **When** the same message (same nonce)
+   arrives again within its validity, **Then** it is refused as a replay for that same sender; this also holds after the
+   host restarted in between.
 6. **Given** a message whose expiry has passed but the relay delivered it, **When** it arrives, **Then** it is refused;
    **Given** a message past its expiry by less than the clock skew tolerance, **Then** it is accepted.
 7. **Given** a sender that is not on the host's list of accepted controllers, **When** it sends any command, **Then** it
@@ -285,9 +286,12 @@ without repeating the spike.
   interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
   configurable by the person at the host; the skew tolerance is set once when the host store is created. The receiver MUST also refuse a message whose own validity (expiry minus
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
-- **FR-004**: The host MUST refuse a command from a sender whose nonce it has accepted before, for as long as that
-  command could still be valid, also after a restart of the host. A different sender using the same nonce is a different
-  command.
+- **FR-004**: The host MUST refuse a command from a sender whose nonce it has seen before in a command that passed the
+  validity check, accepted or refused, for as long as that command could still be valid, also after a restart of the
+  host. A different sender using the same nonce is a different command. A command whose transaction cannot commit
+  (FR-018) records no nonce; the same message sent again is evaluated anew. A refusal that says the command was not carried
+  out now (`limitReached`, `storeUnavailable`) tells the controller to send it again later as a new command, with a fresh
+  nonce (contracts/protocol.md, "Nonces").
 - **FR-005**: Sequence numbers MUST be assigned without reuse per sender, session and direction (with a separate
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
