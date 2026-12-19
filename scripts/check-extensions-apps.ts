@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { ExtensionSummary } from '../src/types/bindings/ExtensionSummary.ts'
+import type { WmWindow } from '../src/lib/wm/types.ts'
 import {
   allApps,
   extensionAppId,
@@ -12,6 +13,7 @@ import {
   extensionIdOf,
   statusErrorKey,
   tabOfExtension,
+  tabsOfExtension,
   tabsOfStoppedExtensions,
 } from '../src/lib/extensions/apps.ts'
 import { readConsoleForward } from '../src/lib/extensions/devConsole.ts'
@@ -212,6 +214,26 @@ test('a notification click finds the first tab of its extension, or none', () =>
     .find((t) => t.appId === extensionAppId(notes))
   assert.deepEqual(found, tab && { windowId: tab.windowId, tabId: tab.tabId })
   assert.equal(tabOfExtension(state.windows, calendar), null)
+})
+
+test('every open tab of an extension is found, in any window', () => {
+  const [one, two] = ['one', 'two'].map((n) => `${n}-id`)
+  assert.ok(one && two)
+  const windows = [
+    {
+      id: 'w1',
+      tabs: [
+        { id: 't1', appId: extensionAppId(one) },
+        { id: 't2', appId: 'system.chat' },
+        { id: 't3', appId: extensionAppId(one) },
+      ],
+    },
+    { id: 'w2', tabs: [{ id: 't4', appId: extensionAppId(one) }] },
+    { id: 'w3', tabs: [{ id: 't5', appId: extensionAppId(two) }] },
+  ] as unknown as WmWindow[]
+  assert.deepEqual(tabsOfExtension(windows, one), ['t1', 't3', 't4'])
+  assert.deepEqual(tabsOfExtension(windows, two), ['t5'])
+  assert.deepEqual(tabsOfExtension(windows, 'none'), [])
 })
 
 test('a development version is an app with the dev mark', () => {

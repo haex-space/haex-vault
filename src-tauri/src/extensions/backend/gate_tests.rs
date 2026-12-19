@@ -343,6 +343,63 @@ fn escalating_when_no_change_waits_sets_nothing() {
 }
 
 #[test]
+fn an_escalation_before_the_change_applies_is_not_kept_for_it() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let inside = enter(&gate, extension);
+    // The user's click came before the change reached the gate: it does nothing, and the
+    // frontend sends it again until the change is over.
+    gate.escalate(extension);
+    assert!(
+        !inside.cancel().load(Ordering::Acquire),
+        "the early click set nothing"
+    );
+    let changer = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || gate.change(extension, ChangeMode::Wait, || 9))
+    };
+    wait_until(|| gate.of(extension).state().applying);
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(
+        !changer.is_finished(),
+        "the change still waits for the call"
+    );
+    assert!(!inside.cancel().load(Ordering::Acquire));
+    // The repeated click while the change applies ends the call.
+    gate.escalate(extension);
+    assert!(inside.cancel().load(Ordering::Acquire));
+    drop(inside);
+    assert_eq!(changer.join().expect("the change"), 9);
+}
+
+#[test]
+fn a_late_escalation_never_leaves_the_cancel_flag_set_after_a_change() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let stop = Arc::new(AtomicBool::new(false));
+    let clicker = {
+        let gate = Arc::clone(&gate);
+        let stop = Arc::clone(&stop);
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::Acquire) {
+                gate.escalate(extension);
+            }
+        })
+    };
+    for round in 0..300 {
+        gate.change(extension, ChangeMode::Wait, || ());
+        assert!(
+            !gate.of(extension).cancel.load(Ordering::Acquire),
+            "round {round}: the flag stayed set while the gate is idle"
+        );
+    }
+    stop.store(true, Ordering::Release);
+    clicker.join().expect("clicker");
+    let next = enter(&gate, extension);
+    assert!(!next.cancel().load(Ordering::Acquire));
+}
+
+#[test]
 fn the_gate_reports_how_many_calls_run() {
     let gate = Gate::default();
     let extension = id();
