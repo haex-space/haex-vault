@@ -55,9 +55,12 @@ export function warnsFor(
 }
 
 /** A web target as the person reads it: without the class marker (`loopback+`, `lan+`) and
- * without the any-port `:*`, which the dialogs spell out in words. */
+ * without the any-port `:*`, which the dialogs spell out in words. Only the authority is
+ * touched: a `:*` ending the path (`/status:*`) belongs to the path and stays. */
 export function shownTarget(target: string): string {
-  return target.replace(/^(?:loopback|lan)\+/, '').replace(/:\*(?=\/|$)/, '')
+  return target
+    .replace(/^(?:loopback|lan)\+/, '')
+    .replace(/^((?:[a-z][a-z0-9+.-]*:\/\/)?[^/]*):\*(?=\/|$)/i, '$1')
 }
 
 /** Whether a web target names a plain `http` address. A socket is matched as `http` or `https`,

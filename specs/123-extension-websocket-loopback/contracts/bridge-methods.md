@@ -21,10 +21,10 @@ in `NOT_FOR_BACKENDS` and are therefore not listed in `bridge-backend.md`'s allo
 - `protocols`: at most 16 tokens of at most 64 bytes each; a token must be a valid `Sec-WebSocket-Protocol` token.
 - `send`: data over 256 KiB (decoded): 7000. Full queue (32): 7000. A handle that is not this frame's or is closed:
   the answer of a missing handle (not found), the same for both.
-- `ack`: `count` over what was sent is cut to what was sent; the host stops reading at 32 unacknowledged messages or 4 MiB and waits for
-  the acknowledgement however long (the shell's "never acknowledged" and 2 s stall relaxations do not apply to a
-  connection, so the bound holds; a caller that does not use the SDK must acknowledge). 8000 from a host that does not
-  know it.
+- `ack`: `count` over what was sent is cut to what was sent; the host stops reading at 32 unacknowledged messages or 4 MiB
+  and waits for the acknowledgement (the shell's "never acknowledged" and 2 s stall relaxations do not apply to a
+  connection, so the bound holds; a caller that does not use the SDK must acknowledge). With a full window and no
+  acknowledgement for 60 s the host closes the connection (FR-022). 8000 from a host that does not know it.
 - `close`: idempotent; a second call on a closed handle is not found.
 
 ### Errors
@@ -47,10 +47,10 @@ resolves to a refused address is refused alike by both.
 
 Sent to the owning frame only (`emit_to_frame`), counted before they go out (plan R6).
 
-| Type                 | Data                                     | Notes                                                                                                                                                           |
-| -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web:socket-message` | `{handle, kind: "text"\|"binary", data}` | flow-controlled by `ack`                                                                                                                                        |
-| `web:socket-close`   | `{handle, code, reason}`                 | last event of a handle; `1006` when the connection dropped without a close frame                                                                                |
-| `web:socket-error`   | `{handle, reason}`                       | `reason` is `limit` (received message over the size: the host closes with 1009), `handshake_failed` after open (a protocol error), `timed_out`; no address text |
+| Type                 | Data                                     | Notes                                                                                                                                                                                                                                                                         |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web:socket-message` | `{handle, kind: "text"\|"binary", data}` | flow-controlled by `ack`                                                                                                                                                                                                                                                      |
+| `web:socket-close`   | `{handle, code, reason}`                 | last event of a handle; `1006` when the connection dropped or the peer never answered a close, `1005` for a close frame without a code, `1001` `idle` (FR-022)                                                                                                                |
+| `web:socket-error`   | `{handle, reason}`                       | `reason` is `limit` (received message over the size: the host closes with 1009), `handshake_failed` after open (a protocol error, followed by the close), `timed_out` (no acknowledgement for 60 s, FR-022, or a silent peer, FR-023, followed by the close); no address text |
 
 No event reaches a frame after the end of its connection (FR-010).

@@ -6,34 +6,37 @@
 //! reader waits for room in its frame's window before it reads the next message, so a flooding
 //! server is slowed through TCP; the writer sends what the extension queued.
 
+use std::future::Future;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use base64::Engine;
-use futures::stream::{SplitSink, SplitStream};
-use futures::{SinkExt, StreamExt};
+use futures::stream::SplitStream;
+use futures::StreamExt;
 use reqwest::header::HeaderMap;
 use reqwest::Url;
 use serde_json::{json, Value};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::error::{ProtocolError, SubProtocolError};
 use tokio_tungstenite::tungstenite::handshake::client::Request;
-use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{client_async_with_config, WebSocketStream};
 use uuid::Uuid;
 
-use super::limits::{CLOSE_WAIT, MAX_MESSAGE};
+use super::limits::{Timing, CLOSE_WAIT, MAX_MESSAGE};
 use super::registry::{Shared, SocketState};
+use super::writer::write;
 use crate::extensions::bridge::dispatch::Emit;
 use crate::extensions::bridge::events::emit_to_frame;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::mail::connect::{tls, MailStream};
-use crate::extensions::permissions::{Action, WebRequest};
+use crate::extensions::permissions::{Action, Permission, WebRequest};
 use crate::extensions::web::{same_origin, CREDENTIAL_HEADERS, MAX_REDIRECTS};
 use crate::extensions::web_address::{AddressResolver, Gate, Vetted};
 use crate::net_class::AddressClass;
@@ -42,7 +45,12 @@ pub(super) const MESSAGE: &str = "web:socket-message";
 pub(super) const CLOSE: &str = "web:socket-close";
 pub(super) const ERROR: &str = "web:socket-error";
 
-type Ws = WebSocketStream<MailStream>;
+pub(super) type Ws = WebSocketStream<MailStream>;
+
+/// Reads the extension's `web` grants as they are now.
+pub(super) type Reload = dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<Permission>, BridgeError>> + Send>>
+    + Send
+    + Sync;
 
 /// A handshake that did not succeed, the way the extension is told: no address, no server text.
 pub(super) fn failed(reason: &str) -> BridgeError {
@@ -101,8 +109,7 @@ async fn stream_to(url: &Url, vetted: &Vetted) -> Result<(MailStream, AddressCla
         if url.scheme() != "wss" {
             return Ok((MailStream::Plain(tcp), class));
         }
-        let name = url.host().map(|h| h.to_string()).unwrap_or_default();
-        let tls = tls(&name, tcp)
+        let tls = tls(tls_name(url), tcp)
             .await
             .map_err(|_| failed("handshake_failed"))?;
         return Ok((MailStream::Tls(Box::new(tls)), class));
@@ -146,30 +153,53 @@ fn chosen(
     }
 }
 
+/// The name TLS verifies the certificate for: an IPv6 address without the brackets the URL
+/// writes around it.
+pub(super) fn tls_name(url: &Url) -> &str {
+    url.host_str()
+        .map(|h| h.trim_start_matches('[').trim_end_matches(']'))
+        .unwrap_or_default()
+}
+
 /// Opens a connection to `url`: every address the host connects to is checked, the first one and
-/// those of redirects. `Authorization`, `Cookie` and `Proxy-Authorization` stay behind when a
-/// redirect changes the origin.
+/// those of redirects, each against the grants as they are then (`grants` reads them again for a
+/// redirect). `Authorization`, `Cookie` and `Proxy-Authorization` stay behind when a redirect
+/// changes the origin.
 pub(super) async fn dial<R: AddressResolver>(
     mut url: Url,
     mut headers: HeaderMap,
     protocols: &[String],
-    gate: &Gate<'_, R>,
+    first: Vec<Permission>,
+    device: Uuid,
+    resolver: &R,
+    grants: &Reload,
 ) -> Result<Dialed, BridgeError> {
+    let (mut current, mut offered) = (first, protocols);
     for hop in 0..=MAX_REDIRECTS {
+        let gate = Gate {
+            grants: &current,
+            device,
+            resolver,
+        };
         let web =
             WebRequest::parse_socket(url.as_str()).ok_or_else(|| failed("handshake_failed"))?;
         let vetted = gate.vet(&Action::Connect, &web).await?;
         let (stream, class) = stream_to(&url, &vetted).await?;
-        match client_async_with_config(request(&url, &headers, protocols)?, stream, Some(config()))
+        match client_async_with_config(request(&url, &headers, offered)?, stream, Some(config()))
             .await
         {
             Ok((ws, response)) => {
                 return Ok(Dialed {
                     ws,
-                    protocol: chosen(&response, protocols)?,
+                    protocol: chosen(&response, offered)?,
                     connected: web.with_class(class),
                 });
             }
+            // A server may select none of the sub-protocols offered; the library calls that a
+            // failure, so the same address is asked again with none offered.
+            Err(tungstenite::Error::Protocol(ProtocolError::SecWebSocketSubProtocolError(
+                SubProtocolError::NoSubProtocol,
+            ))) if !offered.is_empty() => offered = &[],
             Err(tungstenite::Error::Http(response))
                 if response.status().is_redirection() && hop < MAX_REDIRECTS =>
             {
@@ -181,6 +211,8 @@ pub(super) async fn dial<R: AddressResolver>(
                     }
                 }
                 url = next;
+                // A grant withdrawn while the handshake was pending counts for the next hop.
+                current = grants().await?;
             }
             Err(_) => return Err(failed("handshake_failed")),
         }
@@ -198,6 +230,7 @@ pub(super) struct Run {
     pub emitter: Arc<dyn Emit>,
     pub extension_id: Uuid,
     pub frame: String,
+    pub timing: Timing,
 }
 
 /// How a read of the connection went on.
@@ -210,6 +243,12 @@ enum Next {
     Closed(u16, String),
     /// A message larger than the limit arrived.
     TooLarge,
+    /// The peer broke the protocol after the handshake.
+    Protocol,
+    /// The window was full and the frame acknowledged nothing for [`Timing::no_ack`].
+    Starved,
+    /// Nothing came from the peer, no pong either, for [`Timing::silent`].
+    Silent,
     /// The connection dropped without a close frame.
     Dropped,
 }
@@ -237,16 +276,40 @@ impl Run {
         }
     }
 
+    /// Waits for room for an event of `bytes` bytes; `false` when the window stayed full and the
+    /// frame acknowledged nothing for [`Timing::no_ack`] (spec 123 FR-022). An acknowledgement
+    /// that does not make room yet starts the time anew.
+    async fn room(&self, bytes: u64) -> bool {
+        loop {
+            let acknowledged = self.flow.acknowledgements();
+            let wait = self.flow.wait_for_room_async(|| self.open_frames(), bytes);
+            match tokio::time::timeout(self.timing.no_ack, wait).await {
+                Ok(()) => return true,
+                Err(_) if self.flow.acknowledgements() != acknowledged => {}
+                Err(_) => return false,
+            }
+        }
+    }
+
     /// Waits for room in the window, reads the next message, waits for room for its size and
-    /// counts it: the caller emits it right after.
+    /// counts it: the caller emits it right after. A frame of any kind from the peer, a pong
+    /// included, is the sign of life [`Timing::silent`] waits for; it runs only while the host
+    /// reads.
     async fn next(&self, stream: &mut SplitStream<Ws>) -> Next {
         loop {
-            self.flow
-                .wait_for_room_async(|| self.open_frames(), 0)
-                .await;
-            let (kind, data, size) = match stream.next().await {
+            if !self.room(0).await {
+                return Next::Starved;
+            }
+            let read = match tokio::time::timeout(self.timing.silent, stream.next()).await {
+                Ok(read) => read,
+                Err(_) => return Next::Silent,
+            };
+            let (kind, data, size) = match read {
                 None | Some(Err(tungstenite::Error::ConnectionClosed)) => return Next::Dropped,
                 Some(Err(tungstenite::Error::Capacity(_))) => return Next::TooLarge,
+                Some(Err(tungstenite::Error::Protocol(_) | tungstenite::Error::Utf8(_))) => {
+                    return Next::Protocol
+                }
                 Some(Err(_)) => return Next::Dropped,
                 Some(Ok(Message::Close(frame))) => {
                     return frame.map_or_else(
@@ -266,30 +329,42 @@ impl Run {
                 return Next::TooLarge;
             }
             let size = size as u64;
-            self.flow
-                .wait_for_room_async(|| self.open_frames(), size)
-                .await;
+            if !self.room(size).await {
+                return Next::Starved;
+            }
             self.flow.sent_sized(&self.frame, size);
             return Next::Message { kind, data };
         }
     }
 }
 
-/// Reads until the peer answers the close we asked for (or the wait is over); what the peer
-/// said, if anything.
-async fn drain(stream: &mut SplitStream<Ws>) -> Option<(u16, String)> {
+/// What the peer did when the host asked it to close.
+enum Peer {
+    /// It answered with a close frame (its code, or 1005 for none).
+    Answered(u16, String),
+    /// It dropped the connection or did not answer in time.
+    Silent,
+}
+
+/// Reads until the peer answers the close we asked for (or the wait is over).
+async fn drain(stream: &mut SplitStream<Ws>) -> Peer {
     let read = async {
         loop {
             match stream.next().await {
                 Some(Ok(Message::Close(frame))) => {
-                    return frame.map(|f| (u16::from(f.code), f.reason.to_string()))
+                    return frame.map_or_else(
+                        || Peer::Answered(1005, String::new()),
+                        |f| Peer::Answered(u16::from(f.code), f.reason.to_string()),
+                    )
                 }
                 Some(Ok(_)) => {}
-                Some(Err(_)) | None => return None,
+                Some(Err(_)) | None => return Peer::Silent,
             }
         }
     };
-    tokio::time::timeout(CLOSE_WAIT, read).await.ok().flatten()
+    tokio::time::timeout(CLOSE_WAIT, read)
+        .await
+        .unwrap_or(Peer::Silent)
 }
 
 /// The reader task: ends with the connection and tells the frame how.
@@ -298,9 +373,19 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
         let next = tokio::select! {
             biased;
             () = run.shared.closing.cancelled() => {
-                let peer = drain(&mut stream).await;
-                let (code, reason) = peer.unwrap_or_else(|| run.shared.close_frame());
+                // The writer sends what was queued and the close frame first; only then does
+                // the wait for the peer's answer begin, so one close takes the writer's time
+                // plus one wait (the bound here only guards a writer that never ends).
+                let _ = tokio::time::timeout(CLOSE_WAIT * 2, run.shared.writer_done.cancelled()).await;
+                let (code, reason) = match drain(&mut stream).await {
+                    Peer::Answered(code, reason) => (code, reason),
+                    Peer::Silent => (1006, String::new()),
+                };
                 run.emit(CLOSE, json!({ "code": code, "reason": reason }));
+                break;
+            }
+            () = run.shared.broken.cancelled() => {
+                run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
                 break;
             }
             next = run.next(&mut stream) => next,
@@ -323,6 +408,23 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
                 );
                 false
             }
+            Next::Protocol => {
+                run.emit(ERROR, json!({ "reason": "handshake_failed" }));
+                run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
+                false
+            }
+            Next::Starved => {
+                run.emit(ERROR, json!({ "reason": "timed_out" }));
+                run.shared.request_close(1001, "idle".to_owned());
+                run.emit(CLOSE, json!({ "code": 1001, "reason": "idle" }));
+                false
+            }
+            Next::Silent => {
+                run.emit(ERROR, json!({ "reason": "timed_out" }));
+                run.shared.request_close(1001, "no answer".to_owned());
+                run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
+                false
+            }
             Next::Dropped => {
                 run.emit(CLOSE, json!({ "code": 1006, "reason": "" }));
                 false
@@ -334,54 +436,6 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
     }
     run.state.finish(&run.handle);
     run.shared.done.cancel();
-}
-
-/// The writer task: sends what the extension queued, then the close frame.
-async fn write(
-    run: Arc<Run>,
-    mut sink: SplitSink<Ws, Message>,
-    mut queued: mpsc::Receiver<Message>,
-) {
-    loop {
-        tokio::select! {
-            biased;
-            () = run.shared.closing.cancelled() => break,
-            () = run.shared.done.cancelled() => break,
-            next = queued.recv() => {
-                let Some(message) = next else { break };
-                let sent = tokio::select! {
-                    sent = sink.send(message) => sent,
-                    () = run.shared.closing.cancelled() => return,
-                };
-                if sent.is_err() {
-                    return;
-                }
-            }
-        }
-    }
-    if run.shared.closing.is_cancelled() {
-        // What the extension queued before it closed still goes out; after an end it does not.
-        while run.shared.is_live() {
-            let Ok(message) = queued.try_recv() else {
-                break;
-            };
-            if tokio::time::timeout(CLOSE_WAIT, sink.send(message))
-                .await
-                .map_or(true, |r| r.is_err())
-            {
-                return;
-            }
-        }
-        let (code, reason) = run.shared.close_frame();
-        let frame = CloseFrame {
-            code: CloseCode::from(code),
-            reason: reason.into(),
-        };
-        let _ = tokio::time::timeout(CLOSE_WAIT, sink.send(Message::Close(Some(frame)))).await;
-    }
-    // The peer's close was answered by the library; this puts the answer on the wire.
-    let _ = tokio::time::timeout(CLOSE_WAIT, sink.flush()).await;
-    let _ = tokio::time::timeout(CLOSE_WAIT, run.shared.done.cancelled()).await;
 }
 
 /// Starts the two tasks of an open connection once `release` fires (the answer of `open` has

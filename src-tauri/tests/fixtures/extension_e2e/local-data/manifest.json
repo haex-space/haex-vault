@@ -1,0 +1,9 @@
+{
+  "name": "local-data",
+  "version": "1.0.0",
+  "displayName": "Gerätedaten-Testerweiterung",
+  "publicKey": "8f62b28601741e95513b05ee6a7b2b44de0680432d52c6d94de2139dec841264",
+  "migrationsDir": "db",
+  "permissions": {},
+  "localData": { "clearable": ["cache_no_sync"] }
+}

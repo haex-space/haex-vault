@@ -22,6 +22,8 @@ pub mod runner;
 pub mod store;
 pub mod suite;
 pub mod suites;
+pub mod sync_digest;
+pub mod vault_builder;
 pub mod window_checks;
 
 /// The kind of the runs, results and saved reports in the registry of spec 112.
@@ -59,11 +61,20 @@ mod measurement_tests;
 #[path = "owner_tests.rs"]
 mod owner_tests;
 #[cfg(test)]
+#[path = "published_refusals_tests.rs"]
+mod published_refusals_tests;
+#[cfg(test)]
+#[path = "report_content_tests.rs"]
+mod report_content_tests;
+#[cfg(test)]
 #[path = "report_tests.rs"]
 mod report_tests;
 #[cfg(test)]
 #[path = "run_ops_tests.rs"]
 mod run_ops_tests;
+#[cfg(test)]
+#[path = "runner_sync_proof_tests.rs"]
+mod runner_sync_proof_tests;
 #[cfg(test)]
 #[path = "runner_tests.rs"]
 mod runner_tests;
@@ -73,6 +84,9 @@ mod store_tests;
 #[cfg(test)]
 #[path = "suite_tests.rs"]
 mod suite_tests;
+#[cfg(test)]
+#[path = "sync_digest_tests.rs"]
+mod sync_digest_tests;
 #[cfg(test)]
 #[path = "test_support.rs"]
 pub(crate) mod test_support;

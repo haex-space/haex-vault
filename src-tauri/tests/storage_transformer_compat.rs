@@ -136,6 +136,8 @@ fn provider(kind: ProviderKind, adapter: Option<&str>) -> Provider {
         credentials: Some(b"secret".to_vec()),
         created_at: 1,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

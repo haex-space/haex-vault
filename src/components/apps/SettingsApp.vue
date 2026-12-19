@@ -58,12 +58,18 @@ function toggleSidebar() {
 }
 
 const developerMode = useDeveloperMode()
+const providerHits = useProviderSearchEntries()
 
 const query = ref('')
 /** `null` while no search runs; the hits appear in the sidebar, so typing shows it. */
 const hits = computed(() =>
   query.value.trim()
-    ? searchSettings(query.value, (key) => t(key), developerMode.value)
+    ? searchSettings(
+        query.value,
+        (key) => t(key),
+        developerMode.value,
+        providerHits.value,
+      )
     : null,
 )
 watch(hits, (value) => {

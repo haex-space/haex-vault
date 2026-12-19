@@ -41,8 +41,8 @@ Die Ansichten unter Einstellungen → KI drei Dinge ändern:
 
 - Route `/ai/providers` bleibt, Titel "Anbieter". `ai.servers` entfällt als eigener Punkt. Die Detailseite eines Endpunkts zieht nach `/ai/providers/:providerId`.
 - Eine View mit zwei Gruppen:
-  - **Abos:** Claude und Codex, mit Verbinden und Modelle neu lesen, wie bisher ([ConnectDelegateProvider.vue](../../src/components/settings/ConnectDelegateProvider.vue)).
-  - **Endpunkte:** die Liste der OpenAI-kompatiblen Dienste mit Link zur Detailseite, darunter das Formular zum Hinzufügen ([ModelServersView.vue](../../src/components/settings/ModelServersView.vue)).
+  - **Abos:** Claude und Codex, mit Verbinden und Modelle neu lesen, wie bisher ([VendorView.vue](../../src/components/settings/provider/VendorView.vue)).
+  - **Endpunkte:** die Liste der OpenAI-kompatiblen Dienste mit Link zur Detailseite, darunter das Formular zum Hinzufügen ([ProvidersView.vue](../../src/components/settings/ProvidersView.vue)).
 - Die beiden Komponenten bleiben bestehen und werden in der neuen View untereinander gesetzt. Kein Neuschreiben.
 - Keine Presets für OpenRouter oder Abacus. Der Hinweistext am Adressfeld nennt Beispiel-URLs. Presets können später folgen.
 - Beschreibung: "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden". Keywords um OpenRouter, Abacus, API-Schlüssel erweitert.

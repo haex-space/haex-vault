@@ -18,7 +18,12 @@ export const LOCAL_DATA_ACTIONS: readonly ActionDefinition[] = [
         kindId: {
           type: 'string',
           description:
-            'The id of a kind that the list of local data marks as clearable.',
+            'The id of a kind that the list of local data marks as clearable or at own risk.',
+        },
+        acknowledgeRisk: {
+          type: 'boolean',
+          description:
+            "True only after the person ticked the warning of an at-own-risk kind (an extension's data its author did not declare safe to delete). Without it such a kind is refused.",
         },
       },
       required: ['kindId'],

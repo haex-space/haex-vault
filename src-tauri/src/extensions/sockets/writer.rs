@@ -1,0 +1,99 @@
+//! The writer task of an open connection (spec 123 research R10): sends what the extension
+//! queued, pings so a connection that is gone is noticed (FR-023), and puts the close frame on
+//! the wire when the connection ends.
+
+use std::sync::Arc;
+
+use futures::stream::SplitSink;
+use futures::SinkExt;
+use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::{Bytes, Message};
+
+use super::connection::{Run, Ws};
+use super::limits::CLOSE_WAIT;
+
+/// The writer task: sends what the extension queued, then the close frame. Whatever way it ends,
+/// the reader is told.
+pub(super) async fn write(
+    run: Arc<Run>,
+    mut sink: SplitSink<Ws, Message>,
+    mut queued: mpsc::Receiver<Message>,
+) {
+    let closed = send_until_closed(&run, &mut sink, &mut queued).await;
+    run.shared.writer_done.cancel();
+    if closed {
+        // The peer's close was answered by the library; keep the sink until the reader read the
+        // peer's answer to ours.
+        let _ = tokio::time::timeout(CLOSE_WAIT, run.shared.done.cancelled()).await;
+    }
+}
+
+/// The peer closed first: the library queued its answer to the close frame, which this puts on
+/// the wire.
+async fn answered(sink: &mut SplitSink<Ws, Message>) -> bool {
+    let _ = tokio::time::timeout(CLOSE_WAIT, sink.flush()).await;
+    false
+}
+
+/// Sends the queued messages until the connection closes, then what is still queued and the
+/// close frame under one deadline. `true` when the close frame went out.
+async fn send_until_closed(
+    run: &Run,
+    sink: &mut SplitSink<Ws, Message>,
+    queued: &mut mpsc::Receiver<Message>,
+) -> bool {
+    // The host pings; the answer is read by the reader.
+    let every = run.timing.ping_every;
+    let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            biased;
+            () = run.shared.closing.cancelled() => break,
+            () = run.shared.done.cancelled() => return answered(sink).await,
+            next = async {
+                tokio::select! {
+                    _ = ping.tick() => Some(Message::Ping(Bytes::new())),
+                    next = queued.recv() => next,
+                }
+            } => {
+                let Some(message) = next else { return answered(sink).await };
+                let sent = tokio::select! {
+                    sent = sink.send(message) => sent,
+                    () = run.shared.closing.cancelled() => return false,
+                    // The reader is done: a send the peer does not take must not hold the
+                    // connection open.
+                    () = run.shared.done.cancelled() => return false,
+                };
+                if sent.is_err() {
+                    // A reader waiting for room in the window would not notice.
+                    run.shared.broken.cancel();
+                    return false;
+                }
+            }
+        }
+    }
+    let deadline = tokio::time::Instant::now() + CLOSE_WAIT;
+    // What the extension queued before it closed still goes out; after an end it does not.
+    while run.shared.is_live() {
+        let Ok(message) = queued.try_recv() else {
+            break;
+        };
+        if tokio::time::timeout_at(deadline, sink.send(message))
+            .await
+            .map_or(true, |r| r.is_err())
+        {
+            return false;
+        }
+    }
+    let (code, reason) = run.shared.close_frame();
+    let frame = CloseFrame {
+        code: CloseCode::from(code),
+        reason: reason.into(),
+    };
+    let sent = tokio::time::timeout_at(deadline, sink.send(Message::Close(Some(frame)))).await;
+    let flushed = tokio::time::timeout_at(deadline, sink.flush()).await;
+    sent.is_ok_and(|r| r.is_ok()) && flushed.is_ok_and(|r| r.is_ok())
+}

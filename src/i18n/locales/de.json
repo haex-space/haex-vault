@@ -742,12 +742,15 @@
       "title": "Daten auf diesem Gerät",
       "description": "Was auf diesem Gerät bleibt und nie auf andere Geräte geht, und was du löschen darfst.",
       "clearable": "Darf gelöscht werden",
+      "atOwnRisk": "Löschen auf eigene Gefahr",
       "protected": "Geschützt",
       "shared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
       "extensionName": "Daten von {name}",
-      "extensionPurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält.",
-      "extensionLoss": "{name} beginnt für das, was nur auf diesem Gerät liegt, wie neu.",
-      "extensionReason": "Geschützt: Diese Erweiterung hat nicht erklärt, dass ihre Gerätedaten gelöscht werden dürfen.",
+      "extensionPurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält und nicht als sicher löschbar markiert hat.",
+      "extensionRisk": "Auf eigene Gefahr: Die Erweiterung hat nicht erklärt, dass diese Daten gelöscht werden dürfen.",
+      "extensionCacheName": "Zwischenspeicher von {name}",
+      "extensionCachePurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält und als sicher löschbar markiert hat.",
+      "extensionCacheLoss": "Laut der Erweiterung erzeugt {name} diese Daten bei Bedarf neu. Offene Fenster von {name} werden dafür geschlossen.",
       "sharedWarning": "Die anderen Vaults dieses Geräts verlieren das ebenfalls.",
       "total": "Insgesamt auf diesem Gerät",
       "totalHint": "Was die Liste darunter ergibt. Die Vault-Datei gehört nicht dazu.",
@@ -765,6 +768,14 @@
       "confirm": "Endgültig löschen",
       "confirmTitle": "{name} löschen?",
       "confirmPermanent": "Das lässt sich nicht rückgängig machen. Die Daten werden von diesem Gerät entfernt, nicht nur ausgeblendet.",
+      "riskTitle": "Daten von {name} auf eigene Gefahr löschen?",
+      "riskNotMarked": "Wer {name} entwickelt hat, hat diese Daten nicht als sicher löschbar markiert.",
+      "riskOnlyHere": "Sie können Schlüssel oder Daten enthalten, die es nur auf diesem Gerät gibt. Kein anderes Gerät und keine Sicherung im Vault bringt sie zurück.",
+      "riskBreaks": "{name} kann dadurch Daten für immer verlieren oder nicht mehr funktionieren, bis du die Erweiterung neu einrichtest.",
+      "riskStops": "Offene Fenster von {name} werden geschlossen und die Erweiterung wird angehalten. Ihre synchronisierten Daten bleiben unberührt.",
+      "riskAcknowledge": "Ich verstehe, dass diese Daten für immer verloren sein können.",
+      "riskConfirm": "Auf eigene Gefahr löschen",
+      "tabsStillOpen": "Ein Fenster von {name} ließ sich nicht schließen. Schließe es und versuche es erneut.",
       "busyNow": "Das lässt sich gerade nicht löschen",
       "clearFailed": "Die Daten konnten nicht gelöscht werden",
       "resultTitle": "{name} gelöscht",
@@ -973,7 +984,6 @@
       "update": "Aktualisieren",
       "revert": "Zurück zu {version}",
       "cancel": "Abbrechen",
-      "size": "{download} Download, {disk} in diesem Vault",
       "downloadProgress": "{percent} % · {done} von {total}",
       "updateAvailable": "Version {version} ist verfügbar",
       "unconfirmed": "Diese Version hat noch keine Anfrage beendet. Version {previous} bleibt erhalten, bis sie es hat, und du kannst zu ihr zurückgehen.",
@@ -987,7 +997,7 @@
       "removeBody": "Das Programm wird aus diesem Vault gelöscht und die Verbindung zu deinem Abo getrennt. Du kannst es jederzeit wieder installieren und dich neu anmelden.",
       "line": {
         "notInstalled": "Nicht installiert",
-        "notInstalledSize": "Nicht installiert · {download} Download",
+        "notInstalledSize": "Nicht installiert · {download} Download, {disk} in diesem Vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1034,7 +1044,10 @@
       "emailContinue": "Weiter",
       "refreshModels": "Modelle aktualisieren",
       "refreshing": "Wird aktualisiert…",
-      "refreshFailed": "Modelle konnten nicht aktualisiert werden"
+      "refreshFailed": "Modelle konnten nicht aktualisiert werden",
+      "signOut": "Abmelden",
+      "signOutTitle": "Von {name} abmelden?",
+      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen."
     },
     "autonomyMode": {
       "standardDescription": "Tool-Aufrufe durchlaufen dieselbe Freigabe-Regel wie bei allen anderen Modellen (Manuell/Automatisch/Plan, im Chat einstellbar).",
@@ -1087,7 +1100,6 @@
     },
     "groups": {
       "chat": "Chat-Modell",
-      "local": "Lokale Modelle",
       "speech": "Sprache",
       "agents": "Agenten-Rechte"
     },
@@ -1161,10 +1173,10 @@
         },
         "providers": {
           "title": "Anbieter",
-          "description": "Claude, Codex und OpenAI-kompatible Dienste als Chat-Backend verbinden.",
+          "description": "Claude, Codex, OpenAI-kompatible Dienste und lokale Modelle als Chat-Backend einrichten.",
           "keywords": "Anbieter Abo verbinden Claude Code Codex CLI OpenAI kompatibel OpenRouter Abacus Ollama vLLM llama.cpp Server Endpunkt Schulserver Adresse Schlüssel API Bilder Aufwand",
           "provider": {
-            "title": "Endpunkt"
+            "title": "Anbieter"
           }
         },
         "access": {
@@ -1645,6 +1657,12 @@
       "keepData": "Daten behalten",
       "deleteData": "Daten löschen",
       "keptData": "Behaltene Daten",
+      "background": {
+        "title": "Läuft im Hintergrund: {name}",
+        "end": "Beenden",
+        "endAll": "Alles beenden, was diese Erweiterung laufen lässt",
+        "endAllButton": "Alles beenden"
+      },
       "keptDataSize": "Größe auf diesem Gerät",
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
@@ -1951,7 +1969,6 @@
     "modelServers": {
       "intro": "Ein Rechner mit Grafikkarte, ein Schul-Server oder ein Dienst mit OpenAI-kompatibler Schnittstelle (Ollama, vLLM, llama.cpp und andere). HaexVault liest die Modelle des Servers und bietet sie wie die übrigen an.",
       "models": "keine Modelle | ein Modell | {n} Modelle",
-      "add": "Server hinzufügen",
       "name": "Name",
       "address": "Adresse",
       "addressHint": "Bis einschließlich /v1, etwa http://192.168.1.20:11434/v1 oder https://openrouter.ai/api/v1.",
@@ -1966,7 +1983,8 @@
       "keyHint": "Viele Server im eigenen Netz brauchen keinen. HaexVault speichert ihn verschlüsselt im Tresor.",
       "addButton": "Hinzufügen",
       "adding": "Wird hinzugefügt …",
-      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Stimmt der Schlüssel nicht, entferne den Server und lege ihn neu an.",
+      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Adresse und Schlüssel kannst du in der Ansicht des Servers ändern.",
+      "changeReadFailed": "Gespeichert, aber die Modelle von „{name}“ ließen sich nicht lesen: {reason}. Die bisherigen Modelle bleiben.",
       "missing": "Diesen Server gibt es nicht mehr.",
       "withKey": "Mit Schlüssel",
       "withoutKey": "Ohne Schlüssel",
@@ -1991,13 +2009,75 @@
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
       "saveLevels": "Übernehmen",
-      "removeConfirm": "Server und seine Modelle entfernen?",
+      "removeTitle": "„{name}“ entfernen?",
+      "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
+      "keyTitle": "Zugangsschlüssel",
+      "keyStored": "Ein Schlüssel ist gespeichert. Er wird nicht angezeigt; gib einen neuen ein, um ihn zu ersetzen.",
+      "keyNone": "Es ist kein Schlüssel gespeichert.",
+      "keyReplace": "Neuer Schlüssel",
+      "keyReplaceHint": "Enter übernimmt den Schlüssel und liest die Modelle neu.",
+      "keyClear": "Schlüssel entfernen",
       "cancel": "Abbrechen",
       "remove": "Entfernen"
     },
     "providers": {
-      "subscriptions": "Abos",
-      "endpoints": "Endpunkte"
+      "add": {
+        "title": "Anbieter hinzufügen",
+        "description": "Ein Abo verbinden oder einen OpenAI-kompatiblen Server hinzufügen.",
+        "vendor": "Installieren und anmelden",
+        "endpoint": "OpenAI-kompatibler Server",
+        "endpointHint": "Ein eigener Rechner, ein Schul-Server oder ein Dienst wie OpenRouter.",
+        "cancel": "Abbrechen"
+      },
+      "search": {
+        "vendor": {
+          "claude": "Anthropic Abo CLI anmelden installieren aktualisieren",
+          "codex": "OpenAI ChatGPT Abo CLI anmelden installieren aktualisieren",
+          "abacusai": "Abacus ChatLLM RouteLLM Abo CLI anmelden installieren aktualisieren"
+        },
+        "endpoint": "OpenAI-kompatibler Server Endpunkt Adresse Schlüssel Modelle Ollama vLLM llama.cpp OpenRouter"
+      },
+      "models": {
+        "favorites": "Favoriten",
+        "hiddenGroup": "Ausgeblendet",
+        "favoritesCount": "keine Favoriten | ein Favorit | {n} Favoriten",
+        "hiddenCount": "keines ausgeblendet | eines ausgeblendet | {n} ausgeblendet",
+        "enableAll": "Alle einschalten",
+        "disableAll": "Alle ausschalten",
+        "filter": "Modelle filtern",
+        "filterPlaceholder": "Name oder Kennung",
+        "noMatch": "Kein Modell passt zum Filter.",
+        "allHidden": "Alle Modelle sind ausgeblendet. Der Anbieter erscheint nicht in der Modellauswahl.",
+        "offer": "{name} anbieten",
+        "added": "von dir hinzugefügt",
+        "name": "Name",
+        "remove": "{name} entfernen",
+        "addTitle": "Modell hinzufügen",
+        "addHint": "Für ein neues Modell vor dem nächsten Lesen oder eines, das der Server nicht auflistet. Es wird wie ein gelistetes angeboten.",
+        "addIdentifier": "Kennung des Modells",
+        "addName": "Name (optional)",
+        "addButton": "Hinzufügen",
+        "addProblem": {
+          "empty": "Gib die Kennung des Modells an.",
+          "listed": "Dieses Modell ist schon in der Liste."
+        }
+      },
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Umgebung",
+        "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
+        "models": "Modelle",
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen.",
+        "displayName": "Anzeigename",
+        "displayNameTooLong": "Höchstens {max} Zeichen.",
+        "enabled": "{name} einschalten"
+      },
+      "state": {
+        "off": "Ausgeschaltet"
+      }
     },
     "localModels": {
       "onDevice": "Auf diesem Gerät",
@@ -2360,6 +2440,7 @@
       "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
       "blocked": {
         "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "classificationPending": "Die Vault-Identität wird noch geprüft. Versuche es gleich noch einmal.",
         "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
         "running": "Ein Lauf ist im Gang."
       },
@@ -2482,6 +2563,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },
@@ -2736,6 +2821,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
     "notAvailable": "Auf diesem Gerät nicht verfügbar.",
@@ -3050,6 +3136,16 @@
       "localData": {
         "clear": "Eine Art von Daten auf diesem Gerät löschen",
         "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
+      },
+      "provider": {
+        "setEnabled": "Anbieter ein- oder ausschalten",
+        "setDisplayName": "Anzeigenamen eines Anbieters festlegen",
+        "signOut": "Anbieter abmelden",
+        "setConnection": "Adresse oder Schlüssel eines Servers ändern",
+        "setModelsHidden": "Modelle eines Anbieters ein- oder ausblenden",
+        "addModel": "Modell zu einem Anbieter hinzufügen",
+        "renameModel": "Hinzugefügtes Modell umbenennen",
+        "removeModel": "Hinzugefügtes Modell entfernen"
       }
     },
     "scopes": {
@@ -3898,7 +3994,18 @@
       "loading": "Erweiterung wird geladen …",
       "timeout": "Die Erweiterung antwortet nicht.",
       "reload": "Neu laden",
-      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen."
+      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen.",
+      "keepQuestion": "{name} hat {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepQuestionUnsaved": "Die Erweiterung hat ungesicherte Änderungen. {name} hat außerdem {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepEnd": "Beenden und schließen",
+      "keepKeep": "Weiterlaufen lassen und schließen",
+      "activityKind": {
+        "shell": "keine Shell | 1 Shell | {n} Shells",
+        "fileWatch": "keine Ordnerüberwachung | 1 Ordnerüberwachung | {n} Ordnerüberwachungen",
+        "peerLobby": "keine Lobby | 1 Lobby | {n} Lobbys",
+        "mailWatch": "keine Postfachüberwachung | 1 Postfachüberwachung | {n} Postfachüberwachungen",
+        "modelJob": "kein Modell-Job | 1 Modell-Job | {n} Modell-Jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Frage der Erweiterung",
@@ -4087,6 +4194,18 @@
       },
       "use": "Anderes Modell nutzen",
       "cancel": "Abbrechen"
+    },
+    "runningChange": {
+      "title": "„{name}“ arbeitet noch",
+      "body": "kein Aufruf läuft | Ein Aufruf dieser Erweiterung läuft noch. | {n} Aufrufe dieser Erweiterung laufen noch.",
+      "userWaiting": "Ein laufender Aufruf wartet auf deine Antwort in einem Dialog, Warten hieße also auf dich warten.",
+      "endsAlong": "Das beendet auch: {items}.",
+      "cancel": "Abbrechen",
+      "wait": "Warten, bis er fertig ist",
+      "end": "Jetzt beenden und fortfahren",
+      "waitingTitle": "Warte auf „{name}“",
+      "waitingBody": "Die Änderung wird angewendet, sobald die laufenden Aufrufe fertig sind.",
+      "endNow": "Jetzt beenden"
     }
   },
   "files": {

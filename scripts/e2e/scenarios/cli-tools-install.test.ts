@@ -92,17 +92,17 @@ scenario('cli-tools-install', { timeoutMs: 240_000 }, async (ctx) => {
     assert.equal((await status()).state, 'not_installed')
     const opened = await runAction(instance, 'wm.app.open', {
       appId: 'system.settings',
-      at: '/ai/providers',
+      at: '/ai/providers/claude',
     })
     assert.ok(opened.ok, JSON.stringify(opened))
-    await waitForLocation(instance, 'ai.providers')
+    await waitForLocation(instance, 'ai.providers.provider')
     await instance.waitForDisplayed('cli-tool-install-claude')
     assert.deepEqual(requests, [], 'nothing is downloaded before the click')
     ctx.step('the tool is offered, and nothing is downloaded before the click')
 
     await instance.click('cli-tool-install-claude')
     await ctx.waitFor(
-      'the settings row shows the installed version and no install action',
+      'the status row of the provider view shows the installed version and no install action',
       async () =>
         (await instance.exec<boolean>(
           `const row = document.querySelector('[data-testid="settings-row-cli-tool-claude"]')?.textContent ?? ''

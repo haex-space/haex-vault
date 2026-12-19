@@ -47,6 +47,13 @@ function frameWithBackend() {
     },
     '~/lib/extensions/mcpRelay': {},
     '~/lib/extensions/shim-protocol': {},
+    '~/lib/extensions/frame-shim-channel': {
+      createFrameShimChannel: () => ({
+        close: () => {},
+        start: () => {},
+        post: () => {},
+      }),
+    },
     '~/lib/wm/keybindings': {
       detectPlatform: () => 'linux',
       embeddedShortcuts: () => [],
@@ -63,6 +70,13 @@ function frameWithBackend() {
       useExtensionHeader: () => ({ clear: () => {}, reset: () => {} }),
     },
     '~/composables/useWmTab': { useWmTab: () => ({ tabId: 'tab' }) },
+    '~/composables/useExtensionCloseGuard': {
+      useExtensionCloseGuard: () => ({
+        setUnsaved: () => {},
+        takeKeep: () => false,
+        unregister: () => {},
+      }),
+    },
   }
   const { useExtensionFrame } = runComposable(
     composablePath('useExtensionFrame'),

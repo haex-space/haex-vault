@@ -83,7 +83,7 @@ listener is not loopback-only.
 | `state`                 | `Opening -> Open -> Closing -> Closed`; only forward                                                   |
 
 Limits (constants in `sockets/limits.rs`): 8 per extension, 64 per host, 256 KiB per message, 32 queued sends, window 32
-messages and 4 MiB, handshake 30 s (the extension's run time if lower), close wait 2 s.
+messages and 4 MiB, handshake 30 s (the extension's run time if lower), close wait 2 s, no acknowledgement 60 s (FR-022), ping every 30 s, silent peer 60 s (FR-023).
 
 State transitions:
 

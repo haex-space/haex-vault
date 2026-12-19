@@ -190,6 +190,73 @@ fn every_chat_model_counts_for_a_grant_of_all_agents_too_but_no_transcription_an
 }
 
 #[test]
+fn a_provider_that_is_switched_off_offers_no_model_and_offers_them_again_when_on() {
+    let v = vault();
+    let server = provider(ProviderKind::ApiKey, Some("http://localhost:8080/v1"), None);
+    store_models(&v.db, &server, &[model_row(&server, "a", None)]);
+    v.grant("*", "medium", 1);
+    let id = server.id;
+    let names = |v: &Vault| -> Vec<String> {
+        v.db.read_blocking(|q| job_models(q).map_err(Into::into))
+            .unwrap()
+            .into_iter()
+            .map(|m| m.name)
+            .collect()
+    };
+    assert_eq!(names(&v), ["a"]);
+
+    v.db.write_blocking(move |tx| crate::storage::providers::set_enabled(tx, id, false).map(drop))
+        .unwrap();
+    assert!(names(&v).is_empty(), "off: no model is offered to a job");
+    assert!(v.ids(vec![]).is_empty(), "off: and none is granted");
+
+    v.db.write_blocking(move |tx| crate::storage::providers::set_enabled(tx, id, true).map(drop))
+        .unwrap();
+    assert_eq!(names(&v), ["a"], "on again: the grant still holds");
+}
+
+#[test]
+fn a_hidden_model_is_offered_to_no_job_and_is_offered_again_when_shown() {
+    let v = vault();
+    let server = provider(ProviderKind::ApiKey, Some("http://localhost:8080/v1"), None);
+    store_models(
+        &v.db,
+        &server,
+        &[model_row(&server, "a", None), model_row(&server, "b", None)],
+    );
+    v.grant("*", "medium", 1);
+    let id = server.id;
+    let names = |v: &Vault| -> Vec<String> {
+        v.db.read_blocking(|q| job_models(q).map_err(Into::into))
+            .unwrap()
+            .into_iter()
+            .map(|m| m.name)
+            .collect()
+    };
+    assert_eq!(names(&v), ["a", "b"]);
+
+    let hidden: std::collections::BTreeSet<String> = [format!("{id}:a")].into_iter().collect();
+    let to_store = hidden.clone();
+    v.db.write_blocking(move |tx| crate::storage::hidden_models::store(tx, id, &to_store))
+        .unwrap();
+    assert_eq!(names(&v), ["b"], "hidden: not offered to a job");
+    assert_eq!(
+        v.ids(vec![])
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["b"],
+        "hidden: and not granted either"
+    );
+
+    v.db.write_blocking(move |tx| {
+        crate::storage::hidden_models::store(tx, id, &std::collections::BTreeSet::new())
+    })
+    .unwrap();
+    assert_eq!(names(&v), ["a", "b"], "shown again: back among the offers");
+}
+
+#[test]
 fn the_default_comes_first_then_the_time_of_the_grant_then_a_grant_for_the_session() {
     let v = vault();
     let server = provider(ProviderKind::ApiKey, Some("http://localhost:8080/v1"), None);

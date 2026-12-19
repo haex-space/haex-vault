@@ -9,6 +9,17 @@ updates:
     groups:
       minor-and-patch:
         update-types: ['minor', 'patch']
+    # The Tauri CLI refuses a build when a Rust crate and its npm twin differ in major or minor
+    # (tauri/@tauri-apps/api, tauri-plugin-x/@tauri-apps/plugin-x). Dependabot bumps the two
+    # ecosystems in separate pull requests, so main broke on 2026-12-18. Patch updates keep the
+    # minor line and stay automatic; a minor or major step is made by hand, Rust and npm together.
+    ignore:
+      - dependency-name: '@tauri-apps/api'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: '@tauri-apps/plugin-*'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
 
   - package-ecosystem: 'cargo'
     directory: '/src-tauri'
@@ -18,6 +29,17 @@ updates:
     groups:
       minor-and-patch:
         update-types: ['minor', 'patch']
+    # The Rust side of the pairs described under npm above: bumped by hand together with its npm twin.
+    ignore:
+      - dependency-name: 'tauri'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'tauri-build'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'tauri-plugin-*'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
 
   - package-ecosystem: 'github-actions'
     directory: '/'

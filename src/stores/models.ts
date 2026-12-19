@@ -517,9 +517,9 @@ export const useModelsStore = defineStore('models', () => {
     if (listenerRegistration === registration) listenerRegistration = null
   }
 
-  // Providers and their cached models come from the vault, so another device or window can
-  // change them (spec 024 FR-032). Reads the local cache only, so it writes nothing itself.
-  onVaultTablesChanged(['providers', 'models'], async () => {
+  // Providers, their cached models and the hidden ones (a preference, spec 121) come from the vault,
+  // so another device can change them (spec 024 FR-032). Reads the local cache only.
+  onVaultTablesChanged(['providers', 'models', 'preferences'], async () => {
     try {
       await refreshProviders()
     } catch (e: unknown) {

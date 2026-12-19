@@ -1,6 +1,6 @@
 // An OpenAI-compatible model server (spec 055 US5, T056): the check of its address in the form, and
 // what the user states about one of its models, which its `/models` answer does not say. Pure:
-// `components/settings/ModelServersView.vue` and `ModelServerView.vue` use it,
+// `components/settings/provider/AddEndpointForm.vue` and `ModelServerView.vue` use it,
 // `scripts/check-provider-address.ts` tests it.
 
 export const OPENAI_COMPATIBLE = 'openai_compatible'

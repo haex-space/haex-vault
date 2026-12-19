@@ -342,3 +342,34 @@ test('the page shows text only: no v-html, and every control carries a data-test
     }
   }
 })
+
+test('declaring and ending a test vault refreshes every open banner', () => {
+  const banner = readFileSync(
+    new URL(
+      '../src/components/settings/developer/TestVaultBanner.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  const commands = readFileSync(
+    new URL('../src-tauri/src/selftest/commands.rs', import.meta.url),
+    'utf8',
+  )
+  assert.match(
+    banner,
+    /listen<SelfTestStatus>\([\s\S]*?'selftest-status-changed'/,
+  )
+  assert.match(banner, /onUnmounted\(\(\) => unlisten\?\.\(\)\)/)
+  for (const command of ['selftest_declare', 'selftest_undeclare']) {
+    const body = commands.split(`pub async fn ${command}(`)[1]
+    assert.ok(body, command)
+    assert.match(body, /emit_status_changed\(&app, &status\)/, command)
+  }
+  assert.match(commands, /app\.emit\("selftest-status-changed", status\)/)
+})
+
+test('the published-vault refusal has a translation in both locales', () => {
+  for (const locale of ['de', 'en'] as const) {
+    assert.equal(typeof textOf(locale, 'errors.publishedTestVault'), 'string')
+  }
+})

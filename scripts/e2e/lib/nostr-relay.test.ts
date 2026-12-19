@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { PORT_VARIABLE, createRelay } from './nostr-relay.ts'
+import { fileURLToPath } from 'node:url'
+import {
+  BUILT_VARIABLE,
+  PORT_VARIABLE,
+  buildNostrRelay,
+  createRelay,
+} from './nostr-relay.ts'
 import type { RelayProcess } from './nostr-relay.ts'
 
 function launcher() {
@@ -56,5 +62,15 @@ describe('a relay that can go down and come back', () => {
 
   it('names the variable the binary reads its port from', () => {
     assert.equal(PORT_VARIABLE, 'HAEX_E2E_RELAY_PORT')
+  })
+})
+
+describe('the relay binary the run command built', () => {
+  it('is used as it is, without a build of the scenario', async () => {
+    const path = fileURLToPath(import.meta.url)
+    assert.equal(
+      await buildNostrRelay('/nonexistent/log', { [BUILT_VARIABLE]: path }),
+      path,
+    )
   })
 })

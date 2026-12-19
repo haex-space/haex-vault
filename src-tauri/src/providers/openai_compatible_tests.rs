@@ -31,6 +31,8 @@ fn provider(base_url: String, key: Option<&str>) -> Provider {
         credentials: key.map(|k| k.as_bytes().to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 
@@ -205,6 +207,11 @@ async fn a_refresh_keeps_what_the_user_said() {
     let server = serve_models(&["qwen3-vl"]).await;
     let mut moved = provider.clone();
     moved.base_url = Some(format!("{}/v1", server.uri()));
+    // The row is moved first: a read that began at another address than the stored one is refused.
+    let (id_moved, url_moved) = (moved.id, moved.base_url.clone().expect("url"));
+    gate.write(move |tx| providers_store::set_base_url(tx, id_moved, &url_moved))
+        .await
+        .expect("move the row");
     do_refresh(&gate, &moved).await.expect("second refresh");
 
     let capabilities = stored(&db, &id).expect("still determined");

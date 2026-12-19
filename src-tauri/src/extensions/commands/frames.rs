@@ -16,6 +16,7 @@ use crate::extensions::bridge::events::emit_to_frames;
 use crate::extensions::bridge::header::METHOD as HEADER_METHOD;
 use crate::extensions::bridge::methods::context_of;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
+use crate::extensions::host::ExtensionHost;
 use crate::extensions::protocol::{encode_path, prefix};
 use crate::extensions::registry::start::start;
 use crate::passwords::clock::unix_millis;
@@ -105,15 +106,32 @@ pub async fn extension_frame_open(
     })
 }
 
-/// Ends a frame session.
+/// Ends a frame session. `keep` is the user's answer to the question asked when the last frame of
+/// an extension with a backend closes (spec 110 FR-030): `true` leaves its keepable activity
+/// running, `false` or none ends everything as before.
 #[tauri::command]
 pub async fn extension_frame_close(
     app: AppHandle,
     state: State<'_, AppState>,
     frame: String,
+    keep: Option<bool>,
 ) -> Result<()> {
-    let host = state.extensions();
-    if let Some(closed) = host.frames.close(&frame) {
+    close_frame(
+        &state.extensions(),
+        &WindowEmitter(app),
+        &frame,
+        keep.unwrap_or(false),
+    );
+    Ok(())
+}
+
+/// What closing `frame` ends. A job of the frame, a file watch only its chooser allowed, its
+/// dialogs and its questions always end with it. What the extension has beyond the frame ends with
+/// the last frame, except that `keep` leaves the shells, the watches the user's permission allows,
+/// the mail watches and the lobbies running, and only when the extension has a backend. A frame
+/// that is not the last, or an extension without a backend, ignores `keep`.
+pub(crate) fn close_frame(host: &ExtensionHost, emitter: &dyn Emit, frame: &str, keep: bool) {
+    if let Some(closed) = host.frames.close(frame) {
         host.peers.frame_closed(closed.extension_id, &closed.frame);
         host.permissions.frame_ended(closed.extension_id);
         host.model_jobs()
@@ -122,25 +140,29 @@ pub async fn extension_frame_close(
                 frame: closed.frame.clone(),
             });
         let last = host.frames.of_extension(closed.extension_id).is_empty();
-        host.fs.frame_closed(&frame, closed.extension_id, last);
+        let keeping = keep && last && host.has_backend(closed.extension_id);
+        host.fs
+            .frame_closed(frame, closed.extension_id, last && !keeping);
         // A connection belongs to its frame: it ends with it, not only with the last one.
-        host.sockets.end_frame(&frame);
+        host.sockets.end_frame(frame);
         if last {
-            host.mail_watches.end_all(closed.extension_id);
-            host.shells.end_all(closed.extension_id);
-            host.peers.end_all(closed.extension_id);
+            if keeping {
+                host.peers.end_all_but_lobbies(closed.extension_id);
+            } else {
+                host.mail_watches.end_all(closed.extension_id);
+                host.shells.end_all(closed.extension_id);
+                host.peers.end_all(closed.extension_id);
+            }
         }
     }
-    host.drop_dialogs_of(&frame);
+    host.drop_dialogs_of(frame);
     // Questions nobody waits for any more disappear from haex-vault's window.
-    let emitter = WindowEmitter(app);
-    for request_id in host.permissions.frame_closed(&frame) {
+    for request_id in host.permissions.frame_closed(frame) {
         emitter.emit(
             crate::extensions::bridge::permissions::PERMISSION_REQUEST_CANCELLED,
             serde_json::json!({ "requestId": request_id }),
         );
     }
-    Ok(())
 }
 
 /// A new page loaded in a frame and set up a new SDK channel: the shell output its old page had
@@ -148,12 +170,18 @@ pub async fn extension_frame_close(
 /// answers about encrypted folders end (spec 048 FR-036).
 #[tauri::command]
 pub async fn extension_frame_reloaded(state: State<'_, AppState>, frame: String) -> Result<()> {
-    let host = state.extensions();
-    host.shells.frame_reloaded(&frame);
+    reload_frame(&state.extensions(), &frame);
+    Ok(())
+}
+
+/// What a reload does: it ends what only its old page could use, and never anything the user may
+/// keep, so it asks nothing (spec 110 FR-030).
+pub(crate) fn reload_frame(host: &ExtensionHost, frame: &str) {
+    host.shells.frame_reloaded(frame);
     // The new page knows no handle of the old one, and its window counts afresh.
-    host.sockets.end_frame(&frame);
-    if let Some(session) = host.frames.get(&frame) {
-        host.fs.frame_reloaded(&frame);
+    host.sockets.end_frame(frame);
+    if let Some(session) = host.frames.get(frame) {
+        host.fs.frame_reloaded(frame);
         // The new page runs a new MCP server; the agent's next call connects to it.
         session.mcp.reset();
         host.model_jobs()
@@ -168,7 +196,6 @@ pub async fn extension_frame_reloaded(state: State<'_, AppState>, frame: String)
         host.peers
             .frame_opened(session.extension_id, &session.frame);
     }
-    Ok(())
 }
 
 /// haex-vault's window answers a dialog an extension asked for (`extension_dialog_confirm`).
@@ -193,6 +220,10 @@ pub async fn extension_encrypted_folder_choose_resolve(
     state.extensions().encrypted.resolve(&request_id, answer);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "frames_close_tests.rs"]
+mod frames_close_tests;
 
 /// The SDK's event type for a changed context.
 pub const CONTEXT_CHANGED: &str = "haextension:context:changed";

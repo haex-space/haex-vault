@@ -37,6 +37,8 @@ function description(version: string | undefined, status: string | undefined) {
 
 <template>
   <section class="flex flex-col gap-3">
+    <SettingsExtensionsExtensionBackgroundActivityView />
+
     <SettingsGroup>
       <SettingsRow
         navigates

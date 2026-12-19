@@ -40,11 +40,11 @@ fn an_unknown_id_is_not_found() {
 }
 
 #[test]
-fn the_kind_of_an_extension_is_protected_until_it_opts_in() {
+fn the_undeclared_data_of_an_extension_needs_the_acknowledgement() {
     let id = KindId::extension_data(uuid::Uuid::from_u128(7));
     assert_eq!(
         authorize(id.as_str()),
-        Err(Refusal::Protected(id.as_str().to_owned()))
+        Err(Refusal::NeedsAcknowledgement(id.as_str().to_owned()))
     );
 }
 

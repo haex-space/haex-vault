@@ -150,7 +150,11 @@ pub fn remove(
             permission_store::delete(tx, id)?;
         }
         Ok(())
-    })
+    })?;
+    // The change report ends the connections too, a moment later; a call made right after this
+    // one returns must already find them gone.
+    host.sockets.end_revoked(db, host, device);
+    Ok(())
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -215,7 +219,10 @@ pub fn record(
         )
         .map(drop)
         .map_err(Into::into)
-    })
+    })?;
+    // As in `remove`: a denial that was just stored ends the connections it forbids now.
+    host.sockets.end_revoked(db, host, device);
+    Ok(())
 }
 
 /// Answers an open question: remembered as a row or held in memory, then every frame of the

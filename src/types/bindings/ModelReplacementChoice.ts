@@ -5,6 +5,10 @@
  */
 export type ModelReplacementChoice = { id: string, name: string, provider: string,
 /**
+ * The id of the provider, which tells apart two providers with the same display name.
+ */
+providerId: string,
+/**
  * `this_device`, `network` or `cloud`.
  */
 place: string, takesImages: boolean,

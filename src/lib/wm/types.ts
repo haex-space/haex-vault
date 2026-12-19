@@ -70,8 +70,23 @@ export type WmState = {
 export type CloseGuardResult = {
   /** i18n key of the reason shown in the confirmation (e.g. `wm.close.activeReply`). */
   reasonKey: string
+  /** Values the reason's text uses. */
+  params?: Record<string, unknown>
+  /** When set, the confirmation offers these instead of the one "close" button: each one confirms
+   * the close and runs its `select` first (an extension's question what to do with what it keeps
+   * running, spec 110 FR-030). A guard without `choices` renders as before. */
+  choices?: CloseChoice[]
   /** Runs after the user confirms; resolves once the tab may close safely. */
   confirmAsync: () => Promise<void>
+}
+
+/** One answer a close confirmation offers. `id` is the same across guards so one click answers all. */
+export type CloseChoice = {
+  id: string
+  /** i18n key of the button's label. */
+  labelKey: string
+  /** Records the answer; runs before the tab closes. */
+  select: () => void
 }
 
 export type CloseGuard = () => CloseGuardResult | null

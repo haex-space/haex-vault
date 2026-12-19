@@ -84,7 +84,17 @@ scenario('extension-loopback-question', { timeoutMs: 300_000 }, async (ctx) => {
   ctx.step('the question warns and says it holds on this device only')
 
   await page.click('extension-permission-deny')
-  const denied = await fetchAsync()
+  // The dialog does not wait for the host to store the denial: a fetch inside that window still
+  // joins the open question or opens a new one and gets 1004. Ask again until it is settled.
+  let denied = await fetchAsync()
+  for (
+    let attempt = 0;
+    denied.error?.code === 1004 && attempt < 20;
+    attempt++
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    denied = await fetchAsync()
+  }
   assert.equal(denied.error?.code, 1002, described(denied))
   ctx.step('denied, and the denial is remembered')
 })

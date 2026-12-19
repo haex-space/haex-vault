@@ -59,6 +59,9 @@ pub(in super::super) async fn watch_claude_auto_completion(
         match session.try_recv_terminal() {
             Some(TerminalOutcome::Token(token)) => {
                 session.runtime().confirm_run().await;
+                // Counted while the session is still in its slot; the caller ends it once the
+                // credential is written (a sign-out waits for that, see `is_connecting`).
+                connect_state.begin_claude_completion();
                 guard.take();
                 return ClaudeAutoCompleteOutcome::Completed(token.into_bytes());
             }
@@ -97,23 +100,24 @@ pub(super) fn spawn_claude_auto_completion(
         match outcome {
             ClaudeAutoCompleteOutcome::Completed(token) => {
                 let state = app.state::<AppState>();
-                let progress =
-                    match upsert_delegate_provider(&app, &state, "claude", name, token).await {
-                        Ok(_provider) => DelegateConnectProgress {
-                            vendor: "claude",
-                            status: "success",
-                            url: None,
-                            code: None,
-                            message: None,
-                        },
-                        Err(error) => DelegateConnectProgress {
-                            vendor: "claude",
-                            status: "error",
-                            url: None,
-                            code: None,
-                            message: Some(super::super::format_haex_error(&error)),
-                        },
-                    };
+                let persisted = upsert_delegate_provider(&app, &state, "claude", name, token).await;
+                connect_state.end_claude_completion();
+                let progress = match persisted {
+                    Ok(_provider) => DelegateConnectProgress {
+                        vendor: "claude",
+                        status: "success",
+                        url: None,
+                        code: None,
+                        message: None,
+                    },
+                    Err(error) => DelegateConnectProgress {
+                        vendor: "claude",
+                        status: "error",
+                        url: None,
+                        code: None,
+                        message: Some(super::super::format_haex_error(&error)),
+                    },
+                };
                 let event = if progress.status == "success" {
                     "connect_finished"
                 } else {
