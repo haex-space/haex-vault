@@ -10,7 +10,7 @@ fn record(tag: u8, state: State, created_at: i64) -> Pending {
         list_payload: vec![tag],
         list_signature: [tag; 64],
         as_main: false,
-        resume_secret: [tag; 32],
+        resume_secret: [tag; 32].into(),
         state,
         created_at,
         peer_name: Some(format!("device {tag}")),
@@ -134,4 +134,15 @@ fn a_missing_record_cannot_take_a_plan() {
 
     assert!(updated, "planning requires a pending link record");
     assert!(paused(&device, 0).is_empty());
+}
+
+#[test]
+fn the_debug_form_of_a_record_hides_the_resume_secret() {
+    let mut pending = record(1, State::Transferring, 10);
+    pending.resume_secret = [0xAB; 32].into();
+
+    let shown = format!("{pending:?}");
+
+    assert!(!shown.contains("171"), "the secret's bytes show: {shown}");
+    assert!(shown.contains("resume_secret"));
 }
