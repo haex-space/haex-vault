@@ -58,7 +58,7 @@ function vendorFacts(vendor: string) {
     status,
     progress: cliTools.progress[vendor],
     enabled: stored(vendor)?.enabled,
-    connected: Boolean(stored(vendor)),
+    connected: Boolean(stored(vendor)?.hasCredentials),
     connecting: false,
     approvalsUnverified:
       unverified.value.includes(vendor as DelegateVendor) &&

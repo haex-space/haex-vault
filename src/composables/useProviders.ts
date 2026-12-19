@@ -137,6 +137,13 @@ export function useProviders() {
     await invoke('set_provider_display_name', { providerId, displayName })
   }
 
+  /** Signs a subscription vendor out: its credentials and cached models go, the row and program stay. */
+  async function signOutCliDelegateAsync(
+    vendor: DelegateVendor,
+  ): Promise<void> {
+    await invoke('sign_out_cli_delegate', { vendor })
+  }
+
   /** Re-fetches the given provider's model list and replaces its cache. */
   async function refreshModelsAsync(
     providerId: string,
@@ -213,6 +220,7 @@ export function useProviders() {
     addAsync,
     deleteAsync,
     setEnabledAsync,
+    signOutCliDelegateAsync,
     setDisplayNameAsync,
     refreshModelsAsync,
     listModelsAsync,

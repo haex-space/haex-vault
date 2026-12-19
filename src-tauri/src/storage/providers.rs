@@ -53,6 +53,19 @@ impl Provider {
             _ => &self.name,
         }
     }
+
+    /// A subscription that was signed out (spec 121 FR-010): its row stays with its id, but the
+    /// connection is gone. For Abacus AI the row holds an empty marker while connected, so a row
+    /// without credentials is signed out for every vendor.
+    pub fn is_signed_out(&self) -> bool {
+        self.kind == ProviderKind::CliDelegate && self.credentials.is_none()
+    }
+
+    /// Whether the provider may be started or contacted: switched on (FR-013) and, for a
+    /// subscription, signed in.
+    pub fn is_usable(&self) -> bool {
+        self.enabled && !self.is_signed_out()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -246,6 +259,14 @@ pub fn update_credentials(
     tx.execute(
         "UPDATE providers SET credentials = ?1 WHERE id = ?2",
         params![credentials, id.to_string()],
+    )
+}
+
+/// Removes a provider's stored credentials; the row, its id and everything else stay.
+pub fn clear_credentials(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<usize> {
+    tx.execute(
+        "UPDATE providers SET credentials = NULL WHERE id = ?1",
+        params![id.to_string()],
     )
 }
 

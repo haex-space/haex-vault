@@ -1044,7 +1044,10 @@
       "refreshFailed": "Could not refresh models",
       "emailHint": "Enter the e-mail address of your account. HaexVault then shows a link and a code to confirm in the browser. No password is typed here.",
       "emailLabel": "E-mail address",
-      "emailContinue": "Continue"
+      "emailContinue": "Continue",
+      "signOut": "Sign out",
+      "signOutTitle": "Sign out of {name}?",
+      "signOutBody": "The stored sign-in and the models of this provider are removed from this vault. The program stays installed; sign in again to use it. Grants and the profile of the provider are kept."
     },
     "autonomyMode": {
       "standardDescription": "Tool calls go through the same approval rule as every other model (Manual/Auto/Plan, adjustable in chat).",
@@ -3088,7 +3091,8 @@
       },
       "provider": {
         "setEnabled": "Switch a provider on or off",
-        "setDisplayName": "Set a provider's display name"
+        "setDisplayName": "Set a provider's display name",
+        "signOut": "Sign a provider out"
       }
     },
     "scopes": {

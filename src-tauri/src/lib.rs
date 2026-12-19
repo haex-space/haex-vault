@@ -241,6 +241,7 @@ use providers::connect::{
     submit_cli_delegate_code, DelegateConnectState,
 };
 use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
+use providers::sign_out::sign_out_cli_delegate;
 use providers::{
     add_provider, delete_provider, list_provider_models, list_providers, refresh_provider_models,
 };

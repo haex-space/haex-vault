@@ -28,13 +28,18 @@ const title = computed(
   () => delegate.provider.value?.displayName?.trim() || delegate.label.value,
 )
 
+/** Signed in: a stored provider that still has its credentials (a signed-out one keeps its row). */
+const connected = computed(() =>
+  Boolean(delegate.provider.value?.hasCredentials),
+)
+
 const state = computed(() =>
   vendorState({
     enabled: delegate.provider.value?.enabled,
     status: status.value,
     progress: progress.value,
     speedText: speed.value === null ? null : formatSpeed(speed.value),
-    connected: Boolean(delegate.provider.value),
+    connected: connected.value,
     connecting: delegate.connecting.value,
     approvalsUnverified: delegate.approvalsUnverified.value,
   }),
@@ -46,7 +51,7 @@ const connectBlocked = computed(
 const runtimeReady = computed(() =>
   status.value
     ? usable(status.value) && !installing(status.value)
-    : Boolean(delegate.provider.value),
+    : connected.value,
 )
 const showView = computed(
   () =>
@@ -73,7 +78,7 @@ const showView = computed(
         :status="status"
         :progress="progress"
         :approvals-unverified="delegate.approvalsUnverified.value"
-        :connected="Boolean(delegate.provider.value)"
+        :connected="connected"
         :connecting="delegate.connecting.value"
         :removing="delegate.removing.value"
         :connect-blocked="connectBlocked"
@@ -82,11 +87,12 @@ const showView = computed(
         @cancel="cliTools.cancelAsync(vendor)"
         @connect="delegate.onConnect()"
         @show-sign-in="delegate.signInOpen.value = true"
+        @sign-out="delegate.onSignOut()"
         @remove="delegate.onRemove()"
       />
       <SettingsProviderModelsSection
         :vendor="vendor"
-        :provider-id="delegate.provider.value?.id ?? null"
+        :provider-id="connected ? (delegate.provider.value?.id ?? null) : null"
         :refreshing="delegate.refreshing.value"
         :runtime-ready="runtimeReady"
         @refresh="delegate.onRefreshModels()"

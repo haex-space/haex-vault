@@ -55,10 +55,11 @@ pub(crate) fn provider_of(model_id: &str) -> Option<Uuid> {
         .and_then(|(provider, _)| Uuid::parse_str(provider).ok())
 }
 
-/// A new turn is refused for a model whose provider is switched off (spec 121 FR-013): it is not
-/// started or contacted, whichever session would carry the turn. A turn that already runs is not
-/// asked. The error names the model, as for one that is gone.
-async fn refuse_if_switched_off(
+/// A new turn is refused for a model whose provider is switched off (spec 121 FR-013) or whose
+/// subscription is signed out (FR-010): it is not started or contacted, whichever session would
+/// carry the turn, even one that was loaded before and still holds its own copy of the sign-in. A
+/// turn that already runs is not asked. The error names the model, as for one that is gone.
+async fn refuse_if_unusable(
     state: &State<'_, AppState>,
     model_id: &str,
     provider_id: Option<Uuid>,
@@ -67,12 +68,12 @@ async fn refuse_if_switched_off(
         return Ok(());
     };
     let db = active_database(state)?;
-    let off = db
+    let unusable = db
         .read(move |r| {
-            Ok(providers_store::get_provider(r, provider_id)?.is_some_and(|p| !p.enabled))
+            Ok(providers_store::get_provider(r, provider_id)?.is_some_and(|p| !p.is_usable()))
         })
         .await?;
-    if off {
+    if unusable {
         return Err(HaexError::ModelNotFound {
             id: model_id.to_string(),
         });
@@ -105,7 +106,7 @@ pub(crate) async fn session_for_turn(
     // The switch is read when the turn starts: a thread whose model sits behind a switched-off
     // provider must not fall back to the open model, and the open model itself must not be reused.
     if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
-        refuse_if_switched_off(state, model_id, provider_of(model_id)).await?;
+        refuse_if_unusable(state, model_id, provider_of(model_id)).await?;
     }
     let own = match decide(
         thread_model.as_deref(),
@@ -131,6 +132,6 @@ pub(crate) async fn session_for_turn(
     let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
-    refuse_if_switched_off(state, &session.model_id, session.provider_id).await?;
+    refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
     Ok(session)
 }
