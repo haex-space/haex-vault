@@ -83,7 +83,7 @@ quickstart L1 and R2.
 - [x] T008 [US2] Move the job `linux-install` from `.github/workflows/desktop-release.yml` into the `downloads` part of
       `.github/workflows/install-tests.yml`, matrix from the methods `deb`, `rpm`, `appimage` and their systems (no
       hard-coded image list left); `desktop-release.yml` calls `install-tests.yml` with `part: downloads` after `build`
-- [ ] T009 [US2] Rerun the T008 jobs on the PR and check every system of `deb`, `rpm`, `appimage` passes
+- [x] T009 [US2] Rerun the T008 jobs on the PR and check every system of `deb`, `rpm`, `appimage` passes
 
 ### Windows and macOS (PR B)
 
