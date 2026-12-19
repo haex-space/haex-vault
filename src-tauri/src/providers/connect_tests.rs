@@ -92,6 +92,10 @@ async fn completes_when_the_token_arrives_without_a_manual_submission() {
         state.pending_claude.lock().await.is_none(),
         "the completed session must be taken out of the pending slot"
     );
+    // The credential is not written yet: a sign-out must not see an idle vendor in this gap.
+    assert!(state.is_connecting("claude"));
+    state.end_claude_completion();
+    assert!(!state.is_connecting("claude"));
 }
 
 #[tokio::test]
@@ -289,6 +293,8 @@ fn delegate_row(id: &str, vendor: &str, name: &str) -> crate::storage::providers
         credentials: Some(Vec::new()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

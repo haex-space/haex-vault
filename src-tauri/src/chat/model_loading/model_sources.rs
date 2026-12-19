@@ -24,9 +24,11 @@ pub(super) async fn resolve_provider_name(
 ) -> Option<String> {
     let provider_id = Uuid::parse_str(provider_id_str).ok()?;
     let db = active_database(state).ok()?;
-    db.read(move |r| Ok(providers_store::get_provider(r, provider_id)?.map(|p| p.name)))
-        .await
-        .ok()?
+    db.read(move |r| {
+        Ok(providers_store::get_provider(r, provider_id)?.map(|p| p.shown_name().to_owned()))
+    })
+    .await
+    .ok()?
 }
 
 /// Picks the load-phase for a local model.
@@ -88,6 +90,14 @@ pub(crate) async fn load_api_key_model(
         .map_err(|_| HaexError::ModelNotFound {
             id: composite_id.to_string(),
         })?;
+    // A provider that is switched off is not started or contacted (spec 121 FR-013); its models are
+    // not offered, so a thread that still names one is told it is gone until the switch is on again.
+    // A subscription that was signed out has no connection to start (spec 121 FR-010).
+    if !provider.is_usable() {
+        return Err(HaexError::ModelNotFound {
+            id: composite_id.to_string(),
+        });
+    }
     let legacy_codex_id = format!(
         "{provider_id}:{}",
         crate::adapters::cli_delegate::LEGACY_MODEL_ID

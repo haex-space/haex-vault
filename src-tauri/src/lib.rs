@@ -132,6 +132,9 @@ use device::commands::{current_device_info, list_vault_devices, update_device_al
 use extensions::agent_tools::commands::{
     extension_agent_frame_ready, extension_agent_tools_set, extension_mcp_send,
 };
+use extensions::commands::background::{
+    extension_background_activity_end, extension_background_activity_list,
+};
 use extensions::commands::dev::{
     extension_dev_confirm, extension_dev_load, extension_dev_mode_get, extension_dev_mode_set,
     extension_dev_unload,
@@ -157,6 +160,7 @@ use extensions::commands::permissions::{
     extension_permission_cancel, extension_permission_remove, extension_permission_resolve,
     extension_permission_set, extension_permissions_list,
 };
+use extensions::commands::running_work::{extension_change_escalate, extension_running_work};
 use hardware::get_hardware_info;
 use instances::{
     active_instance_name, change_vault_passphrase, close_instance, create_instance,
@@ -236,6 +240,9 @@ use providers::connect::{
     cancel_cli_delegate_connect, cli_delegate_unverified_approvals, connect_cli_delegate,
     submit_cli_delegate_code, DelegateConnectState,
 };
+use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
+use providers::set_connection::set_provider_connection;
+use providers::sign_out::sign_out_cli_delegate;
 use providers::{
     add_provider, delete_provider, list_provider_models, list_providers, refresh_provider_models,
 };

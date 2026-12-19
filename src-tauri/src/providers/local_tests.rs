@@ -19,6 +19,8 @@ fn insert_legacy_row(tx: &mut CrdtTransaction<'_>, id: Uuid, created_at: i64) ->
             credentials: None,
             created_at,
             capability: ProviderCapability::Chat,
+            enabled: true,
+            display_name: None,
         },
     )?;
     Ok(())
@@ -129,6 +131,8 @@ fn an_older_legacy_row_wins_over_an_existing_fixed_row() {
                 credentials: None,
                 created_at: 20,
                 capability: ProviderCapability::Chat,
+                enabled: true,
+                display_name: None,
             },
         )?;
         Ok(())
@@ -142,6 +146,41 @@ fn an_older_legacy_row_wins_over_an_existing_fixed_row() {
         .expect("fixed row");
     assert_eq!((fixed.name.as_str(), fixed.created_at), ("legacy 10", 10));
     assert_eq!(local_chat_ids(&db), vec![local_provider_id()]);
+}
+
+#[test]
+fn the_switch_and_the_display_name_of_the_fixed_row_survive_the_move_of_an_older_row() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = open_vault(dir.path());
+    db.write(|tx| {
+        insert_legacy_row(tx, Uuid::new_v4(), 10)?;
+        insert_provider(
+            tx,
+            &Provider {
+                id: local_provider_id(),
+                kind: ProviderKind::Local,
+                adapter: None,
+                name: "new fixed value".to_string(),
+                base_url: None,
+                credentials: None,
+                created_at: 20,
+                capability: ProviderCapability::Chat,
+                enabled: false,
+                display_name: Some("My models".to_string()),
+            },
+        )?;
+        Ok(())
+    })
+    .expect("seed providers");
+
+    db.write(ensure_local_provider).expect("move");
+
+    let fixed = query::read(&db, |r| get_provider(r, local_provider_id()))
+        .expect("read")
+        .expect("fixed row");
+    assert_eq!(fixed.name, "legacy 10", "the older row's values are kept");
+    assert!(!fixed.enabled, "the switch the person set stays");
+    assert_eq!(fixed.display_name.as_deref(), Some("My models"));
 }
 
 /// The ids are UUIDv5 over fixed texts; the expected values come from Python's `uuid` (spec 054 S3).

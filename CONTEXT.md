@@ -541,6 +541,13 @@ One run of a backend: a fresh instance that answers one call and is gone, bounde
 memory. Nothing lives on between two invocations; state is in the database and the key-value store.
 _Avoid_: session, process.
 
+**Hintergrundaktivität** (background activity, spec 110):
+What an extension runs without a frame looking at it: a shell, a file watch, a lobby, a mailbox watch or a model job.
+Closing the last frame of an extension with a backend asks whether to end it or keep it; model jobs and watches a
+frame's chooser authorized always end with the frame. What is kept is listed in the settings and ends at the vault's
+close. A new frame does not take it over.
+_Avoid_: daemon, background task, service.
+
 **Welt** (world, `haex:backend@0.1.0`):
 The versioned interface between HaexVault and a backend: one import `host.call` and one export
 `handle` (`extensions/backend/world.wit`). The manifest names the version; HaexVault refuses a

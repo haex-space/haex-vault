@@ -16,6 +16,7 @@ interface PickModel {
   id: string
   name: string
   provider: string
+  providerId: string
   place: string
   agent?: boolean
   efforts: string[]

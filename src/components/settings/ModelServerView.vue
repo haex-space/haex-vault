@@ -5,7 +5,7 @@
  * user states it. What the server does say (spec 012 FR-024) is shown as it is and needs no
  * choice; the choice stays for a server that is silent. A statement holds through every later read
  * of the models; "Nicht angegeben" and an empty field withdraw it. "Modelle neu lesen" asks the
- * server again; "Entfernen" removes the server. Writes run the catalog actions.
+ * server again; "Entfernen" removes the server (both in the status group, spec 121 stage D). Writes run the catalog actions.
  */
 import { toast } from 'vue-sonner'
 import type { Provider, ProviderModel } from '~/composables/useProviders'
@@ -42,7 +42,6 @@ const models = ref<ProviderModel[]>([])
 const levels = ref<Record<string, string>>({})
 const loaded = ref(false)
 const refreshing = ref(false)
-const confirmRemove = ref(false)
 
 const groups = computed(() => groupByKind(models.value))
 
@@ -155,31 +154,13 @@ onVaultTablesChanged(['providers', 'models'], reloadAsync)
       {{ t('settings.modelServers.missing') }}
     </p>
     <template v-if="server">
-      <SettingsGroup :label="server.name">
-        <SettingsRow
-          icon="lucide:server"
-          :title="server.baseUrl ?? ''"
-          :description="
-            server.hasCredentials
-              ? t('settings.modelServers.withKey')
-              : t('settings.modelServers.withoutKey')
-          "
-        >
-          <UiButton
-            type="button"
-            variant="outline"
-            :disabled="refreshing"
-            data-testid="model-server-refresh"
-            @click="refreshAsync"
-          >
-            {{
-              refreshing
-                ? t('settings.modelServers.refreshing')
-                : t('settings.modelServers.refresh')
-            }}
-          </UiButton>
-        </SettingsRow>
-      </SettingsGroup>
+      <SettingsProviderEndpointStatusSection
+        :server="server"
+        :model-count="models.length"
+        :refreshing="refreshing"
+        @refresh="refreshAsync"
+        @remove="removeAsync"
+      />
 
       <p class="px-1 text-sm text-muted-foreground">
         {{ t('settings.modelServers.statementsIntro') }}
@@ -265,40 +246,6 @@ onVaultTablesChanged(['providers', 'models'], reloadAsync)
             </div>
           </template>
         </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup>
-        <div class="flex flex-wrap items-center justify-end gap-2 p-4">
-          <template v-if="confirmRemove">
-            <span class="text-sm">{{
-              t('settings.modelServers.removeConfirm')
-            }}</span>
-            <UiButton
-              type="button"
-              variant="outline"
-              @click="confirmRemove = false"
-            >
-              {{ t('settings.modelServers.cancel') }}
-            </UiButton>
-            <UiButton
-              type="button"
-              variant="destructive"
-              data-testid="model-server-remove-confirm"
-              @click="removeAsync"
-            >
-              {{ t('settings.modelServers.remove') }}
-            </UiButton>
-          </template>
-          <UiButton
-            v-else
-            type="button"
-            variant="outline"
-            data-testid="model-server-remove"
-            @click="confirmRemove = true"
-          >
-            {{ t('settings.modelServers.remove') }}
-          </UiButton>
-        </div>
       </SettingsGroup>
     </template>
   </section>

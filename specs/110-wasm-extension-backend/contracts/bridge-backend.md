@@ -98,11 +98,13 @@ Tauri commands and one event, not bridge methods: a frame cannot call them.
 | Name                                                          | Shape                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `extension_frame_close {frame, keep?}`                        | `keep` defaults to `false` (end everything, as before). With `keep: true`, the last frame of an extension with a backend leaves its keepable activity running. Model jobs of the frame always end. A running invocation of the frame always ends with `cancelled`. |
-| `extension_background_activity_list {}`                       | `[{extensionId, extensionName, kind, id, startedAt}]` of everything kept or running without a frame.                                                                                                                                                               |
+| `extension_background_activity_list {}`                       | `[{extensionId, extensionName, hasBackend, kind, id, startedAt, keepable}]` of everything the extensions run.                                                                                                                                                      |
 | `extension_background_activity_end {extensionId, kind?, id?}` | Ends one item, all items of a kind, or all of the extension, through the registry that owns it. Idempotent.                                                                                                                                                        |
 | event `extension-background-activity`                         | `{extensionId, hasBackend, items:[{kind, id, startedAt, keepable}]}` whenever the set of an extension changes. Chooser-authorized file watches and model jobs have `keepable: false`.                                                                              |
 
-A new frame of the same extension does not take kept items over in this phase.
+A new frame of the same extension does not take kept items over in this phase. Of the peer state only lobbies are
+keepable (channels and invitations belong to the frame and end with it). A kept shell does not stall: its output is read
+and dropped once no frame listens. A kept item of an extension with no frame still ends when the vault closes.
 
 Disable, update and remove (research R16):
 

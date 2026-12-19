@@ -29,6 +29,11 @@ const props = defineProps<{
   status?: CliToolStatus
   progress?: CliToolProgress
   approvalsUnverified: boolean
+  /** The stored provider of this vendor, if any: only a stored provider can be renamed. */
+  providerId?: string | null
+  displayName?: string | null
+  /** What the provider is called without a display name. */
+  defaultName: string
   connected: boolean
   connecting: boolean
   removing: boolean
@@ -42,12 +47,14 @@ const emit = defineEmits<{
   cancel: []
   connect: []
   showSignIn: []
+  signOut: []
   remove: []
 }>()
 
 const { t } = useI18n()
 const text = useProviderText()
 const removeOpen = ref(false)
+const signOutOpen = ref(false)
 
 const icon = computed(() => {
   const found = providerIcon(props.vendor, props.title)
@@ -67,15 +74,24 @@ const canSignIn = computed(() =>
     : props.connected,
 )
 
-/** There is something to remove: a program in any state of its files, or a stored connection. */
+/**
+ * There is something to remove: a program in any state of its files, or a stored provider. A
+ * signed-out provider is not `connected` but keeps its row, which can still be removed.
+ */
 const removable = computed(() => {
   const status = props.status
-  if (!status) return props.connected
+  const stored = Boolean(props.providerId)
+  if (!status) return stored || props.connected
   return (
     !installing(status) &&
-    (usable(status) || status.state === 'needs_reinstall' || props.connected)
+    (usable(status) || status.state === 'needs_reinstall' || stored)
   )
 })
+
+function confirmSignOut() {
+  signOutOpen.value = false
+  emit('signOut')
+}
 
 function confirmRemove() {
   removeOpen.value = false
@@ -160,6 +176,16 @@ function confirmRemove() {
           }}
         </UiButton>
       </template>
+      <UiButton
+        v-if="connected"
+        type="button"
+        variant="outline"
+        :disabled="connecting || removing"
+        :data-testid="`cli-delegate-sign-out-${vendor}`"
+        @click="signOutOpen = true"
+      >
+        {{ t('settings.cliDelegate.signOut') }}
+      </UiButton>
       <UiButtonDelete
         v-if="removable"
         :label="t('settings.cliTools.remove')"
@@ -173,6 +199,12 @@ function confirmRemove() {
       icon="lucide:laptop"
       :title="t('settings.providers.view.environment')"
       :description="t('settings.providers.view.environmentThisDevice')"
+    />
+    <SettingsProviderDisplayNameRow
+      v-if="providerId"
+      :provider-id="providerId"
+      :display-name="displayName ?? null"
+      :default-name="defaultName"
     />
     <SettingsRow
       v-for="(note, index) in state.notes"
@@ -190,6 +222,34 @@ function confirmRemove() {
       :title="t('errors.delegate.approvals_unverified', { name: title })"
       :data-testid="`delegate-approvals-unverified-${vendor}`"
     />
+
+    <ShadcnAlertDialog
+      :open="signOutOpen"
+      @update:open="(value: boolean) => (signOutOpen = value)"
+    >
+      <ShadcnAlertDialogContent>
+        <ShadcnAlertDialogHeader>
+          <ShadcnAlertDialogTitle>{{
+            t('settings.cliDelegate.signOutTitle', { name: title })
+          }}</ShadcnAlertDialogTitle>
+          <ShadcnAlertDialogDescription>
+            {{ t('settings.cliDelegate.signOutBody') }}
+          </ShadcnAlertDialogDescription>
+        </ShadcnAlertDialogHeader>
+        <ShadcnAlertDialogFooter>
+          <ShadcnAlertDialogCancel>{{
+            t('settings.cliTools.cancel')
+          }}</ShadcnAlertDialogCancel>
+          <UiButton
+            variant="destructive"
+            :data-testid="`cli-delegate-sign-out-confirm-${vendor}`"
+            @click="confirmSignOut"
+          >
+            {{ t('settings.cliDelegate.signOut') }}
+          </UiButton>
+        </ShadcnAlertDialogFooter>
+      </ShadcnAlertDialogContent>
+    </ShadcnAlertDialog>
 
     <ShadcnAlertDialog
       :open="removeOpen"

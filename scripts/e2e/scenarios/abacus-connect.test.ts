@@ -32,6 +32,7 @@ interface Provider {
   kind: string
   adapter: string | null
   credentials?: unknown
+  hasCredentials?: boolean
 }
 
 scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
@@ -183,6 +184,39 @@ scenario('abacus-connect', { timeoutMs: 240_000 }, async (ctx) => {
       'the provider row holds no secret',
     )
     ctx.step('one provider row, and the device code is not in it')
+
+    // Spec 121 FR-010: signing out keeps the row and the program, drops the credential, and a new
+    // connect reuses the row.
+    const listRows = async () =>
+      (
+        unwrap(
+          'list_providers',
+          await instance.invoke('list_providers', {}),
+        ) as Provider[]
+      ).filter(
+        (row) => row.kind === 'cli_delegate' && row.adapter === 'abacusai',
+      )
+    assert.equal((await listRows())[0]?.hasCredentials, true, 'connected')
+    unwrap(
+      'sign_out_cli_delegate',
+      await instance.invoke('sign_out_cli_delegate', { vendor: 'abacusai' }),
+    )
+    const signedOut = await listRows()
+    assert.equal(signedOut.length, 1, 'the row stays')
+    assert.equal(signedOut[0]?.id, rows[0]!.id, 'with its id')
+    assert.equal(signedOut[0]?.hasCredentials, false, 'without a connection')
+    ctx.step('signing out keeps the row and drops the connection')
+    unwrap(
+      'connect_cli_delegate',
+      await instance.invoke('connect_cli_delegate', {
+        args: { vendor: 'abacusai', name: 'Abacus AI', email: EMAIL },
+      }),
+    )
+    const again = await listRows()
+    assert.equal(again.length, 1)
+    assert.equal(again[0]?.id, rows[0]!.id, 'the same row again')
+    assert.equal(again[0]?.hasCredentials, true)
+    ctx.step('signing in again reuses the row')
 
     // Disconnecting is deleting the row; the credential entry goes with the last row.
     unwrap(

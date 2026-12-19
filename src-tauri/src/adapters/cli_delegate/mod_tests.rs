@@ -104,6 +104,8 @@ fn sample_provider(adapter: Option<&str>) -> Provider {
         credentials: Some(b"fake-oauth-token".to_vec()),
         created_at: 0,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

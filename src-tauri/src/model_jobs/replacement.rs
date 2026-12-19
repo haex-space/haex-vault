@@ -60,6 +60,8 @@ pub struct ModelReplacementChoice {
     pub id: String,
     pub name: String,
     pub provider: String,
+    /// The id of the provider, which tells apart two providers with the same display name.
+    pub provider_id: String,
     /// `this_device`, `network` or `cloud`.
     pub place: String,
     pub takes_images: bool,
@@ -189,6 +191,7 @@ fn choice_of(model: &JobModel, needs_consent: bool) -> ModelReplacementChoice {
         id: choice.id,
         name: choice.name,
         provider: choice.provider,
+        provider_id: choice.provider_id,
         place: choice.place,
         takes_images: choice.takes_images,
         agent: choice.agent,

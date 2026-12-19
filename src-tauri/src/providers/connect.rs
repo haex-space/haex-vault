@@ -93,6 +93,10 @@ pub struct DelegateConnectState {
     /// The sign-in of Abacus that is waiting for the person (spec 096): ended by
     /// `cancel_cli_delegate_connect`, by a newer sign-in, or when it ends by itself.
     pub(super) abacus: std::sync::Mutex<Option<AbacusCancellation>>,
+    /// Claude Code sign-ins that have their token and are writing it down: the session has left
+    /// `pending_claude`, the credential is not yet stored. A sign-out in that gap would clear what
+    /// the completion then restores, so the vendor still counts as connecting.
+    completing_claude: std::sync::atomic::AtomicUsize,
 }
 
 pub(super) struct AbacusCancellation {
@@ -125,6 +129,51 @@ impl DelegateConnectState {
         let mut slot = self.abacus.lock().unwrap_or_else(|p| p.into_inner());
         if slot.as_ref().is_some_and(|active| active.id == id) {
             slot.take();
+        }
+    }
+
+    /// Marks a Claude Code sign-in as writing its credential; call it while the session is still
+    /// in `pending_claude` and [`Self::end_claude_completion`] once the write has ended.
+    pub(super) fn begin_claude_completion(&self) {
+        self.completing_claude
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub(super) fn end_claude_completion(&self) {
+        // Not `fetch_update`: the toolchain of CI renames it to `try_update`, and a compare-and-swap
+        // loop reads the same on every version. The count never goes below zero.
+        use std::sync::atomic::Ordering::SeqCst;
+        let mut now = self.completing_claude.load(SeqCst);
+        while now > 0 {
+            match self
+                .completing_claude
+                .compare_exchange_weak(now, now - 1, SeqCst, SeqCst)
+            {
+                Ok(_) => break,
+                Err(seen) => now = seen,
+            }
+        }
+    }
+
+    /// Whether a sign-in of `vendor` is waiting for the person or writing its credential. A Claude
+    /// Code sign-in that cannot be looked at because another call holds it counts as waiting.
+    pub(crate) fn is_connecting(&self, vendor: &str) -> bool {
+        match DelegateVendor::parse(vendor) {
+            Some(DelegateVendor::Abacus) => self
+                .abacus
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .is_some(),
+            Some(DelegateVendor::Claude) => {
+                self.completing_claude
+                    .load(std::sync::atomic::Ordering::SeqCst)
+                    > 0
+                    || self
+                        .pending_claude
+                        .try_lock()
+                        .map_or(true, |pending| pending.is_some())
+            }
+            _ => false,
         }
     }
 
@@ -397,9 +446,13 @@ pub async fn submit_cli_delegate_code(
             });
         }
     };
+    // Counted before the session's slot is let go, so there is no moment a sign-out sees neither.
+    connect_state.begin_claude_completion();
     drop(guard);
 
-    let provider = match upsert_delegate_provider(&app, &state, "claude", args.name, token).await {
+    let persisted = upsert_delegate_provider(&app, &state, "claude", args.name, token).await;
+    connect_state.end_claude_completion();
+    let provider = match persisted {
         Ok(provider) => provider,
         Err(error) => {
             record_connect(&app, "connect_failed", "claude");

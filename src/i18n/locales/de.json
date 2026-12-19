@@ -1044,7 +1044,10 @@
       "emailContinue": "Weiter",
       "refreshModels": "Modelle aktualisieren",
       "refreshing": "Wird aktualisiert…",
-      "refreshFailed": "Modelle konnten nicht aktualisiert werden"
+      "refreshFailed": "Modelle konnten nicht aktualisiert werden",
+      "signOut": "Abmelden",
+      "signOutTitle": "Von {name} abmelden?",
+      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen."
     },
     "autonomyMode": {
       "standardDescription": "Tool-Aufrufe durchlaufen dieselbe Freigabe-Regel wie bei allen anderen Modellen (Manuell/Automatisch/Plan, im Chat einstellbar).",
@@ -1654,6 +1657,12 @@
       "keepData": "Daten behalten",
       "deleteData": "Daten löschen",
       "keptData": "Behaltene Daten",
+      "background": {
+        "title": "Läuft im Hintergrund: {name}",
+        "end": "Beenden",
+        "endAll": "Alles beenden, was diese Erweiterung laufen lässt",
+        "endAllButton": "Alles beenden"
+      },
       "keptDataSize": "Größe auf diesem Gerät",
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
@@ -1975,7 +1984,8 @@
       "keyHint": "Viele Server im eigenen Netz brauchen keinen. HaexVault speichert ihn verschlüsselt im Tresor.",
       "addButton": "Hinzufügen",
       "adding": "Wird hinzugefügt …",
-      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Stimmt der Schlüssel nicht, entferne den Server und lege ihn neu an.",
+      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Adresse und Schlüssel kannst du in der Ansicht des Servers ändern.",
+      "changeReadFailed": "Gespeichert, aber die Modelle von „{name}“ ließen sich nicht lesen: {reason}. Die bisherigen Modelle bleiben.",
       "missing": "Diesen Server gibt es nicht mehr.",
       "withKey": "Mit Schlüssel",
       "withoutKey": "Ohne Schlüssel",
@@ -2000,7 +2010,14 @@
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
       "saveLevels": "Übernehmen",
-      "removeConfirm": "Server und seine Modelle entfernen?",
+      "removeTitle": "„{name}“ entfernen?",
+      "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
+      "keyTitle": "Zugangsschlüssel",
+      "keyStored": "Ein Schlüssel ist gespeichert. Er wird nicht angezeigt; gib einen neuen ein, um ihn zu ersetzen.",
+      "keyNone": "Es ist kein Schlüssel gespeichert.",
+      "keyReplace": "Neuer Schlüssel",
+      "keyReplaceHint": "Enter übernimmt den Schlüssel und liest die Modelle neu.",
+      "keyClear": "Schlüssel entfernen",
       "cancel": "Abbrechen",
       "remove": "Entfernen"
     },
@@ -2013,7 +2030,13 @@
         "environment": "Umgebung",
         "environmentThisDevice": "Dieses Gerät führt diesen Anbieter aus.",
         "models": "Modelle",
-        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen."
+        "modelsNeedConnect": "Verbinde den Anbieter, um seine Modelle zu sehen.",
+        "displayName": "Anzeigename",
+        "displayNameTooLong": "Höchstens {max} Zeichen.",
+        "enabled": "{name} einschalten"
+      },
+      "state": {
+        "off": "Ausgeschaltet"
       }
     },
     "localModels": {
@@ -3073,6 +3096,12 @@
       "localData": {
         "clear": "Eine Art von Daten auf diesem Gerät löschen",
         "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
+      },
+      "provider": {
+        "setEnabled": "Anbieter ein- oder ausschalten",
+        "setDisplayName": "Anzeigenamen eines Anbieters festlegen",
+        "signOut": "Anbieter abmelden",
+        "setConnection": "Adresse oder Schlüssel eines Servers ändern"
       }
     },
     "scopes": {
@@ -3921,7 +3950,18 @@
       "loading": "Erweiterung wird geladen …",
       "timeout": "Die Erweiterung antwortet nicht.",
       "reload": "Neu laden",
-      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen."
+      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen.",
+      "keepQuestion": "{name} hat {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepQuestionUnsaved": "Die Erweiterung hat ungesicherte Änderungen. {name} hat außerdem {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepEnd": "Beenden und schließen",
+      "keepKeep": "Weiterlaufen lassen und schließen",
+      "activityKind": {
+        "shell": "keine Shell | 1 Shell | {n} Shells",
+        "fileWatch": "keine Ordnerüberwachung | 1 Ordnerüberwachung | {n} Ordnerüberwachungen",
+        "peerLobby": "keine Lobby | 1 Lobby | {n} Lobbys",
+        "mailWatch": "keine Postfachüberwachung | 1 Postfachüberwachung | {n} Postfachüberwachungen",
+        "modelJob": "kein Modell-Job | 1 Modell-Job | {n} Modell-Jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Frage der Erweiterung",
@@ -4100,6 +4140,18 @@
       },
       "use": "Anderes Modell nutzen",
       "cancel": "Abbrechen"
+    },
+    "runningChange": {
+      "title": "„{name}“ arbeitet noch",
+      "body": "kein Aufruf läuft | Ein Aufruf dieser Erweiterung läuft noch. | {n} Aufrufe dieser Erweiterung laufen noch.",
+      "userWaiting": "Ein laufender Aufruf wartet auf deine Antwort in einem Dialog, Warten hieße also auf dich warten.",
+      "endsAlong": "Das beendet auch: {items}.",
+      "cancel": "Abbrechen",
+      "wait": "Warten, bis er fertig ist",
+      "end": "Jetzt beenden und fortfahren",
+      "waitingTitle": "Warte auf „{name}“",
+      "waitingBody": "Die Änderung wird angewendet, sobald die laufenden Aufrufe fertig sind.",
+      "endNow": "Jetzt beenden"
     }
   },
   "files": {

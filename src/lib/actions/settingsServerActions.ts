@@ -2,6 +2,7 @@
 // address and key, remove one, and state what one of its models can do. Guardrails: a key and the
 // models that receive the vault's data are the user's choice only. Part of `SETTINGS_ACTIONS`;
 // handlers in `stores/settingsActionHandlers.ts`. Pure, relative `.ts` imports only.
+import { SETTINGS_PROVIDER_ACTIONS } from './settingsProviderActions.ts'
 import type { ActionDefinition, JsonSchema } from './types.ts'
 
 const DONE: JsonSchema = {
@@ -86,4 +87,5 @@ export const SETTINGS_SERVER_ACTIONS: readonly ActionDefinition[] = [
     result: DONE,
     effect: 'write',
   }),
+  ...SETTINGS_PROVIDER_ACTIONS,
 ]
