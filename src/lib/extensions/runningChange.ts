@@ -49,3 +49,36 @@ export async function changeWithRunning<T>(
   if (answer === 'cancel') return { done: false }
   return { done: true, value: await deps.act(answer) }
 }
+
+/**
+ * "End now" while a change runs. The change may not have reached the gate yet (its command still
+ * reads the bundle), and an escalation that comes before is ignored on purpose, so the click is
+ * repeated every `everyMs` until the change is over. The gate keeps nothing of an early click: a
+ * click can only end the change that is applying, never a later one. A failing escalation does not
+ * stop the repeats.
+ */
+export async function escalateUntilSettled(
+  change: Promise<unknown>,
+  escalate: () => Promise<void>,
+  everyMs: number,
+): Promise<void> {
+  let over = false
+  const settled = change.then(
+    () => {
+      over = true
+    },
+    () => {
+      over = true
+    },
+  )
+  do {
+    await escalate().catch(() => {})
+    if (over) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const pause = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, everyMs)
+    })
+    await Promise.race([settled, pause])
+    clearTimeout(timer)
+  } while (!over)
+}
