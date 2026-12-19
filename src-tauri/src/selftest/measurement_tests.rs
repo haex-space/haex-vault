@@ -48,6 +48,7 @@ async fn measure(run: fn(Progress) -> CheckFuture, reference_device: bool) -> Re
             vault_kind: "custom".to_owned(),
             suites: &suites,
             reference_device,
+            extensions: &[],
         },
     )
     .await

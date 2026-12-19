@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::diagnostic_log::sink::format_record;
 
-use super::report::{build, log_lines, to_json, to_text, Environment, Report};
+use super::report::{build, log_lines, to_json, to_text, DroppedRows, Environment, Report};
 use super::runner::Summary;
 use super::store::{ResultRow, RunRow};
 
@@ -34,6 +34,7 @@ fn run(state: &str, environment_json: Option<String>) -> RunRow {
         not_applicable: 1,
         measurements: 1,
         note: None,
+        dropped: None,
     };
     RunRow {
         run_id: "r1".to_owned(),
@@ -255,4 +256,27 @@ fn a_folder_without_a_log_gives_no_lines() {
     assert!(log_lines(dir.path(), "r1", 0, i64::MAX)
         .expect("lines")
         .is_empty());
+}
+
+#[test]
+fn the_report_shows_the_dropped_rows_and_keeps_them_out_of_the_summary() {
+    let summary = Summary {
+        passed: 1,
+        dropped: Some(vec![DroppedRows {
+            source: "ext-1".to_owned(),
+            count: 3,
+            reason: "text too long".to_owned(),
+        }]),
+        ..Summary::default()
+    };
+    let mut stored = run("done", None);
+    stored.summary_json = Some(serde_json::to_string(&summary).expect("summary"));
+
+    let report = build(&stored, &[], &environment(), Vec::new()).expect("report");
+
+    assert_eq!(report.dropped_rows.len(), 1);
+    assert_eq!(report.dropped_rows[0].source, "ext-1");
+    assert_eq!(report.dropped_rows[0].count, 3);
+    assert_eq!(report.summary.dropped, None);
+    assert_eq!(report.summary.passed, 1);
 }

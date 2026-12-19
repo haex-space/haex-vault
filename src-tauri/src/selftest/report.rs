@@ -100,7 +100,7 @@ pub struct ReportResult {
 }
 
 /// Rows of an extension that the limits dropped.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct DroppedRows {
@@ -190,11 +190,13 @@ pub fn build(
             reason: format!("the run {} has not ended", run.run_id),
         });
     };
-    let summary = run
+    let mut summary: Summary = run
         .summary_json
         .as_deref()
         .and_then(|json| serde_json::from_str(json).ok())
         .unwrap_or_else(|| count(results));
+    // The rows the limits dropped belong to the report's own list, not to the counts.
+    let dropped_rows = summary.dropped.take().unwrap_or_default();
     let environment = run
         .environment_json
         .as_deref()
@@ -210,7 +212,7 @@ pub fn build(
         summary,
         environment,
         results: results.iter().map(result_of).collect(),
-        dropped_rows: Vec::new(),
+        dropped_rows,
         log_lines,
     })
 }

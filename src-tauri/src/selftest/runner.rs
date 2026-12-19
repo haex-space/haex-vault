@@ -15,7 +15,9 @@ use ts_rs::TS;
 
 use super::eligibility::{Eligibility, Refusal};
 use super::guard::{RunGuard, Running};
+use super::report::DroppedRows;
 use super::run_log::{tag, TARGET};
+use super::runner_extensions::{walk_extensions, ExtensionPlan};
 use super::store::{NewRun, ResultRow, RunEnd};
 use super::suite::{Check, Outcome, Progress, Suite};
 use super::sync_digest::SyncDigest;
@@ -47,6 +49,8 @@ pub struct RunPlan<'a> {
     pub suites: &'a [Suite],
     /// Whether this device is marked as a reference device.
     pub reference_device: bool,
+    /// Extensions that deliver suites; they run after the app's own.
+    pub extensions: &'a [ExtensionPlan],
 }
 
 /// Counts per outcome; stored as `summary_json` and shown in the report.
@@ -63,6 +67,11 @@ pub struct Summary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub note: Option<String>,
+    /// Rows of an extension that the limits dropped, with the reason; stored with the run, shown by
+    /// the report as its own list. `None` when nothing was dropped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dropped: Option<Vec<DroppedRows>>,
 }
 
 /// How a run ended.
@@ -73,8 +82,8 @@ pub struct RunResult {
     pub summary: Summary,
 }
 
-const STOPPED_NOTE: &str = "developer mode was switched off during the run";
-const PERSON_NOTE: &str = "stopped by the person";
+pub(super) const STOPPED_NOTE: &str = "developer mode was switched off during the run";
+pub(super) const PERSON_NOTE: &str = "stopped by the person";
 
 /// A run the gate and the guard let in, with the digest of what syncs taken before anything is
 /// written. Holds the guard until it is dropped.
@@ -140,6 +149,9 @@ pub async fn run(
 
     let mut walk = Walk::default();
     let mut outcome = walk_checks(host, &plan, &running, &mut walk).await;
+    if outcome.is_ok() {
+        outcome = walk_extensions(host, &plan, &running, &mut walk).await;
+    }
     if let Err(error) = prove_nothing_synced(host, &plan, &mut walk, digest_before).await {
         outcome = outcome.and(Err(error));
     }
@@ -150,6 +162,9 @@ pub async fn run(
         "done"
     };
     let mut summary = walk.summary;
+    if !walk.dropped.is_empty() {
+        summary.dropped = Some(walk.dropped);
+    }
     if walk.stopped {
         summary.note = Some(walk.note.unwrap_or(STOPPED_NOTE).to_owned());
     }
@@ -176,14 +191,16 @@ fn refused(reason: &str) -> HaexError {
 }
 
 #[derive(Default)]
-struct Walk {
-    summary: Summary,
-    stopped: bool,
+pub(super) struct Walk {
+    pub(super) summary: Summary,
+    pub(super) stopped: bool,
     /// Why the run stopped.
-    note: Option<&'static str>,
-    seq: i64,
+    pub(super) note: Option<&'static str>,
+    pub(super) seq: i64,
     /// Ids of the checks that passed or were measured: what a dependant may rely on.
     sound: HashSet<&'static str>,
+    /// What the limits dropped from the rows of extensions.
+    pub(super) dropped: Vec<DroppedRows>,
 }
 
 /// The result that stands for the proof of SC-009; it is recorded only when the proof fails.
@@ -364,7 +381,7 @@ struct Measure {
     target: Option<f64>,
 }
 
-fn count(summary: &mut Summary, outcome: &Outcome) {
+pub(super) fn count(summary: &mut Summary, outcome: &Outcome) {
     match outcome {
         Outcome::Passed | Outcome::PassedWithDetail { .. } => summary.passed += 1,
         Outcome::Failed { .. } => summary.failed += 1,
