@@ -280,6 +280,19 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // Spec 065 FR-046: the cookies of the agent browser's profile, by website; reached from the
   // agent browser's page, never searched for.
   subView('ai.browser.cookies', 'ai/browser/cookies', 'ai.browser'),
+  // haex-brain T069: the knowledge base's settings, one set for the whole vault; which sources it
+  // may fetch from (FR-028) is the user's choice.
+  subView('ai.knowledge', 'ai/knowledge', 'ai', {
+    icon: 'lucide:library',
+    group: 'agents',
+    overviewRow: true,
+    settingKeys: [
+      'settings.knowledge.sources.title',
+      'settings.knowledge.revisions.title',
+      'settings.knowledge.archiveAge.title',
+      'settings.knowledge.freshness.title',
+    ],
+  }),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.
   categoryLocation('storage'),

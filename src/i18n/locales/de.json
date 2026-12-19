@@ -1196,6 +1196,11 @@
             "keywords": "Cookies Profil Websites Anmeldungen löschen Agenten-Browser"
           }
         },
+        "knowledge": {
+          "title": "Wissensbasis",
+          "description": "Erlaubte Quellen, Überarbeitungen und wie lange Wissen frisch bleibt",
+          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen"
+        },
         "profiles": {
           "title": "Agentenprofile",
           "description": "Was Agenten dürfen, für alle Arten von Zugriff auf einmal",
@@ -2365,6 +2370,44 @@
         "removed": "Wird entfernt"
       }
     },
+    "knowledge": {
+      "limits": "Grenzen",
+      "invalidCount": "Gib eine ganze Zahl ab 1 ein.",
+      "sources": {
+        "title": "Erlaubte Quellen",
+        "none": "Keine Quelle erlaubt",
+        "noneHint": "Die Wissensbasis ruft nichts ab, bis du eine Quelle erlaubst.",
+        "add": "Adresse der Quelle",
+        "addButton": "Erlauben",
+        "remove": "{source} entfernen",
+        "hint": "Die Wissensbasis ruft nur die hier aufgeführten Adressen ab: Eine erlaubte Seite erlaubt weder ihre Nachbarn noch die Seiten darunter. Gilt für die ganze Vault, auf allen Geräten."
+      },
+      "revisions": {
+        "title": "Überarbeitungen",
+        "hint": "Wie oft ein abgelehnter Vorschlag überarbeitet werden darf, bevor er aufgegeben wird."
+      },
+      "archiveAge": {
+        "title": "Alter des Archivberichts (Tage)",
+        "hint": "Nach wie vielen Tagen der Bericht, wo die archivierten Kopien liegen, als veraltet gilt."
+      },
+      "freshness": {
+        "title": "Gültigkeit je Aussageart (Tage)",
+        "never": "Standard: läuft nie ab",
+        "defaultDays": "Standard: {days} Tage",
+        "placeholder": "Standard",
+        "hint": "Eine Aussage, die älter als ihre Gültigkeit ist, wird erneut geprüft oder mit einem Hinweis gezeigt. Lass ein Feld leer, um den Standard zu nutzen."
+      },
+      "claimTypes": {
+        "definition": "Definition",
+        "formula": "Formel",
+        "measured_value": "Messwert",
+        "event": "Ereignis",
+        "software_behaviour": "Softwareverhalten",
+        "procedure": "Vorgehen",
+        "assessment": "Bewertung",
+        "opinion": "Meinung"
+      }
+    },
     "messageHistory": {
       "entry": {
         "repeats": "{count}× angezeigt"
@@ -3132,6 +3175,9 @@
         "add": "Seite im Gedächtnis hinzufügen",
         "change": "Seite im Gedächtnis ändern",
         "remove": "Seite aus dem Gedächtnis entfernen"
+      },
+      "knowledge": {
+        "set": "Wissensbasis einstellen"
       },
       "localData": {
         "clear": "Eine Art von Daten auf diesem Gerät löschen",
