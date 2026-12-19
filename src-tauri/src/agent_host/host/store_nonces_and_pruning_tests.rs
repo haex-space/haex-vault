@@ -164,6 +164,30 @@ fn prune_removes_old_results_and_read_only_log_rows_and_keeps_the_rest() {
 }
 
 #[test]
+fn prune_removes_old_rows_of_ignored_messages() {
+    let dir = TempDir::new().expect("temp dir");
+    let store = open(&dir);
+    let old = 1_000;
+    for at in [old, old + 31 * DAY_MS] {
+        store
+            .log_command(at, &key(1), None, "event", "ignored", None)
+            .expect("log");
+    }
+
+    store.raise_time(old + 31 * DAY_MS).expect("raise");
+    let pruned = store.prune().expect("prune");
+
+    assert_eq!(pruned.log_rows, 1, "only the row older than 30 days");
+    let kept: Vec<_> = store
+        .command_log()
+        .expect("log")
+        .into_iter()
+        .map(|r| (r.at, r.outcome))
+        .collect();
+    assert_eq!(kept, vec![(old + 31 * DAY_MS, "ignored".to_owned())]);
+}
+
+#[test]
 fn a_failed_transaction_leaves_nothing_behind() {
     let dir = TempDir::new().expect("temp dir");
     let store = open(&dir);
