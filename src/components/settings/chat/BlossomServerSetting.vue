@@ -41,7 +41,6 @@ const busy = ref(false)
 let reloadPending = false
 let loadGeneration = 0
 const checking = ref(false)
-const result = ref<ChatBlossomCheck | null>(null)
 const newUrl = ref('')
 const newName = ref('')
 const editing = ref(false)
@@ -105,7 +104,6 @@ async function loadAsync(preserveSelection = false) {
     if (generation !== loadGeneration) return
     if (!preserveSelection) selected.value = storedSelection ?? ''
     own.value = parseServers(storedServers)
-    result.value = null
   } catch (cause) {
     if (generation === loadGeneration) toast.error(errString(cause))
   }
@@ -128,7 +126,6 @@ async function chooseAsync(url: string) {
     // point them at another server.
     await setPrefAsync({ kind: 'vault' }, KEY, url)
     selected.value = url
-    result.value = null
   } catch (cause) {
     toast.error(errString(cause))
     // Show what is stored, not what was picked.
@@ -231,12 +228,11 @@ async function checkAsync() {
   const url = selected.value
   if (!url || checking.value) return
   checking.value = true
-  result.value = null
   try {
     const checked = await invoke<ChatBlossomCheck>('chat_blossom_check', {
       args: { url },
     })
-    if (selected.value === url) result.value = checked
+    if (selected.value === url) showVerdict(checked)
   } catch (cause) {
     toast.error(errString(cause))
   } finally {
@@ -244,16 +240,17 @@ async function checkAsync() {
   }
 }
 
-/** The line under the select for the result of the check. */
-const verdictText = computed(() => {
-  const found = result.value
-  if (!found) return ''
+/** The result of the check shows nowhere else: a server that takes files is a success toast. */
+function showVerdict(found: ChatBlossomCheck) {
   const reason = found.reason ?? ''
   const status = found.status === null ? '' : String(found.status)
-  return t(`settings.chat.server.verdict.${found.verdict}`, { reason, status })
-})
-
-const verdictIsGood = computed(() => result.value?.verdict === 'accepts')
+  const text = t(`settings.chat.server.verdict.${found.verdict}`, {
+    reason,
+    status,
+  })
+  if (found.verdict === 'accepts') toast.success(text)
+  else toast.error(text)
+}
 
 onMounted(loadAsync)
 onVaultTablesChanged(['preferences'], () => {
@@ -325,17 +322,6 @@ onVaultTablesChanged(['preferences'], () => {
         @click="removeAsync"
       />
     </div>
-    <template #below>
-      <p
-        v-if="result"
-        class="text-sm"
-        :class="verdictIsGood ? 'text-foreground' : 'text-destructive'"
-        role="status"
-        data-testid="settings-chat-server-result"
-      >
-        {{ verdictText }}
-      </p>
-    </template>
   </SettingsRow>
 
   <SettingsRow

@@ -2001,7 +2001,6 @@
       "imagesReportedNo": "Takes no images (reported by the server)",
       "imagesOf": "Images for {name}",
       "levels": "Effort levels, lowest first",
-      "saveLevels": "Apply",
       "removeTitle": "Remove “{name}”?",
       "removeBody": "The server and its models are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it.",
       "keyTitle": "Access key",
