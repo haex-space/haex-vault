@@ -13,6 +13,9 @@ use super::extension_suite::{
     MAX_BYTES, MAX_ROWS,
 };
 
+#[path = "extension_suite_timeout_tests.rs"]
+mod timeout_tests;
+
 fn extension() -> ExtensionRef {
     ExtensionRef {
         id: "ext-1".to_owned(),
@@ -137,6 +140,16 @@ fn rows_with_over_long_text_are_dropped() {
 }
 
 #[test]
+fn name_and_check_id_limits_count_characters() {
+    let mut row = raw(1);
+    row.name = Some("界".repeat(256));
+    row.check_id = Some("界".repeat(128));
+    let h = harvested(vec![row]);
+    assert_eq!(h.rows.len(), 1);
+    assert!(h.dropped.is_empty());
+}
+
+#[test]
 fn text_at_the_limit_is_kept() {
     let mut row = raw(1);
     row.check_id = Some("x".repeat(128));
@@ -213,7 +226,10 @@ fn rows_the_read_left_out_count_as_over_the_row_limit() {
     let rows = (1..=i64::try_from(MAX_ROWS).unwrap()).map(raw).collect();
     let h = harvest(&extension(), &suites(), RawRows { rows, omitted: 40 }, 1);
     assert_eq!(h.rows.len(), MAX_ROWS);
-    assert_eq!(reasons(&h), [("more than 500 rows".to_owned(), 40)]);
+    assert_eq!(
+        reasons(&h),
+        [("not read: past the read window".to_owned(), 40)]
+    );
 }
 
 #[test]
