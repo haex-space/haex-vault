@@ -139,6 +139,7 @@ fn rows() -> Vec<Row> {
         row("interrupt", Interrupt, Live, json!({}), fresh, Calls),
         row("stop", Stop, Live, json!({}), fresh, Calls),
         row("start of an unknown project", MessageType::Start, Control, json!({ "project": "git:x/y", "agent": "fake", "prompt": "p", "worktree": false }), fresh, Refused("unknownProject")),
+        row("start of an unknown agent", MessageType::Start, Control, json!({ "project": PROJECT, "agent": "other", "prompt": "p", "worktree": false }), fresh, Refused("unknownAgent")),
     ];
     let mut with = |name, kind, target, body, prep, expect| {
         rows.push(Row { name, kind, target, body, issued_ago: 0, validity: MIN, prep, expect });
