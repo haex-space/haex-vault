@@ -166,8 +166,9 @@ impl Sessions {
     }
 
     /// Starts the agent of a session that a `start` command created, after that command was
-    /// committed with the log row `log_id`. A launcher that fails ends the session `error`,
-    /// `startFailed`.
+    /// committed with the log row `log_id`. The lanes of the session are attached at once, so
+    /// that commands arriving while the agent launches wait for it (`control_queue.rs`). A
+    /// launcher that fails ends the session `error`, `startFailed`.
     pub(crate) fn launch(
         &self,
         id: String,
@@ -175,21 +176,32 @@ impl Sessions {
         launcher: Arc<dyn AgentLauncher>,
         log_id: i64,
     ) {
+        // A host that shuts down leaves the command row pending so recovery settles it as
+        // delivery-uncertain.
+        if self.queues().attach_with(&id, |_| ()).is_none() {
+            return;
+        }
         let sessions = self.clone();
         tokio::spawn(async move {
-            // Invoke the launcher under the shutdown gate. A task scheduled after shutdown leaves
-            // its command row pending so recovery settles it as delivery-uncertain.
-            let Some(starting) = sessions.queues().while_open(|| launcher.start(spec)) else {
-                return;
+            // Invoke the launcher under the shutdown gate, unless a `stop` came first.
+            let next = sessions
+                .queues()
+                .attached(&id, |queue| match queue.take_stop() {
+                    Some(stop) => Err(stop),
+                    None => Ok(launcher.start(spec)),
+                });
+            let starting = match next {
+                None => return,
+                Some(Err(stop)) => return sessions.stopped_before_launch(&id, log_id, &stop),
+                Some(Ok(starting)) => starting,
             };
             let started = starting.await;
             match started {
                 Ok(agent) => {
                     let sessions_for_start = sessions.clone();
                     let started_id = id.clone();
-                    let _attached = sessions.queues().attach_with(
+                    let _attached = sessions.queues().attached(
                         &id,
-                        Arc::clone(&agent.control),
                         move |queue| {
                             if let Err(error) = log::settle(
                                 &sessions_for_start.store,
@@ -236,11 +248,9 @@ impl Sessions {
     pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
         let sessions = self.clone();
         let start_id = id.clone();
-        let attached = self
-            .queues()
-            .attach_with(&id, Arc::clone(&agent.control), move |queue| {
-                sessions.spawn_attached(start_id, agent, queue)
-            });
+        let attached = self.queues().attach_with(&id, move |queue| {
+            sessions.spawn_attached(start_id, agent, queue)
+        });
         attached.unwrap_or_else(|| tokio::spawn(async {}))
     }
 
@@ -254,7 +264,10 @@ impl Sessions {
             let sessions = self.clone();
             let worker_id = id.clone();
             let queue = Arc::clone(&queue);
-            tokio::spawn(async move { sessions.work(&worker_id, &queue, priority).await });
+            let control = Arc::clone(&agent.control);
+            tokio::spawn(async move {
+                sessions.work(&worker_id, &queue, &control, priority).await;
+            });
         }
         let sessions = self.clone();
         tokio::spawn(async move { sessions.run(&id, agent).await })

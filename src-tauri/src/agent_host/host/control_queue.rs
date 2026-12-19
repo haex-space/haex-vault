@@ -2,8 +2,10 @@
 //! agent"). Each running session has two lanes: `answer` and `instruction` wait in a bounded
 //! queue and reach the agent one at a time, in the order they were accepted; `interrupt` and
 //! `stop` have a lane of their own that does not wait for the first one, and when one of them is
-//! delivered the commands still waiting in the queue are cancelled. The lanes live in memory; the
-//! log row of each command is the durable record of what became of it.
+//! delivered the commands still waiting in the queue are cancelled. A session started by a
+//! command has its lanes from the commit of the `start`: what arrives while its agent launches
+//! waits there, and a `stop` taken before the launch ends the session without one. The lanes live
+//! in memory; the log row of each command is the durable record of what became of it.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -53,9 +55,8 @@ struct Lanes {
     cancelled: Vec<Job>,
 }
 
-/// The lanes of one session and the agent they lead to.
+/// The lanes of one session.
 pub struct Queue {
-    control: Arc<dyn AgentControl>,
     lanes: Mutex<Lanes>,
     waiting_ready: Notify,
     priority_ready: Notify,
@@ -83,6 +84,19 @@ impl Queue {
     /// Whether a `stop` reached the agent: then its end is `done`, `stopped`.
     pub fn stop_delivered(&self) -> bool {
         self.lanes().stop_delivered
+    }
+
+    /// Takes the accepted `stop` out of the lanes of a session whose agent was not launched yet.
+    pub(super) fn take_stop(&self) -> Option<Job> {
+        let mut lanes = self.lanes();
+        if !lanes.stop_accepted {
+            return None;
+        }
+        let at = lanes
+            .priority
+            .iter()
+            .position(|job| job.call == Call::Stop)?;
+        lanes.priority.remove(at)
     }
 }
 
@@ -121,7 +135,6 @@ impl ControlQueues {
     pub(super) fn attach_with<T>(
         &self,
         id: &str,
-        control: Arc<dyn AgentControl>,
         start: impl FnOnce(Arc<Queue>) -> T,
     ) -> Option<T> {
         let mut map = self.map();
@@ -129,13 +142,22 @@ impl ControlQueues {
             return None;
         }
         let queue = Arc::new(Queue {
-            control,
             lanes: Mutex::new(Lanes::default()),
             waiting_ready: Notify::new(),
             priority_ready: Notify::new(),
         });
         map.by_session.insert(id.to_owned(), Arc::clone(&queue));
         Some(start(queue))
+    }
+
+    /// Runs `action` on the queue of session `id` while shutdown is excluded by the same lock;
+    /// `None` when the host shuts down or the session has no queue.
+    pub(super) fn attached<T>(&self, id: &str, action: impl FnOnce(Arc<Queue>) -> T) -> Option<T> {
+        let map = self.map();
+        if map.closed {
+            return None;
+        }
+        map.by_session.get(id).cloned().map(action)
     }
 
     /// Runs a final launch failure update only while the host is still open.
@@ -278,8 +300,33 @@ impl Sessions {
         }
     }
 
+    /// Ends session `id`, whose `stop` was taken before its agent was launched: the `start` never
+    /// reached an agent and is logged `cancelled`, the `stop` `accepted`, and the session ends
+    /// `done`, `stopped`.
+    pub(super) fn stopped_before_launch(&self, id: &str, start_log_id: i64, stop: &Job) {
+        let settled = self.store().transaction(|tx| {
+            super::log::settle_in(tx, start_log_id, LogOutcome::Cancelled)?;
+            super::log::settle_in(tx, stop.log_id, LogOutcome::Accepted)
+        });
+        if let Err(error) = settled {
+            ::log::error!("agent host: session {id}: the log could not be settled: {error}");
+        }
+        if let Err(error) = self.end(id, "done", Some("stopped")) {
+            ::log::error!("agent host: session {id}: the end could not be written: {error}");
+            if error.is_unavailable() {
+                self.hold_error(id);
+            }
+        }
+    }
+
     /// The worker of one lane of session `id`; it ends when the session ends.
-    pub(super) async fn work(&self, id: &str, queue: &Queue, priority: bool) {
+    pub(super) async fn work(
+        &self,
+        id: &str,
+        queue: &Queue,
+        control: &Arc<dyn AgentControl>,
+        priority: bool,
+    ) {
         loop {
             let next = {
                 let mut lanes = queue.lanes();
@@ -318,10 +365,10 @@ impl Sessions {
             };
             self.cancel(id, overtaken, reason);
             let delivered = match &job.call {
-                Call::Answer { request_id, text } => queue.control.answer(request_id, text).await,
-                Call::Instruct(text) => queue.control.instruct(text).await,
-                Call::Interrupt => queue.control.interrupt().await,
-                Call::Stop => queue.control.stop().await,
+                Call::Answer { request_id, text } => control.answer(request_id, text).await,
+                Call::Instruct(text) => control.instruct(text).await,
+                Call::Interrupt => control.interrupt().await,
+                Call::Stop => control.stop().await,
             };
             let was_overtaken = {
                 let mut lanes = queue.lanes();
@@ -344,7 +391,7 @@ impl Sessions {
                     ::log::error!(
                         "agent host: session {id}: the agent did not take a call: {error}"
                     );
-                    self.fail_control(id, &queue.control).await;
+                    self.fail_control(id, control).await;
                 }
             }
         }
