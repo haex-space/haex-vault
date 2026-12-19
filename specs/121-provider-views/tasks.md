@@ -181,7 +181,7 @@ then does the view hold every control.
 ## Later stages (one line each; tasked when Stage B is merged)
 
 - **B** `feat/121-b-enabled-name` (built; stacked on A): `Row.vue` `trailing` slot; migrations `0080_providers_enabled` and
-  `0081_providers_display_name` (one statement each) with `HAEX_TRIGGER_VERSION` 50; `Provider.enabled` / `display_name`,
+  `0081_providers_display_name` (one statement each) with `HAEX_TRIGGER_VERSION` 51; `Provider.enabled` / `display_name`,
   `shown_name()`; commands `set_provider_enabled`, `set_provider_display_name`; the `enabled` filter where a provider is offered
   or contacted (`model_jobs::candidates::job_models` for extension grants and agents, `refresh_all`, `load_api_key_model`, the
   chat model inventory); actions `settings.provider.setEnabled`, `settings.provider.setDisplayName` in
@@ -198,14 +198,17 @@ then does the view hold every control.
   models and comes back as `refreshError`; a switched-off endpoint is changed but not contacted); action
   `settings.provider.setConnection` (guardrails, user only); `provider/EndpointStatusSection.vue` (status line, refresh and
   delete in one row, display name, then `EndpointConnectionRows.vue`: address and write-only key); the remove dialog names
-  grants and profile membership (FR-019); `useEndpointConnection`; e2e `provider-connection`. The models list below stays
-  as it was until stage E.
+  grants and profile membership (FR-019); `useEndpointConnection`; e2e `provider-connection`. Removing a provider of any
+  kind and signing out of a subscription provider (stage C's command, wired here) both call
+  `providers/delete_cleanup.rs` (FR-019): model rows, grants, default model, profile membership and favorites go in the
+  same transaction, chat history stays. The models list below stays as it was until stage E.
 - **E** `feat/121-e-models` (built; stacked on D): the Models section for vendor and endpoint views (`provider/ModelsList.vue`,
   `ModelListRow.vue`, `ModelCapabilityControls.vue`, `AddModelForm.vue`; pure order, filter and counts in
   `lib/providers/modelList.ts`, `pnpm check:provider-models`); commands `set_provider_models_hidden`, `add_provider_model`,
   `rename_provider_model`, `remove_provider_model` (`providers/provider_models.rs`); hidden list in the preference
   `providers.hidden_models.<providerId>` (`storage/hidden_models.rs`), added models as `source_kind = 'user_added'` (no
-  migration), kept by `replace_provider_models`; hidden models filtered in `useModelInventory` and `job_models`; actions
+  migration), kept by `replace_provider_models` and deleted with the provider by `delete_provider_models` (with the hidden
+  list, `hidden_models::forget_provider`; FR-019); hidden models filtered in `useModelInventory` and `job_models`; actions
   `settings.provider.setModelsHidden` (agent callable) and `addModel`, `renameModel`, `removeModel` (user only); e2e
   `provider-models`.
 - **F** `feat/121-f-add-provider` (built; stacked on E): `provider/AddSection.vue` (the row "Add provider": the vendors not

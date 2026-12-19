@@ -291,3 +291,46 @@ fn a_host_error_that_is_not_a_permission_error_is_the_components_to_handle() {
         "{outcome:?}"
     );
 }
+
+#[test]
+fn a_loop_ends_cancelled_within_a_tick_when_its_frame_closes() {
+    let runtime = BackendRuntime::new(QueueBounds::DEFAULT);
+    let prepared = runtime
+        .prepare(&fixtures::forever())
+        .expect("a component of the world");
+    let bounds = RunBounds {
+        fuel: u64::MAX / 2,
+        ..RunBounds::DEFAULT
+    };
+    let open = Arc::new(AtomicBool::new(true));
+    let still_open = Arc::clone(&open);
+    std::thread::scope(|scope| {
+        let looping = scope.spawn(|| {
+            run_for_frame(
+                &prepared,
+                Box::new(Recording {
+                    calls: Arc::new(Mutex::new(Vec::new())),
+                    answer: Ok("{}".to_owned()),
+                }),
+                &bounds,
+                &Arc::new(InvocationClock::new(
+                    Instant::now() + Duration::from_secs(30),
+                )),
+                &Arc::new(AtomicBool::new(false)),
+                Arc::new(move || still_open.load(std::sync::atomic::Ordering::Acquire)),
+                "op",
+                &json!({}),
+            )
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        let closed = Instant::now();
+        open.store(false, std::sync::atomic::Ordering::Release);
+        let outcome = looping.join().expect("thread");
+        assert_eq!(outcome, Err(InvocationError::Cancelled));
+        assert!(
+            closed.elapsed() < Duration::from_secs(1),
+            "ended {:?} after the frame closed",
+            closed.elapsed()
+        );
+    });
+}

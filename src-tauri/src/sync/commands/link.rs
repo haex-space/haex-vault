@@ -21,6 +21,7 @@ pub async fn link_code_create(
     state: State<'_, AppState>,
     registry: State<'_, Arc<SyncRegistry>>,
 ) -> Result<LinkCodeInfo> {
+    state.ensure_not_published_test_vault()?;
     let runtime = runtime(&registry)?;
     let name = state.active_name()?.ok_or(HaexError::NoActiveInstance)?;
     runtime.link.create_code(&runtime, &name).await
@@ -82,9 +83,11 @@ pub struct LinkConfirmArgs {
 /// The user's yes for the new device that proved the code.
 #[tauri::command]
 pub async fn link_confirm(
+    state: State<'_, AppState>,
     registry: State<'_, Arc<SyncRegistry>>,
     args: LinkConfirmArgs,
 ) -> Result<()> {
+    state.ensure_not_published_test_vault()?;
     host(&registry)?.confirm(args.as_main_device)
 }
 

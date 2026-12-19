@@ -46,17 +46,40 @@ fn is_plain_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// The bytes the pages of `tables` and of their indexes take in this vault file, from SQLite's
-/// `dbstat`. A table that does not exist counts 0. Names are matched exactly, not with `LIKE`
-/// (`_` is a wildcard there).
+/// The bytes the pages of `tables`, their indexes and (for virtual tables) their shadow tables and
+/// indexes take in this vault file, from SQLite's `dbstat`. A table that does not exist counts 0.
+/// Requested names are matched exactly, not with `LIKE` (`_` is a wildcard there).
 pub fn table_bytes(conn: &impl Read, tables: &[&str]) -> haex_crdt::rusqlite::Result<u64> {
     if tables.is_empty() {
         return Ok(0);
     }
-    let marks = vec!["?"; tables.len()].join(",");
+    let values = tables
+        .iter()
+        .enumerate()
+        .map(|(index, _)| format!("(?{})", index + 1))
+        .collect::<Vec<_>>()
+        .join(",");
     let sql = format!(
-        "SELECT COALESCE(SUM(pgsize), 0) FROM dbstat WHERE name IN \
-         (SELECT name FROM sqlite_master WHERE tbl_name IN ({marks}))"
+        "WITH requested(name) AS (VALUES {values}), \
+         virtuals(name) AS ( \
+             SELECT master.name FROM sqlite_master AS master \
+             JOIN requested ON requested.name = master.name \
+             WHERE master.type = 'table' AND master.sql LIKE 'CREATE VIRTUAL TABLE%' \
+         ), \
+         shadows(name) AS ( \
+             SELECT master.name FROM sqlite_master AS master \
+             WHERE master.type = 'table' AND master.sql NOT LIKE 'CREATE VIRTUAL TABLE%' \
+               AND EXISTS ( \
+                   SELECT 1 FROM virtuals \
+                   WHERE substr(master.name, 1, length(virtuals.name) + 1) = virtuals.name || '_' \
+               ) \
+         ), \
+         owners(name) AS ( \
+             SELECT name FROM sqlite_master WHERE tbl_name IN (SELECT name FROM requested) \
+             UNION SELECT name FROM shadows \
+             UNION SELECT name FROM sqlite_master WHERE tbl_name IN (SELECT name FROM shadows) \
+         ) \
+         SELECT COALESCE(SUM(pgsize), 0) FROM dbstat WHERE name IN (SELECT name FROM owners)"
     );
     let params: Vec<&dyn ToSql> = tables.iter().map(|name| name as &dyn ToSql).collect();
     let bytes = conn.number(&sql, &params)?;

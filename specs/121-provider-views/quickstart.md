@@ -24,7 +24,7 @@ Expected: all green; `check:provider-rows` covers every state of the table in re
 4. In a vault with an endpoint, click its row: the endpoint page opens as before.
 5. Narrow the window to phone width: one column, no horizontal scroll, every action reachable.
 6. Remove a provider from its view: the confirmation names program and connection; after it, the row says "Not installed".
-7. Switch a provider off with the switch at the end of its Status row (the list row has none and says "Switched off") and give it a display name in its view (stage B); sign a subscription provider out (stage C).
+7. Switch a provider off with the switch at the end of its Status row (the list row has none and says "Switched off") and give it a display name in its view (stage B); sign a subscription provider out (stage C): the confirmation names grants and profile membership, and after it the models, grants, default model and profile membership of that provider are gone (FR-019) while earlier chats still show their model.
 8. Open an endpoint: the first group has the status line with "Refresh models" and the delete button, then display name,
    address and access key. Type `192.168.1.20:11434` into the address and press Enter: the problem stands under the field and
    nothing is stored. Type an address nobody listens on: it is stored, a toast says the models could not be read, the old models

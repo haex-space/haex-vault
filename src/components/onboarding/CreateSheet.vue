@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 
+import { errorKey } from '~/lib/onboarding/errorKey'
+
 interface Props {
   open: boolean
 }
@@ -64,8 +66,7 @@ async function onSubmit() {
     emit('created', result.info.name)
     emit('update:open', false)
   } catch (e: unknown) {
-    const kind = (e as { kind?: string })?.kind
-    toast.error(t(`errors.${kind ?? 'openFailed'}`, t('errors.openFailed')))
+    toast.error(t(`errors.${errorKey(e)}`, t('errors.openFailed')))
   } finally {
     submitting.value = false
   }

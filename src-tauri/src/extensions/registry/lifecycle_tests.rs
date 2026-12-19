@@ -118,7 +118,7 @@ fn a_shell_permission_from_a_does_not_hold_on_b_a_file_permission_does() {
                         target,
                         status: "granted",
                         declared: false,
-                        vault_device_uuid: kind.scope_on(me),
+                        vault_device_uuid: kind.scope_for(target, me),
                     },
                     1,
                 )?;

@@ -214,7 +214,8 @@ fn only_the_shell_is_a_device_scoped_kind() {
         PermissionKind::Shell,
     ] {
         let expected = matches!(kind, PermissionKind::Shell);
-        assert_eq!(kind.is_device_scoped(), expected, "{kind:?}");
+        // A `web` target without a class (a domain) holds on every device like the other kinds.
+        assert_eq!(kind.device_scoped_for("*"), expected, "{kind:?}");
         assert_eq!(PermissionKind::parse(kind.as_str()), Some(kind));
     }
 }
@@ -272,5 +273,220 @@ fn actions_parse_per_kind() {
             PermissionKind::Web
         };
         assert_eq!(Action::parse(kind, &action.as_string()), Some(action));
+    }
+}
+
+// --- Address classes (spec 123 FR-012 to FR-014) ---
+
+use crate::net_class::AddressClass;
+
+fn web_at(url: &str, class: AddressClass, action: Action) -> PermissionRequest {
+    PermissionRequest {
+        kind: PermissionKind::Web,
+        action,
+        target: RequestTarget::Url(
+            WebRequest::parse_socket(url)
+                .expect("url")
+                .with_class(class),
+        ),
+    }
+}
+
+fn get_at(url: &str, class: AddressClass) -> PermissionRequest {
+    web_at(url, class, Action::Method("GET".into()))
+}
+
+#[test]
+fn a_domain_any_and_name_grant_do_not_cover_this_computer_or_the_own_network() {
+    for grant in [
+        ("web", "*", "*"),
+        ("web", "*", "example.org"),
+        ("web", "*", "*.example.org"),
+        ("web", "*", "https://app.example.org/*"),
+    ] {
+        let granted = [permission(grant.0, grant.1, grant.2, "granted", VAULT_WIDE)];
+        for class in [AddressClass::Loopback, AddressClass::LocalNetwork] {
+            assert_eq!(
+                evaluate(
+                    &granted,
+                    &get_at("https://app.example.org/x", class),
+                    device()
+                ),
+                Decision::Prompt,
+                "{} should not cover a {class:?} address",
+                grant.2
+            );
+        }
+        assert_eq!(
+            evaluate(
+                &granted,
+                &get_at("https://app.example.org/x", AddressClass::Public),
+                device()
+            ),
+            Decision::Allow,
+            "{} still covers a public address",
+            grant.2
+        );
+    }
+}
+
+#[test]
+fn a_literal_loopback_grant_covers_loopback_only() {
+    let granted = [permission(
+        "web",
+        "*",
+        "http://127.0.0.1:3791/*",
+        "granted",
+        device(),
+    )];
+    for (class, expected) in [
+        (AddressClass::Loopback, Decision::Allow),
+        (AddressClass::LocalNetwork, Decision::Prompt),
+        (AddressClass::Public, Decision::Prompt),
+    ] {
+        assert_eq!(
+            evaluate(&granted, &get_at("http://127.0.0.1:3791/", class), device()),
+            expected,
+            "a loopback grant for a {class:?} address"
+        );
+    }
+}
+
+#[test]
+fn a_lan_marked_name_grant_covers_the_local_network_only() {
+    let granted = [permission(
+        "web",
+        "*",
+        "lan+https://nas.example.org/*",
+        "granted",
+        device(),
+    )];
+    for (class, expected) in [
+        (AddressClass::LocalNetwork, Decision::Allow),
+        (AddressClass::Loopback, Decision::Prompt),
+        (AddressClass::Public, Decision::Prompt),
+    ] {
+        assert_eq!(
+            evaluate(
+                &granted,
+                &get_at("https://nas.example.org/", class),
+                device()
+            ),
+            expected,
+            "a lan grant for a {class:?} address"
+        );
+    }
+}
+
+#[test]
+fn a_denial_wins_over_a_grant_in_every_class() {
+    for (grant, deny, class, url) in [
+        (
+            "loopback+http://127.0.0.1:3791/*",
+            "loopback+http://127.0.0.1:3791/*",
+            AddressClass::Loopback,
+            "http://127.0.0.1:3791/",
+        ),
+        (
+            "lan+https://nas.local/*",
+            "lan+https://nas.local/*",
+            AddressClass::LocalNetwork,
+            "https://nas.local/",
+        ),
+        (
+            "example.org",
+            "example.org",
+            AddressClass::Public,
+            "https://example.org/",
+        ),
+    ] {
+        let rows = [
+            permission("web", "*", grant, "granted", device()),
+            permission("web", "GET", deny, "denied", device()),
+        ];
+        assert_eq!(
+            evaluate(&rows, &get_at(url, class), device()),
+            Decision::Deny,
+            "{deny} denied beats {grant} granted for a {class:?} address"
+        );
+    }
+}
+
+#[test]
+fn connect_is_covered_by_connect_only() {
+    let star = [permission(
+        "web",
+        "*",
+        "http://127.0.0.1:3791/*",
+        "granted",
+        device(),
+    )];
+    let connect = [permission(
+        "web",
+        "connect",
+        "http://127.0.0.1:3791/*",
+        "granted",
+        device(),
+    )];
+    let ask = |action| web_at("ws://127.0.0.1:3791/", AddressClass::Loopback, action);
+    assert_eq!(
+        evaluate(&star, &ask(Action::Connect), device()),
+        Decision::Prompt,
+        "`*` names every HTTP method, never connect"
+    );
+    assert_eq!(
+        evaluate(&connect, &ask(Action::Connect), device()),
+        Decision::Allow
+    );
+    assert_eq!(
+        evaluate(&connect, &ask(Action::Method("GET".into())), device()),
+        Decision::Prompt,
+        "connect does not name a method"
+    );
+}
+
+#[test]
+fn a_socket_url_is_matched_as_its_http_form() {
+    let granted = [permission(
+        "web",
+        "connect",
+        "loopback+http://127.0.0.1:3791/*",
+        "granted",
+        device(),
+    )];
+    let request = PermissionRequest {
+        kind: PermissionKind::Web,
+        action: Action::Connect,
+        target: RequestTarget::Url(
+            WebRequest::parse_socket("ws://127.0.0.1:3791/ws")
+                .expect("socket url")
+                .with_class(AddressClass::Loopback),
+        ),
+    };
+    assert_eq!(evaluate(&granted, &request, device()), Decision::Allow);
+    assert!(WebRequest::parse("ws://127.0.0.1:3791/ws").is_none());
+}
+
+#[test]
+fn an_all_ports_grant_covers_every_port_of_that_host_only() {
+    let granted = [permission(
+        "web",
+        "*",
+        "loopback+http://127.0.0.1:*/*",
+        "granted",
+        device(),
+    )];
+    for (url, expected) in [
+        ("http://127.0.0.1:3791/", Decision::Allow),
+        ("http://127.0.0.1/", Decision::Allow),
+        ("http://127.0.0.1:65535/x", Decision::Allow),
+        ("http://127.0.0.2:3791/", Decision::Prompt),
+        ("https://127.0.0.1:3791/", Decision::Prompt),
+    ] {
+        assert_eq!(
+            evaluate(&granted, &get_at(url, AddressClass::Loopback), device()),
+            expected,
+            "{url}"
+        );
     }
 }

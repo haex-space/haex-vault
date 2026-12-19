@@ -103,6 +103,7 @@ pub async fn sync_servers_set(
     registry: State<'_, Arc<SyncRegistry>>,
     args: SyncServers,
 ) -> Result<()> {
+    state.ensure_not_published_test_vault()?;
     let config = servers::ServerConfig::from(args);
     servers::validate(&config).map_err(|reason| HaexError::InvalidInput { reason })?;
     let _servers_guard = state.lock_sync_servers().await;
@@ -147,6 +148,7 @@ pub async fn sync_servers_end_grace(
     kind: ServerKind,
     url: String,
 ) -> Result<()> {
+    state.ensure_not_published_test_vault()?;
     let _servers_guard = state.lock_sync_servers().await;
     let db = crate::state_utils::active_database(&state)?;
     let relay = url.clone();

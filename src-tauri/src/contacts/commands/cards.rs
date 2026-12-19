@@ -95,6 +95,7 @@ pub async fn contacts_share_options(
     state: State<'_, AppState>,
     args: ShareOptionsArgs,
 ) -> Result<ContactShareOptions> {
+    state.ensure_not_published_test_vault()?;
     service(&state)?
         .share_options(&Caller::User, args.contact_id)
         .await
@@ -106,6 +107,7 @@ pub async fn contacts_share_build(
     state: State<'_, AppState>,
     args: ShareBuildArgs,
 ) -> Result<ContactShareOutput> {
+    state.ensure_not_published_test_vault()?;
     service(&state)?
         .share_build(&Caller::User, args.contact_id, args.selection)
         .await

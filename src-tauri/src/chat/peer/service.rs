@@ -20,6 +20,12 @@ use crate::sync::keys;
 /// Starts the chat of the vault `state` just opened. A failure is logged; the chat then stays
 /// without delivery until the next open.
 pub fn start_for_active_instance<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
+    // Spec 111 FR-004: the device keys of the published test vault are public, so the vault never
+    // opens a Nostr connection with them (anyone could answer as this device).
+    if state.published_vault_is_restricted() {
+        log::info!("chat: the published test vault has no delivery");
+        return;
+    }
     let _ = app.manage(Arc::new(PeerRegistry::default()));
     let Some(registry) = app.try_state::<Arc<PeerRegistry>>() else {
         return;

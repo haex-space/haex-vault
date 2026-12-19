@@ -98,6 +98,8 @@ scenario('provider-connection', {}, async (ctx) => {
     'the address is stored although the read failed',
     async () => (await stored()).baseUrl === 'http://127.0.0.1:1/v1',
   )
+  // The address is stored before the read; the models are checked once the read has ended.
+  await waitIdle()
   assert.equal(
     await modelCount(),
     models,

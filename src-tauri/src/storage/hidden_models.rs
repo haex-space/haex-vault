@@ -62,3 +62,9 @@ pub fn store(
     }
     Ok(())
 }
+
+/// Forgets what was hidden under a provider that is removed (spec 121 FR-019).
+pub fn forget_provider(tx: &mut CrdtTransaction<'_>, provider_id: Uuid) -> Result<()> {
+    preferences::delete(tx, PrefScope::Vault, &key(provider_id))?;
+    Ok(())
+}

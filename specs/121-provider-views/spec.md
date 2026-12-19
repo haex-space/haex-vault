@@ -127,8 +127,9 @@ check after each step that the view and the row show the new state.
    of the vendor runs in the dialog it uses today (link and code, or e-mail first for Abacus AI) and, when it ends, the
    status shows the new account; the models are read again.
 4. **Given** a connected provider, **When** Mara chooses "Sign out" and confirms, **Then** the connection and its stored
-   credentials are gone, the program stays installed, the row says "Not signed in", and the chat no longer offers the
-   models of this provider.
+   credentials are gone, the program stays installed, the row says "Not signed in", the chat no longer offers the
+   models of this provider, and what names them (grants, default model, profile membership, favorites) is gone too
+   (FR-019).
 5. **Given** the tool is installed, **When** Mara chooses "Remove" and confirms, **Then** the program and the connection are
    removed as the trash button does today (094 US4).
 6. **Given** an update was installed and is not confirmed yet, **Then** the view offers "Go back to the previous version"
@@ -304,8 +305,9 @@ registry and see the new locations covered.
 - **FR-010**: "Sign out" MUST clear the connection credentials HaexVault stores (the provider row's credentials and, for
   Abacus AI, its entry of the password manager) and the provider's cached models, keep the installed program and the provider
   row's id, and ask for confirmation. The tools keep no sign-in of their own (every run gets a disposable configuration
-  folder, 094 FR-011), so nothing outside the vault is touched (094 FR-012). Reconnecting MUST reuse that id so hidden-model
-  preferences, grants and profile membership stay associated; the models are read again by the connect. It MUST be refused
+  folder, 094 FR-011), so nothing outside the vault is touched (094 FR-012). Everything that names a model of the provider is removed with the
+  sign-out, as when the provider is removed (FR-019); a reconnect MUST reuse the row and its id and starts without grants or
+  profile membership, and the models are read again by the connect. It MUST be refused
   while a request or a sign-in of this vendor is running.
 - **FR-011**: The header MUST show the installed version with its rating (tested, not tested, below minimum, blocked; spec
   122), the newest version known and the time of the last check, a "Check for updates" action, and, when a newer
@@ -336,8 +338,13 @@ registry and see the new locations covered.
 - **FR-018**: The access key MUST be write-only in the view: it MUST NOT be displayed, copied or put in a log, a toast or a
   settings export; the view shows whether a key is stored. How the key is stored stays as it is today (planning
   confirms it against the credentials rule of 048).
-- **FR-019**: Removing an endpoint MUST keep asking for confirmation and MUST say that extension grants and profile
-  membership for its models are removed with it.
+- **FR-019**: Removing a provider of any kind, and signing out of a subscription provider (FR-010), MUST remove everything
+  that belongs to it in the same transaction: its model rows, the extensions' grants and denials for its models (installed
+  and development versions), the default model of an extension when it was one of them, the provider's and its models'
+  membership in agent profiles, and its models among the favorites. Chat history stays; a thread that used a model still
+  names it. The removal is a synced delete. Removing an endpoint MUST keep asking for confirmation, and removing it and
+  signing out MUST say that extension grants and profile membership for its models are removed with it. A place added by a
+  later stage that names a model (stage E's hidden models) is cleaned the same way.
 
 **Models (US4)**
 

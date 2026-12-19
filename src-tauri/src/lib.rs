@@ -11,6 +11,7 @@ pub mod assistant;
 pub mod assistant;
 #[cfg(feature = "voice")]
 pub mod audio;
+pub mod brain;
 pub mod browser_bridge;
 pub mod caller;
 pub mod camera_gate;
@@ -27,6 +28,7 @@ pub mod extensions;
 pub mod file_sync;
 pub mod files;
 pub mod hardware;
+pub mod host_listeners;
 pub mod identity;
 pub mod instances;
 pub mod link_camera;
@@ -40,6 +42,7 @@ pub mod model_capabilities;
 pub mod model_jobs;
 pub mod models;
 mod navigation_guard;
+pub mod net_class;
 pub mod notifications;
 pub mod openers;
 pub mod passwords;
@@ -129,6 +132,9 @@ use device::commands::{current_device_info, list_vault_devices, update_device_al
 use extensions::agent_tools::commands::{
     extension_agent_frame_ready, extension_agent_tools_set, extension_mcp_send,
 };
+use extensions::commands::background::{
+    extension_background_activity_end, extension_background_activity_list,
+};
 use extensions::commands::dev::{
     extension_dev_confirm, extension_dev_load, extension_dev_mode_get, extension_dev_mode_set,
     extension_dev_unload,
@@ -154,6 +160,7 @@ use extensions::commands::permissions::{
     extension_permission_cancel, extension_permission_remove, extension_permission_resolve,
     extension_permission_set, extension_permissions_list,
 };
+use extensions::commands::running_work::{extension_change_escalate, extension_running_work};
 use hardware::get_hardware_info;
 use instances::{
     active_instance_name, change_vault_passphrase, close_instance, create_instance,

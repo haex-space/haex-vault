@@ -295,7 +295,8 @@
       "group": "Gruppe",
       "entry": "Kontakt",
       "edit": "Kontakt bearbeiten",
-      "import": "Vault-Adresse einlesen"
+      "import": "Vault-Adresse einlesen",
+      "sync": "Telefon-Abgleich"
     },
     "marketplace": {
       "catalog": "Erweiterungen entdecken",
@@ -741,12 +742,15 @@
       "title": "Daten auf diesem Gerät",
       "description": "Was auf diesem Gerät bleibt und nie auf andere Geräte geht, und was du löschen darfst.",
       "clearable": "Darf gelöscht werden",
+      "atOwnRisk": "Löschen auf eigene Gefahr",
       "protected": "Geschützt",
       "shared": "Von allen Vaults dieses Geräts gemeinsam genutzt",
       "extensionName": "Daten von {name}",
-      "extensionPurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält.",
-      "extensionLoss": "{name} beginnt für das, was nur auf diesem Gerät liegt, wie neu.",
-      "extensionReason": "Geschützt: Diese Erweiterung hat nicht erklärt, dass ihre Gerätedaten gelöscht werden dürfen.",
+      "extensionPurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält und nicht als sicher löschbar markiert hat.",
+      "extensionRisk": "Auf eigene Gefahr: Die Erweiterung hat nicht erklärt, dass diese Daten gelöscht werden dürfen.",
+      "extensionCacheName": "Zwischenspeicher von {name}",
+      "extensionCachePurpose": "Was die Erweiterung {name} nur auf diesem Gerät behält und als sicher löschbar markiert hat.",
+      "extensionCacheLoss": "Laut der Erweiterung erzeugt {name} diese Daten bei Bedarf neu. Offene Fenster von {name} werden dafür geschlossen.",
       "sharedWarning": "Die anderen Vaults dieses Geräts verlieren das ebenfalls.",
       "total": "Insgesamt auf diesem Gerät",
       "totalHint": "Was die Liste darunter ergibt. Die Vault-Datei gehört nicht dazu.",
@@ -764,6 +768,14 @@
       "confirm": "Endgültig löschen",
       "confirmTitle": "{name} löschen?",
       "confirmPermanent": "Das lässt sich nicht rückgängig machen. Die Daten werden von diesem Gerät entfernt, nicht nur ausgeblendet.",
+      "riskTitle": "Daten von {name} auf eigene Gefahr löschen?",
+      "riskNotMarked": "Wer {name} entwickelt hat, hat diese Daten nicht als sicher löschbar markiert.",
+      "riskOnlyHere": "Sie können Schlüssel oder Daten enthalten, die es nur auf diesem Gerät gibt. Kein anderes Gerät und keine Sicherung im Vault bringt sie zurück.",
+      "riskBreaks": "{name} kann dadurch Daten für immer verlieren oder nicht mehr funktionieren, bis du die Erweiterung neu einrichtest.",
+      "riskStops": "Offene Fenster von {name} werden geschlossen und die Erweiterung wird angehalten. Ihre synchronisierten Daten bleiben unberührt.",
+      "riskAcknowledge": "Ich verstehe, dass diese Daten für immer verloren sein können.",
+      "riskConfirm": "Auf eigene Gefahr löschen",
+      "tabsStillOpen": "Ein Fenster von {name} ließ sich nicht schließen. Schließe es und versuche es erneut.",
       "busyNow": "Das lässt sich gerade nicht löschen",
       "clearFailed": "Die Daten konnten nicht gelöscht werden",
       "resultTitle": "{name} gelöscht",
@@ -898,6 +910,11 @@
           "purpose": "Der Schlüssel zum Archiv des Browsers des Agenten.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
+        "brain": {
+          "name": "Wissensbasis",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
+          "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
+        },
         "storage-tests": {
           "name": "Tests der Speicherverbindungen",
           "purpose": "Der Zustand der Tests der Speicherverbindungen.",
@@ -1030,7 +1047,7 @@
       "refreshFailed": "Modelle konnten nicht aktualisiert werden",
       "signOut": "Abmelden",
       "signOutTitle": "Von {name} abmelden?",
-      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen. Freigaben und das Profil des Anbieters bleiben erhalten."
+      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen."
     },
     "autonomyMode": {
       "standardDescription": "Tool-Aufrufe durchlaufen dieselbe Freigabe-Regel wie bei allen anderen Modellen (Manuell/Automatisch/Plan, im Chat einstellbar).",
@@ -1640,6 +1657,12 @@
       "keepData": "Daten behalten",
       "deleteData": "Daten löschen",
       "keptData": "Behaltene Daten",
+      "background": {
+        "title": "Läuft im Hintergrund: {name}",
+        "end": "Beenden",
+        "endAll": "Alles beenden, was diese Erweiterung laufen lässt",
+        "endAllButton": "Alles beenden"
+      },
       "keptDataSize": "Größe auf diesem Gerät",
       "keptDataSizeUnknown": "Größe unbekannt",
       "purgeConfirmTitle": "Daten von „{name}“ löschen?",
@@ -1868,33 +1891,6 @@
     "contacts": {
       "open": "Kontakte öffnen",
       "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "phone": {
-        "title": "Mit Telefon-Adressbuch abgleichen",
-        "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
-        "target": "Zielkonto",
-        "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
-        "localAccount": "Telefon (ohne Konto)",
-        "stateTitle": "Stand",
-        "state": {
-          "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
-          "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
-          "never": "Noch nicht abgeglichen.",
-          "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
-        },
-        "reviewOpen": "Übersicht anzeigen",
-        "decide": "Entscheiden",
-        "runNow": "Jetzt abgleichen",
-        "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
-        "issues": {
-          "title": "Nicht im Telefon angekommen",
-          "unknown": "Unbekannter Kontakt",
-          "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
-          "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
-          "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
-          "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
-        }
-      },
       "blocked": {
         "title": "Gesperrte Vaults",
         "since": "Gesperrt seit {at}",
@@ -2444,6 +2440,7 @@
       "intro": "Der Selbsttest prüft, was dieses Gerät kann, und schreibt einen Bericht. Er läuft nur in einem Test-Vault und mit eingeschaltetem Entwicklermodus. Die Ergebnisse bleiben auf diesem Gerät, bis du sie löschst.",
       "blocked": {
         "developerModeOff": "Der Entwicklermodus ist aus. Schalte ihn unter Erweiterungen ein, um den Selbsttest zu starten.",
+        "classificationPending": "Die Vault-Identität wird noch geprüft. Versuche es gleich noch einmal.",
         "notATestVault": "Das ist kein Test-Vault. Erkläre ihn unten dazu oder öffne den veröffentlichten Test-Vault.",
         "running": "Ein Lauf ist im Gang."
       },
@@ -2566,6 +2563,10 @@
           "published": "Veröffentlichter Vault",
           "custom": "Eigener Vault"
         }
+      },
+      "banner": {
+        "published": "Test-Vault: für den Selbsttest veröffentlicht. Er synchronisiert, verknüpft und teilt nichts.",
+        "declared": "Test-Vault: du hast diesen Vault zum Test-Vault erklärt."
       }
     }
   },
@@ -2820,6 +2821,7 @@
     "vaultAlreadyOpenElsewhere": "Diese Vault ist in einer anderen HaexVault-Instanz geöffnet.",
     "vaultAlreadyActive": "In diesem Fenster ist bereits eine Vault geöffnet.",
     "vaultClosed": "Die Vault wurde geschlossen.",
+    "publishedTestVault": "Diese veröffentlichte Test-Vault kann nicht synchronisieren, Geräte verknüpfen oder teilen.",
     "transactionTooLarge": "Die Änderung ist zu groß zum Speichern. Große Dateien gehören nicht in die Vault-Datenbank.",
     "unreadable": "Die gewählte Datei lässt sich nicht lesen.",
     "notAvailable": "Auf diesem Gerät nicht verfügbar.",
@@ -3992,7 +3994,18 @@
       "loading": "Erweiterung wird geladen …",
       "timeout": "Die Erweiterung antwortet nicht.",
       "reload": "Neu laden",
-      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen."
+      "closeGuard": "Die Erweiterung hat ungesicherte Änderungen.",
+      "keepQuestion": "{name} hat {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepQuestionUnsaved": "Die Erweiterung hat ungesicherte Änderungen. {name} hat außerdem {count} Aktivitäten, die im Hintergrund laufen ({kinds}). Beenden oder weiterlaufen lassen?",
+      "keepEnd": "Beenden und schließen",
+      "keepKeep": "Weiterlaufen lassen und schließen",
+      "activityKind": {
+        "shell": "keine Shell | 1 Shell | {n} Shells",
+        "fileWatch": "keine Ordnerüberwachung | 1 Ordnerüberwachung | {n} Ordnerüberwachungen",
+        "peerLobby": "keine Lobby | 1 Lobby | {n} Lobbys",
+        "mailWatch": "keine Postfachüberwachung | 1 Postfachüberwachung | {n} Postfachüberwachungen",
+        "modelJob": "kein Modell-Job | 1 Modell-Job | {n} Modell-Jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Frage der Erweiterung",
@@ -4171,6 +4184,18 @@
       },
       "use": "Anderes Modell nutzen",
       "cancel": "Abbrechen"
+    },
+    "runningChange": {
+      "title": "„{name}“ arbeitet noch",
+      "body": "kein Aufruf läuft | Ein Aufruf dieser Erweiterung läuft noch. | {n} Aufrufe dieser Erweiterung laufen noch.",
+      "userWaiting": "Ein laufender Aufruf wartet auf deine Antwort in einem Dialog, Warten hieße also auf dich warten.",
+      "endsAlong": "Das beendet auch: {items}.",
+      "cancel": "Abbrechen",
+      "wait": "Warten, bis er fertig ist",
+      "end": "Jetzt beenden und fortfahren",
+      "waitingTitle": "Warte auf „{name}“",
+      "waitingBody": "Die Änderung wird angewendet, sobald die laufenden Aufrufe fertig sind.",
+      "endNow": "Jetzt beenden"
     }
   },
   "files": {
@@ -4941,10 +4966,39 @@
       "map": "In der Karte öffnen",
       "web": "Adresse öffnen"
     },
+    "sync": {
+      "title": "Telefon-Abgleich",
+      "description": "Kontakte des Telefons kommen ins Adressbuch, Änderungen gehen in beide Richtungen.",
+      "target": "Zielkonto",
+      "targetHint": "Hierhin schreibt HaexVault Kontakte, die neu aufs Telefon kommen. Schon geschriebene bleiben in ihrem Konto.",
+      "localAccount": "Telefon (ohne Konto)",
+      "stateTitle": "Stand",
+      "state": {
+        "review": "Die Übersicht vor dem ersten Abgleich wartet auf dich.",
+        "permission": "Angehalten: HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "massDelete": "Angehalten: Viele Kontakte würden gelöscht. Entscheide, was passieren soll.",
+        "never": "Noch nicht abgeglichen.",
+        "last": "Zuletzt {at}: {imported} übernommen, {written} ins Telefon geschrieben, {deleted} gelöscht."
+      },
+      "reviewOpen": "Übersicht anzeigen",
+      "decide": "Entscheiden",
+      "runNow": "Jetzt abgleichen",
+      "otherVault": "Auf diesem Telefon gleicht schon eine andere Vault ab. Kontakte wandern dadurch zwischen beiden Vaults.",
+      "issues": {
+        "title": "Nicht im Telefon angekommen",
+        "unknown": "Unbekannter Kontakt",
+        "read_only": "Das Telefonkonto dieses Kontakts ist nur lesbar.",
+        "account_removed": "Das Telefonkonto gibt es auf dem Telefon nicht mehr.",
+        "permission": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen.",
+        "failed": "Das Telefon hat die Änderung abgelehnt. HaexVault versucht es beim nächsten Abgleich wieder."
+      },
+      "switch": "Mit Telefon-Adressbuch abgleichen"
+    },
     "sidebar": {
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
+      "sync": "Telefon-Abgleich",
       "settings": "Einstellungen"
     },
     "search": {

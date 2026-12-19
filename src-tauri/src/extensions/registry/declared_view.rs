@@ -16,7 +16,8 @@ pub struct DeclaredPermissionView {
     pub kind: String,
     pub action: String,
     pub target: String,
-    /// Remembered only for this device (shell); every other kind holds on every own device.
+    /// Remembered only for this device (shell, and a web target of this computer or the own
+    /// network); every other permission holds on every own device.
     pub device_scoped: bool,
     /// For `agentTool`: the tool's title per locale, from the manifest.
     #[ts(optional)]
@@ -41,7 +42,7 @@ impl DeclaredPermissionView {
             kind: d.kind.as_str().to_owned(),
             action: d.action.as_string(),
             target: d.target_text.clone(),
-            device_scoped: d.kind.is_device_scoped(),
+            device_scoped: d.kind.device_scoped_for(&d.target_text),
             title_de: tool.map(|t| t.title_de.clone()),
             title_en: tool.map(|t| t.title_en.clone()),
             supported: tool.map(|t| t.supported),

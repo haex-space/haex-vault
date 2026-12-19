@@ -3,7 +3,7 @@
 // through `contacts_create` where the editor is not what is being tested.
 import assert from 'node:assert/strict'
 import { unwrap } from './flows.ts'
-import { resizeAppWindow, runAction, waitForLocation } from './settings.ts'
+import { resizeAppWindow, runAction } from './settings.ts'
 import type { FlowInstance } from './flows.ts'
 import type { ContactControls } from './platform/android-contacts.ts'
 import type { WaitContext } from './sync-flows.ts'
@@ -74,16 +74,14 @@ export async function expectContacts(
   )
 }
 
-/** Opens Einstellungen › Kontakte. */
-export async function openContactsSettings(
-  instance: FlowInstance,
-): Promise<void> {
+/** Opens Kontakte › Telefon-Abgleich (the sync with the phone lives in the address book app). */
+export async function openPhoneSync(instance: FlowInstance): Promise<void> {
   const opened = await runAction(instance, 'wm.app.open', {
-    appId: 'system.settings',
-    at: '/contacts',
+    appId: 'system.contacts',
+    at: '/sync',
   })
   assert.ok(opened.ok, JSON.stringify(opened))
-  await waitForLocation(instance, 'contacts')
+  await instance.waitForDisplayed('contacts-phone-switch')
 }
 
 /** Calls a command of the sync with the phone and answers its result. */

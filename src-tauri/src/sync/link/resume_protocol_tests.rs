@@ -111,6 +111,7 @@ async fn a_strangers_repeated_attempts_are_closed_before_any_mac_work() {
             link_id: pending.link_id,
             nonce_n: [attempt as u8; 32],
             vector: Vector::new(),
+            schema: crate::sync::handshake::local_schema(),
             mac_n: resume_mac_new(
                 &[0xEE; 32],
                 &ResumeHello {
@@ -119,6 +120,7 @@ async fn a_strangers_repeated_attempts_are_closed_before_any_mac_work() {
                     endpoint_n: joiner.keys.endpoint_id,
                     endpoint_h: main.keys.endpoint_id,
                     vector_hash: vector_hash(&Vector::new()),
+                    schema: crate::sync::handshake::local_schema(),
                 },
             ),
         };

@@ -5,7 +5,7 @@ import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { PROCESS_END_LIMIT_MS } from '../lib/close-promises.ts'
 import {
   contactHeaders,
-  openContactsSettings,
+  openPhoneSync,
   phoneCommand,
   startPhoneSync,
 } from '../lib/contacts.ts'
@@ -26,7 +26,7 @@ scenario('android-contacts-denied', { needs: { phone: true } }, async (ctx) => {
   try {
     await createAndUnlock(first, { name: 'phone-vault', passphrase })
     phone.refuseContacts()
-    await openContactsSettings(first)
+    await openPhoneSync(first)
     await first.click('contacts-phone-switch')
     await first.waitForDisplayed('contacts-phone-denied')
     const shown = await first.exec<string>(

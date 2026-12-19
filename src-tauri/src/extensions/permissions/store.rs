@@ -106,7 +106,9 @@ pub fn candidates(
         .filter(|r| r.kind == kind.as_str())
         .filter(|r| r.vault_device_uuid == VAULT_WIDE || r.vault_device_uuid == device)
         .filter(|r| {
-            !(kind.is_device_scoped() && !kind.fits(r.vault_device_uuid) && r.status == "granted")
+            !(kind.device_scoped_for(&r.target)
+                && !kind.fits_target(&r.target, r.vault_device_uuid)
+                && r.status == "granted")
         })
         .filter_map(|r| {
             Permission::from_row(

@@ -143,6 +143,7 @@ fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
         ctx.host.permissions.take(&request_id);
         return;
     };
+    let device_scoped = kind.device_scoped_for(&target);
     let event = PermissionRequestEvent {
         request_id,
         extension_id: extension_id.to_string(),
@@ -151,7 +152,7 @@ fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
         action,
         target,
         declared,
-        device_scoped: kind.is_device_scoped(),
+        device_scoped,
         target_missing,
         by_agent: ctx.session.mcp.calls_in_flight() > 0,
         encrypted_folder: folder,

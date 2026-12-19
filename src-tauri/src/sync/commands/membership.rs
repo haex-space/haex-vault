@@ -34,9 +34,11 @@ pub(super) fn parse_device(text: &str) -> Result<[u8; 32]> {
 /// device may, and never for itself; the backend checks, not only the view.
 #[tauri::command]
 pub async fn device_remove(
+    state: State<'_, AppState>,
     registry: State<'_, Arc<SyncRegistry>>,
     args: DeviceRemoveArgs,
 ) -> Result<()> {
+    state.ensure_not_published_test_vault()?;
     let target = parse_device(&args.device_pubkey)?;
     remove_device_now(&runtime(&registry)?, target).await
 }
@@ -113,9 +115,11 @@ pub struct AdmissionDecideArgs {
 /// that this is a main device, not only the view.
 #[tauri::command]
 pub async fn admission_decide(
+    state: State<'_, AppState>,
     registry: State<'_, Arc<SyncRegistry>>,
     args: AdmissionDecideArgs,
 ) -> Result<()> {
+    state.ensure_not_published_test_vault()?;
     let target = parse_device(&args.device_pubkey)?;
     decide_admission_now(&runtime(&registry)?, target, args.admit).await
 }

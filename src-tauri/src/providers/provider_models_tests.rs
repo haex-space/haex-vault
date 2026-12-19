@@ -266,3 +266,53 @@ async fn removing_an_added_model_takes_it_out_of_the_hidden_list_and_the_favorit
         [kept]
     );
 }
+
+#[tokio::test]
+async fn removing_a_provider_also_removes_its_hidden_list_and_keeps_another_providers() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let gone = server(&db, &["a"]).await;
+    let kept = server(&db, &["b"]).await;
+    for provider in [&gone, &kept] {
+        let added = add_model_in(&db, provider.id, "x".into(), None)
+            .await
+            .expect("add");
+        set_hidden_in(&db, provider.id, vec![added.id], true)
+            .await
+            .expect("hide");
+    }
+
+    super::delete_provider_in(&db, gone.id)
+        .await
+        .expect("delete");
+
+    assert!(names(&db, gone.id).is_empty(), "listed and added models go");
+    assert!(hidden(&db, gone.id).is_empty(), "so does the hidden list");
+    assert_eq!(
+        names(&db, kept.id),
+        ["b", "x"],
+        "another provider keeps its own"
+    );
+    assert_eq!(hidden(&db, kept.id).len(), 1);
+}
+
+#[tokio::test]
+async fn removing_a_subscription_provider_removes_the_models_added_to_it() {
+    let dir = tempfile::tempdir().expect("tmp dir");
+    let db = vault(dir.path());
+    let subscription = provider(ProviderKind::CliDelegate, None, None);
+    store_models(&db, &subscription, &[]);
+    let added = add_model_in(&db, subscription.id, "next".into(), None)
+        .await
+        .expect("add");
+    set_hidden_in(&db, subscription.id, vec![added.id], true)
+        .await
+        .expect("hide");
+
+    super::delete_provider_in(&db, subscription.id)
+        .await
+        .expect("delete");
+
+    assert!(names(&db, subscription.id).is_empty());
+    assert!(hidden(&db, subscription.id).is_empty());
+}

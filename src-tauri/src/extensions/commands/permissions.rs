@@ -57,7 +57,7 @@ pub struct PermissionSetArgs {
 pub fn set(db: &VaultDb, device: Uuid, args: PermissionSetArgs, now_ms: i64) -> Result<()> {
     let extension_id = parse_id(&args.extension_id)?;
     let kind = PermissionKind::parse(&args.kind).ok_or_else(|| invalid("unknown kind"))?;
-    let own_scope = kind.scope_on(device);
+    let own_scope = kind.scope_for(&args.target, device);
     if Permission::from_row(
         &args.kind,
         &args.action,
@@ -76,7 +76,7 @@ pub fn set(db: &VaultDb, device: Uuid, args: PermissionSetArgs, now_ms: i64) -> 
             .and_then(|old| rows.iter().find(|r| r.id == old))
             .filter(|r| r.is_about(&args.kind, &args.action, &args.target))
             .map(|r| r.vault_device_uuid)
-            .filter(|&scope| kind.fits(scope))
+            .filter(|&scope| kind.fits_target(&args.target, scope))
             .unwrap_or(own_scope);
         let declared = rows
             .iter()
@@ -187,7 +187,7 @@ pub fn record(
     if question.kind == PermissionKind::Model {
         return remember_model(db, host, question, status, now_ms);
     }
-    let scope = question.kind.scope_on(device);
+    let scope = question.kind.scope_for(&question.target, device);
     let Question {
         extension_id,
         kind,

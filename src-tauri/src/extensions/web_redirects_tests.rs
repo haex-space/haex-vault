@@ -17,7 +17,8 @@ fn a_redirect_to_an_address_without_permission_asks_for_that_address() {
     assert_eq!(asked.code.as_u16(), 1004);
     assert_eq!(
         asked.details.unwrap()["target"],
-        format!("{}/*", second.uri())
+        format!("loopback+{}/*", second.uri()),
+        "a redirect to this computer asks for a loopback grant"
     );
     assert_eq!(s.received(&second).len(), 0, "never sent to the new target");
 
@@ -173,4 +174,35 @@ fn only_redirect_statuses_are_followed() {
         .unwrap();
     assert_eq!(answer["status"], 304);
     assert_eq!(s.received(&server).len(), 1);
+}
+
+#[test]
+fn a_redirect_to_this_computer_or_the_local_network_needs_its_own_grant() {
+    for (to, asked_target) in [
+        ("http://127.0.0.1:3791/", "loopback+http://127.0.0.1:3791/*"),
+        ("http://192.168.1.1/admin", "lan+http://192.168.1.1/*"),
+        ("http://[::1]:3791/", "loopback+http://[::1]:3791/*"),
+    ] {
+        let s = setup();
+        let first = s.server();
+        s.mount(
+            &first,
+            Mock::given(path("/go")).respond_with(redirect(to, 302)),
+        );
+        s.grant_server(&first);
+        let asked = s
+            .fetch(json!({ "url": format!("{}/go", first.uri()) }))
+            .unwrap_err();
+        assert_eq!(asked.code.as_u16(), 1004, "a redirect to {to}: {asked:?}");
+        assert_eq!(
+            asked.details.unwrap()["target"],
+            asked_target,
+            "a redirect to {to} asks for the class of that address"
+        );
+        assert_eq!(
+            s.received(&first).len(),
+            1,
+            "only the first request was sent"
+        );
+    }
 }

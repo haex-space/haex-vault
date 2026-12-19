@@ -28,6 +28,8 @@ pub struct Started {
     pub entry: String,
     /// The Content-Security-Policy header of its files.
     pub csp: String,
+    /// The manifest declares a backend (spec 110), so closing its last frame may ask.
+    pub has_backend: bool,
 }
 
 pub(super) enum Registration {
@@ -298,6 +300,7 @@ fn start_inner(
                             .map(|origin| format!("{origin}/{extension_id}/"))
                             .as_deref(),
                     ),
+                    has_backend: prepared.manifest.backend.is_some(),
                 };
                 (
                     DeviceStatus::Ready,
