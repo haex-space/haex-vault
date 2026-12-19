@@ -432,7 +432,7 @@ fn store(
                 list_payload: received.list_payload.clone(),
                 list_signature: received.list_signature,
                 as_main,
-                resume_secret: received.resume_secret.into(),
+                resume_secret: received.resume_secret.clone(),
                 state: State::AwaitingPublication,
                 created_at: i64::try_from(now_ms).unwrap_or(i64::MAX),
                 peer_name: None,
