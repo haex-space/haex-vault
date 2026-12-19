@@ -206,3 +206,14 @@ jobs:
           path: ${{ runner.temp }}/apks/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  # Spec 124: both APKs installed on the emulator, as an update over the latest release's APK, and
+  # started (install-tests.yml). `release.yml` publishes only when these pass.
+  install-tests:
+    name: Install tests
+    needs: build
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: downloads
+      version: ${{ needs.build.outputs.version }}
+      platforms: android

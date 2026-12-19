@@ -95,6 +95,28 @@
           "runner": "windows-latest"
         }
       ]
+    },
+    {
+      "id": "apk",
+      "platform": "android",
+      "kind": "download",
+      "files": [
+        "haexvault-{version}-x86_64.apk",
+        "haexvault-{version}-arm64.apk"
+      ],
+      "systems": [
+        {
+          "name": "Android emulator x86_64",
+          "runner": "ubuntu-24.04",
+          "files": ["haexvault-{version}-x86_64.apk"]
+        },
+        {
+          "name": "Android emulator x86_64, arm64 file translated",
+          "runner": "ubuntu-24.04",
+          "emulation": "android-arm64-translation",
+          "files": ["haexvault-{version}-arm64.apk"]
+        }
+      ]
     }
   ]
 }
