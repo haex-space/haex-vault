@@ -26,7 +26,7 @@ export function useRunningChange() {
   let activeChangeId = ''
   /** Settles when the change in flight is over, for the repeats of "end now". */
   let inFlight: Promise<unknown> | null = null
-  let ending = false
+  let endingChangeId = ''
   let answer: ((value: RunningAnswer) => void) | null = null
 
   /** Runs `act` for `extensionId` after asking when needed; `done` is false when cancelled. */
@@ -75,11 +75,11 @@ export function useRunningChange() {
 
   /** "End now" while the change waits for the running calls. */
   async function endNowAsync() {
-    if (!inFlight || ending) return
+    if (!inFlight) return
     const extensionId = extension
     const changeId = activeChangeId
-    if (!changeId) return
-    ending = true
+    if (!changeId || endingChangeId === changeId) return
+    endingChangeId = changeId
     try {
       await escalateUntilSettled(
         inFlight,
@@ -87,7 +87,7 @@ export function useRunningChange() {
         ESCALATE_EVERY_MS,
       )
     } finally {
-      ending = false
+      if (endingChangeId === changeId) endingChangeId = ''
     }
   }
 
