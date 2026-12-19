@@ -35,21 +35,21 @@ install_desktop_base() {
     libharfbuzz.so.0 libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libdrm.so.2 libgbm.so.1
     libwayland-client.so.0 libGL.so.1 libEGL.so.1)
   if command -v dnf > /dev/null; then
-    dnf install -y "${sonames[@]/%/()(64bit)}"
+    dnf install -y "${sonames[@]/%/()(64bit)}" || return
   elif command -v zypper > /dev/null; then
-    zypper --non-interactive install "${sonames[@]/%/()(64bit)}"
+    zypper --non-interactive install "${sonames[@]/%/()(64bit)}" || return
   else
-    apt-get update -o Acquire::Retries=3
+    apt-get update -o Acquire::Retries=3 || return
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libasound2t64 \
       libexpat1 libfontconfig1 libfreetype6 libfribidi0 libharfbuzz0b libx11-6 libx11-xcb1 \
-      libxcb1 libdrm2 libgbm1 libwayland-client0 libgl1 libegl1
+      libxcb1 libdrm2 libgbm1 libwayland-client0 libgl1 libegl1 || return
   fi
 }
 
 install_package() {
   case "$file" in
     *.deb)
-      apt-get update -o Acquire::Retries=3
+      apt-get update -o Acquire::Retries=3 || return
       DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$file"
       ;;
     *.rpm)
@@ -67,7 +67,7 @@ install_package() {
       # design (linuxdeploy's excludelist): sound, fonts, X11/Wayland and the graphics drivers.
       # Every desktop has them, a bare container none, so they are installed first; anything
       # else missing afterwards is the AppImage's fault.
-      install_desktop_base
+      install_desktop_base || return
       cp "$file" /tmp/haexvault.AppImage
       chmod +x /tmp/haexvault.AppImage
       (cd /tmp && ./haexvault.AppImage --appimage-extract > /dev/null)
@@ -96,7 +96,10 @@ esac
 
 # Every library the program needs must resolve from the installed package and the dependencies it
 # declares; `ldd` lists what the loader would not find.
-libraries=$(ldd "$program" 2>&1) || true
+if ! libraries=$(ldd "$program" 2>&1); then
+  echo "$libraries"
+  fail "ldd could not check $program on $PRETTY_NAME"
+fi
 missing=$(grep 'not found' <<< "$libraries" || true)
 if [ -n "$missing" ]; then
   echo "$libraries"
