@@ -133,17 +133,17 @@ FR-010).
 
 ### Server role (PR D, `haexhub/ansible`)
 
-- [ ] T018 [P] [US1] `ansible: roles/haex-vault-package-repo/defaults/main.yml`: `apt.architectures: [amd64]`,
+- [x] T018 [P] [US1] `ansible: roles/haex-vault-package-repo/defaults/main.yml`: `apt.architectures: [amd64]`,
       `rpm.architectures: [x86_64]`, `arch.architectures: [x86_64]`; add `candidate.enabled: true`
-- [ ] T019 [US1] `ansible: roles/haex-vault-package-repo/templates/sync.sh.j2`: turn today's body into
+- [x] T019 [US1] `ansible: roles/haex-vault-package-repo/templates/sync.sh.j2`: turn today's body into
       `sync_channel <channel> <release-json> <state-file>` called for `stable` (`releases/latest`, `.last-tag`) and
       `candidate` (newest `prerelease: true` above stable, `.last-candidate-tag`), publishing to the addresses of
       contracts/candidate-channel.md (aptly distribution `candidate`, `public/rpm/candidate`,
       `public/arch/candidate/<arch>`); the state file written last
-- [ ] T020 [US1] Same file: find the deb by `*-linux-x86_64.deb` (and the arch by the release's platform suffix),
+- [x] T020 [US1] Same file: find the deb by `*-linux-x86_64.deb` (and the arch by the release's platform suffix),
       add `[libasound2t64]=alsa-lib` and `[libasound2]=alsa-lib` to `DEB_TO_ARCH_DEP`; keep the DEP-11 step for both
       channels
-- [ ] T021 [P] [US1] `ansible: roles/haex-vault-package-repo/tests/`: build the image, run one sync against a fixed
+- [x] T021 [P] [US1] `ansible: roles/haex-vault-package-repo/tests/`: build the image, run one sync against a fixed
       release JSON with the v3.2.3 files, assert the three stable metadata files name 3.2.3 and every signature
       verifies with the public key; run it again with a prerelease JSON for the candidate channel
 - [ ] T022 [US1] Operator: deploy with `ansible-playbook haex.space.play.yml --tags haex-vault-package-repo`; check
