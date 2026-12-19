@@ -1,6 +1,7 @@
 //! Tauri commands of the extension host for haex-vault's own window (contracts/tauri-commands.md). An
 //! extension never reaches these; it only reaches `extension_bridge_call`.
 
+pub mod background;
 pub mod dev;
 pub mod frames;
 pub mod install;
@@ -9,6 +10,7 @@ pub mod model_grants;
 pub mod peers;
 mod permission_list;
 pub mod permissions;
+pub mod running_work;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use uuid::Uuid;
 
+use super::backend::gate::ChangeMode;
 use super::bridge::frames::FrameRegistry;
 use super::notifications::{NotificationSpec, NotificationState, Respond, ShownNotification};
 use super::permissions::prompts::PermissionState;
@@ -193,7 +194,18 @@ impl ExtensionHost {
     /// ended and none starting, and drop the components its calls compiled (spec 110, research R8).
     /// A change of an extension that never ran a backend starts no runtime.
     pub fn backend_change<R>(&self, extension: Uuid, change: impl FnOnce() -> R) -> R {
-        self.backend_gate.cancel_and_drain(extension, || {
+        self.backend_change_with(extension, ChangeMode::End, change)
+    }
+
+    /// [`Self::backend_change`] with the mode the user chose (spec 110 FR-033): `Wait` lets the
+    /// running calls finish before the change.
+    pub fn backend_change_with<R>(
+        &self,
+        extension: Uuid,
+        mode: ChangeMode,
+        change: impl FnOnce() -> R,
+    ) -> R {
+        self.backend_gate.change(extension, mode, || {
             let result = change();
             if let Some(runtime) = self.backends_if_started() {
                 runtime.forget_extension(extension);
@@ -208,6 +220,8 @@ impl ExtensionHost {
     pub fn end_all_running(&self) {
         let mut ids = self.frames.extension_ids();
         ids.extend(self.backend_gate.extensions());
+        // What the user kept outlives its frame, so its extension may have none (spec 110 R15).
+        ids.extend(self.extensions_with_activity());
         ids.sort_unstable();
         ids.dedup();
         for id in ids {
@@ -378,6 +392,19 @@ impl ExtensionHost {
         }
         dialogs.insert(request_id.to_owned(), (frame.to_owned(), answer));
         true
+    }
+
+    /// Whether a confirmation dialog of any frame of `extension_id` waits for the user.
+    pub fn has_open_dialog(&self, extension_id: Uuid) -> bool {
+        let frames: Vec<String> = self
+            .frames
+            .of_extension(extension_id)
+            .iter()
+            .map(|session| session.frame.clone())
+            .collect();
+        self.dialogs()
+            .values()
+            .any(|(frame, _)| frames.contains(frame))
     }
 
     /// Answers a dialog; an unknown or already answered one is ignored.

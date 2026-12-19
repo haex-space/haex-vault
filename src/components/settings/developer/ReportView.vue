@@ -90,6 +90,7 @@ async function confirmAsync() {
     } else {
       await invoke<LocalDataReport>('local_data_clear', {
         kindId: 'self-test',
+        acknowledgeRisk: false,
       })
     }
   } catch (error: unknown) {

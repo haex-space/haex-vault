@@ -12,6 +12,7 @@ use super::install::{
 use crate::error::Result;
 use crate::extensions::backend;
 use crate::extensions::bundle::{verify_bundle, Manifest};
+use crate::extensions::commands::running_work::RunningChoice;
 use crate::files::picked::{Opener, PickedFile};
 use crate::marketplace::pending::PendingSlot;
 use crate::vault_gate::VaultDb;
@@ -39,6 +40,11 @@ pub struct ExtensionInstallArgs {
     /// The user confirmed a downgrade or the replacement of another bundle of the same version.
     #[serde(default)]
     pub confirmed: bool,
+    /// What to do with backend calls still running when this replaces a running version (spec 110
+    /// FR-033); absent ends them.
+    #[serde(default)]
+    #[ts(optional)]
+    pub running: Option<RunningChoice>,
 }
 
 /// Where a previewed bundle came from, when it did not come from a file (FR-011).

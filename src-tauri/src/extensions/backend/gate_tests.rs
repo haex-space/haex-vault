@@ -215,3 +215,142 @@ fn a_call_waiting_at_a_change_is_cancelled_by_cancel_all() {
     drop(entered);
     change.join().expect("the change");
 }
+
+#[test]
+fn an_end_change_keeps_todays_behaviour() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let inside = enter(&gate, extension);
+    let flag = Arc::clone(inside.cancel());
+    let seen = Arc::new(AtomicBool::new(false));
+    let leaver = {
+        let seen = Arc::clone(&seen);
+        std::thread::spawn(move || {
+            wait_until(|| flag.load(Ordering::Acquire));
+            seen.store(true, Ordering::Release);
+            drop(inside);
+        })
+    };
+    let ran_after_leaving =
+        gate.change(extension, ChangeMode::End, || seen.load(Ordering::Acquire));
+    assert!(
+        ran_after_leaving,
+        "the flag was set and the change ran after the call left"
+    );
+    leaver.join().expect("thread");
+}
+
+#[test]
+fn a_wait_change_lets_the_running_call_finish_with_its_own_result_and_runs_after_it() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let inside = enter(&gate, extension);
+    let flag = Arc::clone(inside.cancel());
+    let finished = Arc::new(AtomicBool::new(false));
+    let call = {
+        let (finished, flag) = (Arc::clone(&finished), Arc::clone(&flag));
+        std::thread::spawn(move || {
+            // Long enough that a change which did not wait would run first.
+            std::thread::sleep(Duration::from_millis(150));
+            let was_cancelled = flag.load(Ordering::Acquire);
+            finished.store(true, Ordering::Release);
+            drop(inside);
+            was_cancelled
+        })
+    };
+    let ran_after = gate.change(extension, ChangeMode::Wait, || {
+        finished.load(Ordering::Acquire)
+    });
+    assert!(ran_after, "the change ran only after the call finished");
+    assert!(
+        !call.join().expect("thread"),
+        "a waiting change does not set the flag"
+    );
+    assert!(!flag.load(Ordering::Acquire), "and the gate is open again");
+}
+
+#[test]
+fn a_call_that_arrives_while_a_change_waits_is_cancelled() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let inside = enter(&gate, extension);
+    let late = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || {
+            wait_until(|| gate.of(extension).state().applying);
+            gate.enter(extension, Instant::now() + Duration::from_secs(10), 4, 32)
+                .err()
+        })
+    };
+    let releaser = std::thread::spawn({
+        let gate = Arc::clone(&gate);
+        move || {
+            wait_until(|| gate.of(extension).state().waiting == 1);
+            drop(inside);
+        }
+    });
+    gate.change(extension, ChangeMode::Wait, || ());
+    assert_eq!(
+        late.join().expect("the late call"),
+        Some(InvocationError::Cancelled)
+    );
+    releaser.join().expect("thread");
+}
+
+#[test]
+fn escalating_a_waiting_change_sets_the_flag_and_the_call_ends_cancelled() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let inside = enter(&gate, extension);
+    let flag = Arc::clone(inside.cancel());
+    let call = std::thread::spawn(move || {
+        // A call that only stops when the gate tells it to, as a looping component does.
+        let start = Instant::now();
+        while !flag.load(Ordering::Acquire) {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "never told to stop"
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        drop(inside);
+    });
+    let changer = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || gate.change(extension, ChangeMode::Wait, || 5))
+    };
+    wait_until(|| gate.of(extension).state().applying);
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(
+        !call.is_finished(),
+        "the change waits, it does not end the call"
+    );
+    gate.escalate(extension);
+    assert_eq!(changer.join().expect("the change"), 5);
+    call.join().expect("the call");
+}
+
+#[test]
+fn escalating_when_no_change_waits_sets_nothing() {
+    let gate = Gate::default();
+    let extension = id();
+    gate.escalate(extension);
+    let inside = enter(&gate, extension);
+    assert!(
+        !inside.cancel().load(Ordering::Acquire),
+        "a stray escalation must not cancel the next call"
+    );
+}
+
+#[test]
+fn the_gate_reports_how_many_calls_run() {
+    let gate = Gate::default();
+    let extension = id();
+    assert_eq!(gate.running(extension), 0);
+    let first = enter(&gate, extension);
+    let second = enter(&gate, extension);
+    assert_eq!(gate.running(extension), 2);
+    drop(first);
+    drop(second);
+    assert_eq!(gate.running(extension), 0);
+}

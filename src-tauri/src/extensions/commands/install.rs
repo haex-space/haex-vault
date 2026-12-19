@@ -6,6 +6,7 @@ use super::emit_changed;
 use crate::error::{HaexError, Result};
 use crate::extensions::backend;
 use crate::extensions::bundle::{verify_bundle, Manifest};
+use crate::extensions::commands::running_work::mode_of;
 use crate::extensions::ids::extension_id;
 use crate::extensions::registry::install::{install, InstallPreview};
 use crate::extensions::registry::install_source::{
@@ -72,7 +73,7 @@ pub async fn extension_install(
             args.confirmed,
         )?;
         // Hold calls across the registry write so no backend observes the old bundle mid-update.
-        let installed = host.backend_change(extension_id, || {
+        let installed = host.backend_change_with(extension_id, mode_of(args.running), || {
             let installed = install(
                 &db,
                 &bundle.bytes,
