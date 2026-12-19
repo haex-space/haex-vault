@@ -33,14 +33,10 @@ DESKTOP_WORKFLOW = ROOT / ".github" / "workflows" / "desktop-release.yml"
 ANDROID_WORKFLOW = ROOT / ".github" / "workflows" / "android-release.yml"
 TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "install-tests.yml"
 
-# Release files that are published without an install test yet. Spec 124 PR B adds the Windows and
-# macOS tests, PR C the Android one; each removes its files here. A file listed here that a method
-# covers is an error, so the list cannot outlive its reason.
+# Release files that are published without an install test yet. Spec 124 PR C adds the Android
+# test and removes its files here. A file listed here that a method covers is an error, so the
+# list cannot outlive its reason.
 NOT_YET_TESTED = {
-    "haexvault-{version}-windows-x86_64.exe",
-    "haexvault-{version}-windows-x86_64.msi",
-    "haexvault-{version}-macos-aarch64.dmg",
-    "haexvault-{version}-macos-x86_64.dmg",
     "haexvault-{version}-arm64.apk",
     "haexvault-{version}-x86_64.apk",
 }
