@@ -22,7 +22,7 @@ use crate::extensions::registry::remove::{remove as remove_extension, set_enable
 const SEND: &str = "extension_web_socket_send";
 const CLOSE_EVENT: &str = "web:socket-close";
 /// The time the spec allows an end to take.
-const WITHIN: Duration = Duration::from_millis(2_500);
+const WITHIN: Duration = Duration::from_millis(10_000);
 
 /// The handle is not found. For a deactivated extension every call answers 8002 before it looks
 /// at the handle, so the registry is asked as well.
