@@ -44,17 +44,15 @@ fn ack(ctx: &CallContext, handle: &str, count: u64) {
     call(ctx, ACK, &json!({ "handle": handle, "count": count })).unwrap();
 }
 
-/// Waits until the number of messages stops growing; the final count.
-fn settled(s: &Setup, ctx: &CallContext, handle: &str) -> usize {
-    let mut last = got(s, ctx, handle);
-    loop {
-        std::thread::sleep(SETTLE);
-        let now = got(s, ctx, handle);
-        if now == last {
-            return now;
-        }
-        last = now;
-    }
+/// Waits until `expected` messages arrived (bounded), then one quiet interval to let more than
+/// that show; the count then. A reader that falls short fails the caller's assertion with the
+/// count, one that reads too much shows in the count too.
+fn settled(s: &Setup, ctx: &CallContext, handle: &str, expected: usize) -> usize {
+    s.recorded.wait_until(&format!("{expected} messages"), || {
+        got(s, ctx, handle) >= expected
+    });
+    std::thread::sleep(SETTLE);
+    got(s, ctx, handle)
 }
 
 #[test]
@@ -67,27 +65,27 @@ fn a_flood_is_read_only_as_fast_as_the_frame_acknowledges() {
     s.allow(&s.notes, server.port);
     let handle = s.open(&s.notes, &server);
 
-    let first = settled(&s, &s.notes, &handle);
+    let first = settled(&s, &s.notes, &handle, WINDOW_MESSAGES as usize);
     assert_eq!(
         (first, open_of(&s, &s.notes, &handle).0),
         (WINDOW_MESSAGES as usize, Some(WINDOW_MESSAGES)),
         "messages that reached the frame and messages open, before any acknowledgement"
     );
     ack(&s.notes, &handle, 10);
-    let second = settled(&s, &s.notes, &handle);
+    let second = settled(&s, &s.notes, &handle, first + 10);
     assert_eq!(
         (second, open_of(&s, &s.notes, &handle).0),
         (first + 10, Some(WINDOW_MESSAGES)),
         "ten acknowledged, ten more read"
     );
     // A frame that keeps up gets everything.
-    while got(&s, &s.notes, &handle) < 500 {
+    s.recorded.wait_until("all 500 messages of the flood", || {
         let open = open_of(&s, &s.notes, &handle).0.unwrap_or(0);
         if open > 0 {
             ack(&s.notes, &handle, open);
         }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+        got(&s, &s.notes, &handle) >= 500
+    });
     assert_eq!(
         got(&s, &s.notes, &handle),
         500,
@@ -105,7 +103,7 @@ fn large_messages_stop_the_reading_at_four_mebibytes_before_thirty_two_messages(
     s.allow(&s.notes, server.port);
     let handle = s.open(&s.notes, &server);
 
-    let first = settled(&s, &s.notes, &handle);
+    let first = settled(&s, &s.notes, &handle, 16);
     let (open, bytes) = open_of(&s, &s.notes, &handle);
     assert_eq!(
         (first, open, bytes),
@@ -113,7 +111,7 @@ fn large_messages_stop_the_reading_at_four_mebibytes_before_thirty_two_messages(
         "messages, open messages and open bytes when the reading stopped: 4 MiB is 16 of 256 KiB"
     );
     ack(&s.notes, &handle, 1);
-    let after = settled(&s, &s.notes, &handle);
+    let after = settled(&s, &s.notes, &handle, 17);
     assert_eq!(
         after,
         17,
@@ -164,10 +162,10 @@ fn an_acknowledgement_above_what_was_sent_is_cut() {
     });
     s.allow(&s.notes, server.port);
     let handle = s.open(&s.notes, &server);
-    let first = settled(&s, &s.notes, &handle);
+    let first = settled(&s, &s.notes, &handle, 32);
     assert_eq!(first, 32, "the window");
     ack(&s.notes, &handle, 1_000_000);
-    let second = settled(&s, &s.notes, &handle);
+    let second = settled(&s, &s.notes, &handle, first + 32);
     assert_eq!(
         (second, open_of(&s, &s.notes, &handle).0),
         (first + 32, Some(32)),
@@ -214,7 +212,12 @@ fn the_sixty_fifth_connection_of_the_app_fails() {
         .map(|_| {
             s.host
                 .sockets
-                .begin(Uuid::new_v4(), "elsewhere", elsewhere())
+                .begin(
+                    s.host.sockets.epoch(),
+                    Uuid::new_v4(),
+                    "elsewhere",
+                    elsewhere(),
+                )
                 .expect("within the host limit")
         })
         .collect();

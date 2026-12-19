@@ -114,15 +114,21 @@ scenario('settings-categories', {}, async (ctx) => {
       'settings-color-scheme',
     ],
     [['settings-category-ai', 'settings-row-ai.speech'], 'ai.speech', null],
+    // Since spec 121 "Lokale Modelle" is a row of the providers page, no longer of the KI overview.
     [
-      ['settings-category-ai', 'settings-row-ai.local'],
+      [
+        'settings-category-ai',
+        'settings-row-ai.providers',
+        'provider-row-local',
+      ],
       'ai.local',
       'settings-installed-empty',
     ],
     [
       [
         'settings-category-ai',
-        'settings-row-ai.local',
+        'settings-row-ai.providers',
+        'provider-row-local',
         'settings-row-ai.local.search',
       ],
       'ai.local.search',
@@ -140,7 +146,14 @@ scenario('settings-categories', {}, async (ctx) => {
     ],
   ]
   for (const [clicks, location, hook] of reach) {
-    assert.ok(clicks.length <= 3, `${location} needs ${clicks.length} clicks`)
+    // The search for a model on Hugging Face sits one level below the local models, which are a
+    // row of the providers page (spec 121): four clicks, the one place the budget of three is
+    // exceeded on purpose.
+    const budget = location === 'ai.local.search' ? 4 : 3
+    assert.ok(
+      clicks.length <= budget,
+      `${location} needs ${clicks.length} clicks, the budget is ${budget}`,
+    )
     for (const click of clicks) await instance.click(click)
     await waitForLocation(instance, location)
     if (hook) await instance.waitForDisplayed(hook)

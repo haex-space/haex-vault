@@ -79,7 +79,9 @@ export function useModelInventory(deps: ModelInventoryDeps) {
   // same way an `api_key` provider's models do — so this check needs no
   // separate delegate-specific case.
   // Only a text model is a choice in the chat (see `modelGroups`): a provider that lists nothing
-  // but image or audio models leaves the chat without one, so the setup panel must show.
+  // but image or audio models leaves the chat without one, so the setup panel must show. A hidden
+  // model still counts: the person chose to hide it, and the setup panel would replace the
+  // transcript of a chat that still uses it (spec 121 FR-021).
   const noModelsInstalled = computed(
     () =>
       installedModels.value.length === 0 &&
@@ -125,10 +127,11 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     const remoteGroups = providerList.value
       .filter(
         (p) =>
-          p.kind === 'api_key' ||
-          (p.kind === 'cli_delegate' &&
-            delegatesHere() &&
-            !toolMissing(p.adapter ?? '')),
+          p.enabled &&
+          (p.kind === 'api_key' ||
+            (p.kind === 'cli_delegate' &&
+              delegatesHere() &&
+              !toolMissing(p.adapter ?? ''))),
       )
       .map<ModelGroup>((p) => ({
         providerId: p.id,
@@ -139,8 +142,10 @@ export function useModelInventory(deps: ModelInventoryDeps) {
           : {}),
         // The chat answers in text: a model that produces images or audio is no choice here
         // (spec 012 FR-024); the provider's settings page lists it.
+        // A model the person hid is no choice either (spec 121 FR-021); a provider left with none
+        // has no group, so the picker's rail omits it (FR-024).
         models: (providerModels.value[p.id] ?? [])
-          .filter((m) => kindOf(m.capabilities) === 'text')
+          .filter((m) => kindOf(m.capabilities) === 'text' && !m.hidden)
           .map((m) => ({
             id: m.id,
             name: m.name,
@@ -217,7 +222,12 @@ export function useModelInventory(deps: ModelInventoryDeps) {
       const found = group.models.find((m) => m.id === id)
       if (found) return found.name
     }
-    // An installed local model that is not active is no choice in the picker, but has a name.
+    // An installed local model that is not active is no choice in the picker, but has a name; so
+    // has a hidden one that a chat still uses (spec 121 FR-021).
+    for (const list of Object.values(providerModels.value)) {
+      const hidden = list.find((m) => m.id === id)
+      if (hidden) return hidden.name
+    }
     return installedModels.value.find((m) => m.id === id)?.name ?? id
   }
 
@@ -246,6 +256,9 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     catalogEntries.value = await catalog.listAsync()
   }
 
+  /** Counts the calls of `refreshProviders`; only the newest call commits its result. */
+  let providerRefreshGeneration = 0
+
   /**
    * Refreshes the provider list and re-fetches api_key/cli_delegate model
    * caches. Each provider's fetch is isolated: one provider being
@@ -254,9 +267,17 @@ export function useModelInventory(deps: ModelInventoryDeps) {
    * broader `initialize()` sequence.
    */
   async function refreshProviders() {
-    providerList.value = await providers.listAsync()
+    // Direct callers are not serialised by the event hub: an older call that finishes after a
+    // newer one (a model list read just before its provider was switched off) must not write
+    // its stale lists over the newer ones.
+    const generation = ++providerRefreshGeneration
+    const listed = await providers.listAsync()
+    if (generation !== providerRefreshGeneration) return
+    providerList.value = listed
+    // A provider that is switched off offers no model (spec 121 FR-013); its row stays in
+    // `providerList` so a message it once answered still names it.
     const relevant = providerList.value.filter(
-      (p) => p.kind === 'api_key' || p.kind === 'cli_delegate',
+      (p) => p.enabled && (p.kind === 'api_key' || p.kind === 'cli_delegate'),
     )
     const next: Record<string, ProviderModel[]> = {}
     const results = await Promise.allSettled(
@@ -272,6 +293,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     }
     const failure = results.find((r) => r.status === 'rejected') as
       PromiseRejectedResult | undefined
+    if (generation !== providerRefreshGeneration) return
     if (failure) setError(errString(failure.reason))
     providerModels.value = next
     // Which tools the vault has: unknown (nothing is hidden) when the question cannot be asked.

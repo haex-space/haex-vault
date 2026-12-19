@@ -26,14 +26,30 @@ pub(crate) mod connect_abacus;
 #[cfg(test)]
 mod connect_tests;
 pub mod delegate_credential;
+pub(crate) mod delete_cleanup;
+#[cfg(test)]
+mod delete_cleanup_tests;
 pub mod local;
 #[cfg(test)]
 mod openai_compatible_tests;
+pub(crate) mod provider_models;
+#[cfg(test)]
+mod provider_models_tests;
+pub(crate) mod provider_settings;
+#[cfg(test)]
+mod provider_settings_tests;
 #[cfg(test)]
 mod providers_tests;
 pub mod refresh_all;
 #[cfg(test)]
 mod refresh_all_tests;
+pub(crate) mod set_connection;
+#[cfg(test)]
+mod set_connection_tests;
+pub(crate) mod sign_out;
+#[cfg(test)]
+mod sign_out_tests;
+pub(crate) mod vendor_lock;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -78,18 +94,27 @@ pub struct ProviderPayload {
     /// never returned to the frontend.
     pub has_credentials: bool,
     pub created_at: i64,
+    /// False while the person has switched the provider off (spec 121 FR-013).
+    pub enabled: bool,
+    /// The name the person chose, as typed (spec 121 FR-014); `name` already is the one to show.
+    pub display_name: Option<String>,
+    /// The name the provider was given, shown as the default of an empty display name.
+    pub default_name: String,
 }
 
 impl From<Provider> for ProviderPayload {
     fn from(p: Provider) -> Self {
         ProviderPayload {
+            name: p.shown_name().to_owned(),
+            default_name: p.name.clone(),
             id: p.id,
             kind: p.kind,
             adapter: p.adapter,
-            name: p.name,
             base_url: p.base_url,
             has_credentials: p.credentials.is_some(),
             created_at: p.created_at,
+            enabled: p.enabled,
+            display_name: p.display_name,
         }
     }
 }
@@ -136,6 +161,12 @@ pub async fn refresh_provider_models(
             reason: format!("provider {provider_id} not found"),
         })?;
 
+    if !provider.enabled {
+        return Err(HaexError::InvalidInput {
+            reason: "provider is switched off".to_owned(),
+        });
+    }
+
     let tools = crate::cli_tools::tools_of_open_vault(&app, &state).ok();
     let children = state.gate().children();
     let model_count = state
@@ -163,6 +194,24 @@ pub struct ProviderModelPayload {
     pub context_window: Option<i64>,
     /// What this model supports (spec 012); `None` means not determined.
     pub capabilities: Option<ModelCapabilities>,
+    /// The person hid it from every offer (spec 121 FR-020); it stays in this list.
+    pub hidden: bool,
+    /// The person added it by its identifier; a refresh keeps it (spec 121 FR-023).
+    pub user_added: bool,
+}
+
+impl ProviderModelPayload {
+    pub(crate) fn of(row: ModelRow, hidden: bool) -> Self {
+        Self {
+            user_added: row.source_kind == SourceKind::UserAdded,
+            id: row.id,
+            name: row.name,
+            provider_id: row.provider_id,
+            context_window: row.context_window,
+            capabilities: row.capabilities,
+            hidden,
+        }
+    }
 }
 
 /// Reads the cached models for one provider. Does NOT trigger a live
@@ -173,17 +222,19 @@ pub async fn list_provider_models(
     provider_id: Uuid,
 ) -> Result<Vec<ProviderModelPayload>> {
     let db = active_database(&state)?;
-    let rows = db
-        .read(move |r| models_store::list_models_by_provider(r, provider_id))
+    let (rows, hidden) = db
+        .read(move |r| {
+            Ok((
+                models_store::list_models_by_provider(r, provider_id)?,
+                crate::storage::hidden_models::hidden_of(r, provider_id)?,
+            ))
+        })
         .await?;
     Ok(rows
         .into_iter()
-        .map(|r| ProviderModelPayload {
-            id: r.id,
-            name: r.name,
-            provider_id: r.provider_id,
-            context_window: r.context_window,
-            capabilities: r.capabilities,
+        .map(|r| {
+            let hidden = hidden.contains(&r.id);
+            ProviderModelPayload::of(r, hidden)
         })
         .collect())
 }
@@ -196,6 +247,17 @@ async fn do_refresh_with(
     tools: Option<DelegateTools>,
     children: ChildRegistry,
 ) -> Result<usize> {
+    // The caller's `provider` may be older than the switch: a refresh that waited its turn (the
+    // sequence at vault open) asks the stored row again before it contacts anyone (spec 121 FR-013).
+    let id = provider.id;
+    if db
+        .read(move |r| Ok(storage::get_provider(r, id)?.is_some_and(|p| !p.is_usable())))
+        .await?
+    {
+        return Err(HaexError::InvalidInput {
+            reason: "provider is switched off or signed out".to_owned(),
+        });
+    }
     let provider = repair_legacy_adapter(db, provider).await?;
     let adapter =
         build_adapter_with_tools(&provider, None, tools, Some(db.clone()), Some(children))?;
@@ -204,6 +266,7 @@ async fn do_refresh_with(
     let fetched_at = now_ms();
     let provider_id = provider.id;
     let credentials = provider.credentials.clone();
+    let base_url = provider.base_url.clone();
     let rows: Vec<ModelRow> = fetched
         .into_iter()
         .map(|m| compose_model_row(provider_id, fetched_at, m))
@@ -215,7 +278,9 @@ async fn do_refresh_with(
             let Some(current) = storage::get_provider(tx, provider_id)? else {
                 return Ok(false);
             };
-            if current.credentials != credentials {
+            // A read that started at the old address or with the old key must not replace the
+            // models the new connection has read (spec 121 FR-017).
+            if current.credentials != credentials || current.base_url != base_url {
                 return Ok(false);
             }
             models_store::replace_provider_models(tx, provider_id, &rows)?;
@@ -224,7 +289,7 @@ async fn do_refresh_with(
         .await?;
     if !credentials_match {
         return Err(HaexError::InvalidInput {
-            reason: "provider credentials changed during model refresh; try again".into(),
+            reason: "provider connection changed during model refresh; try again".into(),
         });
     }
 
@@ -351,7 +416,10 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
         delegate_credential::delete(db, &vendor).await?;
     }
     if provider.is_some() {
+        // The models of a provider and everything that names one of them go with it (spec 121
+        // FR-019), whatever its kind; a model of a server that is added anew is read again.
         db.write(move |tx| {
+            delete_cleanup::remove_provider(tx, id)?;
             storage::delete_provider(tx, id)?;
             Ok(())
         })

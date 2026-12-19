@@ -12,6 +12,7 @@ import { readyFrames } from '~/lib/extensions/agentFrames'
 import { extensionAppId } from '~/lib/extensions/apps'
 import { hostTokensOf } from '~/lib/extensions/hostTokens'
 import { throttleLatest } from '~/lib/extensions/throttleLatest'
+import { useExtensionBackgroundActivityStore } from '~/stores/extensionBackgroundActivity'
 import { useExtensionPeerInvitationsStore } from '~/stores/extensionPeerInvitations'
 import { useExtensionModelReplacementStore } from '~/stores/extensionModelReplacement'
 import { useExtensionPermissionsStore } from '~/stores/extensionPermissions'
@@ -80,6 +81,7 @@ export function useExtensionHost() {
   const extensions = useExtensionsStore()
   const permissions = useExtensionPermissionsStore()
   const replacements = useExtensionModelReplacementStore()
+  const background = useExtensionBackgroundActivityStore()
   const invitations = useExtensionPeerInvitationsStore()
   const { scheme } = useColorScheme()
   const { tokens: appearanceTokens } = useAppearance()
@@ -241,6 +243,7 @@ export function useExtensionHost() {
       extensions.startAsync(),
       permissions.startAsync(),
       replacements.startAsync(),
+      background.startAsync(),
     ])
   }
 

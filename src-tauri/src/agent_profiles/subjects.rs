@@ -219,7 +219,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
         provider_ids.insert(model.provider_id);
         let name = match (kind, provider) {
             (ProviderKind::ApiKey | ProviderKind::CliDelegate, Some(provider)) => {
-                format!("{} ({})", model.name, provider.name)
+                format!("{} ({})", model.name, provider.shown_name())
             }
             _ => model.name.clone(),
         };
@@ -243,7 +243,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
             local: kind == ProviderKind::Local,
             provider: match (kind, provider) {
                 (ProviderKind::ApiKey | ProviderKind::CliDelegate, Some(provider)) => {
-                    Some(provider.name.clone())
+                    Some(provider.shown_name().to_owned())
                 }
                 _ => None,
             },
@@ -261,7 +261,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
     provider_ids.sort_by_key(|id| {
         providers
             .get(id)
-            .map(|provider| provider.name.to_lowercase())
+            .map(|provider| provider.shown_name().to_lowercase())
             .unwrap_or_else(|| id.to_string())
     });
     for id in provider_ids {
@@ -275,7 +275,7 @@ pub fn list_subjects(q: &mut impl Query) -> haex_crdt::Result<Vec<AgentSubjectVi
             subject: subject.key(),
             kind: SubjectKind::Provider,
             name: provider
-                .map(|provider| provider.name.clone())
+                .map(|provider| provider.shown_name().to_owned())
                 .unwrap_or_else(|| id.to_string()),
             device: None,
             profile_id,

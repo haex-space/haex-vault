@@ -13,6 +13,11 @@ id: string, name: string,
  */
 provider: string,
 /**
+ * The id of the provider: two providers may share a display name, the id tells them apart
+ * (the settings group a bulk grant by it).
+ */
+providerId: string,
+/**
  * `this_device`, `network` or `cloud`.
  */
 place: string, takesImages: boolean,

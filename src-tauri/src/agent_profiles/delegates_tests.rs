@@ -22,6 +22,8 @@ fn provider(id: Uuid, adapter: &str) -> Provider {
         credentials: Some(vec![1]),
         created_at: 1,
         capability: ProviderCapability::Chat,
+        enabled: true,
+        display_name: None,
     }
 }
 

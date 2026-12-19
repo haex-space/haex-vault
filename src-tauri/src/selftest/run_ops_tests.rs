@@ -77,6 +77,33 @@ async fn a_refused_start_returns_the_reason_at_once_and_writes_no_row() {
 }
 
 #[tokio::test]
+async fn a_vault_that_cannot_be_scanned_refuses_the_start_through_the_command_path() {
+    static GUARD: RunGuard = RunGuard::new();
+    let host = FakeHost::new();
+    host.digests.lock().unwrap().push_back(None);
+    let host = Arc::new(host);
+    let as_host: Arc<dyn RunHost> = host.clone();
+
+    let refused = begin_run(
+        as_host,
+        &GUARD,
+        "run-1",
+        "custom",
+        false,
+        two_suites(),
+        || panic!("no run was started"),
+    )
+    .await;
+
+    assert!(
+        refused.is_err(),
+        "the refusal comes back from the start, not from a task that nobody waits for"
+    );
+    assert!(host.told().is_empty(), "no run row, no result, no event");
+    assert!(GUARD.active().is_none(), "a refusal holds no guard");
+}
+
+#[tokio::test]
 async fn an_admitted_start_returns_before_the_run_ends_and_the_run_goes_on_in_the_background() {
     static GUARD: RunGuard = RunGuard::new();
     let host = Arc::new(FakeHost::new());

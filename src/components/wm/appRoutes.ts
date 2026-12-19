@@ -88,7 +88,7 @@ const SETTINGS_VIEWS: Record<string, Component> = {
     () => import('~/components/settings/ProvidersView.vue'),
   ),
   'ai.providers.provider': defineAsyncComponent(
-    () => import('~/components/settings/ModelServerView.vue'),
+    () => import('~/components/settings/provider/ProviderRoute.vue'),
   ),
   'ai.speech': defineAsyncComponent(
     () => import('~/components/settings/SttModelSetting.vue'),

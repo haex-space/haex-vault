@@ -16,7 +16,7 @@ export type SettingsCategoryId =
   | 'developer'
 
 /** Headings of an overview that groups its rows by task. */
-export type SettingsGroupId = 'chat' | 'local' | 'speech' | 'agents'
+export type SettingsGroupId = 'chat' | 'speech' | 'agents'
 
 export type SettingsCategory = {
   id: SettingsCategoryId
@@ -199,19 +199,18 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // "KI" gathers the models and the agents, grouped by task in the overview.
   categoryLocation('ai'),
   // "Anbieter": Claude, Codex and OpenAI-compatible endpoints (spec 055 US5) on one page; an
-  // endpoint's page is reached from its row, never searched for. An agent opens it with
-  // `wm.app.open`.
+  // endpoint's page is reached from its row. Its views have a route parameter, so the search gets
+  // them as data (`useProviderSearchEntries`, spec 121 US6); an agent opens one with `wm.app.open`.
   subView('ai.providers', 'ai/providers', 'ai', {
     icon: 'lucide:plug',
     group: 'chat',
     overviewRow: true,
   }),
   subView('ai.providers.provider', 'ai/providers/:providerId', 'ai.providers'),
-  // "Lokale Modelle": the models on this device and the way to get more.
+  // "Lokale Modelle": the models on this device and the way to get more. Not a row of the overview:
+  // it is a row of the providers page (spec 121), and a search finds it.
   subView('ai.local', 'ai/local', 'ai', {
     icon: 'lucide:hard-drive',
-    group: 'local',
-    overviewRow: true,
   }),
   subView('ai.local.search', 'ai/local/search', 'ai.local', {
     icon: 'lucide:search',

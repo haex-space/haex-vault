@@ -28,6 +28,7 @@ import { toast } from 'vue-sonner'
 import type { DeclaredPermissionView } from '@bindings/DeclaredPermissionView'
 import type { InstallPreview } from '@bindings/InstallPreview'
 import type { PermissionChoice } from '@bindings/PermissionChoice'
+import type { RunningChoice } from '@bindings/RunningChoice'
 import {
   effectLabelKey,
   splitAgentTools,
@@ -54,6 +55,7 @@ const path = ref<string | null>(null)
 const preview = ref<InstallPreview | null>(null)
 const choices = ref<Record<string, { granted: boolean }>>({})
 const confirmed = ref(false)
+const change = useRunningChange()
 const busy = ref(false)
 
 const key = (p: DeclaredPermissionView) => `${p.kind}|${p.action}|${p.target}`
@@ -162,14 +164,23 @@ async function installAsync() {
         projectPath: path.value,
         accepted,
       })
-    else
-      await invoke('extension_install', {
-        args: {
-          source: bundleSource(path.value),
-          accepted,
-          confirmed: confirmed.value,
-        },
-      })
+    else {
+      const source = bundleSource(path.value)
+      const install = (running?: RunningChoice) =>
+        invoke('extension_install', {
+          args: { source, accepted, confirmed: confirmed.value, running },
+        })
+      const id = preview.value?.extensionId
+      // An update replaces a running version: ask when its backend still runs a call (spec 110).
+      if (id && preview.value?.existing) {
+        const result = await change.runAsync(
+          id,
+          preview.value.displayName ?? preview.value.name ?? id,
+          install,
+        )
+        if (!result.done) return
+      } else await install()
+    }
     open.value = false
   } catch (error) {
     toast.error(errString(error))
@@ -421,4 +432,5 @@ watch(open, (isOpen) => {
       </div>
     </template>
   </UiDrawerModal>
+  <ExtensionsRunningChangeDialog :change="change" />
 </template>

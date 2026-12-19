@@ -5,6 +5,7 @@
 //! the table and this file. The default is **protected**; a line moves to clearable only when someone
 //! wrote down what the person loses, and the line then carries that loss in its texts.
 
+use super::extension_kinds::Declarations;
 use super::{Class, KindId, Scope};
 use crate::extensions::ids::{extension_id, ExtensionTable};
 
@@ -130,10 +131,19 @@ pub fn kind_def(id: &str) -> Option<&'static KindDef> {
     KINDS.iter().find(|def| def.id == id)
 }
 
-/// The kind a table belongs to: a table of the app by the list, a device-local table of an extension
-/// by its prefix. `None` for a table that stays on the device and has no kind, which the test over a
-/// migrated vault turns into a failure, and for a table that syncs.
+/// The kind a table belongs to, as if no extension declared any table safe to delete: every
+/// device-local table of an extension is then in its `extension-data:<id>` kind. See
+/// [`kind_of_table_with`].
 pub fn kind_of_table(name: &str) -> Option<KindId> {
+    kind_of_table_with(name, &Declarations::default())
+}
+
+/// The kind a table belongs to: a table of the app by the list, a device-local table of an extension
+/// by its prefix, into `extension-cache:<id>` when the extension's manifest declares it safe to
+/// delete and into `extension-data:<id>` otherwise (spec 112 R6). `None` for a table that stays on
+/// the device and has no kind, which the test over a migrated vault turns into a failure, and for a
+/// table that syncs.
+pub fn kind_of_table_with(name: &str, declarations: &Declarations) -> Option<KindId> {
     if let Some((_, kind)) = TABLES.iter().find(|(table, _)| *table == name) {
         return Some(KindId::new(*kind));
     }
@@ -141,17 +151,23 @@ pub fn kind_of_table(name: &str) -> Option<KindId> {
         return None;
     }
     let table = ExtensionTable::parse(name).ok()?;
-    Some(KindId::extension_data(extension_id(
-        &table.prefix.public_key,
-        &table.prefix.name,
-    )))
+    let id = extension_id(&table.prefix.public_key, &table.prefix.name);
+    Some(if declarations.declares(id, &table.table) {
+        KindId::extension_cache(id)
+    } else {
+        KindId::extension_data(id)
+    })
 }
 
-/// The class of a kind. An extension's kind is protected until its signed manifest opts in to clearing
-/// (spec 112 R6); an absent or unreadable declaration means protected. `None` for an unknown id.
+/// The class of a kind. Of an extension's two kinds, what its signed manifest declares safe is
+/// clearable and the rest is at own risk (spec 112 R6). `None` for an unknown id.
 pub fn class_of(id: &KindId) -> Option<Class> {
     if id.extension_id().is_some() {
-        return Some(Class::Protected);
+        return Some(if id.is_extension_cache() {
+            Class::Clearable
+        } else {
+            Class::AtOwnRisk
+        });
     }
     kind_def(id.as_str()).map(|def| def.class)
 }

@@ -322,3 +322,17 @@ async fn the_async_wait_of_the_shells_flow_stops_at_the_stall_like_the_blocking_
     assert!(started.elapsed() >= Duration::from_millis(250));
     assert_eq!(flow.open_of("f"), None, "no longer waited for");
 }
+
+#[test]
+fn every_acknowledgement_is_counted_whatever_it_acknowledges() {
+    let flow = Flow::default();
+    assert_eq!(flow.acknowledgements(), 0);
+    flow.acknowledge("f", 1);
+    flow.acknowledge("f", 1_000_000);
+    flow.acknowledge("other", 3);
+    assert_eq!(
+        flow.acknowledgements(),
+        3,
+        "a reader that waits for room tells from two readings that one came meanwhile"
+    );
+}

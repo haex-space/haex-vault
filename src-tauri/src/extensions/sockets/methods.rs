@@ -15,15 +15,16 @@ use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
-use super::connection::{dial, failed, start, Run};
+use super::connection::{dial, failed, start, Reload, Run};
 use super::limits::{HANDSHAKE, MAX_MESSAGE, MAX_PROTOCOLS, MAX_PROTOCOL_BYTES, QUEUED_SENDS};
+use super::registry::Refused;
 use crate::extensions::bridge::blocking::block_on;
 use crate::extensions::bridge::dispatch::CallContext;
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::permissions::{Action, Decision, WebRequest};
 use crate::extensions::sql::exec::limits_of;
 use crate::extensions::web::{decide, parse_headers};
-use crate::extensions::web_address::{grants_of, Gate, SystemResolver};
+use crate::extensions::web_address::{grants_of, SystemResolver};
 
 pub const MODULE: &str = module_path!();
 
@@ -97,6 +98,9 @@ pub fn open(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let protocols = protocols(params)?;
     let headers = parse_headers(params, FIXED_HEADERS)?;
     let (extension_id, frame) = (ctx.session.extension_id, ctx.session.frame.clone());
+    // Noted first: an end event of this frame, extension or the vault from now on refuses the
+    // connection even if it comes before the connection is registered.
+    let epoch = ctx.host.sockets.epoch();
     let limits = ctx
         .db
         .read_blocking(move |q| limits_of(q, extension_id))
@@ -108,30 +112,43 @@ pub fn open(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     let opening = ctx
         .host
         .sockets
-        .begin(extension_id, &frame, requested)
-        .ok_or_else(|| over_limit("too many connections"))?;
+        .begin(epoch, extension_id, &frame, requested)
+        .map_err(|refused| match refused {
+            Refused::Limit => over_limit("too many connections"),
+            Refused::Ended => ended(),
+        })?;
     let grants = grants_of(&ctx.db, &ctx.host, extension_id, ctx.device)?;
     let device = ctx.device;
+    // A redirect reads the grants again, on a thread that may block.
+    let (db, host) = (ctx.db.clone(), Arc::clone(&ctx.host));
+    let reload: Arc<Reload> = Arc::new(move || {
+        let (db, host) = (db.clone(), Arc::clone(&host));
+        Box::pin(async move {
+            tauri::async_runtime::spawn_blocking(move || {
+                grants_of(&db, &host, extension_id, device)
+            })
+            .await
+            .map_err(|_| failed("handshake_failed"))?
+        })
+    });
     // The handshake runs on the app's runtime, where the connection's tasks will run too, and
     // ends when the connection is ended meanwhile.
     let closing = opening.shared.closing.clone();
     let dialing = tauri::async_runtime::spawn(async move {
-        let gate = Gate {
-            grants: &grants,
-            device,
-            resolver: &SystemResolver,
-        };
         tokio::select! {
             () = closing.cancelled() => Err(ended()),
-            done = tokio::time::timeout(bound, dial(url, headers, &protocols, &gate)) => {
-                done.unwrap_or_else(|_| Err(failed("timed_out")))
-            }
+            done = tokio::time::timeout(
+                bound,
+                dial(url, headers, &protocols, grants, device, &SystemResolver, &*reload),
+            ) => done.unwrap_or_else(|_| Err(failed("timed_out"))),
         }
     });
     let dialed = block_on(dialing).map_err(|_| failed("handshake_failed"))??;
 
     // The grant and the frame are checked once more: either may be gone since the handshake
-    // began, and then nothing is returned (FR-010).
+    // began, and then nothing is returned (FR-010). A withdrawal that comes after the grants
+    // are read ends the connection through the sweep, or fails the opening below.
+    let revision = ctx.host.sockets.revision();
     let grants = grants_of(&ctx.db, &ctx.host, extension_id, ctx.device)?;
     let owned = ctx
         .host
@@ -156,10 +173,11 @@ pub fn open(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
         emitter: Arc::clone(&ctx.emitter),
         extension_id,
         frame,
+        timing: ctx.host.sockets.timing(),
     };
     let handle = opening.handle.clone();
     let connected: WebRequest = dialed.connected.clone();
-    if !opening.open(connected, queue) {
+    if !opening.open(revision, connected, queue) {
         return Err(ended());
     }
     start(run, dialed.ws, queued, released);

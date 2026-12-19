@@ -24,3 +24,32 @@ pub const CLOSE_WAIT: Duration = Duration::from_secs(2);
 /// Sub-protocol tokens an extension may offer, and the length of each.
 pub const MAX_PROTOCOLS: usize = 16;
 pub const MAX_PROTOCOL_BYTES: usize = 64;
+
+/// With a full window and no acknowledgement for this long, the host closes the connection
+/// (spec 123 FR-022): a page that has stopped acknowledging holds a connection and its buffers
+/// for nothing.
+pub const NO_ACK: Duration = Duration::from_secs(60);
+/// How often the host sends a ping while the connection is open.
+pub const PING_EVERY: Duration = Duration::from_secs(30);
+/// How long the connection may stay without any frame from the peer, a pong included, before the
+/// host closes it (spec 123 FR-023). Counted only while the host reads: a reader that waits for
+/// room is the case of [`NO_ACK`].
+pub const SILENT: Duration = Duration::from_secs(60);
+
+/// The three idle times of a connection; the constants above, a shorter set in tests.
+#[derive(Clone, Copy, Debug)]
+pub struct Timing {
+    pub no_ack: Duration,
+    pub ping_every: Duration,
+    pub silent: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Self {
+            no_ack: NO_ACK,
+            ping_every: PING_EVERY,
+            silent: SILENT,
+        }
+    }
+}

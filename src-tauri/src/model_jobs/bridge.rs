@@ -240,15 +240,37 @@ pub(crate) fn cancel(ctx: &CallContext, params: &Value) -> Result<Value, BridgeE
     }
     let cancelled = registry.cancel(id, &owner);
     if cancelled {
-        let failure = JobFailure::new(JobErrorCode::Cancelled, "the job was cancelled", &[]);
-        emit_completion(
-            ctx.emitter.as_ref(),
-            &ctx.host,
-            owner.extension_id,
-            &completion_payload(id, "cancelled", json!([]), None, Some(&failure)),
-        );
+        announce_cancelled(ctx.emitter.as_ref(), &ctx.host, owner.extension_id, id);
     }
     Ok(json!({ "cancelled": cancelled }))
+}
+
+/// Tells the frames of `extension_id` that the job `id` was cancelled, so an SDK call waiting on
+/// it ends. Only for a cancel that has a reader: a frame's own shutdown cancels silently.
+fn announce_cancelled(emitter: &dyn Emit, host: &ExtensionHost, extension_id: Uuid, id: JobId) {
+    let failure = JobFailure::new(JobErrorCode::Cancelled, "the job was cancelled", &[]);
+    emit_completion(
+        emitter,
+        host,
+        extension_id,
+        &completion_payload(id, "cancelled", json!([]), None, Some(&failure)),
+    );
+}
+
+/// Cancels the job `id` of `extension_id` whichever of its frames started it, and announces the
+/// cancel to the extension's frames (the settings list ends a job this way). `false` for a job
+/// that is gone or another extension's.
+pub(crate) fn cancel_announced(
+    emitter: &dyn Emit,
+    host: &ExtensionHost,
+    extension_id: Uuid,
+    id: JobId,
+) -> bool {
+    let cancelled = host.model_jobs().cancel_of_extension(id, extension_id);
+    if cancelled {
+        announce_cancelled(emitter, host, extension_id, id);
+    }
+    cancelled
 }
 
 /// The models the extension may use, first choice first, without address or key (FR-030). No
@@ -269,7 +291,7 @@ pub(super) fn entry(c: &Candidate) -> Value {
     json!({
         "id": c.model.id,
         "name": c.model.name,
-        "provider": c.model.provider.name,
+        "provider": c.model.provider.shown_name(),
         "place": c.model.place,
         "capabilities": { "image": takes_images(capabilities), "effort": effort },
         "maxEffort": c.ceiling.as_str(),

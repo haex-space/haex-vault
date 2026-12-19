@@ -72,11 +72,17 @@ export function placeLabelKey(place: string): string {
 
 /** A model as the settings group it; only the fields the grouping needs. */
 export interface GroupableModel {
+  /** The provider's display name, which the group shows. */
   provider: string
+  /** The provider's id: two providers may share a display name and stay two groups. */
+  providerId: string
   place: string
 }
 
-/** A provider's models, in one accordion; `provider` is `null` for the models of this device. */
+/**
+ * A provider's models, in one accordion; `provider` is `null` for the models of this device and the
+ * provider's display name otherwise.
+ */
 export interface ProviderModels<T> {
   key: string
   provider: string | null
@@ -95,18 +101,27 @@ export function groupModelsByProvider<T extends GroupableModel>(
   for (const model of models) {
     if (model.place === 'this_device') local.push(model)
     else
-      byProvider.set(model.provider, [
-        ...(byProvider.get(model.provider) ?? []),
+      byProvider.set(model.providerId, [
+        ...(byProvider.get(model.providerId) ?? []),
         model,
       ])
   }
   const groups: ProviderModels<T>[] = []
   if (local.length > 0)
     groups.push({ key: '__local', provider: null, items: local })
-  for (const [provider, items] of [...byProvider].sort((a, b) =>
-    a[0].localeCompare(b[0]),
-  ))
-    groups.push({ key: `name:${provider}`, provider, items })
+  const named = [...byProvider].map(([providerId, items]) => ({
+    providerId,
+    provider: (items[0] as T).provider,
+    items,
+  }))
+  // By name; providers with the same name keep a stable order by their id.
+  named.sort(
+    (a, b) =>
+      a.provider.localeCompare(b.provider) ||
+      a.providerId.localeCompare(b.providerId),
+  )
+  for (const { providerId, provider, items } of named)
+    groups.push({ key: `provider:${providerId}`, provider, items })
   return groups
 }
 

@@ -365,6 +365,7 @@ pub fn close(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
         }
     };
     session.ok_or_else(not_found)?.end();
+    ctx.host.shells.changed.notify(ctx.session.extension_id);
     Ok(Value::Null)
 }
 

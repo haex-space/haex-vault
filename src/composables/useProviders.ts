@@ -14,6 +14,12 @@ export interface Provider {
   baseUrl: string | null
   hasCredentials: boolean
   createdAt: number
+  /** False while the provider is switched off (spec 121 FR-013). */
+  enabled: boolean
+  /** The name the person chose (spec 121 FR-014); `name` already is the one to show. */
+  displayName: string | null
+  /** The name the provider was given: the default of an empty display name. */
+  defaultName: string
 }
 
 export interface AddProviderArgs {
@@ -37,12 +43,25 @@ export interface AddProviderResult {
   refreshError: string | null
 }
 
+/** What to change on an OpenAI-compatible endpoint (spec 121 FR-017); a field left out stays. The
+ * key goes in and never comes back (FR-018). */
+export interface SetProviderConnectionArgs {
+  providerId: string
+  baseUrl?: string
+  apiKey?: string
+  clearKey?: boolean
+}
+
 export interface ProviderModel {
   id: string
   name: string
   providerId: string
   contextWindow: number | null
   capabilities: ModelCapabilities | null
+  /** The person hid it from every offer (spec 121 FR-020); it stays in the list. */
+  hidden: boolean
+  /** The person added it by its identifier; a refresh keeps it (FR-023). */
+  userAdded: boolean
 }
 
 /** What the user states about a model of an OpenAI-compatible server (spec 055 FR-019); a field
@@ -113,6 +132,71 @@ export function useProviders() {
   /** Deletes a provider from the active instance. */
   async function deleteAsync(id: string): Promise<void> {
     await invoke('delete_provider', { id })
+  }
+
+  /** Switches a provider on or off; its key, models, grants and memberships are kept. */
+  async function setEnabledAsync(
+    providerId: string,
+    enabled: boolean,
+  ): Promise<void> {
+    await invoke('set_provider_enabled', { providerId, enabled })
+  }
+
+  /** Sets the name a provider is shown under; an empty name clears it. */
+  async function setDisplayNameAsync(
+    providerId: string,
+    displayName: string | null,
+  ): Promise<void> {
+    await invoke('set_provider_display_name', { providerId, displayName })
+  }
+
+  /** Changes an endpoint's address and/or key and reads its models again; a failed read is `refreshError`. */
+  async function setConnectionAsync(
+    args: SetProviderConnectionArgs,
+  ): Promise<AddProviderResult> {
+    return await invoke<AddProviderResult>('set_provider_connection', { args })
+  }
+
+  /** Hides or shows models of one provider; hidden models stay listed and are offered nowhere. */
+  async function setModelsHiddenAsync(
+    providerId: string,
+    modelIds: string[],
+    hidden: boolean,
+  ): Promise<void> {
+    await invoke('set_provider_models_hidden', { providerId, modelIds, hidden })
+  }
+
+  /** Adds a model by the identifier its provider knows it under; the name is optional. */
+  async function addModelAsync(
+    providerId: string,
+    modelId: string,
+    name?: string,
+  ): Promise<ProviderModel> {
+    return await invoke<ProviderModel>('add_provider_model', {
+      providerId,
+      modelId,
+      name: name ?? null,
+    })
+  }
+
+  /** Renames a model the person added. */
+  async function renameModelAsync(
+    modelId: string,
+    name: string,
+  ): Promise<void> {
+    await invoke('rename_provider_model', { modelId, name })
+  }
+
+  /** Removes a model the person added. */
+  async function removeModelAsync(modelId: string): Promise<void> {
+    await invoke('remove_provider_model', { modelId })
+  }
+
+  /** Signs a subscription vendor out: its credentials and cached models go, the row and program stay. */
+  async function signOutCliDelegateAsync(
+    vendor: DelegateVendor,
+  ): Promise<void> {
+    await invoke('sign_out_cli_delegate', { vendor })
   }
 
   /** Re-fetches the given provider's model list and replaces its cache. */
@@ -190,6 +274,14 @@ export function useProviders() {
     listAsync,
     addAsync,
     deleteAsync,
+    setEnabledAsync,
+    signOutCliDelegateAsync,
+    setDisplayNameAsync,
+    setConnectionAsync,
+    setModelsHiddenAsync,
+    addModelAsync,
+    renameModelAsync,
+    removeModelAsync,
     refreshModelsAsync,
     listModelsAsync,
     setModelCapabilitiesAsync,

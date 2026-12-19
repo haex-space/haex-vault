@@ -38,7 +38,7 @@ SelfTestScratch` and `SelfTestReports`, `barrier::writers_allowed`, `clear_table
 | F   | T045-T053 | The test extension and the host call (US3)                                                        |
 | G   | T054-T060 | Scrub, public ticket, private channel (US7)                                                       |
 | H   | T061-T062 | The merge script (US4)                                                                            |
-| I   | T063-T066 | End-to-end, the real devices, close-out                                                           |
+| I   | T063-T067 | End-to-end, the real devices, close-out                                                           |
 
 A gates everything. B needs A. C needs A (the gate) and runs in a declared vault, so it does not wait for B. D needs C. E needs
 C and the declaration of A. F needs C. G needs C and spec 117's scrub. H needs only the report schema (it can start after
@@ -109,32 +109,47 @@ can build and open it.
 **Independent Test**: open an ordinary vault with developer mode on and try to start: refused, the file unchanged. Open the
 published vault: the known entries, a banner, sync, link and share refused, no connection opened.
 
-- [ ] T012 [P] [US2] Write `src-tauri/src/selftest/published_tests.rs` first: the content fingerprint is the SHA-256 over a
+- [x] T012 [P] [US2] Write `src-tauri/src/selftest/published_tests.rs` first: the content fingerprint is the SHA-256 over a
       canonical dump (table names sorted, rows sorted by primary key, values length-prefixed) of every synced table except
       the per-device ones (R2); it is the same for two builds from the same seed, changes when one synced row is edited, and
       does not change when a `_no_sync` table is written (a run does not change it).
-- [ ] T013 [US2] Implement `src-tauri/src/selftest/published.rs` until T012 passes: identity check against the constant, the
+- [x] T013 [US2] Implement `src-tauri/src/selftest/published.rs` until T012 passes: identity check against the constant, the
       fingerprint, the verdict `Published` only when both hold; wire it into `eligibility.rs` (a vault that carries the
       identity but a different fingerprint is refused as any vault, unless declared).
-- [ ] T014 [P] [US2] Write the test that fails when a start-sync, link or share entry point ignores the flag
+- [x] T014 [P] [US2] Write the test that fails when a start-sync, link or share entry point ignores the flag
       `AppState::published_test_vault` (`src-tauri/src/selftest/published_refusals_tests.rs`, one case per entry point of
       T004; no connection is opened, SC-004).
-- [ ] T015 [US2] Set `AppState::published_test_vault` at the unlock after the check and make every entry point of T004 read
+- [x] T015 [US2] Set `AppState::published_test_vault` at the unlock after the check and make every entry point of T004 read
       it and refuse with a reason, until T014 passes.
-- [ ] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds deterministic content from a public seed (identity,
+- [x] T016 [P] [US2] Add `src-tauri/examples/build_test_vault.rs`: builds deterministic content from a public seed (identity,
       device names, known entries, and the test extension installed from its bundle when F has landed), generates a fresh
       passphrase for the build, and prints the content fingerprint. A test (`build_test_vault_tests.rs` beside the module it
       uses) builds twice and compares fingerprints. The encrypted file and passphrase are never committed; the output path
       is in `.gitignore`.
-- [ ] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
+- [x] T017 [US2] Put the fingerprint and the identity constant in the app (`published.rs`) and add a CI job that builds the
       vault, checks that its fingerprint equals the constant, and uploads the vault and generated passphrase together as one
-      workflow artifact; the release attaches that artifact (R3). Do not write the passphrase to logs or tracked files.
-- [ ] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
+      workflow artifact. Do not write the passphrase to logs or tracked files.
+- [x] T018 [P] [US2] The banner that names a test vault (published or declared) on every window of the vault:
       `src/components/settings/developer/TestVaultBanner.vue` in the workspace shell, texts in `src/i18n/locales/{en,de}.json`
       with a `data-testid`; a check in `scripts/check-templates.ts` style that the banner is mounted.
-- [ ] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
+- [x] T019 [US2] Test that opens the built vault on Linux in CI (`scripts/e2e/scenarios/selftest-published-vault.test.ts`):
       opens with the passphrase paired with the artifact, holds exactly the documented entries, shows the banner, sync, link and share are
       refused or absent (SC-004). It takes the vault from the artifact of T017. macOS, Windows and Android are checked in T064.
+- [ ] T067 [US2] Attach the `published-test-vault` artifact to a release and update the quickstart to use that release asset (R3).
+
+**B note (2026-12-16)**: the content fingerprint skips the tables of `published::PER_DEVICE` (device list, content keys,
+known devices, own card, preset marketplace, preferences): two builds of the same seed differ in exactly those, and a device
+that opens the vault adds its own rows there (measured, `vault_builder_tests`). The refusals sit in `link_code_create`,
+`link_confirm`, `device_remove`, `admission_decide`, `sync_servers_set` and `file_share_save`; the sync service and the file
+rules do not start (`AppState::published_test_vault`, set at the unlock). `link_join_*` creates a new vault with none open,
+so the flag does not apply. CI builds the vault in the `no-default` Rust leg and uploads it as the artifact
+`published-test-vault`. T019 imports that exact artifact in the e2e shard. The release workflow now downloads and attaches
+the artifact; T067 remains open until a release publishes it and the quickstart can point to that release asset.
+The chat with contacts is restricted the same way (review of PR #1420, operator decision): the per-build device keys are
+public, so `chat::peer::service::start_for_active_instance` does not start (no Nostr connection), and
+`chat::peer::commands::messages::session` (the lookup behind every send, read and download of the chat),
+`chat_request_answer` and `chat_blossom_check` refuse with the published-vault reason. Cases in
+`published_refusals_tests.rs`; `chat_peer_send`, `chat_request_answer` and `chat_blossom_check` are asserted in T019.
 
 ## Phase 4: User Story 1 - a person runs the self-test and gets a report (P1) · includes US5
 
@@ -223,17 +238,18 @@ names the device, the saved file holds the page's results; a forced failure skip
 
 ## Phase 6: User Story 6 - proof that a run writes nothing that syncs (P2)
 
-- [ ] T041 [P] [US6] Write `src-tauri/src/selftest/sync_digest_tests.rs` first for the digest of T005: equal before and after
+- [x] T041 [P] [US6] Write `src-tauri/src/selftest/sync_digest_tests.rs` first for the digest of T005: equal before and after
       a run in a vault that syncs (SC-009); a deliberate write to a synced table by a test check changes it, including when
       a parked group holds the transport cap, so the test proves the digest covers changes that will be sent later.
-- [ ] T042 [US6] Implement `sync_digest.rs` until T041 passes and make the runner take the digest before and after and fail
-      the run when they differ. The digest is the one of research A2: every synced cell as the scan reads it, before the served
-      cap drops any.
-- [ ] T043 [P] [US6] Test in `src-tauri/src/selftest/report_content_tests.rs`: a vault seeded with known secrets runs the
+- [x] T042 [US6] Implement `sync_digest.rs` until T041 passes and make the runner take the digest before and after and fail
+      the run when the second holds a cell the first lacks. The digest is the one of research A2: every synced cell this device
+      wrote as the scan reads it, before the served cap drops any, read in one hold of the connection.
+- [x] T043 [P] [US6] Test in `src-tauri/src/selftest/report_content_tests.rs`: a vault seeded with known secrets runs the
       whole engine; none of them is in the report or in its log lines (SC-011); the same run makes no outgoing network call (FR-020: a fake
       endpoint counts zero requests).
-- [ ] T044 [US6] e2e `scripts/e2e/scenarios/selftest-two-devices.test.ts`: a declared vault in a group of two devices, a run
-      on one; the second holds no result, log line or declaration (SC-010), the vault still syncs.
+- [x] T044 [US6] e2e `scripts/e2e/scenarios/selftest-two-devices.test.ts`: a declared vault in a group of two devices, a run
+      on one; the second holds no result or declaration (SC-010), the vault still syncs. (The log of the second device
+      is not checked: a group device does not expose its data folder.)
 
 ## Phase 7: User Story 3 - checks run inside a real extension frame (P2)
 

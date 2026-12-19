@@ -119,6 +119,8 @@ async fn a_delegate_s_native_action_sees_the_chat_mode_of_the_call_not_of_the_st
                     credentials: None,
                     created_at: 1,
                     capability: ProviderCapability::Chat,
+                    enabled: true,
+                    display_name: None,
                 },
             )?;
             models::upsert_model(

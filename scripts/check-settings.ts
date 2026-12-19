@@ -128,7 +128,6 @@ test('overview rows of general (spec 042) and ai; federation has none', () => {
     overviewRows(id).map((location) => location.id)
   assert.deepEqual(rows('ai'), [
     'ai.providers',
-    'ai.local',
     'ai.speech',
     'ai.speech.assistant',
     'ai.speech.tones',
@@ -153,7 +152,6 @@ test('the ai overview groups its rows by task, one heading each', () => {
     overviewGroups('ai').map((g) => [g.group, g.rows.map((row) => row.id)]),
     [
       ['chat', ['ai.providers']],
-      ['local', ['ai.local']],
       ['speech', ['ai.speech', 'ai.speech.assistant', 'ai.speech.tones']],
       ['agents', ['ai.profiles', 'ai.memory', 'ai.access', 'ai.browser']],
     ],
@@ -212,7 +210,7 @@ test('every registry text exists in German and English (FR-020)', () => {
       ...(location.keywordsKey ? [location.keywordsKey] : []),
       ...(location.settingKeys ?? []),
     ]),
-    ...(['chat', 'local', 'speech', 'agents'] as const).map(
+    ...(['chat', 'speech', 'agents'] as const).map(
       (group) => `settings.groups.${group}`,
     ),
     'settings.back',

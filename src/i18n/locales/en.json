@@ -742,12 +742,15 @@
       "title": "Data on this device",
       "description": "What stays on this device and never goes to other devices, and what you may delete.",
       "clearable": "May be deleted",
+      "atOwnRisk": "Delete at your own risk",
       "protected": "Protected",
       "shared": "Shared by all vaults of this device",
       "extensionName": "Data of {name}",
-      "extensionPurpose": "What the extension {name} keeps only on this device.",
-      "extensionLoss": "{name} starts as if new for what it keeps only on this device.",
-      "extensionReason": "Protected: this extension has not said that its device data may be cleared.",
+      "extensionPurpose": "What the extension {name} keeps only on this device and has not marked as safe to delete.",
+      "extensionRisk": "At your own risk: the extension has not said that this data may be deleted.",
+      "extensionCacheName": "Cache of {name}",
+      "extensionCachePurpose": "What the extension {name} keeps only on this device and has marked as safe to delete.",
+      "extensionCacheLoss": "According to the extension, {name} makes this data again when it needs it. Open windows of {name} are closed for this.",
       "sharedWarning": "The other vaults of this device lose this too.",
       "total": "Total on this device",
       "totalHint": "What the list below adds up to. The vault file is not part of it.",
@@ -765,6 +768,14 @@
       "confirm": "Delete for good",
       "confirmTitle": "Delete {name}?",
       "confirmPermanent": "This cannot be undone. The data is removed from this device, not only hidden.",
+      "riskTitle": "Delete the data of {name} at your own risk?",
+      "riskNotMarked": "Whoever made {name} has not marked this data as safe to delete.",
+      "riskOnlyHere": "It may hold keys or data that exist only on this device. No other device and no backup inside the vault brings them back.",
+      "riskBreaks": "{name} may lose data for good or stop working until you set the extension up again.",
+      "riskStops": "Open windows of {name} are closed and the extension is stopped. Its synced data stays as it is.",
+      "riskAcknowledge": "I understand that this data may be lost for good.",
+      "riskConfirm": "Delete at my own risk",
+      "tabsStillOpen": "A window of {name} would not close. Close it and try again.",
       "busyNow": "This cannot be deleted right now",
       "clearFailed": "The data could not be deleted",
       "resultTitle": "{name} deleted",
@@ -973,7 +984,6 @@
       "update": "Update",
       "revert": "Go back to {version}",
       "cancel": "Cancel",
-      "size": "{download} to download, {disk} in this vault",
       "downloadProgress": "{percent} % · {done} of {total}",
       "updateAvailable": "Version {version} is available",
       "unconfirmed": "This version has not finished a request yet. Version {previous} is kept until it has, and you can go back to it.",
@@ -987,7 +997,7 @@
       "removeBody": "The program is deleted from this vault and the connection to your subscription is cut. You can install it again and sign in again at any time.",
       "line": {
         "notInstalled": "Not installed",
-        "notInstalledSize": "Not installed · {download} to download",
+        "notInstalledSize": "Not installed · {download} to download, {disk} in this vault",
         "version": "Version {version}"
       },
       "state": {
@@ -1034,7 +1044,10 @@
       "refreshFailed": "Could not refresh models",
       "emailHint": "Enter the e-mail address of your account. HaexVault then shows a link and a code to confirm in the browser. No password is typed here.",
       "emailLabel": "E-mail address",
-      "emailContinue": "Continue"
+      "emailContinue": "Continue",
+      "signOut": "Sign out",
+      "signOutTitle": "Sign out of {name}?",
+      "signOutBody": "The stored sign-in and the models of this provider are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it. The program stays installed; sign in again to use it."
     },
     "autonomyMode": {
       "standardDescription": "Tool calls go through the same approval rule as every other model (Manual/Auto/Plan, adjustable in chat).",
@@ -1087,7 +1100,6 @@
     },
     "groups": {
       "chat": "Chat model",
-      "local": "Local models",
       "speech": "Speech",
       "agents": "Agent permissions"
     },
@@ -1161,10 +1173,10 @@
         },
         "providers": {
           "title": "Providers",
-          "description": "Connect Claude, Codex and OpenAI-compatible services as chat backends.",
+          "description": "Set up Claude, Codex, OpenAI-compatible services and local models as chat backends.",
           "keywords": "providers subscription connect Claude Code Codex CLI OpenAI compatible OpenRouter Abacus Ollama vLLM llama.cpp server endpoint school server address key API images effort",
           "provider": {
-            "title": "Endpoint"
+            "title": "Provider"
           }
         },
         "access": {
@@ -1645,6 +1657,12 @@
       "keepData": "Keep data",
       "deleteData": "Delete data",
       "keptData": "Kept data",
+      "background": {
+        "title": "Running in the background: {name}",
+        "end": "End",
+        "endAll": "End everything this extension keeps running",
+        "endAllButton": "End all"
+      },
       "keptDataSize": "Size on this device",
       "keptDataSizeUnknown": "Size unknown",
       "purgeConfirmTitle": "Delete the data of “{name}”?",
@@ -1951,7 +1969,6 @@
     "modelServers": {
       "intro": "A machine with a graphics card, a school server or a service with an OpenAI-compatible API (Ollama, vLLM, llama.cpp and others). HaexVault reads the server's models and offers them like the others.",
       "models": "no models | one model | {n} models",
-      "add": "Add a server",
       "name": "Name",
       "address": "Address",
       "addressHint": "Up to and including /v1, such as http://192.168.1.20:11434/v1 or https://openrouter.ai/api/v1.",
@@ -1966,7 +1983,8 @@
       "keyHint": "Many servers in your own network need none. HaexVault stores it encrypted in the vault.",
       "addButton": "Add",
       "adding": "Adding …",
-      "readFailed": "“{name}” was added, but its models could not be read: {reason}. If the key is wrong, remove the server and add it again.",
+      "readFailed": "“{name}” was added, but its models could not be read: {reason}. You can change the address and the key in the server’s view.",
+      "changeReadFailed": "Saved, but the models of “{name}” could not be read: {reason}. The models read before stay.",
       "missing": "This server no longer exists.",
       "withKey": "With a key",
       "withoutKey": "Without a key",
@@ -1991,13 +2009,75 @@
       "imagesOf": "Images for {name}",
       "levels": "Effort levels, lowest first",
       "saveLevels": "Apply",
-      "removeConfirm": "Remove the server and its models?",
+      "removeTitle": "Remove “{name}”?",
+      "removeBody": "The server and its models are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it.",
+      "keyTitle": "Access key",
+      "keyStored": "A key is stored. It is not shown; enter a new one to replace it.",
+      "keyNone": "No key is stored.",
+      "keyReplace": "New key",
+      "keyReplaceHint": "Enter takes the key and reads the models again.",
+      "keyClear": "Remove key",
       "cancel": "Cancel",
       "remove": "Remove"
     },
     "providers": {
-      "subscriptions": "Subscriptions",
-      "endpoints": "Endpoints"
+      "add": {
+        "title": "Add provider",
+        "description": "Connect a subscription or add an OpenAI-compatible server.",
+        "vendor": "Install and sign in",
+        "endpoint": "OpenAI-compatible server",
+        "endpointHint": "A machine of your own, a school server or a service such as OpenRouter.",
+        "cancel": "Cancel"
+      },
+      "search": {
+        "vendor": {
+          "claude": "Anthropic subscription CLI sign in install update",
+          "codex": "OpenAI ChatGPT subscription CLI sign in install update",
+          "abacusai": "Abacus ChatLLM RouteLLM subscription CLI sign in install update"
+        },
+        "endpoint": "OpenAI-compatible server endpoint address key models Ollama vLLM llama.cpp OpenRouter"
+      },
+      "models": {
+        "favorites": "Favorites",
+        "hiddenGroup": "Hidden",
+        "favoritesCount": "no favorites | one favorite | {n} favorites",
+        "hiddenCount": "none hidden | one hidden | {n} hidden",
+        "enableAll": "Enable all",
+        "disableAll": "Disable all",
+        "filter": "Filter models",
+        "filterPlaceholder": "Name or identifier",
+        "noMatch": "No model matches the filter.",
+        "allHidden": "Every model is hidden. The provider does not appear in the model picker.",
+        "offer": "Offer {name}",
+        "added": "added by you",
+        "name": "Name",
+        "remove": "Remove {name}",
+        "addTitle": "Add model",
+        "addHint": "For a new model before the next read, or one the server does not list. It is offered like a listed one.",
+        "addIdentifier": "Model identifier",
+        "addName": "Name (optional)",
+        "addButton": "Add",
+        "addProblem": {
+          "empty": "Enter the model's identifier.",
+          "listed": "This model is already in the list."
+        }
+      },
+      "row": {
+        "update": "Update"
+      },
+      "view": {
+        "status": "Status",
+        "environment": "Environment",
+        "environmentThisDevice": "This device runs this provider.",
+        "models": "Models",
+        "modelsNeedConnect": "Connect the provider to see its models.",
+        "displayName": "Display name",
+        "displayNameTooLong": "At most {max} characters.",
+        "enabled": "Enable {name}"
+      },
+      "state": {
+        "off": "Switched off"
+      }
     },
     "localModels": {
       "onDevice": "On this device",
@@ -2360,6 +2440,7 @@
       "intro": "The self-test checks what this device can do and writes a report. It runs only in a test vault, with developer mode on. Results stay on this device until you delete them.",
       "blocked": {
         "developerModeOff": "Developer mode is off. Switch it on under Extensions to run the self-test.",
+        "classificationPending": "The vault identity is still being checked. Try again shortly.",
         "notATestVault": "This is not a test vault. Declare it one below, or open the published test vault.",
         "running": "A run is in progress."
       },
@@ -2482,6 +2563,10 @@
           "published": "Published vault",
           "custom": "Own vault"
         }
+      },
+      "banner": {
+        "published": "Test vault: published for the self-test. It syncs, links and shares nothing.",
+        "declared": "Test vault: you declared this vault a test vault."
       }
     }
   },
@@ -2736,6 +2821,7 @@
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",
     "vaultClosed": "The vault was closed.",
+    "publishedTestVault": "This published test vault cannot sync, link devices, or share.",
     "transactionTooLarge": "The change is too large to save. Large files do not belong in the vault database.",
     "unreadable": "The chosen file cannot be read.",
     "notAvailable": "Not available on this device.",
@@ -3050,6 +3136,16 @@
       "localData": {
         "clear": "Delete a kind of data on this device",
         "clearAll": "Delete everything that may be deleted on this device"
+      },
+      "provider": {
+        "setEnabled": "Switch a provider on or off",
+        "setDisplayName": "Set a provider's display name",
+        "signOut": "Sign a provider out",
+        "setConnection": "Change the address or key of a server",
+        "setModelsHidden": "Hide or show models of a provider",
+        "addModel": "Add a model to a provider",
+        "renameModel": "Rename an added model",
+        "removeModel": "Remove an added model"
       }
     },
     "scopes": {
@@ -3898,7 +3994,18 @@
       "loading": "Loading extension …",
       "timeout": "The extension does not respond.",
       "reload": "Reload",
-      "closeGuard": "The extension has unsaved changes."
+      "closeGuard": "The extension has unsaved changes.",
+      "keepQuestion": "{name} has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepQuestionUnsaved": "The extension has unsaved changes. {name} also has {count} activities running in the background ({kinds}). End them, or keep them running?",
+      "keepEnd": "End and close",
+      "keepKeep": "Keep running and close",
+      "activityKind": {
+        "shell": "no shell | 1 shell | {n} shells",
+        "fileWatch": "no folder watch | 1 folder watch | {n} folder watches",
+        "peerLobby": "no lobby | 1 lobby | {n} lobbies",
+        "mailWatch": "no mailbox watch | 1 mailbox watch | {n} mailbox watches",
+        "modelJob": "no model job | 1 model job | {n} model jobs"
+      }
     },
     "dialog": {
       "fromExtension": "Question from the extension",
@@ -4087,6 +4194,18 @@
       },
       "use": "Use another model",
       "cancel": "Cancel"
+    },
+    "runningChange": {
+      "title": "“{name}” is still working",
+      "body": "no call is running | One call of this extension is still running. | {n} calls of this extension are still running.",
+      "userWaiting": "A running call waits for your answer to a dialog, so waiting would wait for you.",
+      "endsAlong": "This also ends: {items}.",
+      "cancel": "Cancel",
+      "wait": "Wait until it is done",
+      "end": "End now and continue",
+      "waitingTitle": "Waiting for “{name}”",
+      "waitingBody": "The change is applied as soon as the running calls are done.",
+      "endNow": "End now"
     }
   },
   "files": {

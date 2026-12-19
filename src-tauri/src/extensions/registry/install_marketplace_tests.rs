@@ -100,6 +100,7 @@ impl Rig {
                 source: source.clone(),
                 accepted: vec![],
                 confirmed,
+                running: None,
             },
             self.device,
             1_000,

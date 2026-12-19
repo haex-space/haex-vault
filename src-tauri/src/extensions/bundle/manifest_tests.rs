@@ -305,3 +305,42 @@ fn a_backend_block_of_the_wrong_type_counts_as_none() {
         assert_eq!(with_backend(value).backend, None, "{value}");
     }
 }
+
+fn with_local_data(value: &str) -> Manifest {
+    let mut bundle = vector("good-minimal.xt");
+    bundle.manifest.insert(
+        "localData".into(),
+        haex_bundle::jcs::parse_restricted(value).unwrap(),
+    );
+    Manifest::from_verified(&bundle).unwrap()
+}
+
+#[test]
+fn a_manifest_without_local_data_declares_nothing_safe() {
+    let manifest = Manifest::from_verified(&vector("good-minimal.xt")).unwrap();
+    assert!(manifest.local_data_clearable.is_empty());
+}
+
+#[test]
+fn the_declared_tables_are_read_in_lower_case() {
+    let manifest = with_local_data(r#"{"clearable":["Thumbs_no_sync","cache_no_sync"]}"#);
+    assert_eq!(
+        manifest.local_data_clearable,
+        ["thumbs_no_sync", "cache_no_sync"]
+    );
+}
+
+#[test]
+fn a_declaration_of_another_shape_declares_nothing() {
+    for value in [
+        r#""thumbs_no_sync""#,
+        r#"["thumbs_no_sync"]"#,
+        r#"{"clearable":"thumbs_no_sync"}"#,
+        r#"{"clearable":["thumbs_no_sync",1]}"#,
+        r#"{"clearable":null}"#,
+        "null",
+    ] {
+        let manifest = with_local_data(value);
+        assert!(manifest.local_data_clearable.is_empty(), "{value}");
+    }
+}

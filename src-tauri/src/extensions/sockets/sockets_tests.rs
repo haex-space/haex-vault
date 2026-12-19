@@ -289,6 +289,23 @@ fn a_sub_protocol_is_chosen_by_the_server_and_one_not_offered_fails() {
 }
 
 #[test]
+fn a_server_that_chooses_no_sub_protocol_still_opens() {
+    let s = setup();
+    let silent_about_it = Server::start(Behavior::Echo);
+    s.allow(&s.notes, silent_about_it.port);
+    let opened = s
+        .open_with(
+            &s.notes,
+            json!({ "url": silent_about_it.url(), "protocols": ["a", "b"] }),
+        )
+        .unwrap();
+    assert_eq!(
+        opened["protocol"], "",
+        "no choice is an empty protocol: {opened}"
+    );
+}
+
+#[test]
 fn a_redirect_is_followed_and_its_target_checked_again() {
     let s = setup();
     let target = Server::start(Behavior::Echo);

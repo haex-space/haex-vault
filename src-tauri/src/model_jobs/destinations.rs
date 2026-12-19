@@ -76,7 +76,7 @@ pub(crate) fn destination(
         ExtensionModelDestination {
             host: address.and_then(host_of),
             place: place_of(provider.kind, address).as_str().to_owned(),
-            provider: provider.name,
+            provider: provider.shown_name().to_owned(),
         }
     }))
 }

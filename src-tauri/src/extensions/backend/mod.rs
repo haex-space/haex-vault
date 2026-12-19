@@ -146,7 +146,8 @@ pub(crate) fn run_call(
         .scheduler()
         .acquire(extension, deadline, entered.cancel())?;
     let prepared = source::load(ctx, bounds)?;
-    invoke::run(
+    let session = Arc::clone(&ctx.session);
+    invoke::run_for_frame(
         &prepared,
         Box::new(SessionBridge::with_cancel(
             ctx,
@@ -157,6 +158,7 @@ pub(crate) fn run_call(
         bounds,
         &clock,
         entered.cancel(),
+        Arc::new(move || session.is_open()),
         operation,
         payload,
     )

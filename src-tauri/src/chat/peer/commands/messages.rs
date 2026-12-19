@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use uuid::Uuid;
 
 use crate::chat::peer::delivery::now_ms;
@@ -54,7 +54,11 @@ pub struct ListArgs {
     pub limit: Option<u32>,
 }
 
-pub(super) fn session(app: &AppHandle) -> Result<Arc<Session>> {
+/// The chat session of the open vault. Every command that sends, receives or answers over the
+/// delivery goes through here; the published test vault has none (spec 111 FR-004, SC-004), so each
+/// of them refuses with the published-test-vault reason before it looks for a session.
+pub(crate) fn session<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Session>> {
+    app.state::<AppState>().ensure_not_published_test_vault()?;
     app.try_state::<Arc<PeerRegistry>>()
         .ok_or_else(|| HaexError::NotFound {
             name: "chat session".into(),
