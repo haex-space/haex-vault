@@ -2,10 +2,13 @@
 the other script tests, which discovers only this folder."""
 
 from pathlib import Path
+import unittest
 
 CLI_TOOLS = Path(__file__).resolve().parents[1] / "cli-tools"
 
 
 def load_tests(loader, tests, pattern):
-    tests.addTests(loader.discover(str(CLI_TOOLS), pattern="test_*.py", top_level_dir=str(CLI_TOOLS)))
+    # A loader of its own: `discover` moves its loader's top-level directory to CLI_TOOLS, and the
+    # shared one then rejects every test module of scripts/ci discovered after this one.
+    tests.addTests(unittest.TestLoader().discover(str(CLI_TOOLS), pattern="test_*.py", top_level_dir=str(CLI_TOOLS)))
     return tests
