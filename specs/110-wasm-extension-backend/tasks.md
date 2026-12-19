@@ -704,9 +704,22 @@ check:extensions`). The tab's guard is registered once at mount (`useExtensionCl
 - [x] T094 [US5] Rig scene: add quickstart 4a and 4b to the scene of T057 (or to its description if T057 has not landed).
 - [x] T095 [P] Update `checklists/requirements.md` for FR-029 to FR-033 and SC-012 and SC-013; add the term "background activity" to `CONTEXT.md`;
       note in the contract that kept items are not taken over by a new frame.
-- [ ] T096 Gates as T081, plus `pnpm vitest run` for the touched files, `nix develop --command pnpm typecheck`, and every
-      `pnpm check:*` the frontend change touches (i18n key checks included).
-- [ ] T097 Open pull request Q (rebase-merge), then remove the worktree and tick this file.
+- [x] T096 Gates as T081, plus `pnpm vitest run` for the touched files, `nix develop --command pnpm typecheck`, and every
+      `pnpm check:*` the frontend change touches (i18n key checks included). Done: the repository has no vitest, the node
+      check scripts took its place (`pnpm check:extensions`, 117 tests), and `typecheck`, `typecheck:scripts`, `lint` and
+      `format:check` pass.
+- [x] T097 Open pull request Q (merge commit: the repository allows no rebase or squash), then remove the worktree and tick
+      this file. Merged as #1455 on 2026-12-19; the review found that the app never wired the background events (fixed
+      before the merge).
+
+Left open by PR Q, as follow-ups of its review:
+
+- Closing one of several frames of an extension still offers End and Keep, and End does nothing while another frame is open.
+  The frontend does not know the frame count of a close action; the activity event would have to carry it.
+- "End now" during the preparation of an install, disable or remove (before the change enters the gate) does nothing and
+  must be clicked again. The choice would have to be tied to a pending change request that the gate applies on admission.
+- Not verified in the running app: the dialogs over the install drawer, and the rig scene of quickstart 4a and 4b (T094 added
+  it, nobody ran it).
 
 ---
 
