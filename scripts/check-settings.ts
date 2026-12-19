@@ -78,14 +78,13 @@ function germanT(): (key: string) => string {
   }
 }
 
-test('seven categories before the last, developer (spec 111; checked in check-selftest.ts), in the order of FR-005 (storage from spec 038, contacts from spec 051, chat from spec 072, extensions from spec 017, no appearance since spec 042, models and agents merged into ai), each at its own location', () => {
+test('six categories before the last, developer (spec 111; checked in check-selftest.ts), in the order of FR-005 (storage from spec 038, chat from spec 072, extensions from spec 017, no appearance since spec 042, models and agents merged into ai), each at its own location', () => {
   assert.deepEqual(
     SETTINGS_CATEGORIES.slice(0, -1).map((c) => [c.id, c.path]),
     [
       ['general', '/'],
       ['ai', '/ai'],
       ['storage', '/storage'],
-      ['contacts', '/contacts'],
       ['chat', '/chat'],
       ['extensions', '/extensions'],
       ['federation', '/federation'],

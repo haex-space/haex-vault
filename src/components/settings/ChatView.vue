@@ -2,7 +2,7 @@
 /**
  * The settings category "Chat" (spec 072 FR-080): the files (Blossom-Server, automatic download
  * limit, the Blossom upload key) and the messages (requests of strangers, spec 099 FR-012; read
- * receipts, notifications).
+ * receipts, notifications) and the blocked vaults (spec 099 FR-015, FR-016).
  */
 const { t } = useI18n()
 </script>
@@ -37,5 +37,6 @@ const { t } = useI18n()
         test-id="settings-chat-notifications"
       />
     </SettingsGroup>
+    <SettingsChatBlockedVaultsSetting />
   </div>
 </template>

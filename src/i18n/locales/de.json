@@ -1085,13 +1085,9 @@
         "title": "Föderation",
         "keywords": "Geräte Vault Synchronisation Sync"
       },
-      "contacts": {
-        "title": "Kontakte",
-        "keywords": "Kontakte Adressbuch Telefonbuch Personen Gruppen"
-      },
       "chat": {
         "title": "Chat",
-        "keywords": "Chat Nachrichten Kontakte Dateien Blossom Server Anhänge"
+        "keywords": "Chat Nachrichten Kontakte Dateien Blossom Server Anhänge Gesperrt Entsperren"
       },
       "developer": {
         "title": "Entwickler",
@@ -1888,16 +1884,6 @@
         "changedHint": "Öffne den Speicher und teste ihn: Der Test zeigt beide Fingerabdrücke."
       }
     },
-    "contacts": {
-      "open": "Kontakte öffnen",
-      "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "blocked": {
-        "title": "Gesperrte Vaults",
-        "since": "Gesperrt seit {at}",
-        "unblock": "Entsperren",
-        "history": "Verlauf ansehen"
-      }
-    },
     "chat": {
       "server": {
         "label": "Blossom-Server für Dateien",
@@ -1926,6 +1912,12 @@
       "groups": {
         "files": "Dateien",
         "messages": "Nachrichten"
+      },
+      "blocked": {
+        "title": "Gesperrte Vaults",
+        "since": "Gesperrt seit {at}",
+        "unblock": "Entsperren",
+        "history": "Verlauf ansehen"
       },
       "allowStrangers": {
         "label": "Anfragen von Fremden zulassen",
@@ -5008,8 +5000,7 @@
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
-      "sync": "Telefon-Abgleich",
-      "settings": "Einstellungen"
+      "sync": "Telefon-Abgleich"
     },
     "search": {
       "placeholder": "Kontakte durchsuchen",
