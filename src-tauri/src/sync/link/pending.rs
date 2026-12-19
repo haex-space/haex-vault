@@ -258,9 +258,7 @@ fn load(
                     list_payload: payload,
                     list_signature: signature.try_into().map_err(|_| bad("signature"))?,
                     as_main: role == "main",
-                    resume_secret: Zeroizing::new(
-                        secret.try_into().map_err(|_| bad("secret"))?,
-                    ),
+                    resume_secret: Zeroizing::new(secret.try_into().map_err(|_| bad("secret"))?),
                     state: State::parse(&state).ok_or_else(|| bad("state"))?,
                     created_at,
                     peer_name,
