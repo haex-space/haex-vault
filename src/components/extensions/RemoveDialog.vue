@@ -25,12 +25,16 @@ async function removeAsync(deleteData: boolean) {
   // what the user chose here.
   const { id, title } = props.extension
   try {
-    const result = await change.runAsync(id, title, (running?: RunningChoice) =>
-      invoke('extension_remove', {
-        extensionId: id,
-        deleteData,
-        running,
-      }),
+    const result = await change.runAsync(
+      id,
+      title,
+      (running?: RunningChoice, changeId?: string) =>
+        invoke('extension_remove', {
+          extensionId: id,
+          deleteData,
+          running,
+          changeId,
+        }),
     )
     // Cancelled in the question: the removal dialog stays for another choice.
     if (!result.done) return

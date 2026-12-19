@@ -17,6 +17,7 @@ import {
   tabsOfStoppedExtensions,
 } from '../src/lib/extensions/apps.ts'
 import { readConsoleForward } from '../src/lib/extensions/devConsole.ts'
+import { frameSessions } from '../src/lib/extensions/frameSessions.ts'
 import { WM_APPS, type AppDefinition } from '../src/lib/wm/apps.ts'
 import { openApp } from '../src/lib/wm/layoutState.ts'
 import { snapshotSession } from '../src/lib/wm/session.ts'
@@ -243,6 +244,21 @@ test('a development version is an app with the dev mark', () => {
   )
   assert.equal(draft?.dev, true)
   assert.equal(signed?.dev, undefined)
+})
+
+test('only live native frame sessions keep another close from being the last', () => {
+  const extension = 'frame-session-test'
+  frameSessions.opened(extension, 'live-tab')
+  assert.equal(
+    frameSessions.hasOutsideClose(extension, new Set(['closing-tab'])),
+    true,
+  )
+  assert.equal(
+    frameSessions.hasOutsideClose(extension, new Set(['live-tab'])),
+    false,
+  )
+  frameSessions.closed(extension, 'live-tab')
+  assert.equal(frameSessions.hasOutsideClose(extension, new Set()), false)
 })
 
 test('only a console.forward message of the SDK is a console line', () => {

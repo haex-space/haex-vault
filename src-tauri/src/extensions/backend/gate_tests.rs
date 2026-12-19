@@ -411,3 +411,24 @@ fn the_gate_reports_how_many_calls_run() {
     drop(second);
     assert_eq!(gate.running(extension), 0);
 }
+
+#[test]
+fn an_escalation_only_cancels_the_change_that_owns_its_id() {
+    let gate = Arc::new(Gate::default());
+    let extension = id();
+    let operation = Uuid::new_v4();
+    let inside = enter(&gate, extension);
+    let changer = {
+        let gate = Arc::clone(&gate);
+        std::thread::spawn(move || {
+            gate.change_for(extension, ChangeMode::Wait, Some(operation), || ())
+        })
+    };
+    wait_until(|| gate.of(extension).state().applying);
+    gate.escalate_for(extension, Some(Uuid::new_v4()));
+    assert!(!inside.cancel().load(Ordering::Acquire));
+    gate.escalate_for(extension, Some(operation));
+    assert!(inside.cancel().load(Ordering::Acquire));
+    drop(inside);
+    changer.join().expect("the change");
+}

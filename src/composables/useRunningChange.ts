@@ -23,6 +23,7 @@ export function useRunningChange() {
   const work = ref<RunningWork | null>(null)
   const name = ref('')
   let extension = ''
+  let activeChangeId = ''
   /** Settles when the change in flight is over, for the repeats of "end now". */
   let inFlight: Promise<unknown> | null = null
   let ending = false
@@ -32,9 +33,11 @@ export function useRunningChange() {
   async function runAsync<T>(
     extensionId: string,
     extensionName: string,
-    act: (running: RunningChoice | undefined) => Promise<T>,
+    act: (running: RunningChoice | undefined, changeId: string) => Promise<T>,
   ): Promise<ChangeResult<T>> {
     extension = extensionId
+    const changeId = crypto.randomUUID()
+    activeChangeId = changeId
     name.value = extensionName
     try {
       return await changeWithRunning<T>({
@@ -50,7 +53,7 @@ export function useRunningChange() {
           }),
         act: (running) => {
           phase.value = running === 'wait' ? 'waiting' : 'idle'
-          const change = act(running)
+          const change = act(running, changeId)
           inFlight = change
           return change
         },
@@ -60,6 +63,7 @@ export function useRunningChange() {
       work.value = null
       answer = null
       inFlight = null
+      if (activeChangeId === changeId) activeChangeId = ''
     }
   }
 
@@ -73,11 +77,13 @@ export function useRunningChange() {
   async function endNowAsync() {
     if (!inFlight || ending) return
     const extensionId = extension
+    const changeId = activeChangeId
+    if (!changeId) return
     ending = true
     try {
       await escalateUntilSettled(
         inFlight,
-        () => invoke('extension_change_escalate', { extensionId }),
+        () => invoke('extension_change_escalate', { extensionId, changeId }),
         ESCALATE_EVERY_MS,
       )
     } finally {

@@ -45,6 +45,9 @@ function frameWithBackend() {
     '~/lib/extensions/agentFrames': {
       readyFrames: { gone: () => {}, ready: () => {} },
     },
+    '~/lib/extensions/frameSessions': {
+      frameSessions: { opened: () => {}, closed: () => {} },
+    },
     '~/lib/extensions/mcpRelay': {},
     '~/lib/extensions/shim-protocol': {},
     '~/lib/extensions/frame-shim-channel': {

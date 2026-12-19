@@ -1,7 +1,6 @@
 import { useExtensionBackgroundActivityStore } from '~/stores/extensionBackgroundActivity'
 import { useExtensionsStore } from '~/stores/extensions'
-import { useWindowManagerStore } from '~/stores/windowManager'
-import { tabsOfExtension } from '~/lib/extensions/apps'
+import { frameSessions } from '~/lib/extensions/frameSessions'
 import {
   closeGuardResult,
   type ActivityKind,
@@ -21,7 +20,6 @@ export function useExtensionCloseGuard(
   const { t } = useI18n()
   const background = useExtensionBackgroundActivityStore()
   const extensions = useExtensionsStore()
-  const wm = useWindowManagerStore()
   let unsaved = false
   let keep = false
   void background.startAsync()
@@ -29,10 +27,8 @@ export function useExtensionCloseGuard(
     closeGuardResult({
       state: background.stateOf(extensionId),
       unsaved,
-      // Another tab of the extension that stays open keeps its frame: this close is not the last.
-      lastFrame: !tabsOfExtension(wm.windows, extensionId).some(
-        (id) => !context.closing.has(id),
-      ),
+      // Only mounted tabs have a native frame session; restored inactive tabs do not count.
+      lastFrame: !frameSessions.hasOutsideClose(extensionId, context.closing),
       name:
         extensions.list.find((e) => e.id === extensionId)?.title ?? extensionId,
       describeKind: (kind: ActivityKind, count: number) =>
