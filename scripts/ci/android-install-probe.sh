@@ -29,18 +29,24 @@ done
 
 fail() {
   echo "::error::$*"
+  # Keep the device's log for the failure material, whatever step failed.
+  adb logcat -d > "$logcat" 2> /dev/null || true
   exit 1
 }
 
+logcat="${RUNNER_TEMP:-/tmp}/android-install-logcat.txt"
 [ -f "$apk" ] || fail "usage: android-install-probe.sh <file.apk> [--update-from <previous.apk>] [--translated]"
 name=$(basename "$apk")
-logcat="${RUNNER_TEMP:-/tmp}/android-install-logcat.txt"
 
 echo "device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), ABIs $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "file: $name"
 
+# One field of `dumpsys package`: up to the next space (versionCode shares its line with minSdk and
+# targetSdk), or with --line up to the line's end (the install times hold a space: "2026-12-19 21:54:44").
 package_field() {
-  adb shell dumpsys package "$package" | tr -d '\r' | sed -n "s/^ *$1=\([^ ]*\).*/\1/p" | head -n 1
+  local value='[^ ]*'
+  [ "${2:-}" = --line ] && value='.*'
+  adb shell dumpsys package "$package" | tr -d '\r' | sed -n "s/^ *$1=\($value\)\$/\1/p; s/^ *$1=\($value\) .*/\1/p" | head -n 1
 }
 
 adb uninstall "$package" > /dev/null 2>&1 || true
@@ -57,8 +63,8 @@ if ! output=$(adb install -r "$apk" 2>&1); then
 fi
 echo "$output"
 version=$(package_field versionName)
-first=$(package_field firstInstallTime)
-last=$(package_field lastUpdateTime)
+first=$(package_field firstInstallTime --line)
+last=$(package_field lastUpdateTime --line)
 echo "installed: $version (versionCode $(package_field versionCode)), primary ABI $(package_field primaryCpuAbi)"
 echo "firstInstallTime=$first lastUpdateTime=$last"
 if [ -n "$previous" ] && [ "$first" = "$last" ]; then
