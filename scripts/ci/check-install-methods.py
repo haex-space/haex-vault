@@ -7,8 +7,7 @@ Checks `packaging/install-methods.json`:
   evaluated here, so CI needs no extra package);
 - method ids are unique;
 - every download pattern names a file the release builds (read from desktop-release.yml and
-  android-release.yml), and every file the release builds has a method, apart from the files whose
-  test is still to come (NOT_YET_TESTED, emptied by spec 124 PR B and C);
+  android-release.yml), and every file the release builds has a method;
 - every `candidate.from` occurs in the method's install commands;
 - the commands name only amd64 / x86_64 (FR-010);
 - `.github/workflows/install-tests.yml` has a job for every platform the methods are tested on.
@@ -32,14 +31,6 @@ SCHEMA = ROOT / "packaging" / "install-methods.schema.json"
 DESKTOP_WORKFLOW = ROOT / ".github" / "workflows" / "desktop-release.yml"
 ANDROID_WORKFLOW = ROOT / ".github" / "workflows" / "android-release.yml"
 TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "install-tests.yml"
-
-# Release files that are published without an install test yet. Spec 124 PR C adds the Android
-# test and removes its files here. A file listed here that a method covers is an error, so the
-# list cannot outlive its reason.
-NOT_YET_TESTED = {
-    "haexvault-{version}-arm64.apk",
-    "haexvault-{version}-x86_64.apk",
-}
 
 # Tauri's bundle names and the file extension `desktop-release.yml` gives each installer.
 BUNDLE_EXTENSIONS = {
@@ -202,12 +193,10 @@ def check(
             if foreign:
                 errors.append(f"{name}: {key} command names {foreign.group(1)}, only amd64/x86_64 is built")
 
-    for pattern in sorted(built - covered - NOT_YET_TESTED):
+    for pattern in sorted(built - covered):
         errors.append(f"{pattern}: the release publishes it, but no install method tests it")
     for pattern in sorted(covered - tested):
         errors.append(f"{pattern}: declared by an install method, but no system tests it")
-    for pattern in sorted(NOT_YET_TESTED & covered):
-        errors.append(f"{pattern}: has a method now, remove it from NOT_YET_TESTED")
 
     for part in install_test_matrix.PARTS:
         for platform, tests in install_test_matrix.entries(methods, part, "0.0.0").items():

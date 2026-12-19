@@ -311,3 +311,4 @@ jobs:
     with:
       part: downloads
       version: ${{ needs.version.outputs.version }}
+      platforms: linux,windows,macos
