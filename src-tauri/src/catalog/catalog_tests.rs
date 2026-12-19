@@ -27,8 +27,8 @@ fn recommend_tiers_on_large_vram_host() {
     assert_eq!(tiers[0].tier, Tier::Easy);
     assert_eq!(tiers[1].tier, Tier::Sweet);
     assert_eq!(tiers[2].tier, Tier::Max);
-    assert!(tiers[0].entry.approx_size_bytes <= tiers[1].entry.approx_size_bytes);
-    assert!(tiers[1].entry.approx_size_bytes <= tiers[2].entry.approx_size_bytes);
+    assert!(tiers[0].entry.size_bytes <= tiers[1].entry.size_bytes);
+    assert!(tiers[1].entry.size_bytes <= tiers[2].entry.size_bytes);
     assert_eq!(tiers[0].fit, Fit::Fits);
     // On a big host, Sweet must also be Fits.
     assert_eq!(tiers[1].fit, Fit::Fits);
@@ -60,8 +60,8 @@ fn recommend_tiers_falls_back_when_hardware_unknown() {
     sorted_ids.sort_by(|a, b| {
         let ea = crate::catalog::get(a).unwrap();
         let eb = crate::catalog::get(b).unwrap();
-        ea.approx_size_bytes
-            .cmp(&eb.approx_size_bytes)
+        ea.size_bytes
+            .cmp(&eb.size_bytes)
             .then_with(|| a.cmp(b))
     });
     assert_eq!(tiers[0].entry.id, sorted_ids[0]);
@@ -105,8 +105,9 @@ fn tool_use_is_optional_and_only_measured_entries_carry_it() {
     }
     let entry: CatalogEntry = serde_json::from_value(serde_json::json!({
         "id": "x", "name": "x", "family": "x", "parameters": "1B", "quantization": "Q4",
-        "hf_repo": "a/b", "hf_filename": "c.gguf", "tokenizer_repo": "a/b",
-        "approx_size_bytes": 1, "context_window": 1, "license": "MIT",
+        "hf_repo": "a/b", "hf_revision": "0".repeat(40), "hf_filename": "c.gguf",
+        "tokenizer_repo": "a/b", "size_bytes": 1, "sha256": "0".repeat(64),
+        "context_window": 1, "license": "MIT",
         "tool_use": "unsupported",
     }))
     .unwrap();
@@ -207,15 +208,31 @@ mod engines {
     }
 }
 
+/// A full commit SHA in lowercase hex.
+fn is_commit(text: &str) -> bool {
+    text.len() == 40
+        && text
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+}
+
+#[test]
+/// DEPS-1 of #1336: every model, like its drafter, is pinned to one immutable file.
+fn every_model_is_pinned_to_one_file() {
+    for entry in super::all_entries() {
+        assert!(is_commit(&entry.hf_revision), "{}: revision", entry.id);
+        assert!(
+            crate::models::hash::is_valid_sha256_hex(&entry.sha256),
+            "{}: sha256",
+            entry.id
+        );
+        assert!(entry.size_bytes > 0, "{}: size", entry.id);
+    }
+}
+
 #[test]
 /// Spec 079 research R2: every drafter is pinned to one immutable file, and only the Gemma 4 entries have one.
 fn every_drafter_is_pinned_to_one_file() {
-    let is_commit = |text: &str| {
-        text.len() == 40
-            && text
-                .chars()
-                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
-    };
     let mut with_drafter: Vec<String> = Vec::new();
     for entry in super::all_entries() {
         let Some(drafter) = entry.drafter else {

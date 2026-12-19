@@ -320,7 +320,7 @@ export const useModelsStore = defineStore('models', () => {
     lastError.value = null
     downloadingId.value = entry.id
     downloadProgressBytes.value = 0
-    downloadTotalBytes.value = entry.approx_size_bytes
+    downloadTotalBytes.value = entry.size_bytes
     try {
       await models.downloadFromCatalogAsync(entry.id)
       await refreshInstalledAndCatalog()
