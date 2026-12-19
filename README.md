@@ -327,8 +327,9 @@ settings (Settings → Secrets and variables → Actions):
 | `ANDROID_KEY_PASSWORD` | secret   | the keystore password                                                  |
 | `ANDROID_CERT_SHA256`  | variable | the certificate's SHA-256 fingerprint (public), as `keytool` prints it |
 
-A release (see "Releasing" below) builds the signed APKs and checks their
-certificate against `ANDROID_CERT_SHA256`. Raise the version for every
+A release (see "Releasing" below) builds the APKs unsigned, signs them in a
+separate job that runs no code of the project, and checks their certificate
+against `ANDROID_CERT_SHA256`. Raise the version for every
 release: Android installs an APK over the previous one only with a higher
 version code, which Tauri derives from the version. Starting
 `android-release.yml` by hand builds and checks the APKs without a release
