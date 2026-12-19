@@ -16,7 +16,8 @@
       "typeName": "Type the vault's name to confirm",
       "confirm": "Delete for good",
       "cancel": "Cancel"
-    }
+    },
+    "languageFailed": "The language could not be switched."
   },
   "fields": {
     "show": "Show password",
@@ -1491,7 +1492,8 @@
       "failed": "The request could not be answered.",
       "notMain": "Only a main device can answer requests.",
       "copyNotice": "This vault file is a copy of a main device. This device is now a main device too and can link, admit and remove devices.",
-      "dismiss": "Got it"
+      "dismiss": "Got it",
+      "dismissFailed": "The notice could not be dismissed."
     },
     "appearance": {
       "preset": {
@@ -2893,7 +2895,8 @@
       "disabled": "The extension is disabled.",
       "notReady": "The extension is not ready on this device yet."
     },
-    "operationBusy": "haex is still busy with another request. Try again in a moment."
+    "operationBusy": "haex is still busy with another request. Try again in a moment.",
+    "answerFailed": "The answer could not be sent."
   },
   "actions": {
     "wm": {
