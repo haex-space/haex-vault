@@ -2000,7 +2000,6 @@
       "imagesReportedNo": "Nimmt keine Bilder an (vom Server gemeldet)",
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
-      "saveLevels": "Übernehmen",
       "removeTitle": "„{name}“ entfernen?",
       "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
       "keyTitle": "Zugangsschlüssel",
