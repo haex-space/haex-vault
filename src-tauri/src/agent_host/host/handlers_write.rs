@@ -52,6 +52,9 @@ impl Handler for StartHandler {
         let Some(project_dir) = config.project_dir(&body.project) else {
             return Ok(Reply::Refused(Reason::UnknownProject));
         };
+        if !config.knows_agent(&body.agent) {
+            return Ok(Reply::Refused(Reason::UnknownAgent));
+        }
         let limit = u64::try_from(config.max_parallel_sessions()).unwrap_or(u64::MAX);
         if tx.active_sessions()? >= limit {
             return Ok(Reply::Refused(Reason::LimitReached));
