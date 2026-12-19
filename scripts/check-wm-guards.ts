@@ -1,0 +1,69 @@
+// Run with `pnpm check:wm-state`. What a close guard is told (spec 110 FR-030): the tabs the
+// action closes together, so an extension's guard can tell whether its frame is the last one that
+// closes, whether the user closes one tab, a whole window or a workspace.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { createWmGuards } from '../src/stores/wmGuards.ts'
+import type { CloseContext, WmState } from '../src/lib/wm/types.ts'
+
+function tab(id: string) {
+  return { id, appId: 'extension.notes' }
+}
+
+const state = {
+  windows: [
+    { id: 'w1', workspaceId: 'ws', tabs: [tab('t1'), tab('t2')] },
+    { id: 'w2', workspaceId: 'ws', tabs: [tab('t3')] },
+    { id: 'w3', workspaceId: 'other', tabs: [tab('t4')] },
+  ],
+} as unknown as WmState
+
+/** Guards that record what they were told, by tab. */
+function recording() {
+  const told = new Map<string, string[]>()
+  const guards = createWmGuards(state, (tabId) => (context: CloseContext) => {
+    told.set(tabId, [...context.closing].sort())
+    return null
+  })
+  return { told, guards }
+}
+
+test('closing one tab tells its guard about that tab alone', () => {
+  const { told, guards } = recording()
+  guards.guardResultForTab('t2')
+  assert.deepEqual([...told], [['t2', ['t2']]])
+})
+
+test('closing a window tells every guard of it about all of its tabs', () => {
+  const { told, guards } = recording()
+  guards.guardResultsFor('w1')
+  assert.deepEqual(
+    [...told],
+    [
+      ['t1', ['t1', 't2']],
+      ['t2', ['t1', 't2']],
+    ],
+  )
+})
+
+test('deleting a workspace tells every guard about the tabs of all its windows, and no other', () => {
+  const { told, guards } = recording()
+  guards.guardResultsForWorkspace('ws')
+  assert.deepEqual([...told.keys()].sort(), ['t1', 't2', 't3'])
+  for (const closing of told.values())
+    assert.deepEqual(closing, ['t1', 't2', 't3'])
+})
+
+test('the results of the guards are collected as before', () => {
+  const guards = createWmGuards(
+    state,
+    (tabId) => () =>
+      tabId === 't1' ? { reasonKey: 'a', confirmAsync: async () => {} } : null,
+  )
+  assert.deepEqual(
+    guards.guardResultsFor('w1').map((r) => r.reasonKey),
+    ['a'],
+  )
+  assert.equal(guards.guardResultForTab('t3'), null)
+})

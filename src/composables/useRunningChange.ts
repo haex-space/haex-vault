@@ -2,11 +2,15 @@ import { ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import {
   changeWithRunning,
+  escalateUntilSettled,
   type ChangeResult,
   type RunningAnswer,
   type RunningChoice,
   type RunningWork,
 } from '~/lib/extensions/runningChange'
+
+/** How often "end now" is sent again until the change is over. */
+const ESCALATE_EVERY_MS = 250
 
 /**
  * The question before a disable, an update or a removal of an extension whose backend still runs
@@ -19,6 +23,9 @@ export function useRunningChange() {
   const work = ref<RunningWork | null>(null)
   const name = ref('')
   let extension = ''
+  /** Settles when the change in flight is over, for the repeats of "end now". */
+  let inFlight: Promise<unknown> | null = null
+  let ending = false
   let answer: ((value: RunningAnswer) => void) | null = null
 
   /** Runs `act` for `extensionId` after asking when needed; `done` is false when cancelled. */
@@ -43,13 +50,16 @@ export function useRunningChange() {
           }),
         act: (running) => {
           phase.value = running === 'wait' ? 'waiting' : 'idle'
-          return act(running)
+          const change = act(running)
+          inFlight = change
+          return change
         },
       })
     } finally {
       phase.value = 'idle'
       work.value = null
       answer = null
+      inFlight = null
     }
   }
 
@@ -61,7 +71,18 @@ export function useRunningChange() {
 
   /** "End now" while the change waits for the running calls. */
   async function endNowAsync() {
-    await invoke('extension_change_escalate', { extensionId: extension })
+    if (!inFlight || ending) return
+    const extensionId = extension
+    ending = true
+    try {
+      await escalateUntilSettled(
+        inFlight,
+        () => invoke('extension_change_escalate', { extensionId }),
+        ESCALATE_EVERY_MS,
+      )
+    } finally {
+      ending = false
+    }
   }
 
   return { phase, work, name, runAsync, choose, endNowAsync }

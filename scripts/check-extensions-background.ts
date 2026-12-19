@@ -93,6 +93,7 @@ test('no question and no unsaved changes: no guard', () => {
   const guard = closeGuardResult({
     state: { hasBackend: true, items: [job] },
     unsaved: false,
+    lastFrame: true,
     name: 'Notes',
     describeKind,
     choose: () => assert.fail('nothing was asked'),
@@ -104,6 +105,7 @@ test("unsaved changes alone keep today's guard, with no choices", () => {
   const guard = closeGuardResult({
     state: { hasBackend: false, items: [] },
     unsaved: true,
+    lastFrame: true,
     name: 'Notes',
     describeKind,
     choose: () => assert.fail('nothing was asked'),
@@ -117,6 +119,7 @@ test('the question names the extension and the kinds, and each choice records it
   const guard = closeGuardResult({
     state: { hasBackend: true, items: [mail, mail, job] },
     unsaved: false,
+    lastFrame: true,
     name: 'Notes',
     describeKind,
     choose: (keep) => answers.push(keep),
@@ -140,10 +143,36 @@ test('the question and the unsaved warning are one guard with both', () => {
   const guard = closeGuardResult({
     state: { hasBackend: true, items: [mail] },
     unsaved: true,
+    lastFrame: true,
     name: 'Notes',
     describeKind,
     choose: () => {},
   })
   assert.equal(guard?.reasonKey, 'extensions.frame.keepQuestionUnsaved')
   assert.equal(guard?.choices?.length, 2)
+})
+
+test('closing a frame that is not the last asks nothing about what is kept', () => {
+  const guard = closeGuardResult({
+    state: { hasBackend: true, items: [mail] },
+    unsaved: false,
+    lastFrame: false,
+    name: 'Notes',
+    describeKind,
+    choose: () => assert.fail('nothing was asked'),
+  })
+  assert.equal(guard, null)
+})
+
+test('closing a frame that is not the last still warns about unsaved changes, with no choices', () => {
+  const guard = closeGuardResult({
+    state: { hasBackend: true, items: [mail] },
+    unsaved: true,
+    lastFrame: false,
+    name: 'Notes',
+    describeKind,
+    choose: () => assert.fail('nothing was asked'),
+  })
+  assert.equal(guard?.reasonKey, 'extensions.frame.closeGuard')
+  assert.equal(guard?.choices, undefined)
 })
