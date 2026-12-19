@@ -1,5 +1,6 @@
 //! Signing out of a subscription provider (spec 121 FR-010): the connection and the cached models
 //! go; the row, its id and the program stay; a reconnect reuses the row; a busy vendor is refused.
+//! What else names the models goes too (FR-019); `delete_cleanup_tests` covers those tables.
 
 use std::sync::Arc;
 

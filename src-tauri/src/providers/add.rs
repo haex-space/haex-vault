@@ -181,7 +181,7 @@ pub(crate) async fn add_with(
 /// Validates the user-controlled endpoint before it is stored or used for a request.
 /// Credentials and query/fragment data must stay in their dedicated fields and never become
 /// part of an endpoint URL.
-fn validate_openai_compatible_base_url(base_url: &str) -> Result<()> {
+pub(super) fn validate_openai_compatible_base_url(base_url: &str) -> Result<()> {
     let url = Url::parse(base_url.trim()).map_err(|_| HaexError::InvalidInput {
         reason: "openai_compatible provider requires a valid http(s) base_url".into(),
     })?;

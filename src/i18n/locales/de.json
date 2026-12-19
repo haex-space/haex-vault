@@ -1047,7 +1047,7 @@
       "refreshFailed": "Modelle konnten nicht aktualisiert werden",
       "signOut": "Abmelden",
       "signOutTitle": "Von {name} abmelden?",
-      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen. Freigaben und das Profil des Anbieters bleiben erhalten."
+      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen."
     },
     "autonomyMode": {
       "standardDescription": "Tool-Aufrufe durchlaufen dieselbe Freigabe-Regel wie bei allen anderen Modellen (Manuell/Automatisch/Plan, im Chat einstellbar).",
@@ -1984,7 +1984,8 @@
       "keyHint": "Viele Server im eigenen Netz brauchen keinen. HaexVault speichert ihn verschlüsselt im Tresor.",
       "addButton": "Hinzufügen",
       "adding": "Wird hinzugefügt …",
-      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Stimmt der Schlüssel nicht, entferne den Server und lege ihn neu an.",
+      "readFailed": "„{name}“ ist angelegt, aber seine Modelle ließen sich nicht lesen: {reason}. Adresse und Schlüssel kannst du in der Ansicht des Servers ändern.",
+      "changeReadFailed": "Gespeichert, aber die Modelle von „{name}“ ließen sich nicht lesen: {reason}. Die bisherigen Modelle bleiben.",
       "missing": "Diesen Server gibt es nicht mehr.",
       "withKey": "Mit Schlüssel",
       "withoutKey": "Ohne Schlüssel",
@@ -2009,7 +2010,14 @@
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
       "saveLevels": "Übernehmen",
-      "removeConfirm": "Server und seine Modelle entfernen?",
+      "removeTitle": "„{name}“ entfernen?",
+      "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
+      "keyTitle": "Zugangsschlüssel",
+      "keyStored": "Ein Schlüssel ist gespeichert. Er wird nicht angezeigt; gib einen neuen ein, um ihn zu ersetzen.",
+      "keyNone": "Es ist kein Schlüssel gespeichert.",
+      "keyReplace": "Neuer Schlüssel",
+      "keyReplaceHint": "Enter übernimmt den Schlüssel und liest die Modelle neu.",
+      "keyClear": "Schlüssel entfernen",
       "cancel": "Abbrechen",
       "remove": "Entfernen"
     },
@@ -3092,7 +3100,8 @@
       "provider": {
         "setEnabled": "Anbieter ein- oder ausschalten",
         "setDisplayName": "Anzeigenamen eines Anbieters festlegen",
-        "signOut": "Anbieter abmelden"
+        "signOut": "Anbieter abmelden",
+        "setConnection": "Adresse oder Schlüssel eines Servers ändern"
       }
     },
     "scopes": {

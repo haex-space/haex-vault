@@ -10,7 +10,8 @@ const DONE: JsonSchema = {
 }
 
 function provider(
-  spec: Pick<ActionDefinition, 'id' | 'description' | 'input'>,
+  spec: Pick<ActionDefinition, 'id' | 'description' | 'input'> &
+    Partial<Pick<ActionDefinition, 'result'>>,
 ): ActionDefinition {
   return {
     titleKey: `actions.${spec.id}`,
@@ -55,13 +56,49 @@ export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
     ...provider({
       id: 'settings.provider.signOut',
       description:
-        'Sign a subscription provider (claude, codex, abacusai) out: its stored credentials and cached models are removed; the provider, its program, grants and profile stay. Refused while a request or a sign-in of the vendor runs. User only.',
+        'Sign a subscription provider (claude, codex, abacusai) out: its stored credentials and cached models are removed, and so is everything that refers to them (grants to extensions, memberships of its models in agent profiles, default-model entries, chat favorites); the provider and its program stay. Refused while a request or a sign-in of the vendor runs. User only.',
       input: {
         type: 'object',
         properties: {
           vendor: { type: 'string', enum: ['claude', 'codex', 'abacusai'] },
         },
         required: ['vendor'],
+      },
+    }),
+    scope: 'guardrails',
+    agentCallable: false,
+  },
+  {
+    ...provider({
+      id: 'settings.provider.setConnection',
+      description:
+        'Change the address and/or the access key of an OpenAI-compatible model server and read its models again. The key is write-only: it is never returned. A failed read keeps the models read before and is reported as refreshError. User only.',
+      input: {
+        type: 'object',
+        properties: {
+          providerId: { type: 'string' },
+          baseUrl: { type: 'string' },
+          apiKey: { type: 'string' },
+          clearKey: {
+            type: 'boolean',
+            description: 'Remove the stored key; not with apiKey.',
+          },
+        },
+        required: ['providerId'],
+      },
+      result: {
+        type: 'object',
+        properties: {
+          modelCount: {
+            type: 'integer',
+            description: 'Absent when the models could not be read.',
+          },
+          refreshError: {
+            type: 'string',
+            description:
+              'Why the models could not be read; the change is kept.',
+          },
+        },
       },
     }),
     scope: 'guardrails',

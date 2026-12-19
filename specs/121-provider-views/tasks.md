@@ -193,8 +193,15 @@ then does the view hold every control.
   sign-in of the vendor runs); action `settings.provider.signOut` (guardrails, user only); a "Sign out" button with
   confirmation in the Status row, shown while connected; "connected" now means a stored row **with** credentials; e2e step in
   `abacus-connect`.
-- **D** `feat/121-d-endpoint-view`: `ModelServerView` in the frame (status, display name, connection with write-only key);
-  `settings.provider.setConnection`.
+- **D** `feat/121-d-endpoint-view` (built; stacked on C): command `set_provider_connection` (`providers/set_connection.rs`:
+  address validated as the add form does, key replace or `clear_key`, then a read of the models; a failed read keeps the earlier
+  models and comes back as `refreshError`; a switched-off endpoint is changed but not contacted); action
+  `settings.provider.setConnection` (guardrails, user only); `provider/EndpointStatusSection.vue` (status line, refresh and
+  delete in one row, display name, then `EndpointConnectionRows.vue`: address and write-only key); the remove dialog names
+  grants and profile membership (FR-019); `useEndpointConnection`; e2e `provider-connection`. Removing a provider of any
+  kind and signing out of a subscription provider (stage C's command, wired here) both call
+  `providers/delete_cleanup.rs` (FR-019): model rows, grants, default model, profile membership and favorites go in the
+  same transaction, chat history stays. The models list below stays as it was until stage E.
 - **E** `feat/121-e-models`: the Models section with filter, counts, stars (`useModelFavorites`), switches, enable all/disable
   all, add/edit/remove model; `models.user_added`; hidden-models preference; picker and lists honor it.
 - **F** `feat/121-f-add-search`: "Add provider" row and flow replacing the temporary add form; settings search keywords and

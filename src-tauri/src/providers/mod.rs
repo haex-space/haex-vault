@@ -26,6 +26,9 @@ pub(crate) mod connect_abacus;
 #[cfg(test)]
 mod connect_tests;
 pub mod delegate_credential;
+pub(crate) mod delete_cleanup;
+#[cfg(test)]
+mod delete_cleanup_tests;
 pub mod local;
 #[cfg(test)]
 mod openai_compatible_tests;
@@ -37,6 +40,9 @@ mod providers_tests;
 pub mod refresh_all;
 #[cfg(test)]
 mod refresh_all_tests;
+pub(crate) mod set_connection;
+#[cfg(test)]
+mod set_connection_tests;
 pub(crate) mod sign_out;
 #[cfg(test)]
 mod sign_out_tests;
@@ -237,6 +243,7 @@ async fn do_refresh_with(
     let fetched_at = now_ms();
     let provider_id = provider.id;
     let credentials = provider.credentials.clone();
+    let base_url = provider.base_url.clone();
     let rows: Vec<ModelRow> = fetched
         .into_iter()
         .map(|m| compose_model_row(provider_id, fetched_at, m))
@@ -248,7 +255,9 @@ async fn do_refresh_with(
             let Some(current) = storage::get_provider(tx, provider_id)? else {
                 return Ok(false);
             };
-            if current.credentials != credentials {
+            // A read that started at the old address or with the old key must not replace the
+            // models the new connection has read (spec 121 FR-017).
+            if current.credentials != credentials || current.base_url != base_url {
                 return Ok(false);
             }
             models_store::replace_provider_models(tx, provider_id, &rows)?;
@@ -257,7 +266,7 @@ async fn do_refresh_with(
         .await?;
     if !credentials_match {
         return Err(HaexError::InvalidInput {
-            reason: "provider credentials changed during model refresh; try again".into(),
+            reason: "provider connection changed during model refresh; try again".into(),
         });
     }
 
@@ -384,7 +393,10 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
         delegate_credential::delete(db, &vendor).await?;
     }
     if provider.is_some() {
+        // The models of a provider and everything that names one of them go with it (spec 121
+        // FR-019), whatever its kind; a model of a server that is added anew is read again.
         db.write(move |tx| {
+            delete_cleanup::remove_models_and_references(tx, id)?;
             storage::delete_provider(tx, id)?;
             Ok(())
         })

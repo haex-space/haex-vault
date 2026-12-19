@@ -191,6 +191,7 @@ macro_rules! command_list_with {
         delete_provider,
         set_provider_enabled,
         set_provider_display_name,
+        set_provider_connection,
         sign_out_cli_delegate,
         connect_cli_delegate,
         cancel_cli_delegate_connect,

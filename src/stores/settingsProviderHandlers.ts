@@ -54,6 +54,22 @@ export function registerSettingsProviderHandlers(
     )
     return done
   })
+  on('settings.provider.setConnection', async ({ input }) => {
+    const changed = await providers.setConnectionAsync({
+      providerId: String(input.providerId),
+      baseUrl: typeof input.baseUrl === 'string' ? input.baseUrl : undefined,
+      apiKey: typeof input.apiKey === 'string' ? input.apiKey : undefined,
+      clearKey: input.clearKey === true,
+    })
+    return {
+      ...(changed.modelCount === null
+        ? {}
+        : { modelCount: changed.modelCount }),
+      ...(changed.refreshError === null
+        ? {}
+        : { refreshError: changed.refreshError }),
+    }
+  })
   on('settings.provider.signOut', async ({ input }) => {
     await providers.signOutCliDelegateAsync(input.vendor as DelegateVendor)
     return done
