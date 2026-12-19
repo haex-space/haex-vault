@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::file_sync::model::{SyncRuleDeleteMode, SyncRuleDirection, SyncRulePlace};
+use crate::file_sync::place::SkipReason;
 use crate::files::SourceRef;
 
 #[path = "plan_file_rules_tests.rs"]
@@ -52,6 +53,15 @@ fn listing(files: &[(&str, u64, i64)]) -> Listing {
             .files
             .insert((*path).to_owned(), facts(*size, *mtime));
     }
+    listing
+}
+
+/// `listing` with `path` left out because it could not be read (FR-018).
+fn unreadable(files: &[(&str, u64, i64)], path: &str) -> Listing {
+    let mut listing = listing(files);
+    listing
+        .skipped
+        .push((path.to_owned(), SkipReason::NoAccess));
     listing
 }
 
