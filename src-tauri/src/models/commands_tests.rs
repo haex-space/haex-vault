@@ -98,6 +98,7 @@ async fn registration_keeps_the_vault_captured_before_a_transfer() {
         hf_filename: None,
         hf_revision: None,
         hf_revision_ref: None,
+        pinned: None,
     })
     .await
     .expect("register while another instance is active");
@@ -180,6 +181,7 @@ async fn registration_records_capabilities_derived_from_the_local_model_id() {
             hf_filename: None,
             hf_revision: None,
             hf_revision_ref: None,
+            pinned: None,
         })
         .await
         .expect("register model");
