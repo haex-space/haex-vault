@@ -130,7 +130,8 @@ async fn cancellation_kills_a_descendant_process_too() {
 
     let descendant_gone = tokio::time::timeout(std::time::Duration::from_secs(2), async {
         loop {
-            // `kill(pid, 0)` checks existence without sending a signal.
+            // SAFETY: `kill` with signal 0 only checks that the process exists; it sends nothing
+            // and touches no memory of ours.
             if unsafe { libc::kill(descendant_pid, 0) } != 0 {
                 break;
             }
