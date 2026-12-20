@@ -143,9 +143,9 @@ where
         return Err(HandshakeError::Refused(RejectCode::BadSignature));
     }
     if schema != local.schema {
-        return Err(halted(RejectCode::Incompatible, device_a));
+        return Err(halted(RejectCode::Incompatible, device_a, &lists));
     }
     let (lists, changed) = store_pushed(replica, local.vault, pushed, lists).await?;
     notify_applied(on_applied, changed);
-    admit(&lists, &device_a, &remote_endpoint, local).map_err(|code| halted(code, device_a))
+    admit(&lists, &device_a, &remote_endpoint, local).map_err(|code| halted(code, device_a, &lists))
 }
