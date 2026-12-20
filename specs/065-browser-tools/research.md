@@ -332,6 +332,13 @@ Downloads nicht lesen können. Der Download-Ordner des Systems erreicht das Rech
 Geräts“ ohne Ausnahme in der Regel, und der Nutzer findet die Dateien dort, wo ein Browser sie
 ablegt.
 
+**Nachtrag 2026-12-20** (#1336, SEC-6): `allowAndName` gilt für den ganzen Browser. Einen Download,
+den kein laufender `browser.download`-Aufruf übernimmt, bricht haex-vault sofort ab
+(`Browser.cancelDownload`); sonst könnte eine Seite mit einem endlosen Download die Platte füllen.
+Ein Aufruf folgt genau einem Download seines Tabs und bricht weitere ab. Das gilt auch für einen
+Download, den der Nutzer im Agenten-Browser selbst startet; er blieb bisher nur unter seiner GUID im
+Arbeitsverzeichnis liegen und verschwand mit ihm.
+
 ## R12 Grenzen
 
 **Entscheidung**: 5 Agenten-Tabs je Agent (FR-029), 30 s je Werkzeug (FR-030), Seitentext höchstens
