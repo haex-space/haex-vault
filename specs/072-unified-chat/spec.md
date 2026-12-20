@@ -274,8 +274,9 @@ afterwards.
    it shows progress; a failed transfer shows the reason and can be retried.
 6. **Given** a file larger than the chat accepts (FR-034), **When** Anna attaches it, **Then** HaexVault
    refuses it before sending and offers to share it as a file share (spec 056) instead.
-7. **Given** no Blossom-Server is chosen ("Keiner"), **When** Anna wants to attach a file, **Then**
-   attaching is not offered and a hint leads to the chat settings; text and contacts can still be sent.
+7. **Given** no Blossom-Server is chosen ("Keiner"), **When** Anna wants to attach a file at or below the chat
+   limit, **Then** attaching is not offered and a hint leads to the chat settings; text and contacts can still be sent.
+   A larger file remains attachable through the direct or own-storage path of spec 125.
 8. **Given** Ben received a file on his laptop, **When** he opens the conversation on his phone,
    **Then** the phone has downloaded it too (or downloads it on tap above the automatic limit) while it
    is on the Blossom-Server.
@@ -758,8 +759,10 @@ are in the input field.
   default only files up to 5 MB) MUST be fetched only on tap.
 - **FR-037**: Sending and receiving a file MUST show progress and, on failure, the reason and a retry; a
   transfer interrupted by closing the app MUST resume or restart after the next opening.
-- **FR-038**: Without a chosen Blossom-Server, attaching files MUST NOT be offered (US3 scenario 7); a
-  preset public Blossom-Server (nostr.download) is chosen by default; clearing the setting on purpose means none.
+- **FR-038**: Without a chosen Blossom-Server, attaching files that use the Blossom-Server MUST NOT be offered
+  (US3 scenario 7). Large files sent directly or over the user's own storage (spec 125) remain available without a
+  chosen Blossom-Server. A preset public Blossom-Server (nostr.download) is chosen by default; clearing the setting
+  on purpose means none.
 
 **Requests and blocking**
 

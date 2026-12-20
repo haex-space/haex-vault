@@ -147,8 +147,9 @@ others see "Nicht mehr verfügbar" and cannot start a download; repeat with a ch
 
 **Acceptance Scenarios**:
 
-1. **Given** a direct offer, **When** every device of every recipient that started a download has finished it, or
-   the offer reaches its end (FR-014), **Then** the sending device stops offering the file and the card says so.
+1. **Given** a direct offer, **When** every device of every recipient that started a download has finished it and
+   no recipient remains who has not downloaded it, or the offer reaches its end (FR-014), **Then** the sending device
+   stops offering the file and the card says so.
 2. **Given** a direct offer, **When** Anna taps "Nicht mehr anbieten", **Then** the sending device stops serving it at
    once, running downloads end, and recipients see "Nicht mehr verfügbar".
 3. **Given** a direct offer, **When** the original file is changed, moved or deleted on the sending device, **Then**
@@ -180,8 +181,8 @@ object is gone from the storage.
    leaves her device, her card shows the upload progress, and the message is delivered once the upload is complete.
 3. **Given** the upload is complete, **When** Anna closes her vault, **Then** Ben can still download the file during
    the offer, and his card shows no notice that Anna must be online.
-4. **Given** every device that downloaded the file confirmed it, or the offer ended, **When** Anna's vault is next
-   online, **Then** it removes the file from the storage.
+4. **Given** every device that received the message confirmed it has the file, or the offer ended, **When** Anna's
+   vault is next online, **Then** it removes the file from the storage.
 5. **Given** Anna has no storage that can be used for large files, **When** she attaches a large file, **Then** she is
    offered no choice and sees the direct path's notice only.
 
@@ -231,6 +232,10 @@ opens the chosen conversation with the file attached and the right notice.
   there is one.
 - **The storage refuses or is full**: the upload stops with the storage's reason as a toast; the card offers "Erneut
   versuchen" and "Direkt senden".
+- **An Android picked document loses access during a storage upload**: if the vault closes or the app restarts and
+  Android no longer grants access to the picked document, HaexVault asks Anna to pick the file again before resuming;
+  it restarts the upload because it cannot read the remaining parts. This is the exception to FR-023 for a source
+  that the device no longer lets HaexVault read; the vault does not stage a copy of the original file.
 - **Clock or expiry**: a recipient who opens the card after the offer ended sees "Nicht mehr verfügbar" and no
   download button.
 
@@ -241,7 +246,8 @@ opens the chosen conversation with the file attached and the right notice.
 **Attaching and choosing the path**
 
 - **FR-001**: A file above the chat limit MUST be accepted as an attachment and sent as a large file; spec 072 FR-034
-  no longer refuses it. Files at or below the chat limit MUST go over the Blossom-Server as before.
+  no longer refuses it. Files at or below the chat limit MUST go over the Blossom-Server as before. Large files use
+  the direct or own-storage path regardless of whether a Blossom-Server is chosen (spec 072 FR-038).
 - **FR-002**: A large file MUST go as a direct transfer unless the user chooses the storage transfer (FR-020).
 - **FR-003**: When the user has a storage that can be used for large files, attaching a large file MUST let the user
   choose between the direct transfer and the storage transfer before sending; the last choice is preselected.
@@ -284,14 +290,17 @@ opens the chosen conversation with the file attached and the right notice.
 **Storage transfer**
 
 - **FR-020**: A storage can be used for large files when it can hand out a time-limited download address that needs
-  no credentials (S3-compatible storages of spec 038 that support it). The settings MUST let the user pick such a
-  storage for large files, or none (the default). A storage that cannot do this MUST NOT be offered.
+  no credentials and is reachable by the recipient's devices (S3-compatible storages of spec 038 that support it).
+  The settings MUST let the user pick such a storage for large files, or none (the default). A storage that cannot
+  do this MUST NOT be offered.
 - **FR-021**: For a storage transfer, the sending device MUST encrypt the file with a key of its own before it leaves
   the device and upload it; credentials MUST NOT leave the user's devices, and the message MUST carry only the
   download address and the key.
 - **FR-022**: The message of a storage transfer MUST be delivered once the upload is complete; the sender's card MUST
   show the upload progress and then that the sender may go offline.
 - **FR-023**: An interrupted upload MUST continue from the last confirmed part after a break or a reopened vault.
+  If Android no longer grants access to a picked document after the vault closes or the app restarts, the user MUST
+  pick the file again and the upload restarts from the beginning.
 - **FR-024**: A storage offer MUST last as long as the download address is valid, seven days unless the storage allows
   less; the card names the end. Once every device that received the message confirmed it has the file, or when the offer
   ended, the sender's vault MUST remove the file from the storage when it is next online.
