@@ -9,14 +9,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use super::extension_suite::{
-    harvest, run_suite, CallFailure, ExtensionBackend, ExtensionRef, FailureKind,
-    HarvestBudget, RawRow, RawRows, MAX_BYTES, MAX_ROWS,
+    harvest, run_suite, CallFailure, ExtensionBackend, ExtensionRef, FailureKind, HarvestBudget,
+    RawRow, RawRows, MAX_BYTES, MAX_ROWS,
 };
 
-#[path = "extension_suite_timeout_tests.rs"]
-mod timeout_tests;
 #[path = "extension_suite_budget_tests.rs"]
 mod budget_tests;
+#[path = "extension_suite_timeout_tests.rs"]
+mod timeout_tests;
 
 fn extension() -> ExtensionRef {
     ExtensionRef {
@@ -356,10 +356,7 @@ async fn a_suite_is_called_and_read_without_deleting_before_results_are_retained
 
     assert_eq!(delivered.rows.len(), 2);
     assert!(delivered.dropped.is_empty());
-    assert_eq!(
-        backend.told(),
-        ["call run-1 files 5000", "read run-1 1000"]
-    );
+    assert_eq!(backend.told(), ["call run-1 files 5000", "read run-1 1000"]);
 }
 
 #[tokio::test]
@@ -374,7 +371,10 @@ async fn invalid_rows_are_returned_without_deleting_before_results_are_retained(
 
     assert!(delivered.rows.is_empty());
     assert_eq!(delivered.dropped.len(), 1);
-    assert!(!backend.told().iter().any(|entry| entry.starts_with("delete ")));
+    assert!(!backend
+        .told()
+        .iter()
+        .any(|entry| entry.starts_with("delete ")));
 }
 
 #[tokio::test]
@@ -401,7 +401,10 @@ async fn a_frame_that_does_not_start_is_a_failed_check_with_the_reason() {
         .contains("policy of the window"));
     assert!(row.tried.is_some());
     // Nothing was written; the run coordinator still owns cleanup after it stores the delivery.
-    assert!(!backend.told().iter().any(|entry| entry.starts_with("delete ")));
+    assert!(!backend
+        .told()
+        .iter()
+        .any(|entry| entry.starts_with("delete ")));
 }
 
 #[tokio::test]

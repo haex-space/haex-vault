@@ -34,8 +34,14 @@ async fn each_suite_call_uses_the_same_run_budget() {
     )
     .await;
 
-    assert_eq!(first_delivery.rows.len() + second_delivery.rows.len(), MAX_ROWS);
-    assert_eq!(reasons(&second_delivery), [("more than 500 rows".to_owned(), 100)]);
+    assert_eq!(
+        first_delivery.rows.len() + second_delivery.rows.len(),
+        MAX_ROWS
+    );
+    assert_eq!(
+        reasons(&second_delivery),
+        [("more than 500 rows".to_owned(), 100)]
+    );
 }
 
 #[test]
@@ -67,11 +73,14 @@ fn text_budget_is_shared_across_suite_harvests_of_one_run() {
     );
 
     assert!(first.rows.len() + second.rows.len() <= MAX_ROWS);
-    assert!(first
-        .rows
-        .iter()
-        .chain(&second.rows)
-        .map(|row| row.detail.as_ref().map_or(0, String::len))
-        .sum::<usize>() <= MAX_BYTES);
+    assert!(
+        first
+            .rows
+            .iter()
+            .chain(&second.rows)
+            .map(|row| row.detail.as_ref().map_or(0, String::len))
+            .sum::<usize>()
+            <= MAX_BYTES
+    );
     assert_eq!(reasons(&second), [("more than 256 KiB".to_owned(), 9)]);
 }
