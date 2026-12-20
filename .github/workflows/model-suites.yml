@@ -1,0 +1,238 @@
+name: Model suites
+
+# The tests that are ignored because they need a real model (#1336, TEST-2), on Linux with the files the
+# catalogs pin. The CI skips them; the release workflow calls this one, so no release goes out without
+# them. `workflow_dispatch` runs it on any branch; a pull request that changes this file runs it too.
+#
+# Ignored tests that need what a hosted runner does not have stay out (their `#[ignore]` says why):
+# `mtp_eval` (a GPU), `tts_spike_eval` (recordings of native speakers), `builtin_voices_speak` (a person
+# who listens), `two_hundred_sentences` and `verdicts` of `qwen_tts_eval` and `measure_everyday_voice`
+# of `model_tool_eval` (measurements of hours on a processor), `cli_delegate_*_live` (a claude or codex
+# login).
+
+on:
+  pull_request:
+    paths: ['.github/workflows/model-suites.yml']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-suites-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suites:
+    name: Model suites (linux-x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # One rustc of the `haex` crate takes up to ~9.6 GB; two at once exhaust the runner (`ci.yml`).
+      CARGO_BUILD_JOBS: 1
+      LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/target/sherpa-onnx-prebuilt/sherpa-onnx-v2.0.1-linux-x64-shared-lib/lib
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same packages and mirror as the Rust job of `ci.yml`.
+      - name: Install Linux build dependencies
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo sed -i \
+            -e 's|http://[^/]*\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://[^/]*\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
+            /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get update \
+            -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30
+          timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            cmake \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            libclang-dev
+
+      # The models take about 6 GB beside the build.
+      - name: Free unused Linux runner tools
+        run: |
+          sudo rm -rf \
+            /usr/local/lib/android \
+            /usr/share/dotnet \
+            /usr/local/share/boost \
+            /opt/ghc \
+            /usr/local/.ghcup
+          sudo apt-get clean
+          df -h /
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      # Restores the dependency cache main's CI saved; this workflow saves none of its own.
+      - name: Cache cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          cache-targets: false
+          save-if: false
+          shared-key: default-avx2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.19.0
+
+      - name: Fetch sherpa-onnx
+        run: node scripts/fetch-sherpa-onnx.ts
+
+      - name: Prepare sherpa-onnx Linux libraries
+        run: |
+          prebuilt=src-tauri/target/sherpa-onnx-prebuilt
+          rm -rf "$prebuilt"
+          mkdir -p "$prebuilt"
+          tar -xjf src-tauri/target/sherpa-onnx-archives/sherpa-onnx-v2.0.1-linux-x64-shared-lib.tar.bz2 -C "$prebuilt"
+
+      # Each model as its catalog pins it; the cache key is a hash of that pin, so a new pin fetches anew.
+      # Qwen3 4B is the smallest catalog model measured to call tools (spec 032).
+      - name: Read the pins
+        id: pins
+        run: |
+          set -euo pipefail
+          pin() {
+            local value
+            value=$(jq -c "$2" "$3")
+            test -n "$value"
+            echo "$1=$value" >> "$GITHUB_OUTPUT"
+            echo "$1-key=$(printf '%s' "$value" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          }
+          pin llm '.models[] | select(.id == "qwen3-4b-instruct-q4_k_m") | {hf_repo, hf_revision, hf_filename, sha256}' \
+            src-tauri/src/catalog/model_catalog.json
+          pin stt '.models[] | select(.id == "parakeet-primeline") | {hf_repo, hf_revision}' \
+            src-tauri/src/stt/stt_catalog.json
+          pin pocket '.models[] | select(.id == "pocket-de") | {hf_repo, hf_revision, hf_folder}' \
+            src-tauri/src/tts/tts_catalog.json
+          pin qwen-tts '.models[] | select(.id == "qwen3-tts-1.7b") | {hf_repo, hf_revision, hf_folder, files}' \
+            src-tauri/src/tts/tts_catalog.json
+
+      - name: Restore the models
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/models
+          key: test-models-${{ steps.pins.outputs.llm-key }}-${{ steps.pins.outputs.stt-key }}-${{ steps.pins.outputs.pocket-key }}-${{ steps.pins.outputs.qwen-tts-key }}
+
+      # The file names of a Parakeet and a Pocket model are those of `stt/files.rs` and `tts/files.rs`.
+      - name: Fetch the models
+        if: steps.restore.outputs.cache-hit != 'true'
+        env:
+          MODELS: ${{ runner.temp }}/models
+          LLM: ${{ steps.pins.outputs.llm }}
+          STT: ${{ steps.pins.outputs.stt }}
+          POCKET: ${{ steps.pins.outputs.pocket }}
+          QWEN_TTS: ${{ steps.pins.outputs.qwen-tts }}
+        run: |
+          set -euo pipefail
+          # fetch <pin> <folder in the repository or ""> <file> <target dir> [<sha256>]
+          fetch() {
+            local repo revision url
+            repo=$(jq -r .hf_repo <<< "$1")
+            revision=$(jq -r .hf_revision <<< "$1")
+            url="https://huggingface.co/$repo/resolve/$revision/${2:+$2/}$3"
+            mkdir -p "$4"
+            curl --fail --location --retry 3 --silent --show-error --output "$4/$3" "$url"
+            if [ -n "${5:-}" ]; then
+              echo "$5  $4/$3" | sha256sum --check --quiet
+            fi
+          }
+          fetch "$LLM" "" "$(jq -r .hf_filename <<< "$LLM")" "$MODELS/llm" "$(jq -r .sha256 <<< "$LLM")"
+          for file in encoder.int8.onnx encoder.int8.onnx.data decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+            fetch "$STT" "" "$file" "$MODELS/parakeet"
+          done
+          folder=$(jq -r .hf_folder <<< "$POCKET")
+          for file in lm_flow.int8.onnx lm_main.int8.onnx encoder.onnx decoder.int8.onnx \
+            text_conditioner.onnx vocab.json token_scores.json; do
+            fetch "$POCKET" "$folder" "$file" "$MODELS/pocket-de"
+          done
+          folder=$(jq -r .hf_folder <<< "$QWEN_TTS")
+          jq -r '.files[] | "\(.name) \(.sha256)"' <<< "$QWEN_TTS" | while read -r file sha256; do
+            fetch "$QWEN_TTS" "$folder" "$file" "$MODELS/qwen-tts" "$sha256"
+          done
+          du -sh "$MODELS"/*
+
+      # Saved right away, so a rerun after a failed test does not fetch them again.
+      - name: Save the models
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/models
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+
+      - name: Build the test binaries
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --no-run --lib
+          --test llamacpp_inference --test chat_tool_loop_permissions --test model_tool_eval --test qwen_tts_eval
+
+      - name: llama.cpp with a real model
+        env:
+          HAEX_TEST_GGUF: ${{ runner.temp }}/models/llm/${{ fromJSON(steps.pins.outputs.llm).hf_filename }}
+        run: |
+          set -euo pipefail
+          cargo test --manifest-path src-tauri/Cargo.toml --test llamacpp_inference -- --ignored --nocapture --test-threads=1
+          cargo test --manifest-path src-tauri/Cargo.toml --test chat_tool_loop_permissions -- --ignored --nocapture
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored --nocapture \
+            a_real_header_plans_the_target_context_on_12_gib a_real_file_reports_what_the_page_would_show
+
+      # Spec 032's measurement; the report goes with the run.
+      - name: Tool calling of the model
+        env:
+          HAEX_TEST_GGUF: ${{ runner.temp }}/models/llm/${{ fromJSON(steps.pins.outputs.llm).hf_filename }}
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --test model_tool_eval
+          -- --ignored --nocapture measure_tool_calling_of_one_model
+
+      - name: Upload the tool calling report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: model-tool-eval
+          path: src-tauri/target/eval/
+          if-no-files-found: ignore
+
+      - name: Speech recognition with Parakeet
+        env:
+          HAEX_PARAKEET_DIR: ${{ runner.temp }}/models/parakeet
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
+          -- --ignored --nocapture stt::sherpa_tests::
+
+      # The reference is the shipped voice `de-lena`.
+      - name: Speech output with Pocket TTS
+        env:
+          HAEX_TTS_MODEL_DIR: ${{ runner.temp }}/models/pocket-de
+          HAEX_TTS_REFERENCE: ${{ github.workspace }}/src-tauri/src/tts/voices/de-lena.wav
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
+          -- --ignored --nocapture pocket_speaks_and_follows_the_rate
+
+      - name: Speech output with Qwen3-TTS
+        env:
+          QWEN_TTS_DIR: ${{ runner.temp }}/models/qwen-tts
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --test qwen_tts_eval
+          -- --ignored --nocapture --test-threads=1 --skip two_hundred_sentences --skip verdicts
