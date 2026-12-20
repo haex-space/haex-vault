@@ -278,7 +278,7 @@ where
 
     let (walk_root, walk_executable) = (staging.to_path_buf(), executable.clone());
     let (executable_size, installed_files) =
-        tokio::task::spawn_blocking(move || installed_files(&walk_root, &walk_executable))
+        tokio::task::spawn_blocking(move || list_installed(&walk_root, &walk_executable))
             .await
             .map_err(|e| io_error("list installed files", e))??;
 
@@ -309,7 +309,7 @@ where
 
 /// The size of the program `executable` and every regular file below `staging`; refuses a package
 /// without its program or with anything but folders and regular files.
-fn installed_files(
+fn list_installed(
     staging: &Path,
     executable: &Path,
 ) -> Result<(u64, Vec<InstalledFile>), InstallError> {
