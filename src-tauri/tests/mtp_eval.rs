@@ -266,7 +266,7 @@ fn first_difference(a: &str, b: &str) -> Option<usize> {
 }
 
 #[test]
-#[ignore = "needs HAEX_TEST_GGUF (Gemma 4) and HAEX_LLAMACPP_DRAFTER (its mtp-*.gguf)"]
+#[ignore = "a measurement on a GPU: needs HAEX_TEST_GGUF (Gemma 4) and HAEX_LLAMACPP_DRAFTER (its mtp-*.gguf)"]
 fn mtp_spike() {
     let model = load(&path_from_env("HAEX_TEST_GGUF"));
     let drafter = load(&path_from_env("HAEX_LLAMACPP_DRAFTER"));
@@ -409,7 +409,7 @@ fn json_of(answer: &str) -> Option<serde_json::Value> {
 }
 
 #[test]
-#[ignore = "needs HAEX_TEST_GGUF (Gemma 4) and HAEX_LLAMACPP_DRAFTER (its mtp-*.gguf)"]
+#[ignore = "needs a GPU for the 1.3x of SC-001, HAEX_TEST_GGUF (Gemma 4) and HAEX_LLAMACPP_DRAFTER (its mtp-*.gguf)"]
 fn mtp_speed() {
     println!("== without the drafter");
     let plain = app_run(None);
