@@ -60,9 +60,7 @@ fn recommend_tiers_falls_back_when_hardware_unknown() {
     sorted_ids.sort_by(|a, b| {
         let ea = crate::catalog::get(a).unwrap();
         let eb = crate::catalog::get(b).unwrap();
-        ea.size_bytes
-            .cmp(&eb.size_bytes)
-            .then_with(|| a.cmp(b))
+        ea.size_bytes.cmp(&eb.size_bytes).then_with(|| a.cmp(b))
     });
     assert_eq!(tiers[0].entry.id, sorted_ids[0]);
 }

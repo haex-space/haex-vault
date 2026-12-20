@@ -28,7 +28,10 @@ fn a_file_of_another_size_is_refused() {
     let (_dir, path, mut pin) = staged(b"pinned model");
     pin.size_bytes += 1;
     let refused = verified_sha256("m", &path, Some(&pin)).expect_err("another size");
-    assert!(matches!(refused, HaexError::ModelDownload { .. }), "{refused:?}");
+    assert!(
+        matches!(refused, HaexError::ModelDownload { .. }),
+        "{refused:?}"
+    );
 }
 
 #[test]
