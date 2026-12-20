@@ -315,6 +315,7 @@ fn failed(
 /// The caller shares one `budget` across every suite of this extension in the run. This function
 /// leaves the extension buffer intact: the caller must persist the delivered rows to the core
 /// result store before deleting the extension's rows with [`ExtensionBackend::delete_rows`].
+#[allow(clippy::too_many_arguments)] // The inputs are the per-suite call and its shared run state.
 pub async fn run_suite(
     backend: &dyn ExtensionBackend,
     extension: &ExtensionRef,
