@@ -70,7 +70,7 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
 fn size_of(target: &DownloadTarget) -> Result<Option<u64>> {
     match target {
         DownloadTarget::Catalog { id } => crate::catalog::get(id)
-            .map(|entry| Some(entry.approx_size_bytes))
+            .map(|entry| Some(entry.size_bytes))
             .ok_or_else(|| HaexError::CatalogEntryNotFound { id: id.clone() }),
         DownloadTarget::Stt { id } => crate::stt::catalog::get(id)?
             .map(|entry| Some(entry.approx_size_bytes))

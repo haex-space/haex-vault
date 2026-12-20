@@ -8,7 +8,9 @@ name: Release
 #            the Windows and macOS platform probes, Android build and clippy. Unlike branch
 #            protection, which leaves the Android jobs optional, every one of them has to pass here,
 #   desktop  the installers for Linux, Windows and macOS (`desktop-release.yml`),
-#   android  the signed APKs (`android-release.yml`).
+#   android  the signed APKs (`android-release.yml`),
+#   llamacpp the llama.cpp engine on Windows and macOS with a real model (`llamacpp-platforms.yml`),
+#   models   the tests that need a real model, on Linux (`model-suites.yml`); the CI skips them.
 #
 # The builds run beside the CI to save time; `publish` waits for all of them. Only when every job
 # passed does it create the GitHub release (as a draft first, so nobody sees a half-filled one)
@@ -97,10 +99,20 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
+  llamacpp:
+    name: llama.cpp platforms
+    needs: guard
+    uses: ./.github/workflows/llamacpp-platforms.yml
+
+  models:
+    name: Model suites
+    needs: guard
+    uses: ./.github/workflows/model-suites.yml
+
   # A job of its own, so the write token never shares a job with a build or a signing key.
   publish:
     name: Publish the release
-    needs: [guard, ci, desktop, android]
+    needs: [guard, ci, desktop, android, llamacpp, models]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

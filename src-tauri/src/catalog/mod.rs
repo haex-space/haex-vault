@@ -4,8 +4,8 @@
 //! list, not a gate. The user can also enter an arbitrary HuggingFace
 //! `repo` + `filename` pair, or import a local GGUF. Model bytes are
 //! NEVER shipped with the app; the catalog only carries metadata (repo
-//! id, filename, approximate size, license) and the download itself
-//! runs at pick time.
+//! id, pinned commit, filename, size, hash, license) and the download
+//! itself runs at pick time.
 //!
 //! The JSON blob is embedded at compile time via `include_str!` and
 //! parsed once into a `OnceLock` so listing costs nothing after the
@@ -36,13 +36,16 @@ pub struct CatalogEntry {
     pub parameters: String,
     pub quantization: String,
     pub hf_repo: String,
+    /// Full commit SHA of the repository: the file is downloaded from this commit, never from `main`, and
+    /// the download is checked against `size_bytes` and `sha256`, like the drafter's
+    /// (`scripts/pin-model-catalog.ts` refreshes the three).
+    pub hf_revision: String,
     pub hf_filename: String,
     pub tokenizer_repo: String,
-    /// Approximate file size from the Hugging Face repo page. Rounded — the
-    /// actual `Content-Length` from the HuggingFace CDN is authoritative
-    /// and is captured on download into
-    /// `device_downloaded_models_no_sync.size_bytes`.
-    pub approx_size_bytes: u64,
+    /// Exact size of the file at `hf_revision`.
+    pub size_bytes: u64,
+    /// SHA-256 of the file at `hf_revision`, lowercase hex.
+    pub sha256: String,
     pub context_window: u64,
     pub license: String,
     /// `general.architecture` of the GGUF file. Only the catalog gate uses it (spec 070 FR-007): an entry
@@ -62,7 +65,7 @@ pub struct CatalogEntry {
     pub drafter: Option<CatalogDrafter>,
 }
 
-/// A drafter pinned to one immutable file (spec 079 research R2): unlike the model, it is never resolved
+/// A drafter pinned to one immutable file (spec 079 research R2), like its model: it is never resolved
 /// from `main`, and its download is checked against `size_bytes` and `sha256`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CatalogDrafter {
@@ -122,14 +125,6 @@ pub fn get(id: &str) -> Option<&'static CatalogEntry> {
         .find(|e| e.id == id)
 }
 
-/// Builds the HuggingFace resolve URL for a repo + filename. Uses the
-/// `main` revision on purpose — GGUFs in bartowski's repos are
-/// append-only per quantization, and pinning a revision requires
-/// enumerating the LFS pointer, which we do not do in the MVP.
-pub fn hf_resolve_url(repo: &str, filename: &str) -> String {
-    format!("https://huggingface.co/{repo}/resolve/main/{filename}")
-}
-
 /// Catalog entry enriched with the hardware fit classification. Shown
 /// on the onboarding suggestion list so the operator sees at a glance
 /// whether a model matches this device.
@@ -155,7 +150,7 @@ pub async fn list_catalog() -> Vec<CatalogEntryWithFit> {
             let fit = classify(
                 &hw,
                 ModelFitInputs {
-                    file_size_bytes: entry.approx_size_bytes,
+                    file_size_bytes: entry.size_bytes,
                     context_window: Some(entry.context_window),
                 },
             );
@@ -178,7 +173,7 @@ pub struct TierRecommendation {
 /// snapshot.
 ///
 /// Algorithm (see `contracts/tauri-commands.md` §catalog_recommend_tiers):
-/// 1. Sort candidates ascending by `(approx_size_bytes, id)`.
+/// 1. Sort candidates ascending by `(size_bytes, id)`.
 /// 2. `Easy` = smallest `Fits`; fallback smallest `Tight`, then
 ///    `Unknown`, then `TooBig`, in that total order.
 /// 3. `Sweet` = largest `Fits`; fallback: median candidate at
@@ -208,7 +203,7 @@ pub fn recommend_tiers(
             let fit = classify(
                 hw,
                 ModelFitInputs {
-                    file_size_bytes: entry.approx_size_bytes,
+                    file_size_bytes: entry.size_bytes,
                     context_window: Some(entry.context_window),
                 },
             );
@@ -216,6 +211,6 @@ pub fn recommend_tiers(
         })
         .collect();
     let picked =
-        crate::hardware::tiers::pick_three(candidates, |e| e.approx_size_bytes, |e| e.id.as_str())?;
+        crate::hardware::tiers::pick_three(candidates, |e| e.size_bytes, |e| e.id.as_str())?;
     Some(picked.map(|(tier, entry, fit)| TierRecommendation { tier, entry, fit }))
 }

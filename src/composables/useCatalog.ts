@@ -11,7 +11,9 @@ export interface CatalogEntry {
   hf_repo: string
   hf_filename: string
   tokenizer_repo: string
-  approx_size_bytes: number
+  hf_revision: string
+  size_bytes: number
+  sha256: string
   context_window: number
   license: string
   /** Only there to try: listed and downloadable, never suggested by onboarding. */

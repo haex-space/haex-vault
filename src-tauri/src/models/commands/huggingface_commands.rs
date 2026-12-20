@@ -116,7 +116,16 @@ pub async fn install_huggingface_update(
         force_too_big: Some(true),
         force_repair: None,
     };
-    download_from_hf_inner(app, state, downloads, args, SourceKind::Huggingface, false).await
+    download_from_hf_inner(
+        app,
+        state,
+        downloads,
+        args,
+        SourceKind::Huggingface,
+        false,
+        None,
+    )
+    .await
 }
 
 /// `check_huggingface_model_updates` (contracts/tauri-commands.md). Only

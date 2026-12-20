@@ -356,10 +356,12 @@ A release is a tag `v<version>` on a commit of `main`:
 The tag starts `.github/workflows/release.yml`. It first checks that the tag
 is on `main` and equals the version, then runs, side by side, the whole CI
 (including the Android end-to-end suite and the Windows and macOS platform
-probes, which branch protection leaves optional), the desktop installers and
-the signed APKs. Only when every job passed does it create the GitHub release
-and attach all files with `SHA256SUMS.txt`; until then no release exists. A
-flaky job is repeated with "Re-run failed jobs" of the run.
+probes, which branch protection leaves optional), the desktop installers, the
+signed APKs, the llama.cpp engine with a real model on Windows and macOS
+(`llamacpp-platforms.yml`) and the tests the CI skips because they need a real
+model (`model-suites.yml`). Only when every job passed does it create the
+GitHub release and attach all files with `SHA256SUMS.txt`; until then no
+release exists. A flaky job is repeated with "Re-run failed jobs" of the run.
 
 ### Desktop releases
 

@@ -21,9 +21,11 @@ function standIn(id: string, sizeBytes: number) {
     parameters: '1M',
     quantization: 'Q4_K_M',
     hf_repo: `e2e/${id}`,
+    hf_revision: '0'.repeat(40),
     hf_filename: `${id}.gguf`,
     tokenizer_repo: `e2e/${id}`,
-    approx_size_bytes: sizeBytes,
+    size_bytes: sizeBytes,
+    sha256: '0'.repeat(64),
     context_window: 4096,
     license: 'none',
   }

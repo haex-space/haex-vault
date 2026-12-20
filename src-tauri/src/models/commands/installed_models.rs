@@ -71,6 +71,7 @@ pub async fn import_model_from_file(
         hf_filename: None,
         hf_revision: None,
         hf_revision_ref: None,
+        pinned: None,
     })
     .await
 }
