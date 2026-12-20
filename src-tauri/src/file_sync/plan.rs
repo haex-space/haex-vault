@@ -264,7 +264,15 @@ impl<'i, 'p> Planner<'i, 'p> {
             .chain(inputs.target.files.keys())
             .map(String::as_str)
             .chain(self.state.keys().copied())
-            .filter(|path| !self.excluded(path))
+            .filter(|path| {
+                !self.excluded(path)
+                    && !inputs
+                        .source
+                        .skipped
+                        .iter()
+                        .chain(&inputs.target.skipped)
+                        .any(|(skipped, _)| skipped == *path)
+            })
             .collect()
     }
 
