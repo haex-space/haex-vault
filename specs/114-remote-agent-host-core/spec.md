@@ -164,8 +164,9 @@ refusal reason, each checked for "no effect" or "effect exactly once".
    **Given** a message past its expiry by less than the clock skew tolerance, **Then** it is accepted.
 7. **Given** a sender that is not on the host's list of accepted controllers, **When** it sends any command, **Then** it
    is refused and logged.
-8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
-   **Then** it is refused; a path or command line from the controller is never interpreted.
+8. **Given** a start command that names an unknown project id or an agent the host does not list, or carries a path or a
+   command line, **When** it arrives, **Then** it is refused; a path or command line from the controller is never
+   interpreted.
 9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
    **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
 
@@ -312,7 +313,7 @@ without repeating the spike.
   bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
   from N, and fetch a stored output whole. Every supported command MUST be answered with exactly one result, "accepted" or
   a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
-  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
+  `notAllowed`, `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
   `hostRestarted`). The result of an `output` that needs an upload is appended when the upload ends (FR-016). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
   host MUST NOT retry that uncertain control call. Accepted `answer` and `instruction` commands reach the agent in the order
@@ -323,7 +324,8 @@ without repeating the spike.
   that is not held, or is lost in a restart, and a command of a sender not on the list beyond its first (FR-009), are the
   exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
-  looks up in its own configuration; an unknown id is refused.
+  looks up in its own configuration; an unknown id is refused. Its agent MUST be one the host's configuration lists; an
+  unknown agent is refused as `unknownAgent` and never reaches the launcher.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
   others, within a bound: the first `UNLISTED_SENDERS_MAX` (32) senders not on the list that are recorded each get the
   `notAllowed` result only for their first command, even if the limit has since filled; later senders and every later
