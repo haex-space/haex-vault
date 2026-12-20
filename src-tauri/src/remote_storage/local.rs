@@ -75,14 +75,18 @@ impl LocalStore {
             .expect("uploads")
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
-        let path = match resolve_below(&root(access), key) {
-            Ok(path) => path,
-            Err(error) => {
-                let _ = fs::remove_file(&part);
-                return Err(error);
-            }
-        };
-        blocking(deadline, move || settle_if_absent(&part, &path)).await
+        let (root, key) = (root(access), key.to_owned());
+        blocking(deadline, move || {
+            let path = match resolve_below(&root, &key) {
+                Ok(path) => path,
+                Err(error) => {
+                    let _ = fs::remove_file(&part);
+                    return Err(error);
+                }
+            };
+            settle_if_absent(&part, &path)
+        })
+        .await
     }
 }
 
@@ -113,10 +117,10 @@ impl ObjectStore for LocalStore {
         body: Vec<u8>,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let path = resolve_below(&root(access), key)?;
-        let folder = key.ends_with('/');
+        let (root, key) = (root(access), key.to_owned());
         blocking(deadline, move || {
-            if folder {
+            let path = resolve_below(&root, &key)?;
+            if key.ends_with('/') {
                 fs::create_dir_all(&path).map_err(error_of)
             } else {
                 write_whole(&path, &body)
@@ -132,8 +136,9 @@ impl ObjectStore for LocalStore {
         max_bytes: usize,
         deadline: Instant,
     ) -> Result<Vec<u8>, StorageError> {
-        let path = resolve(&root(access), key)?;
+        let (root, key) = (root(access), key.to_owned());
         blocking(deadline, move || {
+            let path = resolve(&root, &key)?;
             let meta = fs::metadata(&path).map_err(error_of)?;
             if usize::try_from(meta.len()).map_or(true, |len| len > max_bytes) {
                 return Err(StorageError::TooLarge);
@@ -158,8 +163,12 @@ impl ObjectStore for LocalStore {
             |dir| {
                 let base = base.clone();
                 async move {
-                    let path = resolve(&base, &dir)?;
-                    match blocking(deadline, move || read_entries(&path)).await {
+                    // Only a folder that is not there counts as empty, not a root that is not.
+                    let read = blocking(deadline, move || {
+                        let path = resolve(&base, &dir)?;
+                        Ok(read_entries(&path))
+                    });
+                    match read.await? {
                         // A prefix may name no folder at all, as on S3.
                         Err(StorageError::NotFound) => Ok(Vec::new()),
                         other => other,
@@ -179,10 +188,10 @@ impl ObjectStore for LocalStore {
         key: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let path = resolve_below(&root(access), key)?;
-        let folder = key.ends_with('/');
+        let (root, key) = (root(access), key.to_owned());
         blocking(deadline, move || {
-            let removed = if folder {
+            let path = resolve_below(&root, &key)?;
+            let removed = if key.ends_with('/') {
                 fs::remove_dir(&path)
             } else {
                 fs::remove_file(&path)
@@ -208,8 +217,9 @@ impl ObjectStore for LocalStore {
         key: &str,
         deadline: Instant,
     ) -> Result<ObjectHead, StorageError> {
-        let path = resolve(&root(access), key)?;
+        let (root, key) = (root(access), key.to_owned());
         blocking(deadline, move || {
+            let path = resolve(&root, &key)?;
             let meta = fs::metadata(&path).map_err(error_of)?;
             Ok(ObjectHead {
                 size: if meta.is_dir() { 0 } else { meta.len() },
@@ -228,7 +238,8 @@ impl ObjectStore for LocalStore {
         len: u64,
         deadline: Instant,
     ) -> Result<Box<dyn tokio::io::AsyncRead + Send + Unpin>, StorageError> {
-        let path = resolve(&root(access), key)?;
+        let (root, key) = (root(access), key.to_owned());
+        let path = blocking(deadline, move || resolve(&root, &key)).await?;
         let opened = async {
             let mut file = tokio::fs::File::open(&path).await.map_err(error_of)?;
             file.seek(SeekFrom::Start(start)).await.map_err(error_of)?;
@@ -247,8 +258,8 @@ impl ObjectStore for LocalStore {
         max: usize,
         deadline: Instant,
     ) -> Result<DirListing, StorageError> {
-        let path = resolve(&root(access), prefix)?;
-        let entries = blocking(deadline, move || read_entries(&path)).await?;
+        let (root, key) = (root(access), prefix.to_owned());
+        let entries = blocking(deadline, move || read_entries(&resolve(&root, &key)?)).await?;
         if entries.len() > max {
             return Err(StorageError::TooLarge);
         }
@@ -278,9 +289,10 @@ impl ObjectStore for LocalStore {
         to: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let from = resolve(&root(access), from)?;
-        let to = resolve_below(&root(access), to)?;
+        let (root, from, to) = (root(access), from.to_owned(), to.to_owned());
         blocking(deadline, move || {
+            let from = resolve(&root, &from)?;
+            let to = resolve_below(&root, &to)?;
             make_parent(&to)?;
             let part = part_of(&to);
             if let Err(error) = fs::copy(&from, &part) {
@@ -304,9 +316,10 @@ impl ObjectStore for LocalStore {
         to: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let from = resolve_below(&root(access), from)?;
-        let to = resolve_below(&root(access), to)?;
+        let (root, from, to) = (root(access), from.to_owned(), to.to_owned());
         blocking(deadline, move || {
+            let from = resolve_below(&root, &from)?;
+            let to = resolve_below(&root, &to)?;
             make_parent(&to)?;
             fs::rename(&from, &to).map_err(error_of)
         })
@@ -320,8 +333,9 @@ impl ObjectStore for LocalStore {
         prefix: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let path = resolve_below(&root(access), prefix)?;
+        let (root, prefix) = (root(access), prefix.to_owned());
         blocking(deadline, move || {
+            let path = resolve_below(&root, &prefix)?;
             let removed = match fs::symlink_metadata(&path) {
                 Ok(meta) if meta.is_dir() => fs::remove_dir_all(&path),
                 Ok(_) => fs::remove_file(&path),
@@ -342,8 +356,9 @@ impl ObjectStore for LocalStore {
         key: &str,
         deadline: Instant,
     ) -> Result<String, StorageError> {
-        let path = resolve_below(&root(access), key)?;
+        let (root, key) = (root(access), key.to_owned());
         let part = blocking(deadline, move || {
+            let path = resolve_below(&root, &key)?;
             make_parent(&path)?;
             let part = part_of(&path);
             fs::File::create(&part).map_err(error_of)?;
@@ -393,20 +408,18 @@ impl ObjectStore for LocalStore {
             .expect("uploads")
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
-        let path = match resolve_below(&root(access), key) {
-            Ok(path) => path,
-            Err(error) => {
-                let _ = fs::remove_file(&part);
-                return Err(error);
-            }
-        };
+        let (root, key) = (root(access), key.to_owned());
+        let resolved = blocking(deadline, move || resolve_below(&root, &key)).await;
         // Do not start the rename after the deadline has already passed. Otherwise the timeout
         // can win while the blocking rename creates the final object, leaving cleanup to race
         // with the caller's next operation.
-        if Instant::now() >= deadline {
-            let _ = fs::remove_file(&part);
-            return Err(StorageError::TimedOut);
-        }
+        let path = match resolved {
+            Ok(path) if Instant::now() < deadline => path,
+            failed => {
+                let _ = tokio::task::spawn_blocking(move || fs::remove_file(part)).await;
+                return Err(failed.err().unwrap_or(StorageError::TimedOut));
+            }
+        };
         let cleanup = path.clone();
         let work = tokio::task::spawn_blocking(move || settle(&part, &path));
         let (result_tx, result_rx) = tokio::sync::oneshot::channel();
