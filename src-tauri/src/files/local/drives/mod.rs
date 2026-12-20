@@ -185,6 +185,7 @@ pub fn space(path: &Path) -> Option<(u64, u64)> {
         let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
         // SAFETY: `stats` is plain data the call fills; `c_path` is NUL-terminated and outlives it.
         let mut stats: libc::statvfs = unsafe { std::mem::zeroed() };
+        // SAFETY: `c_path` is a valid C string and `stats` is writable for the duration of the call.
         if unsafe { libc::statvfs(c_path.as_ptr(), &mut stats) } != 0 {
             return None;
         }
