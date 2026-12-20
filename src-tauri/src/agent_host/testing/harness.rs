@@ -120,7 +120,9 @@ impl HostHarness {
         let clock = ManualClock::new(START_MS);
         let controllers: Vec<PeerKey> = (1..=controllers).map(|n| PeerKey([n; 32])).collect();
         let config = controllers.iter().fold(
-            HostConfig::new(max_sessions).with_project(PROJECT, project_dir),
+            HostConfig::new(max_sessions)
+                .with_project(PROJECT, project_dir)
+                .with_agent("fake"),
             |config, key| config.accept_controller(*key),
         );
         let relay = Arc::new(InMemoryRelay::new(clock.clock(), relay_seed));

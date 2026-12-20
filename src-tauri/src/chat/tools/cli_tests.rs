@@ -130,7 +130,8 @@ async fn cancellation_kills_a_descendant_process_too() {
 
     let descendant_gone = tokio::time::timeout(std::time::Duration::from_secs(2), async {
         loop {
-            // `kill(pid, 0)` checks existence without sending a signal.
+            // SAFETY: `kill` with signal 0 only checks that the process exists; it sends nothing
+            // and touches no memory of ours.
             if unsafe { libc::kill(descendant_pid, 0) } != 0 {
                 break;
             }
@@ -201,6 +202,62 @@ async fn ending_the_registry_ends_a_running_command_without_the_tools_own_cancel
         .expect("the command ended once its group was killed")
         .expect("the tool task ends");
     assert!(result.is_error, "a killed command is not a success");
+}
+
+/// A command never reads the app's own stdin (#1336 CHAT-4): one that waits for input would block
+/// until the timeout, and one of an app started from a terminal would take what the person types
+/// there. This test binary's own stdin is often `/dev/null` already, so the check runs in a copy of
+/// it whose stdin is a pipe with a line waiting.
+#[cfg(unix)]
+#[test]
+fn a_command_reads_nothing_from_the_apps_stdin() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut probe = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "chat::tools::cli_tests::stdin_probe",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    probe
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"typed into the app's terminal\n")
+        .unwrap();
+    let output = probe.wait_with_output().unwrap();
+    let report = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.status.success(), "{report}");
+    assert!(
+        report.contains("1 passed"),
+        "the probe did not run: {report}"
+    );
+}
+
+/// Run by [`a_command_reads_nothing_from_the_apps_stdin`] with a stdin of its own.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "run by a_command_reads_nothing_from_the_apps_stdin"]
+async fn stdin_probe() {
+    let result = CliTool::default()
+        .execute(
+            serde_json::json!({ "command": "read -r line; printf '[%s]' \"$line\"" }),
+            CancellationToken::new(),
+        )
+        .await;
+    assert!(!result.is_error, "{}", result.content);
+    assert_eq!(result.content.trim(), "[]");
 }
 
 #[test]

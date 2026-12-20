@@ -5,7 +5,7 @@
 // molecule `haex-vault`. Every workflow that installs SDK packages must name exactly the devShell's
 // packages, the same Rust channel, and only Android targets the devShell has.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 interface AndroidVersions {
@@ -160,6 +160,73 @@ test('the CI workflows use the devShell versions', () => {
   for (const path of android) {
     assert.deepEqual(
       mismatches(devshell, fromWorkflow(readFileSync(path, 'utf8'))),
+      [],
+      path,
+    )
+  }
+})
+
+// Issue #1336 (CI-4): a `dtolnay/rust-toolchain` step without `toolchain:` installs the current
+// stable, so `clippy -D warnings` or `cargo fmt --check` can turn red without a code change. Every
+// such step in every workflow must name the devShell's channel, not only the Android ones above.
+/** The `dtolnay/rust-toolchain` steps of a workflow whose `toolchain:` is not `channel`. */
+function unpinnedToolchains(workflow: string, channel: string): string[] {
+  const lines = workflow.split('\n')
+  const indent = (line: string): number => /^\s*/.exec(line)![0].length
+  const problems: string[] = []
+  lines.forEach((line, index) => {
+    if (!/uses:\s*dtolnay\/rust-toolchain/.test(line)) return
+    const stepIndent = indent(line)
+    let toolchain: string | null = null
+    for (const next of lines.slice(index + 1)) {
+      if (next.trim() === '') continue
+      if (indent(next) < stepIndent) break
+      if (/^\s*- /.test(next) && indent(next) <= stepIndent) break
+      toolchain =
+        /^\s*toolchain:\s*['"]?([^'"\s#]+)/.exec(next)?.[1] ?? toolchain
+    }
+    if (toolchain !== channel)
+      problems.push(`line ${index + 1}: toolchain ${toolchain} ≠ ${channel}`)
+  })
+  return problems
+}
+
+test('a rust-toolchain step without the devShell channel is reported', () => {
+  const workflow = `
+    steps:
+      - name: Pinned
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          components: rustfmt, clippy
+      - name: Floating
+        uses: dtolnay/rust-toolchain@master
+        with:
+          components: rustfmt, clippy
+      - uses: dtolnay/rust-toolchain@master
+      - name: Next step
+        run: echo toolchain: 1.98.1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.97.0'`
+  assert.deepEqual(unpinnedToolchains(workflow, '1.98.1'), [
+    'line 9: toolchain null ≠ 1.98.1',
+    'line 12: toolchain null ≠ 1.98.1',
+    'line 15: toolchain 1.97.0 ≠ 1.98.1',
+  ])
+})
+
+test('every workflow pins the Rust toolchain to the devShell channel', () => {
+  const channel = fromDevshell(
+    '',
+    readFileSync('.devshell/rust-toolchain.toml', 'utf8'),
+  ).rustChannel
+  assert.ok(channel, '.devshell/rust-toolchain.toml names no channel')
+  for (const name of readdirSync('.github/workflows')) {
+    if (!/\.ya?ml$/.test(name)) continue
+    const path = `.github/workflows/${name}`
+    assert.deepEqual(
+      unpinnedToolchains(readFileSync(path, 'utf8'), channel),
       [],
       path,
     )

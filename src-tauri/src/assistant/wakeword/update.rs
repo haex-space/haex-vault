@@ -210,13 +210,15 @@ async fn fetch_manifest(root: &Path) -> Result<Manifest> {
     download_to_file(&url("main", "update.json"), path.clone(), |_| {})
         .await
         .map_err(|e| failed("look for an update", e))?;
-    let text = std::fs::read_to_string(&path);
-    let _ = std::fs::remove_file(&path);
+    let text = tokio::fs::read_to_string(&path).await;
+    let _ = tokio::fs::remove_file(&path).await;
     Manifest::parse(&text.map_err(|e| failed("look for an update", e))?)
 }
 
 async fn update(root: PathBuf) -> Result<()> {
-    std::fs::create_dir_all(&root).map_err(|e| failed("create the folder", e))?;
+    tokio::fs::create_dir_all(&root)
+        .await
+        .map_err(|e| failed("create the folder", e))?;
     let manifest = fetch_manifest(&root).await?;
     let in_use = tauri::async_runtime::spawn_blocking({
         let root = root.clone();

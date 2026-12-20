@@ -84,8 +84,11 @@ jobs:
       - name: Enable corepack
         run: corepack enable
 
+      # No install scripts (issue #1336, SEC-12): the build needs none of the packages' scripts, and
+      # it does the root `postinstall` itself (`nuxt generate` prepares Nuxt, "Fetch sherpa-onnx"
+      # fetches the libraries).
       - name: Install frontend dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

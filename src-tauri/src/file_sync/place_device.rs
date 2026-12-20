@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use super::place::{split, trash_path, unreachable, Facts, Listing, Place, SkipReason, Trashed};
+use crate::files::local::edit::same_entry;
 use crate::files::local::ops::io_error;
 use crate::files::transfer::local::CHUNK;
 use crate::files::transfer::remote::Side;
@@ -206,9 +207,15 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Moves `from` to `to`, refusing a name that is taken: a file that appeared after the listing, or
+/// one the listing knows by another case on a file system that ignores case. A change of case of
+/// the file itself goes through.
 fn move_file(from: &Path, to: &Path) -> Result<(), FilesError> {
     if let Some(parent) = to.parent() {
         std::fs::create_dir_all(parent).map_err(|error| io_error(error, parent))?;
+    }
+    if std::fs::symlink_metadata(to).is_ok() && !same_entry(from, to) {
+        return Err(FilesError::new(FilesErrorCode::Exists, "the name is taken"));
     }
     std::fs::rename(from, to).map_err(|error| io_error(error, from))
 }

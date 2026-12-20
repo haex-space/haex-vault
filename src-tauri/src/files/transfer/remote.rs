@@ -228,7 +228,11 @@ impl Run<'_, '_> {
     /// Where a file goes, after asking when its name is taken; `None` to skip it.
     fn resolve(&mut self, rel: &[String]) -> Result<Option<Place>, Stop> {
         let place = self.place_of(rel, false)?;
-        if self.job.known_free && matches!(place, Place::Key(_)) {
+        // Only an object storage is not asked; a tree may take another case as the name (R9).
+        let objects = self
+            .target_storage()
+            .is_some_and(|f| !f.access().location.is_tree());
+        if self.job.known_free && objects && matches!(place, Place::Key(_)) {
             return Ok(Some(place));
         }
         if !self.taken(&place)? {

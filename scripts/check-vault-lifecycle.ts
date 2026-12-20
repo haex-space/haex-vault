@@ -196,8 +196,10 @@ function loadIndexPage(
   dom: ReturnType<typeof fakeDom>,
   activeName: string | null = null,
   languageLoad: () => Promise<void> = async () => {},
+  languageShow: () => Promise<void> = async () => {},
 ) {
   let synced = 0
+  const toasts: string[] = []
   const navigations: string[] = []
   const events: string[] = []
   const colorScheme = { startSystem() {} }
@@ -215,35 +217,42 @@ function loadIndexPage(
     onSelect: (name: string) => void
     onUnlocked: (name: string) => Promise<void>
     onCreated: (name: string) => Promise<void>
-  }>('src/pages/index.vue', ['onSelect', 'onUnlocked', 'onCreated'], {
-    imports: { 'vue-sonner': { toast: { error: () => {} } } },
-    useInstancesStore: () => store,
-    useColorScheme: () => colorScheme,
-    useInstance: () => ({
-      activeNameAsync: async () => activeName,
-    }),
-    useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
-    usePickedFile: () => ({
-      pickOneAsync: async () => null,
-      nameOfAsync: async () => '',
-    }),
-    useLanguage: () => ({
-      language: { value: 'en' },
-      options: [],
-      showAsync: async () => {},
-      loadAsync: async () => {
-        events.push('language')
-        await languageLoad()
+    chooseLanguage: (value: string) => Promise<void>
+  }>(
+    'src/pages/index.vue',
+    ['onSelect', 'onUnlocked', 'onCreated', 'chooseLanguage'],
+    {
+      imports: {
+        'vue-sonner': { toast: { error: (m: string) => toasts.push(m) } },
       },
-    }),
-    navigateTo: (path: string) => {
-      navigations.push(path)
-      events.push(`navigate ${path}`)
+      useInstancesStore: () => store,
+      useColorScheme: () => colorScheme,
+      useInstance: () => ({
+        activeNameAsync: async () => activeName,
+      }),
+      useDeviceLink: () => ({ pausedVaultsAsync: async () => [] }),
+      usePickedFile: () => ({
+        pickOneAsync: async () => null,
+        nameOfAsync: async () => '',
+      }),
+      useLanguage: () => ({
+        language: { value: 'en' },
+        options: [],
+        showAsync: languageShow,
+        loadAsync: async () => {
+          events.push('language')
+          await languageLoad()
+        },
+      }),
+      navigateTo: (path: string) => {
+        navigations.push(path)
+        events.push(`navigate ${path}`)
+      },
+      window: dom.window,
+      document: dom.document,
     },
-    window: dom.window,
-    document: dom.document,
-  })
-  return { ...page, syncCount: () => synced, navigations, events }
+  )
+  return { ...page, syncCount: () => synced, navigations, events, toasts }
 }
 
 // Spec 042 (FR-009): the vault's language applies before its workspace (or the alias wizard the
@@ -272,6 +281,19 @@ test('pages/index.vue opens the vault even when reading its language fails', asy
     console.error = logged
   }
   assert.deepEqual(page.navigations, ['/workspace/vault-a'])
+})
+
+test('pages/index.vue shows a failed change of the language as a toast', async () => {
+  const page = loadIndexPage(
+    fakeDom(),
+    null,
+    async () => {},
+    async () => {
+      throw new Error('locale missing')
+    },
+  )
+  await page.chooseLanguage('de')
+  assert.deepEqual(page.toasts, ['landing.languageFailed'])
 })
 
 test('pages/index.vue recovers the active vault after a frontend reload', async () => {

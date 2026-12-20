@@ -31,7 +31,8 @@ pub struct OneTransfer<'a> {
     /// Whether the plan expects an entry of that name in `folder`.
     pub replaces: bool,
     /// The caller listed `folder` for this run: a name the plan does not expect there is taken as
-    /// free, and a storage is not asked first. A caller that did not list it passes `false`.
+    /// free, and an object storage is not asked first. A caller that did not list it passes
+    /// `false`.
     pub known_free: bool,
     /// Whether the user agreed that files of an encrypted folder are stored decrypted at the
     /// target (spec 048 FR-019, spec 061 FR-030a).

@@ -12,11 +12,12 @@ scenario('provider-add', {}, async (ctx) => {
   await createAndUnlock(instance, { name: 'provider-add-vault' })
   const server = await ctx.provider()
 
+  // Every vault holds the local models' provider from its creation on; only added ones count.
   const storedProviders = async () =>
-    unwrap<{ id: string; adapter: string | null }[]>(
+    unwrap<{ id: string; kind: string; adapter: string | null }[]>(
       'list_providers',
       await instance.invoke('list_providers', {}),
-    )
+    ).filter((p) => p.kind !== 'local')
   const openList = async () => {
     const opened = await runAction(instance, 'wm.app.open', {
       appId: 'system.settings',

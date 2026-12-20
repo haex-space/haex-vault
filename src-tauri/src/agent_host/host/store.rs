@@ -252,7 +252,8 @@ impl Store {
         })
     }
 
-    /// Removes retained results and read-only log entries older than 30 days.
+    /// Removes retained results, read-only log entries and those of ignored messages older than 30
+    /// days.
     pub fn prune(&self) -> Result<Pruned, StoreError> {
         self.transaction(|tx| tx.prune())
     }

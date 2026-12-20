@@ -157,14 +157,16 @@ refusal reason, each checked for "no effect" or "effect exactly once".
 4. **Given** a start command older than the start validity (10 min by default), **When** it arrives, **Then** it is
    refused as "expired" and no agent starts; **When** the same wish is sent again with fresh time and nonce, **Then** it is
    accepted.
-5. **Given** an accepted message, **When** the same message (same nonce) arrives again within its validity, **Then** it is
-   refused as a replay for that same sender; this also holds after the host restarted in between.
+5. **Given** an accepted message, or one refused after its validity was checked, **When** the same message (same nonce)
+   arrives again within its validity, **Then** it is refused as a replay for that same sender; this also holds after the
+   host restarted in between.
 6. **Given** a message whose expiry has passed but the relay delivered it, **When** it arrives, **Then** it is refused;
    **Given** a message past its expiry by less than the clock skew tolerance, **Then** it is accepted.
 7. **Given** a sender that is not on the host's list of accepted controllers, **When** it sends any command, **Then** it
    is refused and logged.
-8. **Given** a start command that names an unknown project id, or carries a path or a command line, **When** it arrives,
-   **Then** it is refused; a path or command line from the controller is never interpreted.
+8. **Given** a start command that names an unknown project id or an agent the host does not list, or carries a path or a
+   command line, **When** it arrives, **Then** it is refused; a path or command line from the controller is never
+   interpreted.
 9. **Given** an unexpired start command whose own validity is longer than the host's start validity, **When** it arrives,
    **Then** it is refused as `validityTooLong`; if that command is also expired, **Then** `expired` takes precedence.
 
@@ -285,9 +287,12 @@ without repeating the spike.
   interrupt or stop on an existing session 24 h; starting a session 10 min. Only the validity of starting a session is
   configurable by the person at the host; the skew tolerance is set once when the host store is created. The receiver MUST also refuse a message whose own validity (expiry minus
   issued-at) is longer than the maximum for its type, and one issued ahead of its own clock by more than the tolerance.
-- **FR-004**: The host MUST refuse a command from a sender whose nonce it has accepted before, for as long as that
-  command could still be valid, also after a restart of the host. A different sender using the same nonce is a different
-  command.
+- **FR-004**: The host MUST refuse a command from a sender whose nonce it has seen before in a command that passed the
+  validity check, accepted or refused, for as long as that command could still be valid, also after a restart of the
+  host. A different sender using the same nonce is a different command. A command whose transaction cannot commit
+  (FR-018) records no nonce; the same message sent again is evaluated anew. A refusal that says the command was not carried
+  out now (`limitReached`, `storeUnavailable`) tells the controller to send it again later as a new command, with a fresh
+  nonce (contracts/protocol.md, "Nonces").
 - **FR-005**: Sequence numbers MUST be assigned without reuse per sender, session and direction (with a separate
   host-wide stream when there is no session id). Host events use one sequence per session, shared by every controller;
   results use a separate host-to-controller control sequence for each recipient; commands use a separate
@@ -308,7 +313,7 @@ without repeating the spike.
   bounded pages, recover results after a control-stream gap, answer a question, send an instruction, interrupt, stop, fetch history
   from N, and fetch a stored output whole. Every supported command MUST be answered with exactly one result, "accepted" or
   a refusal with a reason (`malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
-  `notAllowed`, `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
+  `notAllowed`, `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached`, `blobUnavailable`,
   `hostRestarted`). The result of an `output` that needs an upload is appended when the upload ends (FR-016). A driver error after acceptance is
   recorded as `delivery-uncertain`, ends the session with `agentControlFailed`, and is published as a durable state event; the
   host MUST NOT retry that uncertain control call. Accepted `answer` and `instruction` commands reach the agent in the order
@@ -319,7 +324,8 @@ without repeating the spike.
   that is not held, or is lost in a restart, and a command of a sender not on the list beyond its first (FR-009), are the
   exceptions to "exactly one result" (FR-018).
 - **FR-008**: A command MUST NOT contain a free path or command line. A start command names a project id that the host
-  looks up in its own configuration; an unknown id is refused.
+  looks up in its own configuration; an unknown id is refused. Its agent MUST be one the host's configuration lists; an
+  unknown agent is refused as `unknownAgent` and never reaches the launcher.
 - **FR-009**: The host MUST accept commands only from senders on its list of accepted controllers and refuse and log
   others, within a bound: the first `UNLISTED_SENDERS_MAX` (32) senders not on the list that are recorded each get the
   `notAllowed` result only for their first command, even if the limit has since filled; later senders and every later
@@ -329,7 +335,8 @@ without repeating the spike.
   `start`, `answer`, `instruction`, `interrupt` and `stop`, and every refusal, are kept until the person deletes them; rows
   of an accepted read-only command (`list`, `resultHistory`, `history`, `output`) are removed after 30 days, so that
   periodic polling cannot grow the log without limit; rows of `output` are removed after 30 days whatever their outcome,
-  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first. A command whose `storeUnavailable`
+  because a refused `output` (`blobUnavailable`, `hostRestarted`) was accepted first; rows of a message that was logged
+  and ignored (a type that is no command) are removed after 30 days as well. A command whose `storeUnavailable`
   refusal is not held or is lost in a restart (FR-018) has no log row; the host's diagnostic log names it. Messages of senders not on
   the list are not logged row by row: each such sender has one row with a count, its first and last time and the type of
   its last message, for at most `UNLISTED_SENDERS_MAX` senders; the messages of every further sender are counted in one

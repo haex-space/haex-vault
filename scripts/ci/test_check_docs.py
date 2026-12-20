@@ -50,6 +50,44 @@ class DocumentationChecksTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("missing required document: specs/001-frontend-onboarding/tasks.md", result.stderr)
 
+    def test_a_home_folder_of_a_machine_is_reported(self):
+        # Issue #1336 (RULE-6): a run report recorded a tool call with the developer's home folder.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+            script = root / "scripts" / "ci" / "check-docs.py"
+            script.parent.mkdir(parents=True)
+            shutil.copyfile(Path(__file__).with_name("check-docs.py"), script)
+            required = root / "specs" / "001-frontend-onboarding"
+            required.mkdir(parents=True)
+            for name in ("plan", "research", "spec", "tasks"):
+                (required / f"{name}.md").write_text("# Required document\n")
+            runs = root / "specs" / "999-x" / "runs"
+            runs.mkdir(parents=True)
+            (runs / "report.json").write_text(
+                '{"a": "/home/haex", "b": "C:\\\\Users\\\\Max\\\\x", "c": "/home/user/Documents"}\n'
+            )
+            (root / "notes.md").write_text(
+                "See `/Users/maria/Desktop`, `/home/anna/x`, `/home/_builder/x`, "
+                "`<vault>/home/run/`, `/home/...`.\n"
+            )
+            (root / "src.ts").write_text("const p = '/home/bob'\n")
+
+            result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            reported = [line for line in result.stderr.splitlines() if "home folder" in line]
+            self.assertEqual(
+                reported,
+                [
+                    "- home folder of a machine in notes.md: /Users/maria",
+                    "- home folder of a machine in notes.md: /home/anna",
+                    "- home folder of a machine in notes.md: /home/_builder",
+                    "- home folder of a machine in specs/999-x/runs/report.json: /home/haex",
+                    "- home folder of a machine in specs/999-x/runs/report.json: C:\\\\Users\\\\Max",
+                    "- home folder of a machine in specs/999-x/runs/report.json: /home/user",
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

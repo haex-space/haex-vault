@@ -34,7 +34,9 @@ jobs:
   # Pull requests get the quick checks (documentation, frontend, Rust, Android build and clippy).
   # The heavy suites (desktop and Android end-to-end, the platform probes) take hours of runner
   # time, and the hosted runners are shared by every open pull request, so a pull request runs
-  # them only with the label `full-ci`: put it on the pull request that is next in line.
+  # them only with the label `full-ci`: put it on the pull request that is next in line. A
+  # Dependabot pull request always runs them: `dependabot-auto-merge.yml` merges it only after the
+  # complete suite passed. (A label set by a workflow's GITHUB_TOKEN would start no new run.)
   # Everything runs on every push to `main`, manual run and release run, documentation-only
   # changes included. Outputs:
   #   non_docs  the quick checks run (always true; the output stays for the job dependencies)
@@ -63,7 +65,7 @@ jobs:
         id: detect
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          FULL_REQUESTED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') || github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
             {
@@ -79,13 +81,16 @@ jobs:
           rust=false
           while IFS= read -r path; do
             case "$path" in
+              # Rust tests read these spec files (bridge contracts, transcripts, the backend world,
+              # the eval sets); scripts/ci/test_rust_change_classes.py keeps the list complete.
+              specs/*/contracts/*|specs/*/analysis/*) rust=true; break ;;
               .github/*|docs/*|specs/*|.spaex/*|*.md) ;;
               *) rust=true; break ;;
             esac
           done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
-          echo "full=$HAS_FULL_LABEL" >> "$GITHUB_OUTPUT"
-          if [ "$HAS_FULL_LABEL" != true ]; then
+          echo "full=$FULL_REQUESTED" >> "$GITHUB_OUTPUT"
+          if [ "$FULL_REQUESTED" != true ]; then
             echo 'platform=false' >> "$GITHUB_OUTPUT"
             echo 'Quick checks only. Add the label `full-ci` to run end-to-end, Android end-to-end and the platform probes.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -533,6 +538,7 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
+          toolchain: 1.98.1
           components: rustfmt, clippy
 
       # This dependency-only cache has the same paths on main and pull requests, so PR runs can
@@ -810,6 +816,8 @@ jobs:
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
 
       - name: Cache cargo build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -1234,6 +1242,8 @@ jobs:
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
 
       - name: Cache cargo build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

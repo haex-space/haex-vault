@@ -231,7 +231,7 @@
           "tool": "files_search",
           "args": {
             "source": "device",
-            "path": "/home/haex",
+            "path": "/home/user",
             "query": "Steuererklärung"
           },
           "ending": "ran"

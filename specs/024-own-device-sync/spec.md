@@ -744,8 +744,10 @@ erhält keine Änderung, bis ein Hauptgerät sie aufnimmt; danach kommen auch di
 - Zwei Hauptgeräte ändern gleichzeitig die Geräteliste, etwa eines nimmt ein
   Gerät auf, das andere entfernt eines: Unter den Listen derselben Generation
   gilt überall dieselbe (FR-043); ein Hauptgerät, das beide sieht,
-  veröffentlicht eine zusammengeführte Liste der nächsten Generation, und ein
-  in einer der beiden Listen entferntes Gerät bleibt entfernt (FR-005).
+  veröffentlicht eine zusammengeführte Liste der nächsten Generation. Sie nimmt
+  die neuen Geräte beider Listen auf und führt die Entfernungen der
+  maßgeblichen Liste weiter; eine Entfernung der verlierenden Liste zählt nicht
+  (FR-005).
 - Zwei Hauptgeräte entfernen sich gleichzeitig gegenseitig: Das ist kein
   Wettlauf, sondern eindeutig. Unter den beiden Listen derselben Generation
   gilt die mit dem kleinsten Hash samt ihrer Geräte- und Entfernungsmenge

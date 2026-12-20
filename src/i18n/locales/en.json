@@ -16,7 +16,8 @@
       "typeName": "Type the vault's name to confirm",
       "confirm": "Delete for good",
       "cancel": "Cancel"
-    }
+    },
+    "languageFailed": "The language could not be switched."
   },
   "fields": {
     "show": "Show password",
@@ -121,7 +122,6 @@
     "firstOpen": {
       "loadFailed": {
         "title": "Something went wrong",
-        "description": "Reading the device information failed, so the device cannot be named yet.",
         "retry": "Try again"
       },
       "contact": {
@@ -1491,7 +1491,8 @@
       "failed": "The request could not be answered.",
       "notMain": "Only a main device can answer requests.",
       "copyNotice": "This vault file is a copy of a main device. This device is now a main device too and can link, admit and remove devices.",
-      "dismiss": "Got it"
+      "dismiss": "Got it",
+      "dismissFailed": "The notice could not be dismissed."
     },
     "appearance": {
       "preset": {
@@ -1866,7 +1867,7 @@
         "generateKey": "Generate key",
         "copyPublicKey": "Copy public key",
         "copied": "Copied",
-        "readKeyFile": "Or read it from a file:",
+        "readKeyFile": "Read from a file",
         "confirmHostKey": "Confirm and save",
         "acceptHostKey": "Accept the new key"
       },
@@ -2000,7 +2001,6 @@
       "imagesReportedNo": "Takes no images (reported by the server)",
       "imagesOf": "Images for {name}",
       "levels": "Effort levels, lowest first",
-      "saveLevels": "Apply",
       "removeTitle": "Remove “{name}”?",
       "removeBody": "The server and its models are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it.",
       "keyTitle": "Access key",
@@ -2893,7 +2893,8 @@
       "disabled": "The extension is disabled.",
       "notReady": "The extension is not ready on this device yet."
     },
-    "operationBusy": "haex is still busy with another request. Try again in a moment."
+    "operationBusy": "haex is still busy with another request. Try again in a moment.",
+    "answerFailed": "The answer could not be sent."
   },
   "actions": {
     "wm": {
@@ -5668,7 +5669,7 @@
       },
       "folderUnknown": "Encrypted folder",
       "sourcesUnavailable": "Other devices or received shares could not be loaded.",
-      "retrySources": "Retry",
+      "retrySources": "Load devices and shares again",
       "folderDescription": "Encrypted folder in “{storage}” · {status} · {reach}",
       "folderDescriptionDevice": "Encrypted folder on this device · {status} · {reach}",
       "reach": {

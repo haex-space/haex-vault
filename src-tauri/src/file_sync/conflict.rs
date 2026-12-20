@@ -10,14 +10,49 @@ pub fn conflict_path(path: &str, device: &str, date: &str, taken: &dyn Fn(&str) 
         Some(dot) if dot > 0 => name.split_at(dot),
         _ => (name, ""),
     };
-    let device = device.replace(['/', '\\'], "-");
+    let safe = |value: &str| {
+        value
+            .chars()
+            .map(|ch| {
+                if crate::files::local::edit::FORBIDDEN.contains(&ch) || ch.is_control() {
+                    '-'
+                } else {
+                    ch
+                }
+            })
+            .collect::<String>()
+    };
+    let base_stem = safe(stem);
+    let base_ext = safe(ext);
+    let safe_device = safe(device);
     for n in 1.. {
         let counter = if n == 1 {
             String::new()
         } else {
             format!(" {n}")
         };
-        let name = format!("{stem} (Konflikt {device} {date}{counter}){ext}");
+        let fixed_suffix = format!(" (Konflikt  {date}{counter})");
+        let device_budget =
+            64.min(255usize.saturating_sub(fixed_suffix.len() + base_ext.len() + 1));
+        let device = safe_device
+            .char_indices()
+            .take_while(|(index, ch)| index + ch.len_utf8() <= device_budget)
+            .map(|(_, ch)| ch)
+            .collect::<String>();
+        let ext_budget = 255usize.saturating_sub(fixed_suffix.len() + device.len() + 1);
+        let ext = base_ext
+            .char_indices()
+            .take_while(|(index, ch)| index + ch.len_utf8() <= ext_budget)
+            .map(|(_, ch)| ch)
+            .collect::<String>();
+        let suffix = format!(" (Konflikt {device} {date}{counter}){ext}");
+        let stem_budget = 255usize.saturating_sub(suffix.len());
+        let stem = base_stem
+            .char_indices()
+            .take_while(|(index, ch)| index + ch.len_utf8() <= stem_budget)
+            .map(|(_, ch)| ch)
+            .collect::<String>();
+        let name = format!("{stem}{suffix}");
         let candidate = if folder.is_empty() {
             name
         } else {

@@ -141,6 +141,7 @@ pub enum Reason {
     AlreadyAnswered,
     NotAllowed,
     UnknownProject,
+    UnknownAgent,
     StartFieldNotAllowed,
     StoreUnavailable,
     LimitReached,
@@ -149,7 +150,7 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Reason; 16] = [
+    pub const ALL: [Reason; 17] = [
         Self::Malformed,
         Self::ClockSkew,
         Self::Expired,
@@ -161,6 +162,7 @@ impl Reason {
         Self::AlreadyAnswered,
         Self::NotAllowed,
         Self::UnknownProject,
+        Self::UnknownAgent,
         Self::StartFieldNotAllowed,
         Self::StoreUnavailable,
         Self::LimitReached,
@@ -181,6 +183,7 @@ impl Reason {
             Self::AlreadyAnswered => "alreadyAnswered",
             Self::NotAllowed => "notAllowed",
             Self::UnknownProject => "unknownProject",
+            Self::UnknownAgent => "unknownAgent",
             Self::StoreUnavailable => "storeUnavailable",
             Self::LimitReached => "limitReached",
             Self::StartFieldNotAllowed => "startFieldNotAllowed",

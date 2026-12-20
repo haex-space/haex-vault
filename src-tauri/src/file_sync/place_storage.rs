@@ -319,14 +319,15 @@ impl Place for StoragePlace {
     async fn write_text(&self, path: &str, text: &str) -> Result<(), FilesError> {
         let (folder, name) = split(path);
         let replaces = self.stat(path).await?.is_some();
-        let dir = tempfile::tempdir()
-            .map_err(|_| FilesError::new(FilesErrorCode::NoSpace, "no temporary folder"))?;
-        let local = dir.path().join(name);
-        std::fs::write(&local, text)
-            .map_err(|_| FilesError::new(FilesErrorCode::NoSpace, "no temporary file"))?;
         let (side, folder) = (self.side(), self.at(folder));
-        let source = local.to_string_lossy().into_owned();
+        let (name, text) = (name.to_owned(), text.to_owned());
         tokio::task::spawn_blocking(move || {
+            let dir = tempfile::tempdir()
+                .map_err(|_| FilesError::new(FilesErrorCode::NoSpace, "no temporary folder"))?;
+            let local = dir.path().join(name);
+            std::fs::write(&local, text)
+                .map_err(|_| FilesError::new(FilesErrorCode::NoSpace, "no temporary file"))?;
+            let source = local.to_string_lossy().into_owned();
             let handle = tokio::runtime::Handle::current();
             let one = OneTransfer {
                 op: TransferOp::Copy,

@@ -16,7 +16,8 @@
       "typeName": "Zum Bestätigen den Namen des Tresors eingeben",
       "confirm": "Endgültig löschen",
       "cancel": "Abbrechen"
-    }
+    },
+    "languageFailed": "Die Sprache ließ sich nicht wechseln."
   },
   "fields": {
     "show": "Passwort anzeigen",
@@ -121,7 +122,6 @@
     "firstOpen": {
       "loadFailed": {
         "title": "Etwas ist schiefgelaufen",
-        "description": "Die Geräteinformationen ließen sich nicht lesen, das Gerät kann deshalb noch nicht benannt werden.",
         "retry": "Erneut versuchen"
       },
       "contact": {
@@ -1491,7 +1491,8 @@
       "failed": "Die Anfrage ließ sich nicht beantworten.",
       "notMain": "Nur ein Hauptgerät kann Anfragen beantworten.",
       "copyNotice": "Diese Vault-Datei ist die Kopie eines Hauptgeräts. Dieses Gerät ist jetzt ebenfalls ein Hauptgerät und kann Geräte verknüpfen, aufnehmen und entfernen.",
-      "dismiss": "Verstanden"
+      "dismiss": "Verstanden",
+      "dismissFailed": "Der Hinweis ließ sich nicht ausblenden."
     },
     "appearance": {
       "preset": {
@@ -1866,7 +1867,7 @@
         "generateKey": "Schlüssel erzeugen",
         "copyPublicKey": "Öffentlichen Schlüssel kopieren",
         "copied": "Kopiert",
-        "readKeyFile": "Oder aus einer Datei lesen:",
+        "readKeyFile": "Aus einer Datei lesen",
         "confirmHostKey": "Bestätigen und speichern",
         "acceptHostKey": "Neuen Schlüssel annehmen"
       },
@@ -2000,7 +2001,6 @@
       "imagesReportedNo": "Nimmt keine Bilder an (vom Server gemeldet)",
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
-      "saveLevels": "Übernehmen",
       "removeTitle": "„{name}“ entfernen?",
       "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
       "keyTitle": "Zugangsschlüssel",
@@ -2893,7 +2893,8 @@
       "disabled": "Die Erweiterung ist deaktiviert.",
       "notReady": "Die Erweiterung ist auf diesem Gerät noch nicht bereit."
     },
-    "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal."
+    "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal.",
+    "answerFailed": "Die Antwort ließ sich nicht übermitteln."
   },
   "actions": {
     "wm": {
@@ -5668,7 +5669,7 @@
       },
       "folderUnknown": "Verschlüsselter Ordner",
       "sourcesUnavailable": "Andere Geräte oder empfangene Freigaben konnten nicht geladen werden.",
-      "retrySources": "Erneut versuchen",
+      "retrySources": "Geräte und Freigaben erneut laden",
       "folderDescription": "Verschlüsselter Ordner in „{storage}“ · {status} · {reach}",
       "folderDescriptionDevice": "Verschlüsselter Ordner auf diesem Gerät · {status} · {reach}",
       "reach": {

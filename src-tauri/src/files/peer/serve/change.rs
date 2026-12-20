@@ -37,8 +37,8 @@ async fn blocking<T: Send + 'static>(
 
 /// Creates the folder `at`; an existing entry of that name stays and answers `NameTaken`.
 pub async fn create_folder(at: &Located) -> Result<(), FailCode> {
-    let path = entry_of(at)?;
-    blocking(move || match std::fs::create_dir(&path) {
+    let at = at.clone();
+    blocking(move || match std::fs::create_dir(entry_of(&at)?) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(FailCode::NameTaken),
         Err(error) => Err(fail_of(error_of(error))),
@@ -51,8 +51,9 @@ pub async fn move_entry(from: &Located, to: &Located) -> Result<(), FailCode> {
     if from.root != to.root {
         return Err(FailCode::Unsupported);
     }
-    let (from, to) = (entry_of(from)?, entry_of(to)?);
+    let (from, to) = (from.clone(), to.clone());
     blocking(move || {
+        let (from, to) = (entry_of(&from)?, entry_of(&to)?);
         std::fs::symlink_metadata(&from).map_err(|error| fail_of(error_of(error)))?;
         // A rename that changes only case names the same entry on some file systems.
         let same = same_entry(&from, &to);
@@ -82,9 +83,10 @@ fn same_entry(a: &Path, b: &Path) -> bool {
 
 /// Removes the entry `at` as `ctx` removes; whether it went to the trash.
 pub async fn delete(ctx: &ServeContext, at: &Located) -> Result<bool, FailCode> {
-    let path = entry_of(at)?;
+    let at = at.clone();
     let how = ctx.removal;
     blocking(move || {
+        let path = entry_of(&at)?;
         std::fs::symlink_metadata(&path).map_err(|error| fail_of(error_of(error)))?;
         remove(&path, how)
     })

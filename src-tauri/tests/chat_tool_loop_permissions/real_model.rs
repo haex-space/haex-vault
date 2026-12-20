@@ -174,6 +174,7 @@ async fn a_real_local_model_can_request_and_process_a_cli_command() {
     let user_message_id = Uuid::new_v4();
     let assistant_message_id = Uuid::new_v4();
     seed_thread(&db, thread_id, user_message_id);
+    set_permission_mode(&db, "manual");
 
     let chat_state = Arc::new(ChatState::new());
     let session = ActiveSession {
