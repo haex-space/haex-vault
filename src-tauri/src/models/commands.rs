@@ -245,7 +245,16 @@ pub async fn download_model_from_hf(
             reason: "id does not match the id derived from hfRepo/hfFilename".into(),
         });
     }
-    download_from_hf_inner(app, state, downloads, args, SourceKind::Huggingface, true, None).await
+    download_from_hf_inner(
+        app,
+        state,
+        downloads,
+        args,
+        SourceKind::Huggingface,
+        true,
+        None,
+    )
+    .await
 }
 
 /// Cancels the running download of `model_id` (catalog, HuggingFace or update): its partial file
