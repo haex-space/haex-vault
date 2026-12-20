@@ -92,8 +92,17 @@ where
     let mut done: u64 = 0;
     for filename in files_for(entry.engine) {
         let dest = dir.join(filename);
-        if is_complete_artifact(&dest, filename) {
-            done += std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+        let check = dest.clone();
+        let complete = tauri::async_runtime::spawn_blocking(move || {
+            is_complete_artifact(&check, filename)
+                .then(|| std::fs::metadata(&check).map(|m| m.len()).unwrap_or(0))
+        })
+        .await
+        .map_err(|e| SttError::LocalUnavailable {
+            reason: format!("inspect {filename}: {e}"),
+        })?;
+        if let Some(bytes) = complete {
+            done += bytes;
             continue;
         }
         let url = format!(
