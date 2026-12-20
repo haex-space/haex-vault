@@ -525,6 +525,10 @@ rsa = { version = "=0.10.0-rc.18", features = ["getrandom"] }
 # Spec 092 (T064): a throwaway CA chain is built in the signature tests only.
 x509-cert = { version = "0.3", default-features = false, features = ["std", "builder"] }
 
+# Every `unsafe` block and impl states its invariant in a `// SAFETY:` comment (issue #1336, RULE-8).
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
 [profile.dev.package.half]
 opt-level = 3
 [profile.dev.package.rayon]
