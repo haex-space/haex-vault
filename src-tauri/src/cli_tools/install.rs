@@ -194,10 +194,13 @@ where
     let result = attempt(ctx, &staging, cancel, &mut progress).await;
 
     // The staging folder is gone after every outcome: published (renamed away) or removed here.
-    if staging.exists() {
-        let doomed = staging.clone();
-        let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(doomed)).await;
-    }
+    let doomed = staging.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        if doomed.exists() {
+            let _ = fs::remove_dir_all(doomed);
+        }
+    })
+    .await;
     match &result {
         Ok(_) => ctx.record.append("install_finished", &fields),
         Err(InstallError::Cancelled) => ctx.record.append("install_cancelled", &fields),
@@ -226,21 +229,30 @@ where
         .vendor
         .executable_for(ctx.platform)
         .ok_or(InstallError::UnsupportedPlatform)?;
-    fs::create_dir_all(&ctx.vendor_dir).map_err(|e| io_error("create the tool folder", e))?;
-    let _lock = lock(&ctx.vendor_dir)?;
+    let vendor_dir = ctx.vendor_dir.clone();
+    let _lock = tokio::task::spawn_blocking(move || {
+        fs::create_dir_all(&vendor_dir).map_err(|e| io_error("create the tool folder", e))?;
+        lock(&vendor_dir)
+    })
+    .await
+    .map_err(|e| io_error("take the install lock", e))??;
     check_cancelled(cancel)?;
 
     let needed = ctx
         .artifact
         .size
         .saturating_add(ctx.artifact.unpacked_size.unwrap_or(0));
-    if let Some(free) = download_check::free_bytes(&ctx.vendor_dir) {
-        if !download_check::fits(Some(needed), Some(free)) {
-            return Err(InstallError::NoSpace { needed, free });
+    let (vendor_dir, staging_dir) = (ctx.vendor_dir.clone(), staging.to_path_buf());
+    tokio::task::spawn_blocking(move || {
+        if let Some(free) = download_check::free_bytes(&vendor_dir) {
+            if !download_check::fits(Some(needed), Some(free)) {
+                return Err(InstallError::NoSpace { needed, free });
+            }
         }
-    }
-
-    fs::create_dir(staging).map_err(|e| io_error("create the staging folder", e))?;
+        fs::create_dir(&staging_dir).map_err(|e| io_error("create the staging folder", e))
+    })
+    .await
+    .map_err(|e| io_error("create the staging folder", e))??;
     let executable = staging.join(relative);
     let downloaded = match ctx.artifact.kind {
         ArtifactKind::File => executable.clone(),
@@ -264,7 +276,44 @@ where
     });
     unpack(ctx, &downloaded, staging, &executable, cancel).await?;
 
-    let executable_size = fs::metadata(&executable)
+    let (walk_root, walk_executable) = (staging.to_path_buf(), executable.clone());
+    let (executable_size, installed_files) =
+        tokio::task::spawn_blocking(move || installed_files(&walk_root, &walk_executable))
+            .await
+            .map_err(|e| io_error("list installed files", e))??;
+
+    start_check(ctx, &executable, cancel).await?;
+    check_cancelled(cancel)?;
+
+    progress(Progress {
+        phase: Phase::Publishing,
+        bytes_done: 0,
+        bytes_total: 0,
+    });
+    let marker = InstallMarker::new(
+        &ctx.vendor.vendor,
+        &ctx.version,
+        ctx.platform,
+        &ctx.artifact.sha256,
+        ctx.artifact.size,
+        executable_size,
+        installed_files,
+    );
+    let marker_dir = staging.to_path_buf();
+    tokio::task::spawn_blocking(move || marker.write(&marker_dir))
+        .await
+        .map_err(|e| io_error("write the install marker", e))?
+        .map_err(|e| io_error("write the install marker", e))?;
+    publish(ctx, staging).await
+}
+
+/// The size of the program `executable` and every regular file below `staging`; refuses a package
+/// without its program or with anything but folders and regular files.
+fn installed_files(
+    staging: &Path,
+    executable: &Path,
+) -> Result<(u64, Vec<InstalledFile>), InstallError> {
+    let executable_size = fs::metadata(executable)
         .ok()
         .filter(|meta| meta.is_file())
         .map(|meta| meta.len())
@@ -304,26 +353,7 @@ where
         }
     }
 
-    start_check(ctx, &executable, cancel).await?;
-    check_cancelled(cancel)?;
-
-    progress(Progress {
-        phase: Phase::Publishing,
-        bytes_done: 0,
-        bytes_total: 0,
-    });
-    InstallMarker::new(
-        &ctx.vendor.vendor,
-        &ctx.version,
-        ctx.platform,
-        &ctx.artifact.sha256,
-        ctx.artifact.size,
-        executable_size,
-        installed_files,
-    )
-    .write(staging)
-    .map_err(|e| io_error("write the install marker", e))?;
-    publish(ctx, staging).await
+    Ok((executable_size, installed_files))
 }
 
 fn check_cancelled(cancel: &CancellationToken) -> Result<(), InstallError> {
@@ -359,14 +389,25 @@ async fn publish(ctx: &InstallContext, staging: &Path) -> Result<Installation, I
     .await
     .map_err(|e| io_error("publish the installation", e))?
     .map_err(|e| io_error("publish the installation", e))?;
-    let validated = installed::scan(&ctx.vendor_dir, &ctx.vendor, Some(ctx.platform))
-        .into_iter()
-        .find_map(|found| match found {
-            Found::Usable(installation) if installation.version == ctx.version => {
-                Some(*installation)
-            }
-            _ => None,
-        });
+    let (vendor_dir, vendor, platform, version) = (
+        ctx.vendor_dir.clone(),
+        Arc::clone(&ctx.vendor),
+        ctx.platform,
+        ctx.version.clone(),
+    );
+    let validated = tokio::task::spawn_blocking(move || {
+        installed::scan(&vendor_dir, &vendor, Some(platform))
+            .into_iter()
+            .find_map(|found| match found {
+                Found::Usable(installation) if installation.version == version => {
+                    Some(*installation)
+                }
+                _ => None,
+            })
+    })
+    .await
+    .ok()
+    .flatten();
     if let Some(installation) = validated {
         if moved_aside {
             let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(aside)).await;

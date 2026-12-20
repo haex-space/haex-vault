@@ -45,7 +45,15 @@ pub(super) async fn download_from_hf_inner(
     let _publication_lock =
         paths::acquire_model_publication_lock(&app, &args.id, &state.gate().token()).await?;
 
-    if let Some(existing) = paths::canonical_model_file(&app, &args.id)? {
+    let (scan_app, scan_id) = (app.clone(), args.id.clone());
+    let existing = tauri::async_runtime::spawn_blocking(move || {
+        paths::canonical_model_file(&scan_app, &scan_id)
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("model file scan task failed: {e}"),
+    })??;
+    if let Some(existing) = existing {
         if existing.filename != args.hf_filename {
             return Err(HaexError::InvalidInput {
                 reason: format!(
@@ -97,7 +105,14 @@ pub(super) async fn download_from_hf_inner(
         }
     }
 
-    let destination = paths::model_file_path(&app, &args.id, &args.hf_filename)?;
+    let (path_app, path_id, path_file) = (app.clone(), args.id.clone(), args.hf_filename.clone());
+    let destination = tauri::async_runtime::spawn_blocking(move || {
+        paths::model_file_path(&path_app, &path_id, &path_file)
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("model folder task failed: {e}"),
+    })??;
     let staging = staging_path(&destination);
     let relative = paths::relative_path(&args.id, &args.hf_filename)?;
     let url = huggingface::resolve_download_url(
