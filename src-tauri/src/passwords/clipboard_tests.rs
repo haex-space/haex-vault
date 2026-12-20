@@ -1,15 +1,18 @@
 //! Tests for the clipboard clearing (spec 034, FR-006, research R9) with a fake clipboard and
 //! paused time: no sleeps, the clock moves only when the test says so.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::clipboard::{ClipboardClearer, ClipboardPort};
-use crate::error::Result;
+use crate::error::{HaexError, Result};
 
 #[derive(Default)]
 struct FakeClipboard {
     content: Mutex<Option<String>>,
+    /// Every write fails and leaves the clipboard as it was.
+    refuse_writes: AtomicBool,
 }
 
 impl FakeClipboard {
@@ -25,6 +28,11 @@ impl FakeClipboard {
 
 impl ClipboardPort for FakeClipboard {
     fn write(&self, text: &str) -> Result<()> {
+        if self.refuse_writes.load(Ordering::SeqCst) {
+            return Err(HaexError::Io {
+                reason: "clipboard write failed".to_string(),
+            });
+        }
         self.set(text);
         Ok(())
     }
@@ -116,4 +124,33 @@ async fn clear_now_clears_a_pending_value_but_not_a_foreign_one() {
     assert_eq!(fake.content().as_deref(), Some("foreign"));
     // Nothing pending: nothing happens.
     clearer.clear_now();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_second_copy_keeps_the_first_timer() {
+    let (fake, port) = port();
+    let clearer = ClipboardClearer::new();
+    clearer
+        .copy(Arc::clone(&port), "first", Some(Duration::from_secs(30)))
+        .expect("first");
+    fake.refuse_writes.store(true, Ordering::SeqCst);
+    assert!(clearer
+        .copy(port, "second", Some(Duration::from_secs(30)))
+        .is_err());
+    assert_eq!(fake.content().as_deref(), Some("first"), "the write failed");
+    tokio::time::sleep(Duration::from_secs(31)).await;
+    assert_eq!(fake.content(), None, "the first value is still cleared");
+}
+
+#[tokio::test(start_paused = true)]
+async fn clear_now_clears_the_first_value_after_a_failed_second_copy() {
+    let (fake, port) = port();
+    let clearer = ClipboardClearer::new();
+    clearer
+        .copy(Arc::clone(&port), "first", Some(Duration::from_secs(30)))
+        .expect("first");
+    fake.refuse_writes.store(true, Ordering::SeqCst);
+    assert!(clearer.copy(port, "second", None).is_err());
+    clearer.clear_now();
+    assert_eq!(fake.content(), None, "the vault is closing");
 }
