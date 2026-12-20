@@ -318,6 +318,10 @@ jobs:
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:android-versions
 
+      - name: Check the release workflows
+        if: needs.changes.outputs.non_docs == 'true'
+        run: corepack pnpm check:release-workflows
+
       - name: Check the worktree tooling
         if: needs.changes.outputs.non_docs == 'true'
         run: corepack pnpm check:worktrees
