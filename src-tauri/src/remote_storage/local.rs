@@ -4,7 +4,7 @@
 //! under the name (FR-047). It is chosen as [`Protocol::Local`], which no storage is ever saved
 //! with; encrypted folders on the device are its only user.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
@@ -50,8 +50,8 @@ pub fn access_of(root: &Path) -> Access {
 /// The local implementation of [`ObjectStore`].
 #[derive(Default)]
 pub struct LocalStore {
-    /// The temporary file of each running upload, by its id.
-    uploads: Mutex<HashMap<String, PathBuf>>,
+    /// The temporary file and accepted parts of each running upload, by its id.
+    uploads: Mutex<HashMap<String, (PathBuf, HashSet<u16>)>>,
 }
 
 impl LocalStore {
@@ -69,7 +69,7 @@ impl LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self
+        let (part, _) = self
             .uploads
             .lock()
             .expect("uploads")
@@ -354,7 +354,7 @@ impl ObjectStore for LocalStore {
         self.uploads
             .lock()
             .expect("uploads")
-            .insert(id.clone(), part);
+            .insert(id.clone(), (part, HashSet::new()));
         Ok(id)
     }
 
@@ -368,14 +368,22 @@ impl ObjectStore for LocalStore {
         body: Vec<u8>,
         deadline: Instant,
     ) -> Result<String, StorageError> {
-        let part = self
-            .uploads
-            .lock()
-            .expect("uploads")
-            .get(upload_id)
-            .cloned()
-            .ok_or(StorageError::NotFound)?;
-        blocking(deadline, move || append(&part, &body)).await?;
+        let part = {
+            let mut uploads = self.uploads.lock().expect("uploads");
+            let (part, parts) = uploads.get_mut(upload_id).ok_or(StorageError::NotFound)?;
+            if !parts.insert(number) {
+                return Ok(number.to_string());
+            }
+            part.clone()
+        };
+        if let Err(error) = blocking(deadline, move || append(&part, &body)).await {
+            if !matches!(error, StorageError::TimedOut) {
+                if let Some((_, parts)) = self.uploads.lock().expect("uploads").get_mut(upload_id) {
+                    parts.remove(&number);
+                }
+            }
+            return Err(error);
+        }
         Ok(number.to_string())
     }
 
@@ -387,7 +395,7 @@ impl ObjectStore for LocalStore {
         _marks: &[String],
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self
+        let (part, _) = self
             .uploads
             .lock()
             .expect("uploads")
@@ -445,7 +453,12 @@ impl ObjectStore for LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self.uploads.lock().expect("uploads").remove(upload_id);
+        let part = self
+            .uploads
+            .lock()
+            .expect("uploads")
+            .remove(upload_id)
+            .map(|(part, _)| part);
         match part {
             Some(part) => {
                 blocking(deadline, move || match fs::remove_file(&part) {
