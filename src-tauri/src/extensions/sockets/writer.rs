@@ -113,8 +113,13 @@ async fn send_until_closed(
             .unwrap_or_else(PoisonError::into_inner)
             .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT)
     });
+    // The grant, frame, extension or vault ended. Do not flush the sink: a send cancelled when
+    // the connection was revoked may already have buffered application bytes inside it.
+    if !drain_queued {
+        return false;
+    }
     // What the extension queued before it closed still goes out; after an end it does not.
-    while drain_queued && run.shared.is_live() {
+    while run.shared.is_live() {
         let Ok(message) = queued.try_recv() else {
             break;
         };
@@ -124,6 +129,9 @@ async fn send_until_closed(
         {
             return false;
         }
+    }
+    if !run.shared.is_live() {
+        return false;
     }
     let (code, reason) = run.shared.close_frame();
     let frame = CloseFrame {
