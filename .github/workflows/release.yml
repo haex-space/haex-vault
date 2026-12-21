@@ -116,6 +116,10 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      # Build provenance attestations (issue #1336, SEC-12): an OIDC token for the Sigstore
+      # certificate, and the right to store the attestation.
+      id-token: write
+      attestations: write
     steps:
       - name: Download the installers and APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -124,15 +128,7 @@ jobs:
           path: files
           merge-multiple: true
 
-      # Draft first: the release becomes visible only after every file is attached. A rerun of this
-      # job finds the draft and refills it.
-      - name: Create the release and attach the files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.guard.outputs.version }}
-          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+      - name: Check the files and write the checksums
         run: |
           set -euo pipefail
           # The empty lock file of the build is not part of the published vault.
@@ -146,6 +142,25 @@ jobs:
           fi
           (cd files && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           ls -l files
+
+      # Every published file, `SHA256SUMS.txt` included, gets a signed statement that this workflow
+      # built it from the tagged commit; `gh attestation verify` checks it.
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: files/*
+
+      # Draft first: the release becomes visible only after every file is attached. A rerun of this
+      # job finds the draft and refills it.
+      - name: Create the release and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
           # The notes are written here. `--generate-notes` alone lists every merged pull request when
           # there is no earlier release, which is far over the 125 000 characters GitHub accepts (the
           # first release failed on it); it is added only when an earlier release gives it a start.
@@ -158,6 +173,8 @@ jobs:
             when they are opened.
           - \`haex-selftest.db\` is the published test vault; \`passphrase.txt\` contains its public passphrase.
           - \`SHA256SUMS.txt\` lists the checksum of every file.
+          - Every file has a build provenance attestation: \`gh attestation verify <file> --repo $GH_REPO\`
+            shows that this repository's release workflow built it from the tagged commit.
           NOTES
           generate=()
           if [ -n "$(gh release list --limit 1 --json tagName --jq '.[0].tagName')" ]; then
