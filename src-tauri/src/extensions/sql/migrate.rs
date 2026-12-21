@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::authorizer::{self, MigrationPhase, PhaseCell, MIGRATION_JOURNAL};
 use super::exec::limits_of;
-use super::migrate_rules::{plan, Step};
+use super::migrate_rules::{plan_for_tables, Step};
 use super::parse::violation;
 use crate::extensions::default_limits::MIGRATION_TIMEOUT_MS;
 use crate::extensions::error::BridgeError;
@@ -176,9 +176,11 @@ fn apply(
     max_value_bytes: u64,
     now_ms: i64,
 ) -> Result<(), MigrationError> {
-    let steps = plan(&migration.sql, own).map_err(|error| MigrationError::Refused {
-        name: migration.name.clone(),
-        error: Box::new(error),
+    let steps = plan_for_tables(&migration.sql, own, tables == Tables::Synced).map_err(|error| {
+        MigrationError::Refused {
+            name: migration.name.clone(),
+            error: Box::new(error),
+        }
     })?;
     let phase = Arc::new(PhaseCell::default());
     // Extension SQL never holds the vault's write lock without a limit; a migration gets more time

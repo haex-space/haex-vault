@@ -22,7 +22,7 @@ fn refused_naming(s: &Setup, table: &str) -> BridgeError {
 }
 
 #[test]
-fn a_composite_key_without_a_synced_membership_column_is_refused() {
+fn a_synced_table_keyed_by_two_columns_is_refused_and_nothing_changes() {
     let s = setup();
     add(
         &s,
@@ -32,13 +32,33 @@ fn a_composite_key_without_a_synced_membership_column_is_refused() {
     );
     let error = refused_naming(&s, "t:pairs");
     assert!(
-        error.message.contains("outside its composite key"),
+        error.message.contains("exactly one primary-key column"),
         "{}",
         error.message
     );
     assert!(!table_exists(&s, "t:pairs"), "the migration rolled back");
     // Nothing was journaled: the next start refuses it again.
     refused_naming(&s, "t:pairs");
+}
+
+#[test]
+fn a_synced_table_keyed_by_a_foreign_key_is_refused() {
+    let s = setup();
+    add(
+        &s,
+        0,
+        "0000_parents",
+        "CREATE TABLE t:parents (id TEXT PRIMARY KEY NOT NULL)",
+    );
+    add(
+        &s,
+        1,
+        "0001_children",
+        "CREATE TABLE t:children (parent_id TEXT PRIMARY KEY NOT NULL REFERENCES t:parents(id))",
+    );
+    let error = refused_naming(&s, "t:children");
+    assert!(error.message.contains("may not be a foreign key"));
+    assert!(!table_exists(&s, "t:children"), "the migration rolled back");
 }
 
 #[test]

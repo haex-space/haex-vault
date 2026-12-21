@@ -6,8 +6,9 @@ use std::collections::HashSet;
 use std::ops::ControlFlow;
 
 use haex_crdt::sqlparser::ast::{
-    AlterTableOperation, ColumnDef, ColumnOption, Expr, ObjectName, ObjectNamePart, ObjectType,
-    Query, SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit, Visitor,
+    AlterTableOperation, ColumnDef, ColumnOption, CreateTable, Expr, ObjectName, ObjectNamePart,
+    ObjectType, Query, SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit,
+    Visitor,
 };
 
 use super::ast_check::{check_words, table_name};
@@ -177,6 +178,64 @@ fn check_references(statement: &Statement, own: &TablePrefix) -> Result<(), Brid
     Ok(())
 }
 
+/// Spec 118 keeps synced extension keys to one non-foreign-key column, even though newer CRDT
+/// versions can synchronize composite and foreign keys.
+fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
+    let columns = create
+        .columns
+        .iter()
+        .filter(|column| {
+            column
+                .options
+                .iter()
+                .any(|option| matches!(&option.option, ColumnOption::PrimaryKey(_)))
+        })
+        .map(|column| column.name.value.as_str())
+        .collect::<Vec<_>>();
+    let table_keys = create.constraints.iter().filter_map(|constraint| match constraint {
+        TableConstraint::PrimaryKey(key) => Some(
+            key.columns
+                .iter()
+                .filter_map(|column| match &column.column.expr {
+                    Expr::Identifier(ident) => Some(ident.value.as_str()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>(),
+        ),
+        _ => None,
+    });
+    let keys = columns
+        .into_iter()
+        .chain(table_keys.flatten())
+        .collect::<Vec<_>>();
+    if keys.len() != 1 {
+        return Err(violation(
+            "a synced table must have exactly one primary-key column",
+        ));
+    }
+    let key = keys[0];
+    let inline_foreign_key = create.columns.iter().any(|column| {
+        column.name.value.eq_ignore_ascii_case(key)
+            && column
+                .options
+                .iter()
+                .any(|option| matches!(&option.option, ColumnOption::ForeignKey(_)))
+    });
+    let table_foreign_key = create.constraints.iter().any(|constraint| match constraint {
+        TableConstraint::ForeignKey(foreign_key) => foreign_key
+            .columns
+            .iter()
+            .any(|column| column.value.eq_ignore_ascii_case(key)),
+        _ => false,
+    });
+    if inline_foreign_key || table_foreign_key {
+        return Err(violation(
+            "a synced table primary-key column may not be a foreign key",
+        ));
+    }
+    Ok(())
+}
+
 /// The index names of a migration carry the own prefix, so they never collide with haex-vault's.
 fn own_index(name: &ObjectName, own: &TablePrefix) -> Result<(), BridgeError> {
     let name = single_name(name)?;
@@ -193,6 +252,7 @@ fn check_statement(
     statement: &Statement,
     text: &str,
     own: &TablePrefix,
+    synced: bool,
 ) -> Result<Option<Step>, BridgeError> {
     let sql = text.to_owned();
     match statement {
@@ -210,6 +270,9 @@ fn check_statement(
                 return Err(violation(
                     "CREATE TABLE may not be TEMP, AS SELECT, LIKE or CLONE",
                 ));
+            }
+            if synced {
+                check_synced_primary_key(create)?;
             }
             check_references(statement, own)?;
             Ok(Some(Step::Schema(sql)))
@@ -301,6 +364,15 @@ fn is_foreign_keys_switch(part: &str) -> bool {
 
 /// Checks a whole migration and returns its steps, or the first rule it breaks.
 pub fn plan(migration: &str, own: &TablePrefix) -> Result<Vec<Step>, BridgeError> {
+    plan_for_tables(migration, own, true)
+}
+
+/// Checks a whole migration for synced or device-local tables.
+pub fn plan_for_tables(
+    migration: &str,
+    own: &TablePrefix,
+    synced: bool,
+) -> Result<Vec<Step>, BridgeError> {
     let mut steps = Vec::new();
     for part in migration.split(BREAKPOINT) {
         let part = part.trim();
@@ -309,7 +381,7 @@ pub fn plan(migration: &str, own: &TablePrefix) -> Result<Vec<Step>, BridgeError
         }
         check_words(part)?;
         let statement = parse_one(part)?;
-        if let Some(step) = check_statement(&statement, part, own)? {
+        if let Some(step) = check_statement(&statement, part, own, synced)? {
             steps.push(step);
         }
     }
