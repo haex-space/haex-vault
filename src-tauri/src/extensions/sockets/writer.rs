@@ -62,7 +62,9 @@ async fn send_until_closed(
                 let Some(message) = next else { return answered(sink).await };
                 let sent = tokio::select! {
                     sent = sink.send(message) => sent,
-                    () = run.shared.closing.cancelled() => return false,
+                    // Finish the end path even if a close interrupts an in-flight send. Dropping
+                    // this send future leaves the sink available for the close frame below.
+                    () = run.shared.closing.cancelled() => break,
                     // The reader is done: a send the peer does not take must not hold the
                     // connection open.
                     () = run.shared.done.cancelled() => return false,
