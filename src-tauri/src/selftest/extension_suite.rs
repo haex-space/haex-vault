@@ -194,9 +194,6 @@ fn valid(extension: &ExtensionRef, suites: &[String], raw: RawRow) -> Result<Val
         if !value.is_finite() || raw.target.is_some_and(|t| !t.is_finite()) {
             return Err(Why::NotFinite);
         }
-        if unit.len() > MAX_NAME {
-            return Err(Why::TextTooLong);
-        }
         (Some(value), Some(unit), raw.target)
     } else {
         (None, None, None)

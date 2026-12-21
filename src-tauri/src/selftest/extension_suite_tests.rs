@@ -107,6 +107,19 @@ fn a_measurement_keeps_its_number_unit_and_target() {
 }
 
 #[test]
+fn a_measurement_unit_uses_only_the_aggregate_text_budget() {
+    let mut row = raw(1);
+    row.outcome = Some("measurement".to_owned());
+    row.value = Some(41.5);
+    row.unit = Some("界".repeat(100));
+
+    let h = harvested(vec![row]);
+
+    assert_eq!(h.rows.len(), 1);
+    assert_eq!(h.rows[0].unit.as_deref(), Some("界".repeat(100).as_str()));
+}
+
+#[test]
 fn a_number_on_a_row_that_is_no_measurement_is_not_kept() {
     let mut row = raw(1);
     row.value = Some(3.0);
