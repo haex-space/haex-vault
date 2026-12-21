@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use super::super::agent::{AgentLauncher, AgentSession, StartSpec};
-use super::super::control_queue::{self, Job, Queue};
-use super::super::log::{self, LogOutcome};
-use super::Sessions;
+use crate::agent_host::host::agent::{AgentLauncher, AgentSession, StartSpec};
+use crate::agent_host::host::control_queue::{self, Job, Queue};
+use crate::agent_host::host::log::{self, LogOutcome};
+use crate::agent_host::host::sessions::Sessions;
 use tokio::task::JoinHandle;
 
 impl Sessions {

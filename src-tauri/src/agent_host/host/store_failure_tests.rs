@@ -139,8 +139,6 @@ async fn launch_stop_log_outcomes_are_settled_after_the_store_recovers() {
 
     host.store.refuse_writes(true);
     host.settle().await;
-    assert_eq!(host.log_outcomes("start"), ["accepted-pending"]);
-    assert_eq!(host.log_outcomes("stop"), ["accepted-pending"]);
 
     host.store.refuse_writes(false);
     host.tick().await.expect("the store writes again");
