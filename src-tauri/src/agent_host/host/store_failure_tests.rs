@@ -133,7 +133,17 @@ async fn a_start_is_refused_store_unavailable_once_the_store_writes_again() {
 #[tokio::test(start_paused = true)]
 async fn launch_stop_log_outcomes_are_settled_after_the_store_recovers() {
     let host = HostHarness::new([Script::new().pause("end").finish()], 1, 4);
-    let id = host.start_by_command(0, "fix the test").await;
+    let start = host.command(
+        MessageType::Start,
+        None,
+        json!({ "project": PROJECT, "agent": "fake", "prompt": "fix the test", "worktree": true }),
+    );
+    host.send_from(0, &start);
+    let started = host.last_result(0);
+    let id = started["data"]["session"]
+        .as_str()
+        .expect("the id of the session")
+        .to_owned();
     host.send_command(0, MessageType::Stop, Some(&id), json!({}));
     let stopped = host.last_result(0);
     assert_eq!(stopped["outcome"], "accepted", "{stopped}");
