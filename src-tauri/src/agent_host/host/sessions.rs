@@ -11,10 +11,10 @@ use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use super::agent::{AgentLauncher, AgentSession, Line, LineReader, Next, StartSpec};
+use super::agent::{AgentSession, Line, LineReader, Next};
 use super::config::HostConfig;
 use super::control_queue::{ControlQueues, Job};
-use super::log::{self, LogOutcome};
+use super::log::LogOutcome;
 use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
 use super::store::{Store, StoreError, Tx};
