@@ -51,15 +51,71 @@ pub async fn load(db: &VaultDb) -> crate::error::Result<Settings> {
     db.read(|q| read(q)).await
 }
 
-/// Keeps new settings in the vault (`settings.knowledge.set`). Checked first: settings that are not
-/// valid change nothing. Answers the settings as they count.
-pub async fn set(db: &VaultDb, settings: Settings) -> crate::error::Result<Settings> {
+/// Keeps changes made from `base` to `settings`, applying only those fields to the latest vault
+/// value. This lets independent edits from two devices commute instead of replacing each other's
+/// stale snapshots.
+pub async fn set(
+    db: &VaultDb,
+    base: Settings,
+    settings: Settings,
+) -> crate::error::Result<Settings> {
     settings
         .validate()
         .map_err(|error| HaexError::InvalidInput {
             reason: error.to_string(),
         })?;
-    let kept = settings.clone();
-    db.write(move |tx| write(tx, &kept)).await?;
-    Ok(settings)
+    let kept = db
+        .write(move |tx| {
+            let mut latest = read(tx)?;
+            if base.permitted_sources != settings.permitted_sources {
+                let removed: Vec<_> = base
+                    .permitted_sources
+                    .iter()
+                    .filter(|source| !settings.permitted_sources.contains(source))
+                    .cloned()
+                    .collect();
+                latest
+                    .permitted_sources
+                    .retain(|source| !removed.contains(source));
+                for source in settings
+                    .permitted_sources
+                    .iter()
+                    .filter(|source| !base.permitted_sources.contains(source))
+                {
+                    if !latest.permitted_sources.contains(source) {
+                        latest.permitted_sources.push(source.clone());
+                    }
+                }
+            }
+            if base.max_revision_attempts != settings.max_revision_attempts {
+                latest.max_revision_attempts = settings.max_revision_attempts;
+            }
+            if base.archive_report_max_age_days != settings.archive_report_max_age_days {
+                latest.archive_report_max_age_days = settings.archive_report_max_age_days;
+            }
+            for claim_type in base
+                .freshness
+                .keys()
+                .chain(settings.freshness.keys())
+                .collect::<std::collections::BTreeSet<_>>()
+            {
+                if base.freshness.get(claim_type) != settings.freshness.get(claim_type) {
+                    match settings.freshness.get(claim_type) {
+                        Some(days) => {
+                            latest.freshness.insert(*claim_type, *days);
+                        }
+                        None => {
+                            latest.freshness.remove(claim_type);
+                        }
+                    }
+                }
+            }
+            latest
+                .validate()
+                .map_err(|error| haex_crdt::Error::consumer(error.to_string()))?;
+            write(tx, &latest)?;
+            Ok(latest)
+        })
+        .await?;
+    Ok(kept)
 }

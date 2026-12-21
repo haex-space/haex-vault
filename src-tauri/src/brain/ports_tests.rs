@@ -154,7 +154,9 @@ async fn sources_are_permitted_by_the_vault_wide_settings() {
         permitted_sources: vec!["https://developer.mozilla.org".to_owned()],
         ..Settings::default()
     };
-    settings::set(&f.db, chosen.clone()).await.expect("set");
+    settings::set(&f.db, Settings::default(), chosen.clone())
+        .await
+        .expect("set");
 
     let ports = ports(&f).await;
     let env = ports.env();

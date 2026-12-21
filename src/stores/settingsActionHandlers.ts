@@ -259,7 +259,10 @@ export function registerSettingsActionHandlers(wm: WmStore): void {
   )
   on('settings.knowledge.set', async ({ input }) =>
     invoke('brain_settings_set', {
-      args: { settings: (input as { settings: unknown }).settings },
+      args: {
+        base: (input as { base: unknown }).base,
+        settings: (input as { settings: unknown }).settings,
+      },
     }),
   )
   on('settings.agentBrowser.profile.clear', async () =>

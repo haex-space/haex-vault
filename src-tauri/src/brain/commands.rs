@@ -110,6 +110,8 @@ pub async fn brain_settings(state: State<'_, AppState>) -> Result<KnowledgeSetti
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct BrainSettingsArgs {
+    /// Settings shown when the user made the edit; only fields changed from this value apply.
+    pub base: KnowledgeSettings,
     pub settings: KnowledgeSettings,
 }
 
@@ -121,6 +123,6 @@ pub async fn brain_settings_set(
 ) -> Result<KnowledgeSettingsView> {
     let db = active_database(&state)?;
     Ok(KnowledgeSettingsView::of(
-        settings::set(&db, args.settings.into()).await?,
+        settings::set(&db, args.base.into(), args.settings.into()).await?,
     ))
 }
