@@ -109,6 +109,28 @@ fn a_synced_extension_table_keyed_by_two_columns_stays_on_the_device_out_of_the_
 }
 
 #[test]
+fn a_synced_extension_table_keyed_by_a_foreign_key_stays_out_of_the_sync() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = open_vault(dir.path());
+    ddl(
+        &db,
+        &[
+            "CREATE TABLE t:parents (id TEXT PRIMARY KEY NOT NULL)",
+            "CREATE TABLE t:children (id TEXT PRIMARY KEY NOT NULL REFERENCES t:parents(id))",
+            "INSERT INTO t:parents (id) VALUES ('parent')",
+            "INSERT INTO t:children (id) VALUES ('parent')",
+        ],
+    );
+    drop(db);
+
+    let reopened = open_vault(dir.path());
+
+    assert_eq!(count(&reopened, "SELECT count(*) FROM t:children"), 1);
+    let synced = query::read(&reopened, |r| synced_tables(r)).expect("synced tables");
+    assert!(!synced.contains(&t("t:children")), "out of the sync");
+}
+
+#[test]
 fn a_new_version_that_moves_the_rows_into_a_table_keyed_by_id_starts_again() {
     let dir = tempfile::tempdir().expect("tempdir");
     vault_with_a_pair_table(dir.path());

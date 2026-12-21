@@ -1,7 +1,7 @@
-//! Installed extension tables that break haex-crdt's key rule (spec 118, FR-005b).
+//! Installed extension tables that break the extension key rule (spec 118, FR-005b).
 //!
-//! haex-crdt 0.6 refuses to open a store with a synced table whose primary key is not one
-//! `NOT NULL` column that is no foreign key. haex-vault migrates its own tables (FR-002); an
+//! Synced extension tables need one `NOT NULL` primary-key column that is not a foreign key.
+//! haex-vault migrates its own tables (FR-002); an
 //! extension installed before the rule can own such a table. Its data stays on this device, out of
 //! the sync: before the crate checks the key rule, the bootstrap hook drops the table's CRDT
 //! triggers and columns, so the crate no longer counts it as synced. The table keeps its name and
@@ -45,8 +45,8 @@ pub fn take_out_of_sync(tx: &Transaction<'_>) -> CrdtResult<Vec<String>> {
     Ok(taken)
 }
 
-/// Whether haex-crdt refuses `table`'s key. The crate's own trigger setup decides, inside a
-/// savepoint that is rolled back, so the rule stays the crate's.
+/// Whether `table` breaks spec 118. Let haex-crdt check its own rules inside a savepoint, then
+/// enforce this project's single-column, non-foreign-key rule as newer CRDT versions allow more.
 fn breaks_key_rule(tx: &Transaction<'_>, table: &str) -> CrdtResult<bool> {
     tx.execute_batch("SAVEPOINT haex_key_rule_probe")
         .map_err(DatabaseError::from)?;
@@ -54,12 +54,29 @@ fn breaks_key_rule(tx: &Transaction<'_>, table: &str) -> CrdtResult<bool> {
     tx.execute_batch("ROLLBACK TO haex_key_rule_probe; RELEASE haex_key_rule_probe")
         .map_err(DatabaseError::from)?;
     match setup {
-        Ok(_) => Ok(false),
+        Ok(_) => {
+            let keys = {
+                let mut statement = tx
+                    .prepare("SELECT name FROM pragma_table_info(?1) WHERE pk > 0 ORDER BY pk")?;
+                statement
+                    .query_map(params![table], |row| row.get::<_, String>(0))?
+                    .collect::<haex_crdt::rusqlite::Result<Vec<_>>>()?
+            };
+            if keys.len() != 1 {
+                return Ok(true);
+            }
+            let foreign_key: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1) WHERE \"from\" = ?2)",
+                params![table, keys[0].as_str()],
+                |row| row.get(0),
+            )?;
+            Ok(foreign_key)
+        }
         Err(
             CrdtSetupError::PrimaryKeyMissing { .. }
-            | CrdtSetupError::PrimaryKeyComposite { .. }
-            | CrdtSetupError::PrimaryKeyForeignKey { .. }
-            | CrdtSetupError::PrimaryKeyNullable { .. },
+            | CrdtSetupError::PrimaryKeyNullable { .. }
+            | CrdtSetupError::PrimaryKeyCollation { .. }
+            | CrdtSetupError::MissingMembershipColumn { .. },
         ) => Ok(true),
         Err(other) => Err(DatabaseError::from(other).into()),
     }

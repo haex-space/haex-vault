@@ -192,27 +192,30 @@ fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
         })
         .map(|column| column.name.value.as_str())
         .collect::<Vec<_>>();
-    let table_keys = create.constraints.iter().filter_map(|constraint| match constraint {
-        TableConstraint::PrimaryKey(key) => Some(
-            key.columns
-                .iter()
-                .filter_map(|column| match &column.column.expr {
-                    Expr::Identifier(ident) => Some(ident.value.as_str()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>(),
-        ),
-        _ => None,
-    });
+    let table_keys = create
+        .constraints
+        .iter()
+        .filter_map(|constraint| match constraint {
+            TableConstraint::PrimaryKey(key) => Some(
+                key.columns
+                    .iter()
+                    .filter_map(|column| match &column.column.expr {
+                        Expr::Identifier(ident) => Some(ident.value.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        });
     let keys = columns
         .into_iter()
         .chain(table_keys.flatten())
         .collect::<Vec<_>>();
     let table = create.name.to_string();
     if keys.len() != 1 {
-        return Err(violation(
-            format!("synced table {table} must have exactly one primary-key column"),
-        ));
+        return Err(violation(format!(
+            "synced table {table} must have exactly one primary-key column"
+        )));
     }
     let key = keys[0];
     let inline_foreign_key = create.columns.iter().any(|column| {
@@ -222,17 +225,20 @@ fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
                 .iter()
                 .any(|option| matches!(&option.option, ColumnOption::ForeignKey(_)))
     });
-    let table_foreign_key = create.constraints.iter().any(|constraint| match constraint {
-        TableConstraint::ForeignKey(foreign_key) => foreign_key
-            .columns
-            .iter()
-            .any(|column| column.value.eq_ignore_ascii_case(key)),
-        _ => false,
-    });
+    let table_foreign_key = create
+        .constraints
+        .iter()
+        .any(|constraint| match constraint {
+            TableConstraint::ForeignKey(foreign_key) => foreign_key
+                .columns
+                .iter()
+                .any(|column| column.value.eq_ignore_ascii_case(key)),
+            _ => false,
+        });
     if inline_foreign_key || table_foreign_key {
-        return Err(violation(
-            format!("synced table {table} primary-key column may not be a foreign key"),
-        ));
+        return Err(violation(format!(
+            "synced table {table} primary-key column may not be a foreign key"
+        )));
     }
     Ok(())
 }

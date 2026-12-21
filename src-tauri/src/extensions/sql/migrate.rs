@@ -176,12 +176,13 @@ fn apply(
     max_value_bytes: u64,
     now_ms: i64,
 ) -> Result<(), MigrationError> {
-    let steps = plan_for_tables(&migration.sql, own, tables == Tables::Synced).map_err(|error| {
-        MigrationError::Refused {
-            name: migration.name.clone(),
-            error: Box::new(error),
-        }
-    })?;
+    let steps =
+        plan_for_tables(&migration.sql, own, tables == Tables::Synced).map_err(|error| {
+            MigrationError::Refused {
+                name: migration.name.clone(),
+                error: Box::new(error),
+            }
+        })?;
     let phase = Arc::new(PhaseCell::default());
     // Extension SQL never holds the vault's write lock without a limit; a migration gets more time
     // than a call because it may rebuild a large table.
