@@ -309,6 +309,16 @@ impl Sessions {
             super::log::settle_in(tx, stop.log_id, LogOutcome::Accepted)
         });
         if let Err(error) = settled {
+            self.held_settlements
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(
+                    id.to_owned(),
+                    vec![
+                        (start_log_id, LogOutcome::Cancelled),
+                        (stop.log_id, LogOutcome::Accepted),
+                    ],
+                );
             ::log::error!("agent host: session {id}: the log could not be settled: {error}");
         }
         if let Err(error) = self.end(id, "done", Some("stopped")) {
