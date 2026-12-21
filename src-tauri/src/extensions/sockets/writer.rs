@@ -48,18 +48,15 @@ async fn send_until_closed(
     let every = run.timing.ping_every;
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut deadline = None;
-    let mut drain_queued = true;
-    'writer: loop {
+    let (deadline, drain_queued) = 'writer: loop {
         tokio::select! {
             biased;
             () = run.shared.closing.cancelled() => {
-                deadline = Some(
+                let deadline = Some(
                     *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
                         .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                 );
-                drain_queued = run.shared.is_live();
-                break;
+                break (deadline, run.shared.is_live());
             }
             () = run.shared.done.cancelled() => return answered(sink).await,
             next = async {
@@ -78,9 +75,7 @@ async fn send_until_closed(
                             .unwrap_or_else(PoisonError::into_inner)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
                         if !run.shared.is_live() {
-                            deadline = Some(until);
-                            drain_queued = false;
-                            break 'writer;
+                            break 'writer (Some(until), false);
                         }
                         tokio::select! {
                             sent = tokio::time::timeout_at(until, &mut sending) => {
@@ -102,12 +97,11 @@ async fn send_until_closed(
                     return false;
                 }
                 if run.shared.closing.is_cancelled() {
-                    deadline = Some(
+                    let deadline = Some(
                         *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                     );
-                    drain_queued = run.shared.is_live();
-                    break 'writer;
+                    break 'writer (deadline, run.shared.is_live());
                 }
             }
         }
