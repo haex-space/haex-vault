@@ -50,11 +50,42 @@ pub struct Call<'a> {
 
 /// Work that may run only once the command is committed; it is given the id of the command's
 /// log row, which is `accepted-pending` until the work settles it.
-pub struct AfterCommit(Box<dyn FnOnce(i64) + Send + Sync>);
+pub struct AfterCommit {
+    work: Option<Box<dyn FnOnce(i64) + Send + Sync>>,
+    rollback: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
 
 impl AfterCommit {
     pub fn new(work: impl FnOnce(i64) + Send + Sync + 'static) -> Self {
-        Self(Box::new(work))
+        Self {
+            work: Some(Box::new(work)),
+            rollback: None,
+        }
+    }
+
+    pub(crate) fn with_rollback(
+        work: impl FnOnce(i64) + Send + Sync + 'static,
+        rollback: impl FnOnce() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            work: Some(Box::new(work)),
+            rollback: Some(Box::new(rollback)),
+        }
+    }
+
+    fn run(mut self, log_id: i64) {
+        self.rollback.take();
+        if let Some(work) = self.work.take() {
+            work(log_id);
+        }
+    }
+}
+
+impl Drop for AfterCommit {
+    fn drop(&mut self) {
+        if let Some(rollback) = self.rollback.take() {
+            rollback();
+        }
     }
 }
 
@@ -351,8 +382,8 @@ impl Intake {
             }
             answered => answered?,
         };
-        if let Some((AfterCommit(work), log_id)) = after {
-            work(log_id);
+        if let Some((work, log_id)) = after {
+            work.run(log_id);
         }
         Ok(received)
     }

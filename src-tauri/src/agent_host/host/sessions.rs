@@ -29,6 +29,8 @@ pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
 
 #[path = "sessions_types.rs"]
 mod sessions_types;
+#[path = "sessions_launch.rs"]
+mod sessions_launch;
 
 pub(crate) use sessions_types::fits_recovery_item;
 pub use sessions_types::{shorten, NewSession, Origin};
@@ -169,95 +171,6 @@ impl Sessions {
         });
         self.append(tx, id, MessageType::Created, &body, now)?;
         Ok(())
-    }
-
-    /// Starts the agent of a session that a `start` command created, after that command was
-    /// committed with the log row `log_id`. The lanes of the session are attached at once, so
-    /// that commands arriving while the agent launches wait for it (`control_queue.rs`). A
-    /// launcher that fails ends the session `error`, `startFailed`.
-    pub(crate) fn launch(
-        &self,
-        id: String,
-        spec: StartSpec,
-        launcher: Arc<dyn AgentLauncher>,
-        log_id: i64,
-    ) {
-        // A host that shuts down leaves the command row pending so recovery settles it as
-        // delivery-uncertain.
-        if self.queues().attach_with(&id, |_| ()).is_none() {
-            return;
-        }
-        let sessions = self.clone();
-        tokio::spawn(async move {
-            // Invoke the launcher under the shutdown gate, unless a `stop` came first.
-            let next = sessions
-                .queues()
-                .attached(&id, |queue| match queue.take_stop() {
-                    Some(stop) => Err(stop),
-                    None => Ok(launcher.start(spec)),
-                });
-            let starting = match next {
-                None => return,
-                Some(Err(stop)) => return sessions.stopped_before_launch(&id, log_id, &stop),
-                Some(Ok(starting)) => starting,
-            };
-            let started = starting.await;
-            match started {
-                Ok(agent) => {
-                    let sessions_for_start = sessions.clone();
-                    let started_id = id.clone();
-                    let _attached = sessions.queues().attached(
-                        &id,
-                        move |queue| {
-                            if let Err(error) = log::settle(
-                                &sessions_for_start.store,
-                                log_id,
-                                LogOutcome::Accepted,
-                            ) {
-                                ::log::error!(
-                                    "agent host: session {started_id}: the log could not be settled: {error}"
-                                );
-                            }
-                            sessions_for_start.spawn_attached(started_id, agent, queue)
-                        },
-                    );
-                }
-                Err(error) => {
-                    let settled = sessions.queues().while_open(|| {
-                        log::settle(&sessions.store, log_id, LogOutcome::DeliveryUncertain)
-                    });
-                    let Some(settled) = settled else {
-                        return;
-                    };
-                    if let Err(error) = settled {
-                        ::log::error!(
-                            "agent host: session {id}: the log could not be settled: {error}"
-                        );
-                    }
-                    ::log::error!("agent host: session {id} could not start: {error}");
-                    if let Err(error) = sessions.end(&id, "error", Some("startFailed")) {
-                        ::log::error!(
-                            "agent host: session {id}: the end could not be written: {error}"
-                        );
-                        if error.is_unavailable() {
-                            sessions.hold_error(&id);
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    /// Starts the task that reads the agent of session `id` and the lanes that deliver commands
-    /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
-    /// written.
-    pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
-        let sessions = self.clone();
-        let start_id = id.clone();
-        let attached = self.queues().attach_with(&id, move |queue| {
-            sessions.spawn_attached(start_id, agent, queue)
-        });
-        attached.unwrap_or_else(|| tokio::spawn(async {}))
     }
 
     fn spawn_attached(

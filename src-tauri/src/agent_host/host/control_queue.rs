@@ -45,6 +45,12 @@ struct Lanes {
     priority: VecDeque<Job>,
     /// An `answer` or `instruct` call is with the agent.
     running: bool,
+    /// An `interrupt` or `stop` call is with the agent.
+    priority_running: bool,
+    /// A stop has entered its write transaction but has not committed or rolled back yet.
+    stop_reservations: usize,
+    /// Interrupts in a write transaction but not yet handed to the queue.
+    priority_reservations: usize,
     /// Counts the `interrupt` and `stop` calls delivered: a call that fails while this changed
     /// was overtaken and does not end the session.
     overtaken: u64,
@@ -78,7 +84,70 @@ impl Queue {
     /// not ended and no `stop` was accepted.
     pub fn takes_commands(&self) -> bool {
         let lanes = self.lanes();
-        !lanes.closed && !lanes.stop_accepted
+        !lanes.closed && !lanes.stop_accepted && lanes.stop_reservations == 0
+    }
+
+    /// Keeps the launch decision closed until an accepted stop commits or rolls back.
+    pub fn reserve_stop(&self) -> bool {
+        let mut lanes = self.lanes();
+        if lanes.closed || lanes.stop_accepted || lanes.stop_reservations > 0 {
+            return false;
+        }
+        lanes.stop_reservations += 1;
+        true
+    }
+
+    pub fn reserve_interrupt(&self, limit: usize) -> bool {
+        let mut lanes = self.lanes();
+        if lanes.closed
+            || lanes.stop_accepted
+            || lanes.stop_reservations > 0
+            || lanes.priority.len() + usize::from(lanes.priority_running)
+                + lanes.priority_reservations
+                >= limit
+        {
+            return false;
+        }
+        lanes.priority_reservations += 1;
+        true
+    }
+
+    pub fn release_interrupt_reservation(&self) {
+        let mut lanes = self.lanes();
+        lanes.priority_reservations = lanes.priority_reservations.saturating_sub(1);
+        drop(lanes);
+        self.priority_ready.notify_one();
+    }
+
+    pub fn release_stop_reservation(&self) {
+        let mut lanes = self.lanes();
+        lanes.stop_reservations = lanes.stop_reservations.saturating_sub(1);
+        drop(lanes);
+        self.priority_ready.notify_one();
+    }
+
+    pub(super) async fn wait_for_launch_decision(&self) {
+        self.priority_ready.notified().await;
+    }
+
+    pub(super) fn launch_decision(&self) -> LaunchDecision {
+        let mut lanes = self.lanes();
+        if lanes.closed {
+            return LaunchDecision::Closed;
+        }
+        if lanes.stop_reservations > 0 {
+            return LaunchDecision::Wait;
+        }
+        if lanes.stop_accepted {
+            let at = lanes
+                .priority
+                .iter()
+                .position(|job| job.call == Call::Stop);
+            return at
+                .and_then(|at| lanes.priority.remove(at))
+                .map_or(LaunchDecision::Closed, LaunchDecision::Stop);
+        }
+        LaunchDecision::Start
     }
 
     /// Whether a `stop` reached the agent: then its end is `done`, `stopped`.
@@ -86,18 +155,13 @@ impl Queue {
         self.lanes().stop_delivered
     }
 
-    /// Takes the accepted `stop` out of the lanes of a session whose agent was not launched yet.
-    pub(super) fn take_stop(&self) -> Option<Job> {
-        let mut lanes = self.lanes();
-        if !lanes.stop_accepted {
-            return None;
-        }
-        let at = lanes
-            .priority
-            .iter()
-            .position(|job| job.call == Call::Stop)?;
-        lanes.priority.remove(at)
-    }
+}
+
+pub(super) enum LaunchDecision {
+    Closed,
+    Wait,
+    Start,
+    Stop(Job),
 }
 
 /// The queues of the running sessions, by session id.
@@ -251,7 +315,14 @@ impl Sessions {
             }
             if job.call.has_priority() {
                 lanes.stop_accepted |= job.call == Call::Stop;
-                lanes.priority.push_back(job.clone());
+                if job.call == Call::Stop {
+                    lanes.stop_reservations = lanes.stop_reservations.saturating_sub(1);
+                    lanes.priority.push_front(job.clone());
+                } else {
+                    lanes.priority_reservations =
+                        lanes.priority_reservations.saturating_sub(1);
+                    lanes.priority.push_back(job.clone());
+                }
                 drop(lanes);
                 queue.priority_ready.notify_one();
             } else {
@@ -348,6 +419,7 @@ impl Sessions {
                 match job {
                     Some(job) if priority => {
                         lanes.overtaken += 1;
+                        lanes.priority_running = true;
                         lanes.stop_delivered |= job.call == Call::Stop;
                         let overtaken: Vec<Job> = lanes.waiting.drain(..).collect();
                         Some((job, overtaken, lanes.overtaken))
@@ -384,6 +456,8 @@ impl Sessions {
                 let mut lanes = queue.lanes();
                 if !priority {
                     lanes.running = false;
+                } else {
+                    lanes.priority_running = false;
                 }
                 lanes.overtaken != mark || (lanes.stop_delivered && job.call != Call::Stop)
             };
