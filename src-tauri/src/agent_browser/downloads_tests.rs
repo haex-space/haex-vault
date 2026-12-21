@@ -15,6 +15,7 @@ fn event(method: &str, params: serde_json::Value) -> Event {
     Event {
         method: method.to_owned(),
         params,
+        sequence: 0,
         session_id: None,
     }
 }
@@ -223,36 +224,36 @@ fn tab() -> Vec<String> {
 #[test]
 fn a_download_no_running_call_claims_is_refused() {
     let claims = Claims::default();
-    assert!(!claims.wanted("g1", "main"), "no call runs");
-    let call = claims.open(tab());
+    assert!(!claims.wanted("g1", "main", 1), "no call runs");
+    let call = claims.open(tab(), 1);
     assert!(
-        !claims.wanted("g1", "main"),
+        !claims.wanted("g1", "main", 1),
         "decided before the call began"
     );
-    assert!(!claims.wanted("g2", "another tab"));
-    assert_eq!(claims.follow(call, "g3", "main"), Some(Vec::new()));
+    assert!(!claims.wanted("g2", "another tab", 2));
+    assert_eq!(claims.follow(call, "g3", "main", 2), Some(Vec::new()));
     assert!(
-        claims.wanted("g3", "main"),
+        claims.wanted("g3", "main", 2),
         "the watcher agrees with the call"
     );
-    assert!(!claims.wanted("g4", "main"), "a call follows one download");
-    assert_eq!(claims.follow(call, "g4", "main"), None);
+    assert!(
+        !claims.wanted("g4", "main", 3),
+        "a call follows one download"
+    );
+    assert_eq!(claims.follow(call, "g4", "main", 3), None);
     claims.keep(call, "g3");
     assert!(claims.close(call).is_empty(), "the kept download stays");
-    assert!(!claims.wanted("g5", "main"), "the call ended");
+    assert!(!claims.wanted("g5", "main", 4), "the call ended");
 }
 
 #[test]
 fn downloads_given_to_a_call_and_not_kept_are_cancelled() {
     let claims = Claims::default();
-    let call = claims.open(tab());
+    let call = claims.open(tab(), 0);
     // The watcher assigns the first download to this call and refuses another one.
-    assert!(claims.wanted("g1", "main"));
-    assert!(!claims.wanted("g2", "main"));
-    assert_eq!(
-        claims.follow(call, "g1", "main"),
-        Some(Vec::new())
-    );
+    assert!(claims.wanted("g1", "main", 1));
+    assert!(!claims.wanted("g2", "main", 2));
+    assert_eq!(claims.follow(call, "g1", "main", 1), Some(Vec::new()));
     assert_eq!(
         claims.close(call),
         ["g1"],
@@ -263,13 +264,26 @@ fn downloads_given_to_a_call_and_not_kept_are_cancelled() {
 #[test]
 fn two_calls_in_one_tab_follow_one_download_each() {
     let claims = Claims::default();
-    let first = claims.open(tab());
-    let second = claims.open(tab());
+    let first = claims.open(tab(), 0);
+    let second = claims.open(tab(), 0);
     // The global watcher can observe both starts before either call handles its event.
-    assert!(claims.wanted("g1", "main"));
-    assert!(claims.wanted("g2", "main"));
-    assert_eq!(claims.follow(first, "g1", "main"), Some(Vec::new()));
-    assert_eq!(claims.follow(second, "g2", "main"), Some(Vec::new()));
+    assert!(claims.wanted("g1", "main", 1));
+    assert!(claims.wanted("g2", "main", 2));
+    assert_eq!(claims.follow(first, "g1", "main", 1), Some(Vec::new()));
+    assert_eq!(claims.follow(second, "g2", "main", 2), Some(Vec::new()));
+}
+
+#[test]
+fn a_replayed_download_cannot_be_claimed_by_a_later_call() {
+    let claims = Claims::default();
+    assert!(!claims.wanted("old", "main", 1));
+    for sequence in 2..=1025 {
+        assert!(!claims.wanted(&format!("refused-{sequence}"), "main", sequence));
+    }
+
+    let call = claims.open(tab(), 1025);
+    assert!(!claims.wanted("old", "main", 1));
+    assert_eq!(claims.follow(call, "old", "main", 1), None);
 }
 
 fn external() -> Caller {

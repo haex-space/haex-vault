@@ -303,6 +303,7 @@ struct ClaimsInner {
 struct OpenClaim {
     id: u64,
     frames: Vec<String>,
+    after_event: u64,
     /// Downloads assigned to this call: the one it follows and those it does not want.
     guids: Vec<String>,
     assigned: bool,
@@ -312,14 +313,18 @@ struct OpenClaim {
 impl ClaimsInner {
     /// The call the download `guid` from `frame` belongs to: the first running call whose tab
     /// has the frame and that has not been assigned a download yet.
-    fn owner(&mut self, guid: &str, frame: &str) -> Option<u64> {
+    fn owner(&mut self, guid: &str, frame: &str, sequence: u64) -> Option<u64> {
         if let Some(owner) = self.decided.get(guid) {
             return *owner;
         }
         let owner = self
             .open
             .iter_mut()
-            .find(|claim| !claim.assigned && claim.frames.iter().any(|f| f == frame))
+            .find(|claim| {
+                !claim.assigned
+                    && sequence > claim.after_event
+                    && claim.frames.iter().any(|f| f == frame)
+            })
             .map(|claim| {
                 // Reserve on first observation. A second download event can reach this watcher
                 // before the call that owns the first event processes it.
@@ -347,13 +352,14 @@ impl Claims {
 
     /// A `browser.download` call begins: the downloads that begin in `frames` from now on may be
     /// its own. Returns the call's id.
-    pub fn open(&self, frames: Vec<String>) -> u64 {
+    pub fn open(&self, frames: Vec<String>, after_event: u64) -> u64 {
         let mut inner = self.inner();
         inner.next += 1;
         let id = inner.next;
         inner.open.push(OpenClaim {
             id,
             frames,
+            after_event,
             guids: Vec::new(),
             assigned: false,
             kept: None,
@@ -362,15 +368,15 @@ impl Claims {
     }
 
     /// Whether a running call takes the download `guid` that began in `frame`; `false`: cancel it.
-    pub fn wanted(&self, guid: &str, frame: &str) -> bool {
-        self.inner().owner(guid, frame).is_some()
+    pub fn wanted(&self, guid: &str, frame: &str, sequence: u64) -> bool {
+        self.inner().owner(guid, frame, sequence).is_some()
     }
 
     /// Call `id` follows the download `guid` that began in `frame`: the other downloads given to
     /// the call, to cancel; `None` when the download is not the call's.
-    pub fn follow(&self, id: u64, guid: &str, frame: &str) -> Option<Vec<String>> {
+    pub fn follow(&self, id: u64, guid: &str, frame: &str, sequence: u64) -> Option<Vec<String>> {
         let mut inner = self.inner();
-        if inner.owner(guid, frame) != Some(id) {
+        if inner.owner(guid, frame, sequence) != Some(id) {
             return None;
         }
         let claim = inner.open.iter_mut().find(|claim| claim.id == id)?;
