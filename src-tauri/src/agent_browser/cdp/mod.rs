@@ -30,6 +30,9 @@ use super::error::{BrowserError, Result};
 pub struct Event {
     pub method: String,
     pub params: Value,
+    /// Connection-wide order of the event, used to distinguish events already in flight when a
+    /// browser call subscribes from events that call can claim.
+    pub sequence: u64,
     /// The flat-mode session it belongs to; `None` for the browser itself.
     pub session_id: Option<String>,
 }
@@ -39,6 +42,7 @@ type Reply = oneshot::Sender<Result<Value>>;
 #[derive(Default)]
 struct Shared {
     pending: Mutex<HashMap<u64, Reply>>,
+    event_sequence: AtomicU64,
     /// Subscribers per session; the key `""` is the browser.
     events: Mutex<HashMap<String, Vec<mpsc::UnboundedSender<Event>>>>,
     closed: AtomicBool,
@@ -96,6 +100,7 @@ impl Shared {
         let event = Event {
             method: method.to_owned(),
             params: message.get("params").cloned().unwrap_or(Value::Null),
+            sequence: self.event_sequence.fetch_add(1, Ordering::SeqCst) + 1,
             session_id,
         };
         let key = event.session_id.clone().unwrap_or_default();
@@ -222,6 +227,11 @@ impl Connection {
                 .push(sender);
         }
         receiver
+    }
+
+    /// The latest dispatched event sequence on this connection.
+    pub fn event_sequence(&self) -> u64 {
+        self.shared.event_sequence.load(Ordering::SeqCst)
     }
 
     /// Closes haex-vault's end of the pipe; the browser reads its end and quits.

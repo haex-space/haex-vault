@@ -105,20 +105,32 @@ impl Acting<'_> {
             .unwrap_or_else(|_| vec![tab.target.clone()]);
         tab.take_refusal();
         let events = self.connection.subscribe(None);
-        // After the subscription: every download given to the call reaches its events.
-        let claims = self.tools.download_claims();
-        let claim = Claim {
-            connection: Arc::clone(self.connection),
-            id: claims.open(frames.clone()),
-            claims,
-        };
-        let clicked = self
-            .session
-            .own(input::click(
+        self.session
+            .own(input::move_to(
                 self.connection,
                 &tab.session,
                 target.x,
                 target.y,
+            ))
+            .await
+            .map_err(browser_error)?;
+        let after_event = self.connection.event_sequence();
+        // After the subscription: every download given to the call reaches its events.
+        let claims = self.tools.download_claims();
+        let claim = Claim {
+            connection: Arc::clone(self.connection),
+            id: claims.open(frames.clone(), after_event),
+            claims,
+        };
+        let clicked = self
+            .session
+            .own(input::press_at(
+                self.connection,
+                &tab.session,
+                target.x,
+                target.y,
+                input::Button::Left,
+                1,
             ))
             .await;
         let followed = match clicked {
@@ -174,7 +186,10 @@ impl Acting<'_> {
                     };
                     if let Report::Began { guid, frame, .. } = &report {
                         // Another call's download, or one the watcher already cancelled.
-                        let Some(others) = claim.claims.follow(claim.id, guid, frame) else {
+                        let Some(others) = claim
+                            .claims
+                            .follow(claim.id, guid, frame, event.sequence)
+                        else {
                             continue;
                         };
                         cancel(self.connection, others);

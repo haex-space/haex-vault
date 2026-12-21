@@ -204,7 +204,7 @@ async fn refuse_unclaimed(
         else {
             continue;
         };
-        if !claims.wanted(guid, frame) {
+        if !claims.wanted(guid, frame, event.sequence) {
             log::info!("agent browser: cancelled a download no browser.download call started");
             if let Err(error) = browser::cancel_download(&connection, guid).await {
                 log::warn!("agent browser: cancelling a download: {error}");
