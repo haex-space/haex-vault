@@ -48,10 +48,14 @@ async fn send_until_closed(
     let every = run.timing.ping_every;
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    loop {
+    let mut deadline = None;
+    'writer: loop {
         tokio::select! {
             biased;
-            () = run.shared.closing.cancelled() => break,
+            () = run.shared.closing.cancelled() => {
+                deadline = Some(tokio::time::Instant::now() + CLOSE_WAIT);
+                break;
+            }
             () = run.shared.done.cancelled() => return answered(sink).await,
             next = async {
                 tokio::select! {
@@ -60,11 +64,19 @@ async fn send_until_closed(
                 }
             } => {
                 let Some(message) = next else { return answered(sink).await };
+                let mut sending = Box::pin(sink.send(message));
                 let sent = tokio::select! {
-                    sent = sink.send(message) => sent,
-                    // Finish the end path even if a close interrupts an in-flight send. Dropping
-                    // this send future leaves the sink available for the close frame below.
-                    () = run.shared.closing.cancelled() => break,
+                    sent = &mut sending => sent,
+                    // Keep the send future alive so a close cannot silently drop this message.
+                    () = run.shared.closing.cancelled() => {
+                        let until = *deadline.get_or_insert_with(|| {
+                            tokio::time::Instant::now() + CLOSE_WAIT
+                        });
+                        match tokio::time::timeout_at(until, &mut sending).await {
+                            Ok(sent) => sent,
+                            Err(_) => return false,
+                        }
+                    },
                     // The reader is done: a send the peer does not take must not hold the
                     // connection open.
                     () = run.shared.done.cancelled() => return false,
@@ -74,10 +86,14 @@ async fn send_until_closed(
                     run.shared.broken.cancel();
                     return false;
                 }
+                if run.shared.closing.is_cancelled() {
+                    deadline.get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
+                    break 'writer;
+                }
             }
         }
     }
-    let deadline = tokio::time::Instant::now() + CLOSE_WAIT;
+    let deadline = deadline.unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT);
     // What the extension queued before it closed still goes out; after an end it does not.
     while run.shared.is_live() {
         let Ok(message) = queued.try_recv() else {
