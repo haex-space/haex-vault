@@ -189,4 +189,4 @@ impl Handler for ControlHandler {
 
 #[cfg(test)]
 #[path = "handlers_write_tests.rs"]
-mod tests;
+pub(super) mod tests;
