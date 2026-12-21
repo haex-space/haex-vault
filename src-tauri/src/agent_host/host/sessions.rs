@@ -27,10 +27,10 @@ use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
 pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
 
-#[path = "sessions_types.rs"]
-mod sessions_types;
 #[path = "sessions_launch.rs"]
 mod sessions_launch;
+#[path = "sessions_types.rs"]
+mod sessions_types;
 
 pub(crate) use sessions_types::fits_recovery_item;
 pub use sessions_types::{shorten, NewSession, Origin};

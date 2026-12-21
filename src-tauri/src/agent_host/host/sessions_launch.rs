@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use super::Sessions;
 use super::super::agent::{AgentLauncher, AgentSession, StartSpec};
 use super::super::control_queue::{self, Job, Queue};
 use super::super::log::{self, LogOutcome};
+use super::Sessions;
 use tokio::task::JoinHandle;
 
 impl Sessions {
@@ -37,22 +37,17 @@ impl Sessions {
             // A stop reservation covers the interval from entering its transaction through the
             // after-commit callback. The launcher decides while holding the same queue lock.
             let starting = loop {
-                let attempt = sessions.queues().attached(&id, |queue| {
-                    match queue.launch_decision() {
-                        control_queue::LaunchDecision::Closed => LaunchAttempt::Closed,
-                        control_queue::LaunchDecision::Wait => {
-                            LaunchAttempt::Wait(queue)
-                        }
-                        control_queue::LaunchDecision::Stop(stop) => {
-                            LaunchAttempt::Stop(stop)
-                        }
-                        control_queue::LaunchDecision::Start => {
-                            LaunchAttempt::Start(launcher.start(
-                                spec.take().expect("launch starts once"),
-                            ))
-                        }
-                    }
-                });
+                let attempt =
+                    sessions
+                        .queues()
+                        .attached(&id, |queue| match queue.launch_decision() {
+                            control_queue::LaunchDecision::Closed => LaunchAttempt::Closed,
+                            control_queue::LaunchDecision::Wait => LaunchAttempt::Wait(queue),
+                            control_queue::LaunchDecision::Stop(stop) => LaunchAttempt::Stop(stop),
+                            control_queue::LaunchDecision::Start => LaunchAttempt::Start(
+                                launcher.start(spec.take().expect("launch starts once")),
+                            ),
+                        });
                 match attempt {
                     None | Some(LaunchAttempt::Closed) => return,
                     Some(LaunchAttempt::Wait(queue)) => queue.wait_for_launch_decision().await,
@@ -120,5 +115,4 @@ impl Sessions {
         });
         attached.unwrap_or_else(|| tokio::spawn(async {}))
     }
-
 }
