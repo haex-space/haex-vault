@@ -2,7 +2,7 @@
 //! queued, pings so a connection that is gone is noticed (FR-023), and puts the close frame on
 //! the wire when the connection ends.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use futures::stream::SplitSink;
 use futures::SinkExt;
@@ -49,11 +49,16 @@ async fn send_until_closed(
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut deadline = None;
+    let mut drain_queued = true;
     'writer: loop {
         tokio::select! {
             biased;
             () = run.shared.closing.cancelled() => {
-                deadline = Some(tokio::time::Instant::now() + CLOSE_WAIT);
+                deadline = Some(
+                    *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
+                        .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
+                );
+                drain_queued = run.shared.is_live();
                 break;
             }
             () = run.shared.done.cancelled() => return answered(sink).await,
@@ -69,9 +74,14 @@ async fn send_until_closed(
                     sent = &mut sending => sent,
                     // Keep the send future alive so a close cannot silently drop this message.
                     () = run.shared.closing.cancelled() => {
-                        let until = *deadline.get_or_insert_with(|| {
-                            tokio::time::Instant::now() + CLOSE_WAIT
-                        });
+                        let until = *run.shared.close_deadline.lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
+                        if !run.shared.is_live() {
+                            deadline = Some(until);
+                            drain_queued = false;
+                            break 'writer;
+                        }
                         tokio::select! {
                             sent = tokio::time::timeout_at(until, &mut sending) => {
                                 match sent {
@@ -92,15 +102,25 @@ async fn send_until_closed(
                     return false;
                 }
                 if run.shared.closing.is_cancelled() {
-                    deadline.get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
+                    deadline = Some(
+                        *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
+                            .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
+                    );
+                    drain_queued = run.shared.is_live();
                     break 'writer;
                 }
             }
         }
     }
-    let deadline = deadline.unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT);
+    let deadline = deadline.unwrap_or_else(|| {
+        run.shared
+            .close_deadline
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT)
+    });
     // What the extension queued before it closed still goes out; after an end it does not.
-    while run.shared.is_live() {
+    while drain_queued && run.shared.is_live() {
         let Ok(message) = queued.try_recv() else {
             break;
         };

@@ -16,7 +16,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::limits::{Timing, PER_EXTENSION, PER_HOST};
+use super::limits::{Timing, CLOSE_WAIT, PER_EXTENSION, PER_HOST};
 use crate::extensions::error::BridgeError;
 use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
@@ -42,6 +42,8 @@ pub(super) struct Shared {
     pub broken: CancellationToken,
     /// What the close frame carries; the first one wins.
     close_with: Mutex<Option<(u16, String)>>,
+    /// One deadline shared by the writer's drain and the reader's wait for the peer.
+    pub(crate) close_deadline: Mutex<Option<tokio::time::Instant>>,
     /// Whether events of the handle still go out. Closed by [`Shared::end`], under the same lock
     /// an event takes while it is sent.
     live: Mutex<bool>,
@@ -55,6 +57,7 @@ impl Shared {
             writer_done: CancellationToken::new(),
             broken: CancellationToken::new(),
             close_with: Mutex::new(None),
+            close_deadline: Mutex::new(None),
             live: Mutex::new(true),
         })
     }
@@ -62,10 +65,21 @@ impl Shared {
     /// The extension closes the connection: the peer is asked for a close and the answer reaches
     /// the frame as `web:socket-close`.
     pub fn request_close(&self, code: u16, reason: String) {
-        self.close_with
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get_or_insert((code, reason));
+        {
+            let mut close_with = self
+                .close_with
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let first = close_with.is_none();
+            close_with.get_or_insert((code, reason));
+            if first {
+                *self
+                    .close_deadline
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) =
+                    Some(tokio::time::Instant::now() + CLOSE_WAIT);
+            }
+        }
         self.closing.cancel();
     }
 

@@ -347,7 +347,7 @@ enum Peer {
 }
 
 /// Reads until the peer answers the close we asked for (or the wait is over).
-async fn drain(stream: &mut SplitStream<Ws>) -> Peer {
+async fn drain(stream: &mut SplitStream<Ws>, deadline: tokio::time::Instant) -> Peer {
     let read = async {
         loop {
             match stream.next().await {
@@ -362,7 +362,7 @@ async fn drain(stream: &mut SplitStream<Ws>) -> Peer {
             }
         }
     };
-    tokio::time::timeout(CLOSE_WAIT, read)
+    tokio::time::timeout_at(deadline, read)
         .await
         .unwrap_or(Peer::Silent)
 }
@@ -373,11 +373,14 @@ async fn read(run: Arc<Run>, mut stream: SplitStream<Ws>) {
         let next = tokio::select! {
             biased;
             () = run.shared.closing.cancelled() => {
-                // The writer sends what was queued and the close frame first; only then does
-                // the wait for the peer's answer begin, so one close takes the writer's time
-                // plus one wait (the bound here only guards a writer that never ends).
-                let _ = tokio::time::timeout(CLOSE_WAIT * 2, run.shared.writer_done.cancelled()).await;
-                let (code, reason) = match drain(&mut stream).await {
+                let deadline = run
+                    .shared
+                    .close_deadline
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT);
+                let _ = tokio::time::timeout_at(deadline, run.shared.writer_done.cancelled()).await;
+                let (code, reason) = match drain(&mut stream, deadline).await {
                     Peer::Answered(code, reason) => (code, reason),
                     Peer::Silent => (1006, String::new()),
                 };
