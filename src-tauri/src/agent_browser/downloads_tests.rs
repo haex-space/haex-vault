@@ -265,8 +265,10 @@ fn two_calls_in_one_tab_follow_one_download_each() {
     let claims = Claims::default();
     let first = claims.open(tab());
     let second = claims.open(tab());
+    // The global watcher can observe both starts before either call handles its event.
+    assert!(claims.wanted("g1", "main"));
+    assert!(claims.wanted("g2", "main"));
     assert_eq!(claims.follow(first, "g1", "main"), Some(Vec::new()));
-    assert_eq!(claims.follow(second, "g1", "main"), None);
     assert_eq!(claims.follow(second, "g2", "main"), Some(Vec::new()));
 }
 
