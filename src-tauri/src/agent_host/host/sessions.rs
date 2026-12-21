@@ -4,6 +4,7 @@
 //! one sealed outbox row per accepted controller in one transaction; the outbox publishes it later
 //! (`outbox.rs`), so neither the agent nor the store waits for the relay.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
@@ -50,6 +51,8 @@ pub struct Sessions {
     /// The sessions whose agent was stopped because the store could not be written; each ends
     /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
     held_errors: Arc<Mutex<Vec<String>>>,
+    /// Outcomes removed from a launch queue but not persisted because the store was unavailable.
+    pub(crate) held_settlements: Arc<Mutex<HashMap<String, Vec<(i64, LogOutcome)>>>>,
 }
 
 impl Sessions {
@@ -68,6 +71,7 @@ impl Sessions {
             wake,
             queues: Arc::new(ControlQueues::default()),
             held_errors: Arc::default(),
+            held_settlements: Arc::default(),
         }
     }
 
