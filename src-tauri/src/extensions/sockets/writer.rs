@@ -105,7 +105,7 @@ async fn send_until_closed(
                 }
             }
         }
-    }
+    };
     let deadline = deadline.unwrap_or_else(|| {
         run.shared
             .close_deadline
