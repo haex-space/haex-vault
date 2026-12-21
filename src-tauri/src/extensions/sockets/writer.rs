@@ -117,7 +117,7 @@ async fn send_until_closed(
     });
     // The socket's grant was withdrawn. Do not flush the sink: a cancelled send may already have
     // buffered application bytes inside it.
-    if !drain_queued {
+    if run.shared.discard_buffered.is_cancelled() {
         return false;
     }
     // What the extension queued before it closed still goes out; after an end it does not.
@@ -133,7 +133,7 @@ async fn send_until_closed(
             return false;
         }
     }
-    if !run.shared.is_live() {
+    if run.shared.discard_buffered.is_cancelled() {
         return false;
     }
     let (code, reason) = run.shared.close_frame();
