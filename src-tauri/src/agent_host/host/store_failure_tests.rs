@@ -146,8 +146,13 @@ async fn launch_stop_log_outcomes_are_settled_after_the_store_recovers() {
     host.tick().await.expect("the store writes again");
     assert_eq!(host.log_outcomes("start"), ["cancelled"]);
     assert_eq!(host.log_outcomes("stop"), ["accepted"]);
+    let row = host
+        .store
+        .transaction(|tx| tx.session(&id))
+        .expect("the store")
+        .expect("the session");
     assert_eq!(
-        session_row(&host, &id),
+        (row.state, row.state_reason),
         ("error".to_owned(), Some("storeUnavailable".to_owned()))
     );
 }
