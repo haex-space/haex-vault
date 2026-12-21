@@ -25,6 +25,8 @@ use crate::agent_host::protocol::limits::{
 };
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
+pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
+
 #[path = "sessions_types.rs"]
 mod sessions_types;
 
@@ -52,7 +54,7 @@ pub struct Sessions {
     /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
     held_errors: Arc<Mutex<Vec<String>>>,
     /// Outcomes removed from a launch queue but not persisted because the store was unavailable.
-    pub(crate) held_settlements: Arc<Mutex<HashMap<String, Vec<(i64, LogOutcome)>>>>,
+    pub(crate) held_settlements: Arc<Mutex<HeldSettlements>>,
 }
 
 impl Sessions {
