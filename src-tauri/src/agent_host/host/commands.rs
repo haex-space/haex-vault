@@ -6,7 +6,8 @@
 //! 3. a type that is no command is logged and ignored, never fatal,
 //! 4. the sender must be on the list (`notAllowed` once per sender, then only counted: `unlisted.rs`),
 //! 5. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
-//! 6. the `(sender, nonce)` (`replay`); from here on the nonce is spent, whatever the answer,
+//! 6. the `(sender, nonce)` (`replay` for the first copy; a later copy is dropped unlogged); a
+//!    nonce is spent once its command passed validity, whatever the answer,
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
