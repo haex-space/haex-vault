@@ -18,6 +18,33 @@ use crate::agent_host::protocol::limits::CONTROL_QUEUE_LEN;
 /// The control level of a session started by a `start` command (FR-011).
 const START_LEVEL: u8 = 1;
 
+/// A control reservation that is released if the database transaction returns before commit.
+struct QueueReservation {
+    queue: Arc<control_queue::Queue>,
+    call: control_queue::Call,
+    active: bool,
+}
+
+impl QueueReservation {
+    fn into_queue(mut self) -> Arc<control_queue::Queue> {
+        self.active = false;
+        Arc::clone(&self.queue)
+    }
+}
+
+impl Drop for QueueReservation {
+    fn drop(&mut self) {
+        if !self.active {
+            return;
+        }
+        match &self.call {
+            control_queue::Call::Stop => self.queue.release_stop_reservation(),
+            control_queue::Call::Interrupt => self.queue.release_interrupt_reservation(),
+            _ => {}
+        }
+    }
+}
+
 /// Registers `start`, `answer`, `instruction`, `interrupt` and `stop` in the intake.
 pub fn register(intake: &mut Intake, sessions: Sessions, launcher: Arc<dyn AgentLauncher>) {
     intake.register(
@@ -112,6 +139,29 @@ impl Handler for ControlHandler {
         else {
             return Ok(Reply::Refused(Reason::NotOpen));
         };
+        let stopping = matches!(call.command, Command::Stop);
+        let interrupting = matches!(call.command, Command::Interrupt);
+        let reservation = if stopping {
+            if !queue.reserve_stop() {
+                return Ok(Reply::Refused(Reason::NotOpen));
+            }
+            Some(QueueReservation {
+                queue: Arc::clone(&queue),
+                call: control_queue::Call::Stop,
+                active: true,
+            })
+        } else if interrupting {
+            if !queue.reserve_interrupt(CONTROL_QUEUE_LEN) {
+                return Ok(Reply::Refused(Reason::LimitReached));
+            }
+            Some(QueueReservation {
+                queue: Arc::clone(&queue),
+                call: control_queue::Call::Interrupt,
+                active: true,
+            })
+        } else {
+            None
+        };
         let queued = matches!(call.command, Command::Answer(_) | Command::Instruction(_));
         if queued && queue.pending() >= CONTROL_QUEUE_LEN {
             return Ok(Reply::Refused(Reason::LimitReached));
@@ -143,18 +193,9 @@ impl Handler for ControlHandler {
             Command::Stop => control_queue::Call::Stop,
             _ => return Ok(Reply::Refused(Reason::Malformed)),
         };
-        let stopping = control_call == control_queue::Call::Stop;
-        let interrupting = control_call == control_queue::Call::Interrupt;
-        if stopping && !queue.reserve_stop() {
-            return Ok(Reply::Refused(Reason::NotOpen));
-        }
-        if interrupting && !queue.reserve_interrupt(CONTROL_QUEUE_LEN) {
-            return Ok(Reply::Refused(Reason::LimitReached));
-        }
+        let rollback_queue = reservation.map(QueueReservation::into_queue);
         let sessions = self.sessions.clone();
-        let rollback_sessions = sessions.clone();
         let id = id.to_owned();
-        let rollback_id = id.clone();
         let after = move |log_id| {
             sessions.wake();
             sessions.deliver(
@@ -166,17 +207,11 @@ impl Handler for ControlHandler {
             );
         };
         let after = if stopping {
-            AfterCommit::with_rollback(after, move || {
-                if let Some(queue) = rollback_sessions.queues().get(&rollback_id) {
-                    queue.release_stop_reservation();
-                }
-            })
+            let queue = rollback_queue.expect("stop reservation");
+            AfterCommit::with_rollback(after, move || queue.release_stop_reservation())
         } else if interrupting {
-            AfterCommit::with_rollback(after, move || {
-                if let Some(queue) = rollback_sessions.queues().get(&rollback_id) {
-                    queue.release_interrupt_reservation();
-                }
-            })
+            let queue = rollback_queue.expect("interrupt reservation");
+            AfterCommit::with_rollback(after, move || queue.release_interrupt_reservation())
         } else {
             AfterCommit::new(after)
         };
