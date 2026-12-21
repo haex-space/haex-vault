@@ -164,7 +164,9 @@ async fn stale_source_removal_keeps_sources_added_on_another_device() {
         permitted_sources: vec!["https://remove.example".to_owned()],
         ..Settings::default()
     };
-    set(&db, Settings::default(), initial.clone()).await.unwrap();
+    set(&db, Settings::default(), initial.clone())
+        .await
+        .unwrap();
     let remote = Settings {
         permitted_sources: vec![
             "https://remove.example".to_owned(),
