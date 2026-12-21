@@ -1,6 +1,6 @@
-//! The key rule of haex-crdt for the synced tables of an extension (spec 118, FR-005a): a
-//! migration whose table breaks it is refused, names the table and changes nothing; a migration
-//! may derive the keys of its rows with `crdt_derived_id`.
+//! The key rules of haex-crdt for synced extension tables (spec 118, FR-005a): a migration whose
+//! table breaks them is refused, names the table and changes nothing; a migration may derive the
+//! keys of its rows with `crdt_derived_id`.
 
 use haex_crdt::rusqlite::types::Value;
 
@@ -22,7 +22,7 @@ fn refused_naming(s: &Setup, table: &str) -> BridgeError {
 }
 
 #[test]
-fn a_synced_table_keyed_by_two_columns_is_refused_and_nothing_changes() {
+fn a_composite_key_without_a_synced_membership_column_is_refused() {
     let s = setup();
     add(
         &s,
@@ -32,7 +32,7 @@ fn a_synced_table_keyed_by_two_columns_is_refused_and_nothing_changes() {
     );
     let error = refused_naming(&s, "t:pairs");
     assert!(
-        error.message.contains("several columns"),
+        error.message.contains("outside its composite key"),
         "{}",
         error.message
     );

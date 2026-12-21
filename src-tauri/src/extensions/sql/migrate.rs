@@ -245,16 +245,16 @@ fn apply(
     })
 }
 
-/// haex-crdt's refusal of a synced table whose primary key breaks its rule: one `NOT NULL` column
-/// that is no foreign key (spec 118, FR-005a). The crate checks it when it sets up the table's
-/// triggers in the migration's write, which then rolls back; its message names the table.
+/// haex-crdt's refusal of a synced table whose key or membership cannot be synchronized. The
+/// crate checks these rules when it sets up the table's triggers in the migration's write, which
+/// then rolls back; its message names the table.
 fn key_rule_violation(error: &haex_crdt::Error) -> Option<String> {
     match error {
         haex_crdt::Error::Database(DatabaseError::CrdtSetup(
             setup @ (CrdtSetupError::PrimaryKeyMissing { .. }
-            | CrdtSetupError::PrimaryKeyComposite { .. }
-            | CrdtSetupError::PrimaryKeyForeignKey { .. }
-            | CrdtSetupError::PrimaryKeyNullable { .. }),
+            | CrdtSetupError::PrimaryKeyNullable { .. }
+            | CrdtSetupError::PrimaryKeyCollation { .. }
+            | CrdtSetupError::MissingMembershipColumn { .. }),
         )) => Some(setup.to_string()),
         _ => None,
     }
