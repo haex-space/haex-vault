@@ -58,9 +58,10 @@ fn breaks_key_rule(tx: &Transaction<'_>, table: &str) -> CrdtResult<bool> {
             let keys = {
                 let mut statement =
                     tx.prepare("SELECT name FROM pragma_table_info(?1) WHERE pk > 0 ORDER BY pk")?;
-                statement
+                let keys = statement
                     .query_map(params![table], |row| row.get::<_, String>(0))?
-                    .collect::<haex_crdt::rusqlite::Result<Vec<_>>>()?
+                    .collect::<haex_crdt::rusqlite::Result<Vec<_>>>()?;
+                keys
             };
             if keys.len() != 1 {
                 return Ok(true);
