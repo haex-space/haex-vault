@@ -210,7 +210,7 @@ async fn a_session_command_needs_a_known_session() {
 
 /// Sends `start` and, before its agent was launched, a command of `kind` on the new session; the
 /// id of the session and the result of the command.
-pub(super) fn start_then(host: &HostHarness, kind: MessageType, body: Value) -> (String, Value) {
+pub(crate) fn start_then(host: &HostHarness, kind: MessageType, body: Value) -> (String, Value) {
     let started = start(host, start_body(PROJECT));
     let id = started["data"]["session"]
         .as_str()
