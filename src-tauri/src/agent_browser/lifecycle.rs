@@ -7,6 +7,8 @@ use super::process::Launch;
 use super::{dns, process};
 use super::{save, AgentBrowser, Running, StartConfig, CLOSE_GRACE};
 use crate::vault_gate::VaultGate;
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -81,6 +83,7 @@ impl AgentBrowser {
             Arc::clone(&run.connection),
             launched_events,
             self.download_claims(),
+            run.workdir.downloads(),
         ));
         if let Some(watch) = self.filter_watch() {
             let connection = Arc::clone(&run.connection);
@@ -194,21 +197,84 @@ async fn refuse_unclaimed(
     connection: Arc<Connection>,
     mut events: UnboundedReceiver<Event>,
     claims: Arc<Claims>,
+    downloads_dir: PathBuf,
 ) {
+    let mut refused = HashSet::new();
     while let Some(event) = events.recv().await {
-        if event.method != "Browser.downloadWillBegin" {
-            continue;
-        }
         let params = &event.params;
-        let (Some(guid), Some(frame)) = (params["guid"].as_str(), params["frameId"].as_str())
-        else {
-            continue;
-        };
-        if !claims.wanted(guid, frame, event.sequence) {
-            log::info!("agent browser: cancelled a download no browser.download call started");
-            if let Err(error) = browser::cancel_download(&connection, guid).await {
-                log::warn!("agent browser: cancelling a download: {error}");
+        match event.method.as_str() {
+            "Browser.downloadWillBegin" => {
+                let (Some(guid), Some(frame)) =
+                    (params["guid"].as_str(), params["frameId"].as_str())
+                else {
+                    continue;
+                };
+                if claims.wanted(guid, frame, event.sequence) {
+                    continue;
+                }
+                refused.insert(guid.to_owned());
+                log::info!("agent browser: cancelled a download no browser.download call started");
+                let connection = Arc::clone(&connection);
+                let guid = guid.to_owned();
+                tokio::spawn(async move {
+                    for attempt in 0..3 {
+                        match browser::cancel_download(&connection, &guid).await {
+                            Ok(()) => return,
+                            Err(error) if attempt < 2 => {
+                                log::warn!(
+                                    "agent browser: cancelling unclaimed download {guid}, retrying: {error}"
+                                );
+                                tokio::time::sleep(std::time::Duration::from_millis(
+                                    100 * (attempt + 1),
+                                ))
+                                .await;
+                            }
+                            Err(error) => {
+                                log::warn!(
+                                    "agent browser: cancelling unclaimed download {guid} failed: {error}"
+                                );
+                            }
+                        }
+                    }
+                });
             }
+            "Browser.downloadProgress" => {
+                let Some(guid) = params["guid"].as_str() else {
+                    continue;
+                };
+                let state = params["state"].as_str();
+                if !matches!(state, Some("completed" | "canceled")) || !refused.contains(guid) {
+                    continue;
+                }
+                let guid_path = PathBuf::from(guid);
+                if guid_path.components().count() != 1 || guid_path.file_name().is_none() {
+                    refused.remove(guid);
+                    continue;
+                }
+                let path = params["filePath"]
+                    .as_str()
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| downloads_dir.join(guid));
+                refused.remove(guid);
+                if path.parent() != Some(downloads_dir.as_path()) {
+                    log::warn!("agent browser: refused download ended outside its download folder");
+                    continue;
+                }
+                let mut paths = vec![path];
+                if state == Some("canceled") {
+                    paths.push(downloads_dir.join(format!("{guid}.crdownload")));
+                }
+                let _ = tokio::task::spawn_blocking(move || {
+                    for path in paths {
+                        if let Err(error) = std::fs::remove_file(path) {
+                            if error.kind() != std::io::ErrorKind::NotFound {
+                                log::warn!("agent browser: removing refused download: {error}");
+                            }
+                        }
+                    }
+                });
+            }
+            _ => {}
         }
     }
 }
