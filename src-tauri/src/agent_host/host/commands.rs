@@ -134,6 +134,8 @@ pub enum Dropped {
     /// The sender is not on the list and has had its one `notAllowed` result, or has no row of its
     /// own: the message is only counted (`unlisted.rs`, FR-009).
     Unlisted,
+    /// A replay nonce was already refused once; further copies are dropped without a result or log row.
+    Replay,
 }
 
 /// What the intake did with a message.
