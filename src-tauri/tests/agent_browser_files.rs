@@ -162,9 +162,10 @@ async fn a_download_no_call_follows_is_cancelled() {
 
     // A plain click, not `browser.download`: the website starts 150 MB and holds the line open.
     let big = element(&page, "Großen Download starten");
-    let _ = scene
+    scene
         .auto("browser.click", json!({ "tab": tab, "element": big }))
-        .await;
+        .await
+        .expect("the download click was accepted");
     for _ in 0..100 {
         if scene.site.count("GET", "/big.bin") > 0 {
             break;
@@ -180,8 +181,9 @@ async fn a_download_no_call_follows_is_cancelled() {
     let mut left = Vec::new();
     for _ in 0..50 {
         left = std::fs::read_dir(&work)
-            .map(|entries| entries.flatten().map(|entry| entry.file_name()).collect())
-            .unwrap_or_default();
+            .expect("the browser download directory remains available")
+            .map(|entry| entry.expect("download directory entry is readable").file_name())
+            .collect();
         if left.is_empty() {
             break;
         }
