@@ -105,15 +105,20 @@ impl Acting<'_> {
             .unwrap_or_else(|_| vec![tab.target.clone()]);
         tab.take_refusal();
         let events = self.connection.subscribe(None);
-        self.session
+        let moved = self
+            .session
             .own(input::move_to(
                 self.connection,
                 &tab.session,
                 target.x,
                 target.y,
             ))
-            .await
-            .map_err(browser_error)?;
+            .await;
+        if let Err(error) = moved {
+            // The approval armed this tab; a failed pointer move must not leave that allowance.
+            self.session.disarm();
+            return Err(browser_error(error));
+        }
         let after_event = self.connection.event_sequence();
         // After the subscription: every download given to the call reaches its events.
         let claims = self.tools.download_claims();
