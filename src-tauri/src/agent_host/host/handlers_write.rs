@@ -143,20 +143,46 @@ impl Handler for ControlHandler {
             Command::Stop => control_queue::Call::Stop,
             _ => return Ok(Reply::Refused(Reason::Malformed)),
         };
+        let stopping = control_call == control_queue::Call::Stop;
+        let interrupting = control_call == control_queue::Call::Interrupt;
+        if stopping && !queue.reserve_stop() {
+            return Ok(Reply::Refused(Reason::NotOpen));
+        }
+        if interrupting && !queue.reserve_interrupt(CONTROL_QUEUE_LEN) {
+            return Ok(Reply::Refused(Reason::LimitReached));
+        }
         let sessions = self.sessions.clone();
+        let rollback_sessions = sessions.clone();
         let id = id.to_owned();
+        let rollback_id = id.clone();
+        let after = move |log_id| {
+            sessions.wake();
+            sessions.deliver(
+                &id,
+                Job {
+                    log_id,
+                    call: control_call,
+                },
+            );
+        };
+        let after = if stopping {
+            AfterCommit::with_rollback(after, move || {
+                if let Some(queue) = rollback_sessions.queues().get(&rollback_id) {
+                    queue.release_stop_reservation();
+                }
+            })
+        } else if interrupting {
+            AfterCommit::with_rollback(after, move || {
+                if let Some(queue) = rollback_sessions.queues().get(&rollback_id) {
+                    queue.release_interrupt_reservation();
+                }
+            })
+        } else {
+            AfterCommit::new(after)
+        };
         Ok(Reply::Pending(
             None,
-            AfterCommit::new(move |log_id| {
-                sessions.wake();
-                sessions.deliver(
-                    &id,
-                    Job {
-                        log_id,
-                        call: control_call,
-                    },
-                );
-            }),
+            after,
         ))
     }
 }
