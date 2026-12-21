@@ -182,7 +182,11 @@ async fn a_download_no_call_follows_is_cancelled() {
     for _ in 0..50 {
         left = std::fs::read_dir(&work)
             .expect("the browser download directory remains available")
-            .map(|entry| entry.expect("download directory entry is readable").file_name())
+            .map(|entry| {
+                entry
+                    .expect("download directory entry is readable")
+                    .file_name()
+            })
             .collect();
         if left.is_empty() {
             break;
