@@ -38,6 +38,8 @@ pub(super) struct Shared {
     pub done: CancellationToken,
     /// The writer is finished: it sent what was queued and the close frame, or gave up.
     pub writer_done: CancellationToken,
+    /// Application data must be discarded because the socket's grant was withdrawn.
+    pub discard_buffered: CancellationToken,
     /// A write failed: the connection is lost, whether or not the reader is waiting for room.
     pub broken: CancellationToken,
     /// What the close frame carries; the first one wins.
@@ -55,6 +57,7 @@ impl Shared {
             closing: CancellationToken::new(),
             done: CancellationToken::new(),
             writer_done: CancellationToken::new(),
+            discard_buffered: CancellationToken::new(),
             broken: CancellationToken::new(),
             close_with: Mutex::new(None),
             close_deadline: Mutex::new(None),
@@ -85,8 +88,11 @@ impl Shared {
 
     /// The connection ends without telling its frame (the frame, the extension, the grant or the
     /// vault is gone): events stop at once, the peer is asked for a close.
-    fn end(&self) {
+    fn end(&self, discard_buffered: bool) {
         *self.live.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        if discard_buffered {
+            self.discard_buffered.cancel();
+        }
         self.request_close(GOING_AWAY, String::new());
     }
 
@@ -353,7 +359,12 @@ impl SocketState {
         self.registry.lock().remove(handle);
     }
 
-    fn end_where(&self, scope: Option<Scope>, ends: impl Fn(&Entry) -> bool) {
+    fn end_where(
+        &self,
+        scope: Option<Scope>,
+        discard_buffered: bool,
+        ends: impl Fn(&Entry) -> bool,
+    ) {
         let ended: Vec<Entry> = {
             let mut entries = self.registry.lock();
             if let Some(scope) = scope {
@@ -374,27 +385,27 @@ impl SocketState {
                 .collect()
         };
         for entry in ended {
-            entry.shared.end();
+            entry.shared.end(discard_buffered);
         }
     }
 
     /// The frame closed or loaded a new page.
     pub fn end_frame(&self, frame: &str) {
-        self.end_where(Some(Scope::Frame(frame.to_owned())), |entry| {
+        self.end_where(Some(Scope::Frame(frame.to_owned())), false, |entry| {
             entry.frame == frame
         });
     }
 
     /// The extension was disabled, removed or unloaded.
     pub fn end_extension(&self, extension_id: Uuid) {
-        self.end_where(Some(Scope::Extension(extension_id)), |entry| {
+        self.end_where(Some(Scope::Extension(extension_id)), false, |entry| {
             entry.extension_id == extension_id
         });
     }
 
     /// The vault closes.
     pub fn end_all(&self) {
-        self.end_where(Some(Scope::All), |_| true);
+        self.end_where(Some(Scope::All), false, |_| true);
     }
 
     /// Ends the connections whose `connect` grant is gone: each one's address is checked again
@@ -436,7 +447,7 @@ impl SocketState {
                 }
             }
         }
-        self.end_where(None, |entry| revoked.contains(&entry.handle));
+        self.end_where(None, true, |entry| revoked.contains(&entry.handle));
     }
 
     /// How many connections `extension_id` has, opening ones included.
