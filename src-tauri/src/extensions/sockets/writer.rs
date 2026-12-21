@@ -72,9 +72,14 @@ async fn send_until_closed(
                         let until = *deadline.get_or_insert_with(|| {
                             tokio::time::Instant::now() + CLOSE_WAIT
                         });
-                        match tokio::time::timeout_at(until, &mut sending).await {
-                            Ok(sent) => sent,
-                            Err(_) => return false,
+                        tokio::select! {
+                            sent = tokio::time::timeout_at(until, &mut sending) => {
+                                match sent {
+                                    Ok(sent) => sent,
+                                    Err(_) => return false,
+                                }
+                            }
+                            () = run.shared.done.cancelled() => return false,
                         }
                     },
                     // The reader is done: a send the peer does not take must not hold the
