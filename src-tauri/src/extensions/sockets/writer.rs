@@ -51,6 +51,7 @@ async fn send_until_closed(
     let (deadline, drain_queued) = 'writer: loop {
         tokio::select! {
             biased;
+            () = run.shared.discard_buffered.cancelled() => return false,
             () = run.shared.closing.cancelled() => {
                 let deadline = Some(
                     *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
@@ -68,6 +69,7 @@ async fn send_until_closed(
                 let Some(message) = next else { return answered(sink).await };
                 let mut sending = Box::pin(sink.send(message));
                 let sent = tokio::select! {
+                    () = run.shared.discard_buffered.cancelled() => return false,
                     sent = &mut sending => sent,
                     // Keep the send future alive so a close cannot silently drop this message.
                     () = run.shared.closing.cancelled() => {
@@ -113,8 +115,8 @@ async fn send_until_closed(
             .unwrap_or_else(PoisonError::into_inner)
             .unwrap_or_else(|| tokio::time::Instant::now() + CLOSE_WAIT)
     });
-    // The grant, frame, extension or vault ended. Do not flush the sink: a send cancelled when
-    // the connection was revoked may already have buffered application bytes inside it.
+    // The socket's grant was withdrawn. Do not flush the sink: a cancelled send may already have
+    // buffered application bytes inside it.
     if !drain_queued {
         return false;
     }
@@ -123,10 +125,11 @@ async fn send_until_closed(
         let Ok(message) = queued.try_recv() else {
             break;
         };
-        if tokio::time::timeout_at(deadline, sink.send(message))
-            .await
-            .map_or(true, |r| r.is_err())
-        {
+        let sent = tokio::select! {
+            () = run.shared.discard_buffered.cancelled() => return false,
+            sent = tokio::time::timeout_at(deadline, sink.send(message)) => sent,
+        };
+        if sent.map_or(true, |r| r.is_err()) {
             return false;
         }
     }
@@ -138,7 +141,13 @@ async fn send_until_closed(
         code: CloseCode::from(code),
         reason: reason.into(),
     };
-    let sent = tokio::time::timeout_at(deadline, sink.send(Message::Close(Some(frame)))).await;
-    let flushed = tokio::time::timeout_at(deadline, sink.flush()).await;
+    let sent = tokio::select! {
+        () = run.shared.discard_buffered.cancelled() => return false,
+        sent = tokio::time::timeout_at(deadline, sink.send(Message::Close(Some(frame)))) => sent,
+    };
+    let flushed = tokio::select! {
+        () = run.shared.discard_buffered.cancelled() => return false,
+        flushed = tokio::time::timeout_at(deadline, sink.flush()) => flushed,
+    };
     sent.is_ok_and(|r| r.is_ok()) && flushed.is_ok_and(|r| r.is_ok())
 }
