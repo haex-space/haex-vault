@@ -13,6 +13,21 @@ export const KNOWLEDGE_ACTIONS: readonly ActionDefinition[] = [
     input: {
       type: 'object',
       properties: {
+        base: {
+          type: 'object',
+          properties: {
+            permittedSources: { type: 'array', items: { type: 'string' } },
+            maxRevisionAttempts: { type: 'number' },
+            archiveReportMaxAgeDays: { type: 'number' },
+            freshness: { type: 'object' },
+          },
+          required: [
+            'permittedSources',
+            'maxRevisionAttempts',
+            'archiveReportMaxAgeDays',
+            'freshness',
+          ],
+        },
         settings: {
           type: 'object',
           properties: {
@@ -29,7 +44,7 @@ export const KNOWLEDGE_ACTIONS: readonly ActionDefinition[] = [
           ],
         },
       },
-      required: ['settings'],
+      required: ['base', 'settings'],
     },
     result: { type: 'object' },
     effect: 'write',

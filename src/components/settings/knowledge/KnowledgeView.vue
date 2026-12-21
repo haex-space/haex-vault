@@ -10,6 +10,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'vue-sonner'
 import { addSource, parseCount } from '~/lib/settings/knowledge'
+import { onVaultTablesChanged } from '~/composables/useVaultData'
 import type { KnowledgeSettings } from '~/types/bindings/KnowledgeSettings'
 import type { KnowledgeSettingsView } from '~/types/bindings/KnowledgeSettingsView'
 
@@ -68,6 +69,24 @@ async function reloadAsync() {
 
 onMounted(reloadAsync)
 
+/** Refresh committed remote settings without replacing values the user is still editing. */
+async function refreshCommittedAsync() {
+  if (!view.value) return reloadAsync()
+  const before = draftsFor(view.value)
+  const inProgress = Object.entries(drafts.value).filter(
+    ([field, draft]) => draft !== before[field],
+  )
+  try {
+    const next = await invoke<KnowledgeSettingsView>('brain_settings')
+    show(next)
+    for (const [field, draft] of inProgress) drafts.value[field] = draft
+  } catch (error) {
+    toast.error(errString(error))
+  }
+}
+
+onVaultTablesChanged(['preferences'], refreshCommittedAsync)
+
 /** Changes wait for each other: each one starts from the settings the one before it left. */
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -106,6 +125,7 @@ function changeAsync(
     }
     try {
       const next = (await setKnowledge({
+        base: settings,
         settings: change(settings),
       })) as KnowledgeSettingsView
       const draftsAfterEdit = { ...drafts.value }

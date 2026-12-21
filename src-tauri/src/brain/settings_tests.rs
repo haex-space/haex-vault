@@ -117,7 +117,7 @@ async fn the_settings_default_and_are_kept_in_the_vault() {
     let (_dir, db) = vault();
     assert_eq!(load(&db).await.unwrap(), Settings::default());
 
-    let kept = set(&db, chosen()).await.unwrap();
+    let kept = set(&db, Settings::default(), chosen()).await.unwrap();
 
     assert_eq!(kept, chosen());
     assert_eq!(load(&db).await.unwrap(), chosen());
@@ -126,13 +126,59 @@ async fn the_settings_default_and_are_kept_in_the_vault() {
 #[tokio::test]
 async fn settings_that_are_not_valid_change_nothing() {
     let (_dir, db) = vault();
-    set(&db, chosen()).await.unwrap();
+    set(&db, Settings::default(), chosen()).await.unwrap();
     let bad = Settings {
         max_revision_attempts: 0,
         ..chosen()
     };
 
-    assert!(set(&db, bad).await.is_err());
+    assert!(set(&db, chosen(), bad).await.is_err());
 
     assert_eq!(load(&db).await.unwrap(), chosen());
+}
+
+#[tokio::test]
+async fn edits_from_stale_settings_preserve_unrelated_remote_changes() {
+    let (_dir, db) = vault();
+    let stale = Settings::default();
+    let remote = Settings {
+        permitted_sources: vec!["https://example.org".to_owned()],
+        ..Settings::default()
+    };
+    set(&db, stale.clone(), remote.clone()).await.unwrap();
+
+    let local = Settings {
+        max_revision_attempts: 8,
+        ..stale.clone()
+    };
+    let kept = set(&db, stale, local).await.unwrap();
+
+    assert_eq!(kept.permitted_sources, remote.permitted_sources);
+    assert_eq!(kept.max_revision_attempts, 8);
+}
+
+#[tokio::test]
+async fn stale_source_removal_keeps_sources_added_on_another_device() {
+    let (_dir, db) = vault();
+    let initial = Settings {
+        permitted_sources: vec!["https://remove.example".to_owned()],
+        ..Settings::default()
+    };
+    set(&db, Settings::default(), initial.clone()).await.unwrap();
+    let remote = Settings {
+        permitted_sources: vec![
+            "https://remove.example".to_owned(),
+            "https://keep.example".to_owned(),
+        ],
+        ..initial.clone()
+    };
+    set(&db, initial.clone(), remote).await.unwrap();
+    let local = Settings {
+        permitted_sources: Vec::new(),
+        ..initial.clone()
+    };
+
+    let kept = set(&db, initial, local).await.unwrap();
+
+    assert_eq!(kept.permitted_sources, ["https://keep.example"]);
 }
