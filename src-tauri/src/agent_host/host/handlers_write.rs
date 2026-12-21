@@ -180,10 +180,7 @@ impl Handler for ControlHandler {
         } else {
             AfterCommit::new(after)
         };
-        Ok(Reply::Pending(
-            None,
-            after,
-        ))
+        Ok(Reply::Pending(None, after))
     }
 }
 

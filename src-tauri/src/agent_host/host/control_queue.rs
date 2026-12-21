@@ -102,7 +102,8 @@ impl Queue {
         if lanes.closed
             || lanes.stop_accepted
             || lanes.stop_reservations > 0
-            || lanes.priority.len() + usize::from(lanes.priority_running)
+            || lanes.priority.len()
+                + usize::from(lanes.priority_running)
                 + lanes.priority_reservations
                 >= limit
         {
@@ -139,10 +140,7 @@ impl Queue {
             return LaunchDecision::Wait;
         }
         if lanes.stop_accepted {
-            let at = lanes
-                .priority
-                .iter()
-                .position(|job| job.call == Call::Stop);
+            let at = lanes.priority.iter().position(|job| job.call == Call::Stop);
             return at
                 .and_then(|at| lanes.priority.remove(at))
                 .map_or(LaunchDecision::Closed, LaunchDecision::Stop);
@@ -154,7 +152,6 @@ impl Queue {
     pub fn stop_delivered(&self) -> bool {
         self.lanes().stop_delivered
     }
-
 }
 
 pub(super) enum LaunchDecision {
@@ -319,8 +316,7 @@ impl Sessions {
                     lanes.stop_reservations = lanes.stop_reservations.saturating_sub(1);
                     lanes.priority.push_front(job.clone());
                 } else {
-                    lanes.priority_reservations =
-                        lanes.priority_reservations.saturating_sub(1);
+                    lanes.priority_reservations = lanes.priority_reservations.saturating_sub(1);
                     lanes.priority.push_back(job.clone());
                 }
                 drop(lanes);
