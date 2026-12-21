@@ -246,17 +246,17 @@ fn a_download_no_running_call_claims_is_refused() {
 fn downloads_given_to_a_call_and_not_kept_are_cancelled() {
     let claims = Claims::default();
     let call = claims.open(tab());
-    // The watcher saw two downloads of the tab before the call saw either.
+    // The watcher assigns the first download to this call and refuses another one.
     assert!(claims.wanted("g1", "main"));
-    assert!(claims.wanted("g2", "main"));
+    assert!(!claims.wanted("g2", "main"));
     assert_eq!(
-        claims.follow(call, "g2", "main"),
-        Some(vec!["g1".to_owned()])
+        claims.follow(call, "g1", "main"),
+        Some(Vec::new())
     );
     assert_eq!(
         claims.close(call),
-        ["g2"],
-        "the call ended before it kept g2"
+        ["g1"],
+        "the call ended before it kept g1"
     );
 }
 
