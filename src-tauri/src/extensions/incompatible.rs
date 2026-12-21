@@ -56,8 +56,8 @@ fn breaks_key_rule(tx: &Transaction<'_>, table: &str) -> CrdtResult<bool> {
     match setup {
         Ok(_) => {
             let keys = {
-                let mut statement = tx
-                    .prepare("SELECT name FROM pragma_table_info(?1) WHERE pk > 0 ORDER BY pk")?;
+                let mut statement =
+                    tx.prepare("SELECT name FROM pragma_table_info(?1) WHERE pk > 0 ORDER BY pk")?;
                 statement
                     .query_map(params![table], |row| row.get::<_, String>(0))?
                     .collect::<haex_crdt::rusqlite::Result<Vec<_>>>()?
