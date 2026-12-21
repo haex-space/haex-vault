@@ -112,7 +112,7 @@ impl Sessions {
     /// Starts the task that reads the agent of session `id` and the lanes that deliver commands
     /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
     /// written.
-    pub(super) fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
+    pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
         let sessions = self.clone();
         let start_id = id.clone();
         let attached = self.queues().attach_with(&id, move |queue| {
