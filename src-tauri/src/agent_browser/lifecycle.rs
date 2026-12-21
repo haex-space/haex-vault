@@ -264,7 +264,7 @@ async fn refuse_unclaimed(
                 if state == Some("canceled") {
                     paths.push(downloads_dir.join(format!("{guid}.crdownload")));
                 }
-                let _ = tokio::task::spawn_blocking(move || {
+                drop(tokio::task::spawn_blocking(move || {
                     for path in paths {
                         if let Err(error) = std::fs::remove_file(path) {
                             if error.kind() != std::io::ErrorKind::NotFound {
@@ -272,7 +272,7 @@ async fn refuse_unclaimed(
                             }
                         }
                     }
-                });
+                }));
             }
             _ => {}
         }
