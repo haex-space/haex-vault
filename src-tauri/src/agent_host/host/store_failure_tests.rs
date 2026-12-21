@@ -131,6 +131,32 @@ async fn a_start_is_refused_store_unavailable_once_the_store_writes_again() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn launch_stop_log_outcomes_are_settled_after_the_store_recovers() {
+    let host = HostHarness::new([Script::new().pause("end").finish()], 1, 4);
+    let (id, stopped) = start_then(&host, MessageType::Stop, json!({}));
+    assert_eq!(stopped["outcome"], "accepted", "{stopped}");
+
+    host.store.refuse_writes(true);
+    host.settle().await;
+    assert_eq!(host.log_outcomes("start"), ["accepted-pending"]);
+    assert_eq!(host.log_outcomes("stop"), ["accepted-pending"]);
+
+    host.store.refuse_writes(false);
+    host.tick().await.expect("the store writes again");
+    assert_eq!(host.log_outcomes("start"), ["cancelled"]);
+    assert_eq!(host.log_outcomes("stop"), ["accepted"]);
+    let row = host
+        .store
+        .transaction(|tx| tx.session(&id))
+        .expect("the store")
+        .expect("the session");
+    assert_eq!(
+        (row.state, row.state_reason),
+        ("error".to_owned(), Some("storeUnavailable".to_owned()))
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn only_commands_of_accepted_senders_are_held_and_at_most_the_limit() {
     let host = HostHarness::new([], 1, 4);
     host.store.refuse_writes(true);
