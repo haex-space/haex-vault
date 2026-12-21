@@ -102,7 +102,7 @@ pub async fn set(
                 if base.freshness.get(claim_type) != settings.freshness.get(claim_type) {
                     match settings.freshness.get(claim_type) {
                         Some(days) => {
-                            latest.freshness.insert((*claim_type).clone(), *days);
+                            latest.freshness.insert(*claim_type, *days);
                         }
                         None => {
                             latest.freshness.remove(claim_type);
