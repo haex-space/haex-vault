@@ -6,7 +6,6 @@ use std::io;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use super::handlers_write::tests::start_then;
 use haex_crdt::rusqlite::{ffi, Error as SqliteError};
 use serde_json::{json, Value};
 
@@ -134,7 +133,9 @@ async fn a_start_is_refused_store_unavailable_once_the_store_writes_again() {
 #[tokio::test(start_paused = true)]
 async fn launch_stop_log_outcomes_are_settled_after_the_store_recovers() {
     let host = HostHarness::new([Script::new().pause("end").finish()], 1, 4);
-    let (id, stopped) = start_then(&host, MessageType::Stop, json!({}));
+    let id = host.start_by_command(0, "fix the test").await;
+    host.send_command(0, MessageType::Stop, Some(&id), json!({}));
+    let stopped = host.last_result(0);
     assert_eq!(stopped["outcome"], "accepted", "{stopped}");
 
     host.store.refuse_writes(true);
