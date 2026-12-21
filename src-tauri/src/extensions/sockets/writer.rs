@@ -48,7 +48,7 @@ async fn send_until_closed(
     let every = run.timing.ping_every;
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let (deadline, drain_queued) = 'writer: loop {
+    let deadline = 'writer: loop {
         tokio::select! {
             biased;
             () = run.shared.discard_buffered.cancelled() => return false,
@@ -57,7 +57,7 @@ async fn send_until_closed(
                     *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
                         .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                 );
-                break (deadline, run.shared.is_live());
+                break deadline;
             }
             () = run.shared.done.cancelled() => return answered(sink).await,
             next = async {
@@ -77,7 +77,7 @@ async fn send_until_closed(
                             .unwrap_or_else(PoisonError::into_inner)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT);
                         if !run.shared.is_live() {
-                            break 'writer (Some(until), false);
+                            break 'writer Some(until);
                         }
                         tokio::select! {
                             sent = tokio::time::timeout_at(until, &mut sending) => {
@@ -103,7 +103,7 @@ async fn send_until_closed(
                         *run.shared.close_deadline.lock().unwrap_or_else(PoisonError::into_inner)
                             .get_or_insert_with(|| tokio::time::Instant::now() + CLOSE_WAIT)
                     );
-                    break 'writer (deadline, run.shared.is_live());
+                    break 'writer deadline;
                 }
             }
         }
