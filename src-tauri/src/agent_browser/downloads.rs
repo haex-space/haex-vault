@@ -303,15 +303,15 @@ struct ClaimsInner {
 struct OpenClaim {
     id: u64,
     frames: Vec<String>,
-    /// The downloads given to this call: the one it follows and those it does not want.
+    /// Downloads assigned to this call: the one it follows and those it does not want.
     guids: Vec<String>,
-    followed: bool,
+    assigned: bool,
     kept: Option<String>,
 }
 
 impl ClaimsInner {
     /// The call the download `guid` from `frame` belongs to: the first running call whose tab
-    /// has the frame and that follows no download yet.
+    /// has the frame and that has not been assigned a download yet.
     fn owner(&mut self, guid: &str, frame: &str) -> Option<u64> {
         if let Some(owner) = self.decided.get(guid) {
             return *owner;
@@ -319,8 +319,11 @@ impl ClaimsInner {
         let owner = self
             .open
             .iter_mut()
-            .find(|claim| !claim.followed && claim.frames.iter().any(|f| f == frame))
+            .find(|claim| !claim.assigned && claim.frames.iter().any(|f| f == frame))
             .map(|claim| {
+                // Reserve on first observation. A second download event can reach this watcher
+                // before the call that owns the first event processes it.
+                claim.assigned = true;
                 claim.guids.push(guid.to_owned());
                 claim.id
             });
@@ -352,7 +355,7 @@ impl Claims {
             id,
             frames,
             guids: Vec::new(),
-            followed: false,
+            assigned: false,
             kept: None,
         });
         id
@@ -371,7 +374,7 @@ impl Claims {
             return None;
         }
         let claim = inner.open.iter_mut().find(|claim| claim.id == id)?;
-        claim.followed = true;
+        claim.assigned = true;
         let others = claim.guids.iter().filter(|g| *g != guid).cloned().collect();
         claim.guids.retain(|g| g == guid);
         Some(others)
