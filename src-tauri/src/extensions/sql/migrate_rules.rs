@@ -208,9 +208,10 @@ fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
         .into_iter()
         .chain(table_keys.flatten())
         .collect::<Vec<_>>();
+    let table = create.name.to_string();
     if keys.len() != 1 {
         return Err(violation(
-            "a synced table must have exactly one primary-key column",
+            format!("synced table {table} must have exactly one primary-key column"),
         ));
     }
     let key = keys[0];
@@ -230,7 +231,7 @@ fn check_synced_primary_key(create: &CreateTable) -> Result<(), BridgeError> {
     });
     if inline_foreign_key || table_foreign_key {
         return Err(violation(
-            "a synced table primary-key column may not be a foreign key",
+            format!("synced table {table} primary-key column may not be a foreign key"),
         ));
     }
     Ok(())
