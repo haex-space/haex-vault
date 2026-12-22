@@ -18,7 +18,7 @@
       "scripts/cli-tools/add-version.ts": 547,
       "scripts/cli-tools/lib/entry.ts": 588,
       "scripts/lib/chat-state-harness.ts": 568,
-      "src-tauri/src/error.rs": 503,
+      "src-tauri/src/error.rs": 502,
       "src/components/apps/ChatApp.vue": 637,
       "src/components/chat/PeerConversation.vue": 541,
       "src/composables/useChatTranscript.ts": 548,

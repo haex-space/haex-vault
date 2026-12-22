@@ -13,9 +13,7 @@ use crate::sync::signing::Domain;
 
 impl SignatureProvider for DeviceSigner {
     fn sign_column(&self, preimage: &[u8]) -> haex_crdt::Result<Vec<u8>> {
-        let state = self.read().ok_or_else(|| {
-            haex_crdt::Error::consumer("sync: signer state is poisoned; restart the app")
-        })?;
+        let state = self.read().map_err(super::poisoned_sync_error)?;
         let own = state.own.as_ref().ok_or_else(|| {
             haex_crdt::Error::consumer("sync: the device key is not loaded, nothing can be signed")
         })?;
@@ -77,8 +75,9 @@ impl SignatureProvider for DeviceSigner {
     }
 
     fn verify_column(&self, preimage: &[u8], sig: &JsonValue) -> Verdict {
-        let Some(state) = self.read() else {
-            return Verdict::Invalid;
+        let Ok(state) = self.read() else {
+            // UnknownSigner is held by haex-crdt and retried once the signer state is available.
+            return Verdict::UnknownSigner;
         };
         let invalid = || {
             if state.repair_legacy_claims_only {
@@ -147,6 +146,7 @@ impl SignatureProvider for DeviceSigner {
 
     fn author_id(&self) -> AuthorId {
         self.read()
+            .ok()
             .and_then(|state| {
                 state
                     .own

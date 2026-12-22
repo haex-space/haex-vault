@@ -48,7 +48,9 @@ fn app_vault(dir: &std::path::Path) -> (Database, DeviceSigner) {
     )
     .expect("installation id");
     crate::sync::genesis::ensure_sync_state(&db, installation, true).expect("genesis");
-    let signer = DeviceSigner::of(&db).expect("registered by the bootstrap");
+    let signer = DeviceSigner::of(&db)
+        .expect("registry lock")
+        .expect("registered by the bootstrap");
     (db, signer)
 }
 
@@ -57,7 +59,7 @@ fn an_added_column_on_a_table_with_rows_is_signed_when_a_device_list_exists() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (db, signer) = app_vault(dir.path());
     assert!(
-        signer.read().has_effective_list,
+        signer.read().expect("signer state").has_effective_list,
         "genesis wrote the device list this test is about"
     );
     schema_write(

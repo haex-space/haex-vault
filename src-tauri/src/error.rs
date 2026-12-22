@@ -1,11 +1,10 @@
-//! Top-level error type surfaced across the Tauri boundary. Contract:
-//! [`specs/001-frontend-onboarding/contracts/tauri-commands.md`](../../../specs/001-frontend-onboarding/contracts/tauri-commands.md).
+//! Top-level error type surfaced across the Tauri boundary; contract: [`specs/001-frontend-onboarding/contracts/tauri-commands.md`](../../../specs/001-frontend-onboarding/contracts/tauri-commands.md).
+//! Maintainability exception (spaex 500-LoC rule): the stable TypeScript command-error union stays together; split feature variants and conversions once generated bindings preserve one union across submodules.
 
 use serde::Serialize;
 use ts_rs::TS;
 
 mod conversions;
-
 #[derive(Debug, thiserror::Error, Serialize, TS)]
 #[ts(export, export_to = "../../src/types/bindings/")]
 #[serde(tag = "kind")]

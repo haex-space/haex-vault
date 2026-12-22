@@ -23,7 +23,7 @@ use haex_crdt::{CrdtTransaction, Database};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::locks::{lock_or_fail, read_or_fail, write_or_fail};
+use crate::locks::{lock_or_fail, read_or_fail, write_or_fail, LockPoisoned};
 use crate::storage::query::{self, Query};
 use crate::sync::device_list::StoredList;
 use crate::sync::keys::{self, DeviceKeys};
@@ -58,6 +58,10 @@ pub struct DeviceSigner {
     state: Arc<RwLock<State>>,
 }
 
+fn poisoned_sync_error(error: LockPoisoned) -> haex_crdt::Error {
+    haex_crdt::Error::consumer(error.to_string())
+}
+
 #[derive(Default)]
 struct State {
     own: Option<OwnKey>,
@@ -86,6 +90,17 @@ struct OwnKey {
 #[error("no device list the vault key signed")]
 pub struct NoValidList;
 
+/// Why an effective device list could not be installed.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum TrustListError {
+    /// No list was signed by the vault key.
+    #[error(transparent)]
+    NoValidList(#[from] NoValidList),
+    /// The signer state was poisoned, so the list was not installed.
+    #[error(transparent)]
+    LockPoisoned(#[from] LockPoisoned),
+}
+
 type Registry = Mutex<HashMap<Uuid, Weak<RwLock<State>>>>;
 
 fn registry() -> &'static Registry {
@@ -103,9 +118,7 @@ impl DeviceSigner {
     /// list trusts the own key alone.
     pub fn load(&self, q: &mut impl Query, keys: &DeviceKeys) -> haex_crdt::Result<()> {
         let stored = signers::from_store(q)?;
-        let mut state = self.write().ok_or_else(|| {
-            haex_crdt::Error::consumer("sync: signer state is poisoned; restart the app")
-        })?;
+        let mut state = self.write().map_err(poisoned_sync_error)?;
         state.own = Some(OwnKey {
             secret: keys.device_secret.clone(),
             pubkey: keys.device_pubkey,
@@ -122,12 +135,12 @@ impl DeviceSigner {
         let Some(stored) = signers::from_store(q)? else {
             return Ok(false);
         };
-        Ok(self.replace(stored, true).unwrap_or(false))
+        self.replace(stored, true).map_err(poisoned_sync_error)
     }
 
     /// Whether this device is an active signer on the current effective list.
     pub fn own_is_trusted(&self) -> bool {
-        self.read().is_some_and(|state| {
+        self.read().is_ok_and(|state| {
             state
                 .own
                 .as_ref()
@@ -138,20 +151,23 @@ impl DeviceSigner {
     /// Runs a repair pass with a verifier that rejects only intact legacy authorship claims by
     /// this signer and holds every other invalid value. The guard restores normal verification
     /// even if the pass returns an error or unwinds.
-    pub fn with_legacy_repair_filter<R>(&self, operation: impl FnOnce() -> R) -> Option<R> {
+    pub fn with_legacy_repair_filter<R>(
+        &self,
+        operation: impl FnOnce() -> R,
+    ) -> Result<R, LockPoisoned> {
         let mut state = self.write()?;
         let previous = std::mem::replace(&mut state.repair_legacy_claims_only, true);
         drop(state);
         struct Restore(DeviceSigner, bool);
         impl Drop for Restore {
             fn drop(&mut self) {
-                if let Some(mut state) = self.0.write() {
+                if let Ok(mut state) = self.0.write() {
                     state.repair_legacy_claims_only = self.1;
                 }
             }
         }
         let _restore = Restore(self.clone(), previous);
-        Some(operation())
+        Ok(operation())
     }
 
     /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
@@ -161,14 +177,14 @@ impl DeviceSigner {
         &self,
         vault_pubkey: &[u8; 32],
         lists: &[StoredList],
-    ) -> Result<bool, NoValidList> {
+    ) -> Result<bool, TrustListError> {
         let trusted = signers::from_lists(lists, vault_pubkey).ok_or(NoValidList)?;
-        Ok(self.replace(trusted, true).unwrap_or(false))
+        self.replace(trusted, true).map_err(Into::into)
     }
 
     /// Records that the bootstrap of this open created the device key of `installation`.
     pub fn set_created_key(&self, installation: Uuid) {
-        if let Some(mut state) = self.write() {
+        if let Ok(mut state) = self.write() {
             state.created_for = Some(installation);
         }
     }
@@ -176,7 +192,7 @@ impl DeviceSigner {
     /// Whether the bootstrap of this open created the device key of `installation`; answers
     /// `true` once, so a second run of genesis in the same open sees the key as there before.
     pub fn take_created_key(&self, installation: Uuid) -> bool {
-        let Some(mut state) = self.write() else {
+        let Ok(mut state) = self.write() else {
             return false;
         };
         let created = state.created_for == Some(installation);
@@ -190,45 +206,45 @@ impl DeviceSigner {
     /// consumes it after its database transaction commits.
     pub fn created_key_for(&self, installation: Uuid) -> bool {
         self.read()
-            .is_some_and(|state| state.created_for == Some(installation))
+            .is_ok_and(|state| state.created_for == Some(installation))
     }
 
     /// The vault device uuid the bootstrap registered, `None` before the store opened.
     pub fn device_uuid(&self) -> Option<Uuid> {
-        self.read().and_then(|state| state.device)
+        self.read().ok().and_then(|state| state.device)
     }
 
     /// The signers this provider trusts now.
     pub fn signers(&self) -> Signers {
         self.read()
+            .ok()
             .map_or_else(Signers::default, |state| state.signers.clone())
     }
 
     /// Makes this provider the one [`Self::of`] finds for the store of `device_uuid`.
-    pub fn register(&self, device_uuid: Uuid) {
-        let Some(mut state) = self.write() else {
-            return;
-        };
+    pub fn register(&self, device_uuid: Uuid) -> Result<(), LockPoisoned> {
+        let mut registry = lock_or_fail(registry())?;
+        let mut state = self.write()?;
         state.device = Some(device_uuid);
         if let Some(own) = state.own.as_ref().map(|own| own.pubkey) {
             state.signers = state.signers.clone().with_own(own, device_uuid);
         }
         drop(state);
-        let Ok(mut registry) = lock_or_fail(registry()) else {
-            return;
-        };
         registry.retain(|_, state| state.strong_count() > 0);
         registry.insert(device_uuid, Arc::downgrade(&self.state));
+        Ok(())
     }
 
     /// The provider of the open store `db`, if its bootstrap registered one.
-    pub fn of(db: &Database) -> Option<Self> {
-        let registry = lock_or_fail(registry()).ok()?;
-        let state = registry.get(&db.device_id())?.upgrade()?;
-        Some(Self { state })
+    pub fn of(db: &Database) -> Result<Option<Self>, LockPoisoned> {
+        let registry = lock_or_fail(registry())?;
+        Ok(registry
+            .get(&db.device_id())
+            .and_then(Weak::upgrade)
+            .map(|state| Self { state }))
     }
 
-    fn replace(&self, signers: Signers, has_effective_list: bool) -> Option<bool> {
+    fn replace(&self, signers: Signers, has_effective_list: bool) -> Result<bool, LockPoisoned> {
         let mut state = self.write()?;
         let own = state.own.as_ref().map(|own| own.pubkey);
         let next = match (own, state.device) {
@@ -241,29 +257,29 @@ impl DeviceSigner {
         state.signers = next;
         state.has_effective_list = has_effective_list;
         state.held_retry_pending |= changed;
-        Some(changed)
+        Ok(changed)
     }
 
     /// Takes the request to retry held groups: `true` when one was pending. A refresh that sets
     /// it again meanwhile is not lost, since the flag is clear again and the next call sees it.
     fn claim_held_retry(&self) -> bool {
         self.write()
-            .is_some_and(|mut state| std::mem::take(&mut state.held_retry_pending))
+            .is_ok_and(|mut state| std::mem::take(&mut state.held_retry_pending))
     }
 
     /// Puts a claimed request back, as a retry that failed leaves its groups held.
     fn restore_held_retry(&self) {
-        if let Some(mut state) = self.write() {
+        if let Ok(mut state) = self.write() {
             state.held_retry_pending = true;
         }
     }
 
-    fn read(&self) -> Option<RwLockReadGuard<'_, State>> {
-        read_or_fail(&self.state).ok()
+    fn read(&self) -> Result<RwLockReadGuard<'_, State>, LockPoisoned> {
+        read_or_fail(&self.state)
     }
 
-    fn write(&self) -> Option<RwLockWriteGuard<'_, State>> {
-        write_or_fail(&self.state).ok()
+    fn write(&self) -> Result<RwLockWriteGuard<'_, State>, LockPoisoned> {
+        write_or_fail(&self.state)
     }
 }
 
@@ -271,7 +287,7 @@ impl DeviceSigner {
 /// change of a device that a new list names applies (FR-014). Returns the tables the released
 /// groups changed, for the follow-up work after a sync.
 pub fn refresh(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
-    let Some(signer) = DeviceSigner::of(db) else {
+    let Some(signer) = DeviceSigner::of(db).map_err(poisoned_sync_error)? else {
         return Ok(BTreeSet::new());
     };
     query::read(db, |r| signer.reload(r))?;
@@ -282,7 +298,7 @@ pub fn refresh(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
 /// claimed before the retry, so one that arrives meanwhile stays; a retry that errors puts it
 /// back, and a later refresh makes another attempt even though the signer map is current.
 pub fn retry_pending(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
-    let Some(signer) = DeviceSigner::of(db) else {
+    let Some(signer) = DeviceSigner::of(db).map_err(poisoned_sync_error)? else {
         return Ok(BTreeSet::new());
     };
     if !signer.claim_held_retry() {

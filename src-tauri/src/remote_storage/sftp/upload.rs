@@ -119,10 +119,7 @@ impl Uploads {
 
     /// Closes the temporary file and renames it onto the target; a failure removes it.
     pub async fn finish(&self, id: &str, deadline: Instant) -> Result<(), StorageError> {
-        let upload = self
-            .open
-            .lock()
-            .expect("uploads")
+        let upload = lock_or_recover(&self.open)
             .remove(id)
             .ok_or(StorageError::NotFound)?;
         let finished = tokio::time::timeout_at(deadline, async {
@@ -168,10 +165,7 @@ async fn full_or_broken(session: &Session, id: &str, uploads: &Uploads, len: u64
     if !session.extensions.statvfs {
         return StorageError::Network;
     }
-    let part = uploads
-        .open
-        .lock()
-        .expect("uploads")
+    let part = lock_or_recover(&uploads.open)
         .get(id)
         .map(|upload| upload.part.clone());
     let Some(part) = part else {
