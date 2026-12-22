@@ -2936,7 +2936,8 @@
       "notReady": "The extension is not ready on this device yet."
     },
     "operationBusy": "haex is still busy with another request. Try again in a moment.",
-    "answerFailed": "The answer could not be sent."
+    "answerFailed": "The answer could not be sent.",
+    "backendPanic": "Unexpected error – details under Messages"
   },
   "actions": {
     "wm": {

@@ -2936,7 +2936,8 @@
       "notReady": "Die Erweiterung ist auf diesem Gerät noch nicht bereit."
     },
     "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal.",
-    "answerFailed": "Die Antwort ließ sich nicht übermitteln."
+    "answerFailed": "Die Antwort ließ sich nicht übermitteln.",
+    "backendPanic": "Unerwarteter Fehler – Details unter Meldungen"
   },
   "actions": {
     "wm": {

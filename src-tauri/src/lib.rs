@@ -45,6 +45,7 @@ mod navigation_guard;
 pub mod net_class;
 pub mod notifications;
 pub mod openers;
+pub mod panic_report;
 pub mod passwords;
 pub mod patch;
 pub mod platform;
