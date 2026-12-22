@@ -280,7 +280,8 @@ jobs:
   # started (install-tests.yml). `release.yml` publishes only when these pass.
   install-tests:
     name: Install tests
-    needs: build
+    # `sign` uploads the signed APKs, `build` names the version.
+    needs: [build, sign]
     uses: ./.github/workflows/install-tests.yml
     with:
       part: downloads
