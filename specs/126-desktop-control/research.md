@@ -20,7 +20,7 @@ There is no official Tauri plugin for reading the screen or for mouse and keyboa
 
 ```text
 haex-desktop-control        Rust library: abilities, session, picture, element list, input, stop
-tauri-plugin-haex-desktop   thin Tauri plugin: Android service, permissions
+tauri-plugin-haex-desktop   thin Tauri plugin: permissions, commands
 haex-vault                  native executor in the action catalog, right, approvals, UI
 ```
 
@@ -73,14 +73,32 @@ The throwaway test must answer:
    position last sent? How late and how often wrong?
 4. Does the permission survive a restart (restore token)?
 5. Can a small stop window stay on top of other programs?
-6. Can HaexVault's own windows be recognised or left out (FR-016, FR-017)? Wayland does not tell a program where its windows
-   are. Fallback: share a single window instead of the screen, and hide HaexVault's windows during a session.
+6. Can HaexVault's own windows be recognised in the picture? Wayland does not tell a program where its windows
+   are. The lock of FR-016 does not depend on it (R7).
 
 ## R6: Phones
 
-- **Android**: Google Play: "Any use of the Accessibility API that enables an app to autonomously initiate, plan, and execute
-  actions or decisions is strictly prohibited." Assistants and password managers are named as not eligible for the exemption.
-  <https://support.google.com/googleplay/android-developer/answer/10964491>
-- **iOS**: no public interface to tap, type or read elements in other apps. ReplayKit gives a recording the user starts, without
-  control. Apple routes actions across apps through Siri and Shortcuts. Secondary sources only; to be checked against Apple's
-  documentation before the plan. iOS is deferred anyway until a licence exists.
+Operating other apps is out of scope (operator, 2026-12-22). For the record: Google Play prohibits any use of the
+accessibility interface that lets an app "autonomously initiate, plan, and execute actions or decisions"
+(<https://support.google.com/googleplay/android-developer/answer/10964491>), and no public interface for it was found on iOS.
+
+## R7: The locked places today
+
+The lock exists for tool calls only. `src/lib/actions/runner.ts` refuses an action that is not `agentCallable` when the
+**caller** is an agent; without a caller it assumes the user. A click of desktop control in the page of the agent profiles
+arrives as the user and would pass.
+
+Two points have to refuse while an agent has pointer and keyboard:
+
+1. **The action runner**: every action of the scope `guardrails`. It covers the agent profiles, whose buttons run catalog
+   actions (`src/stores/settingsActionHandlers.ts`), and later guardrails by themselves.
+2. **The answers to questions**, which go from the window straight to Rust and past the runner, among them
+   `respond_tool_permission`, `mcp_call_answer`, `mcp_registration_answer`, `agent_browser_prompt_answer`,
+   `browser_bridge_answer`, `extension_permission_resolve`, `files_agent_permission_answer`, `file_share_confirm_answer`,
+   `contact_share_confirm_answer`, `sync_rule_confirm_answer`, `admission_decide`. The plan needs the complete list and a check
+   that fails when a new answer command lacks the lock.
+
+The state "an agent has pointer and keyboard" belongs in Rust, set by the session. Refusing in Rust is the stronger place; the
+runner's handlers end in commands there too. The plan decides whether point 1 can move there completely.
+
+Not covered by any lock inside HaexVault: other programs. An agent with the right "operate" can use a terminal (FR-017b).

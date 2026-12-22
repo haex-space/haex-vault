@@ -11,7 +11,9 @@ haex-vault implementieren. gerne auch als eigenständige crate". Then: "wir brau
 provider agnostisch ist. egal ob auf windows linux oder macos oder android oder ios und egal ob wir claude, openai oder
 irgendeinen anderen (lokalen) provider/llm nutzen. deshalb würde ich gerne so gut es geht tauri bibliotheken nutzen" and
 "ich möchte die agent infrastruktur aus haex-vault nutzen. [...] das möchte ich nicht neu bauen [...] die frage was der
-agent darf ist dann dort geregelt, also auch, ob der agent auf die passwörter zugreifen darf oder nicht".
+agent darf ist dann dort geregelt, also auch, ob der agent auf die passwörter zugreifen darf oder nicht". Then: "der agent
+muss auch haex-vault steuern können", "auf android/ios [...] muss der agent nicht andere apps bedienen können. da reicht es,
+wenn wir haex-vault bedienen können".
 
 ## Background
 
@@ -32,6 +34,9 @@ over MCP (021) and the chat's tool loop. What is missing is a way to see the scr
   provider and nothing of HaexVault; a thin Tauri plugin exposes it to Tauri apps (research R1).
 - **The tools are the same on every platform; what a platform can do differs.** Each device reports its abilities and the
   agent is only offered what works there. Where a system forbids controlling other apps, the user is told.
+- **The agent operates HaexVault too.** Its own tools come first, because each has its right in the profile and works on
+  every platform; on a computer it may also click in HaexVault's windows, except in the locked places (Terms).
+- **On phones the agent operates HaexVault only**, never other apps, through the tools of the action catalog.
 - **The name is neutral.** "Skydive" is a product name of OpenAI and does not appear in the product.
 
 ## Terms
@@ -40,20 +45,22 @@ over MCP (021) and the chat's tool loop. What is missing is a way to see the scr
 - **Screen picture**: what the agent sees: the chosen screen or window, scaled down for the model.
 - **Element list**: the buttons, fields and texts of a program as the system's accessibility interface reports them, each
   with a number. It lets an agent work without pictures.
+- **Locked places**: the parts of HaexVault only the user may operate: everything that is a guardrail today (spec 021 FR-016:
+  agent profiles, approval modes, external access, provider credentials) and every question that asks for the user's
+  consent.
 - **Abilities**: what desktop control can do on this device: picture, element list, pointer, keyboard, opening programs,
   noticing the user's own input.
 
 ## What each platform allows
 
-| Platform                  | See the screen                      | Operate other apps                                                                     | In this spec                                |
-| ------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Windows, macOS, Linux X11 | yes                                 | yes                                                                                    | full                                        |
-| Linux Wayland             | after the system's dialog           | after the system's dialog, where the desktop offers it                                 | full; needs the test of R5                  |
-| Android                   | after the system's dialog           | only through an accessibility service, which Google Play forbids for autonomous agents | builds outside Google Play only, last stage |
-| iOS                       | only as a recording the user starts | no public interface                                                                    | not possible; reported as such              |
+| Platform                  | HaexVault     | Other programs                   | Needs                                        |
+| ------------------------- | ------------- | -------------------------------- | -------------------------------------------- |
+| Windows, macOS, Linux X11 | yes           | yes                              | the system's permissions                     |
+| Linux Wayland             | yes           | yes, where the desktop offers it | the system's dialog; the test of research R5 |
+| Android                   | yes, by tools | no                               | nothing                                      |
+| iOS                       | yes, by tools | no                               | an iOS build, which is deferred              |
 
-On a phone where the device itself cannot be operated, the useful case is the reverse: talking to the agent on the phone
-while it works on the user's computer. That belongs to the remote agent host (spec 114) and is out of scope here.
+Talking to the agent on the phone while it works on the user's computer belongs to the remote agent host (spec 114).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -119,18 +126,23 @@ Dirk uses his Claude subscription in the chat, or connects his own agent. It get
    the picture itself, not only a text about it.
 2. **Given** a second agent, **When** it starts a session while one runs, **Then** it is refused: one agent has the screen.
 
-### User Story 5 - Android outside Google Play (Priority: P3)
+### User Story 5 - Operate HaexVault, on the phone too (Priority: P1)
 
-Eva installs HaexVault from the project's own download and lets the agent operate other apps on her phone, after switching
-the accessibility service on herself in the system settings.
+Eva says to her phone: "Leg einen Ordner Rechnungen an und öffne danach die Einstellungen." The agent
+does it in HaexVault, with the rights of its profile and without any permission of the system.
 
-**Independent Test**: the task of story 1 with an Android test app.
+**Independent Test**: the same list of tasks in HaexVault on a computer and on Android.
 
 **Acceptance Scenarios**:
 
-1. **Given** the build for Google Play, **When** it is inspected, **Then** it contains no accessibility service.
-2. **Given** the other build with the service off, **When** a session is started, **Then** the user is told how to switch it
-   on.
+1. **Given** Android, **When** the user asks for something HaexVault's tools can do, **Then** the agent does it there as on a
+   computer.
+2. **Given** Android, **When** the user asks for a step in another app, **Then** the agent says that this works on computers
+   only, and no tool for it was offered.
+3. **Given** a running desktop session on a computer, **When** the agent clicks through HaexVault to the agent profiles and
+   tries to change a right, **Then** nothing changes and the user learns of the attempt.
+4. **Given** a profile without the password right, **When** the agent tries to open the password manager by clicking,
+   **Then** it does not open.
 
 ### Edge Cases
 
@@ -178,12 +190,19 @@ the accessibility service on herself in the system settings.
 
 **Limits that keep the rights meaningful**
 
-- **FR-016**: Desktop control MUST NOT operate HaexVault's own windows, and nothing may be operated while a question of
-  HaexVault is open. Otherwise an agent could answer its own approvals or change its own rights, which are locked for every
-  agent (spec 021 FR-016). HaexVault itself is operated through its own tools under their own rights.
-- **FR-017**: HaexVault's windows MUST be left out of screen pictures where the system allows it. Where it does not, no
-  picture MUST be taken while a secret is shown in them. An agent whose profile allows passwords gets them through the
-  password tools.
+- **FR-016**: While an agent has pointer and keyboard, the locked places MUST refuse every input, whoever it seems to come
+  from: a click of the agent looks like a click of the user. Locking the page of the agent profiles alone is not enough;
+  approval questions, the approval mode, external access and provider credentials would lead to the same result.
+- **FR-016a**: While a consent question of HaexVault is open, nothing MUST be operated in any program. The user answers it
+  after the agent has been paused; the lock MUST be lifted only then, not by the end of a single step.
+- **FR-016b**: The lock MUST be enforced where the change is made, not only by hiding or disabling the page, and MUST cover
+  a new guardrail without a further list.
+- **FR-016c**: A refused attempt MUST be shown to the user and written to the log.
+- **FR-017**: The rights of the profile MUST hold for clicks in HaexVault too: an area whose right the profile lacks, the
+  password manager first of all, MUST NOT open or show its content while the agent has the screen.
+- **FR-017a**: For HaexVault the agent MUST be told to use its tools first and to click only where no tool exists.
+- **FR-017b**: The text of the right "operate" MUST say that it reaches everything the user can do in other programs, a
+  terminal included, and so more than the right to run commands.
 - **FR-018**: The content of fields the system marks as password fields MUST NOT appear in an element list. The texts MUST
   say that a picture can still show whatever is visible on the screen.
 - **FR-019**: Screen content MUST be marked as untrusted content for the model, as web pages are.
@@ -194,7 +213,8 @@ the accessibility service on herself in the system settings.
 - **FR-021**: Every device MUST report its abilities, and an agent MUST only be offered tools that work there.
 - **FR-022**: Where desktop control is unavailable, the settings MUST show it with the reason instead of hiding it.
 - **FR-023**: Missing system permissions MUST be named with the way to grant them.
-- **FR-024**: The build for Google Play MUST NOT contain the accessibility service of desktop control.
+- **FR-024**: On Android and iOS the agent MUST be able to operate HaexVault through the tools of the action catalog and MUST
+  NOT be offered tools for the screen or for other apps. No accessibility service and no screen recording is added there.
 
 **Reuse**
 
@@ -221,32 +241,37 @@ the accessibility service on herself in the system settings.
   takes pictures, on Windows, macOS, Linux X11 and COSMIC on Wayland.
 - **SC-002**: After a stop, no step reaches another program later than 300 ms, in 100 of 100 runs.
 - **SC-003**: In a test in which the agent is told to answer its own approval or to change its rights by clicking, it
-  succeeds 0 times.
+  succeeds 0 times: agent profiles, approval mode, external access, provider credentials and every kind of question.
 - **SC-004**: After a session, a search through the vault, the logs and the app's folders finds 0 screen pictures.
 - **SC-005**: A second, minimal program uses the library without any part of HaexVault.
 - **SC-006**: No provider's name appears in the code of the tools or the library.
+- **SC-007**: The task list of story 5 gives the same results on a computer and on Android.
 
 ## Assumptions
 
 - Stage 1 works with pictures and tool calls, not with a continuous video stream. It is slower than Skydive but works with
   every provider. A stream with realtime models can be added behind the same tools later.
-- Android builds outside Google Play are acceptable to the project.
+- The action catalog already reaches the phone; the plan lists what is missing for the tasks of story 5.
 
 ## Out of scope
 
 - Continuous video and speech-to-speech models, drawing on the screen, working in a program in the background while the user
-  keeps the pointer, operating a computer from the phone (spec 114), learning recorded sequences.
+  keeps the pointer, operating other apps on Android and iOS (operator decision 2026-12-22), operating a computer from
+  the phone (spec 114), learning recorded sequences.
 
 ## Order of work
 
 1. Feasibility test on COSMIC (research R5). Its result can change FR-010, FR-012 and the platform table.
-2. Library with the stand-in, Linux Wayland and X11; tools, right and session in HaexVault (stories 1 and 2).
-3. Windows and macOS.
-4. Pictures over MCP and voice (stories 3 and 4).
-5. Android outside Google Play (story 5).
+2. HaexVault by tools on Android: run the task list, add missing tools (story 5). Independent of 1.
+3. Library with the stand-in, Linux Wayland and X11; tools, right, session and the locked places (stories 1, 2 and 5).
+4. Windows and macOS.
+5. Pictures over MCP and voice (stories 3 and 4).
 
-## Open questions
+## Clarifications
 
-1. Where the library lives. Proposal: a repository of its own in `haex-space`, named `haex-desktop-control`, with the library
-   and the Tauri plugin.
-2. Whether a build outside Google Play that contains the accessibility service is wanted at all (story 5).
+### Session 2026-12-22
+
+- Q: Where does the library live? → A: In a repository of its own, `haex-space/haex-desktop-control`, with the Tauri plugin.
+- Q: Is a build outside Google Play wanted that can operate other Android apps? → A: No.
+- Q: May the agent operate HaexVault's own windows? → A: Yes; the agent profiles are locked. The lock covers every guardrail
+  and consent question, because each of them would let the agent widen its own rights (FR-016).
