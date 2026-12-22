@@ -71,7 +71,7 @@ async fn refuse_if_unusable(
     let db = active_database(state)?;
     let unusable = db
         .read(move |r| {
-            Ok(providers_store::get_provider(r, provider_id)?.is_some_and(|p| !p.is_usable()))
+            Ok(providers_store::get_provider(r, provider_id)?.is_none_or(|p| !p.is_usable()))
         })
         .await?;
     if unusable {
@@ -103,30 +103,44 @@ pub(crate) async fn session_for_turn(
     if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
         refuse_if_unusable(state, model_id, provider_of(model_id)).await?;
     }
-    let own = match decide(
+    let decision = decide(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
-    ) {
+    );
+    let own = match decision {
         TurnModel::Open => None,
         TurnModel::Local(id) => chat.session_for_local_model(&id),
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
                 let context = delegate_chat_context(app, state, chat)?;
-                load_api_key_model(state, &id, provider, Some(context))
-                    .await
-                    .inspect_err(|error| {
-                        log::warn!(
-                            "turn model {id} cannot be built, using the open model: {error}"
-                        );
-                    })
-                    .ok()
+                Some(load_api_key_model(state, &id, provider, Some(context)).await?)
             }
-            None => None,
+            None => {
+                return Err(HaexError::InvalidInput {
+                    reason: format!("invalid provider model id: {id}"),
+                });
+            }
         },
     };
+    let own_is_provider = own.as_ref().is_some_and(|session| session.provider_id.is_some());
     let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
     refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
+    // The open session can outlive a provider connection edit. Resolve it from the stored row for
+    // every new turn so a cached adapter cannot send the new request to an old endpoint or with an
+    // old key. Provider-specific conversation models were already loaded above.
+    if !own_is_provider {
+        if let Some(provider_id) = session.provider_id {
+            let context = delegate_chat_context(app, state, chat)?;
+            return load_api_key_model(
+                state,
+                &session.model_id,
+                &provider_id.to_string(),
+                Some(context),
+            )
+            .await;
+        }
+    }
     Ok(session)
 }
