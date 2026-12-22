@@ -103,7 +103,7 @@ where
 }
 
 fn run_once<F: FnOnce()>(slot: &Mutex<Option<F>>) {
-    let action = lock_or_recover(&slot).take();
+    let action = lock_or_recover(slot).take();
     if let Some(action) = action {
         action();
     }

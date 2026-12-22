@@ -87,8 +87,8 @@ impl<'a> RunGuard<'a> {
         cancelling: &Mutex<HashSet<[u8; 32]>>,
         link_id: [u8; 32],
     ) -> Option<Self> {
-        let mut set = lock_or_recover(&running);
-        if lock_or_recover(&cancelling).contains(&link_id) {
+        let mut set = lock_or_recover(running);
+        if lock_or_recover(cancelling).contains(&link_id) {
             return None;
         }
         // Not `then_some`: that builds the guard even when the link is taken, and dropping it
@@ -100,7 +100,7 @@ impl<'a> RunGuard<'a> {
                 cancel: CancellationToken::new(),
                 done: Arc::new(Notify::new()),
             };
-            lock_or_recover(&running_cancel).insert(link_id, control.clone());
+            lock_or_recover(running_cancel).insert(link_id, control.clone());
             Some(Self {
                 running,
                 running_cancel,
@@ -116,9 +116,9 @@ impl<'a> RunGuard<'a> {
 
 impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
-        let mut running = lock_or_recover(&self.running);
+        let mut running = lock_or_recover(self.running);
         running.remove(&self.link_id);
-        lock_or_recover(&self.running_cancel).remove(&self.link_id);
+        lock_or_recover(self.running_cancel).remove(&self.link_id);
         drop(running);
         self.done.notify_waiters();
     }
