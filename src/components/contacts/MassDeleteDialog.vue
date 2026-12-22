@@ -24,7 +24,6 @@ async function decideAsync(decision: ContactsPhoneMassDecision) {
     // action-exempt: deleting or keeping many contacts is the person's own decision (FR-016).
     await phone.massDeleteAsync(decision)
     await store.quietReloadAsync()
-    toast.success(t(`contacts.massDelete.done.${decision}`))
     open.value = false
     emit('done')
   } catch (cause) {
