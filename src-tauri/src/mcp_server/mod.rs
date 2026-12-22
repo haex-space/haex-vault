@@ -69,7 +69,7 @@ mod prompts_tests;
 #[cfg(test)]
 mod registry_tests;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -86,6 +86,7 @@ use self::prompts::{
 use self::server::{Limits, Notice, Notifier, Running, StartArgs, StartError};
 use crate::adapters::cli_delegate::haex_mcp::HaexAccess;
 use crate::chat::session::ChatState;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
 
@@ -155,20 +156,19 @@ impl McpServer {
             handle.emit(EVENT_CALL_REQUEST, event).is_ok()
         }));
         let handle = app.clone();
-        *self.notify.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some(Arc::new(move |notice| {
-                let sent = match notice {
-                    Notice::Changed => handle.emit(EVENT_AGENTS_CHANGED, ()),
-                    Notice::PromptClosed(closed) => handle.emit(EVENT_PROMPT_CLOSED, closed),
-                    Notice::Disconnected(agent) | Notice::BrowserRightLost(agent) => {
-                        end_browser_session(&handle, agent);
-                        Ok(())
-                    }
-                };
-                if let Err(error) = sent {
-                    log::warn!("mcp server: could not tell the window: {error}");
+        *lock_or_recover(&self.notify) = Some(Arc::new(move |notice| {
+            let sent = match notice {
+                Notice::Changed => handle.emit(EVENT_AGENTS_CHANGED, ()),
+                Notice::PromptClosed(closed) => handle.emit(EVENT_PROMPT_CLOSED, closed),
+                Notice::Disconnected(agent) | Notice::BrowserRightLost(agent) => {
+                    end_browser_session(&handle, agent);
+                    Ok(())
                 }
-            }));
+            };
+            if let Err(error) = sent {
+                log::warn!("mcp server: could not tell the window: {error}");
+            }
+        }));
     }
 
     pub fn prompts(&self) -> &RegistrationPrompts {
@@ -185,9 +185,7 @@ impl McpServer {
     }
 
     pub(super) fn notifier(&self) -> Notifier {
-        self.notify
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.notify)
             .clone()
             .unwrap_or_else(|| Arc::new(|_| {}))
     }
