@@ -49,6 +49,9 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     }
     signer
         .with_legacy_repair_filter(|| db.resign_rejected_once(KEY))
+        .ok_or_else(|| {
+            haex_crdt::Error::consumer("sync: signer state is poisoned; restart the app")
+        })?
         .map(Outcome::Resigned)
 }
 
