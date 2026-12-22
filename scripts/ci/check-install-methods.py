@@ -171,7 +171,8 @@ def check(
                 errors.append(f"{name}: no release workflow builds {pattern}")
         for system in method["systems"]:
             selected = system.get("files", method.get("files", []))
-            tested.update(selected)
+            if method["kind"] == "download":
+                tested.update(selected)
             if method["platform"] == "linux":
                 expected_image = LINUX_SYSTEM_IMAGES.get(system["name"])
                 if expected_image is None:

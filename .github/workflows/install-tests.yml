@@ -93,6 +93,10 @@ jobs:
           FILE: ${{ matrix.file }}
         run: |
           set -euo pipefail
+          case "$IMAGE" in
+            ubuntu:24.04|debian:13|fedora:43|opensuse/tumbleweed) ;;
+            *) echo "::error::unapproved Linux test image: $IMAGE"; exit 1 ;;
+          esac
           if [ ! -f "installers/$FILE" ]; then
             echo "::error::$FILE is not among the installers:"
             ls -l installers

@@ -56,7 +56,8 @@ adb uninstall "$package" > /dev/null 2>&1 || true
 if [ -n "$previous" ]; then
   echo "previous: $(basename "$previous")"
   adb install "$previous" || fail "the previous release $(basename "$previous") does not install"
-  echo "installed previous: $(package_field versionName) (versionCode $(package_field versionCode))"
+  previous_version_code=$(package_field versionCode)
+  echo "installed previous: $(package_field versionName) (versionCode $previous_version_code)"
 fi
 
 if ! output=$(adb install -r "$apk" 2>&1); then
@@ -65,10 +66,18 @@ if ! output=$(adb install -r "$apk" 2>&1); then
 fi
 echo "$output"
 version=$(package_field versionName)
+version_code=$(package_field versionCode)
 first=$(package_field firstInstallTime --line)
 last=$(package_field lastUpdateTime --line)
-echo "installed: $version (versionCode $(package_field versionCode)), primary ABI $(package_field primaryCpuAbi)"
+echo "installed: $version (versionCode $version_code), primary ABI $(package_field primaryCpuAbi)"
 echo "firstInstallTime=$first lastUpdateTime=$last"
+if [ -n "$previous" ]; then
+  [[ "$version_code" =~ ^[0-9]+$ ]] || fail "$name has no numeric versionCode"
+  [[ "$previous_version_code" =~ ^[0-9]+$ ]] || fail "the previous APK has no numeric versionCode"
+  if (( version_code <= previous_version_code )); then
+    fail "$name is not a forward update (versionCode $version_code, previous $previous_version_code)"
+  fi
+fi
 if [ -n "$previous" ] && [ "$first" = "$last" ]; then
   fail "$name replaced the previous release as a fresh install, not as an update"
 fi
@@ -91,8 +100,27 @@ if [ -n "$died" ] || [ -z "$pid" ]; then
   native=$(grep -E " F (libc|DEBUG) " "$logcat" || true)
   echo "${died:-no process of $package}"
   grep -E "Fatal signal|Cause:|backtrace:|#[0-9]+ pc" <<< "$native" | head -n 40 || true
-  # See --translated above. Both frames must be in the crash: anything else is a real failure.
-  if [ "$translated" = true ] && grep -q "libonnxruntime.so" <<< "$native" && grep -q "call_constructors" <<< "$native"; then
+  crash_pid=$(sed -nE "s/.*ActivityManager: Process $package \\(pid ([0-9]+)\\) has died.*/\\1/p" <<< "$died" | tail -n 1)
+  translated_crash=""
+  if [ -n "$crash_pid" ]; then
+    translated_crash=$(awk -v pid="$crash_pid" '
+      /Fatal signal/ {
+        if (capturing) exit
+        if (index($0, "pid " pid ",")) { print; capturing = 1; remaining = 60 }
+        next
+      }
+      capturing { print; if (remaining-- <= 0) exit }
+    ' "$logcat")
+  fi
+  # See --translated above. Only the documented null dereference from this app's own crash may
+  # pass: match its PID, signal, fault, process identity and both constructor frames together.
+  if [ "$translated" = true ] \
+    && grep -q 'Fatal signal 11 (SIGSEGV)' <<< "$translated_crash" \
+    && grep -q 'code 1 (SEGV_MAPERR)' <<< "$translated_crash" \
+    && grep -q 'Cause: null pointer dereference' <<< "$translated_crash" \
+    && grep -Fq ">>> $package <<<" <<< "$translated_crash" \
+    && grep -q 'libonnxruntime.so' <<< "$translated_crash" \
+    && grep -q 'call_constructors' <<< "$translated_crash"; then
     echo "::notice::$name: installed${previous:+ as an update}, every native library was found; the start ends in the translator (libonnxruntime.so's CPU detection), so it is not covered here"
     exit 0
   fi
