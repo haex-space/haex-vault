@@ -53,42 +53,42 @@ function parts(snippet: string): [string, string, string] {
     <h3 class="px-2 pt-2 text-xs font-medium text-muted-foreground">
       {{ t('chat.search.messages') }}
     </h3>
-    <button
+    <SidebarRow
       v-for="hit in hits"
       :key="hit.messageId"
-      type="button"
       data-testid="chat-search-hit"
-      class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      class="px-2 text-sm transition-colors enabled:hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      description-class="text-xs"
       @click="emit('select', hit)"
     >
-      <span
-        v-if="resolve(hit).isAgent"
-        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
-        aria-hidden="true"
-      >
-        <Icon name="lucide:bot" class="h-4 w-4" />
-      </span>
-      <ContactsAvatar
-        v-else
-        :name="resolve(hit).name"
-        :photo="resolve(hit).photo"
-      />
-      <span class="min-w-0 flex-1">
-        <span class="flex items-baseline gap-2">
-          <span class="min-w-0 flex-1 truncate">{{ resolve(hit).name }}</span>
-          <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {{ listTime(hit.at) }}
-          </span>
+      <template #icon>
+        <span
+          v-if="resolve(hit).isAgent"
+          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
+          aria-hidden="true"
+        >
+          <Icon name="lucide:bot" class="h-4 w-4" />
         </span>
-        <span class="block truncate text-xs text-muted-foreground">
-          {{ parts(hit.snippet)[0]
-          }}<mark class="bg-transparent font-semibold text-foreground">{{
-            parts(hit.snippet)[1]
-          }}</mark
-          >{{ parts(hit.snippet)[2] }}
+        <ContactsAvatar
+          v-else
+          :name="resolve(hit).name"
+          :photo="resolve(hit).photo"
+        />
+      </template>
+      <span class="flex items-baseline gap-2">
+        <span class="min-w-0 flex-1 truncate">{{ resolve(hit).name }}</span>
+        <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {{ listTime(hit.at) }}
         </span>
       </span>
-    </button>
+      <template #description>
+        {{ parts(hit.snippet)[0]
+        }}<mark class="bg-transparent font-semibold text-foreground">{{
+          parts(hit.snippet)[1]
+        }}</mark
+        >{{ parts(hit.snippet)[2] }}
+      </template>
+    </SidebarRow>
     <p
       v-if="more"
       class="px-2 py-1 text-xs text-muted-foreground"
