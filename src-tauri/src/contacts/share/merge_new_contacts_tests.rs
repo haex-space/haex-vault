@@ -23,7 +23,7 @@ async fn a_new_contact_takes_name_parts_details_and_the_confirmed_addresses() {
     );
     assert_eq!(made.card.expect("confirmed addresses").devices.len(), 1);
 
-    // A skipped detail is not written, and a nameless share takes the npub as display name.
+    // A skipped detail is not written, and a nameless share gets a stable readable vault name.
     let vault = test_vault();
     let nameless = card_without_name();
     let made = vault
@@ -38,7 +38,16 @@ async fn a_new_contact_takes_name_parts_details_and_the_confirmed_addresses() {
         .await
         .expect("accept");
     assert!(made.values.is_empty());
-    assert!(made.name.starts_with("npub1"), "{}", made.name);
+    let vault = crate::contacts::share::test_support::vault_of(&BEN);
+    let expected_name = crate::contacts::share::name::name_for(
+        &crate::contacts::model::Head {
+            display_name: Some(crate::contacts::card::received::npub(&vault)),
+            ..Default::default()
+        },
+        Some(vault),
+    )
+    .0;
+    assert_eq!(made.name, expected_name);
 }
 
 #[tokio::test]
