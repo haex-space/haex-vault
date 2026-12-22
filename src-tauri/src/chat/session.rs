@@ -199,9 +199,17 @@ impl ChatState {
     /// engine ends with it, even one of the same model id: its adapter would keep the old engine
     /// in memory. A session on a provider's model, and one on the new active engine, stay.
     pub fn replace_local_model(&self, model: Option<ActiveSession>) {
+        drop(self.replace_local_model_deferred(model));
+    }
+
+    /// Like [`Self::replace_local_model`], returning sessions to drop after any caller's outer lock
+    /// is released.
+    pub(super) fn replace_local_model_deferred(
+        &self,
+        model: Option<ActiveSession>,
+    ) -> (Option<ActiveSession>, Option<ActiveSession>) {
         let new_adapter = model.as_ref().map(|m| Arc::clone(&m.adapter));
         let previous = std::mem::replace(&mut *lock_or_recover(&self.local_model), model);
-        // Dropped after the guards are gone, so no drop of an adapter runs while a lock is held.
         let ended = {
             let mut session = lock_or_recover(&self.session);
             let ends = session.as_ref().is_some_and(|s| {
@@ -216,7 +224,7 @@ impl ChatState {
                 None
             }
         };
-        drop((previous, ended));
+        (previous, ended)
     }
 
     /// Starts the check of a model's tool use: ends the one still running and hands out the
