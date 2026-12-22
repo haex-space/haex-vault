@@ -230,22 +230,13 @@ fn late_permission_reply_after_cancellation_is_a_noop_but_unknown_id_is_rejected
         receiver.try_recv(),
         Err(tokio::sync::oneshot::error::TryRecvError::Closed)
     ));
-    assert!(resolve_tool_permission(
-        &chat,
-        RespondToolPermissionArgs {
-            request_id,
-            decision: ApprovalDecisionWire::Allow,
-        }
-    )
-    .is_ok());
+    // Not delivered, so it is not announced as approved either.
     assert!(matches!(
-        resolve_tool_permission(
-            &chat,
-            RespondToolPermissionArgs {
-                request_id: Uuid::new_v4(),
-                decision: ApprovalDecisionWire::Allow,
-            }
-        ),
+        approvals::resolve(&chat, request_id, ApprovalDecision::Allow),
+        Ok(false)
+    ));
+    assert!(matches!(
+        approvals::resolve(&chat, Uuid::new_v4(), ApprovalDecision::Allow),
         Err(HaexError::InvalidInput { .. })
     ));
 }

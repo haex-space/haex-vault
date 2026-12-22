@@ -27,6 +27,8 @@ pub(crate) const EVENT_CHAT_TOOL_CALL: &str = "chat-tool-call";
 pub(crate) const EVENT_CHAT_TOOL_RESULT: &str = "chat-tool-result";
 pub(crate) const EVENT_CHAT_TURN_COMPLETE: &str = "chat-turn-complete";
 pub(crate) const EVENT_TOOL_PERMISSION_REQUEST: &str = "tool-permission-request";
+/// Sent once a `tool-permission-request` is decided, by a window or by voice.
+pub(crate) const EVENT_TOOL_PERMISSION_RESOLVED: &str = "tool-permission-resolved";
 /// A question the tool round asks the user (spec 046), answered via `respond_choice`.
 pub(crate) const EVENT_CHOICE_REQUEST: &str = "chat-choice-request";
 pub(crate) const EVENT_CHAT_RETRY: &str = "chat-retry";
@@ -210,6 +212,14 @@ pub(crate) struct ToolPermissionRequestEvent {
     pub(crate) memory_page: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) model_name: Option<String>,
+}
+
+/// Payload for `tool-permission-resolved`.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ToolPermissionResolvedEvent {
+    pub(crate) request_id: Uuid,
+    pub(crate) allowed: bool,
 }
 
 /// Payload for `chat-choice-request` (spec 046, contracts/choice-contract.md).

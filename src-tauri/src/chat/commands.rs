@@ -17,6 +17,7 @@ use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models as models_store;
 
+use super::approvals;
 pub use super::send::SendMessageResult;
 use super::send::{start_turn, StartTurn};
 use super::send_admission::{derive_message_ids, resolve_idempotent_send, IdempotentSend};
@@ -290,45 +291,14 @@ pub enum ApprovalDecisionWire {
 /// request is a no-op, while an unknown id remains an input error.
 #[tauri::command]
 pub async fn respond_tool_permission(
-    chat: State<'_, ChatState>,
+    app: AppHandle,
     args: RespondToolPermissionArgs,
 ) -> Result<()> {
-    resolve_tool_permission(&chat, args)
-}
-
-fn resolve_tool_permission(chat: &ChatState, args: RespondToolPermissionArgs) -> Result<()> {
-    let sender = {
-        let mut pending = chat
-            .pending_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.pending_tool_approvals mutex poisoned: {e}"),
-            })?;
-        pending.remove(&args.request_id)
-    };
-    let Some(sender) = sender else {
-        if chat
-            .cancelled_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.cancelled_tool_approvals mutex poisoned: {e}"),
-            })?
-            .contains(&args.request_id)
-        {
-            return Ok(());
-        }
-        return Err(HaexError::InvalidInput {
-            reason: format!("no pending tool permission request: {}", args.request_id),
-        });
-    };
     let decision = match args.decision {
         ApprovalDecisionWire::Allow => ApprovalDecision::Allow,
         ApprovalDecisionWire::Deny => ApprovalDecision::Deny,
     };
-    // The receiver may already be gone (e.g. the turn ended some other
-    // way) — that is not an error for the caller.
-    let _ = sender.send(decision);
-    Ok(())
+    approvals::decide(&app, args.request_id, decision)
 }
 
 #[cfg(test)]
