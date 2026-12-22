@@ -19,6 +19,7 @@ use crate::passwords::clock;
 use crate::sync::keys::hex;
 use crate::sync::presence::endpoint_addr_of;
 use crate::vault_gate::VaultDb;
+use crate::HaexError;
 
 /// How long a contact's devices get to answer (FR-008: then "nicht erreichbar").
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(10);
@@ -103,7 +104,7 @@ pub async fn known(
                 let contact_name = match crate::contacts::store::load(q, &contact_id) {
                     Ok(contact) => contact.name,
                     Err(HaexError::ContactsNotFound) => continue,
-                    Err(error) => return Err(error),
+                    Err(error) => return Err(error.into()),
                 };
                 found.push((contact_id, card, contact_name, rows));
             }
@@ -142,7 +143,7 @@ pub async fn query(
             let contact_name = match crate::contacts::store::load(q, &id) {
                 Ok(contact) => contact.name,
                 Err(HaexError::ContactsNotFound) => return Ok(None),
-                Err(error) => return Err(error),
+                Err(error) => return Err(error.into()),
             };
             Ok(Some((card, addresses, contact_name)))
         })
