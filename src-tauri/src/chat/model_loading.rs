@@ -7,16 +7,19 @@
 //! plan.
 
 use serde::Serialize;
+use std::sync::Arc;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
 use crate::locks::lock_or_recover;
+use crate::providers::{build_adapter, repair_legacy_adapter};
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models as models_store;
 use crate::storage::preferences::{self, PrefScope};
+use crate::storage::providers::{self as providers_store, ProviderKind};
 
 use super::commands::PREF_LAST_ACTIVE_MODEL;
 use super::events::{emit_load_error, emit_load_progress};
@@ -26,10 +29,58 @@ mod loader;
 mod model_sources;
 
 pub(crate) use loader::load_model_inner;
+pub(crate) use model_sources::load_api_key_model;
 #[cfg(feature = "llm-llamacpp")]
 pub(crate) use model_sources::load_local_session;
 use model_sources::resolve_provider_name;
-pub(crate) use model_sources::{load_api_key_model, refresh_open_provider_model};
+
+/// Refreshes an already-open provider session from its current connection, even if a refresh no
+/// longer lists that model. New selections still use `load_api_key_model` and require a catalog row.
+pub(crate) async fn refresh_open_provider_model(
+    state: &State<'_, AppState>,
+    composite_id: &str,
+    provider_id_str: &str,
+    delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
+) -> Result<ActiveSession> {
+    match load_api_key_model(
+        state,
+        composite_id,
+        provider_id_str,
+        delegate_chat_ctx.clone(),
+    )
+    .await
+    {
+        Err(error @ HaexError::ModelNotFound { .. }) => {
+            let provider_id =
+                Uuid::parse_str(provider_id_str).map_err(|_| HaexError::InvalidInput {
+                    reason: format!("bad composite model id: {composite_id}"),
+                })?;
+            let db = active_database(state)?;
+            let provider = db
+                .read(move |r| Ok(providers_store::get_provider(r, provider_id)?))
+                .await?
+                .ok_or(error)?;
+            if provider.kind != ProviderKind::ApiKey || !provider.is_usable() {
+                return Err(HaexError::ModelNotFound {
+                    id: composite_id.to_owned(),
+                });
+            }
+            let provider = repair_legacy_adapter(&db, &provider).await?;
+            let provider_kind = provider.kind;
+            let adapter = build_adapter(&provider, delegate_chat_ctx)?;
+            Ok(ActiveSession {
+                model_id: composite_id.to_owned(),
+                provider_id: Some(provider_id),
+                provider_kind,
+                adapter: Arc::from(adapter),
+                tokenizer_repo: String::new(),
+                context_window: None,
+                engine: None,
+            })
+        }
+        result => result,
+    }
+}
 
 /// Semantic phase of a model-load. See spec 002 §FR-015b + contracts.
 /// Backend never emits localised strings; frontend translates via
