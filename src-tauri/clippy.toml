@@ -6,3 +6,6 @@
 disallowed-methods = [
     { path = "haex_crdt::Database::with_connection", reason = "read and write through vault_gate::VaultDb (research R19)" },
 ]
+
+# Tests may `.unwrap()`; production code may not (`unwrap_used` in Cargo.toml, issue #1336 RULE-8).
+allow-unwrap-in-tests = true
