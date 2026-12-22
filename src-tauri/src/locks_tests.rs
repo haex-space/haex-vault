@@ -2,11 +2,12 @@
 //! warning per call site, or ends the call with [`LockPoisoned`].
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Condvar, Mutex, RwLock};
+use std::time::Duration;
 
 use super::{
-    lock_or_fail, lock_or_recover, on_failure, read_or_fail, read_or_recover, write_or_fail,
-    write_or_recover,
+    lock_or_fail, lock_or_recover, on_failure, read_or_fail, read_or_recover, wait_or_recover,
+    write_or_fail, write_or_recover,
 };
 use crate::test_log;
 
@@ -139,4 +140,17 @@ fn fails_on_a_poisoned_lock_and_tells_the_window() {
         matches!(haex, crate::HaexError::LockPoisoned),
         "the command error should be LockPoisoned, got {haex:?}"
     );
+}
+
+#[test]
+fn recovers_a_condvar_wait_on_a_poisoned_mutex_and_warns_once() {
+    test_log::install();
+    let mutex = poisoned_mutex(5);
+    let changed = Condvar::new();
+    let guard = lock_or_recover(&mutex);
+    let line = line!() + 1;
+    let (guard, timeout) = wait_or_recover(changed.wait_timeout(guard, Duration::from_millis(1)));
+    assert!(timeout.timed_out(), "nothing notified the condvar");
+    assert_eq!(*guard, 5, "the guard after the wait should hold the value");
+    assert_eq!(warnings_at(line), 1, "the wait site should warn once");
 }
