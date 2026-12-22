@@ -278,9 +278,11 @@ pub(super) fn plan(
     if items.is_empty() && name.is_empty() {
         return Err(invalid("there is nothing in the share"));
     }
+    let address_name = vault.is_some_and(|vault| name == received::npub(&vault));
     let new_display_name = (target.is_none()
         && !has_parts
         && filled(&decoded.envelope.head.display_name).is_none()
+        && !address_name
         && !name.trim().is_empty())
     .then(|| name.trim().to_owned());
 
@@ -307,7 +309,7 @@ pub(super) fn plan(
         .as_ref()
         .is_some_and(|card| !card.card.devices.is_empty() || !card.card.nostr_relays.is_empty());
     let preview = ContactSharePreview {
-        name_is_npub: npub.as_deref() == Some(name.as_str()),
+        name_is_npub: address_name,
         name,
         npub,
         vault_pubkey: vault.map(|vault| keys::hex(&vault)),

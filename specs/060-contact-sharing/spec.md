@@ -83,10 +83,11 @@ seinem Adressbuch teilt.“
 - Q: Wie wird der Ich-Kontakt angelegt, und wie heißt er? → A: Er ist ein fester Kontakt mit bekannter
   Kennung, der mit dem Schema entsteht (kein Gerät muss ihn anlegen). Er lässt sich nicht löschen und
   heißt in der Oberfläche immer „Ich“, auch wenn Namensteile eingetragen sind.
-- Q: Welchen Namen sieht der Empfänger? → A: Die Namensteile des Kontakts; fehlen sie, die `npub`
-  seiner Vault-Identität (beim Ich-Kontakt die eigene); gibt es auch die nicht, bleibt der Name leer. Das
-  gilt für jeden Kontakt. Anzeigename, Spitzname, Organisation, Telefonnummer und E-Mail-Adresse sind
-  kein Namens-Ersatz beim Teilen, denn sie sind jeweils eigene, abwählbare Zeilen.
+- Q: Welchen Namen sieht der Empfänger? → A: Die Namensteile des Kontakts; fehlen diese, einen gesetzten
+  Anzeigenamen; fehlen beide, einen stabilen, lesbaren Vor- und Nachnamen aus der Vault-Identität (beim
+  Ich-Kontakt aus der eigenen). Gibt es auch diese nicht, bleibt der Name leer. Spitzname, Organisation,
+  Telefonnummer und E-Mail-Adresse sind kein Namens-Ersatz beim Teilen, denn sie sind jeweils eigene,
+  abwählbare Zeilen.
 - Q: Wird die Weitergabe als vCard abgebildet? → A: Nein, vorerst bleibt es beim eigenen Format. vCard
   ist ein späteres, eigenes Ziel.
 
@@ -481,10 +482,11 @@ und ablehnen, und in jedem Fall prüfen, was der Agent zurückbekommt.
 - **FR-010**: HaexVault DARF die Auswahl des Dialogs NICHT speichern. Jedes Öffnen beginnt mit allem
   gewählt.
 - **FR-011**: Der Name des Kontakts MUSS immer mitgehen und DARF nicht abwählbar sein. Als Name MUSS HaexVault
-  die Namensteile des Kontakts verwenden; fehlen sie, die `npub` seiner Vault-Identität (beim
-  Ich-Kontakt die eigene); gibt es auch diese nicht, MUSS der Name leer bleiben. Anzeigename, Spitzname,
-  Organisation, Telefonnummer und E-Mail-Adresse DÜRFEN nicht als Namens-Ersatz dienen; Anzeigename und
-  Spitzname MÜSSEN aber als eigene, abwählbare Angaben teilbar sein.
+  die Namensteile des Kontakts verwenden; fehlen diese, einen gesetzten Anzeigenamen; fehlen beide, MUSS
+  HaexVault einen stabilen, lesbaren Vor- und Nachnamen aus der Vault-Identität ableiten (beim Ich-Kontakt
+  aus der eigenen). Gibt es auch keine Vault-Identität, MUSS der Name leer bleiben. Spitzname, Organisation,
+  Telefonnummer und E-Mail-Adresse DÜRFEN nicht als Namens-Ersatz dienen; Anzeigename und Spitzname MÜSSEN
+  aber als eigene, abwählbare Angaben teilbar sein.
 - **FR-012**: Beim Ich-Kontakt MUSS der Dialog die HaexVault-Adressen der eigenen Vault zeigen: jedes Gerät
   mit seiner iroh-Adresse, jedes Nostr-Relay und jedes iroh-Relay, über das ein Gerät erreichbar ist, als
   eigene, abwählbare Zeile. Ein abgewähltes iroh-Relay MUSS von allen Geräten der Karte entfallen; das

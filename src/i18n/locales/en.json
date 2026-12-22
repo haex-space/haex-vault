@@ -4629,6 +4629,7 @@
       "overview": {
         "title": "My file shares",
         "filter": "Filter file shares",
+        "allContacts": "All contacts",
         "noMatch": "No file share matches the filter.",
         "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu.",
         "thisDevice": "This device",
