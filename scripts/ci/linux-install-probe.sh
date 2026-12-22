@@ -119,4 +119,6 @@ echo "start: exit $status"
 echo "$output"
 grep -q "missing the agent's slug" <<< "$output" \
   || fail "$(basename "$file") on $PRETTY_NAME did not start (exit $status): $(head -n 3 <<< "$output")"
+[[ $status -eq 1 ]] \
+  || fail "$(basename "$file") exited with status $status after the expected startup diagnostic"
 echo "OK: $(basename "$file") installs and starts on $PRETTY_NAME"
