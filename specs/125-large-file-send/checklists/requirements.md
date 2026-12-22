@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Send large files to contacts in the chat
+# Specification Quality Checklist: Large files from the chat go as a file share
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-19
+**Created**: 2026-12-19, checked again after the rewrite of 2026-12-22
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,6 +31,4 @@
 
 ## Notes
 
-- The Background names the existing transports (Blossom, `haex-files/1`, S3 download addresses) because they bound
-  the choice the operator made; requirements stay at the level of what the user sees and what must hold.
-- "iroh-Relay" and "S3-compatible" are product terms the user meets in the settings, not implementation choices.
+- The spec builds on spec 056 and names its requirements where a rule already exists there.

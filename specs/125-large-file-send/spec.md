@@ -1,378 +1,242 @@
-# Feature Specification: Send large files to contacts in the chat
+# Feature Specification: Large files from the chat go as a file share
 
-**Feature Branch**: `docs/125-large-file-send`
+**Feature Branch**: `docs/125-share-large-files`
 
 **Created**: 2026-12-19
 
-**Status**: Draft
+**Status**: Draft (rewritten 2026-12-22: no transfer path of its own, file shares of spec 056 instead)
 
 **Input**: User description (operator, 2026-12-19): "wir brauchen eine möglichkeit, große dateien (mehrere
-gigabyte) zwischen nutzern verschiedener vaults austauschen/senden zu können". Follow-up (operator, same day):
-"allerdings brauchen wir noch entsprechend einen hinweis für den nutzer, dass so große dateien nur direkt übertragen
-werden können und beide vaults dafür online sein müssen".
+gigabyte) zwischen nutzern verschiedener vaults austauschen/senden zu können", with "einen hinweis für den nutzer,
+dass so große dateien nur direkt übertragen werden können und beide vaults dafür online sein müssen". Operator,
+2026-12-22: "ich überlege gerade, ob wir das wirklich brauchen, oder ob wir große dateien nicht einfach über die
+dateifreigabe abhandeln sollen, so wie wir das derzeit haben".
 
 ## Background
 
-Two specs move files between vaults today, and neither sends a file of several gigabytes:
+The chat (spec 072) takes files up to 200 MiB. For a larger file it points to a file share (spec 056), which already
+does the hard part: the contact's device reads the file directly from the user's device, checked on every request,
+without a copy at a third party. Four gaps keep that from being a usable way to hand over a file of several gigabytes:
 
-- **The chat (spec 072)** sends a file as a copy over a Blossom-Server, encrypted with a key of its own (FR-030 to
-  FR-038). It accepts files up to 200 MiB (FR-034) and refuses anything larger, offering a file share instead. Public
-  Blossom-Servers do not take files of several gigabytes, so raising the limit is no way out.
-- **File shares (spec 056)** give a contact live access to a folder or a single file on one of the user's devices,
-  over a direct connection between the devices (`haex-files/1`, read in ranges). That is access, not sending: the
-  user has to create a share, grant it, and later remember to revoke it; the recipient browses for the file; nothing
-  arrives in the conversation, and nothing tells either side when the file has been received.
+- **The way out of the chat is a dead end.** "Als Dateifreigabe teilen" only opens the file browser. The user has to
+  find the file again and pick the contact again.
+- **The recipient learns nothing.** Spec 056 leaves out telling a contact about a new file share.
+- **A broken copy starts from zero.** When the connection breaks while a file is copied from another device, the
+  transfer fails and its partial data is removed; "Erneut versuchen" copies everything again.
+- **Nobody says that both sides must be online.**
 
-This spec closes the gap inside the chat: a file over the chat limit is still attached like any other file, and it
-travels another way. By default it goes **directly** from the sender's device to the recipient's devices, which
-needs both sides online at the same time. A user who has set up an own S3-compatible storage (spec 038) may instead
-send it **over that storage**, so the recipient can pick it up later while the sender is offline.
+This spec closes these four gaps and adds no second way to transfer files.
 
 ## Clarifications
 
-### Session 2026-12-19
+### Session 2026-12-22
 
-- Q: How do large files reach a recipient in another vault? → A: Directly from device to device by default (the
-  sender's device must be reachable, an interrupted transfer resumes); a user with an own storage may instead put the
-  file encrypted there, so the sender may go offline and the recipient picks it up later.
-- Q: Where are large files sent and received? → A: In the chat, like any attachment: a file over the chat limit takes
-  the large-file path instead of being refused; the recipient sees a card with progress in the message. The file
-  browser gets "Senden an…".
-- Q: What does the user learn about the direct path? → A: A notice that such large files are transferred only
-  directly and that both vaults must be online for it, shown on the direct path only (FR-010, FR-011). The storage
-  path stays in this spec, as a choice for users with an own storage.
+- Q: Does sending large files need transfer paths of its own (direct offers and the user's own storage), as the first
+  version of this spec had? → A: No. Large files go through the file shares of spec 056, with three additions: share
+  from the chat, a message that points to the share, and copies that continue after a break.
+- Q: What is dropped with it? → A: Handing over a file while the sender is offline (over an own S3 storage), showing
+  who already has the file, and an automatic end. A file share stays until the user revokes it.
 
 ## Terms
 
-- **Chat limit**: the largest file the chat sends over a Blossom-Server (spec 072 FR-034: 200 MiB, or the server's
-  lower limit).
-- **Large file**: a file above the chat limit.
-- **Direct transfer**: a large file that the recipient's device reads from the sending device over a connection
-  between the two devices, directly or through an iroh-Relay, as spec 056 reaches a contact's device.
-- **Storage transfer**: a large file that the sending device encrypts and uploads to the user's own storage, and
-  that the recipient's device downloads from there through a time-limited download address.
-- **Sending device**: the device on which the user attached the large file. For a direct transfer it is the only
-  device that serves the file.
-- **Offer**: the time during which a large file can be downloaded: for a direct transfer while the sending device
-  keeps offering it (FR-014), for a storage transfer while the file is on the storage (FR-024).
-- **File card**: how a large file appears in a message: name, size, path (direct or storage), state and progress,
-  and the actions that fit the state.
-- **Online** (for a vault): HaexVault is running with that vault open on at least one device that takes part. A
-  locked or closed vault is not online; a vault session ends with its process (spec 013).
-
-_Not to be confused_: a direct transfer is not a **file share** (spec 056): it has no access right to grant or
-revoke, covers exactly one file and one message, and ends by itself.
-
-## Relation to existing specs
-
-- **Spec 072** (unified chat): a large file is an attachment of a message like any other; FR-034's refusal of files
-  over the limit is replaced by this spec (FR-001). Received files, opening, "Speichern unter", the automatic download
-  limit (FR-036), progress and retry (FR-037) keep their meaning; this spec says where large files differ.
-- **Spec 056** (file shares): the direct transfer reaches the contact's device the same way and with the same check of
-  the contact's vault identity, but it is not a file share and does not appear in "Meine Freigaben".
-- **Spec 038** (storage connections): the storage transfer uses a storage the user has set up there; credentials stay
-  in the password manager and never leave the user's devices.
-- **Spec 048** (encrypted folders): a large file downloaded into the vault is kept in the chat file folder, as spec
-  072 FR-031 says.
+- **File share**, **access right**, **serving device**, **received file share**, **version mark** (Versionsstand): as
+  in spec 056.
+- **Chat limit**: the largest file the chat sends as a copy (spec 072 FR-034).
+- **Share card**: how a message shows a file share: name, size and the actions for it. It points to the share and
+  holds neither the file nor a right to it.
+- **Copy**: a transfer of the file browser (spec 044) whose source is on another device: a received file share or an
+  own device.
+- **Partial data**: what an interrupted copy has already received.
 
 ## User Scenarios & Testing _(mandatory)_
 
-### User Story 1 - Send a large file directly to a contact (Priority: P1)
+### User Story 1 - Share a large file from the chat (Priority: P1)
 
-Anna wants to send Ben an 8 GB video of their holiday. She attaches it in their conversation like any photo. Below
-the attachment HaexVault tells her that a file this large goes directly from her device to Ben's and that both have
-to be online for it. She sends the message. Ben, who has HaexVault open, sees a file card with the name and the size
-and taps "Herunterladen". The progress shows on both sides. When it is done, Anna's card says that Ben has the file.
+Anna attaches an 8 GB holiday video in her conversation with Ben. HaexVault tells her that a file this large is not
+sent as a copy: Ben reads it directly from her device, and both vaults have to be online for that. She confirms. In
+the conversation appears a card with the name and the size of the video. Ben taps it and copies the video to his
+laptop.
 
-**Why this priority**: this is the request. Without it, a file of several gigabytes cannot be sent between vaults at
-all, and everything else in this spec builds on the file card and the direct path.
+**Why this priority**: this is the request. It turns the dead end in the chat into one step and tells the recipient.
 
-**Independent Test**: on two vaults that are contacts, both open, send a 4 GiB file from one to the other, download
-it, compare a checksum, and watch both cards.
+**Independent Test**: with two vaults that are contacts, attach a file above the chat limit, confirm, and open and copy
+it on the other side from the card; compare a checksum.
 
 **Acceptance Scenarios**:
 
-1. **Given** Anna attaches a file larger than the chat limit, **When** the attachment shows before sending, **Then**
-   it shows the notice that the file is transferred directly and that both vaults must be online, and no refusal.
-2. **Given** Anna sent a large file and Ben's vault is open, **When** Ben taps "Herunterladen" on the file card,
-   **Then** his device reads the file from Anna's sending device, both cards show progress, and Ben's file is checked
-   against the size and fingerprint the message carries before it is kept.
-3. **Given** a finished download, **When** Anna looks at her message, **Then** her card shows which recipients have
-   the file.
-4. **Given** Ben received the file, **When** he taps it, **Then** it opens as any received chat file (spec 072 US3
-   scenario 4).
-5. **Given** a file at or below the chat limit, **When** Anna attaches it, **Then** nothing changes: it goes over the
-   Blossom-Server as before and shows no notice.
+1. **Given** Anna's conversation with Ben, **When** she attaches a file above the chat limit, **Then** a dialog names
+   the file and Ben, says that Ben gets read access, that the file is transferred directly and that both vaults must
+   be online for it, and offers "Freigeben und senden" and "Abbrechen".
+2. **Given** this dialog, **When** Anna confirms, **Then** the file is shared with Ben for reading and a message with
+   the share card appears in the conversation.
+3. **Given** this dialog, **When** Anna cancels, **Then** nothing is shared and nothing is sent.
+4. **Given** Ben received the card and Anna's serving device is online, **When** he chooses "Öffnen", **Then** the file
+   opens as from the file browser (a video plays without being copied first).
+5. **Given** the same, **When** he chooses "Kopieren nach…" and a folder, **Then** the copy runs as a transfer of the
+   file browser, with progress.
+6. **Given** Anna's serving device is not online, **When** Ben uses the card, **Then** he learns that Anna is not
+   reachable and that her vault must be open for it.
+7. **Given** the file is already shared with Clara, **When** Anna shares it with Ben from the chat, **Then** Ben is
+   added to the existing file share and Clara's access right does not change.
 
 ---
 
-### User Story 2 - A direct transfer survives interruptions (Priority: P1)
+### User Story 2 - End the access from the conversation (Priority: P2)
 
-Ben starts downloading the 8 GB file on his laptop on the train. The connection drops twice, and later Anna closes
-HaexVault for the night. Ben's card says that Anna is not reachable at the moment and that the download continues as
-soon as she is online again. The next morning Anna opens her vault; Ben's download continues where it stopped,
-without starting over.
+A week later Ben writes that he has the video. Anna ends the access right on the card, without looking for the share
+in the file browser.
 
-**Why this priority**: a transfer of several gigabytes that has to start again after every break is useless on
-real networks and phones. It is part of the minimum that makes story 1 usable.
+**Why this priority**: file shares do not end by themselves. Without this, every large file leaves a forgotten share.
 
-**Independent Test**: start a 4 GiB transfer, cut the network, close and reopen the sender's vault, close and reopen
-the recipient's vault; the transfer finishes with a correct checksum and less than a few MiB read twice per break.
+**Independent Test**: end the access on the sender's card, then use the card on the recipient's side.
 
 **Acceptance Scenarios**:
 
-1. **Given** a running download, **When** the connection breaks, **Then** the recipient's device retries by itself and
-   continues from the last part it confirmed.
-2. **Given** a running download, **When** the sender's vault goes offline, **Then** the recipient's card says that the
-   sender is not reachable and that the download continues once the sender is online, and the download continues by
-   itself when the sending device becomes reachable again.
-3. **Given** a running download, **When** the recipient closes the vault and opens it again, **Then** the download
-   continues where it stopped, without a new tap.
-4. **Given** a running download, **When** the recipient taps "Abbrechen", **Then** the download stops, the partial
-   data is removed, and the card offers "Herunterladen" again while the offer lasts.
+1. **Given** a share card Anna sent, **When** she chooses "Freigabe beenden", **Then** Ben's access right to this file
+   share is revoked, and the file share itself is removed when nobody else has an access right to it.
+2. **Given** the access was ended here or in "Meine Dateifreigaben", **When** Ben uses the card, **Then** he learns
+   that the file is no longer shared, and **When** Anna looks at her card, **Then** it shows the same.
 
 ---
 
-### User Story 3 - The sender ends or keeps an offer (Priority: P2)
+### User Story 3 - A copy continues after a break (Priority: P2)
 
-Anna sent the file to a group of five. Three have downloaded it after a week; she does not want her laptop to keep
-the offer open forever. Her card shows who has the file and when the offer ends. She can stop offering it at any time.
-If she moves or changes the original file, the offer ends and the recipients learn why.
+Ben copies the 8 GB video on the train. The connection breaks twice, and in between Anna closes her laptop for ten
+minutes. The transfer says that it is waiting for Anna's device and goes on where it stopped as soon as it is back.
 
-**Why this priority**: without an end, a direct offer stays an open door on the sending device and a source of
-"why does this not arrive" questions. It builds on stories 1 and 2.
+**Why this priority**: a copy of several gigabytes that starts from zero after every break may never finish. It serves
+every copy from another device, not only files shared from the chat.
 
-**Independent Test**: send a large file into a group, let some members download it, stop the offer, and check that the
-others see "Nicht mehr verfügbar" and cannot start a download; repeat with a changed original file.
+**Independent Test**: copy a 4 GiB file from another device, cut the network at half, restore it, and check that the
+copy finishes without a tap, with a correct checksum, and without reading the first half again.
 
 **Acceptance Scenarios**:
 
-1. **Given** a direct offer, **When** every device of every recipient that started a download has finished it and
-   no recipient remains who has not downloaded it, or the offer reaches its end (FR-014), **Then** the sending device
-   stops offering the file and the card says so.
-2. **Given** a direct offer, **When** Anna taps "Nicht mehr anbieten", **Then** the sending device stops serving it at
-   once, running downloads end, and recipients see "Nicht mehr verfügbar".
-3. **Given** a direct offer, **When** the original file is changed, moved or deleted on the sending device, **Then**
-   the offer ends, Anna's card says why, and the recipients' cards say that the file is no longer available.
+1. **Given** a running copy, **When** the connection breaks or the serving device goes offline, **Then** the transfer
+   shows that it waits for that device and continues by itself once it is reachable.
+2. **Given** an interrupted copy, **When** the file on the serving device has changed meanwhile, **Then** the partial
+   data is dropped, and the transfer says that the file has changed and can be started again.
+3. **Given** a waiting copy, **When** Ben cancels it or Anna revokes his access right, **Then** it ends and its partial
+   data is removed.
+4. **Given** an interrupted copy, **When** Ben looks into the target folder, **Then** no file with the final name is
+   there before the copy is complete.
 
 ---
 
-### User Story 4 - Send over the own storage so the recipient can pick it up later (Priority: P2)
+### User Story 4 - Continue after the own vault was closed (Priority: P3)
 
-Anna has set up her own S3-compatible storage. She attaches a 6 GB file to a message to Ben, who is offline. HaexVault
-offers her the choice: send it directly (both must be online) or over her storage (Ben can pick it up within seven
-days, also while Anna is offline). She chooses the storage; her device encrypts and uploads the file, and the card
-tells her when she may go offline. Two days later Ben opens his vault and downloads the file from the storage while
-Anna's laptop is off. Once Ben has it, Anna's vault removes the file from her storage.
+Ben closes HaexVault in the middle of the copy. When he opens the vault the next day, the transfer is listed as
+interrupted, and "Fortsetzen" goes on where it stopped.
 
-**Why this priority**: it removes the main limit of the direct path for users who have a storage, but only those
-users benefit, and it needs a storage set up first.
+**Why this priority**: story 3 covers breaks on the way and at the sender. This one needs transfers to outlive the
+app, which they do not do today, and can follow later.
 
-**Independent Test**: with an S3-compatible storage set up on the sender's side, send a large file over it, close the
-sender's vault, download on the recipient's side, compare a checksum, open the sender's vault again and check that the
-object is gone from the storage.
+**Independent Test**: close the recipient's vault at half of a 4 GiB copy, open it, continue, compare a checksum.
 
 **Acceptance Scenarios**:
 
-1. **Given** Anna has a storage that can be used for large files (FR-020), **When** she attaches a large file,
-   **Then** she chooses between "Direkt senden" with the notice of FR-010 and "Über meinen Speicher senden" with the
-   time the recipient has to pick it up.
-2. **Given** Anna chose the storage, **When** her device uploads the file, **Then** the file is encrypted before it
-   leaves her device, her card shows the upload progress, and the message is delivered once the upload is complete.
-3. **Given** the upload is complete, **When** Anna closes her vault, **Then** Ben can still download the file during
-   the offer, and his card shows no notice that Anna must be online.
-4. **Given** every device that received the message confirmed it has the file, or the offer ended, **When** Anna's
-   vault is next online, **Then** it removes the file from the storage.
-5. **Given** Anna has no storage that can be used for large files, **When** she attaches a large file, **Then** she is
-   offered no choice and sees the direct path's notice only.
-
----
-
-### User Story 5 - "Senden an…" from the file browser (Priority: P3)
-
-Anna finds a large file in the file browser and chooses "Senden an…". She picks Ben from her conversations; the
-conversation opens with the file attached, and from there it goes like story 1 or story 4.
-
-**Why this priority**: a convenience. Large files usually live in the file browser, but attaching from the chat works
-without it.
-
-**Independent Test**: in the file browser, choose "Senden an…" on a large and on a small file and check that each
-opens the chosen conversation with the file attached and the right notice.
-
-**Acceptance Scenarios**:
-
-1. **Given** a file in a local source of the file browser, **When** Anna chooses "Senden an…" and a conversation,
-   **Then** the conversation opens with the file attached, not yet sent.
-2. **Given** a large file, **When** the conversation opens, **Then** the attachment shows the same notice or choice as
-   when attached in the chat.
+1. **Given** a copy that was running when the vault was closed, **When** the vault is opened again on that device,
+   **Then** the transfer is listed as interrupted with "Fortsetzen" and "Verwerfen".
+2. **Given** such a transfer, **When** Ben chooses "Verwerfen", **Then** its partial data is removed.
 
 ---
 
 ### Edge Cases
 
-- **The recipient has too little space**: before a download starts, the recipient's device compares the size with
-  the free space at the target; when it does not fit, it asks before starting (a confirmation, not an error).
-- **Phone on mobile data**: a large file is never downloaded automatically (FR-031); a download started by tap on
-  mobile data asks once before it starts.
-- **Group conversations**: every member may download the file; the sending device serves several downloads at once
-  (FR-016), and the sender's card lists who has it.
-- **The sender's own other devices**: they receive the message like any message of spec 072 and may download the file
-  like a recipient while the offer lasts.
-- **A recipient device added later**: a device added to a recipient's vault after the offer ended does not get the
-  file; during the offer it may download it like the others.
-- **A blocked contact or a request**: a large file in a conversation that is still a request (spec 099) is not
-  downloaded until the request is accepted; a vault that is blocked or no longer a contact cannot read it from the
-  sending device.
-- **The vault is locked while serving or downloading**: serving and downloading stop; they continue after the next
-  opening (story 2) as long as the offer lasts.
-- **Two downloads of the same file on one device**: a second tap shows the running download; it does not start
-  another.
-- **A picked document without a path (Android)**: a direct offer needs a file the sending device can read again
-  later; when the system does not keep the access, HaexVault says so before sending and offers the storage path, if
-  there is one.
-- **The storage refuses or is full**: the upload stops with the storage's reason as a toast; the card offers "Erneut
-  versuchen" and "Direkt senden".
-- **An Android picked document loses access during a storage upload**: if the vault closes or the app restarts and
-  Android no longer grants access to the picked document, HaexVault asks Anna to pick the file again before resuming;
-  it restarts the upload because it cannot read the remaining parts. This is the exception to FR-023 for a source
-  that the device no longer lets HaexVault read; the vault does not stage a copy of the original file.
-- **Clock or expiry**: a recipient who opens the card after the offer ended sees "Nicht mehr verfügbar" and no
-  download button.
+- **Several files at once**: files above the chat limit that are attached together are shown in one dialog and get
+  one card each; smaller ones attached with them stay in the input field as before.
+- **Files that only together exceed the limit**: they are refused as today; the offered way out opens the same dialog.
+- **Group conversations and "Notiz an mich selber"**: not covered; the way out keeps opening the file browser.
+- **The contact has no confirmed HaexVault addresses**: a file share needs them (spec 056 FR-016); the dialog says so
+  and does not offer to share.
+- **The recipient does not have the sender as a contact with confirmed addresses**: the card says that the sender must
+  be a contact and leads there.
+- **A picked document without a path (Android)**: it cannot be shared, because the device must read it again later; the
+  dialog says so.
+- **The file is moved or deleted on the sender's device**: as "Quelle fehlt" in spec 056 FR-022.
+- **The message cannot be delivered yet**: the share exists; the message waits or is sent again as any other.
+- **An older HaexVault on the recipient's side**: it shows a readable text in place of the card.
+- **Too little space on the recipient's side**: as any transfer of the file browser.
 
 ## Requirements _(mandatory)_
 
 ### Functional Requirements
 
-**Attaching and choosing the path**
+**Share from the chat**
 
-- **FR-001**: A file above the chat limit MUST be accepted as an attachment and sent as a large file; spec 072 FR-034
-  no longer refuses it. Files at or below the chat limit MUST go over the Blossom-Server as before. Large files use
-  the direct or own-storage path regardless of whether a Blossom-Server is chosen (spec 072 FR-038).
-- **FR-002**: A large file MUST go as a direct transfer unless the user chooses the storage transfer (FR-020).
-- **FR-003**: When the user has a storage that can be used for large files, attaching a large file MUST let the user
-  choose between the direct transfer and the storage transfer before sending; the last choice is preselected.
-  Without such a storage there is no choice.
-- **FR-004**: A message with a large file MUST carry the file's name, size, type, a fingerprint of its content, the
-  path (direct or storage), the end of the offer and what the recipient needs to download it, encrypted like any
-  message of spec 072.
-- **FR-005**: The recipient's device MUST check every downloaded large file against the size and the fingerprint
-  before keeping it; a file that does not match is discarded and the card says that the transfer failed.
-- **FR-006**: A large file MUST be possible in direct conversations, in group conversations and in the own notes
-  ("Ich"), with the same behaviour.
+- **FR-001**: When the user attaches a file above the chat limit in a direct conversation, HaexVault MUST offer to
+  share it with this contact in a dialog, without asking for the file or the contact again.
+- **FR-002**: The dialog MUST name the file, the contact and the level "Lesen", and MUST say that the file is
+  transferred directly and that both vaults must be online at the same time for it. Nothing is shared before the user
+  confirms.
+- **FR-003**: Confirming MUST create the file share on this device under the rules of spec 056 (FR-015 to FR-018). When
+  the file is already shared, the contact MUST be added to that file share; existing access rights, including a higher
+  level of this contact, MUST NOT change.
+- **FR-004**: After the file share exists, HaexVault MUST send a message with a share card into the conversation. If
+  creating the share fails, no message is sent and the error shows as a toast.
 
-**Notice of the direct path**
+**Share card**
 
-- **FR-010**: Before sending, an attached large file that goes as a direct transfer MUST show a notice that large
-  files are transferred only directly and that both vaults must be online at the same time for it. It is a standing
-  note at the attachment, not a dialog and not a toast.
-- **FR-011**: On the recipient's file card of a direct transfer, the same fact MUST be visible: the file comes
-  directly from the sender's device, and the sender must be online. While the sending device is not reachable, the
-  card MUST say so and that the download continues once the sender is online.
-- **FR-012**: On the sender's file card of a direct transfer, HaexVault MUST show that the offer needs this device
-  online with the vault open, as long as at least one recipient has not finished.
+- **FR-005**: The card MUST show the name and size of the file and, on the recipient's side, that the sender's vault
+  must be online.
+- **FR-006**: On the recipient's side the card MUST offer "Öffnen" and "Kopieren nach…", which behave as for a received
+  file share in the file browser. It MUST work on each of the recipient's devices.
+- **FR-007**: The card MUST NOT grant anything: the serving device checks every request as in spec 056 FR-004 and
+  FR-005. A card MUST only be able to point to a file share of the vault that sent the message.
+- **FR-008**: HaexVault MUST contact the sender's devices only when the user uses the card (spec 056 FR-029), not when
+  the message arrives or is shown.
+- **FR-009**: When the serving device is not reachable or the file is no longer shared, using the card MUST say which
+  of the two it is, as far as spec 056 FR-009 lets the recipient know.
+- **FR-010**: On the sender's side the card MUST offer "Freigabe beenden", which revokes this contact's access right,
+  and removes the file share when no access right is left. The card MUST show when the access has ended.
+- **FR-011**: A recipient whose HaexVault does not know share cards MUST see a readable text instead.
 
-**Direct transfer**
+**Continue a copy**
 
-- **FR-013**: For a direct transfer, the sending device MUST serve the file from its original place, without a copy,
-  and only to the devices of the message's recipients and the user's own devices, checked by the vault identity as
-  spec 056 checks a contact.
-- **FR-014**: A direct offer MUST end when every device that started a download has finished it and no recipient is
-  left who has not downloaded it, or after 30 days, or when the sender ends it ("Nicht mehr anbieten"), or when the
-  original file is changed, moved or deleted, whichever comes first.
-- **FR-015**: A download MUST continue from the last confirmed part after a broken connection, a closed or locked
-  vault on either side, or a standby, without a new tap, as long as the offer lasts; per break, no more than 8 MiB may
-  be read again.
-- **FR-016**: The sending device MUST serve at least five downloads of large files at the same time.
-- **FR-017**: Serving and downloading MUST NOT hold a file in memory beyond a few parts, so a phone can send and
-  receive the same files as a desktop.
-- **FR-018**: The file card MUST show whether the connection is direct or goes through an iroh-Relay.
-
-**Storage transfer**
-
-- **FR-020**: A storage can be used for large files when it can hand out a time-limited download address that needs
-  no credentials and is reachable by the recipient's devices (S3-compatible storages of spec 038 that support it).
-  The settings MUST let the user pick such a storage for large files, or none (the default). A storage that cannot
-  do this MUST NOT be offered.
-- **FR-021**: For a storage transfer, the sending device MUST encrypt the file with a key of its own before it leaves
-  the device and upload it; credentials MUST NOT leave the user's devices, and the message MUST carry only the
-  download address and the key.
-- **FR-022**: The message of a storage transfer MUST be delivered once the upload is complete; the sender's card MUST
-  show the upload progress and then that the sender may go offline.
-- **FR-023**: An interrupted upload MUST continue from the last confirmed part after a break or a reopened vault.
-  If Android no longer grants access to a picked document after the vault closes or the app restarts, the user MUST
-  pick the file again and the upload restarts from the beginning.
-- **FR-024**: A storage offer MUST last as long as the download address is valid, seven days unless the storage allows
-  less; the card names the end. Once every device that received the message confirmed it has the file, or when the offer
-  ended, the sender's vault MUST remove the file from the storage when it is next online.
-- **FR-025**: The recipient's file card of a storage transfer MUST NOT show the notice of FR-011.
-
-**Receiving**
-
-- **FR-030**: Downloading a large file MUST store it in the chat file folder (spec 072 FR-031); "Herunterladen nach…"
-  MUST let the recipient write it as a plain file to a place they pick instead, without a second copy in the vault.
-- **FR-031**: A large file MUST never be downloaded automatically; it is downloaded on tap, on the device where the
-  user taps. On Android on mobile data the first tap MUST ask before it starts.
-- **FR-032**: Before a download starts, the recipient's device MUST compare the size with the free space at the
-  target and ask before starting when it does not fit.
-- **FR-033**: Every file card MUST show the state (waiting, sender not reachable, downloading with progress, done,
-  failed with the reason, no longer available) and the actions of that state (Herunterladen, Herunterladen nach…,
-  Abbrechen, Erneut versuchen, Öffnen); errors of an action show as a toast (DESIGN.md feedback rules).
-- **FR-034**: The sender's file card MUST show, per recipient, whether they have the file.
-
-**File browser**
-
-- **FR-040**: The file browser MUST offer "Senden an…" on a file in a local source; it opens a chosen conversation
-  with the file attached, not yet sent, and the attachment behaves as in FR-001 to FR-010.
+- **FR-012**: A copy that is interrupted by a broken connection or an unreachable serving device MUST wait and continue
+  by itself from the partial data once the device is reachable, while the vault stays open. The transfer MUST show what
+  it waits for and stay cancellable.
+- **FR-013**: Before continuing, HaexVault MUST check that the file on the serving device still has the version mark
+  it had when the copy began. If not, it MUST drop the partial data and say that the file has changed.
+- **FR-014**: Partial data MUST never appear under the final name, and MUST be removed when the copy is cancelled, the
+  access right is revoked or the file has changed.
+- **FR-015**: Continuing MUST read at most 8 MiB again per break.
+- **FR-016**: A copy that was interrupted by closing the vault MUST be listed on that device after the next opening,
+  with "Fortsetzen" and "Verwerfen". Partial data that is not continued within 30 days MUST be removed.
+- **FR-017**: FR-012 to FR-016 MUST hold for copies from own devices as well as from received file shares.
 
 **Platforms**
 
-- **FR-050**: Sending and receiving large files MUST work on Linux, Windows, macOS and Android with the same
-  behaviour; a gap on one platform is a defect. On Android, a running transfer MUST continue while the app is in the
-  background as long as the system allows it, and continue after the next opening otherwise.
+- **FR-018**: All of this MUST work on Linux, Windows, macOS and Android; a gap on one platform is a defect.
 
 ### Key Entities
 
-- **Large file offer**: one large file of one message: the message, the file's name, size, type and fingerprint, the
-  path (direct or storage), the sending device, the original place (direct) or the storage object (storage), the end of
-  the offer and its state (offered, ended and why).
-- **Download**: one device's download of one offer: the target (chat file folder or a picked place), the confirmed
-  part, the state and the reason of a failure. It lives on the downloading device only.
-- **Receipt**: that one device of one recipient has the file; it lets the sender's card show who has it and lets the
-  sender end the offer (FR-014, FR-024).
-- **Storage for large files**: the setting that names one storage of spec 038, or none.
+- **Share card**: part of a message: which file share of the sender's vault it points to, and the name and size to
+  show.
+- **Interrupted copy**: what a device needs to continue a copy: source, target, version mark and partial data. It
+  stays on that device and is not synchronised.
 
 ## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
-- **SC-001**: A 4 GiB file sent between two desktops in one wired gigabit network arrives complete and checked in
-  under 3 minutes after the recipient taps "Herunterladen".
-- **SC-002**: A 20 GiB file can be sent directly from a desktop to an Android phone and arrives with a correct
-  checksum.
-- **SC-003**: After a break of the connection or a closed vault on either side, a download continues within 30 seconds
-  of both devices being online again, and reads at most 8 MiB again per break.
-- **SC-004**: While sending or receiving a 20 GiB file, the app's memory grows by no more than 128 MiB on either side.
-- **SC-005**: In a test with five people who have not used the feature, all five can say after sending a large file
-  directly that both sides must be online, without being told.
-- **SC-006**: A file sent over the own storage can be downloaded while the sender's vault is closed, and is gone from
-  the storage at the latest the first time the sender's vault is online after the offer ended.
+- **SC-001**: From picking a large file in a conversation to the sent card, the user needs one confirmation and does
+  not pick the file or the contact a second time.
+- **SC-002**: The recipient gets from the message to a running copy without opening the file browser first.
+- **SC-003**: A 20 GiB file copied from another device with three breaks arrives with a correct checksum, and at most
+  24 MiB are transferred twice.
+- **SC-004**: After a break, a copy continues within 30 seconds of both devices being online again.
+- **SC-005**: After "Freigabe beenden", no further request of that contact for the file is answered once the serving
+  device knows of the change.
 
 ## Assumptions
 
-- **Only the sending device serves a direct transfer.** Other devices of the sender's vault do not hold the file and
-  do not serve it; a user who wants the file available from another device sends it from there.
-- **The original file is not copied.** Copying several gigabytes into the vault would double the space used; the
-  offer ends instead when the original changes (FR-014). The fingerprint is computed once before sending, which takes
-  a moment for a big file; the attachment shows that it is being prepared.
-- **WebDAV and SFTP storages (spec 050) cannot be used for large files**, because they cannot hand out a download
-  address without the user's credentials, and credentials never leave the user's devices. A provider whose S3 offering
-  does not allow such addresses (as some low-cost providers restrict) is not offered either.
-- **Seven days** is the longest a time-limited S3 download address is valid; renewing an expired storage offer is not
-  part of this spec, the sender sends the file again.
-- **The 30-day end of a direct offer** follows the 30 days after which spec 072 FR-035 removes an unconfirmed chat
-  file from a Blossom-Server.
-- **No upper size limit** is set beyond the free space on the recipient's side and what the file system of each side
-  can hold.
-- **Pausing large downloads to save mobile data** in general is a separate future topic; this spec only asks before a
-  download on mobile data starts (FR-031).
-- **iOS** stays out until an Apple licence exists; the platforms of FR-050 are those built today.
+- **No copy for later pickup.** The sender's vault must be open while the recipient opens or copies the file. Handing
+  over a file through an own S3 storage can become a spec of its own if it is needed.
+- **Direct conversations only.** In a group, not every member has to be a confirmed contact of the user, so a share
+  would reach only some of them.
+- **Sharing in the file browser sends no message.** Telling a contact about any new file share stays out of scope, as
+  in spec 056.
+- **Android in the background**: spec 056 has no background service. A copy that the system stops continues under
+  FR-012 or FR-016.
+- **Order of delivery**: stories 1 and 2 first, story 3 next, story 4 last.

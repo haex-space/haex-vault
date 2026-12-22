@@ -454,7 +454,8 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 
 - **FR-024**: Entziehen oder Herabstufen MUSS auf dem bedienenden Gerät ab der nächsten Anfrage gelten;
   laufende Transfers des betroffenen Kontakts zu dieser Dateifreigabe MÜSSEN abbrechen, ohne halbe
-  Datei.
+  Datei. _Ergänzt 2026-12-22 durch Spec 125: auch die Teildaten eines wartenden
+  Kopiervorgangs werden entfernt (FR-014 dort)._
 - **FR-025**: Entziehen DARF keine Schlüssel neu verteilen und keine Mitwirkung anderer Kontakte
   verlangen.
 - **FR-026**: Wurde eine Änderung an einem anderen Gerät vorgenommen, MUSS HaexVault bis zu ihrem Eintreffen
@@ -520,7 +521,8 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 - **FR-043**: Zugangsdaten von Speichern und Schlüssel verschlüsselter Ordner DÜRFEN das bedienende
   Gerät nie verlassen.
 - **FR-044**: Wird die Vault auf einem der beiden Geräte gesperrt, MÜSSEN laufende Transfers zwischen
-  ihnen abbrechen, ohne halbe Datei (wie Spec 044 FR-026).
+  ihnen abbrechen, ohne halbe Datei (wie Spec 044 FR-026). _Ergänzt 2026-12-22 durch Spec 125: Kopieren von
+  einem anderen Gerät wird danach fortgesetzt; Teildaten stehen nie unter dem endgültigen Namen._
 
 ### Key Entities
 
@@ -557,7 +559,8 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
   akzeptierten Liste seiner Vault steht, in 100 % der Versuche keine Datei. Bis diese Liste das
   bedienende Gerät erreicht, gilt die dokumentierte Übergangsfrist.
 - **SC-008**: Ein abgebrochener oder gescheiterter Transfer hinterlässt in 100 % der Fälle keine halbe
-  Datei am Ziel.
+  Datei am Ziel. _Ergänzt 2026-12-22 durch Spec 125: Teildaten eines unterbrochenen Kopiervorgangs, der
+  fortgesetzt werden kann, zählen nicht dazu; sie stehen nie unter dem endgültigen Namen._
 - **SC-009**: Im selben Netz erscheint eine neue, geänderte oder gelöschte Datei in einem geöffneten
   Ordner eines anderen Geräts oder einer Dateifreigabe auf dem Gerät des Betrachters in höchstens
   2 Sekunden.
@@ -584,7 +587,8 @@ Dateifreigabe geben bzw. verweigern; Lesen und Schreiben über Agent-Aktionen pr
 
 - Gespiegelte Kopien, Offline-Verfügbarkeit und Cloud-Sicherung (Sync-Regeln, Spec 061).
 - Zugriff, wenn eine Seite offline ist; Zwischenspeichern von Inhalten bei Dritten.
-- Ablaufdatum von Dateifreigaben, Kontaktgruppen, Benachrichtigung über neue Dateifreigaben.
+- Ablaufdatum von Dateifreigaben, Kontaktgruppen, Benachrichtigung über neue Dateifreigaben
+  (außer der Karte im Chat, Spec 125).
 - Links für Personen ohne HaexVault.
 - Zugriff von Erweiterungen auf andere Geräte oder empfangene Dateifreigaben.
 - Weitergabe einer empfangenen Dateifreigabe an Dritte als Dateifreigabe (ein Kontakt kann Inhalte
