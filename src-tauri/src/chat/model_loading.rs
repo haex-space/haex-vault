@@ -258,28 +258,15 @@ pub async fn select_model(
                 })
         })
         .transpose()?;
-    let vault_generation = chat.vault_generation();
-    let load = |chat: State<'_, ChatState>| {
-        load_model_command(
-            app.clone(),
-            state.clone(),
-            chat,
-            model_id.clone(),
-            false,
-            LoadMode::Chat,
-        )
-    };
-    let info = match load(chat.clone()).await {
-        Err(HaexError::InvalidInput { reason })
-            if reason == "model load was cancelled"
-                && chat.vault_generation() == vault_generation =>
-        {
-            // A load for another conversation can supersede this shared publication slot. Retry
-            // the explicit pick once in the same vault so the user's choice gets the next slot.
-            load(chat).await?
-        }
-        result => result?,
-    };
+    let info = load_model_command(
+        app,
+        state.clone(),
+        chat,
+        model_id.clone(),
+        false,
+        LoadMode::Chat,
+    )
+    .await?;
     remember_picked_model(&state, model_id.clone()).await?;
     if let Some(thread_id) = thread_id {
         set_session_model(&state, thread_id, model_id).await?;
