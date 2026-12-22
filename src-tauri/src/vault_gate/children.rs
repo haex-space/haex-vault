@@ -172,8 +172,9 @@ fn session_groups(session: i32) -> Vec<i32> {
     let mut groups: Vec<i32> = pids
         .into_iter()
         .filter(|pid| *pid > 1)
-        // SAFETY: `getsid` and `getpgid` take a plain id and answer -1 for one that is gone.
+        // SAFETY: `getsid` takes a plain id and answers -1 for one that is gone.
         .filter(|pid| unsafe { libc::getsid(*pid) } == session)
+        // SAFETY: `getpgid` takes a plain id and answers -1 for one that is gone.
         .map(|pid| unsafe { libc::getpgid(pid) })
         .filter(|group| *group > 1 && *group != session && *group != own)
         .collect();

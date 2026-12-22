@@ -3,6 +3,13 @@
 // `stores/settingsActionHandlers.ts`. Provider connections and the delegate
 // deny rules are guardrails — never callable by agents (FR-032). `settings.get` never returns
 // provider credentials.
+//
+// Maintainability exception (spaex 500-LoC rule): the catalog of the settings app's own actions.
+// Every settings page added its actions here; some groups have moved out already
+// (`settingsServerActions.ts`, `settingsProviderActions.ts`, `settingsAgent*Actions.ts`).
+// Split plan: the model actions (`settings.models.*`, with `MODEL_ID` and the context schemas) to
+// `settingsModelActions.ts`, and the delegate actions (`settings.delegate.*`) to
+// `settingsDelegateActions.ts`, the same way as the groups already moved.
 import { SETTINGS_SERVER_ACTIONS } from './settingsServerActions.ts'
 import { BROWSER_BRIDGE_ACTIONS } from './browserBridgeActions.ts'
 import type { JsonSchema, ActionDefinition } from './types.ts'

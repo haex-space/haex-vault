@@ -29,7 +29,7 @@ test('model download failures use the localized Hugging Face message', async () 
 
   await state.modelStore.downloadCatalogEntry({
     id: 'qwen3-0.6b',
-    approx_size_bytes: 1,
+    size_bytes: 1,
   })
 
   assert.equal(state.modelStore.lastError, 'errors.hf.modelDownload')

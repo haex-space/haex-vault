@@ -57,6 +57,8 @@ async function generateAsync() {
   }
 }
 
+const keyFile = useTemplateRef<HTMLInputElement>('keyFile')
+
 async function readFileAsync(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
@@ -189,15 +191,23 @@ function pasted(text: string) {
           data-testid="storage-private-key"
           @update:model-value="pasted(String($event ?? ''))"
         />
-        <label class="text-sm text-muted-foreground">
+        <input
+          ref="keyFile"
+          type="file"
+          class="hidden"
+          data-testid="storage-key-file"
+          @change="readFileAsync"
+        />
+        <UiButton
+          type="button"
+          variant="outline"
+          size="sm"
+          class="mt-2"
+          data-testid="storage-key-file-choose"
+          @click="keyFile?.click()"
+        >
           {{ t('settings.storage.actions.readKeyFile') }}
-          <input
-            type="file"
-            class="mt-1 block text-sm"
-            data-testid="storage-key-file"
-            @change="readFileAsync"
-          />
-        </label>
+        </UiButton>
       </li>
       <li v-if="!draft.keyId" class="px-4 py-3">
         <UiInputPassword

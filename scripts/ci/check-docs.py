@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Validate the repository's documentation-only CI contract.
 
-Hygiene-only. Checks that required spec documents exist and that local
-Markdown links resolve. Deliberately does NOT pin the prose of the spec:
+Hygiene-only. Checks that required spec documents exist, that local
+Markdown links resolve, and that no document records a machine's home folder. Deliberately does NOT pin the prose of the spec:
 tightening or rewording is the author's call, not the CI's.
 """
 
@@ -58,10 +58,46 @@ def check_local_markdown_links(errors: list[str]) -> None:
                 )
 
 
+# A home folder at the start of an absolute path: `/home/x`, `/Users/x`, `C:\Users\x` (also JSON-escaped).
+# Not `<vault>/home/run` or `runtime/home/x`, which are relative, and not `/home/...` without a name.
+HOME_FOLDER = re.compile(r"(?<![\w>./-])(?:/home/|/Users/|[A-Za-z]:\\{1,2}Users\\{1,2})([A-Za-z0-9_][\w.-]*)")
+# A few specs use a home path to illustrate a user-selected file path or generated model call.
+# Scope those examples to their exact source documents; a username alone is not proof of a placeholder.
+EXAMPLE_HOME_USERS = {
+    "specs/048-encrypted-folders/research.md": {"anna"},
+    "specs/082-agent-harness/runs/baseline/hermes-4-14b.json": {"user"},
+    "specs/087-agent-chains/runs/chain/next-area-c1/claude-sonnet-5-5.json": {"user"},
+    "specs/087-agent-chains/runs/steps/day-bounds/claude-sonnet-5-5.json": {"user"},
+}
+
+
+def check_home_folders(errors: list[str]) -> None:
+    """Specs and documents must not record the home folder of the machine they were written on."""
+    documents = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "specs", "docs", "*.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split("\0")
+    for relative_path in sorted(set(documents)):
+        document = ROOT / relative_path
+        if not relative_path or not document.is_file():
+            continue
+        try:
+            text = document.read_text()
+        except UnicodeDecodeError:
+            continue
+        for match in HOME_FOLDER.finditer(text):
+            if match.group(1).lower() not in EXAMPLE_HOME_USERS.get(relative_path, set()):
+                errors.append(f"home folder of a machine in {relative_path}: {match.group(0)}")
+
+
 def main() -> int:
     errors: list[str] = []
     check_required_files(errors)
     check_local_markdown_links(errors)
+    check_home_folders(errors)
 
     if errors:
         print("Documentation checks failed:", file=sys.stderr)

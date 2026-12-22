@@ -16,6 +16,7 @@
  * provider.
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { FilesAgentChoice } from '@bindings/FilesAgentChoice'
 import type { FilesAgentPermissionRequest } from '@bindings/FilesAgentPermissionRequest'
@@ -25,6 +26,7 @@ import type { AgentView } from '@bindings/AgentView'
 const BUILTIN_AGENT = 'builtin'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const queue = ref<FilesAgentPermissionRequest[]>([])
 const current = computed(() => queue.value[0])
 const remember = ref(false)
@@ -136,7 +138,10 @@ async function answerAsync(
       alsoCloud: folder && remember.value && alsoCloud.value,
     },
   }).catch((error: unknown) => {
-    console.error('[files] answering the storage question failed', error)
+    toast.error(t('errors.answerFailed'), {
+      id: 'files-agent-permission-answer',
+      description: errString(error),
+    })
   })
 }
 </script>

@@ -9,6 +9,14 @@
  * The header names the conversation's protection state and explains it on demand (spec 095 US4).
  * "Sperren" blocks the contact (spec 099 FR-014); a conversation of a blocked vault offers
  * "Entsperren" in place of the composer (FR-015).
+ *
+ * Maintainability exception (spaex 500-LoC rule): the template is about 280 of the lines: header,
+ * message list, request banner, the composer with its attachment slots and two confirmation
+ * drawers, all wired to one `usePeerConversation`. The protection state (spec 095) and blocking
+ * (spec 099) added to the header and the drawers. Split plan: the header (avatar, name, protection
+ * state, mute, block, delete) into `ChatPeerConversationHeader.vue`, the two confirmation drawers
+ * into `ChatPeerConversationConfirm.vue`, and `attach`, `refuseLarge`, `detach` with `files` into a
+ * `usePeerAttachments` composable.
  */
 import { toast } from 'vue-sonner'
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'

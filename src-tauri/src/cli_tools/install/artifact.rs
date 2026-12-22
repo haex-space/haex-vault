@@ -69,12 +69,17 @@ pub(super) fn classify_download_error(error: &HaexError) -> InstallError {
 }
 
 pub(super) async fn verify(downloaded: &Path, artifact: &Artifact) -> Result<(), InstallError> {
-    let path = downloaded.to_path_buf();
-    let sum = tokio::task::spawn_blocking(move || hash::sha256_file(&path))
-        .await
-        .map_err(|e| io_error("hash the download", e))?
-        .map_err(|e| io_error("hash the download", e))?;
-    let size_matches = fs::metadata(downloaded).is_ok_and(|meta| meta.len() == artifact.size);
+    let (path, size) = (downloaded.to_path_buf(), artifact.size);
+    let (sum, size_matches) = tokio::task::spawn_blocking(move || {
+        let sum = hash::sha256_file(&path)?;
+        Ok::<_, HaexError>((
+            sum,
+            fs::metadata(&path).is_ok_and(|meta| meta.len() == size),
+        ))
+    })
+    .await
+    .map_err(|e| io_error("hash the download", e))?
+    .map_err(|e| io_error("hash the download", e))?;
     if sum == artifact.sha256 && size_matches {
         Ok(())
     } else {
@@ -101,15 +106,17 @@ pub(super) async fn unpack(
             let limit = ctx.artifact.unpacked_size.unwrap_or(0);
             let token = cancel.clone();
             let kind = ctx.artifact.kind;
-            let unpacked = tokio::task::spawn_blocking(move || match kind {
-                ArtifactKind::Zip => unpack_zip(&archive, &target, limit, &token),
-                _ => unpack_tar_gz(&archive, &target, limit, &token),
+            tokio::task::spawn_blocking(move || {
+                let unpacked = match kind {
+                    ArtifactKind::Zip => unpack_zip(&archive, &target, limit, &token),
+                    _ => unpack_tar_gz(&archive, &target, limit, &token),
+                };
+                // The archive has served its purpose whatever the outcome.
+                let _ = fs::remove_file(&archive);
+                unpacked
             })
             .await
-            .map_err(|e| io_error("unpack the package", e))?;
-            // The archive has served its purpose whatever the outcome.
-            let _ = fs::remove_file(downloaded);
-            unpacked
+            .map_err(|e| io_error("unpack the package", e))?
         }
     };
     result.map(|_| ()).map_err(|error| match error {

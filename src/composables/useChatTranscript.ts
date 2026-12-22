@@ -1,3 +1,10 @@
+// Maintainability exception (spaex 500-LoC rule): the handlers of one event stream. A token, tool
+// call or turn end can arrive before its target is ready, and every handler parks in or drains the
+// same pending maps and streaming refs; split apart, each piece would need them all passed in.
+// Split plan: the tool events (`handleToolCall`, `handleToolResult`, `pendingToolEvents`) into
+// `useChatToolEvents`, and the per-thread error state (`errorsByThread`, `activateThreadError`,
+// `setThreadError`, `clearThreadError`) into `useThreadErrors`; tokens, retry, completion and the
+// turn end stay here.
 import type { Ref } from 'vue'
 import type {
   Message,

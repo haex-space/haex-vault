@@ -4,6 +4,7 @@
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
+use zeroize::Zeroizing;
 
 use crate::storage::query::Query;
 
@@ -37,8 +38,8 @@ impl State {
     }
 }
 
-/// A row of `pending_links_no_sync`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A row of `pending_links_no_sync`. Its `Debug` form leaves the resume secret out.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Pending {
     pub link_id: [u8; 32],
     pub peer_device: [u8; 32],
@@ -47,7 +48,7 @@ pub struct Pending {
     pub list_signature: [u8; 64],
     /// `main` when the new device becomes a main device.
     pub as_main: bool,
-    pub resume_secret: [u8; 32],
+    pub resume_secret: Zeroizing<[u8; 32]>,
     pub state: State,
     pub created_at: i64,
     /// The name the new device gave itself, so a paused link can be shown and cancelled by name
@@ -57,6 +58,23 @@ pub struct Pending {
     pub plan_total: Option<u64>,
     /// Bytes sent across all attempts of this link; only ever grows (spec 106).
     pub plan_done: Option<u64>,
+}
+
+impl std::fmt::Debug for Pending {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pending")
+            .field("link_id", &self.link_id)
+            .field("peer_device", &self.peer_device)
+            .field("list_hash", &self.list_hash)
+            .field("as_main", &self.as_main)
+            .field("state", &self.state)
+            .field("created_at", &self.created_at)
+            .field("peer_name", &self.peer_name)
+            .field("plan_total", &self.plan_total)
+            .field("plan_done", &self.plan_done)
+            .field("resume_secret", &"<redacted>")
+            .finish_non_exhaustive()
+    }
 }
 
 /// Stores `pending`, replacing a record with the same link id.
@@ -240,7 +258,7 @@ fn load(
                     list_payload: payload,
                     list_signature: signature.try_into().map_err(|_| bad("signature"))?,
                     as_main: role == "main",
-                    resume_secret: secret.try_into().map_err(|_| bad("secret"))?,
+                    resume_secret: Zeroizing::new(secret.try_into().map_err(|_| bad("secret"))?),
                     state: State::parse(&state).ok_or_else(|| bad("state"))?,
                     created_at,
                     peer_name,

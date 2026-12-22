@@ -1,3 +1,11 @@
+// Maintainability exception (spaex 500-LoC rule): the load lifecycle of the active model: loading,
+// progress, errors, retry, restoring the last model and the listeners of the load events. They
+// share the load phase refs (`loadingPhase`, `loadingModelId`, the load token), which both the
+// actions and the listeners write; lists and integrity already live in `useModelInventory` and
+// `useModelIntegrity`. Split plan: the listeners (`startListening`, `stopListening`,
+// `applyLoadProgress`, `applyLoadStatus`, `applyLoadError`) into `useModelLoadEvents`, and the
+// restore at start (`initialize`, `shouldSkipAutoLoad`, `restoreLastModel`) into `useModelRestore`,
+// each given the refs it writes.
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
@@ -320,7 +328,7 @@ export const useModelsStore = defineStore('models', () => {
     lastError.value = null
     downloadingId.value = entry.id
     downloadProgressBytes.value = 0
-    downloadTotalBytes.value = entry.approx_size_bytes
+    downloadTotalBytes.value = entry.size_bytes
     try {
       await models.downloadFromCatalogAsync(entry.id)
       await refreshInstalledAndCatalog()

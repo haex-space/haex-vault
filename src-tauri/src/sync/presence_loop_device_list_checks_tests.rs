@@ -63,7 +63,7 @@ fn a_removal_in_a_list_that_lost_the_tie_break_keeps_the_newest_key() {
     let roster = read_roster(&main.device.replica, main.vault, &main.keys.device_pubkey)
         .expect("read roster")
         .expect("a content key");
-    assert_eq!(roster.content_key, *newest.key);
+    assert_eq!(*roster.content_key, *newest.key);
     assert!(
         roster.has_peers(),
         "the effective list still names the linked device"

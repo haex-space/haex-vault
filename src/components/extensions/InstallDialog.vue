@@ -166,9 +166,15 @@ async function installAsync() {
       })
     else {
       const source = bundleSource(path.value)
-      const install = (running?: RunningChoice) =>
+      const install = (running?: RunningChoice, changeId?: string) =>
         invoke('extension_install', {
-          args: { source, accepted, confirmed: confirmed.value, running },
+          args: {
+            source,
+            accepted,
+            confirmed: confirmed.value,
+            running,
+            changeId,
+          },
         })
       const id = preview.value?.extensionId
       // An update replaces a running version: ask when its backend still runs a call (spec 110).

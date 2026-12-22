@@ -13,6 +13,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::ops::Deref;
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::net_class::AddressClass;
 
@@ -48,6 +49,55 @@ pub fn is_own(class: AddressClass, port: u16) -> bool {
         AddressClass::LocalNetwork => entry.reachable_from_network > 0,
         AddressClass::Public => false,
     }
+}
+
+/// The addresses of this device's interfaces are read again after this long.
+const INTERFACES_FRESH: Duration = Duration::from_secs(10);
+
+/// The addresses of this device's interfaces, canonical (`::ffff:a.b.c.d` as IPv4) and read at
+/// most every [`INTERFACES_FRESH`].
+static INTERFACES: Mutex<Option<(Instant, Vec<IpAddr>)>> = Mutex::new(None);
+
+/// Whether `ip` is an address of one of this device's own interfaces.
+pub fn is_own_interface_address(ip: IpAddr) -> bool {
+    let ip = ip.to_canonical();
+    let mut guard = INTERFACES.lock().unwrap_or_else(PoisonError::into_inner);
+    let stale = guard
+        .as_ref()
+        .is_none_or(|(read, _)| read.elapsed() >= INTERFACES_FRESH);
+    if stale {
+        let addresses = netdev::get_interfaces()
+            .iter()
+            .flat_map(netdev::Interface::ip_addrs)
+            .map(|address| address.to_canonical())
+            .collect();
+        *guard = Some((Instant::now(), addresses));
+    }
+    guard
+        .as_ref()
+        .is_some_and(|(_, addresses)| addresses.contains(&ip))
+}
+
+/// Whether a connection to `ip:port` reaches a listener of the host (FR-015). Like [`is_own`]
+/// for the address's class, with one more case: an address of one of this device's own
+/// interfaces reaches every listener that is not bound loopback-only, also when the address
+/// itself is public (a global IPv6 address of the device, a public IPv4 address on the
+/// interface) and so has no class that says so.
+pub fn reaches_own_listener(ip: IpAddr, port: u16) -> bool {
+    reaches_own_listener_with(ip, port, is_own_interface_address)
+}
+
+fn reaches_own_listener_with(ip: IpAddr, port: u16, own_address: impl Fn(IpAddr) -> bool) -> bool {
+    let class = AddressClass::of_ip(ip);
+    if is_own(class, port) {
+        return true;
+    }
+    // Only a public address can still be a device's own; ask the interfaces only then, and only
+    // for a port someone listens on.
+    class == AddressClass::Public
+        && is_own(AddressClass::Loopback, port)
+        && own_address(ip)
+        && is_own(AddressClass::LocalNetwork, port)
 }
 
 /// Keeps one port in the set until it is dropped.

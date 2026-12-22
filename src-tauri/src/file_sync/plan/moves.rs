@@ -44,6 +44,7 @@ impl<'i, 'p> Planner<'i, 'p> {
             .copied()
             .filter(|row| row.seen(side).is_some() && !here.files.contains_key(&row.path))
             .filter(|row| !self.excluded(&row.path) && !self.done.contains(&row.path))
+            .filter(|row| !here.skipped.iter().any(|(path, _)| path == &row.path))
             .collect();
         for row in vanished {
             let (Some(seen), Some(hash)) = (row.seen(side), row.hash.as_deref()) else {

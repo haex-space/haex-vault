@@ -111,6 +111,8 @@ struct Shared {
     claim: Mutex<Option<cdp::target::Claim>>,
     /// The tracker filters for the pages no session holds; `None` in tests without an app.
     filter_watch: Mutex<Option<Arc<filter_watch::FilterWatch>>>,
+    /// Which `browser.download` call follows which download.
+    downloads: Arc<downloads::Claims>,
 }
 
 /// The agent browser of this app. Cheap to clone; every clone is the same browser.
@@ -212,6 +214,11 @@ impl AgentBrowser {
             .as_ref()
             .filter(|run| run.process.ended().is_none())
             .map(|run| run.workdir.downloads())
+    }
+
+    /// Which `browser.download` call follows which download; every other download is cancelled.
+    pub(in crate::agent_browser) fn download_claims(&self) -> Arc<downloads::Claims> {
+        Arc::clone(&self.shared.downloads)
     }
 
     /// Sets who takes a new target of the browser before it goes on; called once when the browser

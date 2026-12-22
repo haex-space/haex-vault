@@ -133,10 +133,17 @@ impl LinkVault {
         let not_found = || HaexError::NotFound {
             name: name.to_string(),
         };
-        if !db_path.is_file()
-            || !paused::is_paused(&db_path)
-            || paused::is_expired(&db_path, std::time::SystemTime::now())
-        {
+        let check_path = db_path.clone();
+        let continuable = tauri::async_runtime::spawn_blocking(move || {
+            check_path.is_file()
+                && paused::is_paused(&check_path)
+                && !paused::is_expired(&check_path, std::time::SystemTime::now())
+        })
+        .await
+        .map_err(|e| HaexError::Io {
+            reason: format!("vault check task failed: {e}"),
+        })?;
+        if !continuable {
             return Err(not_found());
         }
         let installation_id_file = installation_id_path(&get_app_local_data(app)?);

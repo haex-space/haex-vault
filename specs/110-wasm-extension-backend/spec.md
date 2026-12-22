@@ -27,6 +27,11 @@ its permissions, and MUST NOT be able to do more. It is not limited to a short l
 permission the extension does not hold raises the permission dialog of the extension, as a request from the frame does.
 Whatever a backend starts must end when the user logs out of the vault or closes it.
 
+**Amendment** (spec 123, 2026-12): the one exception to full parity is the WebSocket. A connection belongs to the frame
+that opened it and ends with that frame (spec 123 FR-010), which a backend does not have, so the four
+`extension_web_socket_*` calls are not offered to a backend and answer as an unknown method (FR-020). Plain HTTP,
+including the loopback and local-network classes, stays at parity.
+
 ## Background
 
 A haextension is a signed web bundle that runs in a sandboxed frame. All of its logic is frontend code, so it is

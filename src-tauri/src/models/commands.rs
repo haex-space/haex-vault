@@ -34,7 +34,7 @@ pub use huggingface_commands::{
     search_huggingface_models,
 };
 use installation::{
-    download_from_hf_inner, error_kind_str, register_downloaded, staging_path,
+    download_from_hf_inner, error_kind_str, register_downloaded, staging_path, PinnedFile,
     RegisterDownloadedArgs,
 };
 #[cfg(test)]
@@ -164,9 +164,10 @@ pub struct HuggingFaceUpdateStatusPayload {
 }
 
 /// Downloads a model from the built-in catalog. Reuses the shared HF
-/// download/registration path so catalog and free installs cannot drift —
-/// still resolves `main` to a concrete commit SHA first (spec 005 review:
-/// every local GGUF gets a pinned commit, not a mutable ref). Hardware fit
+/// download/registration path so catalog and free installs cannot drift.
+/// The file comes from the entry's pinned commit, never from `main`, and
+/// is installed only with the pinned size and hash (DEPS-1 of #1336); asking
+/// HuggingFace for the commit first fails early when it is gone. Hardware fit
 /// is informational only for curated entries (plan §"Lokale Inferenz":
 /// "Hardware-Info ist Information, kein Gate"), so the `TooBig`
 /// confirmation gate does not apply here.
@@ -184,7 +185,12 @@ pub async fn download_model_from_catalog(
                 id: catalog_id.clone(),
             })?;
     let hf = huggingface::HfClient::production()?;
-    let resolved = huggingface::resolve_revision(&hf, &entry.hf_repo, Some("main")).await?;
+    let resolved =
+        huggingface::resolve_revision(&hf, &entry.hf_repo, Some(&entry.hf_revision)).await?;
+    let pinned = PinnedFile {
+        size_bytes: entry.size_bytes,
+        sha256: entry.sha256,
+    };
     let args = DownloadFromHfArgs {
         id: entry.id.clone(),
         name: entry.name.clone(),
@@ -197,7 +203,16 @@ pub async fn download_model_from_catalog(
         force_too_big: Some(true),
         force_repair: None,
     };
-    download_from_hf_inner(app, state, downloads, args, SourceKind::Catalog, false).await
+    download_from_hf_inner(
+        app,
+        state,
+        downloads,
+        args,
+        SourceKind::Catalog,
+        false,
+        Some(pinned),
+    )
+    .await
 }
 
 /// Downloads a model from an arbitrary HuggingFace repo/filename pair
@@ -230,7 +245,16 @@ pub async fn download_model_from_hf(
             reason: "id does not match the id derived from hfRepo/hfFilename".into(),
         });
     }
-    download_from_hf_inner(app, state, downloads, args, SourceKind::Huggingface, true).await
+    download_from_hf_inner(
+        app,
+        state,
+        downloads,
+        args,
+        SourceKind::Huggingface,
+        true,
+        None,
+    )
+    .await
 }
 
 /// Cancels the running download of `model_id` (catalog, HuggingFace or update): its partial file

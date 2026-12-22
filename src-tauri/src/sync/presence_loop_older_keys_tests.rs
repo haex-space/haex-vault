@@ -22,11 +22,11 @@ async fn a_device_on_an_older_content_key_is_heard_and_dialed() {
         "both generations are held"
     );
     assert_ne!(
-        roster.listening_keys()[0],
+        *roster.listening_keys()[0],
         *old_key.key,
         "the current key comes first"
     );
-    assert!(roster.listening_keys().contains(&*old_key.key));
+    assert!(roster.listening_keys().contains(&old_key.key));
 
     let node = bind_loopback(&main).await;
     let day = day_tag_now();

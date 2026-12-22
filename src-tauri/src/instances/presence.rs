@@ -39,6 +39,12 @@ impl ProcessPresence {
     /// crashed process stay on disk for as long as another process's presence overlaps it";
     /// upgrade path "per-item locks" (one lock per orphan instead of one for the whole directory).
     pub fn announce(dir: &Path, on_alone: impl FnOnce()) -> Result<Self> {
+        Self::announce_with(dir, on_alone, || {})
+    }
+
+    /// [`Self::announce`], with `on_wait` run once the exclusive lock was refused and before this
+    /// handle waits for its shared lock (the tests coordinate on it).
+    fn announce_with(dir: &Path, on_alone: impl FnOnce(), on_wait: impl FnOnce()) -> Result<Self> {
         std::fs::create_dir_all(dir).map_err(HaexError::from)?;
         let path = dir.join(PRESENCE_LOCK_FILE);
         let file = OpenOptions::new()
@@ -57,6 +63,7 @@ impl ProcessPresence {
                 true
             }
             Err(TryLockError::WouldBlock) => {
+                on_wait();
                 file.lock_shared().map_err(HaexError::from)?;
                 false
             }

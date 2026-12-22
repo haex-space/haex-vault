@@ -21,9 +21,16 @@ where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,
 {
-    let folder = match crate::remote_storage::local_fs::resolve(&at.root, &at.key) {
-        Ok(folder) => folder,
-        Err(error) => return super::answer(send, Reply::Failed(super::ops::fail_of(error))).await,
+    let (root, key) = (at.root.clone(), at.key.clone());
+    let resolved =
+        tokio::task::spawn_blocking(move || crate::remote_storage::local_fs::resolve(&root, &key))
+            .await;
+    let folder = match resolved {
+        Ok(Ok(folder)) => folder,
+        Ok(Err(error)) => {
+            return super::answer(send, Reply::Failed(super::ops::fail_of(error))).await
+        }
+        Err(_) => return super::answer(send, Reply::Failed(FailCode::Internal)).await,
     };
     let (changed, mut changes) = tokio::sync::mpsc::channel::<()>(1);
     #[cfg(not(target_os = "ios"))]

@@ -14,9 +14,10 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// haex-vault (spec 043, contracts/ci.md): release builds are signed with haex-vault's own key. Only the
-// workflow `android-release` writes `keystore.properties` (ignored by git) from its secrets; without
-// the file a release build stays unsigned, and that workflow refuses unsigned APKs.
+// haex-vault (spec 043, contracts/ci.md): a local release build is signed with the key that
+// `keystore.properties` (ignored by git) names; without the file it stays unsigned. The workflow
+// `android-release` builds without it and signs the unsigned APKs in a job of its own with
+// `apksigner`, so no build script ever sees the key (issue #1336, SEC-12).
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
     if (propFile.exists()) {

@@ -20,6 +20,12 @@ fn parse_extension_id(text: &str) -> Result<Uuid> {
     Uuid::parse_str(text).map_err(|_| HaexError::ExtensionNotFound)
 }
 
+fn parse_change_id(text: Option<String>) -> Result<Option<Uuid>> {
+    text.map(|value| Uuid::parse_str(&value))
+        .transpose()
+        .map_err(|_| HaexError::ExtensionNotFound)
+}
+
 /// Every extension of the vault, ordered by title.
 #[tauri::command]
 pub async fn extension_list(
@@ -62,11 +68,13 @@ pub async fn extension_remove(
     extension_id: String,
     delete_data: bool,
     running: Option<RunningChoice>,
+    change_id: Option<String>,
 ) -> Result<()> {
+    let change_id = parse_change_id(change_id)?;
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
         // The backend calls of the extension end first and none starts until it is gone (spec 110).
-        host.backend_change_with(id, mode_of(running), || {
+        host.backend_change_with_id(id, mode_of(running), change_id, || {
             remove(db, id, delete_data, now)?;
             // An install of the same key and name gets the same id again: no decision carries over.
             host.permissions.forget_extension(id);
@@ -110,7 +118,9 @@ pub async fn extension_set_enabled(
     extension_id: String,
     enabled: bool,
     running: Option<RunningChoice>,
+    change_id: Option<String>,
 ) -> Result<()> {
+    let change_id = parse_change_id(change_id)?;
     let host = state.extensions();
     change(&app, &state, extension_id, move |db, id, now| {
         // Enabling an already-enabled extension is a no-op; it must not cancel calls or evict its
@@ -119,7 +129,7 @@ pub async fn extension_set_enabled(
             return set_enabled(db, id, enabled, now);
         }
         // A disable ends the backend calls and keeps new ones out until it is applied (spec 110).
-        host.backend_change_with(id, mode_of(running), || {
+        host.backend_change_with_id(id, mode_of(running), change_id, || {
             set_enabled(db, id, enabled, now)?;
             host.fs.watches.end_all(id);
             host.notifications.close_all(id);

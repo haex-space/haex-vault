@@ -16,7 +16,8 @@
       "typeName": "Type the vault's name to confirm",
       "confirm": "Delete for good",
       "cancel": "Cancel"
-    }
+    },
+    "languageFailed": "The language could not be switched."
   },
   "fields": {
     "show": "Show password",
@@ -121,7 +122,6 @@
     "firstOpen": {
       "loadFailed": {
         "title": "Something went wrong",
-        "description": "Reading the device information failed, so the device cannot be named yet.",
         "retry": "Try again"
       },
       "contact": {
@@ -1085,13 +1085,9 @@
         "title": "Federation",
         "keywords": "devices vault synchronization sync"
       },
-      "contacts": {
-        "title": "Contacts",
-        "keywords": "contacts address book phone book people groups"
-      },
       "chat": {
         "title": "Chat",
-        "keywords": "chat messages contacts files Blossom server attachments"
+        "keywords": "chat messages contacts files Blossom server attachments blocked unblock"
       },
       "developer": {
         "title": "Developer",
@@ -1195,6 +1191,11 @@
             "title": "Cookies in the profile",
             "keywords": "cookies profile websites logins delete agent browser"
           }
+        },
+        "knowledge": {
+          "title": "Knowledge base",
+          "description": "Permitted sources, revisions and how long knowledge stays fresh",
+          "keywords": "knowledge base brain experts sources permitted allowed research fetch freshness validity claims archive revisions"
         },
         "profiles": {
           "title": "Agent profiles",
@@ -1495,7 +1496,8 @@
       "failed": "The request could not be answered.",
       "notMain": "Only a main device can answer requests.",
       "copyNotice": "This vault file is a copy of a main device. This device is now a main device too and can link, admit and remove devices.",
-      "dismiss": "Got it"
+      "dismiss": "Got it",
+      "dismissFailed": "The notice could not be dismissed."
     },
     "appearance": {
       "preset": {
@@ -1870,7 +1872,7 @@
         "generateKey": "Generate key",
         "copyPublicKey": "Copy public key",
         "copied": "Copied",
-        "readKeyFile": "Or read it from a file:",
+        "readKeyFile": "Read from a file",
         "confirmHostKey": "Confirm and save",
         "acceptHostKey": "Accept the new key"
       },
@@ -1886,16 +1888,6 @@
         "compareHint": "Your provider names the fingerprint, or read it on the server with ssh-keygen -lf.",
         "hetznerHint": "Hetzner lists the fingerprints of its Storage Boxes in its documentation.",
         "changedHint": "Open the storage and test it: the test shows both fingerprints."
-      }
-    },
-    "contacts": {
-      "open": "Open contacts",
-      "count": "No contacts yet | One contact | {count} contacts",
-      "blocked": {
-        "title": "Blocked vaults",
-        "since": "Blocked since {at}",
-        "unblock": "Unblock",
-        "history": "View history"
       }
     },
     "chat": {
@@ -1926,6 +1918,12 @@
       "groups": {
         "files": "Files",
         "messages": "Messages"
+      },
+      "blocked": {
+        "title": "Blocked vaults",
+        "since": "Blocked since {at}",
+        "unblock": "Unblock",
+        "history": "View history"
       },
       "allowStrangers": {
         "label": "Allow requests from strangers",
@@ -2008,7 +2006,6 @@
       "imagesReportedNo": "Takes no images (reported by the server)",
       "imagesOf": "Images for {name}",
       "levels": "Effort levels, lowest first",
-      "saveLevels": "Apply",
       "removeTitle": "Remove “{name}”?",
       "removeBody": "The server and its models are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it.",
       "keyTitle": "Access key",
@@ -2363,6 +2360,44 @@
         "after": "New",
         "added": "Will be added",
         "removed": "Will be removed"
+      }
+    },
+    "knowledge": {
+      "limits": "Limits",
+      "invalidCount": "Enter a whole number from 1.",
+      "sources": {
+        "title": "Permitted sources",
+        "none": "No source permitted",
+        "noneHint": "The knowledge base fetches from nothing until you permit a source.",
+        "add": "Source address",
+        "addButton": "Permit",
+        "remove": "Remove {source}",
+        "hint": "The knowledge base fetches only from the addresses listed here: permitting a page permits neither its neighbours nor the pages below it. Applies to the whole vault, on every device."
+      },
+      "revisions": {
+        "title": "Revision attempts",
+        "hint": "How often a rejected proposal may be revised before it is given up."
+      },
+      "archiveAge": {
+        "title": "Archive report age (days)",
+        "hint": "After how many days the report of where the archived copies are counts as stale."
+      },
+      "freshness": {
+        "title": "Validity per claim type (days)",
+        "never": "Default: never expires",
+        "defaultDays": "Default: {days} days",
+        "placeholder": "Default",
+        "hint": "A claim older than its validity is checked again or shown with a warning. Leave a field empty to use the default."
+      },
+      "claimTypes": {
+        "definition": "Definition",
+        "formula": "Formula",
+        "measured_value": "Measured value",
+        "event": "Event",
+        "software_behaviour": "Software behaviour",
+        "procedure": "Procedure",
+        "assessment": "Assessment",
+        "opinion": "Opinion"
       }
     },
     "messageHistory": {
@@ -2901,7 +2936,8 @@
       "disabled": "The extension is disabled.",
       "notReady": "The extension is not ready on this device yet."
     },
-    "operationBusy": "haex is still busy with another request. Try again in a moment."
+    "operationBusy": "haex is still busy with another request. Try again in a moment.",
+    "answerFailed": "The answer could not be sent."
   },
   "actions": {
     "wm": {
@@ -3132,6 +3168,9 @@
         "add": "Add a page to the memory",
         "change": "Change a page of the memory",
         "remove": "Remove a page from the memory"
+      },
+      "knowledge": {
+        "set": "Set the knowledge base"
       },
       "localData": {
         "clear": "Delete a kind of data on this device",
@@ -4120,7 +4159,11 @@
       "console": "Console ({count})",
       "loadTitle": "Load an extension in developer mode",
       "loadHint": "Unsigned, from the development server on this device. Its tables, permissions and storage stay on this device and go when it is unloaded.",
-      "load": "Load"
+      "load": "Load",
+      "level": {
+        "error": "Error",
+        "warn": "Warning"
+      }
     },
     "storageDialog": {
       "title": {
@@ -4464,7 +4507,8 @@
         "page": "Page {page} of {pages}",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out"
-      }
+      },
+      "zoom": "Enlarge image {name}"
     },
     "info": {
       "name": "Name",
@@ -5008,8 +5052,7 @@
       "show": "Show sidebar",
       "hide": "Hide sidebar",
       "all": "All contacts",
-      "sync": "Phone sync",
-      "settings": "Settings"
+      "sync": "Phone sync"
     },
     "search": {
       "placeholder": "Search contacts",
@@ -5677,7 +5720,7 @@
       },
       "folderUnknown": "Encrypted folder",
       "sourcesUnavailable": "Other devices or received shares could not be loaded.",
-      "retrySources": "Retry",
+      "retrySources": "Load devices and shares again",
       "folderDescription": "Encrypted folder in “{storage}” · {status} · {reach}",
       "folderDescriptionDevice": "Encrypted folder on this device · {status} · {reach}",
       "reach": {

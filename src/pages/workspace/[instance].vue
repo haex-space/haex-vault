@@ -20,9 +20,11 @@
  * already mounted (a `router.replace` to this route) is consumed the same way, once the session
  * is restored (spec 023, quickstart S8–S10).
  */
+import { toast } from 'vue-sonner'
 import { walletEntryPath } from '~/lib/wallet/registry'
 
 const route = useRoute()
+const { t } = useI18n()
 const router = useRouter()
 const instancesStore = useInstancesStore()
 const wm = useWindowManagerStore()
@@ -85,13 +87,21 @@ const instanceName = computed(() => {
       : ''
 })
 
+/** A link, a share or a pass that cannot be opened; one toast however many arrive at once. */
+function openFailed(reason: string) {
+  toast.error(t('errors.openFailed'), {
+    id: 'workspace-open-failed',
+    description: reason,
+  })
+}
+
 // A deep link is consumed once the saved session is in place (spec 022 FR-012), also when the
 // query arrives later.
 const sessionRestored = ref(false)
 watch([sessionRestored, () => route.query.open], ([restored]) => {
   if (restored) {
     void consumeDeepLink().catch((error: unknown) => {
-      console.error('[wm] consuming the deep link failed', error)
+      openFailed(error instanceof Error ? error.message : String(error))
     })
   }
 })
@@ -105,7 +115,7 @@ watch([sessionRestored, () => shareInbox.text], ([restored, text]) => {
     void wm
       .runAction('wm.app.open', { appId: 'contacts', at: '/import' })
       .then((outcome) => {
-        if (!outcome.ok) console.error('[wm] opening the share failed', outcome)
+        if (!outcome.ok) openFailed(outcome.message)
       })
   }
 })
@@ -121,7 +131,7 @@ watch([sessionRestored, () => passLinkInbox.id], ([restored, id]) => {
   void wm
     .runAction('wm.app.open', { appId: 'system.wallet', at })
     .then((outcome) => {
-      if (!outcome.ok) console.error('[wm] opening the pass failed', outcome)
+      if (!outcome.ok) openFailed(outcome.message)
     })
 })
 
@@ -135,7 +145,7 @@ watch(sessionRestored, (restored) => {
       const outcome = await wm.runAction('wm.app.open', {
         appId: 'system.wallet',
       })
-      if (!outcome.ok) console.error('[wm] opening Wallet failed', outcome)
+      if (!outcome.ok) openFailed(outcome.message)
     })
     .catch((error: unknown) => {
       console.error('[shared-files] starting failed', error)
@@ -218,9 +228,7 @@ async function consumeDeepLink(): Promise<void> {
     appId: open,
     ...(typeof at === 'string' && at.length > 0 ? { at } : {}),
   })
-  if (!outcome.ok) {
-    console.error('[wm] deep link action failed', outcome)
-  }
+  if (!outcome.ok) openFailed(outcome.message)
 }
 </script>
 

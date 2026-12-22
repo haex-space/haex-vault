@@ -88,14 +88,8 @@ async function saveDeviceAsync() {
     :title="t(`onboarding.firstOpen.${step}.title`)"
   >
     <template #content>
-      <p
-        v-if="step === 'loadFailed'"
-        class="px-6 py-2 text-sm text-muted-foreground"
-      >
-        {{ t('onboarding.firstOpen.loadFailed.description') }}
-      </p>
       <form
-        v-else-if="step === 'contact'"
+        v-if="step === 'contact'"
         id="first-open-contact-form"
         class="space-y-4 px-6 py-2"
         @submit.prevent="saveContactAsync"
@@ -118,7 +112,7 @@ async function saveDeviceAsync() {
         />
       </form>
       <form
-        v-else
+        v-else-if="step === 'device'"
         id="first-open-device-form"
         class="space-y-4 px-6 py-2"
         @submit.prevent="saveDeviceAsync"

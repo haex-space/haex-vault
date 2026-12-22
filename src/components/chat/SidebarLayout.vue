@@ -6,11 +6,25 @@
  * closes it again. Like the settings frame (`apps/SettingsApp.vue`) it is a size container, so this
  * follows the window's width, not the screen's. The width logic is `useSidebarFrame`. The
  * `sidebar` slot gets `run`, to wrap what a pick in the overlay does. The sidebar button and the
- * button for a new conversation are in the window's header, like the other apps' buttons.
+ * buttons of the open conversation are in the window's header, like the other apps' buttons: the
+ * agent's "Verlauf", "Neue Sitzung" and, for a spoken session, "Mitschrift"; for a contact
+ * conversation the pencil for a new conversation with a contact.
  */
-import { sidebarToggle } from '~/lib/wm/headerParts'
+import {
+  chatHeader,
+  chatHeaderCommand,
+  type ChatHeaderState,
+} from '~/lib/chat/header'
 
-const emit = defineEmits<{ newConversation: [] }>()
+/** What the conversation that is open decides about the header's buttons (`lib/chat/header.ts`). */
+const props = defineProps<{ header: Omit<ChatHeaderState, 'sidebarVisible'> }>()
+
+const emit = defineEmits<{
+  newContact: []
+  newSession: []
+  history: []
+  transcript: []
+}>()
 
 const { t } = useI18n()
 const sidebarStore = useChatSidebarStore()
@@ -31,28 +45,17 @@ const state = computed(() => {
 })
 
 useWmHeader(
-  () => ({
-    start: [
-      sidebarToggle({
-        visible: visible.value,
-        hideLabel: t('chat.sidebar.hide'),
-        showLabel: t('chat.sidebar.show'),
-        testId: 'chat-sidebar-toggle',
-      }),
-    ],
-    end: [
-      {
-        type: 'button',
-        id: 'new-conversation',
-        label: t('chat.list.newConversation'),
-        icon: 'lucide:square-pen',
-        testId: 'chat-new-conversation',
-      },
-    ],
-  }),
+  () =>
+    chatHeader({ ...props.header, sidebarVisible: visible.value }, (key) =>
+      t(key),
+    ),
   (event) => {
-    if (event.id === 'sidebar') toggle()
-    else if (event.id === 'new-conversation') emit('newConversation')
+    const command = chatHeaderCommand(event)
+    if (command?.kind === 'sidebar') toggle()
+    else if (command?.kind === 'newContact') emit('newContact')
+    else if (command?.kind === 'newSession') emit('newSession')
+    else if (command?.kind === 'history') emit('history')
+    else if (command?.kind === 'transcript') emit('transcript')
   },
 )
 

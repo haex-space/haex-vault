@@ -167,6 +167,7 @@ async fn an_applied_preference_wakes_the_servers_follower_and_other_tables_do_no
         member.vault,
         Arc::new(changed),
         Arc::clone(&wake),
+        Arc::new(Notify::new()),
     );
 
     sink(["notes".to_string()].into_iter().collect());
@@ -180,4 +181,44 @@ async fn an_applied_preference_wakes_the_servers_follower_and_other_tables_do_no
         wake.notified().now_or_never().is_some(),
         "an applied preference must wake the follower"
     );
+}
+
+/// FR-043: a main device that pulled a second list of its top generation publishes the merged
+/// list and raises the commit signal, so its sessions offer it to the others.
+#[tokio::test]
+async fn an_applied_fork_of_the_device_list_is_merged_and_announced() {
+    use crate::storage::query;
+    use crate::sync::device_list;
+
+    let a = Member::genesis();
+    let (b, _) = a.copy_of();
+    a.device.pull_from(&b.device);
+    let (f, g) = (Member::join(&a), Member::join(&b));
+    a.add(&f);
+    b.add(&g);
+    a.device.pull_from(&b.device);
+    let commits = Arc::new(Notify::new());
+    let (changed, _keep) = tokio::sync::watch::channel(0u64);
+    let sink = applied_event_sink(
+        mock_app(),
+        Arc::clone(&a.device.replica),
+        a.keys.clone(),
+        a.vault,
+        Arc::new(changed),
+        Arc::new(Notify::new()),
+        Arc::clone(&commits),
+    );
+
+    sink(["device_lists".to_string()].into_iter().collect());
+    tokio::time::timeout(Duration::from_secs(10), commits.notified())
+        .await
+        .expect("the merge raises the commit signal");
+
+    let listed = query::read(a.device.db(), |r| {
+        let valid = device_list::valid_lists(&device_list::load_all(r)?, &a.vault);
+        Ok(device_list::effective(&valid).expect("a list").list.clone())
+    })
+    .expect("read list");
+    assert!(listed.device(&f.keys.device_pubkey).is_some());
+    assert!(listed.device(&g.keys.device_pubkey).is_some());
 }

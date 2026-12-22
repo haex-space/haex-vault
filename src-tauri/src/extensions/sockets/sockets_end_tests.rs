@@ -62,6 +62,25 @@ fn assert_ended(s: &Setup, server: &Server, ctx: &CallContext, handle: &str, wha
     );
 }
 
+/// A revoked grant drops the transport without flushing bytes buffered by a pending send.
+fn assert_revoked(s: &Setup, server: &Server, ctx: &CallContext, handle: &str) {
+    let frame = &ctx.session.frame;
+    let events = s.recorded.all_of(frame).len();
+    assert_eq!(
+        server.wait_ended(1, WITHIN),
+        Some(None),
+        "a revoked connection closes without flushing the WebSocket sink"
+    );
+    assert!(is_gone(s, ctx, handle), "the handle still answers");
+    std::thread::sleep(Duration::from_millis(300));
+    let after = s.recorded.all_of(frame);
+    assert_eq!(
+        after.len(),
+        events,
+        "events reached the frame after its grant was withdrawn"
+    );
+}
+
 fn opened(s: &Setup) -> (Server, String) {
     let server = Server::start(Behavior::Echo);
     s.allow(&s.notes, server.port);
@@ -190,7 +209,7 @@ fn a_withdrawn_connect_grant_ends_its_connections() {
     let s = setup();
     let (server, handle) = opened(&s);
     withdraw(&s, &s.notes);
-    assert_ended(&s, &server, &s.notes, &handle, "grant withdrawn");
+    assert_revoked(&s, &server, &s.notes, &handle);
     let reopened = s.open_with(&s.notes, json!({ "url": server.url() }));
     assert_eq!(
         code(&reopened),

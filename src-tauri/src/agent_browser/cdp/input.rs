@@ -48,7 +48,7 @@ pub async fn click_with(
     count: u8,
 ) -> Result<()> {
     move_to(connection, session, x, y).await?;
-    press_at(connection, session, x, y, button, count).await
+    press_at(connection, session, x, y, button, count, || {}).await
 }
 
 /// The presses and releases of [`click_with`], for a pointer that already rests at `(x, y)`: what
@@ -60,9 +60,16 @@ pub async fn press_at(
     y: f64,
     button: Button,
     count: u8,
+    before_press: impl FnOnce(),
 ) -> Result<()> {
+    let mut before_press = Some(before_press);
     for click_count in 1..=count.max(1) {
         for (kind, buttons) in [("mousePressed", button.bit()), ("mouseReleased", 0)] {
+            if kind == "mousePressed" {
+                if let Some(before_press) = before_press.take() {
+                    before_press();
+                }
+            }
             connection
                 .call(
                     "Input.dispatchMouseEvent",

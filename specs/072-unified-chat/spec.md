@@ -136,7 +136,8 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
   by the sender's device key, unsigned inner message. Its area "Von Unbekannten" is this spec's
   requests (FR-040). 051 US7 itself stays with spec 027/028.
 - **Spec 056** (file shares): stays the way to give live access to folders and big files. A file too
-  large for the chat (FR-034) points the user there.
+  large for the chat (FR-034) points the user there. _Since spec 125, such a file is sent as a large file in
+  the chat instead._
 - **Spec 057** (extension peer channels): unrelated channels between extension frames; no change.
 - **Spec 060** (contact sharing): this is the "later messenger spec" 060 names. The share dialog gets
   the target "Im Chat senden" (US6), and a contact passed on in a chat carries its photo.
@@ -273,8 +274,9 @@ afterwards.
    it shows progress; a failed transfer shows the reason and can be retried.
 6. **Given** a file larger than the chat accepts (FR-034), **When** Anna attaches it, **Then** HaexVault
    refuses it before sending and offers to share it as a file share (spec 056) instead.
-7. **Given** no Blossom-Server is chosen ("Keiner"), **When** Anna wants to attach a file, **Then**
-   attaching is not offered and a hint leads to the chat settings; text and contacts can still be sent.
+7. **Given** no Blossom-Server is chosen ("Keiner"), **When** Anna wants to attach a file at or below the chat
+   limit, **Then** attaching is not offered and a hint leads to the chat settings; text and contacts can still be sent.
+   A larger file remains attachable through the direct or own-storage path of spec 125.
 8. **Given** Ben received a file on his laptop, **When** he opens the conversation on his phone,
    **Then** the phone has downloaded it too (or downloads it on tap above the automatic limit) while it
    is on the Blossom-Server.
@@ -635,7 +637,9 @@ are in the input field.
 - **FR-002a**: Only the agent's conversation view MUST offer "Neue Sitzung" (opens an empty agent
   conversation) and "Verlauf" (every agent conversation with title and time of last activity, newest
   first; open, rename, delete). Direct and group conversations have no sessions: their whole history is
-  one conversation.
+  one conversation. Both buttons are in the window's header (_changed 2026-12-19, operator; they were in
+  the conversation's own row), and while the agent is open the header's pencil is "Neue Sitzung", not
+  "Neue Unterhaltung"; a new conversation with a contact starts from the title row of the sidebar.
 - **FR-003**: Existing agent conversations MUST be kept with all their messages and keep working as
   before; the update MUST NOT need any action of the user.
 - **FR-002b**: The list MUST always show exactly one entry "Notiz an mich selber" (_changed 2026-11-20,
@@ -745,7 +749,8 @@ are in the input field.
   device added to a vault after the file was removed from the server does not get it.
 - **FR-034**: The chat MUST accept files up to 200 MiB (209,715,200 bytes) each, and the Blossom-Server's
   own limit when it is lower; a larger file is refused before sending and the user is offered a file share
-  (spec 056) instead. Sending and receiving MUST NOT hold a file in memory beyond a few segments, so the
+  (spec 056) instead. _Replaced 2026-12-19 for larger files by spec 125 FR-001: a larger file is sent as a large
+  file (directly or over the own storage) instead of being refused._ Sending and receiving MUST NOT hold a file in memory beyond a few segments, so the
   limit is the same on a phone as on a desktop.
 - **FR-035**: Once every device that received the message confirmed it has the file, the sender's vault
   MUST remove it from the Blossom-Server. A file not confirmed within 30 days MUST be removed then; recipients that
@@ -754,8 +759,10 @@ are in the input field.
   default only files up to 5 MB) MUST be fetched only on tap.
 - **FR-037**: Sending and receiving a file MUST show progress and, on failure, the reason and a retry; a
   transfer interrupted by closing the app MUST resume or restart after the next opening.
-- **FR-038**: Without a chosen Blossom-Server, attaching files MUST NOT be offered (US3 scenario 7); a
-  preset public Blossom-Server (nostr.download) is chosen by default; clearing the setting on purpose means none.
+- **FR-038**: Without a chosen Blossom-Server, attaching files that use the Blossom-Server MUST NOT be offered
+  (US3 scenario 7). Large files sent directly or over the user's own storage (spec 125) remain available without a
+  chosen Blossom-Server. A preset public Blossom-Server (nostr.download) is chosen by default; clearing the setting
+  on purpose means none.
 
 **Requests and blocking**
 

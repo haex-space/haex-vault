@@ -88,6 +88,18 @@ function setLevelsAsync() {
   return stateAsync(imagesChoice(props.model.capabilities?.user), levels.value)
 }
 
+/** The levels apply when the field is left or on Enter, like the other text settings. */
+function commitLevelsAsync() {
+  if (levelsChanged.value) return setLevelsAsync()
+}
+
+/** Enter that confirms an IME candidate must not apply the half-composed text. */
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void commitLevelsAsync()
+}
+
 /** One click takes the common levels for a model that reasons; the field stays editable. */
 function suggestLevelsAsync() {
   levels.value = levelsText(LEVEL_SUGGESTION)
@@ -134,19 +146,12 @@ const reported = computed(() => imagesReported(props.model.capabilities))
           autocomplete="off"
           placeholder="low, medium, high"
           :data-testid="`model-server-levels-${model.name}`"
-          @keyup.enter="setLevelsAsync"
+          @blur="commitLevelsAsync"
+          @keydown.enter="onEnter"
         />
       </div>
       <UiButton
-        v-if="levelsChanged"
-        type="button"
-        variant="outline"
-        @click="setLevelsAsync"
-      >
-        {{ t('settings.modelServers.saveLevels') }}
-      </UiButton>
-      <UiButton
-        v-else-if="suggestsLevels(model.capabilities)"
+        v-if="!levelsChanged && suggestsLevels(model.capabilities)"
         type="button"
         variant="outline"
         :data-testid="`model-server-suggest-levels-${model.name}`"

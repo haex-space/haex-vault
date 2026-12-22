@@ -49,8 +49,8 @@ function showHistory(threadId: string) {
 <template>
   <SettingsGroup
     v-if="blocked.length"
-    :label="t('settings.contacts.blocked.title')"
-    data-testid="contacts-blocked"
+    :label="t('settings.chat.blocked.title')"
+    data-testid="settings-chat-blocked"
   >
     <SettingsRow
       v-for="vault in blocked"
@@ -59,7 +59,7 @@ function showHistory(threadId: string) {
       :description="
         [
           vault.name ? vault.npub : null,
-          t('settings.contacts.blocked.since', {
+          t('settings.chat.blocked.since', {
             at: d(new Date(vault.blockedAt), { dateStyle: 'medium' }),
           }),
         ]
@@ -72,18 +72,18 @@ function showHistory(threadId: string) {
           v-if="vault.threadId"
           size="sm"
           variant="ghost"
-          :data-testid="`contacts-blocked-history-${vault.vaultPubkey}`"
+          :data-testid="`settings-chat-blocked-history-${vault.vaultPubkey}`"
           @click="showHistory(vault.threadId)"
         >
-          {{ t('settings.contacts.blocked.history') }}
+          {{ t('settings.chat.blocked.history') }}
         </UiButton>
         <UiButton
           size="sm"
           variant="outline"
-          :data-testid="`contacts-unblock-${vault.vaultPubkey}`"
+          :data-testid="`settings-chat-blocked-unblock-${vault.vaultPubkey}`"
           @click="unblock(vault)"
         >
-          {{ t('settings.contacts.blocked.unblock') }}
+          {{ t('settings.chat.blocked.unblock') }}
         </UiButton>
       </div>
     </SettingsRow>

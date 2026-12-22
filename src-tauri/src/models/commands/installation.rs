@@ -14,7 +14,7 @@ use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models::{self as models_store, IntegrityStatus, ModelRow, SourceKind};
 use crate::vault_gate::VaultDb;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
@@ -22,7 +22,7 @@ use uuid::Uuid;
 /// `download_model_from_hf` and `install_huggingface_update`. Callers have
 /// already validated `args`; this owns the publication lock, the
 /// idempotent-source and slug-conflict checks, the optional `TooBig` gate,
-/// the transfer, and registration.
+/// the transfer, and registration. A `pinned` file is installed only with its size and hash.
 pub(super) async fn download_from_hf_inner(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -30,6 +30,7 @@ pub(super) async fn download_from_hf_inner(
     args: DownloadFromHfArgs,
     source_kind: SourceKind,
     enforce_too_big: bool,
+    pinned: Option<PinnedFile>,
 ) -> Result<InstalledModelPayload> {
     // No chat operation lock: activating or chatting with another model goes on meanwhile (#837).
     // The publication lock keeps a second download or import of this model out, the vault gate
@@ -45,7 +46,15 @@ pub(super) async fn download_from_hf_inner(
     let _publication_lock =
         paths::acquire_model_publication_lock(&app, &args.id, &state.gate().token()).await?;
 
-    if let Some(existing) = paths::canonical_model_file(&app, &args.id)? {
+    let (scan_app, scan_id) = (app.clone(), args.id.clone());
+    let existing = tauri::async_runtime::spawn_blocking(move || {
+        paths::canonical_model_file(&scan_app, &scan_id)
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("model file scan task failed: {e}"),
+    })??;
+    if let Some(existing) = existing {
         if existing.filename != args.hf_filename {
             return Err(HaexError::InvalidInput {
                 reason: format!(
@@ -97,7 +106,14 @@ pub(super) async fn download_from_hf_inner(
         }
     }
 
-    let destination = paths::model_file_path(&app, &args.id, &args.hf_filename)?;
+    let (path_app, path_id, path_file) = (app.clone(), args.id.clone(), args.hf_filename.clone());
+    let destination = tauri::async_runtime::spawn_blocking(move || {
+        paths::model_file_path(&path_app, &path_id, &path_file)
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("model folder task failed: {e}"),
+    })??;
     let staging = staging_path(&destination);
     let relative = paths::relative_path(&args.id, &args.hf_filename)?;
     let url = huggingface::resolve_download_url(
@@ -151,6 +167,7 @@ pub(super) async fn download_from_hf_inner(
         hf_filename: Some(args.hf_filename),
         hf_revision: Some(args.hf_revision),
         hf_revision_ref: args.hf_revision_ref,
+        pinned,
     })
     .await?;
 
@@ -176,6 +193,49 @@ pub(super) struct RegisterDownloadedArgs {
     pub(super) hf_filename: Option<String>,
     pub(super) hf_revision: Option<String>,
     pub(super) hf_revision_ref: Option<String>,
+    /// The size and hash the staged file must have; `None` takes whatever was downloaded or imported.
+    pub(super) pinned: Option<PinnedFile>,
+}
+
+/// The exact file a catalog entry names (DEPS-1 of #1336), like a drafter's pin.
+pub(super) struct PinnedFile {
+    pub(super) size_bytes: u64,
+    pub(super) sha256: String,
+}
+
+/// SHA-256 of the staged file. A `pinned` file of another size or hash is refused, as a drafter is at
+/// load (`drafter::path_for_load`). Blocking: it hashes the file.
+pub(super) fn verified_sha256(
+    model_id: &str,
+    path: &Path,
+    pinned: Option<&PinnedFile>,
+) -> Result<String> {
+    if let Some(pin) = pinned {
+        let size = std::fs::metadata(path)
+            .map_err(|e| HaexError::ModelRegistrationFailed {
+                reason: format!("size of {}: {e}", path.display()),
+            })?
+            .len();
+        if size != pin.size_bytes {
+            return Err(HaexError::ModelDownload {
+                reason: format!(
+                    "{model_id}: downloaded {size} bytes, the catalog names {}",
+                    pin.size_bytes
+                ),
+            });
+        }
+    }
+    let sha256 = hash::sha256_file(path).map_err(|e| HaexError::ModelRegistrationFailed {
+        reason: format!("hash {}: {e}", path.display()),
+    })?;
+    match pinned {
+        Some(pin) if pin.sha256 != sha256 => Err(HaexError::ModelIntegrityMismatch {
+            model_id: model_id.to_owned(),
+            expected_sha256: pin.sha256.clone(),
+            actual_sha256: sha256,
+        }),
+        _ => Ok(sha256),
+    }
 }
 
 /// Shared post-download / post-import work: hash the finalized file, then
@@ -204,18 +264,16 @@ pub(super) async fn register_downloaded(
         hf_filename,
         hf_revision,
         hf_revision_ref,
+        pinned,
     } = args;
 
     let hash_path = staged_path.clone();
+    let hash_id = id.clone();
     let hash_result = tauri::async_runtime::spawn_blocking(move || -> Result<String> {
         // Hashing runs on this blocking-pool thread alongside the DB
         // write it gates — never on the async executor (models::hash
         // doc comment).
-        let file_sha256 =
-            hash::sha256_file(&hash_path).map_err(|e| HaexError::ModelRegistrationFailed {
-                reason: format!("hash {}: {e}", hash_path.display()),
-            })?;
-        Ok(file_sha256)
+        verified_sha256(&hash_id, &hash_path, pinned.as_ref())
     })
     .await
     .map_err(|e| HaexError::CrdtInit {
@@ -343,3 +401,7 @@ pub(super) fn error_kind_str(e: &HaexError) -> String {
         .and_then(|v| v.get("kind").and_then(|k| k.as_str()).map(str::to_string))
         .unwrap_or_else(|| "Unknown".to_string())
 }
+
+#[cfg(test)]
+#[path = "installation_tests.rs"]
+mod tests;
