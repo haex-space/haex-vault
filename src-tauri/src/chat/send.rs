@@ -20,6 +20,7 @@ use crate::chat::tools::offer::with_search;
 use crate::chat::tools::prompt::{system_prompt_with, SearchPrompt};
 use crate::error::{HaexError, Result};
 use crate::local_time::Clock;
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::storage::providers::ProviderKind;
 use crate::storage::{
@@ -297,11 +298,8 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // offer of haex-vault's has it now) gets it with the next step, and the prompt that goes with it.
     let search_prompt = {
         let mut later = tools.clone();
-        let added = !tools.is_empty()
-            && with_search(
-                &chat.tool_registry.lock().unwrap_or_else(|e| e.into_inner()),
-                &mut later,
-            );
+        let added =
+            !tools.is_empty() && with_search(&lock_or_recover(&chat.tool_registry), &mut later);
         added.then(|| SearchPrompt {
             first: system_prompt.clone(),
             with_search: prompt_for(&later),
@@ -328,11 +326,7 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // where that is not enough (spec 086).
     if let Some(limit) = session.adapter.context_limit() {
         let request_model_id = request.model_id.clone();
-        let reads = chat
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .read_only_names();
+        let reads = lock_or_recover(&chat.tool_registry).read_only_names();
         let source = crate::chat::compact::Source {
             adapter: session.adapter.as_ref(),
             request_model_id: &request_model_id,

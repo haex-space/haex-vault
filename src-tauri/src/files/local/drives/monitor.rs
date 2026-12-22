@@ -11,6 +11,7 @@ use ts_rs::TS;
 
 use super::backend::DriveBackend;
 use super::{current, Drive};
+use crate::locks::lock_or_recover;
 
 /// The drive list after a change; always the whole list, so a window cannot miss a step.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -118,9 +119,7 @@ impl DriveMonitor {
 
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        lock_or_recover(&self.state)
     }
 
     fn stop_if_idle(&self, state: &mut State) {

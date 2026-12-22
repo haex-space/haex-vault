@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::chat::tools::ApprovalDecision;
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models as models_store;
@@ -298,23 +299,11 @@ pub async fn respond_tool_permission(
 
 fn resolve_tool_permission(chat: &ChatState, args: RespondToolPermissionArgs) -> Result<()> {
     let sender = {
-        let mut pending = chat
-            .pending_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.pending_tool_approvals mutex poisoned: {e}"),
-            })?;
+        let mut pending = lock_or_recover(&chat.pending_tool_approvals);
         pending.remove(&args.request_id)
     };
     let Some(sender) = sender else {
-        if chat
-            .cancelled_tool_approvals
-            .lock()
-            .map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.cancelled_tool_approvals mutex poisoned: {e}"),
-            })?
-            .contains(&args.request_id)
-        {
+        if lock_or_recover(&chat.cancelled_tool_approvals).contains(&args.request_id) {
             return Ok(());
         }
         return Err(HaexError::InvalidInput {

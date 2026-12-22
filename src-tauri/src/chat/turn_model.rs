@@ -21,6 +21,7 @@ use super::delegate_context::delegate_chat_context;
 use super::model_loading::load_api_key_model;
 use super::session::{ActiveSession, ChatState};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
@@ -88,13 +89,7 @@ pub(crate) async fn session_for_turn(
     chat: &ChatState,
     thread_id: Option<Uuid>,
 ) -> Result<ActiveSession> {
-    let open = chat
-        .session
-        .lock()
-        .map_err(|e| HaexError::CrdtInit {
-            reason: format!("chat.session mutex poisoned: {e}"),
-        })?
-        .clone();
+    let open = lock_or_recover(&chat.session).clone();
     let thread_model = match thread_id {
         Some(id) => {
             let db = active_database(state)?;

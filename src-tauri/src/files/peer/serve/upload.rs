@@ -16,6 +16,7 @@ use super::storage_upload::StorageUpload;
 use super::target::Target;
 use super::ServeContext;
 use crate::files::peer::wire::{Expected, FailCode};
+use crate::locks::lock_or_recover;
 use crate::remote_storage::local::access_of;
 use crate::remote_storage::{ObjectStore, StorageError};
 
@@ -54,7 +55,7 @@ pub struct Uploads {
 
 impl Uploads {
     fn map(&self) -> std::sync::MutexGuard<'_, HashMap<String, Upload>> {
-        self.map.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.map)
     }
 
     /// The upload `id` of this connection.

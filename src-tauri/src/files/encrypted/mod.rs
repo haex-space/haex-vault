@@ -50,7 +50,7 @@ mod perf;
 mod protocols;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use zeroize::Zeroizing;
 
@@ -60,6 +60,7 @@ use self::format::sidecar::{seal_sidecar, FileFacts, Sidecar, WrappedDek};
 use self::format::{encode_id, FormatError, Id};
 use self::load::LoadedFolder;
 use crate::files::{EncryptedState, FilesError, FilesErrorCode};
+use crate::locks::lock_or_recover;
 use crate::vault_gate::VaultDb;
 
 /// A fresh folder, entry, sidecar or content id.
@@ -279,7 +280,7 @@ pub struct EncryptedFolders {
 
 impl EncryptedFolders {
     fn inner(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.inner)
     }
 
     /// The heads below `parent` of `storage`, if a listing found them in this session.

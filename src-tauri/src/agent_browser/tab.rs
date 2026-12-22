@@ -12,7 +12,7 @@
 //! ([`Tab::show_marker`], and for each new document through [`TabHooks::paused`]);
 //! [`Tab::release`] gives the tab back to the user, open and unchecked.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -29,6 +29,7 @@ use super::marker::{self, MarkerTexts, Signal};
 use super::sites::Verdict;
 use super::tab_watch::{watch, Reports};
 use super::view::View;
+use crate::locks::lock_or_recover;
 
 mod loading;
 
@@ -220,40 +221,31 @@ impl Tab {
 
     /// The page the agent last saw in this tab.
     pub fn page(&self) -> PageInfo {
-        self.page
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.page).clone()
     }
 
     /// Remembers which numbers of the page just read belong to which frame.
     pub(super) fn set_frames(&self, frames: Vec<FrameSlice>) {
-        *self.frames.lock().unwrap_or_else(PoisonError::into_inner) = frames;
+        *lock_or_recover(&self.frames) = frames;
     }
 
     /// Remembers what a screenshot showed, or forgets it (`None`).
     pub(super) fn set_view(&self, view: Option<View>) {
-        *self.view.lock().unwrap_or_else(PoisonError::into_inner) = view;
+        *lock_or_recover(&self.view) = view;
     }
 
     /// What the last screenshot showed; the tools with a position check against it.
     pub(super) fn view(&self) -> Option<View> {
-        self.view
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.view).clone()
     }
 
     /// The frames that had elements in the last reading.
     pub(super) fn frames(&self) -> Vec<FrameSlice> {
-        self.frames
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.frames).clone()
     }
 
     pub fn set_page(&self, page: PageInfo) {
-        *self.page.lock().unwrap_or_else(PoisonError::into_inner) = page;
+        *lock_or_recover(&self.page) = page;
     }
 
     /// The events of the tab from now on, taken before an action so nothing it sets off is missed.

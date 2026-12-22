@@ -9,12 +9,13 @@
 //! Then the agent steers again.
 
 use std::future::Future;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::{Session, Tabs};
 use crate::agent_browser::sessions::BrowserPause;
 use crate::agent_browser::sites::Verdict;
+use crate::locks::lock_or_recover;
 
 /// How long after its own input haex-vault takes an input the marker reports for its own: the report
 /// comes back over the browser's pipe after the input event.
@@ -53,9 +54,7 @@ impl Drop for Inputting<'_> {
 
 impl Session {
     fn own_input(&self) -> std::sync::MutexGuard<'_, OwnInput> {
-        self.own_input
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.own_input)
     }
 
     /// Who has the browser: `None` while the agent steers.
@@ -127,12 +126,7 @@ impl Session {
             return false;
         }
         let mut tabs = self.tabs.lock().await;
-        let mut loaded = std::mem::take(
-            &mut *self
-                .loaded_while_paused
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        );
+        let mut loaded = std::mem::take(&mut *lock_or_recover(&self.loaded_while_paused));
         for tab in std::mem::take(&mut tabs.open) {
             let allowed = match tab.url().await {
                 Ok(url) => self.allowed(&tab.id, loaded.remove(&tab.id), url).await,
@@ -170,10 +164,7 @@ impl Session {
 
     /// Notes that tab `tab` began to load `url` while the user had the browser.
     pub(super) fn loaded_while_paused(&self, tab: &str, url: &str) {
-        self.loaded_while_paused
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(tab.to_owned(), url.to_owned());
+        lock_or_recover(&self.loaded_while_paused).insert(tab.to_owned(), url.to_owned());
     }
 
     /// Shows the markers of the current documents as `paused` or not. A page waiting for a slow

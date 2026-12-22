@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -21,6 +21,7 @@ use uuid::Uuid;
 use super::http::{self, Head, MAX_HEAD};
 use super::range::{span, Span};
 use crate::files::streaming::StreamingSource;
+use crate::locks::lock_or_recover;
 
 /// The most of a body held in memory at once.
 pub const CHUNK: usize = 256 * 1024;
@@ -77,7 +78,7 @@ impl MediaServer {
     }
 
     fn grants(&self) -> MutexGuard<'_, HashMap<String, Grant>> {
-        self.grants.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.grants)
     }
 
     /// The origin of the server: scheme, host and port, without a trailing `/`. The policy of an
@@ -216,9 +217,7 @@ async fn serve(mut stream: TcpStream, grants: Grants) -> std::io::Result<()> {
         return write(&mut stream, &http::empty(405, "Method Not Allowed")).await;
     }
     let grant = http::route_of(&head.path).and_then(|(scope, token)| {
-        grants
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&grants)
             .get(token)
             .filter(|grant| grant.scope.as_deref() == scope)
             .map(|grant| (Arc::clone(&grant.source), grant.cancel.clone()))

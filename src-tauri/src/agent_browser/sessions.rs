@@ -7,7 +7,7 @@
 //! "Zurückgeben" (FR-017, [`BrowserSessions::control`]).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -15,6 +15,7 @@ use ts_rs::TS;
 use super::session::{Front, Session};
 use super::tab::OnStop;
 use crate::caller::Caller;
+use crate::locks::lock_or_recover;
 
 /// The window hears that the sessions changed (`agent-browser-sessions-changed`).
 pub const EVENT_SESSIONS_CHANGED: &str = "agent-browser-sessions-changed";
@@ -133,20 +134,11 @@ fn key(caller: &Caller) -> Option<String> {
 impl BrowserSessions {
     /// Sets how the window hears of changes; called from `setup()`.
     pub fn set_changed(&self, changed: Changed) {
-        *self
-            .shared
-            .changed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(changed);
+        *lock_or_recover(&self.shared.changed) = Some(changed);
     }
 
     fn changed(&self) {
-        let changed = self
-            .shared
-            .changed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let changed = lock_or_recover(&self.shared.changed).clone();
         if let Some(changed) = changed {
             changed();
         }
@@ -160,11 +152,7 @@ impl BrowserSessions {
     ) -> Result<Arc<Session>, NoSession> {
         let key = key(caller).ok_or(NoSession::NotAnAgent)?;
         let session = {
-            let mut entries = self
-                .shared
-                .entries
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut entries = lock_or_recover(&self.shared.entries);
             match entries.get(&key) {
                 Some(Entry::Live(session)) => return Ok(Arc::clone(session)),
                 Some(Entry::Stopped) => return Err(NoSession::Stopped),
@@ -214,11 +202,7 @@ impl BrowserSessions {
 
     /// Takes the live session `id` out of the registry, leaving `then` in its place (or nothing).
     fn take(&self, id: &str, stopped: bool) -> Option<Arc<Session>> {
-        let mut entries = self
-            .shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut entries = lock_or_recover(&self.shared.entries);
         let key = entries.iter().find_map(|(key, entry)| match entry {
             Entry::Live(session) if session.id == id => Some(key.clone()),
             _ => None,
@@ -256,16 +240,13 @@ impl BrowserSessions {
         if command == BrowserControl::Stop {
             return self.stop(id).await;
         }
-        let session = self
-            .shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .find_map(|entry| match entry {
-                Entry::Live(session) if session.id == id => Some(Arc::clone(session)),
-                _ => None,
-            });
+        let session =
+            lock_or_recover(&self.shared.entries)
+                .values()
+                .find_map(|entry| match entry {
+                    Entry::Live(session) if session.id == id => Some(Arc::clone(session)),
+                    _ => None,
+                });
         let Some(session) = session else {
             return false;
         };
@@ -293,12 +274,7 @@ impl BrowserSessions {
         let Some(key) = key(caller) else {
             return;
         };
-        let entry = self
-            .shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&key);
+        let entry = lock_or_recover(&self.shared.entries).remove(&key);
         match entry {
             Some(Entry::Live(session)) => {
                 self.changed();
@@ -313,11 +289,7 @@ impl BrowserSessions {
         let Some(key) = key(caller) else {
             return;
         };
-        let mut entries = self
-            .shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut entries = lock_or_recover(&self.shared.entries);
         if matches!(entries.get(&key), Some(Entry::Stopped)) {
             entries.remove(&key);
         }
@@ -331,10 +303,7 @@ impl BrowserSessions {
             let Some(shared) = shared.upgrade() else {
                 return false;
             };
-            let live: Vec<Arc<Session>> = shared
-                .entries
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            let live: Vec<Arc<Session>> = lock_or_recover(&shared.entries)
                 .values()
                 .filter_map(|entry| match entry {
                     Entry::Live(session) => Some(Arc::clone(session)),
@@ -349,10 +318,7 @@ impl BrowserSessions {
     /// Whether a live session holds the page target `target`; the tracker filters of the pages no
     /// session holds are the browser's own ([`super::filter_watch`]).
     pub fn owns_target(&self, target: &str) -> bool {
-        self.shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.shared.entries)
             .values()
             .any(|entry| match entry {
                 Entry::Live(session) => session.tab_of_target(target).is_some(),
@@ -362,11 +328,7 @@ impl BrowserSessions {
 
     /// The running sessions, for the sessions bar.
     pub fn list(&self) -> Vec<BrowserSessionView> {
-        let mut views: Vec<BrowserSessionView> = self
-            .shared
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        let mut views: Vec<BrowserSessionView> = lock_or_recover(&self.shared.entries)
             .values()
             .filter_map(|entry| match entry {
                 Entry::Live(session) => Some(session.view()),

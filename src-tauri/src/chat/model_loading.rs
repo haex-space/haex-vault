@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models as models_store;
@@ -371,9 +372,7 @@ pub async fn active_model_info(
     chat: State<'_, ChatState>,
 ) -> Result<Option<LoadedModelInfo>> {
     let session = {
-        let guard = chat.session.lock().map_err(|e| HaexError::CrdtInit {
-            reason: format!("chat.session mutex poisoned: {e}"),
-        })?;
+        let guard = lock_or_recover(&chat.session);
         guard.clone()
     };
     let Some(session) = session else {

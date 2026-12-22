@@ -40,6 +40,7 @@ use crate::files::peer::wire::{
 };
 use crate::files::share::FEATURE;
 use crate::files::transfer::local::Removal;
+use crate::locks::lock_or_recover;
 use crate::remote_storage::local::LocalStore;
 use crate::sync::endpoint::NodeTasks;
 use crate::sync::foreign_auth::{Local, SeenGenerations};
@@ -113,7 +114,7 @@ impl ServeContext {
     }
 
     fn write_lock(&self, path: &Path) -> Arc<tokio::sync::Mutex<()>> {
-        let mut locks = self.write_locks.lock().unwrap_or_else(|e| e.into_inner());
+        let mut locks = lock_or_recover(&self.write_locks);
         Arc::clone(
             locks
                 .entry(path.to_owned())
