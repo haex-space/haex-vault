@@ -166,7 +166,7 @@ export async function runCli(
             : [
                 {
                   name,
-                  status: 'skipped',
+                  status: 'skipped' as const,
                   durationMs: 0,
                   steps: [],
                   skipReason: exclusion.reason,
@@ -185,10 +185,10 @@ export async function runCli(
     facts: Partial<RunFacts> &
       Pick<RunFacts, 'outcome' | 'application' | 'expected'>,
   ): number => {
-    const report = buildReport(
-      { ...base, ...facts },
-      [...readResults(runDir), ...explicitlySkipped],
-    )
+    const report = buildReport({ ...base, ...facts }, [
+      ...readResults(runDir),
+      ...explicitlySkipped,
+    ])
     for (const line of formatSummary(report)) deps.print(line)
     if (env.GITHUB_ACTIONS === 'true') {
       for (const line of annotations(report)) deps.print(line)
