@@ -39,7 +39,11 @@ function showServers(): void {
 watch(
   () => store.error,
   (error) => {
-    if (error) toast.error(`${t('settings.federation.loadFailed')}: ${error}`)
+    // Every open settings window watches the same store: one toast for all of them.
+    if (error)
+      toast.error(`${t('settings.federation.loadFailed')}: ${error}`, {
+        id: 'sync-devices-load-failed',
+      })
   },
   { immediate: true },
 )

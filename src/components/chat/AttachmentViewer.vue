@@ -8,6 +8,7 @@
  */
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { TextContent } from '@bindings/TextContent'
+import { toast } from 'vue-sonner'
 import { viewerKind } from '~/lib/files/viewerKind'
 
 const props = defineProps<{ file: ChatPeerAttachment }>()
@@ -34,7 +35,8 @@ const shown = computed(() =>
 )
 const text = ref<TextContent | null>(null)
 const url = ref<string | null>(null)
-const failed = ref<string | null>(null)
+/** The file could not be read; the reason was a toast. */
+const failed = ref(false)
 
 function dropUrl() {
   const current = url.value
@@ -54,7 +56,7 @@ watch(
   async (id) => {
     text.value = null
     dropUrl()
-    failed.value = null
+    failed.value = false
     unplayable.value = false
     try {
       if (kind.value === 'text') {
@@ -66,7 +68,9 @@ watch(
         else if (opened.url) void releaseAsync(opened.url).catch(() => {})
       }
     } catch (cause) {
-      if (id === props.file.id) failed.value = failureText(cause)
+      if (id !== props.file.id) return
+      failed.value = true
+      toast.error(failureText(cause))
     }
   },
   { immediate: true },
@@ -109,15 +113,8 @@ onMounted(() => panel.value?.focus())
       />
     </div>
     <div class="relative min-h-0 flex-1 overflow-auto">
-      <p
-        v-if="failed"
-        class="p-6 text-center text-sm text-muted-foreground"
-        data-testid="chat-attachment-viewer-failed"
-      >
-        {{ failed }}
-      </p>
       <FilesViewerContent
-        v-else-if="shown"
+        v-if="!failed && shown"
         :kind="shown"
         :text="text"
         :url="url"

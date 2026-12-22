@@ -82,6 +82,25 @@ async fn the_rule_trash_keeps_the_path_and_rename_makes_folders() {
 }
 
 #[tokio::test]
+async fn a_rename_does_not_replace_a_file_at_the_new_name() {
+    let (_dir, root) = folder();
+    std::fs::write(root.join("a.txt"), "moved").unwrap();
+    // A file that appeared after the plan, or one the plan does not know by this spelling.
+    std::fs::write(root.join("b.txt"), "unseen").unwrap();
+    let place = DevicePlace::with_rule_trash(&root);
+    let error = place.rename("a.txt", "b.txt").await.unwrap_err();
+    assert_eq!(error.code, FilesErrorCode::Exists);
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.txt")).unwrap(),
+        "moved"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("b.txt")).unwrap(),
+        "unseen"
+    );
+}
+
+#[tokio::test]
 async fn a_failed_move_into_the_trash_leaves_the_original() {
     let (_dir, root) = folder();
     std::fs::write(root.join("x.txt"), "x").unwrap();

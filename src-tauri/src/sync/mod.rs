@@ -25,6 +25,7 @@ pub mod inbound;
 pub mod keys;
 pub mod legacy_park_import;
 pub mod link;
+pub mod list_merge;
 pub mod outbound;
 pub mod peer_schema;
 pub mod presence;

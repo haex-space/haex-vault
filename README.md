@@ -123,6 +123,8 @@ that provider to be reachable.
 
 Download an installer or APK from the [latest GitHub release](https://github.com/haex-space/haex-vault/releases/latest). HaexVault currently targets Linux, macOS, Windows and Android. On first launch, create a vault or link this device to one you already use.
 
+Every file of a release has a build provenance attestation. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify <file> --repo haex-space/haex-vault` checks that the release workflow of this repository built the file from the tagged commit.
+
 The project is under active development. Installer availability and feature coverage can change between releases; check the release notes for the current build.
 
 ## Build from source
@@ -327,8 +329,9 @@ settings (Settings → Secrets and variables → Actions):
 | `ANDROID_KEY_PASSWORD` | secret   | the keystore password                                                  |
 | `ANDROID_CERT_SHA256`  | variable | the certificate's SHA-256 fingerprint (public), as `keytool` prints it |
 
-A release (see "Releasing" below) builds the signed APKs and checks their
-certificate against `ANDROID_CERT_SHA256`. Raise the version for every
+A release (see "Releasing" below) builds the APKs unsigned, signs them in a
+separate job that runs no code of the project, and checks their certificate
+against `ANDROID_CERT_SHA256`. Raise the version for every
 release: Android installs an APK over the previous one only with a higher
 version code, which Tauri derives from the version. Starting
 `android-release.yml` by hand builds and checks the APKs without a release
@@ -356,10 +359,13 @@ A release is a tag `v<version>` on a commit of `main`:
 The tag starts `.github/workflows/release.yml`. It first checks that the tag
 is on `main` and equals the version, then runs, side by side, the whole CI
 (including the Android end-to-end suite and the Windows and macOS platform
-probes, which branch protection leaves optional), the desktop installers and
-the signed APKs. Only when every job passed does it create the GitHub release
-and attach all files with `SHA256SUMS.txt`; until then no release exists. A
-flaky job is repeated with "Re-run failed jobs" of the run.
+probes, which branch protection leaves optional), the desktop installers, the
+signed APKs, the llama.cpp engine with a real model on Windows and macOS
+(`llamacpp-platforms.yml`) and the tests the CI skips because they need a real
+model (`model-suites.yml`). Only when every job passed does it attest the build
+provenance of every file, create the GitHub release and attach all files with
+`SHA256SUMS.txt`; until then no release exists. A flaky job is repeated with
+"Re-run failed jobs" of the run.
 
 ### Desktop releases
 

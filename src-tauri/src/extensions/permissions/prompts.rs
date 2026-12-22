@@ -37,6 +37,12 @@ pub struct PermissionRequestEvent {
     pub declared: bool,
     /// Remembered for this device only (shell); every other kind for every own device.
     pub device_scoped: bool,
+    /// For `web`: the class of a target that is not public, `loopback` (a program on this
+    /// device) or `localNetwork` (a device in the own network), and whether it names every port.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address_class: Option<String>,
+    pub all_ports: bool,
     /// A `database` target of an extension that is not installed: only "Verweigern" is offered.
     pub target_missing: bool,
     /// Raised while the agent called a tool of the extension (spec 018, research R11): the

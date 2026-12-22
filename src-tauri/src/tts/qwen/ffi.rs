@@ -276,10 +276,14 @@ impl Drop for Handles {
         release("gen", || unsafe {
             sys::mtmd_helper_gen_audio_free(self.gen.as_ptr())
         });
+        // SAFETY: owned here and freed once; the helper built on it is already freed.
         release("mtmd", || unsafe { sys::mtmd_free(self.mtmd.as_ptr()) });
+        // SAFETY: owned here and freed once; the helper built on it is already freed.
         release("context", || unsafe {
             sys::llama_free(self.context.as_ptr())
         });
+        // SAFETY: owned here and freed once; the context and the audio part built on it are
+        // already freed.
         release("model", || unsafe {
             sys::llama_model_free(self.model.as_ptr())
         });
@@ -324,6 +328,7 @@ pub struct VoiceBitmap(NonNull<sys::mtmd_bitmap>);
 // SAFETY: a bitmap is plain data owned by this value; after creation it is only read (during
 // `set_input`, under the model's lock), so it may move and be shared between threads.
 unsafe impl Send for VoiceBitmap {}
+// SAFETY: as for `Send`: after creation the bitmap is only read, so threads may share it.
 unsafe impl Sync for VoiceBitmap {}
 
 impl VoiceBitmap {

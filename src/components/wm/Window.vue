@@ -222,7 +222,7 @@ const RESIZE_HANDLES: { direction: ResizeDirection; class: string }[] = [
 
 <template>
   <div
-    v-show="!window.minimized"
+    v-show="!window.minimized && window.workspaceId === wm.activeWorkspaceId"
     ref="frame"
     class="absolute flex flex-col overflow-hidden rounded-lg border bg-background shadow-lg"
     :class="

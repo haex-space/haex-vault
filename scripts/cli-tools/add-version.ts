@@ -1,6 +1,14 @@
 // Maintainer script (spec 094 FR-006, FR-009): puts one release of a delegate tool into
 // `src-tauri/src/cli_tools/catalog.json`, the tested-version list haex-vault ships.
 //
+// Maintainability exception (spaex 500-LoC rule): the one maintainer script where trust in a vendor
+// release is established. It holds the download, signature check and measuring for each of the
+// three vendors, the containment gate and `main`; the pure parts are already in `lib/entry.ts`.
+// Split plan: one module per vendor under `scripts/cli-tools/lib/` (`claude.ts`: `claudeManifest`,
+// `gpg`; `codex.ts`: `measureCodexAsset`, `codexRelease`; `abacus.ts`: the download, listing and
+// unpacking helpers, `verifyBundle`, `abacusRelease`), the containment gate (`runContainmentCheck`,
+// `measureContainment`) in `containment.ts`; argument parsing and `main` stay here.
+//
 //   node scripts/cli-tools/add-version.ts --vendor claude --version 2.1.311
 //   node scripts/cli-tools/add-version.ts --vendor codex  --version 0.169.0
 //   node scripts/cli-tools/add-version.ts --vendor abacusai --version 2.10.23 \

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * "Verlauf" of the agent (spec 072 FR-002a): every agent session with its title and age, newest
- * first; open, rename and delete with confirmation. Presentational: the state and the actions live
+ * first; open, rename and delete with confirmation. Its button is in the window's header
+ * (`lib/chat/header.ts`) and sets `open`; the list hangs from the agent's header row, which it is
+ * anchored to. Presentational: the state and the actions live
  * in `useThreadSidebar` and the tab actions (`useChatTab`), as before in the thread sidebar.
  * Its search field searches the transcripts of spoken sessions (spec 066 T127); a hit opens the
  * session's transcript at that entry. On a small screen the list is a drawer instead of a popover:
@@ -11,7 +13,6 @@
 import {
   computed,
   nextTick,
-  ref,
   shallowRef,
   watch,
   type ComponentPublicInstance,
@@ -51,7 +52,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const open = ref(false)
+/** The list is open; the header's "Verlauf" button sets it, a pick or a click beside the list closes it. */
+const open = defineModel<boolean>('open', { default: false })
 const wm = useWindowManagerStore()
 const compact = computed(() => wm.compact)
 /** The list is written once and shown in the popover or, on a small screen, in the drawer. */
@@ -92,6 +94,17 @@ watch(
     if (message) toast.error(message)
   },
 )
+
+/** A press on the header's "Verlauf" button is not "beside the list": the button closes it itself. */
+function keepForHeaderButton(event: Event) {
+  const target = (event as CustomEvent<{ originalEvent: Event }>).detail
+    ?.originalEvent.target
+  if (
+    target instanceof Element &&
+    target.closest('[data-header-control="history"]')
+  )
+    event.preventDefault()
+}
 
 function select(id: string) {
   open.value = false
@@ -275,24 +288,14 @@ watch(
   </DefineList>
 
   <ShadcnPopover v-model:open="open">
-    <ShadcnPopoverTrigger as-child>
-      <UiButton
-        variant="ghost"
-        size="sm"
-        class="gap-2"
-        data-testid="chat-history"
-        :aria-label="t('chat.agent.history')"
-      >
-        <Icon name="lucide:history" class="h-4 w-4" />
-        <span class="hidden @md:inline">{{ t('chat.agent.history') }}</span>
-      </UiButton>
-    </ShadcnPopoverTrigger>
+    <ShadcnPopoverAnchor class="size-0" />
     <ShadcnPopoverContent
       v-if="!compact"
       align="end"
       class="flex max-h-[70vh] w-80 flex-col gap-1 overflow-y-auto p-2"
       data-testid="chat-history-panel"
       :aria-label="t('chat.threads.title')"
+      @interact-outside="keepForHeaderButton"
     >
       <ReuseList />
     </ShadcnPopoverContent>

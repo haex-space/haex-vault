@@ -7,10 +7,13 @@
  * Requests that arrive together wait in line.
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ContactShareConfirmRequest } from '@bindings/ContactShareConfirmRequest'
 import type { ShareSelection } from '~/lib/contacts/share'
 
+const { t } = useI18n()
+const { errString } = useErrorString()
 const queue = ref<ContactShareConfirmRequest[]>([])
 const current = computed(() => queue.value[0])
 const CONFIRM_TIMEOUT_MS = 120_000
@@ -64,7 +67,10 @@ async function answerAsync(selection: ShareSelection | null) {
     requestId: request.requestId,
     selection,
   }).catch((error: unknown) => {
-    console.error('[contacts] answering the share confirmation failed', error)
+    toast.error(t('errors.answerFailed'), {
+      id: 'contact-share-confirm-answer',
+      description: errString(error),
+    })
   })
 }
 </script>

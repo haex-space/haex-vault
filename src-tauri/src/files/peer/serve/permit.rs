@@ -13,6 +13,7 @@ use crate::files::share::store::{self, FileShareRow};
 use crate::files::share::{device_access, served, FileShareLevel};
 use crate::files::SourceRef;
 use crate::remote_storage::local_fs::resolve;
+use crate::remote_storage::StorageError;
 
 /// Checks a request about the upload `upload_id` again, with the root and path it began with.
 pub(super) async fn again(
@@ -124,14 +125,21 @@ pub(super) async fn locate(
         _ => return Err(FailCode::Refused),
     };
     check::at_root(&request.op, &at.key)?;
-    // Inside its root, links resolved; a new name resolves to where it would be.
-    let resolved = resolve(&at.root, &at.key).map_err(ops::fail_of);
+    // Inside its root, links resolved; a new name resolves to where it would be. Both read the
+    // file system, so they run off the async threads.
+    let writes = request.op.writes();
+    let (root, key, path, places) = (at.root.clone(), at.key.clone(), at.path(), ctx.own.clone());
+    let resolved = tokio::task::spawn_blocking(move || {
+        let real = resolve(&root, &key)?;
+        Ok::<_, StorageError>(places.touches(&real, writes) || places.contains_resolved(&path))
+    })
+    .await
+    .map_err(|_| FailCode::Internal)?
+    .map_err(ops::fail_of);
     if let Some((row, _)) = &grant {
         served::note_source(&ctx.db, row, resolved.is_ok()).await;
     }
-    let real = resolved?;
-    let writes = request.op.writes();
-    let own = ctx.own.touches(&real, writes) || ctx.own.contains_resolved(&at.path());
+    let own = resolved?;
     check::own_data(peer.mode, request.caller, writes, own)?;
     Ok(Target::Device(at))
 }

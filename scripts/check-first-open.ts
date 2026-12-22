@@ -59,3 +59,12 @@ test('the wizard of spec 002 is gone: no route, no middleware, no wizard steps',
     assert.throws(() => readFileSync(gone), { code: 'ENOENT' }, gone)
   }
 })
+
+test('a first open whose device information cannot be read says why only in its toast', () => {
+  const sheet = readFileSync(
+    'src/components/onboarding/FirstOpenSheet.vue',
+    'utf8',
+  )
+  assert.match(sheet, /toast\.error\(`\$\{t\('errors\.deviceInfoFailed'\)\}/)
+  assert.doesNotMatch(sheet, /loadFailed\.description/)
+})

@@ -17,6 +17,13 @@
 //
 // Extracted from `scripts/check-chat-state.ts` for spec 013 (specs/013-vault-lifecycle-isolation,
 // tasks T005), as that file's own header required before another case could be added.
+//
+// Maintainability exception (spaex 500-LoC rule): `createChatState` is one function of about 300
+// lines that builds the module resolver for the page and hands its `<script setup>` every global it
+// reads, in the page's order; cutting it would only spread that wiring. The loader already lives in
+// `composable-sandbox.ts`. Split plan: move `createTauriDouble` with `DEFAULT_INVOKE_HANDLERS` to
+// `chat-state-tauri.ts` and `createRecordingTabRouter` to `chat-state-tab-router.ts`, next to
+// `chat-state-wm-tab.ts`; `createChatState` and `flush` stay.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve as resolvePath } from 'node:path'

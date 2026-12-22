@@ -144,7 +144,10 @@ pub async fn agent_browser_path_set<R: Runtime>(
 ) -> Result<()> {
     let path = args.path.filter(|path| !path.trim().is_empty());
     if let Some(path) = &path {
-        if !Path::new(path).is_absolute() || !Path::new(path).is_file() {
+        let is_file = tokio::fs::metadata(path)
+            .await
+            .is_ok_and(|meta| meta.is_file());
+        if !Path::new(path).is_absolute() || !is_file {
             return Err(HaexError::InvalidInput {
                 reason: "not a program on this device".to_owned(),
             });

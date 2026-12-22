@@ -88,6 +88,50 @@ fn haex_files_uses_action_instead_of_operation() {
 }
 
 #[test]
+fn a_web_entry_may_connect_and_name_a_class_and_any_port() {
+    let result = declared(json!({
+        "web": [
+            { "target": "loopback+http://127.0.0.1:*/*", "action": "connect" },
+            { "target": "lan+https://nas.local:8443/*", "operation": "CONNECT" },
+            { "target": "https://example.org/*", "action": "get" }
+        ]
+    }));
+    assert_eq!(
+        kinds_and_actions(&result),
+        vec![
+            (
+                PermissionKind::Web,
+                Action::Connect,
+                "loopback+http://127.0.0.1:*/*".to_string()
+            ),
+            (
+                PermissionKind::Web,
+                Action::Connect,
+                "lan+https://nas.local:8443/*".to_string()
+            ),
+            (
+                PermissionKind::Web,
+                Action::Method("GET".to_string()),
+                "https://example.org/*".to_string()
+            ),
+        ]
+    );
+    assert!(result.invalid.is_empty());
+}
+
+#[test]
+fn a_class_target_that_contradicts_its_host_or_names_any_port_of_the_internet_is_invalid() {
+    let result = declared(json!({
+        "web": [
+            { "target": "lan+http://127.0.0.1/*", "action": "connect" },
+            { "target": "https://example.org:*/*", "action": "connect" }
+        ]
+    }));
+    assert!(result.declared.is_empty());
+    assert_eq!(result.invalid.len(), 2);
+}
+
+#[test]
 fn spellings_are_unified() {
     let result = declared(json!({
         "web": [{ "target": "example.org", "operation": "get" }],

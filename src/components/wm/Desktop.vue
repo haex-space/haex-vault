@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The window manager's desktop area: every window of the active workspace, plus the dock with the
+ * The window manager's desktop area: every window of the active workspace (and, hidden, those of
+ * other workspaces already shown, research R8), plus the dock with the
  * Launcher, window-overview and workspace-overview entries (spec 015-workspace-shell, T023, T030,
  * T040, T049, FR-002, FR-011, FR-022; spec 045, FR-001).
  *
@@ -19,8 +20,13 @@
  * FR-015).
  */
 import { computed, useTemplateRef, watch } from 'vue'
+import { windowsToRender } from '~/lib/wm/layoutState'
 
 const wm = useWindowManagerStore()
+// Those of other workspaces already shown stay mounted; `WmWindow` hides them (research R8).
+const windows = computed(() =>
+  windowsToRender(wm, (tabId) => wm.runtimeFor(tabId).mounted),
+)
 const { width: viewportWidth } = useWindowSize()
 const windowArea = useTemplateRef<HTMLElement>('windowArea')
 const { width, height } = useElementSize(windowArea)
@@ -63,7 +69,7 @@ const backgroundStyle = computed(() =>
   >
     <div ref="windowArea" class="relative isolate min-h-0 min-w-0 flex-1">
       <WmWindow
-        v-for="win in wm.windowsInActiveWorkspace"
+        v-for="win in windows"
         :key="win.id"
         :window="win"
         :active="win.id === wm.activeWindowId"

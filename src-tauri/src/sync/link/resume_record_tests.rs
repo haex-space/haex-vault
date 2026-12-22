@@ -7,7 +7,7 @@ fn record() -> ResumeRecord {
         link_id: [1; 32],
         host_endpoint: [2; 32],
         host_addr: vec![3, 4, 5],
-        resume_secret: [6; 32],
+        resume_secret: [6; 32].into(),
         total: 1_000,
         done: 0,
         started_at: 42,

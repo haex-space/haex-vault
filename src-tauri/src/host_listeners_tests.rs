@@ -1,8 +1,9 @@
 //! Tests for the set of the host's own ports (spec 123 FR-015). Ports come from the OS (port 0)
 //! so the tests never collide with each other or with a running app.
 
-use super::{bind_std, bind_tcp, is_own};
+use super::{bind_std, bind_tcp, is_own, is_own_interface_address, reaches_own_listener_with};
 use crate::net_class::AddressClass::{self, LocalNetwork, Loopback, Public};
+use std::net::IpAddr;
 
 fn is_own_port(port: u16) -> bool {
     is_own(Loopback, port)
@@ -91,4 +92,50 @@ async fn an_unspecified_bind_is_reachable_through_a_network_address() {
     );
     drop(listener);
     assert!(!is_own(LocalNetwork, port), "port {port} was released");
+}
+
+const PUBLIC_OWN: &str = "2001:db8::7";
+
+fn ip(text: &str) -> IpAddr {
+    text.parse().expect("address")
+}
+
+#[tokio::test]
+async fn a_public_address_of_the_device_reaches_a_listener_open_to_the_network() {
+    let listener = bind_tcp(("0.0.0.0", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert!(
+        reaches_own_listener_with(ip(PUBLIC_OWN), port, |address| address == ip(PUBLIC_OWN)),
+        "the device's own public address on port {port} reaches the wildcard listener"
+    );
+    assert!(
+        !reaches_own_listener_with(ip("2001:db8::8"), port, |address| address == ip(PUBLIC_OWN)),
+        "another public host with the same port number is not the host's own listener"
+    );
+}
+
+#[tokio::test]
+async fn a_public_address_of_the_device_does_not_reach_a_loopback_only_listener() {
+    let listener = bind_tcp(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    assert!(
+        !reaches_own_listener_with(ip(PUBLIC_OWN), port, |_| true),
+        "a listener bound to 127.0.0.1 is not reachable through another address of the device"
+    );
+}
+
+#[test]
+fn a_port_nobody_listens_on_never_asks_the_interfaces() {
+    let asked = std::cell::Cell::new(false);
+    let reached = reaches_own_listener_with(ip(PUBLIC_OWN), 1, |_| {
+        asked.set(true);
+        true
+    });
+    assert!(!reached && !asked.get());
+}
+
+#[test]
+fn the_loopback_address_is_an_address_of_the_device() {
+    assert!(is_own_interface_address(ip("127.0.0.1")) || is_own_interface_address(ip("::1")));
+    assert!(!is_own_interface_address(ip("192.0.2.123")));
 }

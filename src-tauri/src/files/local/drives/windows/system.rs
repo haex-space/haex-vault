@@ -117,9 +117,9 @@ fn volume_names() -> Result<Vec<String>, DriveError> {
     let find = unsafe { FindFirstVolumeW(name.as_mut_ptr(), name.len() as u32) };
     if find == INVALID_HANDLE_VALUE {
         // SAFETY: reads the calling thread's last error, no pointers.
+        let error = unsafe { GetLastError() };
         return Err(DriveError::Failed(format!(
-            "FindFirstVolumeW failed: {}",
-            unsafe { GetLastError() }
+            "FindFirstVolumeW failed: {error}"
         )));
     }
     let mut names = Vec::new();

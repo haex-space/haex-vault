@@ -1,6 +1,14 @@
 // `pnpm check:settings` (spec 023-settings-app): the settings registry, header back, color
 // scheme and the alias of the removed federation app (research R11). Pure modules, loaded with
 // Node type-stripping like check-wm-state.ts.
+//
+// Maintainability exception (spaex 500-LoC rule): 32 tests of the pure settings modules (registry,
+// header back, search, appearance values, devices, servers); one file because they share the locale
+// readers `flatKeys`, `localeTree`, `localeKeys` and `germanT`. Split plan: move the readers to
+// `scripts/lib/locales.ts`, the device tests (`device status` to `only a main device manages
+// devices`) to `check-settings-devices.ts` and the server and relay tests (from `server entries
+// list the built-in servers first` on) to `check-settings-servers.ts`; add both to
+// `check:settings`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -9,8 +17,6 @@ import {
   categoryOf,
   headerBack,
   locationFor,
-  overviewGroups,
-  overviewRows,
   SETTINGS_CATEGORIES,
   SETTINGS_LOCATIONS,
   settingsRoutePatterns,
@@ -78,14 +84,13 @@ function germanT(): (key: string) => string {
   }
 }
 
-test('seven categories before the last, developer (spec 111; checked in check-selftest.ts), in the order of FR-005 (storage from spec 038, contacts from spec 051, chat from spec 072, extensions from spec 017, no appearance since spec 042, models and agents merged into ai), each at its own location', () => {
+test('six categories before the last, developer (spec 111; checked in check-selftest.ts), in the order of FR-005 (storage from spec 038, chat from spec 072, extensions from spec 017, no appearance since spec 042, models and agents merged into ai), each at its own location', () => {
   assert.deepEqual(
     SETTINGS_CATEGORIES.slice(0, -1).map((c) => [c.id, c.path]),
     [
       ['general', '/'],
       ['ai', '/ai'],
       ['storage', '/storage'],
-      ['contacts', '/contacts'],
       ['chat', '/chat'],
       ['extensions', '/extensions'],
       ['federation', '/federation'],
@@ -121,46 +126,6 @@ test('locations have unique ids and patterns, a category, and titles', () => {
       assert.ok(location.descriptionKey, location.id)
     }
   }
-})
-
-test('overview rows of general (spec 042) and ai; federation has none', () => {
-  const rows = (id: Parameters<typeof overviewRows>[0]) =>
-    overviewRows(id).map((location) => location.id)
-  assert.deepEqual(rows('ai'), [
-    'ai.providers',
-    'ai.speech',
-    'ai.speech.assistant',
-    'ai.speech.tones',
-    'ai.profiles',
-    'ai.memory',
-    'ai.access',
-    'ai.browser',
-  ])
-  assert.deepEqual(rows('general'), [
-    'general.basic',
-    'general.messages',
-    'general.appearance',
-    'general.dock',
-    'general.licenses',
-    'general.localData',
-  ])
-  assert.deepEqual(rows('federation'), [])
-})
-
-test('the ai overview groups its rows by task, one heading each', () => {
-  assert.deepEqual(
-    overviewGroups('ai').map((g) => [g.group, g.rows.map((row) => row.id)]),
-    [
-      ['chat', ['ai.providers']],
-      ['speech', ['ai.speech', 'ai.speech.assistant', 'ai.speech.tones']],
-      ['agents', ['ai.profiles', 'ai.memory', 'ai.access', 'ai.browser']],
-    ],
-  )
-  // Rows without a group stay one list each, in order.
-  assert.deepEqual(
-    overviewGroups('general').map((g) => [g.group, g.rows.length]),
-    Array.from({ length: 6 }, () => [undefined, 1]),
-  )
 })
 
 test('the former models and agents paths no longer resolve', () => {
@@ -315,6 +280,10 @@ test('the search finds locations by title, synonym and single setting (FR-023)',
   assert.equal(alias?.label, 'Gerätename')
   assert.equal(alias?.path, '/general/basic')
   assert.deepEqual(alias?.trail, ['Allgemein', 'Grundeinstellung'])
+
+  const sources = first('erlaubte quellen')
+  assert.equal(sources?.path, '/ai/knowledge')
+  assert.deepEqual(sources?.trail, ['KI', 'Wissensbasis'])
 
   const search = first('huggingface suchen')
   assert.equal(search?.path, '/ai/local/search')

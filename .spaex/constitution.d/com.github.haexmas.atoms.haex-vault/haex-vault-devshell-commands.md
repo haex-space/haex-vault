@@ -34,3 +34,17 @@ different version than CI uses. The agent SHOULD run them through
 5. When a command fails with `node: not found`, `tauri: not found` or a GTK/WebKit
    linker error, first check that it ran through `nix develop --command` (the variable
    `IN_NIX_SHELL` is set inside the devShell) before looking for another cause.
+6. Cargo runs of reviews, tests and CI-parity checks in a worktree go through
+   `nix develop --command pnpm worktrees cargo <args>`. It builds in ONE target shared by
+   every worktree (`<repo>/.worktrees/.targets/shared`) with `CARGO_INCREMENTAL=0` and
+   `CARGO_PROFILE_DEV_DEBUG=line-tables-only`. Do not copy or reflink the primary checkout's
+   `src-tauri/target` into a worktree for such a run, and do not put `CARGO_INCREMENTAL=0`
+   in `.cargo/config.toml` (`tauri dev` wants incremental builds). Only a worktree in which
+   someone runs `tauri dev` gets its own target.
+7. The shared target still grows, because the workspace crate's hash includes its path: every
+   worktree and feature set links its own copy of each integration test, 0.5 to 3.7 GB each
+   with full debug info. When the disk runs low, delete the test executables in
+   `.worktrees/.targets/shared/debug/deps` (no extension, over 20 MB, untouched for more than
+   90 minutes) and `debug/incremental` while no `cargo` or `rustc` runs; Cargo rebuilds them.
+   `pnpm worktrees prune` lists the worktrees whose pull request is merged or closed (add
+   `--remove` to delete them); remove such a worktree before it keeps a target of its own.

@@ -198,8 +198,9 @@ platform the spec names.
   list for sockets and the host sends none (spec Assumptions).
 - **Sub-protocols**: the extension offers a list; the server's choice comes back in the open answer; a choice that was
   not offered fails the handshake.
-- **Ping**: `tungstenite` answers pings automatically when the stream is read; the host sends none of its own and
-  closes no idle connection.
+- **Ping**: `tungstenite` answers pings automatically when the stream is read. The host also pings every 30 s and
+  closes a connection from which nothing came for 60 s (FR-023), and a full window nobody acknowledges for 60 s
+  (FR-022); the times are `limits::Timing`, shortened in tests. The 60 s run only while the host reads.
 - **Close**: the host sends a close frame with the extension's code and reason and waits at most 2 s for the answer.
 - **Certificates**: no override, the verifier of mail and HTTP.
 

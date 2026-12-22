@@ -205,7 +205,7 @@ state is invalid; put a file back and the next run continues.
       only for files); a missing parent is `folderGone`; a path under a missing mount root is an `Unreachable` error,
       while the same missing path under an existing root is `folderGone`. `mount_root` is a pure function tested on
       strings (`/media/anna/STICK/a/b.txt`, `/run/media/anna/STICK/…`, `/mnt/disk/…`, `/Volumes/Disk/…`,
-      `D:\x\y.txt`, `/storage/1A2B-3C4D/…`, `/home/anna/x` has none); `source_check` takes the "does this root exist"
+      `D:\x\y.txt`, `/storage/1A2B-3C4D/…`, `/home/<user>/x` has none); `source_check` takes the "does this root exist"
       test as a parameter so it can be tested without a drive.
 - [x] T023 [P] [US2] In `run_tests.rs` add: renaming, moving and deleting the source file in turn ends each run with
       outcome `InvalidSource`, a reason key in the error, no copy and no deletion at the target, and the run is

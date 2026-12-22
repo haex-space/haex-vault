@@ -70,6 +70,30 @@ export function registerSettingsProviderHandlers(
         : { refreshError: changed.refreshError }),
     }
   })
+  on('settings.provider.setModelsHidden', async ({ input }) => {
+    await providers.setModelsHiddenAsync(
+      String(input.providerId),
+      Array.isArray(input.modelIds) ? input.modelIds.map(String) : [],
+      input.hidden === true,
+    )
+    return done
+  })
+  on('settings.provider.addModel', async ({ input }) => {
+    const added = await providers.addModelAsync(
+      String(input.providerId),
+      String(input.modelId),
+      typeof input.name === 'string' ? input.name : undefined,
+    )
+    return { modelId: added.id }
+  })
+  on('settings.provider.renameModel', async ({ input }) => {
+    await providers.renameModelAsync(String(input.modelId), String(input.name))
+    return done
+  })
+  on('settings.provider.removeModel', async ({ input }) => {
+    await providers.removeModelAsync(String(input.modelId))
+    return done
+  })
   on('settings.provider.signOut', async ({ input }) => {
     await providers.signOutCliDelegateAsync(input.vendor as DelegateVendor)
     return done

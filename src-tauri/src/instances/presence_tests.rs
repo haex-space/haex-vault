@@ -47,7 +47,9 @@ fn a_new_announce_runs_its_callback_again_once_the_first_drops() {
 /// While the first `announce`'s callback is still running (holding the exclusive lock), a second
 /// `announce` on another thread must not return; once the first callback finishes, the second
 /// returns without ever having run its own callback. Coordinated with channels, not sleeps,
-/// matching `vault_gate::drain_tests`'s own idiom for the same class of proof.
+/// matching `vault_gate::drain_tests`'s own idiom for the same class of proof. The first is
+/// released only after the second was refused the exclusive lock: a second that tried only later
+/// could land between the first's `unlock` and `lock_shared` and be alone, as `announce` allows.
 #[test]
 fn a_second_announce_on_another_thread_blocks_until_the_first_callback_finishes_then_skips_its_own()
 {
@@ -70,16 +72,24 @@ fn a_second_announce_on_another_thread_blocks_until_the_first_callback_finishes_
 
     let (second_ran_tx, second_ran_rx) = mpsc::channel::<()>();
     let (second_returned_tx, second_returned_rx) = mpsc::channel::<()>();
+    let (second_waiting_tx, second_waiting_rx) = mpsc::channel::<()>();
     let second_thread = std::thread::spawn(move || {
-        let presence = ProcessPresence::announce(&dir_path, || {
-            second_ran_tx
-                .send(())
-                .expect("report running (must never happen)");
-        })
+        let presence = ProcessPresence::announce_with(
+            &dir_path,
+            || {
+                second_ran_tx
+                    .send(())
+                    .expect("report running (must never happen)");
+            },
+            || second_waiting_tx.send(()).expect("report waiting"),
+        )
         .expect("second announce");
         second_returned_tx.send(()).expect("report returned");
         presence
     });
+    second_waiting_rx
+        .recv()
+        .expect("the second announce is refused the exclusive lock and waits");
 
     assert!(
         second_returned_rx.try_recv().is_err(),

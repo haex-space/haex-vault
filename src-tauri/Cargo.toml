@@ -140,6 +140,9 @@ vodozemac = { version = "=0.11.2", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 secp256k1 = "0.33"
 iroh = { version = "1.2", default-features = false, features = ["tls-ring"] }
+# The addresses of the device's own interfaces (host_listeners: a public address of the device
+# must not reach the host's own listeners). Already built for iroh's netwatch.
+netdev = "0.46"
 hkdf = "0.13"
 # Link code proofs (spec 024, R11): HMAC-SHA256 over the link transcript, and the
 # QR code the main device shows.
@@ -173,12 +176,14 @@ sha1 = "0.11"
 # signature and the certificates; `rsa`, `p256` (feature `ecdsa`) and `p384` verify them (a real pass is
 # RSA at the leaf and ECDSA P-384 above it; p384 is in the tree already through russh). All RustCrypto,
 # pure Rust with no native library, so the check builds for Android too. `cms` is a release candidate
-# (there is no final 0.3 yet), pinned to the newest one that is two weeks old.
+# (there is no final 0.3 yet), pinned to the newest one that is two weeks old. `rsa` is a release
+# candidate too and pinned with `=` to the one the lock holds: a bare pre-release requirement accepts
+# every later rc of 0.10.0.
 p256 = { version = "0.14", features = ["pkcs8", "pem", "ecdsa"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 x509-cert = { version = "0.3", default-features = false, features = ["std"] }
 cms = { version = "=0.3.0-rc.0", default-features = false, features = ["std"] }
-rsa = { version = "0.10.0-rc.18", features = ["std", "encoding"] }
+rsa = { version = "=0.10.0-rc.18", features = ["std", "encoding"] }
 der = "0.8"
 ed25519-dalek = { version = "3", features = ["pkcs8"] }
 pkcs1 = "0.8.0-rc.4"
@@ -229,11 +234,13 @@ haex-autofill = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0
 haex-passgen = { git = "https://github.com/haex-space/vault-sdk", rev = "7e2ea0cb3b4677b165e446d1d052da8c397f4065" }
 # haex-brain's PDF text (its T063n, research R7): one per-page extraction for the vault and the brain
 # CLI; brain-core names its result. brain-store ships the brain's numbered schema migrations, which
-# the vault runs through its own migration source (haex-brain T066). The three crates share one
-# revision of haexhub/haex-brain.
+# the vault runs through its own migration source (haex-brain T066). brain-kb is the facade the
+# vault's port adapters serve (its `Env`, haex-brain T067). The four crates share one revision of
+# haexhub/haex-brain.
 brain-sources = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 brain-core = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
+brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
 
@@ -251,7 +258,7 @@ minijinja-contrib = { version = "2", optional = true, features = ["pycompat"] }
 # transitively. The extra `sync` and `fs` features are cheap. `net` is for
 # the cli_delegate approval-bridge IPC hop (Unix domain socket / Windows
 # named pipe, spec 007-cli-delegate data-model.md) — no separate crate.
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "fs", "net", "io-std", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "fs", "net", "io-std", "io-util", "time"] }
 futures = "0.3"
 # `CancellationToken` for cooperative cancellation of an in-flight tool
 # execution or a pending approval wait (spec.md FR-009/FR-010) — already a
@@ -516,9 +523,13 @@ dav-server = { version = "0.11", default-features = false, features = ["memfs"] 
 # Spec 034 (spike T003, fixtures T079): writing a KDBX 4 file and generating an RSA key exist only
 # in tests, the shipped build reads KDBX and never writes it or generates keys.
 keepass = { version = "0.15", features = ["save_kdbx4"] }
-rsa = { version = "0.10.0-rc.18", features = ["getrandom"] }
+rsa = { version = "=0.10.0-rc.18", features = ["getrandom"] }
 # Spec 092 (T064): a throwaway CA chain is built in the signature tests only.
 x509-cert = { version = "0.3", default-features = false, features = ["std", "builder"] }
+
+# Every `unsafe` block and impl states its invariant in a `// SAFETY:` comment (issue #1336, RULE-8).
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
 
 [profile.dev.package.half]
 opt-level = 3

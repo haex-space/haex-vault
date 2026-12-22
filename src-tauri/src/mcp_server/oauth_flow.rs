@@ -34,7 +34,8 @@ pub(super) async fn decide(
     oauth.settle(&pending, decision, refresh);
 }
 
-/// The registered agent and its credential, or `None` when the user or a block declined.
+/// The registered agent and its credential, or `None` when the user or a block declined or the
+/// dialog ended without an answer.
 async fn ask(core: &Arc<Core>, client: &Client) -> Option<(Uuid, Credential)> {
     let slug = oauth_rows::slug_of(client.name.as_deref());
     let client_name = client.name.clone().unwrap_or_else(|| slug.clone());
@@ -98,13 +99,10 @@ async fn ask(core: &Arc<Core>, client: &Client) -> Option<(Uuid, Credential)> {
         Err(_) => PromptClosedReason::Cancelled,
     };
     (core.notify)(Notice::PromptClosed(PromptClosed { request_id, reason }));
-    let answer = match answer {
-        Ok(answer) => answer,
-        Err(PromptEnd::Expired | PromptEnd::NoWindow) => {
-            core.decline(&slug, Transport::Http);
-            return None;
-        }
-        Err(PromptEnd::Cancelled) => return None,
+    // Only the user's answer mutes a name: any local program can register under another client's
+    // name on the loopback port and let the dialog run out (issue #1336, SEC-5).
+    let Ok(answer) = answer else {
+        return None;
     };
     if answer.decision == RegistrationDecision::Deny {
         if answer.decision == RegistrationDecision::Deny && answer.remember {

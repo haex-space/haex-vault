@@ -56,10 +56,12 @@ scenario('extension-web', { timeoutMs: 240_000 }, async (ctx) => {
 
     const asked = await fetch(`${first.origin}/hello`)
     assert.equal(asked.error?.code, 1004, JSON.stringify(asked))
+    // The server is on this computer: the question names the address class (spec 123 T018).
     assert.deepEqual(asked.error?.details, {
       resourceType: 'web',
       action: 'GET',
-      target: `${first.origin}/*`,
+      target: `loopback+${first.origin}/*`,
+      addressClass: 'loopback',
     })
     await page.waitForDisplayed('extension-permission-request', 10_000)
     await page.click('extension-permission-allow')
@@ -74,7 +76,7 @@ scenario('extension-web', { timeoutMs: 240_000 }, async (ctx) => {
     assert.equal(redirected.error?.code, 1004, JSON.stringify(redirected))
     assert.equal(
       (redirected.error?.details as { target?: string } | undefined)?.target,
-      `${second.origin}/*`,
+      `loopback+${second.origin}/*`,
     )
     await page.waitForDisplayed('extension-permission-request', 10_000)
     await page.click('extension-permission-allow')

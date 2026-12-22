@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::*;
 use crate::files::storage_source::StorageFiles;
 use crate::remote_storage::test_support::{access, FakeStore, Op};
-use crate::remote_storage::StorageError;
+use crate::remote_storage::{Protocol, StorageError};
 
 const BUCKET: &str = "b";
 
@@ -173,4 +173,28 @@ async fn an_upload_into_a_listed_target_does_not_ask_the_storage_first() {
     assert_eq!(run(one).await, Outcome::Done);
     assert_eq!(heads(&fake), 0, "{:?}", fake.calls());
     assert_eq!(fake.object(BUCKET, "a.txt").as_deref(), Some(&b"neu"[..]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_upload_into_a_listed_tree_still_refuses_a_name_that_differs_in_case() {
+    let (_dir, real) = folder();
+    std::fs::write(real.join("readme.md"), "neu").unwrap();
+    let fake = Arc::new(FakeStore::new());
+    fake.insert(BUCKET, "README.md", b"alt");
+    let mut access = access(BUCKET);
+    access.location.protocol = Protocol::WebDav;
+    let mut one = upload(&real.join("readme.md"), &fake, false);
+    one.to = Side::Storage(Arc::new(StorageFiles::new(fake.clone(), access)));
+    // The plan saw no `readme.md`, but a server that ignores case would write over `README.md`.
+    one.known_free = true;
+    let outcome = run(one).await;
+    let Outcome::Failed(error) = outcome else {
+        panic!("expected a conflict, got {outcome:?}");
+    };
+    assert_eq!(error.code, FilesErrorCode::Conflict);
+    assert_eq!(fake.object(BUCKET, "readme.md"), None, "{:?}", fake.calls());
+    assert_eq!(
+        fake.object(BUCKET, "README.md").as_deref(),
+        Some(&b"alt"[..])
+    );
 }

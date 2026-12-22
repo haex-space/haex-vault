@@ -21,6 +21,7 @@ pub mod encrypted_folder_choose;
 pub mod error;
 #[cfg(test)]
 pub(crate) mod fake_desktop;
+pub(crate) mod flow;
 pub mod fs;
 pub mod host;
 pub mod icon_file;
@@ -46,6 +47,7 @@ pub mod remote_storage_propose;
 pub(crate) mod remote_storage_test_support;
 mod remote_storage_tree;
 pub mod shell;
+pub mod sockets;
 pub mod sql;
 pub mod web;
 pub mod web_address;

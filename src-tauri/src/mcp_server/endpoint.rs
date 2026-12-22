@@ -92,18 +92,24 @@ mod unix {
     /// nobody answers on is left over from a crash and replaced; one that answers belongs to a
     /// running instance of the same vault and is kept.
     pub async fn bind(dir: &Path, device: Uuid) -> io::Result<Listener> {
-        std::fs::create_dir_all(dir)?;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
-        let owner = std::fs::metadata(dir)?.uid();
         let path = socket_path(dir, &endpoint_name(device));
-        if path.exists() {
+        let (folder, socket) = (dir.to_path_buf(), path.clone());
+        let (owner, exists) = tokio::task::spawn_blocking(move || {
+            std::fs::create_dir_all(&folder)?;
+            std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700))?;
+            let owner = std::fs::metadata(&folder)?.uid();
+            io::Result::Ok((owner, socket.exists()))
+        })
+        .await
+        .map_err(io::Error::other)??;
+        if exists {
             if UnixStream::connect(&path).await.is_ok() {
                 return Err(io::Error::new(
                     io::ErrorKind::AddrInUse,
                     "another HaexVault serves this vault",
                 ));
             }
-            std::fs::remove_file(&path)?;
+            tokio::fs::remove_file(&path).await?;
         }
         let inner = UnixListener::bind(&path)?;
         Ok(Listener { inner, path, owner })

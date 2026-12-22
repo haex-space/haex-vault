@@ -4,6 +4,14 @@
 // Ctrl+Enter and "Jetzt senden", the first entry going out when a turn ends (a stop included), the
 // texts returning after an error, and a conversation that is not open. The rules themselves are
 // replayed on their own in `scripts/check-chat-queue.ts`.
+//
+// Maintainability exception (spaex 500-LoC rule): 31 replays of the message queue in the real page
+// (spec 072 US9). Every queue rule got its own case, and all of them share the setup `chat`,
+// `startTurn`, `typeAndSend` and `queued`. Split plan: move that setup to
+// `scripts/lib/chat-queue-flow.ts`; keep Enter, turn end, stop and error here; move the marked
+// entries (Ctrl+Enter, "Jetzt senden", the X and withdrawals) to `check-chat-queue-mark.ts`, and
+// conversations that are not open, deleted or reported twice (with
+// `queuedTurnOfClosedConversation`) to `check-chat-queue-other.ts`; add both to `check:chat-state`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createChatState, flush } from './lib/chat-state-harness.ts'

@@ -112,6 +112,9 @@ export type CloseQuestionOptions = {
   state: ActivityState
   /** The extension's own unsaved-changes guard is active (the `closeGuard` effect). */
   unsaved: boolean
+  /** No frame of the extension stays open after this close. Only the last frame's close ends or
+   * keeps what runs, so another one's close asks nothing about it. */
+  lastFrame: boolean
   name: string
   /** The words for `count` items of `kind` ("2 file watches"). */
   describeKind: (kind: ActivityKind, count: number) => string
@@ -126,7 +129,7 @@ export type CloseQuestionOptions = {
 export function closeGuardResult(
   options: CloseQuestionOptions,
 ): CloseGuardResult | null {
-  const asks = asksAtClose(options.state)
+  const asks = options.lastFrame && asksAtClose(options.state)
   if (!asks && !options.unsaved) return null
   if (!asks)
     return {

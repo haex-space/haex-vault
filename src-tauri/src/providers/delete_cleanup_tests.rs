@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::connect::write_delegate_provider;
 use super::delete_provider_in;
+use super::provider_models::{add_model_in, set_hidden_in};
 use super::sign_out::sign_out_in;
 use crate::agent_profiles::{store as profiles, Subject};
 use crate::extensions::permissions::default_model;
@@ -17,6 +18,7 @@ use crate::extensions::permissions::store::{self, NewPermission};
 use crate::extensions::registry::install::install;
 use crate::model_jobs::test_support;
 use crate::passwords::test_support::open_test_vault;
+use crate::storage::hidden_models;
 use crate::storage::known_devices;
 use crate::storage::models::{self as models_store};
 use crate::storage::preferences::{self, PrefScope};
@@ -365,5 +367,71 @@ async fn signing_out_takes_what_names_the_models_with_it_and_keeps_the_row() {
     assert!(
         row.is_some_and(|row| row.credentials.is_none()),
         "the row stays, signed out"
+    );
+}
+
+#[tokio::test]
+async fn removing_a_provider_takes_the_added_models_and_the_hidden_list_with_it() {
+    let f = fixture().await;
+    for provider in [f.gone, f.kept] {
+        let added = add_model_in(&f.db, provider, "added".into(), None)
+            .await
+            .expect("add");
+        set_hidden_in(&f.db, provider, vec![added.id], true)
+            .await
+            .expect("hide");
+    }
+
+    delete_provider_in(&f.db, f.gone).await.expect("delete");
+
+    let (gone, kept) = (f.gone, f.kept);
+    let (rows, hidden) =
+        f.db.read_blocking(move |q| {
+            Ok((
+                (
+                    models_store::list_models_by_provider(q, gone)?.len(),
+                    models_store::list_models_by_provider(q, kept)?.len(),
+                ),
+                (
+                    hidden_models::hidden_of(q, gone)?.len(),
+                    hidden_models::hidden_of(q, kept)?.len(),
+                ),
+            ))
+        })
+        .expect("read");
+    assert_eq!(rows, (0, 1), "the added model of the removed provider goes");
+    assert_eq!(hidden, (0, 1), "so does its hidden list; another one stays");
+}
+
+#[tokio::test]
+async fn signing_out_keeps_the_models_the_person_added_and_what_is_hidden() {
+    let f = fixture().await;
+    let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
+        .await
+        .expect("connect");
+    let added = add_model_in(&f.db, provider.id, "next".into(), None)
+        .await
+        .expect("add");
+    set_hidden_in(&f.db, provider.id, vec![added.id.clone()], true)
+        .await
+        .expect("hide");
+
+    sign_out_in(&f.db, "claude", || false)
+        .await
+        .expect("sign out");
+
+    let id = provider.id;
+    let (rows, hidden) =
+        f.db.read_blocking(move |q| {
+            Ok((
+                models_store::list_models_by_provider(q, id)?,
+                hidden_models::hidden_of(q, id)?,
+            ))
+        })
+        .expect("read");
+    assert_eq!(rows.iter().map(|m| &m.id).collect::<Vec<_>>(), [&added.id]);
+    assert!(
+        hidden.contains(&added.id),
+        "a re-sign-in finds it hidden still"
     );
 }

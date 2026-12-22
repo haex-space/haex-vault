@@ -131,7 +131,11 @@ impl Tool for CliTool {
             cmd.arg("/C").arg(command);
             cmd
         };
-        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+        // No stdin (#1336 CHAT-4): a command that reads input would otherwise wait for the
+        // timeout, or take what the person types in the terminal the app was started from.
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         // Own process group so a kill can reach a grandchild the shell
         // forks (e.g. for a pipeline) — `Child::kill` below only ever
         // signals this one PID, never anything it spawned in turn (T032).

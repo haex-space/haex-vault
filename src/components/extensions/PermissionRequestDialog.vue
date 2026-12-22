@@ -10,7 +10,8 @@
  * can also become the extension's default (it starts ticked when there is none; when the default
  * cannot take the job the question says so and it starts unticked). A
  * consent to send a job outside this device (US4) names the provider, its host and place and what
- * would be sent.
+ * would be sent. A web target on this computer or in the own network gets a warning of its own
+ * (spec 123), stronger when it names every port.
  */
 import { toast } from 'vue-sonner'
 import { MODEL_DESTINATION_KIND } from '~/lib/extensions/modelConsent'
@@ -28,6 +29,13 @@ const modelKind = computed(() => store.shown?.kind === MODEL_KIND)
 const destinationKind = computed(
   () => store.shown?.kind === MODEL_DESTINATION_KIND,
 )
+/** The text of the warning for a web target of this computer or the own network; the host says
+ * which class it is, the question never classifies the address itself. */
+const classWarning = computed(() => {
+  const shown = store.shown
+  if (shown?.kind !== 'web' || !shown.addressClass) return null
+  return `extensions.permissionRequest.${shown.addressClass}${shown.allPorts ? 'AllPorts' : ''}Warning`
+})
 const modelId = ref('')
 const effort = ref('none')
 const makeDefault = ref(false)
@@ -119,6 +127,8 @@ async function answerAsync(decision: 'allow' | 'deny') {
           :kind="store.shown.kind"
           :action="store.shown.action"
           :target="store.shown.target"
+          :address-class="store.shown.addressClass"
+          :all-ports="store.shown.allPorts"
           :folder="store.shown.encryptedFolder"
         />
         <p
@@ -145,13 +155,20 @@ async function answerAsync(decision: 'allow' | 'deny') {
         >
           {{ t('extensions.permissionRequest.targetMissing') }}
         </p>
-        <p
+        <ExtensionsPermissionWarning
           v-if="store.shown.kind === 'shell'"
-          class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          role="alert"
+          variant="danger"
+          data-testid="extension-permission-shell-warning"
         >
           {{ t('extensions.permissionRequest.shellWarning') }}
-        </p>
+        </ExtensionsPermissionWarning>
+        <ExtensionsPermissionWarning
+          v-else-if="classWarning"
+          :variant="store.shown.allPorts ? 'danger' : 'caution'"
+          data-testid="extension-permission-class-warning"
+        >
+          {{ t(classWarning) }}
+        </ExtensionsPermissionWarning>
         <label class="flex items-center gap-2 text-sm">
           <ShadcnCheckbox
             v-model="remember"

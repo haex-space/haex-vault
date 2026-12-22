@@ -2,6 +2,14 @@
 // built-in agent under `src/lib/actions/agentTools.ts` and the invariants over the shipped catalog
 // that keep the model's offer safe — tool names, the guardrail lock, the actions withheld from the
 // built-in agent, the core offer, and that every read action runs for a built-in agent caller.
+//
+// Maintainability exception (spaex 500-LoC rule): 31 tests over the one shipped catalog: the
+// built-in agent's offer, the native executors (ADR 0011), secrets in schemas, the evaluation set
+// and the browser tools. Each spec added its invariant next to the others because they all read the
+// same catalog. Split plan: move the evaluation-set tests (`evalSet`, `extensionToolNames` and the
+// four tests from `the tool snapshot of the evaluation` to `the extensions are thirty`) to
+// `check-agent-eval-set.ts`, and the browser tests (spec 049 bridge settings, spec 065 tools) to
+// `check-agent-browser-actions.ts`; add both to `check:agent-actions`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'

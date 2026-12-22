@@ -57,8 +57,9 @@ fn linux_root() -> Result<PathBuf> {
 
     // `/tmp/haex-agent-browser` would be shared by every local account. Use a per-user directory
     // and refuse a pre-existing symlink, foreign owner, or loose mode.
-    let root =
-        std::env::temp_dir().join(format!("haex-agent-browser-{}", unsafe { libc::geteuid() }));
+    // SAFETY: `geteuid` takes no arguments, touches no memory of ours and always succeeds.
+    let uid = unsafe { libc::geteuid() };
+    let root = std::env::temp_dir().join(format!("haex-agent-browser-{uid}"));
     ensure_private_root(&root)?;
     Ok(root)
 }
@@ -72,10 +73,12 @@ fn linux_root() -> Result<PathBuf> {
 fn ensure_private_root(dir: &Path) -> Result<()> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 
+    // SAFETY: `geteuid` takes no arguments, touches no memory of ours and always succeeds.
+    let uid = unsafe { libc::geteuid() };
     match std::fs::symlink_metadata(dir) {
         Ok(metadata) => {
             if !metadata.file_type().is_dir()
-                || metadata.uid() != unsafe { libc::geteuid() }
+                || metadata.uid() != uid
                 || metadata.mode() & 0o777 != 0o700
             {
                 return Err(BrowserError::Profile(format!(
@@ -91,7 +94,7 @@ fn ensure_private_root(dir: &Path) -> Result<()> {
                 .map_err(profile_error)?;
             let metadata = std::fs::symlink_metadata(dir).map_err(profile_error)?;
             if !metadata.file_type().is_dir()
-                || metadata.uid() != unsafe { libc::geteuid() }
+                || metadata.uid() != uid
                 || metadata.mode() & 0o777 != 0o700
             {
                 return Err(BrowserError::Profile(format!(

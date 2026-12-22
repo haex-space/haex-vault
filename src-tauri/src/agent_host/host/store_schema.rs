@@ -2,7 +2,7 @@
 
 /// The version written to `meta` when the store is created. A store of another version is not
 /// opened: nothing here migrates yet.
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// Creates every table that does not exist. Times are milliseconds since the Unix epoch; keys are
 /// the 32 raw bytes of a device public key.
@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS nonces (
     sender     BLOB NOT NULL,
     nonce      TEXT NOT NULL,
     expires_at INTEGER NOT NULL,
+    replayed   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (sender, nonce)
 );
 CREATE INDEX IF NOT EXISTS nonces_expires_at ON nonces (expires_at);

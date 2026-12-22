@@ -7,6 +7,7 @@ import {
   type SettingsLocation,
 } from './registry.ts'
 import { fold } from '../search/fold.ts'
+import type { SearchExtra } from '../providers/searchEntries.ts'
 
 export type SettingsSearchHit = {
   location: SettingsLocation
@@ -27,7 +28,40 @@ function ancestors(location: SettingsLocation): SettingsLocation[] {
   return parent ? [...ancestors(parent), parent] : []
 }
 
+/** Hits for things the registry cannot list because they are data: the provider views (spec 121). */
+function extraEntries(
+  extras: readonly SearchExtra[],
+  translate: (key: string) => string,
+  firstOrder: number,
+): Entry[] {
+  return extras.flatMap((extra, index) => {
+    const location = SETTINGS_LOCATIONS.find((l) => l.id === extra.locationId)
+    if (!location) return []
+    // The hit names the provider itself, so its trail ends at the providers page.
+    const trail = ancestors(location).map((a) => translate(a.titleKey))
+    return [
+      {
+        location,
+        path: extra.path,
+        label: extra.label,
+        trail,
+        order: firstOrder + index,
+        text: `${extra.label} ${extra.keywords}`,
+      },
+    ]
+  })
+}
+
 function entries(
+  translate: (key: string) => string,
+  developerMode: boolean,
+  extras: readonly SearchExtra[],
+): Entry[] {
+  const own = registryEntries(translate, developerMode)
+  return [...own, ...extraEntries(extras, translate, own.length)]
+}
+
+function registryEntries(
   translate: (key: string) => string,
   developerMode: boolean,
 ): Entry[] {
@@ -76,11 +110,12 @@ export function searchSettings(
   query: string,
   translate: (key: string) => string,
   developerMode = false,
+  extras: readonly SearchExtra[] = [],
 ): SettingsSearchHit[] {
   const folded = fold(query.trim())
   const words = folded.split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
-  return entries(translate, developerMode)
+  return entries(translate, developerMode, extras)
     .filter((entry) => {
       const text = fold(`${entry.label} ${entry.text}`)
       return words.every((word) => text.includes(word))

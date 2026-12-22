@@ -31,7 +31,9 @@ client.web.socket: {
   the answer, as `web.fetch` does).
 - The SDK acknowledges every `web:socket-message` after its listeners ran, in one `extension_web_socket_ack` per
   socket per tick, and stops acknowledging when the host answers 8000 to `ack` (the shell's `ackUnsupported`).
-- Early events: the host answers `open` before its reader emits anything. The SDK installs one dispatcher for
+- Early events: the frame's event queue in HaexVault's window hands the events of a handle to the page only after
+  the answer of its `open` (a connection that reads at once can emit before the answer is on the port), so none comes
+  first; a page that loaded anew gets none of the page before it. The SDK still installs one dispatcher for
   `web:socket-*` events before the first `open`. Events for a handle it does not know yet, and messages or a close that
   arrive before the extension's first `onMessage`/`onClose`, are held (at most the host's window of 32 messages and
   4 MiB, plus one terminal event) and delivered in order when `open` resolves or the listener is registered. The
