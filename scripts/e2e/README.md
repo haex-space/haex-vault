@@ -275,6 +275,9 @@ control's own data — never its displayed text).
 `E2E_TIME_SCALE`, `E2E_KEEP`, `HAEX_E2E_RUN` (the run's process marker). `scripts/e2e/lib/scenario-env.ts`
 reads it once, in `readEnv()`. A scenario file is not meant to be run any other way.
 
+`E2E_REQUIRE_ENVIRONMENT=1` (set by CI) turns a scenario that would be skipped because the machine lacks
+docker, udisks2 or cryptsetup into a failure; a scenario for another platform or build is still skipped.
+
 `local-model-answer` runs a real model (Qwen3 0.6B, about 480 MB): `lib/local-model.ts` fetches it once,
 pinned and checked by its SHA-256, into `~/.cache/haex-e2e/models` (or `E2E_MODEL_CACHE`).
 
