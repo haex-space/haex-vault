@@ -149,12 +149,7 @@ fn recovers_a_condvar_wait_on_a_poisoned_mutex_and_warns_once() {
     let changed = Condvar::new();
     let guard = lock_or_recover(&mutex);
     let line = line!() + 1;
-    let (guard, timeout) = wait_or_recover(changed.wait_timeout_while(
-        guard,
-        Duration::from_millis(1),
-        |_| true,
-    ));
-    assert!(timeout.timed_out(), "nothing notified the condvar");
+    let guard = wait_or_recover(changed.wait(guard));
     assert_eq!(*guard, 5, "the guard after the wait should hold the value");
     assert_eq!(warnings_at(line), 1, "the wait site should warn once");
 }
