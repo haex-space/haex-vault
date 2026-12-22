@@ -22,11 +22,12 @@ const REPORTER: &str = "panic-reporter";
 const WAIT: Duration = Duration::from_secs(1);
 
 type Request = (String, SyncSender<()>);
+pub(crate) type Hook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync + 'static>;
 
 /// Reports every later panic to the diagnostic log and the window; called first in the app setup.
 pub fn install<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
-    install_with(
+    let _ = install_with(
         |line| log::error!(target: ORIGIN, "{line}"),
         move || {
             let _ = app.emit(EVENT_PANIC, ());
@@ -38,27 +39,28 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
 pub(crate) fn install_with(
     log: impl Fn(&str) + Send + 'static,
     announce: impl Fn() + Send + 'static,
-) {
+) -> Option<Hook> {
     let (sender, receiver) = mpsc::channel::<Request>();
-    let reporter = thread::Builder::new()
-        .name(REPORTER.into())
-        .spawn(move || {
-            for (line, done) in receiver {
-                log(&line);
-                announce();
-                let _ = done.send(());
-            }
-        });
+    let reporter = thread::Builder::new().name(REPORTER.into()).spawn(move || {
+        for (line, done) in receiver {
+            log(&line);
+            announce();
+            let _ = done.send(());
+        }
+    });
     if reporter.is_err() {
-        return;
+        return None;
     }
-    let previous = panic::take_hook();
+    let previous: std::sync::Arc<dyn Fn(&PanicHookInfo<'_>) + Send + Sync> =
+        panic::take_hook().into();
+    let installed_previous = std::sync::Arc::clone(&previous);
     panic::set_hook(Box::new(move |info| {
         if thread::current().name() != Some(REPORTER) {
             report(&sender, info);
         }
-        previous(info);
+        installed_previous(info);
     }));
+    Some(Box::new(move |info| previous(info)))
 }
 
 fn report(sender: &Sender<Request>, info: &PanicHookInfo<'_>) {
