@@ -46,17 +46,17 @@ const previewOpen = computed({
         />
         <span class="sr-only">{{ attachment.info.reason }}</span>
       </template>
-      <button
+      <UiButton
         v-if="attachment.info.kind === 'image'"
-        type="button"
-        class="max-w-[12rem] truncate rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        variant="link"
+        class="block h-auto max-w-[12rem] truncate rounded p-0 text-xs font-normal text-current underline-offset-2"
         :aria-label="
           t('chat.composer.attachments.preview', { name: attachment.info.name })
         "
         @click="previewing = attachment"
       >
         {{ attachment.info.name }}
-      </button>
+      </UiButton>
       <span v-else class="max-w-[12rem] truncate">{{
         attachment.info.name
       }}</span>

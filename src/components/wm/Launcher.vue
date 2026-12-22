@@ -54,10 +54,10 @@ function launch(appId: string) {
          reachable (spec 091 FR-022). -->
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-center gap-2">
-        <button
+        <UiButton
           v-if="assistant.available"
-          type="button"
-          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-hover"
+          variant="ghost"
+          class="h-auto gap-2 rounded-lg px-3 py-2 font-normal"
           :class="
             assistant.state.enabled
               ? 'bg-primary/10 text-primary'
@@ -69,26 +69,22 @@ function launch(appId: string) {
         >
           <Icon
             :name="PHASE_ICONS[assistant.state.phase]"
-            class="h-5 w-5"
+            class="size-5"
             :aria-hidden="true"
           />
           <span class="truncate">{{
             t(assistant.state.enabled ? 'assistant.on' : 'assistant.off')
           }}</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-hover"
+        </UiButton>
+        <UiButton
+          variant="ghost"
+          class="h-auto gap-2 rounded-lg px-3 py-2 font-normal text-foreground"
           data-testid="lock-instance"
           @click="lock"
         >
-          <Icon
-            name="lucide:lock-keyhole"
-            class="h-5 w-5"
-            :aria-hidden="true"
-          />
+          <Icon name="lucide:lock-keyhole" class="size-5" :aria-hidden="true" />
           <span class="truncate">{{ t('wm.launcher.lock') }}</span>
-        </button>
+        </UiButton>
       </div>
     </template>
   </UiDrawerModal>

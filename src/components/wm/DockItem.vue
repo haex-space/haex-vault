@@ -258,15 +258,15 @@ function onAuxclick(event: MouseEvent) {
           {{ row.title }}
         </button>
       </div>
-      <button
-        type="button"
-        class="flex items-center gap-2 rounded-md border-t px-2 py-1.5 text-left text-sm hover:bg-hover"
+      <UiButton
+        variant="ghost"
+        class="h-auto justify-start gap-2 rounded-md border-t px-2 py-1.5 font-normal"
         data-testid="dock-instances-new"
         @click="chooseNew"
       >
-        <Icon name="lucide:plus" class="h-4 w-4" :aria-hidden="true" />
+        <Icon name="lucide:plus" class="size-4" :aria-hidden="true" />
         {{ t('wm.dock.newWindow') }}
-      </button>
+      </UiButton>
     </ShadcnPopoverContent>
   </ShadcnPopover>
 </template>

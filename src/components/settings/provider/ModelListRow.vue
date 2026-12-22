@@ -86,12 +86,9 @@ function commitName() {
     data-testid="provider-model-row"
     :data-model="model.name"
   >
-    <button
+    <UiButtonIcon
       v-if="starrable"
-      type="button"
-      :aria-pressed="favorite"
-      :disabled="starsLocked"
-      :aria-label="
+      :label="
         t(
           favorite
             ? 'chat.composer.modelPicker.unstar'
@@ -99,7 +96,11 @@ function commitName() {
           { name: model.name },
         )
       "
-      class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40"
+      size="icon-sm"
+      hover="none"
+      :aria-pressed="favorite"
+      :disabled="starsLocked"
+      class="text-muted-foreground hover:text-foreground disabled:opacity-40"
       :data-testid="`provider-model-star-${model.name}`"
       @click="emit('star')"
     >
@@ -109,7 +110,7 @@ function commitName() {
         :class="favorite ? '[&_g]:fill-current' : ''"
         :aria-hidden="true"
       />
-    </button>
+    </UiButtonIcon>
     <UiButtonDelete
       v-if="model.userAdded"
       :label="t('settings.providers.models.remove', { name: model.name })"
