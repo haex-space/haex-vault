@@ -24,7 +24,7 @@ pub const MODELS_DIRECTORY: &str = "models";
 /// directories themselves, not inside one, so the installed-slug scan and the staging cleanup
 /// (`src-tauri/src/models/commands.rs`, `src-tauri/src/models/import.rs`) must skip it (spec 013
 /// T071).
-const MODEL_LOCKS_DIRECTORY: &str = ".locks";
+pub(super) const MODEL_LOCKS_DIRECTORY: &str = ".locks";
 
 /// Poll cadence while [`acquire_model_publication_lock`] waits for another process's exclusive
 /// file lock (spec 013 FR-019/FR-020, T070). ponytail: fixed 50 ms poll; ceiling "the wait costs up
