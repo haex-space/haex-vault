@@ -124,6 +124,11 @@ pub fn logger() -> &'static dyn Log {
     &GlobalSink
 }
 
+/// Waits until queued diagnostic records have reached the file.
+pub(crate) fn flush_sync() {
+    SINK.flush_sync();
+}
+
 /// Attaches the sink to `folder` at `level` and returns the token of the attachment: what
 /// [`begin`] does once it knows the folder and the level.
 pub fn attach_folder(folder: &Path, level: LogLevel) -> std::io::Result<String> {
