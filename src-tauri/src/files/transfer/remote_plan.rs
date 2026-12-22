@@ -47,7 +47,9 @@ pub struct RemoteJob {
     /// The folder they go into: a device path or a storage's window path.
     pub target: String,
     /// The caller knows the names at the target are free (a sync run just listed it), so a file
-    /// sent to a storage is not looked for there first. A transfer the user started asks.
+    /// sent to an object storage is not looked for there first. A storage with real folders is
+    /// still asked, as its server may treat names that differ in case as one (spec 050 research
+    /// R9). A transfer the user started asks.
     pub known_free: bool,
 }
 

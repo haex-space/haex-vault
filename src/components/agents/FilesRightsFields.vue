@@ -7,6 +7,7 @@
  * group; the editor saves on selection.
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import type { Sources } from '@bindings/Sources'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
 import { isPeerStorage, isRemoteStorage } from '~/lib/files/registry'
@@ -45,6 +46,10 @@ async function loadRemoteAsync() {
     remoteFailed.value = false
   } catch {
     remoteFailed.value = true
+    // Loaded again on every change of the tables below: one toast, not one per change.
+    toast.error(t('mcpAgents.files.sourcesUnavailable'), {
+      id: 'mcp-files-sources-unavailable',
+    })
   }
 }
 onMounted(loadRemoteAsync)
@@ -182,10 +187,7 @@ function revokeFolder(target: string) {
         @update:model-value="set({ device: $event === true })"
       />
     </SettingsRow>
-    <div v-if="remoteFailed" class="px-3 py-2" role="status">
-      <p class="mb-2 text-sm text-muted-foreground">
-        {{ t('mcpAgents.files.sourcesUnavailable') }}
-      </p>
+    <div v-if="remoteFailed" class="px-3 py-2">
       <UiButton
         type="button"
         variant="outline"

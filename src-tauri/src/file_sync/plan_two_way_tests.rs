@@ -292,3 +292,15 @@ fn two_way_copies_create_their_folders_but_empty_folders_stay() {
         ]
     );
 }
+
+#[test]
+fn two_way_a_file_one_side_cannot_read_is_not_deleted_on_the_other() {
+    let plan = Case::new(
+        listing(&[("x", 1, 1)]),
+        unreadable(&[], "x"),
+        vec![row("x", seen(1, 1), seen(1, 9))],
+    )
+    .both()
+    .plan();
+    assert_eq!(plan.steps, []);
+}

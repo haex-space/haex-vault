@@ -117,6 +117,8 @@ pub struct ExtensionHost {
     pub mail_watches: super::mail::watch::MailWatches,
     /// Shells started by extensions (US11).
     pub shells: super::shell::ShellState,
+    /// WebSocket connections opened by extensions (spec 123).
+    pub sockets: super::sockets::SocketState,
     /// Provider and dialogs of the remote storage of extensions (spec 038).
     pub storage: super::remote_storage_dialog::StorageState,
     /// Opened encrypted folders and the open folder choosers of extensions (spec 048 US6).
@@ -205,13 +207,25 @@ impl ExtensionHost {
         mode: ChangeMode,
         change: impl FnOnce() -> R,
     ) -> R {
-        self.backend_gate.change(extension, mode, || {
-            let result = change();
-            if let Some(runtime) = self.backends_if_started() {
-                runtime.forget_extension(extension);
-            }
-            result
-        })
+        self.backend_change_with_id(extension, mode, None, change)
+    }
+
+    /// [`Self::backend_change_with`] with an operation id that owns any user escalation.
+    pub fn backend_change_with_id<R>(
+        &self,
+        extension: Uuid,
+        mode: ChangeMode,
+        operation_id: Option<Uuid>,
+        change: impl FnOnce() -> R,
+    ) -> R {
+        self.backend_gate
+            .change_for(extension, mode, operation_id, || {
+                let result = change();
+                if let Some(runtime) = self.backends_if_started() {
+                    runtime.forget_extension(extension);
+                }
+                result
+            })
     }
 
     /// Ends what every extension with a frame or a backend call has running in this process: its
@@ -227,6 +241,7 @@ impl ExtensionHost {
         for id in ids {
             super::registry::lifecycle::end_running(self, id);
         }
+        self.sockets.end_all();
     }
 
     /// Whether [`ExtensionHost::backends`] has been called yet.

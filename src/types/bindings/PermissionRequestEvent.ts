@@ -13,6 +13,11 @@ declared: boolean,
  */
 deviceScoped: boolean,
 /**
+ * For `web`: the class of a target that is not public, `loopback` (a program on this
+ * device) or `localNetwork` (a device in the own network), and whether it names every port.
+ */
+addressClass?: string, allPorts: boolean,
+/**
  * A `database` target of an extension that is not installed: only "Verweigern" is offered.
  */
 targetMissing: boolean,

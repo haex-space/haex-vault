@@ -69,17 +69,17 @@ store and cannot change during that store's lifetime, even after replay-protecti
 
 ## Commands (controller to host)
 
-| Type            | Body                                                                    | Effect                                                                                                                                                           |
-| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project is known and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
-| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                      |
-| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                             |
-| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                           |
-| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                         |
-| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it         |
-| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it               |
-| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                   |
-| `output`        | `outputId`                                                              | The whole of a stored output of the session (see "Outputs"); an `outputId` the session does not have is `malformed`                                              |
+| Type            | Body                                                                    | Effect                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`         | `project` (identity, research R9), `agent`, `prompt`, `worktree` (bool) | Starts a session if the project and the agent are on the host's lists and the limit is not reached. A `path` or command-line field refuses as `startFieldNotAllowed`; it is never interpreted |
+| `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                                                   |
+| `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                                                          |
+| `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                        |
+| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                                                      |
+| `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                      |
+| `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                            |
+| `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                |
+| `output`        | `outputId`                                                              | The whole of a stored output of the session (see "Outputs"); an `outputId` the session does not have is `malformed`                                                                           |
 
 ## Results (host to controller, control stream)
 
@@ -103,15 +103,26 @@ sequence number. Each command tries its own transaction; there is no host-wide u
 senders on the list of accepted controllers are held, each `(sender, nonce)` once and at most `MAX_HELD_RESULTS` (256)
 at a time; any other, and one beyond that number, is only recorded in the diagnostic log and gets no result. A held
 refusal is lost when the host restarts first: that command has no result and no log row and expires at the controller.
-A held refusal records no nonce, so the same command sent again after its refusal was appended is evaluated anew, as
-after any refusal.
+A held refusal records no nonce, because the transaction that would have recorded it did not commit: the same message
+sent again after its refusal was appended is evaluated anew (see "Nonces").
 
 ### Reasons
 
 `malformed`, `clockSkew`, `expired`, `validityTooLong`, `replay`, `unknownSession`, `rangeBeyondLatest`, `notOpen`, `alreadyAnswered`,
-`notAllowed` (sender not accepted), `unknownProject`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
+`notAllowed` (sender not accepted), `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
 parallel sessions, or a session's full delivery queue), `blobUnavailable` (the upload of an output failed), `hostRestarted`
 (the host restarted before the upload of an output ended).
+
+### Nonces
+
+The host spends the nonce of every command of a sender on the list that passed the validity check, accepted or refused,
+in the transaction that answers it: the same message delivered again is refused `replay`, so a command runs at most once.
+Only the first replay copy is answered and logged; later copies get no result and no log row. A command refused by the validity check (`clockSkew`,
+`expired`, `validityTooLong`) spends no nonce, nor does one whose transaction cannot commit (`storeUnavailable`, above).
+
+`limitReached` and `storeUnavailable` say that the command was not carried out now and may be later: the controller sends
+the wish again later as a new command, with a fresh nonce and times. Sending the same message again does not: after
+`limitReached` it is refused `replay`.
 
 ### Outputs
 
@@ -170,6 +181,9 @@ the intake does not wait for the agent.
   delivered is cancelled. `interrupt` closes the session's open requests with `interrupted` in the transaction that accepts
   it; commands accepted after it queue as usual. After an accepted `stop`, `answer`, `instruction` and `interrupt` of the
   session are refused `notOpen`, as they are for a session that has ended.
+- A session started by `start` takes these commands from the commit of the `start`, also while its agent launches; they
+  wait until the launcher returns. A `stop` accepted before the launch began ends the session `done` with reason
+  `stopped` without launching the agent; its log row becomes `accepted`, and that of the `start` `cancelled`.
 - When a control call returns, its log row becomes `accepted`. When it fails, it becomes `delivery-uncertain`, the session
   ends `error` with reason `agentControlFailed` and nothing is retried, unless an `interrupt` or `stop` was delivered while
   the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`).
@@ -194,7 +208,7 @@ retry changes, as for every event.
 ## Rules the tests pin down
 
 1. A command from a sender with a used nonce is refused `replay`, also after the host restarted; another sender may use the
-   same nonce without colliding.
+   same nonce without colliding. A nonce is used once its command passed the validity check, also when it was refused. Only the first replay copy is answered and logged; later copies get no result and no log row.
 2. A valid answer to an open request is accepted once; a second is `alreadyAnswered`; one for a closed request is `notOpen`;
    one that names another session's request id is `notOpen`.
 3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.

@@ -63,7 +63,7 @@ async fn finish_without_generation_two(
             name: "new laptop".into(),
         },
         false,
-        [7; 32],
+        [7; 32].into(),
     )
     .await
     .expect("prepared");
@@ -83,7 +83,7 @@ async fn finish_without_generation_two(
         &joiner.keys,
         1_000,
         snapshot,
-        [7; 32],
+        [7; 32].into(),
         main.keys.device_pubkey,
         Trusted {
             vault: main.vault,

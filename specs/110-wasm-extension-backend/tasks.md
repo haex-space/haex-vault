@@ -712,12 +712,15 @@ check:extensions`). The tab's guard is registered once at mount (`useExtensionCl
       this file. Merged as #1455 on 2026-12-19; the review found that the app never wired the background events (fixed
       before the merge).
 
-Left open by PR Q, as follow-ups of its review:
+Left open by PR Q, as follow-ups of its review (the first two are done in the follow-up PR after it):
 
-- Closing one of several frames of an extension still offers End and Keep, and End does nothing while another frame is open.
-  The frontend does not know the frame count of a close action; the activity event would have to carry it.
-- "End now" during the preparation of an install, disable or remove (before the change enters the gate) does nothing and
-  must be clicked again. The choice would have to be tied to a pending change request that the gate applies on admission.
+- [x] Closing one of several frames of an extension no longer offers End and Keep. A close guard is told which tabs close
+      together (`CloseContext`: one tab, a window, a workspace), and the extension's guard asks only when no other tab of the
+      extension stays open. Tests: `scripts/check-wm-guards.ts`, `check-extensions-background.ts`, `check-extensions-apps.ts`.
+- [x] "End now" during the preparation of an install, disable or remove (before the change enters the gate) is no longer
+      lost: the dialog repeats the escalation until the change is over (`escalateUntilSettled`). The gate keeps no early
+      click, so no click can end a later change. Tests: `check-extensions-running-change.ts` and two in `gate_tests.rs`
+      (an early click is not kept; a late click never leaves the cancel flag set).
 - Not verified in the running app: the dialogs over the install drawer, and the rig scene of quickstart 4a and 4b (T094 added
   it, nobody ran it).
 

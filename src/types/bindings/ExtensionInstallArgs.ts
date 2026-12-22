@@ -21,4 +21,8 @@ confirmed: boolean,
  * What to do with backend calls still running when this replaces a running version (spec 110
  * FR-033); absent ends them.
  */
-running?: RunningChoice, };
+running?: RunningChoice,
+/**
+ * Id of the UI operation whose End now choice may escalate this update.
+ */
+changeId?: string, };

@@ -8,6 +8,7 @@
  * desktop next to `PermissionRequestDialog.vue`; one chooser at a time.
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ChooseAnswer } from '@bindings/ChooseAnswer'
 import type { ChooseDecision } from '@bindings/ChooseDecision'
@@ -23,6 +24,7 @@ interface ChooseRequest {
 }
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 
 const queue = ref<ChooseRequest[]>([])
 const shown = computed(() => queue.value[0])
@@ -43,7 +45,10 @@ function answer(request: ChooseRequest, choice: ChooseAnswer) {
     requestId: request.requestId,
     answer: choice,
   }).catch((error: unknown) => {
-    console.error('[extensions] answering the folder chooser failed', error)
+    toast.error(t('errors.answerFailed'), {
+      id: 'encrypted-folder-choose-answer',
+      description: errString(error),
+    })
   })
 }
 

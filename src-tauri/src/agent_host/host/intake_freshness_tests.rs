@@ -72,6 +72,30 @@ fn a_nonce_that_was_used_is_a_replay_but_another_sender_may_use_it() {
 }
 
 #[test]
+fn only_the_first_copy_of_a_used_nonce_is_answered_and_logged() {
+    let rig = rig();
+    let command = rig.envelope(MessageType::Stop, json!({}));
+    rig.send(&command);
+    assert_eq!(rig.send(&command), refused(Reason::Replay, 2));
+    let rows = rig.store.command_log().expect("log").len();
+
+    for _ in 0..3 {
+        assert_eq!(rig.send(&command), Received::Dropped(Dropped::Replay));
+    }
+    assert_eq!(
+        rig.results_for(&controller()).len(),
+        2,
+        "no result per copy"
+    );
+    assert_eq!(
+        rig.store.command_log().expect("log").len(),
+        rows,
+        "no log row per copy"
+    );
+    assert_eq!(rig.stop.calls(), 1);
+}
+
+#[test]
 fn a_replay_is_refused_also_after_the_host_restarted() {
     let rig = rig();
     let command = rig.envelope(MessageType::Stop, json!({}));

@@ -17,11 +17,14 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::error::{BridgeError, ExtensionErrorCode};
+use super::host::ExtensionHost;
 use super::permissions::address_grant::{class_of_host, literal_ip};
-use super::permissions::{Action, Decision, Permission, WebRequest};
+use super::permissions::store::candidates;
+use super::permissions::{Action, Decision, Permission, PermissionKind, WebRequest};
 use super::web::{check, decide};
-use crate::host_listeners::is_own;
+use crate::host_listeners::reaches_own_listener;
 use crate::net_class::AddressClass;
+use crate::vault_gate::VaultDb;
 
 /// Clients kept for names resolved to a fixed set of addresses (research R2b).
 const CLIENT_CACHE_SIZE: usize = 64;
@@ -54,9 +57,7 @@ pub(super) fn refuse_own_peer(
     peer: Option<SocketAddr>,
 ) -> Result<(), BridgeError> {
     match peer {
-        Some(peer) if is_own(AddressClass::of_ip(peer.ip()), peer.port()) => {
-            Err(refused_address(action))
-        }
+        Some(peer) if reaches_own_listener(peer.ip(), peer.port()) => Err(refused_address(action)),
         _ => Ok(()),
     }
 }
@@ -75,6 +76,25 @@ pub struct Gate<'a, R> {
     pub grants: &'a [Permission],
     pub device: Uuid,
     pub resolver: &'a R,
+}
+
+/// The `web` permissions of an extension on this device: remembered and held in memory.
+pub(super) fn grants_of(
+    db: &VaultDb,
+    host: &ExtensionHost,
+    extension_id: Uuid,
+    device: Uuid,
+) -> Result<Vec<Permission>, BridgeError> {
+    let mut grants = db
+        .read_blocking(move |q| {
+            candidates(q, extension_id, PermissionKind::Web, device).map_err(Into::into)
+        })
+        .map_err(|_| BridgeError::new(ExtensionErrorCode::Database, "database unavailable"))?;
+    grants.extend(
+        host.permissions
+            .temporary(extension_id, PermissionKind::Web),
+    );
+    Ok(grants)
 }
 
 /// The class a request has before any lookup: that of an IP literal, loopback for `localhost`,
@@ -183,7 +203,7 @@ impl<R: AddressResolver> Gate<'_, R> {
         let mut ask: Option<AddressClass> = None;
         for ip in found {
             let class = AddressClass::of_ip(ip);
-            if is_own(class, port) {
+            if reaches_own_listener(ip, port) {
                 continue;
             }
             match self.decide(action, &request.with_class(class)) {

@@ -147,7 +147,7 @@ pub(crate) async fn fetch_models(
 
         let status = resp.status();
         if !status.is_success() {
-            let body = truncate_body(resp.text().await.unwrap_or_default());
+            let body = bounded_error_body(resp).await;
             return Err(match status.as_u16() {
                 401 | 403 => AdapterError::InvalidCredentials,
                 other => AdapterError::Status {
@@ -222,7 +222,7 @@ impl ProviderAdapter for AnthropicAdapter {
 
         let status = resp.status();
         if !status.is_success() {
-            let body_text = truncate_body(resp.text().await.unwrap_or_default());
+            let body_text = bounded_error_body(resp).await;
             return Err(match status.as_u16() {
                 401 | 403 => AdapterError::InvalidCredentials,
                 other => AdapterError::Status {
@@ -460,4 +460,28 @@ pub(super) fn truncate_body(mut body: String) -> String {
     body.truncate(end);
     body.push_str("… (truncated)");
     body
+}
+
+/// Reads only a small, short-lived prefix of a provider's error response.
+pub(super) async fn bounded_error_body(response: reqwest::Response) -> String {
+    const MAX_BODY: usize = 512;
+    const BODY_TIMEOUT: Duration = Duration::from_secs(2);
+
+    let read = async move {
+        let mut bytes = Vec::with_capacity(MAX_BODY);
+        let mut stream = response.bytes_stream();
+        while bytes.len() < MAX_BODY {
+            let Some(Ok(chunk)) = stream.next().await else {
+                break;
+            };
+            let remaining = MAX_BODY - bytes.len();
+            bytes.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+
+    let body = tokio::time::timeout(BODY_TIMEOUT, read)
+        .await
+        .unwrap_or_default();
+    truncate_body(body)
 }

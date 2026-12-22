@@ -26,6 +26,12 @@ use super::allowlist::all_methods;
 pub static NOT_FOR_BACKENDS: &[&str] = &[
     // A backend must not start an invocation, its own included (FR-024, recursion).
     "extension_backend_call",
+    // A connection belongs to the frame that opened it and ends with it; a backend has no frame
+    // of its own to own one (spec 123 FR-020).
+    "extension_web_socket_open",
+    "extension_web_socket_send",
+    "extension_web_socket_ack",
+    "extension_web_socket_close",
 ];
 
 /// Whether `method` is a bridge method a backend may call. Pure: no handler runs.

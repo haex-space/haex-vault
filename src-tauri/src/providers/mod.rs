@@ -32,6 +32,9 @@ mod delete_cleanup_tests;
 pub mod local;
 #[cfg(test)]
 mod openai_compatible_tests;
+pub(crate) mod provider_models;
+#[cfg(test)]
+mod provider_models_tests;
 pub(crate) mod provider_settings;
 #[cfg(test)]
 mod provider_settings_tests;
@@ -191,6 +194,24 @@ pub struct ProviderModelPayload {
     pub context_window: Option<i64>,
     /// What this model supports (spec 012); `None` means not determined.
     pub capabilities: Option<ModelCapabilities>,
+    /// The person hid it from every offer (spec 121 FR-020); it stays in this list.
+    pub hidden: bool,
+    /// The person added it by its identifier; a refresh keeps it (spec 121 FR-023).
+    pub user_added: bool,
+}
+
+impl ProviderModelPayload {
+    pub(crate) fn of(row: ModelRow, hidden: bool) -> Self {
+        Self {
+            user_added: row.source_kind == SourceKind::UserAdded,
+            id: row.id,
+            name: row.name,
+            provider_id: row.provider_id,
+            context_window: row.context_window,
+            capabilities: row.capabilities,
+            hidden,
+        }
+    }
 }
 
 /// Reads the cached models for one provider. Does NOT trigger a live
@@ -201,17 +222,19 @@ pub async fn list_provider_models(
     provider_id: Uuid,
 ) -> Result<Vec<ProviderModelPayload>> {
     let db = active_database(&state)?;
-    let rows = db
-        .read(move |r| models_store::list_models_by_provider(r, provider_id))
+    let (rows, hidden) = db
+        .read(move |r| {
+            Ok((
+                models_store::list_models_by_provider(r, provider_id)?,
+                crate::storage::hidden_models::hidden_of(r, provider_id)?,
+            ))
+        })
         .await?;
     Ok(rows
         .into_iter()
-        .map(|r| ProviderModelPayload {
-            id: r.id,
-            name: r.name,
-            provider_id: r.provider_id,
-            context_window: r.context_window,
-            capabilities: r.capabilities,
+        .map(|r| {
+            let hidden = hidden.contains(&r.id);
+            ProviderModelPayload::of(r, hidden)
         })
         .collect())
 }
@@ -396,7 +419,7 @@ pub(crate) async fn delete_provider_in(db: &VaultDb, id: Uuid) -> Result<()> {
         // The models of a provider and everything that names one of them go with it (spec 121
         // FR-019), whatever its kind; a model of a server that is added anew is read again.
         db.write(move |tx| {
-            delete_cleanup::remove_models_and_references(tx, id)?;
+            delete_cleanup::remove_provider(tx, id)?;
             storage::delete_provider(tx, id)?;
             Ok(())
         })

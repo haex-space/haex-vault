@@ -17,7 +17,7 @@ import type { CliToolStatus } from '~/types/bindings/CliToolStatus'
  * The first group of a vendor's view, labelled with the provider's name (spec 121 FR-007): how it
  * stands (the same line as its row, with its size before an install) and every action on the
  * provider itself in that one row: install with its progress, cancel, update, go back from an
- * update that has not run yet (spec 094), sign-in and removal. Nothing updates silently; the new
+ * update that has not run yet (spec 094), sign-in, removal and, last, the switch of the stored provider. Nothing updates silently; the new
  * state is the feedback of every click. Below: where it runs, what else is to know about the version in use, how far its processes are kept inside the vault
  * (spec 094 FR-021), and, while it is true, that its approvals are not yet verified (spec 096
  * FR-010). While the program is not installed there is no sign-in to offer.
@@ -32,6 +32,8 @@ const props = defineProps<{
   /** The stored provider of this vendor, if any: only a stored provider can be renamed. */
   providerId?: string | null
   displayName?: string | null
+  /** The stored provider is on; absent or true means on. */
+  enabled?: boolean
   /** What the provider is called without a display name. */
   defaultName: string
   connected: boolean
@@ -193,6 +195,12 @@ function confirmRemove() {
         :disabled="removing || connecting"
         :data-testid="`cli-tool-remove-${vendor}`"
         @click="removeOpen = true"
+      />
+      <SettingsProviderEnabledSwitch
+        v-if="providerId"
+        :provider-id="providerId"
+        :enabled="enabled"
+        :name="title"
       />
     </SettingsRow>
     <SettingsRow

@@ -11,6 +11,7 @@ use tool_loop_fixture::*;
 
 use std::sync::Arc;
 
+use haex_lib::adapters::cli_delegate::DelegateVendor;
 use haex_lib::adapters::types::ToolCall as LlmToolCall;
 use haex_lib::adapters::{StreamChunk, StreamError};
 use haex_lib::chat::session::ChatState;
@@ -217,4 +218,61 @@ async fn a_terminal_stream_error_is_not_retried() {
         .expect("terminal assistant row");
     assert_eq!(final_row.finish_reason, Some(FinishReason::Error));
     assert!(!events.iter().any(|(n, _)| n == "chat-retry"));
+}
+
+/// A CLI delegate runs its own agent loop and may already have acted (pushed a branch, sent mail)
+/// when its process dies mid-run: a fresh run with the same transcript would act again. So a
+/// mid-stream failure of a delegate ends the turn with an error and is never retried (#1336
+/// CHAT-1), even though the same failure is transient for a provider the host drives itself.
+#[tokio::test]
+async fn a_delegate_that_fails_mid_run_is_not_retried() {
+    tokio::time::pause();
+    let db = open_db();
+    let thread_id = Uuid::new_v4();
+    let user_message_id = Uuid::new_v4();
+    let assistant_message_id = Uuid::new_v4();
+    seed_thread(&db, thread_id, user_message_id);
+
+    let chat_state = ChatState::new();
+    let adapter = StubAdapter::delegate(
+        DelegateVendor::Claude,
+        vec![
+            vec![
+                Ok(StreamChunk::Delta {
+                    content: "pushed the branch".to_string(),
+                    reasoning: None,
+                }),
+                Err(StreamError::UnexpectedEnd),
+            ],
+            vec![Ok(StreamChunk::Done {
+                finish_reason: Some("end_turn".to_string()),
+                prompt_tokens: Some(1),
+                completion_tokens: Some(1),
+                ttft_ms: Some(1),
+                total_ms: 1,
+            })],
+        ],
+    );
+    let session = session_with(adapter).await;
+
+    let (rows, events) = run_scripted_turn(
+        &db,
+        &chat_state,
+        &session,
+        thread_id,
+        user_message_id,
+        assistant_message_id,
+    )
+    .await;
+
+    let final_row = rows
+        .iter()
+        .find(|m| m.id == assistant_message_id)
+        .expect("terminal assistant row");
+    assert_eq!(final_row.finish_reason, Some(FinishReason::Error));
+    assert_eq!(final_row.content, "pushed the branch");
+    assert!(
+        !events.iter().any(|(n, _)| n == "chat-retry"),
+        "{events:#?}"
+    );
 }

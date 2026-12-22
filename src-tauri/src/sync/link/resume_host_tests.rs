@@ -30,7 +30,7 @@ async fn paused() -> Paused {
     let record = pending_of(&main.device).remove(0);
     Paused {
         link_id: record.link_id,
-        secret: record.resume_secret,
+        secret: *record.resume_secret,
         main,
         joiner,
     }

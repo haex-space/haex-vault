@@ -169,8 +169,12 @@ pub struct Imported {
     pub dns: bool,
 }
 
-fn read_legacy<T>(file: &Path, of: impl FnOnce(&str) -> Option<T>) -> Option<T> {
-    std::fs::read_to_string(file).ok().as_deref().and_then(of)
+async fn read_legacy<T>(file: &Path, of: impl FnOnce(&str) -> Option<T>) -> Option<T> {
+    tokio::fs::read_to_string(file)
+        .await
+        .ok()
+        .as_deref()
+        .and_then(of)
 }
 
 /// Writes the choices of the legacy files into `db` where it has no row of its own, and removes
@@ -182,8 +186,8 @@ pub async fn import_legacy(
     trackers_file: &Path,
     dns_file: &Path,
 ) -> crate::error::Result<Imported> {
-    let trackers = read_legacy(trackers_file, trackers_of);
-    let dns = read_legacy(dns_file, dns_of);
+    let trackers = read_legacy(trackers_file, trackers_of).await;
+    let dns = read_legacy(dns_file, dns_of).await;
     if trackers.is_none() && dns.is_none() {
         return Ok(Imported::default());
     }
@@ -207,7 +211,7 @@ pub async fn import_legacy(
         .await?;
     for (took, file) in [(imported.trackers, trackers_file), (imported.dns, dns_file)] {
         if took {
-            if let Err(error) = std::fs::remove_file(file) {
+            if let Err(error) = tokio::fs::remove_file(file).await {
                 log::warn!("agent browser: could not remove an imported settings file: {error}");
             }
         }

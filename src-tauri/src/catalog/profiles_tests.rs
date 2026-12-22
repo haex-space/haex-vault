@@ -84,7 +84,7 @@ fn a_desktop_still_chooses_from_the_whole_catalog() {
     let largest = crate::catalog::entries()
         .iter()
         .filter(|e| !e.trial)
-        .max_by_key(|e| (e.approx_size_bytes, e.id.as_str()))
+        .max_by_key(|e| (e.size_bytes, e.id.as_str()))
         .expect("a catalog")
         .id
         .clone();

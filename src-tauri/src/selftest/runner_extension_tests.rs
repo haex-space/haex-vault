@@ -3,6 +3,7 @@
 //! the limits dropped is kept with the run and shown in the report, and a stopped run does not call
 //! the extension.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -24,25 +25,27 @@ enum Asked {
     Delete(String),
 }
 
+/// An extension whose calls write rows into its buffer: the first call writes the first batch, the
+/// second the next, and so on. Deleting empties the buffer.
 struct FakeExtension {
-    rows: Vec<RawRow>,
+    writes: Mutex<VecDeque<Vec<RawRow>>>,
+    buffer: Mutex<Vec<RawRow>>,
     omitted: u64,
     call: Result<(), CallFailure>,
-    /// The suite called last: the rows the fake answers with belong to it.
-    suite: Mutex<String>,
-    /// Answer with the rows as they are, whatever suite they name.
-    keep_suite: bool,
     asked: Mutex<Vec<Asked>>,
 }
 
 impl FakeExtension {
     fn new(rows: Vec<RawRow>) -> Self {
+        Self::writing(vec![rows])
+    }
+
+    fn writing(writes: Vec<Vec<RawRow>>) -> Self {
         Self {
-            rows,
+            writes: Mutex::new(writes.into()),
+            buffer: Mutex::new(Vec::new()),
             omitted: 0,
             call: Ok(()),
-            suite: Mutex::new(String::new()),
-            keep_suite: false,
             asked: Mutex::new(Vec::new()),
         }
     }
@@ -60,11 +63,13 @@ impl ExtensionBackend for FakeExtension {
         suite: &str,
         _deadline: Duration,
     ) -> Result<(), CallFailure> {
-        *self.suite.lock().unwrap() = suite.to_owned();
         self.asked.lock().unwrap().push(Asked::Call {
             run_id: run_id.to_owned(),
             suite: suite.to_owned(),
         });
+        if let Some(rows) = self.writes.lock().unwrap().pop_front() {
+            self.buffer.lock().unwrap().extend(rows);
+        }
         self.call.clone()
     }
 
@@ -73,21 +78,8 @@ impl ExtensionBackend for FakeExtension {
             .lock()
             .unwrap()
             .push(Asked::Read(run_id.to_owned()));
-        let suite = self.suite.lock().unwrap().clone();
         Ok(RawRows {
-            rows: self
-                .rows
-                .iter()
-                .cloned()
-                .map(|row| RawRow {
-                    suite: if self.keep_suite {
-                        row.suite
-                    } else {
-                        Some(suite.clone())
-                    },
-                    ..row
-                })
-                .collect(),
+            rows: self.buffer.lock().unwrap().clone(),
             omitted: self.omitted,
         })
     }
@@ -97,6 +89,7 @@ impl ExtensionBackend for FakeExtension {
             .lock()
             .unwrap()
             .push(Asked::Delete(run_id.to_owned()));
+        self.buffer.lock().unwrap().clear();
         Ok(())
     }
 }
@@ -194,8 +187,10 @@ async fn each_suite_is_called_once_with_the_run_id_and_its_buffer_is_emptied_aft
 #[tokio::test]
 async fn the_numbering_continues_across_suites_of_the_same_extension() {
     let host = FakeHost::new();
-    let backend = Arc::new(FakeExtension::new(vec![raw(1, "files", "passed")]));
-    // The fake answers each call with the same row, so every suite delivers one result.
+    let backend = Arc::new(FakeExtension::writing(vec![
+        vec![raw(1, "files", "passed")],
+        vec![raw(2, "media", "passed")],
+    ]));
     let extensions = [extension_plan(backend, &["files", "media"])];
 
     start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
@@ -204,6 +199,30 @@ async fn the_numbering_continues_across_suites_of_the_same_extension() {
 
     let rows = host.results();
     assert_eq!(rows.iter().map(|r| r.seq).collect::<Vec<_>>(), [1, 2]);
+}
+
+#[tokio::test]
+async fn the_row_limit_holds_for_all_suites_of_an_extension_together() {
+    let host = FakeHost::new();
+    let rows = |suite: &str, seqs: std::ops::Range<i64>| {
+        seqs.map(|seq| raw(seq, suite, "passed"))
+            .collect::<Vec<_>>()
+    };
+    let backend = Arc::new(FakeExtension::writing(vec![
+        rows("files", 1..301),
+        rows("media", 301..601),
+    ]));
+    let extensions = [extension_plan(backend, &["files", "media"])];
+
+    let result = start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
+        .await
+        .expect("run");
+
+    assert_eq!(result.summary.passed, 500);
+    let dropped = summary_of(&host).dropped.expect("dropped rows");
+    assert_eq!(dropped.len(), 1);
+    assert_eq!(dropped[0].count, 100);
+    assert_eq!(dropped[0].reason, "more than 500 rows");
 }
 
 #[tokio::test]
@@ -333,8 +352,10 @@ async fn the_proof_that_nothing_synced_covers_the_extension_suites_too() {
 #[tokio::test]
 async fn a_result_that_names_another_suite_than_the_one_called_is_dropped() {
     let host = FakeHost::new();
-    let mut backend = FakeExtension::new(vec![raw(1, "media", "passed")]);
-    backend.keep_suite = true;
+    let backend = FakeExtension::writing(vec![
+        vec![raw(1, "media", "passed")],
+        vec![raw(2, "media", "passed")],
+    ]);
     let extensions = [extension_plan(Arc::new(backend), &["files", "media"])];
 
     start(&host, &RunGuard::new(), with(plan(&[]), &extensions))

@@ -1,3 +1,9 @@
+// Maintainability exception (spaex 500-LoC rule): the one place where the reducers of `lib/wm` meet
+// Vue state, the tab runtime and session saving. Each action is a short wrapper, and session saving
+// (spec 022) and the tab runtime (specs 020, 090) added theirs. Split plan: the tab runtime
+// (`tabRuntime`, `syncTabRuntime`, `runtimeFor`, `markTabMounted`, `setTabAttention`,
+// `setTabTitle`, `setTabCloseGuard`) into `useTabRuntime`, and `tabDisplayInfo` and
+// `windowDisplayInfo` into `lib/wm/displayInfo.ts`.
 import { computed, reactive, ref, toRefs, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {

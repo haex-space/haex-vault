@@ -5,6 +5,7 @@ import { test } from 'node:test'
 
 import {
   FrameEventQueue,
+  openedSocket,
   MAX_HELD_EVENTS,
   encodeBytes,
   eventMessage,
@@ -228,4 +229,77 @@ test('a file change reaches the SDK flat, other events keep their data', () => {
     data: { tables: ['t'] },
     timestamp: 3,
   })
+})
+
+test('socket events wait for the handle the page learned from the answer of its open', () => {
+  const delivered: FrameEvent[] = []
+  const queue = new FrameEventQueue('f1', (e) => delivered.push(e))
+  const socket = (type: string, handle: string): FrameEvent => ({
+    frame: 'f1',
+    type,
+    data: { handle },
+    timestamp: 1,
+  })
+  const types = () =>
+    delivered.map((e) => `${e.type}:${(e.data as { handle: string }).handle}`)
+  queue.ready()
+  // The reader was faster than the answer: the message waits, and so does what follows it.
+  queue.push(socket('web:socket-message', 'h1'))
+  queue.push(socket('web:socket-message', 'h2'))
+  queue.push(socket('web:socket-close', 'h1'))
+  assert.deepEqual(types(), [], 'no handle is known yet')
+  queue.learn('h1')
+  assert.deepEqual(
+    types(),
+    ['web:socket-message:h1', 'web:socket-close:h1'],
+    'h1 in order, h2 still waits',
+  )
+  // The close was the last event of h1: a late event of it is held again, not delivered.
+  queue.push(socket('web:socket-message', 'h1'))
+  assert.equal(delivered.length, 2, 'a handle is forgotten after its close')
+  // Other events are not held back.
+  queue.push({ frame: 'f1', type: 'shell:exit', data: null, timestamp: 1 })
+  assert.equal(delivered.length, 3)
+})
+
+test('a page that loads anew gets no socket event of the page before it', () => {
+  const delivered: FrameEvent[] = []
+  const queue = new FrameEventQueue('f1', (e) => delivered.push(e))
+  const socket = (handle: string): FrameEvent => ({
+    frame: 'f1',
+    type: 'web:socket-message',
+    data: { handle },
+    timestamp: 1,
+  })
+  queue.learn('old')
+  queue.push(socket('old'))
+  assert.equal(delivered.length, 0, 'held until the port is ready')
+  queue.reset()
+  // The old page's connection can still emit until the host ended it.
+  queue.push(socket('old'))
+  queue.ready()
+  queue.push(socket('old'))
+  assert.equal(
+    delivered.length,
+    0,
+    'nothing of the old handle reaches the new page',
+  )
+  queue.learn('new')
+  queue.push(socket('new'))
+  assert.deepEqual(
+    delivered.map((e) => (e.data as { handle: string }).handle),
+    ['new'],
+    'its own connection works',
+  )
+})
+
+test('only the answer of a socket open names a handle', () => {
+  const answer = { id: 1, result: { handle: 'h', protocol: '' } }
+  assert.equal(openedSocket('extension_web_socket_open', answer), 'h')
+  assert.equal(openedSocket('extension_web_socket_send', answer), null)
+  assert.equal(
+    openedSocket('extension_web_socket_open', { id: 1, error: { code: 1004 } }),
+    null,
+    'a failed open',
+  )
 })

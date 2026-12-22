@@ -17,7 +17,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{ failed: [] }>()
 
+const { t } = useI18n()
+
 const zoomed = ref(false)
+function toggleZoom() {
+  zoomed.value = !zoomed.value
+}
 // Another file starts unzoomed.
 watch(
   () => props.url,
@@ -37,13 +42,19 @@ watch(
     <img
       :src="url"
       :alt="name"
-      class="cursor-zoom-in"
+      class="cursor-zoom-in rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
       :class="
         zoomed
           ? 'max-w-none cursor-zoom-out'
           : 'max-h-full max-w-full object-contain'
       "
-      @click="zoomed = !zoomed"
+      tabindex="0"
+      role="button"
+      :aria-label="t('files.viewer.zoom', { name })"
+      :aria-pressed="zoomed"
+      @click="toggleZoom"
+      @keydown.enter.prevent="toggleZoom"
+      @keydown.space.prevent="toggleZoom"
     />
   </div>
   <FilesMediaViewer

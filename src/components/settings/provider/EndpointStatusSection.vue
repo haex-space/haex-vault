@@ -2,7 +2,7 @@
 /**
  * The first group of an OpenAI-compatible endpoint's view, labelled with its name (spec 121
  * FR-007, FR-017, FR-019): how it stands (the same line as its row), "Refresh models" and the
- * delete button in that one row, then the display name, the address and the access key. Removing
+ * delete button and the provider's switch in that one row, then the display name, the address and the access key. Removing
  * keeps asking and says what goes with the server: its models, the grants to extensions and the
  * membership of its models in agent profiles.
  */
@@ -61,6 +61,11 @@ function confirmRemove() {
         :label="t('settings.modelServers.remove')"
         data-testid="model-server-remove"
         @click="removeOpen = true"
+      />
+      <SettingsProviderEnabledSwitch
+        :provider-id="server.id"
+        :enabled="server.enabled"
+        :name="server.name"
       />
     </SettingsRow>
     <SettingsProviderDisplayNameRow

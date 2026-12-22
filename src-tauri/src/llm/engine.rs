@@ -61,12 +61,17 @@ pub async fn load_local(
     path: &Path,
     request: LoadRequest<'_>,
 ) -> Result<(Arc<dyn ProviderAdapter>, Engine), EngineError> {
-    if !path.exists() {
-        return Err(EngineError::NotFound(path.to_path_buf()));
-    }
-    let architecture = std::fs::File::open(path)
-        .and_then(|file| read_architecture(&mut std::io::BufReader::new(file)))
-        .map_err(|e| EngineError::Header(e.to_string()))?;
+    let header_path = path.to_path_buf();
+    let architecture = tokio::task::spawn_blocking(move || {
+        if !header_path.exists() {
+            return Err(EngineError::NotFound(header_path));
+        }
+        std::fs::File::open(&header_path)
+            .and_then(|file| read_architecture(&mut std::io::BufReader::new(file)))
+            .map_err(|e| EngineError::Header(e.to_string()))
+    })
+    .await
+    .map_err(|e| EngineError::Header(e.to_string()))??;
     let engine = engine_for(&architecture)?;
     log::info!("loading a local model with {}", engine.name());
     let adapter = crate::llm::llamacpp::LlamaCppAdapter::load(

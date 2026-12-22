@@ -78,6 +78,32 @@ impl Sessions {
     /// transaction; how many. Run by the tick after its probe committed. The first that the store
     /// still cannot write stays held with the rest, and its error is returned.
     pub fn retry_held(&self) -> Result<usize, StoreError> {
+        let pending = self
+            .held_settlements
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let mut settled = false;
+        for (id, logs) in pending {
+            match self.store().transaction(|tx| {
+                for (log_id, outcome) in &logs {
+                    log::settle_in(tx, *log_id, *outcome)?;
+                }
+                Ok(())
+            }) {
+                Ok(()) => {
+                    self.held_settlements
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .remove(&id);
+                    settled = true;
+                }
+                Err(error) if error.is_unavailable() => return Err(error),
+                Err(error) => ::log::error!(
+                    "agent host: session {id}: held command outcomes could not be settled: {error}"
+                ),
+            }
+        }
         let ids = self.held_errors().clone();
         let now = self.now();
         let mut ended = 0;
@@ -110,7 +136,7 @@ impl Sessions {
             }
             self.held_errors().retain(|held| held != &id);
         }
-        if ended > 0 {
+        if ended > 0 || settled {
             self.wake();
         }
         failed.map_or(Ok(ended), Err)

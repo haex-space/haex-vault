@@ -21,6 +21,11 @@ allDevices: boolean,
  */
 deviceName?: string,
 /**
+ * For `web`: `loopback` or `localNetwork` when the target is not public (a program on this
+ * device, a device in the own network), and whether it names every port.
+ */
+addressClass?: string, allPorts: boolean,
+/**
  * Held only until haex-vault is closed.
  */
 temporary: boolean,

@@ -1,6 +1,14 @@
 // Part of `pnpm check:wm-state` (spec 090-app-header-bar, T003): how the header collapses
 // (`src/lib/wm/headerLayout.ts`, contracts/collapse.md) and how a search field keeps what the user
 // typed (`src/lib/wm/headerSearch.ts`, FR-012, FR-013). Both are pure; the clock is injected.
+//
+// Maintainability exception (spaex 500-LoC rule): 51 small cases of three pure pieces of spec 090:
+// the collapse rule (`headerLayout.ts`), the search field's merge window and echoes
+// (`headerSearch.ts`), and the per-tab header store with its events. Each piece is tested case by
+// case because every window shows the header. Split plan: one file per piece: keep the collapse
+// cases here, move the search-field cases (`fakeClock`, `field` up to `an app that clears the
+// search`) to `check-wm-header-search.ts` and the store, flusher and indicator cases (from
+// `headerStore` on) to `check-wm-header-store.ts`; add both to `check:wm-state`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

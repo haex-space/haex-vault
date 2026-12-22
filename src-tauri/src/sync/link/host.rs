@@ -166,7 +166,7 @@ where
         name: name.clone(),
     };
     let secret = host.code.session_secret(&nonce_h, &nonce_n);
-    let prepared = prepare(host, joiner, as_main, *secret).await?;
+    let prepared = prepare(host, joiner, as_main, secret).await?;
     write_value(send, &LinkMessage::Decision { accepted: true }, FRAME_LIMIT).await?;
     let trust_sent = tokio::select! {
         biased;

@@ -20,6 +20,8 @@ mod anthropic_stream_tests;
 #[cfg(test)]
 mod anthropic_tests;
 pub mod cli_delegate;
+#[cfg(test)]
+mod error_body_tests;
 pub mod openai_compatible;
 mod openai_compatible_capabilities;
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! Harvesting the results of an extension that delivers suites (spec 111 T045,
 //! contracts/test-extension.md): valid rows are kept and labelled, invalid ones are dropped and
-//! counted with the reason, the limits hold, the buffer is emptied, and a frame that does not start
-//! or a call over its deadline is a failed check.
+//! counted with the reason, the limits hold across a run, and a frame that does not start or a call
+//! over its deadline is a failed check.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -9,9 +9,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use super::extension_suite::{
-    harvest, run_suite, CallFailure, ExtensionBackend, ExtensionRef, FailureKind, RawRow, RawRows,
-    MAX_BYTES, MAX_ROWS,
+    harvest, run_suite, CallFailure, ExtensionBackend, ExtensionRef, FailureKind, HarvestBudget,
+    RawRow, RawRows, MAX_BYTES, MAX_ROWS,
 };
+
+#[path = "extension_suite_budget_tests.rs"]
+mod budget_tests;
+#[path = "extension_suite_timeout_tests.rs"]
+mod timeout_tests;
 
 fn extension() -> ExtensionRef {
     ExtensionRef {
@@ -40,7 +45,13 @@ fn raw(seq: i64) -> RawRow {
 }
 
 fn harvested(rows: Vec<RawRow>) -> super::extension_suite::Harvest {
-    harvest(&extension(), &suites(), RawRows { rows, omitted: 0 }, 1)
+    harvest(
+        &extension(),
+        &suites(),
+        RawRows { rows, omitted: 0 },
+        1,
+        &mut HarvestBudget::default(),
+    )
 }
 
 fn reasons(h: &super::extension_suite::Harvest) -> Vec<(String, u64)> {
@@ -77,6 +88,7 @@ fn the_rows_continue_the_numbering_of_the_run() {
             omitted: 0,
         },
         7,
+        &mut HarvestBudget::default(),
     );
     assert_eq!(h.rows.iter().map(|r| r.seq).collect::<Vec<_>>(), [7, 8]);
 }
@@ -92,6 +104,19 @@ fn a_measurement_keeps_its_number_unit_and_target() {
     assert_eq!(h.rows[0].value, Some(41.5));
     assert_eq!(h.rows[0].unit.as_deref(), Some("ms"));
     assert_eq!(h.rows[0].target, Some(50.0));
+}
+
+#[test]
+fn a_measurement_unit_uses_only_the_aggregate_text_budget() {
+    let mut row = raw(1);
+    row.outcome = Some("measurement".to_owned());
+    row.value = Some(41.5);
+    row.unit = Some("界".repeat(100));
+
+    let h = harvested(vec![row]);
+
+    assert_eq!(h.rows.len(), 1);
+    assert_eq!(h.rows[0].unit.as_deref(), Some("界".repeat(100).as_str()));
 }
 
 #[test]
@@ -134,6 +159,16 @@ fn rows_with_over_long_text_are_dropped() {
     let h = harvested(vec![id, name, detail, raw(4)]);
     assert_eq!(h.rows.len(), 1);
     assert_eq!(reasons(&h), [("text too long".to_owned(), 3)]);
+}
+
+#[test]
+fn name_and_check_id_limits_count_characters() {
+    let mut row = raw(1);
+    row.name = Some("界".repeat(256));
+    row.check_id = Some("界".repeat(128));
+    let h = harvested(vec![row]);
+    assert_eq!(h.rows.len(), 1);
+    assert!(h.dropped.is_empty());
 }
 
 #[test]
@@ -211,9 +246,18 @@ fn at_most_500_rows_are_kept_and_the_rest_counted() {
 #[test]
 fn rows_the_read_left_out_count_as_over_the_row_limit() {
     let rows = (1..=i64::try_from(MAX_ROWS).unwrap()).map(raw).collect();
-    let h = harvest(&extension(), &suites(), RawRows { rows, omitted: 40 }, 1);
+    let h = harvest(
+        &extension(),
+        &suites(),
+        RawRows { rows, omitted: 40 },
+        1,
+        &mut HarvestBudget::default(),
+    );
     assert_eq!(h.rows.len(), MAX_ROWS);
-    assert_eq!(reasons(&h), [("more than 500 rows".to_owned(), 40)]);
+    assert_eq!(
+        reasons(&h),
+        [("not read: past the read window".to_owned(), 40)]
+    );
 }
 
 #[test]
@@ -310,12 +354,13 @@ async fn run(backend: &FakeBackend) -> super::extension_suite::Delivered {
         "run-1",
         Duration::from_millis(5000),
         1,
+        &mut HarvestBudget::default(),
     )
     .await
 }
 
 #[tokio::test]
-async fn a_suite_is_called_read_and_its_buffer_deleted_in_that_order() {
+async fn a_suite_is_called_and_read_without_deleting_before_results_are_retained() {
     let backend = FakeBackend {
         rows: vec![raw(1), raw(2)],
         ..FakeBackend::default()
@@ -324,14 +369,11 @@ async fn a_suite_is_called_read_and_its_buffer_deleted_in_that_order() {
 
     assert_eq!(delivered.rows.len(), 2);
     assert!(delivered.dropped.is_empty());
-    assert_eq!(
-        backend.told(),
-        ["call run-1 files 5000", "read run-1 1000", "delete run-1"]
-    );
+    assert_eq!(backend.told(), ["call run-1 files 5000", "read run-1 1000"]);
 }
 
 #[tokio::test]
-async fn the_buffer_is_deleted_even_when_every_row_is_invalid() {
+async fn invalid_rows_are_returned_without_deleting_before_results_are_retained() {
     let mut bad = raw(1);
     bad.outcome = Some("great".to_owned());
     let backend = FakeBackend {
@@ -342,7 +384,10 @@ async fn the_buffer_is_deleted_even_when_every_row_is_invalid() {
 
     assert!(delivered.rows.is_empty());
     assert_eq!(delivered.dropped.len(), 1);
-    assert!(backend.told().contains(&"delete run-1".to_owned()));
+    assert!(!backend
+        .told()
+        .iter()
+        .any(|entry| entry.starts_with("delete ")));
 }
 
 #[tokio::test]
@@ -368,8 +413,11 @@ async fn a_frame_that_does_not_start_is_a_failed_check_with_the_reason() {
         .unwrap()
         .contains("policy of the window"));
     assert!(row.tried.is_some());
-    // Nothing was written, but the buffer of the run is still emptied.
-    assert!(backend.told().contains(&"delete run-1".to_owned()));
+    // Nothing was written; the run coordinator still owns cleanup after it stores the delivery.
+    assert!(!backend
+        .told()
+        .iter()
+        .any(|entry| entry.starts_with("delete ")));
 }
 
 #[tokio::test]
@@ -447,22 +495,4 @@ async fn a_buffer_that_cannot_be_read_is_a_failed_check() {
         .as_deref()
         .unwrap()
         .contains("no such table"));
-}
-
-#[tokio::test]
-async fn a_buffer_that_cannot_be_emptied_is_a_failed_check_and_the_results_stay() {
-    let backend = FakeBackend {
-        rows: vec![raw(1)],
-        delete_error: Some("database is locked".to_owned()),
-        ..FakeBackend::default()
-    };
-    let delivered = run(&backend).await;
-    assert_eq!(delivered.rows.len(), 2);
-    assert_eq!(delivered.rows[0].outcome, "passed");
-    assert_eq!(delivered.rows[1].outcome, "failed");
-    assert!(delivered.rows[1]
-        .detail
-        .as_deref()
-        .unwrap()
-        .contains("database is locked"));
 }

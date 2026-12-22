@@ -136,7 +136,8 @@ sowie dateien hatte ich gehofft, wir können nostr dafür nutzen".
   by the sender's device key, unsigned inner message. Its area "Von Unbekannten" is this spec's
   requests (FR-040). 051 US7 itself stays with spec 027/028.
 - **Spec 056** (file shares): stays the way to give live access to folders and big files. A file too
-  large for the chat (FR-034) points the user there.
+  large for the chat (FR-034) points the user there. Spec 125 lets the user share it from the
+  conversation and sends a card that points to the file share.
 - **Spec 057** (extension peer channels): unrelated channels between extension frames; no change.
 - **Spec 060** (contact sharing): this is the "later messenger spec" 060 names. The share dialog gets
   the target "Im Chat senden" (US6), and a contact passed on in a chat carries its photo.
@@ -635,7 +636,9 @@ are in the input field.
 - **FR-002a**: Only the agent's conversation view MUST offer "Neue Sitzung" (opens an empty agent
   conversation) and "Verlauf" (every agent conversation with title and time of last activity, newest
   first; open, rename, delete). Direct and group conversations have no sessions: their whole history is
-  one conversation.
+  one conversation. Both buttons are in the window's header (_changed 2026-12-19, operator; they were in
+  the conversation's own row), and while the agent is open the header's pencil is "Neue Sitzung", not
+  "Neue Unterhaltung"; a new conversation with a contact starts from the title row of the sidebar.
 - **FR-003**: Existing agent conversations MUST be kept with all their messages and keep working as
   before; the update MUST NOT need any action of the user.
 - **FR-002b**: The list MUST always show exactly one entry "Notiz an mich selber" (_changed 2026-11-20,
@@ -745,8 +748,9 @@ are in the input field.
   device added to a vault after the file was removed from the server does not get it.
 - **FR-034**: The chat MUST accept files up to 200 MiB (209,715,200 bytes) each, and the Blossom-Server's
   own limit when it is lower; a larger file is refused before sending and the user is offered a file share
-  (spec 056) instead. Sending and receiving MUST NOT hold a file in memory beyond a few segments, so the
-  limit is the same on a phone as on a desktop.
+  (spec 056) instead. In a direct conversation the file share is made right there (spec 125). Sending and
+  receiving MUST NOT hold a file in memory beyond a few segments, so the limit is the same on a phone as on a
+  desktop.
 - **FR-035**: Once every device that received the message confirmed it has the file, the sender's vault
   MUST remove it from the Blossom-Server. A file not confirmed within 30 days MUST be removed then; recipients that
   have not downloaded it see "Datei nicht mehr verfügbar".

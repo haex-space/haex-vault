@@ -55,6 +55,11 @@ watch(
         data-testid="dev-console-line"
       >
         <span class="text-muted-foreground">{{ line.time }}</span>
+        <span
+          v-if="line.level === 'error' || line.level === 'warn'"
+          class="font-semibold"
+          >{{ t(`extensions.dev.level.${line.level}`) }}:</span
+        >
         {{ line.message }}
       </li>
     </ol>

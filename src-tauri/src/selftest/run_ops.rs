@@ -188,7 +188,8 @@ pub fn extension_plans(
 }
 
 /// Admits a run, and when the gate and the guard let it in, runs it in the background. A refusal
-/// comes back at once with its reason and writes nothing. `after` runs when the run has ended.
+/// comes back at once with its reason and writes nothing. `after` runs when the run has ended, off
+/// the async threads (it removes the run's scratch folder).
 pub async fn begin_run(
     host: Arc<dyn RunHost>,
     guard: &'static RunGuard,
@@ -211,7 +212,7 @@ pub async fn begin_run(
         if let Err(error) = runner::run(&*host, running, plan).await {
             log::warn!(target: super::run_log::TARGET, "{} failed: {error}", super::run_log::tag(&run_id));
         }
-        after();
+        let _ = tokio::task::spawn_blocking(after).await;
     });
     Ok(())
 }

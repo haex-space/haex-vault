@@ -4,16 +4,17 @@
 //! one sealed outbox row per accepted controller in one transaction; the outbox publishes it later
 //! (`outbox.rs`), so neither the agent nor the store waits for the relay.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use super::agent::{AgentLauncher, AgentSession, Line, LineReader, Next, StartSpec};
+use super::agent::{AgentSession, Line, LineReader, Next};
 use super::config::HostConfig;
 use super::control_queue::{ControlQueues, Job};
-use super::log::{self, LogOutcome};
+use super::log::LogOutcome;
 use super::requests::{Asked, REQUEST_ID_MAX_BYTES};
 use super::session_store::SessionRow;
 use super::store::{Store, StoreError, Tx};
@@ -24,6 +25,10 @@ use crate::agent_host::protocol::limits::{
 };
 use crate::agent_host::protocol::seal::{PeerKey, Seal};
 
+pub(crate) type HeldSettlements = HashMap<String, Vec<(i64, LogOutcome)>>;
+
+#[path = "sessions_launch.rs"]
+mod sessions_launch;
 #[path = "sessions_types.rs"]
 mod sessions_types;
 
@@ -50,6 +55,8 @@ pub struct Sessions {
     /// The sessions whose agent was stopped because the store could not be written; each ends
     /// `error`, `storeUnavailable` once the tick's probe commits (`recovery.rs`).
     held_errors: Arc<Mutex<Vec<String>>>,
+    /// Outcomes removed from a launch queue but not persisted because the store was unavailable.
+    pub(crate) held_settlements: Arc<Mutex<HeldSettlements>>,
 }
 
 impl Sessions {
@@ -68,6 +75,7 @@ impl Sessions {
             wake,
             queues: Arc::new(ControlQueues::default()),
             held_errors: Arc::default(),
+            held_settlements: Arc::default(),
         }
     }
 
@@ -165,85 +173,6 @@ impl Sessions {
         Ok(())
     }
 
-    /// Starts the agent of a session that a `start` command created, after that command was
-    /// committed with the log row `log_id`. A launcher that fails ends the session `error`,
-    /// `startFailed`.
-    pub(crate) fn launch(
-        &self,
-        id: String,
-        spec: StartSpec,
-        launcher: Arc<dyn AgentLauncher>,
-        log_id: i64,
-    ) {
-        let sessions = self.clone();
-        tokio::spawn(async move {
-            // Invoke the launcher under the shutdown gate. A task scheduled after shutdown leaves
-            // its command row pending so recovery settles it as delivery-uncertain.
-            let Some(starting) = sessions.queues().while_open(|| launcher.start(spec)) else {
-                return;
-            };
-            let started = starting.await;
-            match started {
-                Ok(agent) => {
-                    let sessions_for_start = sessions.clone();
-                    let started_id = id.clone();
-                    let _attached = sessions.queues().attach_with(
-                        &id,
-                        Arc::clone(&agent.control),
-                        move |queue| {
-                            if let Err(error) = log::settle(
-                                &sessions_for_start.store,
-                                log_id,
-                                LogOutcome::Accepted,
-                            ) {
-                                ::log::error!(
-                                    "agent host: session {started_id}: the log could not be settled: {error}"
-                                );
-                            }
-                            sessions_for_start.spawn_attached(started_id, agent, queue)
-                        },
-                    );
-                }
-                Err(error) => {
-                    let settled = sessions.queues().while_open(|| {
-                        log::settle(&sessions.store, log_id, LogOutcome::DeliveryUncertain)
-                    });
-                    let Some(settled) = settled else {
-                        return;
-                    };
-                    if let Err(error) = settled {
-                        ::log::error!(
-                            "agent host: session {id}: the log could not be settled: {error}"
-                        );
-                    }
-                    ::log::error!("agent host: session {id} could not start: {error}");
-                    if let Err(error) = sessions.end(&id, "error", Some("startFailed")) {
-                        ::log::error!(
-                            "agent host: session {id}: the end could not be written: {error}"
-                        );
-                        if error.is_unavailable() {
-                            sessions.hold_error(&id);
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    /// Starts the task that reads the agent of session `id` and the lanes that deliver commands
-    /// to it. The task ends when the agent finishes or crashes, or when the store cannot be
-    /// written.
-    pub fn spawn(&self, id: String, agent: AgentSession) -> JoinHandle<()> {
-        let sessions = self.clone();
-        let start_id = id.clone();
-        let attached = self
-            .queues()
-            .attach_with(&id, Arc::clone(&agent.control), move |queue| {
-                sessions.spawn_attached(start_id, agent, queue)
-            });
-        attached.unwrap_or_else(|| tokio::spawn(async {}))
-    }
-
     fn spawn_attached(
         &self,
         id: String,
@@ -254,7 +183,10 @@ impl Sessions {
             let sessions = self.clone();
             let worker_id = id.clone();
             let queue = Arc::clone(&queue);
-            tokio::spawn(async move { sessions.work(&worker_id, &queue, priority).await });
+            let control = Arc::clone(&agent.control);
+            tokio::spawn(async move {
+                sessions.work(&worker_id, &queue, &control, priority).await;
+            });
         }
         let sessions = self.clone();
         tokio::spawn(async move { sessions.run(&id, agent).await })

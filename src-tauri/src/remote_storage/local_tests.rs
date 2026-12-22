@@ -303,3 +303,29 @@ async fn a_finish_that_misses_its_deadline_leaves_no_unreferenced_object() {
         .iter()
         .all(|name| name == "spaet"));
 }
+
+#[tokio::test]
+async fn a_part_sent_again_is_written_once() {
+    let root = tempfile::tempdir().unwrap();
+    let store = LocalStore::new();
+    let access = access(root.path());
+    let id = store
+        .begin_upload(&access, "o/datei", soon())
+        .await
+        .unwrap();
+    for (number, body) in [(1, b"ab"), (2, b"cd"), (2, b"cd"), (3, b"ef")] {
+        // The second part again: the first try timed out for the caller but went on writing.
+        store
+            .upload_part(&access, "o/datei", &id, number, body.to_vec(), soon())
+            .await
+            .unwrap();
+    }
+    store
+        .finish_upload(&access, "o/datei", &id, &[], soon())
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(root.path().join("o/datei")).unwrap(),
+        b"abcdef"
+    );
+}

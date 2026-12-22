@@ -65,8 +65,8 @@ Zeilen anderer Installationen bleiben unverändert und werden nie gelesen (Kopie
 | `signature`  | BLOB(64)    | Schnorr der Vault-Identität über `haex-device-list/v1 ‖ payload` |
 
 Zeilen werden nie geändert oder gelöscht. Geltende Liste: höchste Generation, bei Gleichstand
-kleinster `list_hash` (FR-043). Ein Gerät ist entfernt, wenn irgendeine gültige Zeile es als
-entfernt führt (FR-005).
+kleinster `list_hash` (FR-043). Ein Gerät ist entfernt, wenn die geltende Liste es als entfernt
+führt (FR-005); sie führt alle Entfernungen ihrer Vorgängerlisten weiter.
 
 **Payload `DeviceList`**:
 

@@ -8,6 +8,7 @@
 import type { Entry } from '@bindings/Entry'
 import type { SourceRef } from '@bindings/SourceRef'
 import type { TextContent } from '@bindings/TextContent'
+import { toast } from 'vue-sonner'
 import { asFilesError } from '~/composables/useFiles'
 import { formatFileSize } from '~/lib/passwords/format'
 import { viewerKind } from '~/lib/files/viewerKind'
@@ -50,7 +51,8 @@ const shown = computed(() => {
 
 const text = ref<TextContent | null>(null)
 const url = ref<string | null>(null)
-const failed = ref<string | null>(null)
+/** The file could not be read; the reason was a toast. */
+const failed = ref(false)
 
 function dropUrl() {
   const current = url.value
@@ -63,7 +65,7 @@ watch(
   async (path) => {
     text.value = null
     dropUrl()
-    failed.value = null
+    failed.value = false
     unplayable.value = false
     try {
       if (shown.value === 'text') {
@@ -77,7 +79,8 @@ watch(
     } catch (error) {
       if (path !== props.entry.path) return
       const code = asFilesError(error)?.code
-      failed.value = code ? t(`files.error.${code}`) : String(error)
+      failed.value = true
+      toast.error(code ? t(`files.error.${code}`) : String(error))
     }
   },
   { immediate: true },
@@ -160,15 +163,8 @@ onMounted(() => panel.value?.focus())
     </div>
 
     <div class="relative min-h-0 flex-1 overflow-auto">
-      <p
-        v-if="failed"
-        class="p-6 text-center text-sm text-muted-foreground"
-        data-testid="files-viewer-failed"
-      >
-        {{ failed }}
-      </p>
       <FilesViewerContent
-        v-else-if="shown !== 'info'"
+        v-if="!failed && shown !== 'info'"
         :kind="shown"
         :text="text"
         :url="url"

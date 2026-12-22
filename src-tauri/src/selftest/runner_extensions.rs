@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::extension_suite::{run_suite, ExtensionBackend, ExtensionRef, Harvest};
+use super::extension_suite::{run_suite, ExtensionBackend, ExtensionRef, Harvest, HarvestBudget};
 use super::guard::Running;
 use super::report::DroppedRows;
 use super::run_log::{tag, TARGET};
@@ -33,6 +33,8 @@ pub(super) async fn walk_extensions(
     walk: &mut Walk,
 ) -> Result<()> {
     for extension in plan.extensions {
+        // The limits on rows and text hold for all suites of an extension in the run together.
+        let mut budget = HarvestBudget::default();
         for suite in &extension.suites {
             if !walk.stopped && running.stop_requested() {
                 walk.stopped = true;
@@ -42,13 +44,8 @@ pub(super) async fn walk_extensions(
                 walk.note = Some(STOPPED_NOTE);
             }
             let first_seq = walk.seq + 1;
-            let delivered = if walk.stopped {
-                let reason = walk.note.unwrap_or(STOPPED_NOTE);
-                Harvest {
-                    rows: vec![skipped(&extension.extension, suite, first_seq, reason)],
-                    dropped: Vec::new(),
-                }
-            } else {
+            let called = !walk.stopped;
+            let delivered = if called {
                 run_suite(
                     &*extension.backend,
                     &extension.extension,
@@ -57,13 +54,32 @@ pub(super) async fn walk_extensions(
                     &plan.run_id,
                     extension.deadline,
                     first_seq,
+                    &mut budget,
                 )
                 .await
+            } else {
+                let reason = walk.note.unwrap_or(STOPPED_NOTE);
+                Harvest {
+                    rows: vec![skipped(&extension.extension, suite, first_seq, reason)],
+                    dropped: Vec::new(),
+                }
             };
             for row in &delivered.rows {
                 host.record(&plan.run_id, row).await?;
                 walk.seq = row.seq;
                 count_row(&mut walk.summary, &row.outcome);
+            }
+            // Only now that the results are stored may the extension's buffer go. If it stays, the
+            // next suite reads the same rows again and the budget drops them as duplicates.
+            if called {
+                if let Err(error) = extension.backend.delete_rows(&plan.run_id).await {
+                    log::warn!(
+                        target: TARGET,
+                        "{} the results of {} stay in its table: {error}",
+                        tag(&plan.run_id),
+                        extension.extension.id
+                    );
+                }
             }
             for dropped in delivered.dropped {
                 add_dropped(&mut walk.dropped, dropped);

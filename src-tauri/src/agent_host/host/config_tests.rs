@@ -8,6 +8,15 @@ fn a_new_host_accepts_nobody_and_knows_no_project() {
     assert!(!config.is_accepted(&PeerKey([1; 32])));
     assert_eq!(config.controllers().count(), 0);
     assert_eq!(config.project_dir("git:example.org/a/b"), None);
+    assert!(!config.knows_agent("claude"));
+}
+
+#[test]
+fn only_a_listed_agent_is_known() {
+    let config = HostConfig::new(3).with_agent("claude");
+    assert!(config.knows_agent("claude"));
+    assert!(!config.knows_agent("codex"));
+    assert!(!config.knows_agent("/usr/bin/claude"));
 }
 
 #[test]

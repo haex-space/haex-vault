@@ -1,6 +1,7 @@
 //! `extension_install_preview` and `extension_install` (US1).
 
 use tauri::{AppHandle, State};
+use uuid::Uuid;
 
 use super::emit_changed;
 use crate::error::{HaexError, Result};
@@ -73,20 +74,27 @@ pub async fn extension_install(
             args.confirmed,
         )?;
         // Hold calls across the registry write so no backend observes the old bundle mid-update.
-        let installed = host.backend_change_with(extension_id, mode_of(args.running), || {
-            let installed = install(
-                &db,
-                &bundle.bytes,
-                args.accepted,
-                args.confirmed,
-                device,
-                now,
-            )?;
-            if let BundleSource::Marketplace { id } = &source {
-                pending.take(id);
-            }
-            Ok::<_, HaexError>(installed)
-        })?;
+        let change_id = args
+            .change_id
+            .as_deref()
+            .map(Uuid::parse_str)
+            .transpose()
+            .map_err(|_| HaexError::ExtensionNotFound)?;
+        let installed =
+            host.backend_change_with_id(extension_id, mode_of(args.running), change_id, || {
+                let installed = install(
+                    &db,
+                    &bundle.bytes,
+                    args.accepted,
+                    args.confirmed,
+                    device,
+                    now,
+                )?;
+                if let BundleSource::Marketplace { id } = &source {
+                    pending.take(id);
+                }
+                Ok::<_, HaexError>(installed)
+            })?;
         let id = installed.ids.extension_id.to_string();
         let summary = db
             .read_blocking(move |q| list(q, device).map_err(Into::into))?

@@ -246,7 +246,8 @@ struct StreamPass {
 impl TurnRunner<'_> {
     /// Drives one step to completion, automatically retrying a transient
     /// failure — from either the initial `stream_chat` call or mid-stream
-    /// — with backoff, up to `MAX_RETRY_ATTEMPTS` (spec.md FR-012).
+    /// — with backoff, up to `MAX_RETRY_ATTEMPTS` (spec.md FR-012); a CLI
+    /// delegate's mid-stream failure is never retried.
     /// `stream` is `Some` only for the turn's already-in-flight first
     /// step; every other call (a new round after tool use, or a retry
     /// attempt) passes `None` and this function calls `stream_chat`
@@ -307,8 +308,13 @@ impl TurnRunner<'_> {
             }
 
             if let Some(e) = pass.error {
+                // A CLI delegate runs its own agent loop and may already have acted (pushed a
+                // branch, sent mail) when it failed mid-run: a fresh run with the same transcript
+                // would do it again (#1336 CHAT-1).
+                let retryable =
+                    e.is_transient() && self.session.adapter.delegate_vendor().is_none();
                 match retry_or_bail(
-                    e.is_transient(),
+                    retryable,
                     e.to_string(),
                     attempt,
                     &cancel,

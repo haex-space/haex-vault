@@ -37,25 +37,25 @@ test('no permissions make no groups', () => {
   assert.deepEqual(groupPermissions([]), [])
 })
 
-test('a group with a target * or the web action * is wide', () => {
+test('a group with a target * or the web action * is marked', () => {
   assert.equal(hasWildcard(row('filesystem', 'read', '*')), true)
   assert.equal(hasWildcard(row('web', '*', 'example.org')), true)
   const [group] = groupPermissions([
     row('filesystem', 'read', '/a'),
     row('filesystem', 'read', '*'),
   ])
-  assert.equal(group!.wide, true)
+  assert.equal(group!.warn, true)
 })
 
-test('narrow targets and patterns ending in * are not wide', () => {
+test('narrow targets and patterns ending in * are not marked', () => {
   const [group] = groupPermissions([
     row('filesystem', 'read', '/home/a/docs/*'),
     row('web', 'GET', '*.example.org'),
   ])
-  assert.equal(group!.wide, false)
+  assert.equal(group!.warn, false)
 })
 
-test('notifications and peers are never wide, whatever their target', () => {
+test('notifications and peers are never marked, whatever their target', () => {
   assert.equal(hasWildcard(row('notifications', 'show', '*')), false)
   assert.equal(hasWildcard(row('peers', 'connect', '*')), false)
 })
@@ -66,7 +66,7 @@ test('only the group with the wildcard is marked', () => {
     row('passwords', 'read', 'haex-mail'),
   ])
   assert.deepEqual(
-    groups.map((g) => [g.kind, g.wide]),
+    groups.map((g) => [g.kind, g.warn]),
     [
       ['mail', true],
       ['passwords', false],
@@ -74,12 +74,22 @@ test('only the group with the wildcard is marked', () => {
   )
 })
 
-test('agent tools are a group of their own and never wide', () => {
+test('agent tools are a group of their own and never marked', () => {
   const groups = groupPermissions([
     row('agentTool', 'read', 'list_accounts'),
     row('agentTool', 'destructive', 'send_mail'),
   ])
   assert.equal(groups.length, 1)
   assert.equal(groups[0]!.kind, 'agentTool')
-  assert.equal(groups[0]!.wide, false)
+  assert.equal(groups[0]!.warn, false)
+})
+
+test('a web group is marked for a program on this computer or a device in the network', () => {
+  const classed = (addressClass: string | null) => ({
+    ...row('web', 'connect', 'loopback+http://127.0.0.1:3773/*'),
+    addressClass,
+  })
+  assert.equal(groupPermissions([classed('loopback')])[0]!.warn, true)
+  assert.equal(groupPermissions([classed('localNetwork')])[0]!.warn, true)
+  assert.equal(groupPermissions([classed(null)])[0]!.warn, false)
 })

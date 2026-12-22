@@ -54,8 +54,10 @@ conversation from the header; delivers a chat that behaves like the other apps.
 3. **Given** the window is narrow, **When** the user looks at the chat, **Then** the sidebar is gone;
    **When** they press the sidebar button, **Then** the sidebar opens over the conversation and closes again
    after a pick or the button.
-4. **Given** the chat is shown, **When** the user presses the new-conversation button in the header,
-   **Then** the dialog to start a conversation opens.
+4. **Given** the chat is shown, **When** the user presses the new-conversation button in the sidebar's
+   title row (_changed 2026-12-19: while the agent is open the header's pencil is "Neue Sitzung"; it is
+   the new-conversation button only while a contact conversation is open_), **Then** the dialog to start
+   a conversation opens.
 5. **Given** the user hid the sidebar, **When** they reopen the chat later in the same window, **Then** the
    sidebar is as they left it.
 

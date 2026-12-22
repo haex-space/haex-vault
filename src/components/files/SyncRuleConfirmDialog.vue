@@ -8,6 +8,7 @@
  * answer it; Escape does nothing (spec 065 FR-042).
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { Sources } from '@bindings/Sources'
 import type { SyncRuleConfirmRequest } from '@bindings/SyncRuleConfirmRequest'
@@ -15,6 +16,7 @@ import type { SyncRuleDraft } from '@bindings/SyncRuleDraft'
 import { placeLabel } from '~/lib/files/syncRules'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const { sourcesAsync } = useFiles()
 const queue = ref<SyncRuleConfirmRequest[]>([])
 const current = computed(() => queue.value[0])
@@ -65,7 +67,10 @@ async function answerAsync(confirmed: boolean) {
     requestId: request.requestId,
     confirmed,
   }).catch((error: unknown) => {
-    console.error('[files] answering the sync rule confirmation failed', error)
+    toast.error(t('errors.answerFailed'), {
+      id: 'sync-rule-confirm-answer',
+      description: errString(error),
+    })
   })
 }
 

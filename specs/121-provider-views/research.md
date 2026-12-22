@@ -78,11 +78,21 @@ an unmerged branch). Take `0080` only at merge time of Stage B and re-check the 
 
 **Rejected**: columns on `providers` (there is no row before a CLI vendor connects); reusing `name` (loses the default).
 
-## R6. Models: hidden and added (Stage E, decided later)
+## R6. Models: hidden and added (Stage E, decided)
 
-**Direction, not yet a decision**: hidden models as one vault preference `providers.hidden_models.<providerId>` (JSON list, as
-`chat.model.favorites`); added models as `models` rows with a `user_added` flag so a refresh, which replaces the cache, keeps
-them. Confirmed when Stage E is planned, after reading `storage/models.rs` and the refresh path.
+**Decision**: hidden models are one vault preference per provider, `providers.hidden_models.<providerId>` (JSON list of model
+ids, as `chat.model.favorites`); a refresh replaces the `models` rows, so a hidden model that is no longer listed stays
+recorded as hidden. Added models are `models` rows with `source_kind = 'user_added'` (a new value of an existing text column,
+so **no migration and no `models.user_added` column**); `replace_provider_models` skips them when it deletes models the
+provider no longer lists. A listed identifier that is added again is refused.
+
+**Where hidden models are filtered** (every call site by grep): the picker inventory (`useModelInventory`), and in Rust
+`model_jobs::candidates::job_models`, the one list behind extension grants, the grant lists of the settings and the agents'
+jobs. Not filtered on purpose: `load_api_key_model` and the capability lookups (a chat that already uses a hidden model keeps
+working, FR-021) and the agent-profile page (083), where a person moves models between profiles.
+
+**Rejected**: a `hidden` column on `models` (a refresh would have to carry it over and could not keep it for a model that is
+no longer listed); a table of its own (a CRDT table and a migration for a list of ids).
 
 ## R7. The seam for spec 122
 

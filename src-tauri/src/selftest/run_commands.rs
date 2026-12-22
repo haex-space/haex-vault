@@ -135,11 +135,16 @@ async fn current_environment(db: &VaultDb, scratch_root: &std::path::Path) -> Re
         .read(|q| declaration::read_state(q))
         .await?
         .reference_device;
-    let existing = scratch_root
-        .ancestors()
-        .find(|path| path.is_dir())
-        .unwrap_or(scratch_root);
-    let free = crate::models::download_check::free_bytes(existing).unwrap_or(0);
+    let root = scratch_root.to_path_buf();
+    let free = tokio::task::spawn_blocking(move || {
+        let existing = root
+            .ancestors()
+            .find(|path| path.is_dir())
+            .unwrap_or(root.as_path());
+        crate::models::download_check::free_bytes(existing).unwrap_or(0)
+    })
+    .await
+    .map_err(io_error)?;
     Ok(Environment::current(None, free, reference))
 }
 

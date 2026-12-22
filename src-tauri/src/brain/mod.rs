@@ -1,4 +1,7 @@
 //! haex-brain inside the vault: knowledge-grounded experts (haex-brain spec 001). The brain's data
 //! lives in the vault database; its schema comes from the `brain-store` crate.
 
+pub mod commands;
 pub mod migration;
+pub mod ports;
+pub mod settings;

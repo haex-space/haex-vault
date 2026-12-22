@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use super::dispatch::CallContext;
 use crate::extensions::error::{Asks, BridgeError, ExtensionErrorCode};
 use crate::extensions::ids::ExtensionTable;
+use crate::extensions::permissions::address_grant::AddressNote;
 use crate::extensions::permissions::prompts::{FolderNames, PermissionRequestEvent, Question};
 use crate::extensions::permissions::store::rows_of;
 use crate::extensions::permissions::{
@@ -144,6 +145,7 @@ fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
         return;
     };
     let device_scoped = kind.device_scoped_for(&target);
+    let note = AddressNote::of(kind, &target);
     let event = PermissionRequestEvent {
         request_id,
         extension_id: extension_id.to_string(),
@@ -153,6 +155,8 @@ fn ask_open_frame(ctx: &CallContext, error: &BridgeError) {
         target,
         declared,
         device_scoped,
+        address_class: note.class_name(),
+        all_ports: note.all_ports,
         target_missing,
         by_agent: ctx.session.mcp.calls_in_flight() > 0,
         encrypted_folder: folder,

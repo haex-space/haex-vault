@@ -147,6 +147,7 @@ async fn run<R: Runtime>(
         vault,
         Arc::clone(&changed_tx),
         Arc::clone(&servers_wake),
+        Arc::clone(&notify),
     );
     let config = NodeConfig {
         relay_mode: deps.relay_mode,

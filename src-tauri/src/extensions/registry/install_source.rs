@@ -45,6 +45,10 @@ pub struct ExtensionInstallArgs {
     #[serde(default)]
     #[ts(optional)]
     pub running: Option<RunningChoice>,
+    /// Id of the UI operation whose End now choice may escalate this update.
+    #[serde(default)]
+    #[ts(optional)]
+    pub change_id: Option<String>,
 }
 
 /// Where a previewed bundle came from, when it did not come from a file (FR-011).

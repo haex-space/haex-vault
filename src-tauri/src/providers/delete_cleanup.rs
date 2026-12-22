@@ -1,29 +1,42 @@
-//! What goes with an endpoint when it is removed (spec 121 FR-019): its models and every place that
-//! names one of them, so no list, grant or profile keeps a model that cannot run. All of it is one
-//! transaction with the removal of the provider row, through the CRDT-tracked tables, so the
-//! removal is a synced delete on every device. Chat history keeps what it recorded: a thread that
-//! used a model still names it.
+//! What goes with a provider when it is removed or signed out (spec 121 FR-019): its models and
+//! every place that names one of them, so no list, grant or profile keeps a model that cannot run.
+//! All of it is one transaction with the removal of the provider row, through the CRDT-tracked
+//! tables, so the removal is a synced delete on every device. Chat history keeps what it recorded:
+//! a thread that used a model still names it.
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
+use crate::storage::hidden_models;
 use crate::storage::models as models_store;
 use crate::storage::preferences::{self, PrefScope};
 
 /// The vault preference that holds the picker's favorites, a JSON list of model ids (spec 120).
 const PREF_MODEL_FAVORITES: &str = "chat.model.favorites";
 
-/// Removes the models of provider `id` and every reference to them: the extensions' remembered
-/// grants and denials (installed and development versions), their default model, the profile
-/// membership of the provider and of its models, and their place among the favorites.
-pub(crate) fn remove_models_and_references(
-    tx: &mut CrdtTransaction<'_>,
-    id: Uuid,
-) -> haex_crdt::Result<()> {
+/// A provider is removed: its models go, the ones the person added too, and so does what was
+/// hidden under it, together with every reference to them (see [`remove_references`]).
+pub(crate) fn remove_provider(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<()> {
+    models_store::delete_provider_models(tx, id)?;
+    hidden_models::forget_provider(tx, id)?;
+    remove_references(tx, id)
+}
+
+/// A subscription provider is signed out: the models it listed go with every reference to them,
+/// while the models the person added and the hidden list stay (spec 121 FR-022: they survive a
+/// re-sign-in).
+pub(crate) fn sign_out(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<()> {
+    models_store::replace_provider_models(tx, id, &[])?;
+    remove_references(tx, id)
+}
+
+/// Removes every reference to the models of provider `id`: the extensions' remembered grants and
+/// denials (installed and development versions), their default model, the profile membership of
+/// the provider and of its models, and their place among the favorites.
+fn remove_references(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<()> {
     let model_prefix = format!("{id}:");
     let prefix_len = model_prefix.chars().count() as i64;
-    models_store::replace_provider_models(tx, id, &[])?;
     for table in ["extension_permissions", "dev_extension_permissions_no_sync"] {
         tx.execute(
             &format!("DELETE FROM {table} WHERE kind = 'model' AND substr(target, 1, ?1) = ?2"),

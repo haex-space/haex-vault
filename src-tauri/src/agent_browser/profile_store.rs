@@ -81,7 +81,10 @@ impl ProfileStore {
     /// read (damaged, or the vault lacks its key) is an error, so the caller starts empty and
     /// says why.
     pub async fn load(&self) -> Result<Option<Vec<u8>>> {
-        if !self.dir.is_dir() {
+        if !tokio::fs::metadata(&self.dir)
+            .await
+            .is_ok_and(|meta| meta.is_dir())
+        {
             return Ok(None);
         }
         let Route::Encrypted(at) = route(&self.files, &self.view(&[FOLDER, FILE]))
@@ -106,7 +109,9 @@ impl ProfileStore {
 
     /// Writes `zip` as the new version of the profile, making the folders on first use.
     pub async fn save(&self, zip: &[u8]) -> Result<()> {
-        std::fs::create_dir_all(&self.dir).map_err(|e| BrowserError::Profile(e.to_string()))?;
+        tokio::fs::create_dir_all(&self.dir)
+            .await
+            .map_err(|e| BrowserError::Profile(e.to_string()))?;
         let folder = self.view(&[FOLDER]);
         if !matches!(
             route(&self.files, &folder).await.map_err(store_error)?,

@@ -52,6 +52,72 @@ export const SETTINGS_PROVIDER_ACTIONS: readonly ActionDefinition[] = [
       required: ['providerId', 'displayName'],
     },
   }),
+  provider({
+    id: 'settings.provider.setModelsHidden',
+    description:
+      "Hide or show models of one provider. A hidden model stays in the provider's list and is offered nowhere: not in the model picker or its search, not to extensions, not to agents; a chat that already uses it keeps working. A refresh does not bring it back.",
+    input: {
+      type: 'object',
+      properties: {
+        providerId: { type: 'string' },
+        modelIds: { type: 'array', items: { type: 'string' } },
+        hidden: { type: 'boolean' },
+      },
+      required: ['providerId', 'modelIds', 'hidden'],
+    },
+  }),
+  {
+    ...provider({
+      id: 'settings.provider.addModel',
+      description:
+        'Add a model to a model server or subscription provider by the identifier the provider knows it under, with an optional name. The identifier must not be listed already. User only.',
+      input: {
+        type: 'object',
+        properties: {
+          providerId: { type: 'string' },
+          modelId: { type: 'string' },
+          name: { type: 'string' },
+        },
+        required: ['providerId', 'modelId'],
+      },
+      // The handler answers with the id of the new row; a result the schema does not declare fails.
+      result: {
+        type: 'object',
+        properties: { modelId: { type: 'string' } },
+        required: ['modelId'],
+      },
+    }),
+    scope: 'guardrails',
+    agentCallable: false,
+  },
+  {
+    ...provider({
+      id: 'settings.provider.renameModel',
+      description: 'Rename a model the person added. User only.',
+      input: {
+        type: 'object',
+        properties: { modelId: { type: 'string' }, name: { type: 'string' } },
+        required: ['modelId', 'name'],
+      },
+    }),
+    scope: 'guardrails',
+    agentCallable: false,
+  },
+  {
+    ...provider({
+      id: 'settings.provider.removeModel',
+      description:
+        'Remove a model the person added, also from the favorites. A model the provider lists cannot be removed, only hidden. User only.',
+      input: {
+        type: 'object',
+        properties: { modelId: { type: 'string' } },
+        required: ['modelId'],
+      },
+    }),
+    scope: 'guardrails',
+    agentCallable: false,
+    effect: 'destructive',
+  },
   {
     ...provider({
       id: 'settings.provider.signOut',

@@ -9,7 +9,8 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use super::target::{parse_host_pattern, HostPattern, UrlPattern};
+use super::model::PermissionKind;
+use super::target::{parse_host_pattern, HostPattern, Target, UrlPattern};
 use crate::net_class::AddressClass;
 
 /// How the port of a URL target matches.
@@ -57,6 +58,37 @@ pub fn marker_of(class: AddressClass) -> Option<&'static str> {
         AddressClass::Loopback => Some("loopback+"),
         AddressClass::LocalNetwork => Some("lan+"),
         AddressClass::Public => None,
+    }
+}
+
+/// What a `web` target says about where it points, for the dialogs that show it (spec 123 US2):
+/// the class of address when it is not public, and whether it covers every port of the host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AddressNote {
+    pub class: Option<AddressClass>,
+    pub all_ports: bool,
+}
+
+impl AddressNote {
+    /// The note of `target` of `kind`; empty for any other kind and for a public or unreadable
+    /// target.
+    pub fn of(kind: PermissionKind, target: &str) -> Self {
+        match Target::parse(kind, target) {
+            Some(Target::Url(pattern)) if pattern.class != AddressClass::Public => Self {
+                class: Some(pattern.class),
+                all_ports: pattern.port == PortPattern::Any,
+            },
+            _ => Self::default(),
+        }
+    }
+
+    /// The class as the dialogs name it: `loopback` or `localNetwork`.
+    pub fn class_name(self) -> Option<String> {
+        match self.class? {
+            AddressClass::Loopback => Some("loopback".to_owned()),
+            AddressClass::LocalNetwork => Some("localNetwork".to_owned()),
+            AddressClass::Public => None,
+        }
     }
 }
 

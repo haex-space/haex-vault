@@ -78,6 +78,17 @@ pub struct Harvest {
 /// app adds when the call or the buffer went wrong.
 pub type Delivered = Harvest;
 
+/// Row and text allowance shared by every suite call of one extension in a run.
+///
+/// The run coordinator creates one budget per extension and passes it to each `harvest` and
+/// `run_suite` call. Read-window limits remain per call.
+#[derive(Debug, Default)]
+pub struct HarvestBudget {
+    kept_rows: usize,
+    kept_bytes: usize,
+    seen_seq: HashSet<i64>,
+}
+
 /// Why a call of `selftest_run` did not end well.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FailureKind {
@@ -118,6 +129,7 @@ enum Why {
     NotFinite,
     DuplicateSeq,
     TooManyRows,
+    NotRead,
     TooMuchText,
 }
 
@@ -132,6 +144,7 @@ impl Why {
             Self::NotFinite => "number not finite",
             Self::DuplicateSeq => "duplicate seq",
             Self::TooManyRows => "more than 500 rows",
+            Self::NotRead => "not read: past the read window",
             Self::TooMuchText => "more than 256 KiB",
         }
     }
@@ -164,8 +177,8 @@ fn valid(extension: &ExtensionRef, suites: &[String], raw: RawRow) -> Result<Val
     if check_id.is_empty() || name.is_empty() {
         return Err(Why::MissingField);
     }
-    if check_id.len() > MAX_CHECK_ID
-        || name.len() > MAX_NAME
+    if check_id.chars().count() > MAX_CHECK_ID
+        || name.chars().count() > MAX_NAME
         || raw.detail.as_ref().is_some_and(|d| d.len() > MAX_DETAIL)
     {
         return Err(Why::TextTooLong);
@@ -180,9 +193,6 @@ fn valid(extension: &ExtensionRef, suites: &[String], raw: RawRow) -> Result<Val
         };
         if !value.is_finite() || raw.target.is_some_and(|t| !t.is_finite()) {
             return Err(Why::NotFinite);
-        }
-        if unit.len() > MAX_NAME {
-            return Err(Why::TextTooLong);
         }
         (Some(value), Some(unit), raw.target)
     } else {
@@ -220,15 +230,14 @@ pub fn harvest(
     suites: &[String],
     raw: RawRows,
     first_seq: i64,
+    budget: &mut HarvestBudget,
 ) -> Harvest {
     let mut counts: BTreeMap<&'static str, u64> = BTreeMap::new();
     let mut count_drop = |why: Why, count: u64| *counts.entry(why.reason()).or_default() += count;
 
     let mut rows = raw.rows;
     rows.sort_by_key(|row| row.seq);
-    let mut seen = HashSet::new();
     let mut kept: Vec<Valid> = Vec::new();
-    let mut bytes = 0usize;
     for row in rows {
         let row = match valid(extension, suites, row) {
             Ok(row) => row,
@@ -237,19 +246,20 @@ pub fn harvest(
                 continue;
             }
         };
-        if !seen.insert(row.seq) {
+        if !budget.seen_seq.insert(row.seq) {
             count_drop(Why::DuplicateSeq, 1);
-        } else if kept.len() >= MAX_ROWS {
+        } else if budget.kept_rows >= MAX_ROWS {
             count_drop(Why::TooManyRows, 1);
-        } else if bytes + row.bytes > MAX_BYTES {
+        } else if row.bytes > MAX_BYTES.saturating_sub(budget.kept_bytes) {
             count_drop(Why::TooMuchText, 1);
         } else {
-            bytes += row.bytes;
+            budget.kept_rows += 1;
+            budget.kept_bytes += row.bytes;
             kept.push(row);
         }
     }
     if raw.omitted > 0 {
-        count_drop(Why::TooManyRows, raw.omitted);
+        count_drop(Why::NotRead, raw.omitted);
     }
     Harvest {
         rows: kept
@@ -295,11 +305,14 @@ fn failed(
     }
 }
 
-/// Runs one suite of an extension: calls it, reads and validates what it wrote, and deletes the
-/// buffer of the run. A frame that does not start, a call over its deadline and a buffer that
-/// cannot be read or emptied are failed checks after the results that were kept, so the report
-/// says what failed and where it stopped without a second run (FR-015). The buffer is emptied
-/// whatever happened to the call.
+/// Runs one suite of an extension: calls it and reads and validates what it wrote. A frame that
+/// does not start, or a call over its deadline, is a failed check after the results that were kept,
+/// so the report says what failed and where it stopped without a second run (FR-015).
+///
+/// The caller shares one `budget` across every suite of this extension in the run. This function
+/// leaves the extension buffer intact: the caller must persist the delivered rows to the core
+/// result store before deleting the extension's rows with [`ExtensionBackend::delete_rows`].
+#[allow(clippy::too_many_arguments)] // The inputs are the per-suite call and its shared run state.
 pub async fn run_suite(
     backend: &dyn ExtensionBackend,
     extension: &ExtensionRef,
@@ -308,36 +321,38 @@ pub async fn run_suite(
     run_id: &str,
     deadline: Duration,
     first_seq: i64,
+    budget: &mut HarvestBudget,
 ) -> Delivered {
     let started = Instant::now();
     let called = backend.call(run_id, suite, deadline).await;
     let elapsed = || i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
 
-    let mut read_failed = false;
+    let mut progress = None;
     let mut delivered = match backend.read_rows(run_id, READ_LIMIT).await {
-        Ok(raw) => harvest(extension, suites, raw, first_seq),
-        Err(error) => {
-            read_failed = true;
-            Harvest {
-                rows: vec![failed(
-                    extension,
-                    suite,
-                    first_seq,
-                    "read",
-                    "read the results the extension wrote",
-                    error,
-                    elapsed(),
-                )],
-                dropped: Vec::new(),
+        Ok(raw) => {
+            if raw.omitted == 0 {
+                progress = Some(raw.rows.iter().max_by_key(|row| row.seq).map(|row| {
+                    row.check_id
+                        .clone()
+                        .or_else(|| row.seq.map(|seq| format!("seq {seq}")))
+                        .unwrap_or_else(|| "the last returned result".to_owned())
+                }));
             }
+            harvest(extension, suites, raw, first_seq, budget)
         }
+        Err(error) => Harvest {
+            rows: vec![failed(
+                extension,
+                suite,
+                first_seq,
+                "read",
+                "read the results the extension wrote",
+                error,
+                elapsed(),
+            )],
+            dropped: Vec::new(),
+        },
     };
-    // The last result the extension itself wrote, for a call that stopped.
-    let last_written = delivered
-        .rows
-        .last()
-        .filter(|_| !read_failed)
-        .map(|row| row.check_id.clone());
     let next = |delivered: &Harvest| first_seq + i64::try_from(delivered.rows.len()).unwrap_or(0);
 
     if let Err(failure) = called {
@@ -346,10 +361,11 @@ pub async fn run_suite(
                 ("frame", "start the frame of the extension", failure.message)
             }
             FailureKind::TimedOut => {
-                let stopped = last_written.map_or_else(
-                    || "before its first result".to_owned(),
-                    |id| format!("after the result {id}"),
-                );
+                let stopped = match progress.as_ref() {
+                    Some(Some(id)) => format!("after the result {id}"),
+                    Some(None) => "before its first result".to_owned(),
+                    None => "at an unknown point (the result buffer was incomplete)".to_owned(),
+                };
                 (
                     "deadline",
                     "run the suite inside its deadline",
@@ -373,17 +389,5 @@ pub async fn run_suite(
         delivered.rows.push(row);
     }
 
-    if let Err(error) = backend.delete_rows(run_id).await {
-        let row = failed(
-            extension,
-            suite,
-            next(&delivered),
-            "cleanup",
-            "delete the results the extension buffered",
-            error,
-            elapsed(),
-        );
-        delivered.rows.push(row);
-    }
     delivered
 }

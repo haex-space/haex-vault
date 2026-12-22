@@ -78,8 +78,9 @@ impl ClipboardClearer {
         value: &str,
         clear_after: Option<Duration>,
     ) -> Result<()> {
-        self.cancel();
+        // A failed write leaves the earlier value and its timer in place.
         port.write(value)?;
+        self.cancel();
         let Some(delay) = clear_after else {
             return Ok(());
         };

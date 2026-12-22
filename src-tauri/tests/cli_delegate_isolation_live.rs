@@ -73,7 +73,7 @@ fn no_op_context() -> DelegateChatContext {
 /// notification, and `codex.rs` must surface it as a `StreamError`, not a
 /// silently-empty `Done`.
 #[tokio::test]
-#[ignore]
+#[ignore = "needs codex (HAEX_LIVE_CODEX) and this machine's real codex login, which the wrong credential must not fall back to"]
 async fn codex_with_a_wrong_credential_fails_instead_of_using_the_hosts_real_login() {
     let scratch = tempfile::tempdir().expect("tempdir");
     let adapter = CliDelegateAdapter::new(
@@ -119,7 +119,7 @@ async fn codex_with_a_wrong_credential_fails_instead_of_using_the_hosts_real_log
 /// succeed via this machine's real, valid Claude Code login (which this very
 /// test suite runs under).
 #[tokio::test]
-#[ignore]
+#[ignore = "needs claude (HAEX_LIVE_CLAUDE) and this machine's real Claude Code login, which the wrong token must not fall back to"]
 async fn claude_with_a_wrong_token_fails_instead_of_using_the_hosts_real_login() {
     let scratch = tempfile::tempdir().expect("tempdir");
     let adapter = CliDelegateAdapter::new(

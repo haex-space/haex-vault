@@ -8,6 +8,7 @@
  * tried again; when the file is gone from the server the preview stays with a hint.
  */
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
+import { toast } from 'vue-sonner'
 import { textControl } from '~/lib/chat/longText'
 import { formatFileSize } from '~/lib/passwords/format'
 
@@ -29,7 +30,6 @@ const commands = useConversationCommands()
 const expanded = ref(false)
 const full = ref<string | null>(null)
 const reading = ref(false)
-const failure = ref<string | null>(null)
 const paragraph = ref<HTMLElement | null>(null)
 /** The folded text is cut off (a text of its own, without a file). */
 const overflows = ref(false)
@@ -77,11 +77,10 @@ async function toggle() {
   const file = props.file
   if (file && full.value === null) {
     reading.value = true
-    failure.value = null
     try {
       full.value = await commands.textAsync(file.id)
     } catch (e: unknown) {
-      failure.value = errString(e)
+      toast.error(errString(e))
       return
     } finally {
       reading.value = false
@@ -154,12 +153,5 @@ async function toggle() {
     >
       {{ expanded ? t('chat.peer.readLess') : t('chat.peer.readMore') }}
     </button>
-    <p
-      v-if="failure"
-      class="text-xs text-destructive"
-      data-testid="chat-peer-text-error"
-    >
-      {{ failure }}
-    </p>
   </div>
 </template>

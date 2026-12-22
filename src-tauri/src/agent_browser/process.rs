@@ -125,6 +125,8 @@ impl BrowserProcess {
 pub struct Launched {
     pub connection: Arc<Connection>,
     pub process: BrowserProcess,
+    /// The browser's own events since before downloads were allowed, for the download watcher.
+    pub events: tokio::sync::mpsc::UnboundedReceiver<super::cdp::Event>,
     /// `Chrome/156.0.8078.73`.
     pub product: String,
 }
@@ -179,6 +181,7 @@ pub async fn launch(os: Os, launch: &Launch, claim: target::Claim) -> Result<Lau
     let (connection, process) = spawn(os, launch)?;
     let startup = StartupGuard::new(connection, process);
     let connection = Arc::clone(startup.connection());
+    let events = connection.subscribe(None);
     let started = async {
         let product = tokio::time::timeout(START_TIMEOUT, browser::product(&connection))
             .await
@@ -217,6 +220,7 @@ pub async fn launch(os: Os, launch: &Launch, claim: target::Claim) -> Result<Lau
             Ok(Launched {
                 connection,
                 process,
+                events,
                 product,
             })
         }

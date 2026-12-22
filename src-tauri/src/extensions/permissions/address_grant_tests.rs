@@ -1,7 +1,7 @@
 //! Tests for the class of a `web` target (spec 123 R4, FR-012 to FR-014). Every message names the
 //! target text.
 
-use super::address_grant::{class_covers, parse_url_target, PortPattern};
+use super::address_grant::{class_covers, parse_url_target, AddressNote, PortPattern};
 use super::{PermissionKind, Target};
 use crate::net_class::AddressClass::{self, LocalNetwork, Loopback, Public};
 
@@ -253,5 +253,35 @@ fn a_zone_identifier_is_no_address() {
             parse_url_target(target).is_none(),
             "{target} should not be a grant"
         );
+    }
+}
+
+#[test]
+fn the_note_of_a_target_names_a_class_that_is_not_public_and_any_port() {
+    let note = |kind, text| {
+        let note = AddressNote::of(kind, text);
+        (note.class_name(), note.all_ports)
+    };
+    let web = PermissionKind::Web;
+    assert_eq!(
+        note(web, "loopback+http://127.0.0.1:*/*"),
+        (Some("loopback".into()), true)
+    );
+    assert_eq!(
+        note(web, "http://127.0.0.1:3773/"),
+        (Some("loopback".into()), false)
+    );
+    assert_eq!(
+        note(web, "lan+https://nas.local:8443/*"),
+        (Some("localNetwork".into()), false)
+    );
+    for (kind, text) in [
+        (web, "https://example.org/*"),
+        (web, "*"),
+        (web, "example.org"),
+        (web, "lan+http://127.0.0.1/"),
+        (PermissionKind::Filesystem, "loopback+http://127.0.0.1/"),
+    ] {
+        assert_eq!(note(kind, text), (None, false), "{text}");
     }
 }

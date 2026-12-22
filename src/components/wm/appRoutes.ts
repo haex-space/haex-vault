@@ -123,6 +123,9 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   'ai.browser.cookies': defineAsyncComponent(
     () => import('~/components/settings/agentBrowser/ProfileCookiesView.vue'),
   ),
+  'ai.knowledge': defineAsyncComponent(
+    () => import('~/components/settings/knowledge/KnowledgeView.vue'),
+  ),
   storage: defineAsyncComponent(
     () => import('~/components/settings/storage/StorageListView.vue'),
   ),
@@ -134,9 +137,6 @@ const SETTINGS_VIEWS: Record<string, Component> = {
   ),
   'storage.remove': defineAsyncComponent(
     () => import('~/components/settings/storage/RemovalView.vue'),
-  ),
-  contacts: defineAsyncComponent(
-    () => import('~/components/settings/ContactsView.vue'),
   ),
   chat: defineAsyncComponent(
     () => import('~/components/settings/ChatView.vue'),

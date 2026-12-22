@@ -89,7 +89,14 @@ export type CloseChoice = {
   select: () => void
 }
 
-export type CloseGuard = () => CloseGuardResult | null
+/** What a close guard is told: the tabs the action closes together (one tab, a window's tabs, or
+ * every tab of a workspace being deleted). A guard that asks about shared state, such as an
+ * extension's guard about its last frame, reads it from here. */
+export type CloseContext = {
+  closing: ReadonlySet<string>
+}
+
+export type CloseGuard = (context: CloseContext) => CloseGuardResult | null
 
 /** What a `registerNavigationGuard` callback gets when the tab's history is about to move. */
 export type NavigationRequest = {

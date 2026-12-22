@@ -3,8 +3,7 @@
  * "Anbieter" (spec 121 US1): every provider is one menu row: the CLI vendors (Claude Code, Codex,
  * Abacus AI) this device can run, the OpenAI-compatible endpoints, and the local models. A click
  * opens the provider's view, where everything about it is done; a row carries no action. The
- * form that adds an endpoint stays below the list until the "Add provider" entry replaces it
- * (stage F).
+ * group below the list adds a provider (stage F): a vendor not connected yet, or an endpoint.
  */
 import { toast } from 'vue-sonner'
 import { CLI_TOOL_VENDORS, usable } from '~/lib/cli-tools'
@@ -21,8 +20,6 @@ const { errString } = useErrorString()
 const { capabilities } = useDeviceCapabilities()
 const { listAsync, listModelsAsync, unverifiedApprovalsAsync } = useProviders()
 const cliTools = useCliTools()
-const setEnabled = useActionOrThrow('settings.provider.setEnabled')
-const switching = ref<string | null>(null)
 
 const providers = ref<Provider[]>([])
 const modelCounts = ref<Record<string, number>>({})
@@ -50,6 +47,13 @@ const entries = computed(() =>
       .filter((p) => p.adapter === OPENAI_COMPATIBLE)
       .map((p) => ({ id: p.id, name: p.name })),
   }),
+)
+
+/** The vendors the list shows, in list order: what the "Add provider" row may offer. */
+const vendorKeys = computed(() =>
+  entries.value.flatMap((entry) =>
+    entry.kind === 'vendor' ? [entry.key] : [],
+  ),
 )
 
 function vendorFacts(vendor: string) {
@@ -81,19 +85,6 @@ function vendorTitle(vendor: string): string {
   return (
     stored(vendor)?.displayName?.trim() || t(`chat.model.delegate.${vendor}`)
   )
-}
-
-/** The switch of a row: the new state is the feedback; a failure is a toast and the switch returns. */
-async function toggleAsync(providerId: string, enabled: boolean) {
-  switching.value = providerId
-  try {
-    await setEnabled({ providerId, enabled })
-  } catch (error) {
-    toast.error(errString(error))
-  } finally {
-    switching.value = null
-    await reloadAsync()
-  }
 }
 
 async function reloadAsync() {
@@ -144,10 +135,6 @@ onBeforeUnmount(() => cliTools.stop())
           :title="vendorTitle(entry.key)"
           :state="vendorFacts(entry.key)"
           :to="`/ai/providers/${entry.key}`"
-          :provider-id="stored(entry.key)?.id"
-          :enabled="stored(entry.key)?.enabled"
-          :switching="switching === stored(entry.key)?.id"
-          @toggle="(on: boolean) => toggleAsync(stored(entry.key)!.id, on)"
           :data-testid="`settings-row-cli-tool-${entry.key}`"
         />
         <SettingsProviderRow
@@ -156,10 +143,6 @@ onBeforeUnmount(() => cliTools.stop())
           :title="entry.name"
           :state="endpointFacts(entry.key)"
           :to="`/ai/providers/${entry.key}`"
-          :provider-id="entry.key"
-          :enabled="providers.find((p) => p.id === entry.key)?.enabled"
-          :switching="switching === entry.key"
-          @toggle="(on: boolean) => toggleAsync(entry.key, on)"
           data-testid="model-server-row"
         />
         <SettingsRow
@@ -172,6 +155,11 @@ onBeforeUnmount(() => cliTools.stop())
         />
       </template>
     </SettingsGroup>
-    <SettingsModelServersAddForm />
+    <SettingsProviderAddSection
+      v-if="!loading"
+      :vendors="vendorKeys"
+      :connected="(vendor: string) => Boolean(stored(vendor)?.hasCredentials)"
+      :vendor-title="vendorTitle"
+    />
   </div>
 </template>

@@ -5,7 +5,10 @@
  * dismisses it; the backend remembers the dismissal. Nothing shows for a device that did not
  * enroll as a copy, or while the status cannot be read.
  */
+import { toast } from 'vue-sonner'
+
 const { t } = useI18n()
+const { errString } = useErrorString()
 const { syncStatusAsync, copyNoticeDismissAsync } = useSync()
 
 const visible = ref(false)
@@ -23,7 +26,9 @@ async function onDismiss() {
   try {
     await copyNoticeDismissAsync()
   } catch (error) {
-    console.error('[sync] dismissing the copy notice failed', error)
+    toast.error(t('settings.admission.dismissFailed'), {
+      description: errString(error),
+    })
   }
 }
 </script>
