@@ -7,7 +7,6 @@ const CATEGORIES = [
   'general',
   'ai',
   'storage',
-  'contacts',
   'chat',
   'extensions',
   'federation',
