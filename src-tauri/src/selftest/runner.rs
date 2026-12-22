@@ -71,6 +71,7 @@ pub struct Summary {
     /// the report as its own list. `None` when nothing was dropped.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
+    #[ts(type = "Array<import(\"./DroppedRows.js\").DroppedRows>")]
     pub dropped: Option<Vec<DroppedRows>>,
 }
 
