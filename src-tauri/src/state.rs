@@ -170,7 +170,6 @@ impl AppState {
     fn slot(&self) -> Result<MutexGuard<'_, Option<ActiveInstanceHandle>>> {
         lock_or_fail(&self.active_instance).map_err(Into::into)
     }
-    }
 
     /// The active vault's database as a tracked handle, [`HaexError::VaultClosed`] once a close
     /// has started, or [`HaexError::NoActiveInstance`] if no instance is open.
