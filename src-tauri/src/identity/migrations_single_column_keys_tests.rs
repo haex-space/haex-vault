@@ -50,7 +50,7 @@ fn forget_single_column_key_migrations(db: &Database) {
         conn.execute(
             "DELETE FROM haex_app_migrations_no_sync \
              WHERE migration_name IN (?1, ?2)",
-            params!["0077_single_column_keys", "0083_extension_kv_merge_index"],
+            params!["0077_single_column_keys", "0083_natural_key_merge_indexes"],
         )?;
         Ok(())
     })

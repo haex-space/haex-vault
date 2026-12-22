@@ -6,8 +6,28 @@ pub const CHAT_IDEMPOTENCY_0082: &str = "DROP INDEX idx_chat_messages_idempotenc
     --> statement-breakpoint\n\
     CREATE UNIQUE INDEX idx_chat_messages_idempotency_key ON chat_messages (idempotency_key);";
 
-/// haex-crdt 0.9 requires the non-null natural key on `extension_kv` to use an explicit merge index.
-pub const EXTENSION_KV_MERGE_INDEX_0083: &str = r#"CREATE TABLE extension_kv_new (
+/// haex-crdt 0.9 requires non-null natural keys to use explicit merge indexes, not inline UNIQUE
+/// constraints, because it cannot resolve the generated SQLite autoindexes.
+pub const NATURAL_KEY_MERGE_INDEXES_0083: &str = r#"CREATE TABLE haex_contacts_phone_runs_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
+  state TEXT NOT NULL,
+  paused_reason TEXT,
+  last_run_at TEXT,
+  counts TEXT
+);
+--> statement-breakpoint
+INSERT INTO haex_contacts_phone_runs_new (id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM haex_contacts_phone_runs;
+--> statement-breakpoint
+DROP TABLE haex_contacts_phone_runs;
+--> statement-breakpoint
+ALTER TABLE haex_contacts_phone_runs_new RENAME TO haex_contacts_phone_runs;
+--> statement-breakpoint
+CREATE UNIQUE INDEX haex_contacts_phone_runs_merge ON haex_contacts_phone_runs (vault_device_uuid);
+--> statement-breakpoint
+CREATE TABLE extension_kv_new (
   id TEXT PRIMARY KEY NOT NULL,
   vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
   extension_id TEXT NOT NULL REFERENCES extensions(id) ON DELETE CASCADE,
