@@ -222,7 +222,7 @@ fn tab() -> Vec<String> {
 }
 
 #[test]
-fn a_download_no_running_call_claims_is_refused() {
+fn a_download_before_the_click_is_not_claimed() {
     let claims = Claims::default();
     assert!(!claims.wanted("g1", "main", 1), "no call runs");
     let call = claims.open(tab(), u64::MAX);
@@ -231,11 +231,8 @@ fn a_download_no_running_call_claims_is_refused() {
         "decided before the call began"
     );
     assert!(!claims.wanted("g2", "another tab", 2));
-    assert_eq!(claims.follow(call, "g3", "main", 2), Some(Vec::new()));
-    assert!(
-        claims.wanted("g3", "main", 2),
-        "the watcher agrees with the call"
-    );
+    assert_eq!(claims.follow(call, "g3", "main", 2), None);
+    assert!(!claims.wanted("g3", "main", 2));
     assert!(
         !claims.wanted("g4", "main", 3),
         "a call follows one download"
