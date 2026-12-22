@@ -37,6 +37,13 @@ This spec closes these four gaps and adds no second way to transfer files.
 - Q: What is dropped with it? → A: Handing over a file while the sender is offline (over an own S3 storage), showing
   who already has the file, and an automatic end. A file share stays until the user revokes it.
 
+### Session 2026-12-22 (planning findings)
+
+- A picked file on Android has no path the device could read again later. HaexVault's own picker is offered there, so
+  the file is picked twice (edge case, SC-001).
+- FR-016 covers copies into an ordinary folder of the device. Partial data of a copy into a storage or an encrypted
+  folder lies in an upload that ends with the vault; moves are left out as well.
+
 ## Terms
 
 - **File share**, **access right**, **serving device**, **received file share**, **version mark** (Versionsstand): as
@@ -151,8 +158,8 @@ app, which they do not do today, and can follow later.
   and does not offer to share.
 - **The recipient does not have the sender as a contact with confirmed addresses**: the card says that the sender must
   be a contact and leads there.
-- **A picked document without a path (Android)**: it cannot be shared, because the device must read it again later; the
-  dialog says so.
+- **A picked document without a path (Android)**: it cannot be shared, because the device must read it again later. The
+  dialog says so and offers HaexVault's own picker, which needs the access to all files.
 - **The file is moved or deleted on the sender's device**: as "Quelle fehlt" in spec 056 FR-022.
 - **The message cannot be delivered yet**: the share exists; the message waits or is sent again as any other.
 - **An older HaexVault on the recipient's side**: it shows a readable text in place of the card.
@@ -201,7 +208,7 @@ app, which they do not do today, and can follow later.
 - **FR-014**: Partial data MUST never appear under the final name, and MUST be removed when the copy is cancelled, the
   access right is revoked or the file has changed.
 - **FR-015**: Continuing MUST read at most 8 MiB again per break.
-- **FR-016**: A copy that was interrupted by closing the vault MUST be listed on that device after the next opening,
+- **FR-016**: A copy into an ordinary folder of this device that was interrupted by closing the vault MUST be listed on that device after the next opening,
   with "Fortsetzen" and "Verwerfen". Partial data that is not continued within 30 days MUST be removed.
 - **FR-017**: FR-012 to FR-016 MUST hold for copies from own devices as well as from received file shares.
 
@@ -221,7 +228,7 @@ app, which they do not do today, and can follow later.
 ### Measurable Outcomes
 
 - **SC-001**: From picking a large file in a conversation to the sent card, the user needs one confirmation and does
-  not pick the file or the contact a second time.
+  not pick the file or the contact a second time (on Android the file is picked again, see Edge Cases).
 - **SC-002**: The recipient gets from the message to a running copy without opening the file browser first.
 - **SC-003**: A 20 GiB file copied from another device with three breaks arrives with a correct checksum, and at most
   24 MiB are transferred twice.
