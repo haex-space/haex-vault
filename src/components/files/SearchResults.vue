@@ -79,22 +79,20 @@ const errorText = computed(() => {
         :key="hit.entry.path"
         class="group flex items-center gap-3 px-3 py-1.5 text-sm hover:bg-hover"
       >
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-3 text-left"
+        <SidebarRow
+          class="min-h-0 flex-1 gap-3 rounded-none p-0 enabled:hover:bg-transparent"
+          description-class="text-xs"
           :data-testid="`files-hit-${hit.entry.name}`"
           @click="emit('open', hit.entry)"
         >
-          <span class="size-5 shrink-0">
-            <FilesEntryIcon :source="source" :entry="hit.entry" />
-          </span>
-          <span class="flex min-w-0 flex-col">
-            <span class="truncate">{{ hit.entry.name }}</span>
-            <span class="truncate text-xs text-muted-foreground">{{
-              where(hit.entry)
-            }}</span>
-          </span>
-        </button>
+          <template #icon>
+            <span class="size-5 shrink-0">
+              <FilesEntryIcon :source="source" :entry="hit.entry" />
+            </span>
+          </template>
+          {{ hit.entry.name }}
+          <template #description>{{ where(hit.entry) }}</template>
+        </SidebarRow>
         <UiButtonIcon
           :label="t('files.search.reveal')"
           :data-testid="`files-hit-reveal-${hit.entry.name}`"
