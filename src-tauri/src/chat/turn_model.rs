@@ -18,7 +18,7 @@ use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use super::delegate_context::delegate_chat_context;
-use super::model_loading::load_api_key_model;
+use super::model_loading::{load_api_key_model, refresh_open_provider_model};
 use super::session::{ActiveSession, ChatState};
 use crate::error::{HaexError, Result};
 use crate::locks::lock_or_recover;
@@ -72,7 +72,7 @@ async fn refuse_if_unusable(
     let db = active_database(state)?;
     let unusable = db
         .read(move |r| {
-            Ok(providers_store::get_provider(r, provider_id)?.is_none_or(|p| !p.is_usable()))
+            Ok(providers_store::get_provider(r, provider_id)?.is_some_and(|p| !p.is_usable()))
         })
         .await?;
     if unusable {
@@ -113,9 +113,10 @@ pub(crate) async fn session_for_turn(
         TurnModel::Local(id) => chat.session_for_local_model(&id),
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
-                let provider_id = Uuid::parse_str(provider).map_err(|_| HaexError::InvalidInput {
-                    reason: format!("bad composite model id: {id}"),
-                })?;
+                let provider_id =
+                    Uuid::parse_str(provider).map_err(|_| HaexError::InvalidInput {
+                        reason: format!("bad composite model id: {id}"),
+                    })?;
                 let context = delegate_chat_context(app, state, chat)?;
                 match load_api_key_model(state, &id, provider, Some(context)).await {
                     Ok(session) => Some(session),
@@ -150,7 +151,9 @@ pub(crate) async fn session_for_turn(
             }
         },
     };
-    let own_is_provider = own.as_ref().is_some_and(|session| session.provider_id.is_some());
+    let own_is_provider = own
+        .as_ref()
+        .is_some_and(|session| session.provider_id.is_some());
     let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
@@ -161,7 +164,7 @@ pub(crate) async fn session_for_turn(
     if !own_is_provider {
         if let Some(provider_id) = session.provider_id {
             let context = delegate_chat_context(app, state, chat)?;
-            return load_api_key_model(
+            return refresh_open_provider_model(
                 state,
                 &session.model_id,
                 &provider_id.to_string(),

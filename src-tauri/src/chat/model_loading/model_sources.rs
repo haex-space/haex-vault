@@ -73,6 +73,41 @@ pub(crate) async fn load_api_key_model(
     provider_id_str: &str,
     delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
 ) -> Result<ActiveSession> {
+    load_api_key_model_inner(
+        state,
+        composite_id,
+        provider_id_str,
+        delegate_chat_ctx,
+        false,
+    )
+    .await
+}
+
+/// Refreshes an already-open provider model from the current provider connection even when a
+/// connection refresh no longer lists that model in the local catalog.
+pub(crate) async fn refresh_open_provider_model(
+    state: &State<'_, AppState>,
+    composite_id: &str,
+    provider_id_str: &str,
+    delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
+) -> Result<ActiveSession> {
+    load_api_key_model_inner(
+        state,
+        composite_id,
+        provider_id_str,
+        delegate_chat_ctx,
+        true,
+    )
+    .await
+}
+
+async fn load_api_key_model_inner(
+    state: &State<'_, AppState>,
+    composite_id: &str,
+    provider_id_str: &str,
+    delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
+    allow_missing_api_key_model: bool,
+) -> Result<ActiveSession> {
     let provider_id = Uuid::parse_str(provider_id_str).map_err(|_| HaexError::InvalidInput {
         reason: format!("bad composite model id: {composite_id}"),
     })?;
@@ -106,7 +141,9 @@ pub(crate) async fn load_api_key_model(
         && composite_id == legacy_codex_id
         && provider.kind == crate::storage::providers::ProviderKind::CliDelegate
         && provider.adapter.as_deref() == Some("codex");
-    if row.is_none() && !is_legacy_codex {
+    let is_open_api_key_model = allow_missing_api_key_model
+        && provider.kind == crate::storage::providers::ProviderKind::ApiKey;
+    if row.is_none() && !is_legacy_codex && !is_open_api_key_model {
         return Err(HaexError::ModelNotFound {
             id: composite_id.to_string(),
         });

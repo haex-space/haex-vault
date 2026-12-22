@@ -26,10 +26,10 @@ mod loader;
 mod model_sources;
 
 pub(crate) use loader::load_model_inner;
-pub(crate) use model_sources::load_api_key_model;
 #[cfg(feature = "llm-llamacpp")]
 pub(crate) use model_sources::load_local_session;
 use model_sources::resolve_provider_name;
+pub(crate) use model_sources::{load_api_key_model, refresh_open_provider_model};
 
 /// Semantic phase of a model-load. See spec 002 §FR-015b + contracts.
 /// Backend never emits localised strings; frontend translates via
@@ -207,15 +207,28 @@ pub async fn select_model(
                 })
         })
         .transpose()?;
-    let info = load_model_command(
-        app,
-        state.clone(),
-        chat,
-        model_id.clone(),
-        false,
-        LoadMode::Chat,
-    )
-    .await?;
+    let vault_generation = chat.vault_generation();
+    let load = |chat: State<'_, ChatState>| {
+        load_model_command(
+            app.clone(),
+            state.clone(),
+            chat,
+            model_id.clone(),
+            false,
+            LoadMode::Chat,
+        )
+    };
+    let info = match load(chat.clone()).await {
+        Err(HaexError::InvalidInput { reason })
+            if reason == "model load was cancelled"
+                && chat.vault_generation() == vault_generation =>
+        {
+            // A load for another conversation can supersede this shared publication slot. Retry
+            // the explicit pick once in the same vault so the user's choice gets the next slot.
+            load(chat).await?
+        }
+        result => result?,
+    };
     remember_picked_model(&state, model_id.clone()).await?;
     if let Some(thread_id) = thread_id {
         set_session_model(&state, thread_id, model_id).await?;
