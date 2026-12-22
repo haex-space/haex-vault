@@ -322,7 +322,8 @@ without desktop control, and on the phone.
 
 - Stage 1 works with pictures and tool calls, not with a continuous video stream. It is slower than Skydive but works with
   every provider. A stream with realtime models can be added behind the same tools later.
-- The vault is open and the voice assistant is set up. Opening the vault by voice is open (Open questions).
+- The vault is open and the voice assistant is set up. The vault is opened by hand for now: before that there is no access to
+  any model (operator 2026-12-22). Unlocking by fingerprint or face is wanted and gets a spec of its own (research R10).
 - The system's own dialogs (its login, administrator questions, the first permission for screen sharing) cannot be answered
   by a program. Where the system can remember the permission, HaexVault uses that.
 - The action catalog already reaches the phone; the plan lists what is missing for the tasks of story 5.
@@ -353,11 +354,6 @@ without desktop control, and on the phone.
 - **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
 - **102**: a subscription agent keeps its own computer use, which FR-016 does not notice (research R7).
 
-## Open questions
-
-1. How a person who cannot type opens the vault. Speaking the passphrase aloud is no good answer; unlocking with the device's
-   fingerprint or face recognition would be a spec of its own.
-
 ## Clarifications
 
 ### Session 2026-12-22
@@ -370,3 +366,5 @@ without desktop control, and on the phone.
   dialog that draws attention. The same holds for the other consent questions.
 - Q: Are the agent profiles locked? → A: For the agent alone, yes. With the user's own answer they can be changed, if the
   profile allows it (FR-033).
+- Q: How does a person who cannot type open the vault? → A: By hand for now. Unlocking by fingerprint is needed as well, as a
+  spec of its own.
