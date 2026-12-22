@@ -29,6 +29,13 @@ use crate::sync::device_list::StoredList;
 use crate::sync::keys::{self, DeviceKeys};
 use crate::sync::signing;
 
+#[cfg(test)]
+use crate::sync::signing::Domain;
+#[cfg(test)]
+use haex_crdt::{AuthorId, SignatureProvider, Verdict};
+#[cfg(test)]
+use serde_json::Value as JsonValue;
+
 #[path = "column_signer/provider.rs"]
 mod provider;
 mod signers;
