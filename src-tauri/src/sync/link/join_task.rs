@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use crate::error::HaexError;
 use crate::instances::link_vault::LinkVault;
 use crate::instances::passphrase::Passphrase;
+use crate::locks::lock_or_recover;
 use crate::sync::connections::ConnectionRegistry;
 use crate::sync::link::code::{CodeError, LinkCode};
 use crate::sync::link::error::LinkError;
@@ -338,7 +339,7 @@ impl LinkJoin {
     }
 
     fn slot(&self) -> std::sync::MutexGuard<'_, Option<Running>> {
-        self.slot.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.slot)
     }
 
     fn set(&self, emit: &Emit, cancel: CancellationToken, done: Arc<Notify>, state: LinkJoinState) {

@@ -16,6 +16,7 @@ use iroh::TransportAddr;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::locks::lock_or_recover;
 use crate::sync::keys;
 use crate::sync::link::address_classes::AddressClasses;
 use crate::sync::wire::{EXT_PEER_ALPN, FILES_ALPN, LINK_ALPN, LINK_RESUME_ALPN, SYNC_ALPN};
@@ -131,7 +132,7 @@ impl std::fmt::Debug for ConnectionRegistry {
 impl ConnectionRegistry {
     /// The open connections to `remote`, or every one when it is `None`, in a fixed order.
     pub fn entries_of(&self, remote: Option<&[u8; 32]>) -> Vec<ConnectionEntry> {
-        let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        let entries = lock_or_recover(&self.entries);
         let mut found: Vec<_> = entries
             .values()
             .filter(|entry| remote.is_none_or(|wanted| &entry.remote == wanted))
@@ -152,7 +153,7 @@ impl ConnectionRegistry {
     /// changes its class. Replaces an earlier sink. The sink runs on the task that follows the
     /// connection, so it must not block.
     pub fn on_change(&self, sink: ChangeSink) {
-        *self.on_change.lock().unwrap_or_else(|e| e.into_inner()) = Some(sink);
+        *lock_or_recover(&self.on_change) = Some(sink);
     }
 
     /// The hook to install on the endpoint's builder.
@@ -161,11 +162,7 @@ impl ConnectionRegistry {
     }
 
     fn notify(&self, remote: &[u8; 32]) {
-        let sink = self
-            .on_change
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+        let sink = lock_or_recover(&self.on_change).clone();
         if let Some(sink) = sink {
             sink(keys::hex(remote));
         }
@@ -173,17 +170,14 @@ impl ConnectionRegistry {
 
     fn insert(&self, key: usize, entry: Entry) {
         let remote = entry.remote;
-        self.entries
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, entry);
+        lock_or_recover(&self.entries).insert(key, entry);
         self.notify(&remote);
     }
 
     /// Stores a new class; tells nobody when it is the one already held.
     fn set_path(&self, key: usize, path: ConnectionPath) {
         let remote = {
-            let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            let mut entries = lock_or_recover(&self.entries);
             match entries.get_mut(&key) {
                 Some(entry) if entry.path != path => {
                     entry.path = path;
@@ -196,11 +190,7 @@ impl ConnectionRegistry {
     }
 
     fn remove(&self, key: usize) {
-        let removed = self
-            .entries
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&key);
+        let removed = lock_or_recover(&self.entries).remove(&key);
         if let Some(entry) = removed {
             self.notify(&entry.remote);
         }

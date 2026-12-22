@@ -15,6 +15,7 @@ use super::{
     run_items, runs, scan_error, set_enabled, set_log_depth, update, view,
 };
 use crate::files::state::FilesState;
+use crate::locks::lock_or_recover;
 use crate::passwords::clock;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -133,14 +134,9 @@ pub async fn sync_rules_pending_resolve(
     let (db, device) = here(&app)?;
     let rule = rule_of(&db, &device, &id).await?;
     let sync = app.state::<FileSyncState>();
-    let was_running = sync.session().is_some_and(|session| {
-        session
-            .shared
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .running
-            .contains(&id)
-    });
+    let was_running = sync
+        .session()
+        .is_some_and(|session| lock_or_recover(&session.shared).running.contains(&id));
     sync.cancel_and_wait(id.clone()).await;
     let result = async {
         let source = open_rule_place(&app, &rule, SyncRuleSide::Source)

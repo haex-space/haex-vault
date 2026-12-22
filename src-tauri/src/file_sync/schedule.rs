@@ -19,6 +19,7 @@ use super::model::{SyncRule, SyncRuleOutcome};
 use super::run::RunReport;
 use super::run_log::SyncRuleRunCause;
 use crate::files::SourceRef;
+use crate::locks::lock_or_recover;
 
 /// Runs of different rules at once.
 pub const MAX_RUNS: usize = 2;
@@ -138,14 +139,12 @@ pub async fn control<R: Runner>(
                     }
                     due.retain(|other| other != &id);
                     causes.remove(&id);
-                    shared
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                    lock_or_recover(&shared)
                         .cancel_processed
                         .insert(id);
                 }
                 Command::ReleaseCancel(id) => {
-                    let mut shared = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut shared = lock_or_recover(&shared);
                     shared.cancel_requested.remove(&id);
                     shared.cancel_processed.remove(&id);
                 }
@@ -168,7 +167,7 @@ pub async fn control<R: Runner>(
                 if let Ok((id, report)) = joined {
                     cancels.remove(&id);
                     {
-                        let mut shared = shared.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut shared = lock_or_recover(&shared);
                         shared.running.remove(&id);
                         shared.last.insert(id.clone(), report);
                     }
@@ -211,12 +210,7 @@ pub async fn control<R: Runner>(
         }
         let mut waiting = Vec::new();
         for id in due.drain(..) {
-            if shared
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .cancel_requested
-                .contains(&id)
-            {
+            if lock_or_recover(&shared).cancel_requested.contains(&id) {
                 causes.remove(&id);
                 continue;
             }
@@ -234,11 +228,7 @@ pub async fn control<R: Runner>(
             last_start.insert(id.clone(), now);
             // Changes up to now are part of this run.
             changed_at.remove(&id);
-            shared
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .running
-                .insert(id.clone());
+            lock_or_recover(&shared).running.insert(id.clone());
             runner.changed(Some(id.clone()));
             let (runner, rule) = (Arc::clone(&runner), rule.clone());
             runs.spawn(async move {
@@ -260,21 +250,9 @@ pub async fn control<R: Runner>(
         cancel.cancel();
     }
     while runs.join_next().await.is_some() {}
-    shared
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .running
-        .clear();
-    shared
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .cancel_requested
-        .clear();
-    shared
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .cancel_processed
-        .clear();
+    lock_or_recover(&shared).running.clear();
+    lock_or_recover(&shared).cancel_requested.clear();
+    lock_or_recover(&shared).cancel_processed.clear();
 }
 
 /// Makes `id` due for `cause`, unless it is due already.
