@@ -5,7 +5,7 @@
 //! agent's approval mode says so. Both park on `prompt_park.rs` for five minutes.
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +18,6 @@ use crate::agent_profiles::choices::ProfileChoice;
 use crate::chat::tools::action_tool::{ActionEffect, ActionTitles, AgentActionDef};
 use crate::chat::tools::permission::{decide, decide_for_tool, Decision};
 use crate::chat::tools::RiskClass;
-use crate::locks::lock_or_recover;
 use crate::prompt_park::PromptPark;
 
 /// How long a registration dialog waits (data-model.md, "Registrierungsdialog").
@@ -251,7 +250,7 @@ pub struct GateTicket {
 impl RegistrationGate {
     /// A slot for `slug`, or `None` when one is open for it or all are taken.
     pub fn try_open(&self, slug: &str) -> Option<GateTicket> {
-        let mut open = lock_or_recover(&self.open);
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         if open.len() >= MAX_OPEN_REGISTRATIONS || open.contains(slug) {
             return None;
         }
@@ -263,12 +262,19 @@ impl RegistrationGate {
     }
 
     pub fn open_count(&self) -> usize {
-        lock_or_recover(&self.open).len()
+        self.open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
     }
 }
 
 impl Drop for GateTicket {
     fn drop(&mut self) {
-        lock_or_recover(&self.gate.open).remove(&self.slug);
+        self.gate
+            .open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.slug);
     }
 }

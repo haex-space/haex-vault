@@ -4,7 +4,7 @@
 //! control line `closing: revoked`, and its waiting prompts and calls with it.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use rmcp::service::{Peer, RoleServer};
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
@@ -14,7 +14,6 @@ use uuid::Uuid;
 use super::grants::Rights;
 use super::hello::CloseReason;
 use super::session::Session;
-use crate::locks::lock_or_recover;
 
 /// How one connection ends from haex-vault's side. Its token is a child of the server's, so it also
 /// fires when the vault closes or the access is turned off.
@@ -33,13 +32,16 @@ impl Link {
 
     /// Ends the connection with `reason`; the first reason stays.
     pub fn end(&self, reason: CloseReason) {
-        lock_or_recover(&self.reason).get_or_insert(reason);
+        self.reason
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert(reason);
         self.close.cancel();
     }
 
     /// Why [`Self::end`] ended it; `None` when the server's token did.
     pub fn reason(&self) -> Option<CloseReason> {
-        *lock_or_recover(&self.reason)
+        *self.reason.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -65,7 +67,10 @@ pub struct LiveGuard {
 
 impl Drop for LiveGuard {
     fn drop(&mut self) {
-        lock_or_recover(&self.entries).retain(|entry| entry.id != self.id);
+        self.entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|entry| entry.id != self.id);
     }
 }
 
@@ -73,7 +78,10 @@ impl Live {
     /// Serializes a connection's database refresh with settings changes to the same agent.
     pub async fn synchronize(&self, agent: Uuid) -> OwnedMutexGuard<()> {
         let lock = {
-            let mut locks = lock_or_recover(&self.agent_locks);
+            let mut locks = self
+                .agent_locks
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             locks.retain(|_, lock| lock.strong_count() > 0);
             if let Some(lock) = locks.get(&agent).and_then(Weak::upgrade) {
                 lock
@@ -89,11 +97,14 @@ impl Live {
     /// Adds a connection; it counts for an agent once its session knows the agent.
     pub fn add(&self, session: Session, peer: Peer<RoleServer>) -> LiveGuard {
         let id = {
-            let mut next = lock_or_recover(&self.next);
+            let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
             *next += 1;
             *next
         };
-        lock_or_recover(&self.entries).push(Entry { id, session, peer });
+        self.entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Entry { id, session, peer });
         LiveGuard {
             id,
             entries: Arc::clone(&self.entries),
@@ -101,7 +112,9 @@ impl Live {
     }
 
     fn of(&self, agent: Uuid) -> Vec<(Session, Peer<RoleServer>)> {
-        lock_or_recover(&self.entries)
+        self.entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter(|entry| entry.session.agent().is_some_and(|known| known.id == agent))
             .map(|entry| (entry.session.clone(), entry.peer.clone()))
@@ -131,7 +144,10 @@ impl Live {
     /// Ends every connection that is not a delegate's start (spec 102 FR-011): what a program
     /// outside haex-vault opened, also one still waiting for its registration.
     pub fn close_outside(&self, reason: CloseReason) {
-        let outside: Vec<Session> = lock_or_recover(&self.entries)
+        let outside: Vec<Session> = self
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter(|entry| {
                 entry

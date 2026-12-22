@@ -8,7 +8,7 @@
 //! what it answers `results.rs`.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use rmcp::model::{CallToolResult, Tool, ToolAnnotations};
@@ -40,7 +40,6 @@ use crate::chat::tools::action_bridge::ActionCaller;
 use crate::chat::tools::action_tool::{ActionEffect, ActionRunner, AgentActionDef};
 use crate::chat::tools::native_action::{NativeCall, NativeExecutor};
 use crate::chat::tools::permission::{Decision, PermissionMode};
-use crate::locks::lock_or_recover;
 use crate::prompt_park::PromptEnd;
 
 /// The tool an agent sees for an action: the same name, description and schema as the built-in
@@ -72,7 +71,9 @@ impl CallSlots {
         wait: Duration,
     ) -> Option<OwnedSemaphorePermit> {
         let slots = Arc::clone(
-            lock_or_recover(&self.agents)
+            self.agents
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
                 .entry(agent)
                 .or_insert_with(|| Arc::new(Semaphore::new(max))),
         );

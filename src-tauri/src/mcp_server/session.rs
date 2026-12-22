@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 use std::future::Future;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult, ErrorCode,
@@ -24,7 +24,6 @@ use super::live::Link;
 use super::registry::AgentMode;
 use super::results;
 use super::server::Core;
-use crate::locks::{lock_or_recover, read_or_recover, write_or_recover};
 
 /// What a registered agent reads in `initialize` (contracts/mcp-surface.md, "Server").
 pub const INSTRUCTIONS_REGISTERED: &str = "These tools operate HaexVault on this device. \
@@ -87,18 +86,26 @@ impl Session {
 
     /// Changes the registered agent in place (US7: rights or mode changed while connected).
     pub fn update_agent(&self, change: impl FnOnce(&mut SessionAgent)) {
-        if let Some(agent) = write_or_recover(&self.agent).as_mut() {
+        if let Some(agent) = self
+            .agent
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
             change(agent);
         }
     }
 
     pub fn agent(&self) -> Option<SessionAgent> {
-        read_or_recover(&self.agent).clone()
+        self.agent
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// After the registration: the agent gets its tools.
     pub fn set_agent(&self, agent: SessionAgent) {
-        *write_or_recover(&self.agent) = Some(agent);
+        *self.agent.write().unwrap_or_else(PoisonError::into_inner) = Some(agent);
     }
 
     /// Resolves once the client sent `notifications/initialized`, or, as a client of the revision
@@ -133,12 +140,18 @@ impl Session {
                     .map(|tool| extension_tools::tool_of(tool.as_ref())),
             )
             .collect();
-        lock_or_recover(&self.seen).extend(tools.iter().map(|tool| tool.name.to_string()));
+        self.seen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(tools.iter().map(|tool| tool.name.to_string()));
         tools
     }
 
     fn was_seen(&self, tool_name: &str) -> bool {
-        lock_or_recover(&self.seen).contains(tool_name)
+        self.seen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(tool_name)
     }
 }
 

@@ -11,7 +11,7 @@
 //! Upgrade path: persist clients per device next to `mcp.http_port`.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -21,7 +21,6 @@ use url::Url;
 use uuid::Uuid;
 
 use super::registry::{self, Credential};
-use crate::locks::lock_or_recover;
 
 /// How long an access token works (contracts/http-auth.md).
 pub const ACCESS_TTL: Duration = Duration::from_secs(60 * 60);
@@ -235,7 +234,7 @@ pub struct OAuthState {
 
 impl OAuthState {
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
-        lock_or_recover(&self.inner)
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Dynamic client registration: remembers the client, creates no agent.
