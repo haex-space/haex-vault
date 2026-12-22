@@ -189,43 +189,46 @@ pub(crate) async fn load_model_inner(
         placement: session.adapter.placement_info(),
         injectable: session.adapter.injectable(),
     };
-    match mode {
-        LoadMode::Chat => {
-            if loads_local {
-                // The model is in memory now: the active local model is this one, as after an
-                // activation. Before the chat's session is set, so the session survives it.
-                chat.cancel_tool_check();
-                chat.replace_local_model(Some(session.clone()));
-            }
-            *lock_or_recover(&chat.session) = Some(session);
-        }
-        LoadMode::Activate => {
-            // Another local model becomes the active one: the check of the last one is moot. Only
-            // now, so a failed load leaves the check of the retained model running.
-            chat.cancel_tool_check();
-            chat.replace_local_model(Some(session));
-        }
-    }
-    // An activation goes on when a chat load takes over the status meanwhile (`superseded`); its
-    // `Ready` would then report the chat load as done while that one still runs.
-    if chat.set_model_ready(
+    // Publish the session and its Ready status atomically against vault close. The final
+    // cancellation check above is advisory; close can start immediately after it.
+    let tool_check = chat.publish_model_ready_with(
         identity.vault_generation,
         identity.load_id,
         info.model_id.clone(),
         info.name.clone(),
-    ) {
-        emit_load_progress(
-            app,
-            identity.vault_generation,
-            identity.load_id,
-            model_id,
-            &info.name,
-            LoadPhase::Ready,
-            None,
-        );
-    }
-    if let Some(adapter) = local_adapter {
-        let token = chat.begin_tool_check();
+        || {
+            match mode {
+                LoadMode::Chat => {
+                    if loads_local {
+                        // The model is in memory now: the active local model is this one, as after an
+                        // activation. Before the chat's session is set, so the session survives it.
+                        chat.cancel_tool_check();
+                        chat.replace_local_model(Some(session.clone()));
+                    }
+                    *lock_or_recover(&chat.session) = Some(session);
+                }
+                LoadMode::Activate => {
+                    // Another local model becomes active only when this load can still be published.
+                    chat.cancel_tool_check();
+                    chat.replace_local_model(Some(session));
+                }
+            }
+            local_adapter.as_ref().map(|_| chat.begin_tool_check())
+        },
+    );
+    let Some(tool_check) = tool_check else {
+        return Ok(LoadOutcome::Cancelled);
+    };
+    emit_load_progress(
+        app,
+        identity.vault_generation,
+        identity.load_id,
+        model_id,
+        &info.name,
+        LoadPhase::Ready,
+        None,
+    );
+    if let (Some(adapter), Some(token)) = (local_adapter, tool_check) {
         spawn_tool_use_check(app, info.model_id.clone(), adapter, token);
     }
     Ok(LoadOutcome::Loaded(info))

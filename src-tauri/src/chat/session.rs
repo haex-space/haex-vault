@@ -250,11 +250,23 @@ impl ChatState {
     /// [`ChatState::new`]. Dropping the session is what releases the database handle a delegate
     /// adapter holds, so the close calls this before it waits for the drain. Idempotent.
     pub fn reset_for_close(&self) {
-        self.cancel_tool_check();
         // Take each value out under its lock and drop it after the guard is gone, so no drop of
         // an adapter or tool ever runs while a lock is held.
-        let session = lock_or_recover(&self.session).take();
-        let local_model = lock_or_recover(&self.local_model).take();
+        let (session, local_model) = {
+            // Serialize close with final model publication. Invalidate first while holding the
+            // lifecycle lock, then clear both session references before a load can publish again.
+            let mut runtime = lock_or_recover(&self.model_load);
+            self.cancel_tool_check();
+            runtime.vault_generation = runtime.vault_generation.saturating_add(1);
+            runtime.next_load_id = runtime.next_load_id.saturating_add(1);
+            runtime.status = ModelLoadStatus::Idle {
+                vault_generation: runtime.vault_generation,
+            };
+            (
+                lock_or_recover(&self.session).take(),
+                lock_or_recover(&self.local_model).take(),
+            )
+        };
         let generations = self.turns.clear();
         let pending = std::mem::take(&mut *lock_or_recover(&self.pending_tool_approvals));
         lock_or_recover(&self.cancelled_tool_approvals).clear();
