@@ -5,13 +5,16 @@ contracts.
 
 ## R1. The share card is a field of its own beside the attachments
 
-**Decision**: `MessageBody` (`chat/peer/envelope.rs`) gains `fileShares: FileShareRef[]`, left out when empty. The
-message's `text` holds a readable sentence with the file's name and size and the hint that a newer HaexVault is needed.
-A build that knows `fileShares` shows the cards and not this text.
+**Decision**: `MessageBody` (`chat/peer/envelope.rs`) gains `fileShares`, left out when empty. Decode each entry as
+raw JSON first, then parse each entry separately as `FileShareRef`; an entry that fails to parse or validate is
+discarded without failing the rest of the body. The message's `text` holds a readable sentence with the file's name and
+size and the hint that a newer HaexVault is needed. A build that knows `fileShares` shows the valid cards and not this
+text when at least one valid card remains.
 
 **Why**: `Attachment` is a tagged enum without a fallback. A build of today that meets an unknown `kind` cannot decode
 the envelope and drops the whole message, so a new attachment kind would break FR-011. Unknown fields of
-`MessageBody` are ignored by serde, so an old build shows the text.
+`MessageBody` are ignored by serde, so an old build shows the text. A typed `Vec<FileShareRef>` would make one
+malformed element fail deserialization of the whole body and lose its text too.
 
 **Alternatives**: a new `Attachment` kind (dropped by old builds); a link in the text (the card's state and actions
 would hang on text recognition).
@@ -63,19 +66,23 @@ and "not reachable" can be told apart, without the serving device saying more th
 **Limit**: the refusal carries no reason (spec 056 FR-009), and a connection that breaks during the handshake looks the
 same. The command therefore dials a refusing device a second time before it answers `notShared`.
 
-**Path**: a file share lists exactly its file, whose name may differ from the share's name. The command lists the root
-to get it.
+**Path**: the card points to one file share whose root is that file. Resolve that root directly; listing the parent's
+entries can exceed the existing per-request limit even though the share itself is valid.
 
 ## R6. A copy waits inside the reader
 
-**Decision**: a new `ResumingRead` (`files/transfer/remote_resume.rs`) wraps a read from another device. It counts the
-bytes it handed out. When the stream breaks, it waits, asks the file's head again, compares size and version mark with
-those from the start, and requests the range from the count on. `remote.rs` uses it wherever it reads from a
-`Protocol::Peer` source: to this device, to a storage and into an encrypted folder.
+**Decision**: a new `ResumingRead` (`files/transfer/remote_resume.rs`) wraps a read from another device into an
+ordinary local folder. It counts the bytes it handed out. When the stream breaks, it waits, asks for a strong source
+version mark again, compares it with the one from the start, and requests the remaining range using a version-bound
+read that the serving device checks before opening the same source handle. If the source cannot provide a reliable
+mark or version-bound read, the partial data is removed and the transfer asks to restart from zero. The new read
+operation is capability-gated; an older serving app gets the existing non-resuming read path after a restart. Remote
+storage and encrypted-folder targets keep their existing transfer behavior; the new waiting state is not used while a
+provider upload session is idle.
 
-**Why**: the transfer does not end, so nothing about partial files, uploads in parts or the plan changes. The part file
-beside the target stays because the function that would remove it has not returned. At most the bytes on the way are
-read twice (FR-015). `Op::Read` has had a start since spec 056, so the protocol does not change.
+**Why**: the local part file stays because the transfer has not returned. At most the bytes on the way are read twice
+(FR-015). A version-bound ranged read is needed to close the gap between checking the mark and asking for the next
+range; otherwise a file changed between those requests could produce a copy with an old prefix and a new suffix.
 
 **When it waits, when it stops**:
 
@@ -84,7 +91,7 @@ read twice (FR-015). `Op::Read` has had a start since spec 056, so the protocol 
 | `Network`, `TimedOut`                             | Waits and tries again                           |
 | `MissingRight`                                    | Tries once more after the next wait, then fails |
 | `NotFound`                                        | Fails                                           |
-| Head differs, or the device gives no version mark | Fails with "the file has changed" (`Conflict`)  |
+| Head differs, no strong mark, or version-bound read is unsupported | Drops the partial data and asks to restart |
 
 The second try for `MissingRight` is there because a connection that breaks during the handshake looks like a refusal.
 
@@ -98,25 +105,35 @@ behaviour is today's.
 **Alternatives**: keep the part file and resume in `retry` (needs bookkeeping for each target and a person's tap);
 longer `RETRIES` (cover the start of a call only, not a stream that breaks).
 
-## R7. The version mark is enough
+## R7. Resume only with a reliable, bound version mark
 
-**Decision**: compare `size` and `etag` of `Op::Stat`. For a file of the serving device `etag` is size, modification
-time in nanoseconds and inode (`local_fs::etag_of`); a storage gives its own.
+**Decision**: a partial copy is resumable only when the source supplies a reliable mark and the serving side can bind
+the requested range to that mark. A local file uses its size, nanosecond modification time and inode and is read from
+the handle that was checked. A remote storage's ETag is accepted only if that provider documents it as a strong content
+version and can apply it as a conditional read. SFTP's size and second-resolution modification time are not enough.
+When a provider cannot give that guarantee, the app discards the partial data and tells the user to restart from zero.
 
-**Why**: the same mark decides about write conflicts in spec 056 FR-036. The connection is authenticated and
-encrypted, so no checksum of the content is needed.
+**Why**: an authenticated and encrypted connection does not prevent the source file from changing between range reads.
+The expected mark is checked by the serving side as it opens the range; comparing only two separate `Stat` requests
+leaves a race.
 
-**Limit**: a program that changes a file and puts size and modification time back is not noticed, as in spec 056.
+**Compatibility**: clients use the version-bound read only when the serving device advertises it. If it does not, the
+copy can still use the existing read operation from byte zero, but it cannot resume a partial copy safely.
 
 ## R8. Continuing after the vault was closed needs a stored checkpoint
 
 **Decision**: a device-local table keeps, for a copy from another device into an ordinary folder of this device, the
-source, the target, the list of files, how many are done, and for the current one its part file, version mark and
-checkpoint. The checkpoint is written after `sync_data`, every 8 MiB. Continuing cuts the part file to the checkpoint
-and starts `ResumingRead` there.
+source, the target, the list of files, how many are done, and for the current one its part file, strong version mark
+and checkpoint. The checkpoint is written after `sync_data`, every 8 MiB. Before final rename, the completed part is
+hashed and a durable finalization record stores its destination path, size and SHA-256. Continuing cuts an incomplete
+part file to the checkpoint and starts `ResumingRead` there.
 
 **Why a checkpoint and not the length of the part file**: after a power loss the file can be longer than what reached
 the disk. 8 MiB between two checkpoints is what FR-015 allows.
+
+**Finalization recovery**: after a crash, a missing part file plus a destination that matches the recorded size and
+SHA-256 means the atomic rename succeeded; the app marks that item done. A missing destination retries the rename. A
+destination that does not match is treated as a real name conflict and is never silently skipped or overwritten.
 
 **Why the stored list**: listing the folder again could give another order, and finished files would ask about taken
 names.
@@ -138,9 +155,11 @@ file browser shows the same copy.
 
 ## R10. Ending the access from the card
 
-**Decision**: the window runs `files.shares.revoke` and, when the answer has no access right left,
-`files.shares.delete`. The listing of messages joins the access right of the conversation's vault, so the card knows
-whether it still exists, also after a change in "Meine Dateifreigaben". The conversation reloads on changes of
-`haex_file_share_grants`.
+**Decision**: the card revokes the conversation vault's grant and deletes the share only if it has no grants after
+that revocation, in one database transaction. It must not call `files.shares.revoke` and `files.shares.delete` as two
+separate actions: another device could add a grant between them and have it deleted. The listing of messages joins the
+access right of the conversation's vault, so the card knows whether it still exists, also after a change in "Meine
+Dateifreigaben". The conversation reloads on changes of `haex_file_share_grants`.
 
-**Why**: both actions exist. No new command is needed.
+**Why**: access-right revocation is valid immediately on the serving device; deleting an empty share is part of that
+same write, so concurrent grants are preserved.

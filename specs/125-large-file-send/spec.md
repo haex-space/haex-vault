@@ -200,17 +200,21 @@ app, which they do not do today, and can follow later.
 
 **Continue a copy**
 
-- **FR-012**: A copy that is interrupted by a broken connection or an unreachable serving device MUST wait and continue
-  by itself from the partial data once the device is reachable, while the vault stays open. The transfer MUST show what
-  it waits for and stay cancellable.
-- **FR-013**: Before continuing, HaexVault MUST check that the file on the serving device still has the version mark
-  it had when the copy began. If not, it MUST drop the partial data and say that the file has changed.
+- **FR-012**: A copy into an ordinary folder on this device that is interrupted by a broken connection or an
+  unreachable serving device MUST wait and continue by itself from the partial data once the device is reachable,
+  while the vault stays open. The transfer MUST show what it waits for and stay cancellable. Other destinations MUST
+  either recover their write session safely or stop without exposing a partial file and allow a safe retry; they MUST
+  NOT leave a remote or encrypted write session idle while waiting for the source.
+- **FR-013**: Before continuing, HaexVault MUST bind the resumed range read to the same source version that was checked
+  when the copy began. A strong version mark and a version-bound read are required. If the source or peer cannot
+  provide both, HaexVault MUST drop the partial data, restart from zero, and tell the user that the copy restarted.
+  If the source changed, it MUST drop the partial data and say that the file has changed.
 - **FR-014**: Partial data MUST never appear under the final name, and MUST be removed when the copy is cancelled, the
   access right is revoked or the file has changed.
-- **FR-015**: Continuing MUST read at most 8 MiB again per break.
+- **FR-015**: Continuing a supported local-folder copy MUST read at most 8 MiB again per break.
 - **FR-016**: A copy into an ordinary folder of this device that was interrupted by closing the vault MUST be listed on that device after the next opening,
   with "Fortsetzen" and "Verwerfen". Partial data that is not continued within 30 days MUST be removed.
-- **FR-017**: FR-012 to FR-016 MUST hold for copies from own devices as well as from received file shares.
+- **FR-017**: FR-012 to FR-016 MUST hold for supported copies from own devices as well as from received file shares.
 
 **Platforms**
 
@@ -230,7 +234,7 @@ app, which they do not do today, and can follow later.
 - **SC-001**: From picking a large file in a conversation to the sent card, the user needs one confirmation and does
   not pick the file or the contact a second time (on Android the file is picked again, see Edge Cases).
 - **SC-002**: The recipient gets from the message to a running copy without opening the file browser first.
-- **SC-003**: A 20 GiB file copied from another device with three breaks arrives with a correct checksum, and at most
+- **SC-003**: A 20 GiB file copied into an ordinary local folder from another device with three breaks arrives with a correct checksum, and at most
   24 MiB are transferred twice.
 - **SC-004**: After a break, a copy continues within 30 seconds of both devices being online again.
 - **SC-005**: After "Freigabe beenden", no further request of that contact for the file is answered once the serving
