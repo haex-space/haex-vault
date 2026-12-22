@@ -73,9 +73,25 @@ impl Filter {
                 [Some(&entry.title), entry.text.as_ref(), Some(&entry.origin)]
                     .into_iter()
                     .flatten()
-                    .any(|field| field.case_fold().collect::<String>().contains(text))
+                    .any(|field| contains_folded(field, text))
             })
     }
+}
+
+/// Whether `field` contains `folded`, a case-folded text, without regard to case. ASCII folds to
+/// ASCII, one byte for one, so an ASCII field is compared in place: a search reads every line of the
+/// log, and a folded copy of each took most of its time (research R5).
+fn contains_folded(field: &str, folded: &str) -> bool {
+    if !field.is_ascii() {
+        return field.case_fold().collect::<String>().contains(folded);
+    }
+    let (field, folded) = (field.as_bytes(), folded.as_bytes());
+    let Some(first) = folded.first() else {
+        return true;
+    };
+    field.windows(folded.len()).any(|window| {
+        window[0].to_ascii_lowercase() == *first && window.eq_ignore_ascii_case(folded)
+    })
 }
 
 /// The kind of a log or extension level: `ERROR` → error, `WARN` → warning, the rest → info. Only

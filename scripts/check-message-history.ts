@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
 import { MAX_TEXT } from '../src/lib/diagnosticLog.ts'
 import {
   createRecorder,
@@ -400,4 +401,31 @@ test('draining gives up above 1 000 entries so the page loads the newest again',
   )
   assert.equal(found, null)
   assert.equal(reads, 6)
+})
+
+test('no action records, clears or opens a ticket of the message history (T043)', () => {
+  // An agent only acts through the catalog and its handlers. It reads the page like any other one.
+  const handlers = readdirSync('src/stores').filter((name) =>
+    /ActionHandlers\.ts$/.test(name),
+  )
+  assert.ok(handlers.length > 5, `found only ${handlers.join(', ')}`)
+  const calling = handlers.filter((name) =>
+    /message_history_/.test(readFileSync(`src/stores/${name}`, 'utf8')),
+  )
+  assert.deepEqual(calling, [], 'an action handler calls a history command')
+
+  const named = ALL_ACTIONS.filter((action) =>
+    /message.?history|ticket\.(draft|open)/i.test(action.id),
+  ).map((action) => action.id)
+  assert.deepEqual(named, [], 'the catalog has an action on the history')
+
+  // The history is one of the kinds "Daten auf diesem Gerät" can delete.
+  for (const id of [
+    'settings.localData.clear',
+    'settings.localData.clearAll',
+  ]) {
+    const action = ALL_ACTIONS.find((candidate) => candidate.id === id)
+    assert.ok(action, `${id} is not in the catalog`)
+    assert.equal(action.agentCallable, false, `an agent can call ${id}`)
+  }
 })
