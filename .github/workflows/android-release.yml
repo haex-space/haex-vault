@@ -26,10 +26,14 @@ on:
   pull_request:
     paths:
       - '.github/workflows/android-release.yml'
+      - '.github/workflows/release.yml'
       - '.github/workflows/install-tests.yml'
       - 'src-tauri/build.rs'
+      - 'src-tauri/tauri.conf.json'
       - 'src-tauri/tauri.android.conf.json'
       - 'src-tauri/gen/android/**'
+      - 'scripts/ci/app-version.sh'
+      - 'scripts/ci/install_test_matrix.py'
       - 'scripts/ci/android-install-probe.sh'
       - 'packaging/install-methods.json'
 
