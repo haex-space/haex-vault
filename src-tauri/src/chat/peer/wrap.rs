@@ -16,8 +16,9 @@ use crate::sync::presence::{self, PresenceError};
 pub const BACKDATE_SECS: u64 = 48 * 60 * 60;
 /// When Nostr-Relays may drop a wrap: after the pickup window.
 pub const EXPIRES_AFTER_SECS: u64 = 30 * 24 * 60 * 60;
-/// The largest wrap a common Nostr-Relay accepts with room to spare (research R2).
-pub const MAX_WRAP_BYTES: usize = 60 * 1024;
+/// The largest wrap every default Nostr-Relay accepts: one of them refuses gift wraps over 32,768
+/// bytes (spec 114 research S1, spec 095 research R5 as amended 2026-12-22).
+pub const MAX_WRAP_BYTES: usize = 32 * 1024;
 
 /// The shape of every chat wrap.
 pub(crate) const CHAT_WRAP: WrapShape = WrapShape {

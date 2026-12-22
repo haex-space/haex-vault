@@ -52,6 +52,9 @@ characters plus a card.
 **Alternatives considered**: 16 KiB like presence (too small); splitting long texts over several
 wraps (reassembly, partial delivery states; long texts can go as a file instead, edge case in spec).
 
+**Amended 2026-12-22**: the wrap limit is 32 KiB and the ratchet plaintext 10 KiB (spec 095 research R5 as amended
+that day): one default Nostr-Relay refuses larger gift wraps. What fits is still decided by the trial below.
+
 **Amended 2026-11-20 (operator, [design](../../docs/plans/2026-11-20-long-messages-design.md))**: 4,000
 characters turned out far too few. The text limit is no longer a constant but the real size: the send
 command builds the envelope with the own card and a trial wrap; what fits (rumor ≤ 24 KiB, ratchet

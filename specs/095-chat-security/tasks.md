@@ -35,7 +35,7 @@ Fixed here so every task means the same thing; reasons are in [research.md](rese
 | `RATCHET_KIND`           | rumor kind 24122 (`chat.ratchet`)                            |
 | `RESET_KIND`             | rumor kind 24123 (`chat.reset`)                              |
 | `KEY_RECORD_KIND`        | event kind 10120 (chat key record)                           |
-| `MAX_PLAINTEXT_BYTES`    | 20 KiB (20,480): the plaintext of a ratchet message          |
+| `MAX_PLAINTEXT_BYTES`    | 10 KiB (10,240, amended 2026-12-22): ratchet plaintext       |
 | `START_KEY_RENEW_MS`     | 30 days                                                      |
 | `KEEP_ALIVE_MS`          | 24 hours                                                     |
 | `RENEWAL_OVERDUE_MS`     | 7 days                                                       |
