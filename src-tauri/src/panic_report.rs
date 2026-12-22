@@ -40,15 +40,13 @@ pub(crate) fn install_with(
     announce: impl Fn() + Send + 'static,
 ) {
     let (sender, receiver) = mpsc::channel::<Request>();
-    let reporter = thread::Builder::new()
-        .name(REPORTER.into())
-        .spawn(move || {
-            for (line, done) in receiver {
-                log(&line);
-                announce();
-                let _ = done.send(());
-            }
-        });
+    let reporter = thread::Builder::new().name(REPORTER.into()).spawn(move || {
+        for (line, done) in receiver {
+            log(&line);
+            announce();
+            let _ = done.send(());
+        }
+    });
     if reporter.is_err() {
         return;
     }
