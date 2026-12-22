@@ -40,7 +40,6 @@ const entrySource = (): SourceRef => props.source ?? { kind: 'device' }
 const name = ref('')
 const rows = ref<Row[]>([])
 const existing = ref<FileShare | null>(null)
-const adding = ref('')
 const saving = ref(false)
 const loading = ref(false)
 const loadFailed = ref(false)
@@ -70,7 +69,6 @@ async function loadAsync(
   entryPath: string,
 ) {
   loadFailed.value = false
-  adding.value = ''
   name.value = given?.name ?? props.entry?.name ?? ''
   rows.value = []
   existing.value = null
@@ -102,26 +100,21 @@ const levelOptions = computed(() => [
   { value: 'readWrite', label: t('files.shares.level.readWrite') },
 ])
 
-const addable = computed(() =>
-  props.contacts
-    .filter(
-      (contact) =>
-        !rows.value.some((row) => row.vaultPubkey === contact.vaultPubkey),
-    )
-    .map((contact) => ({
-      value: contact.vaultPubkey,
-      label: contact.contactName,
-    })),
+const selectedRecipients = computed(() =>
+  rows.value.map((row) => row.vaultPubkey),
 )
 
-watch(adding, (vault) => {
-  if (!vault) return
-  rows.value = [
-    ...rows.value,
-    { vaultPubkey: vault, name: contactName(vault), level: 'read' },
-  ]
-  adding.value = ''
-})
+function setRecipients(vaults: string[]) {
+  const previous = new Map(rows.value.map((row) => [row.vaultPubkey, row]))
+  rows.value = vaults.map(
+    (vault) =>
+      previous.get(vault) ?? {
+        vaultPubkey: vault,
+        name: contactName(vault),
+        level: 'read',
+      },
+  )
+}
 
 function setLevel(row: Row, level: unknown) {
   row.level = level === 'readWrite' ? 'readWrite' : 'read'
@@ -219,13 +212,18 @@ async function endAsync() {
               />
             </li>
           </ul>
-          <UiSelect
-            v-if="addable.length"
-            v-model="adding"
-            :options="addable"
-            :placeholder="t('files.shares.addContact')"
+          <SettingsMultiSelect
+            v-if="contacts.length"
+            :model-value="selectedRecipients"
+            :options="contacts.map((contact) => contact.vaultPubkey)"
+            :all-label="t('files.shares.addContact')"
+            empty-means="none"
+            :empty-label="t('files.shares.addContact')"
+            :label="(vault: string) => contactName(vault)"
             :aria-label="t('files.shares.addContact')"
             data-testid="files-share-add"
+            class="w-full"
+            @update:model-value="setRecipients"
           />
         </section>
         <div class="flex justify-end gap-2">

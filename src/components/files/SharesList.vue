@@ -14,7 +14,7 @@ import { asFilesError } from '~/composables/useFiles'
 import { useActionOrThrow } from '~/composables/useActionOrThrow'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
 
-defineProps<{
+const props = defineProps<{
   /** The contacts with a stored card (`Sources.contacts`), for the share dialog. */
   contacts: readonly FilesContactShares[]
 }>()
@@ -28,6 +28,7 @@ const busy = ref(false)
 const editing = ref<FileShare | null>(null)
 const editOpen = ref(false)
 const filter = ref('')
+const contactFilter = ref<string[]>([])
 let reloadGeneration = 0
 
 function failed(cause: unknown) {
@@ -63,19 +64,48 @@ function stateText(share: FileShare): string {
   })
 }
 
-function contactText(grant: FileShareGrant): string {
-  return grant.contactName ?? grant.vaultPubkey.slice(0, 8)
+function contactName(
+  vaultPubkey: string,
+  fallback: string | null = null,
+): string {
+  return (
+    props.contacts.find((contact) => contact.vaultPubkey === vaultPubkey)
+      ?.contactName ??
+    fallback ??
+    vaultPubkey.slice(0, 8)
+  )
 }
+
+function contactText(grant: FileShareGrant): string {
+  return contactName(grant.vaultPubkey, grant.contactName)
+}
+
+const contactOptions = computed(() =>
+  [
+    ...new Set(
+      (shares.value ?? []).flatMap((share) =>
+        share.grants.map((grant) => grant.vaultPubkey),
+      ),
+    ),
+  ],
+)
 
 /** The shares whose name, path or a contact's name holds the filter text. */
 const rows = computed(() => {
   const needle = filter.value.trim().toLowerCase()
-  if (!needle) return shares.value ?? []
-  return (shares.value ?? []).filter((share) =>
-    [share.name, share.path, ...share.grants.map(contactText)].some((text) =>
-      text.toLowerCase().includes(needle),
-    ),
-  )
+  return (shares.value ?? []).filter((share) => {
+    const textMatches =
+      !needle ||
+      [share.name, share.path, ...share.grants.map(contactText)].some((text) =>
+        text.toLowerCase().includes(needle),
+      )
+    const contactMatches =
+      contactFilter.value.length === 0 ||
+      share.grants.some((grant) =>
+        contactFilter.value.includes(grant.vaultPubkey),
+      )
+    return textMatches && contactMatches
+  })
 })
 
 function edit(share: FileShare) {
@@ -102,7 +132,7 @@ async function revokeAsync(share: FileShare, grant: FileShareGrant) {
     class="@container flex min-h-0 flex-col"
     data-testid="files-shares-overview"
   >
-    <div class="flex h-11 shrink-0 items-center gap-2 px-2">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 px-2 py-1">
       <UiInput
         v-model="filter"
         class="min-w-0 flex-1"
@@ -118,6 +148,15 @@ async function revokeAsync(share: FileShare, grant: FileShareGrant) {
           </ShadcnInputGroupAddon>
         </template>
       </UiInput>
+      <SettingsMultiSelect
+        v-model="contactFilter"
+        class="min-w-40 flex-1"
+        :options="contactOptions"
+        :all-label="t('files.shares.overview.allContacts')"
+        :label="(vault: string) => contactName(vault)"
+        :aria-label="t('files.shares.overview.allContacts')"
+        data-testid="files-shares-contact-filter"
+      />
     </div>
     <div
       v-if="shares && shares.length === 0"

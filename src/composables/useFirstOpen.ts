@@ -18,6 +18,8 @@ export function useFirstOpen() {
   const steps = ref<FirstOpenStep[]>([])
   /** The name this device suggests for itself: its host name, if the system gives one. */
   const hostname = ref<string | null>(null)
+  /** Existing or generated name parts shown as editable first-open defaults. */
+  const contactNameParts = ref({ givenName: '', familyName: '' })
 
   /** Reads the facts and sets the steps still to ask; empty once nothing is left. */
   async function loadAsync(): Promise<void> {
@@ -38,10 +40,15 @@ export function useFirstOpen() {
       prefs.getPrefAsync({ kind: 'vault' }, CONTACT_CARD_PREF),
       contacts.getAsync(SELF_CONTACT_ID),
     ])
+    contactNameParts.value = {
+      givenName: own.head.givenName ?? '',
+      familyName: own.head.familyName ?? '',
+    }
     steps.value = firstOpenSteps({
       deviceNamed,
       contactCardAsked: asked !== null,
-      ownContactNamed: own.name.trim().length > 0,
+      // Generated values are defaults, not a user answer: an unasked contact step must still show.
+      ownContactNamed: asked !== null,
       deviceCount: devices.length,
     })
   }
@@ -78,6 +85,7 @@ export function useFirstOpen() {
   return {
     steps,
     hostname,
+    contactNameParts,
     loadAsync,
     saveContactNameAsync,
     saveDeviceNameAsync,

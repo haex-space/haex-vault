@@ -4630,6 +4630,7 @@
       "overview": {
         "title": "Meine Dateifreigaben",
         "filter": "Dateifreigaben filtern",
+        "allContacts": "Alle Kontakte",
         "noMatch": "Keine Dateifreigabe passt zum Filter.",
         "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei.",
         "thisDevice": "Dieses Gerät",

@@ -85,11 +85,11 @@ async fn sharing_own_card_keeps_the_stored_card_newer_for_later_chat_messages() 
 }
 
 #[tokio::test]
-async fn the_own_contact_without_a_name_shares_the_npub_as_its_name() {
+async fn the_own_contact_without_a_name_shares_a_readable_name() {
     let vault = card_vault();
     let own = crate::contacts::ids::SELF_CONTACT_ID;
     let options = options_of(&vault, own).await;
-    assert!(options.name.starts_with("npub1"), "{}", options.name);
+    assert!(!options.name.starts_with("npub1"), "{}", options.name);
     assert!(options.can_share);
     let read = read(
         &share(&vault, own, everything(&options))

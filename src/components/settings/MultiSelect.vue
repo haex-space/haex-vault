@@ -1,20 +1,23 @@
 <script setup lang="ts">
 /**
  * A select of a settings row that takes several choices (the entries an agent reaches, by tag).
- * "Alle" stands for no choice at all and is what an empty selection shows: choosing it clears the
- * others, choosing another choice drops it, and removing the last choice is "Alle" again. The
- * list stays open while the user ticks. Attributes such as `id` and `data-testid` go to the
+ * By default, "Alle" stands for no choice at all. In none mode, an empty selection means that no
+ * item is selected. The list stays open while the user ticks. Attributes such as `id` and `data-testid` go to the
  * trigger, which a row's `<label for>` then names; a `class` sets the trigger's width. `label`
  * names a value where the value itself is not the text to show (a kind, a source).
  */
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
-  /** The chosen values; empty means all. */
+  /** The chosen values; an empty selection follows `emptyMeans`. */
   modelValue: readonly string[]
   options: readonly string[]
-  /** The text of the choice that stands for everything. */
+  /** The text of the all choice and fallback empty label. */
   allLabel: string
+  /** What an empty selection means. Filters default to all; recipient selectors use none. */
+  emptyMeans?: 'all' | 'none'
+  /** Text shown when an empty selection means none. Defaults to `allLabel`. */
+  emptyLabel?: string
   disabled?: boolean
   /** The text of a value; the value itself without it. */
   label?: (value: string) => string
@@ -30,10 +33,13 @@ const triggerAttrs = computed(() => {
 const width = computed(() => (attrs.class as string | undefined) ?? 'w-56')
 
 const nameOf = (value: string) => props.label?.(value) ?? value
+const emptyMeans = computed(() => props.emptyMeans ?? 'all')
 
 const shown = computed(() =>
   props.modelValue.length === 0
-    ? props.allLabel
+    ? emptyMeans.value === 'all'
+      ? props.allLabel
+      : (props.emptyLabel ?? props.allLabel)
     : props.modelValue.map(nameOf).join(', '),
 )
 
@@ -71,6 +77,7 @@ function toggle(value: string, on: boolean) {
       class="max-h-[60vh] min-w-(--reka-dropdown-menu-trigger-width)"
     >
       <ShadcnDropdownMenuCheckboxItem
+        v-if="emptyMeans === 'all'"
         :model-value="modelValue.length === 0"
         data-value=""
         @update:model-value="emit('update:modelValue', [])"
@@ -78,7 +85,9 @@ function toggle(value: string, on: boolean) {
       >
         {{ allLabel }}
       </ShadcnDropdownMenuCheckboxItem>
-      <ShadcnDropdownMenuSeparator v-if="options.length > 0" />
+      <ShadcnDropdownMenuSeparator
+        v-if="emptyMeans === 'all' && options.length > 0"
+      />
       <ShadcnDropdownMenuCheckboxItem
         v-for="option in options"
         :key="option"

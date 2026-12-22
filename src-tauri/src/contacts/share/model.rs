@@ -292,7 +292,7 @@ pub struct ContactSharePreview {
     pub npub: Option<String>,
     /// The vault identity, hex; what blocking the vault names.
     pub vault_pubkey: Option<String>,
-    /// The name is the `npub` of the vault: the sender gave no name.
+    /// The sender's supplied name was the vault `npub`, rather than a contact name.
     pub name_is_npub: bool,
     pub target: ContactShareTarget,
     /// The name of the target, if it is a contact.

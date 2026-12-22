@@ -183,6 +183,29 @@ fn open_new_database(
     crate::sync::legacy_park_import::run_after_open(&db);
     // Spec 024: vault identity, device keys, first device list and content key.
     crate::sync::genesis::run_after_open(&db, installation_id_file, true);
+    db.write(|tx| {
+        let vault = crate::sync::keys::vault_pubkey(tx)?
+            .ok_or_else(|| haex_crdt::Error::consumer("new vault has no public identity"))?;
+        let (_, parts) = crate::contacts::share::name::name_for(
+            &crate::contacts::model::Head::default(),
+            Some(vault),
+        );
+        crate::contacts::store::set_head(
+            tx,
+            crate::contacts::ids::SELF_CONTACT_ID,
+            "given_name",
+            parts.given.as_deref(),
+        )
+        .map_err(haex_crdt::Error::from)?;
+        crate::contacts::store::set_head(
+            tx,
+            crate::contacts::ids::SELF_CONTACT_ID,
+            "family_name",
+            parts.family.as_deref(),
+        )
+        .map_err(haex_crdt::Error::from)?;
+        Ok(())
+    })?;
     // Spec 069: the preset marketplace as an ordinary row (research R10).
     crate::marketplace::seed::ensure_preset(&db);
     Ok(Arc::new(db))

@@ -46,11 +46,11 @@ fn parts_that_are_blank_are_left_out() {
 }
 
 #[test]
-fn without_name_parts_the_npub_of_the_vault() {
+fn without_name_parts_the_vault_gets_a_stable_readable_name() {
     let (name, parts) = name_for(&head(), Some(VAULT));
-    assert_eq!(name, received::npub(&VAULT));
-    assert!(name.starts_with("npub1"));
-    assert_eq!(parts, NameParts::default());
+    assert_eq!(name, "Finch Eagle");
+    assert_eq!(parts.given.as_deref(), Some("Finch"));
+    assert_eq!(parts.family.as_deref(), Some("Eagle"));
 }
 
 #[test]
@@ -67,5 +67,5 @@ fn nickname_organization_and_display_name_are_no_substitute() {
         ..head()
     };
     assert_eq!(name_for(&head, None).0, "");
-    assert_eq!(name_for(&head, Some(VAULT)).0, received::npub(&VAULT));
+    assert_eq!(name_for(&head, Some(VAULT)).0, "Finch Eagle");
 }
