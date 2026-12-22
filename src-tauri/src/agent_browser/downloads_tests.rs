@@ -225,7 +225,7 @@ fn tab() -> Vec<String> {
 fn a_download_no_running_call_claims_is_refused() {
     let claims = Claims::default();
     assert!(!claims.wanted("g1", "main", 1), "no call runs");
-    let call = claims.open(tab(), 1);
+    let call = claims.open(tab(), u64::MAX);
     assert!(
         !claims.wanted("g1", "main", 1),
         "decided before the call began"
@@ -270,6 +270,37 @@ fn two_calls_in_one_tab_follow_one_download_each() {
     assert!(claims.wanted("g1", "main", 1));
     assert!(claims.wanted("g2", "main", 2));
     assert_eq!(claims.follow(first, "g1", "main", 1), Some(Vec::new()));
+    assert_eq!(claims.follow(second, "g2", "main", 2), Some(Vec::new()));
+}
+
+#[test]
+fn a_download_that_begins_before_the_click_cannot_take_its_claim() {
+    let claims = Claims::default();
+    let call = claims.open(tab(), 1);
+    claims.arm(call, 10);
+
+    assert!(!claims.wanted("before-click", "main", 5));
+    assert_eq!(claims.follow(call, "before-click", "main", 5), None);
+    assert!(claims.wanted("after-click", "main", 11));
+    assert_eq!(
+        claims.follow(call, "after-click", "main", 11),
+        Some(Vec::new())
+    );
+}
+
+#[test]
+fn a_closed_claim_keeps_its_decision_until_other_calls_consume_the_event() {
+    let claims = Claims::default();
+    let first = claims.open(tab(), 0);
+    let second = claims.open(tab(), 0);
+
+    assert!(claims.wanted("g1", "main", 1));
+    assert_eq!(claims.follow(first, "g1", "main", 1), Some(Vec::new()));
+    claims.keep(first, "g1");
+    assert!(claims.close(first).is_empty());
+
+    assert_eq!(claims.follow(second, "g1", "main", 1), None);
+    assert!(claims.wanted("g2", "main", 2));
     assert_eq!(claims.follow(second, "g2", "main", 2), Some(Vec::new()));
 }
 

@@ -119,12 +119,12 @@ impl Acting<'_> {
             self.session.disarm();
             return Err(browser_error(error));
         }
-        let after_event = self.connection.event_sequence();
-        // After the subscription: every download given to the call reaches its events.
+        // Register before the click without making pre-click downloads eligible. The call's
+        // cursor is armed just before the mouse press below.
         let claims = self.tools.download_claims();
         let claim = Claim {
             connection: Arc::clone(self.connection),
-            id: claims.open(frames.clone(), after_event),
+            id: claims.open(frames.clone(), u64::MAX),
             claims,
         };
         let clicked = self
@@ -136,6 +136,7 @@ impl Acting<'_> {
                 target.y,
                 input::Button::Left,
                 1,
+                || claim.claims.arm(claim.id, self.connection.event_sequence()),
             ))
             .await;
         let followed = match clicked {
