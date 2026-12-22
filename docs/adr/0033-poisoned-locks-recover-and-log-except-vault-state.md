@@ -32,11 +32,11 @@ The call site is the caller's source location (`#[track_caller]`), so no site ha
 
 These locks are taken with the failing variants:
 
-| Lock | File | Why |
-| --- | --- | --- |
-| `AppState::active_instance` | `src-tauri/src/state.rs` | The open vault's handle: its database and keys. |
-| `DeviceSigner` state | `src-tauri/src/sync/column_signer.rs` | The own device signing key and the trusted signers that sign and verify every synced column. |
-| The signer registry | `src-tauri/src/sync/column_signer.rs` | Which signer belongs to which open store. |
+| Lock                        | File                                  | Why                                                                                          |
+| --------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `AppState::active_instance` | `src-tauri/src/state.rs`              | The open vault's handle: its database and keys.                                              |
+| `DeviceSigner` state        | `src-tauri/src/sync/column_signer.rs` | The own device signing key and the trusted signers that sign and verify every synced column. |
+| The signer registry         | `src-tauri/src/sync/column_signer.rs` | Which signer belongs to which open store.                                                    |
 
 A lock joins the list when a panic between two of its updates could leave state that is then written to the vault, or
 used to sign, verify or encrypt vault data. Its PR updates this table.
