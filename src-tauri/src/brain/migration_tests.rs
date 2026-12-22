@@ -21,6 +21,9 @@ use crate::identity::{
 };
 use crate::storage::{known_devices, query};
 
+#[path = "migration_crdt09_tests.rs"]
+mod crdt09_tests;
+
 const PASSPHRASE: &str = "brain-migrations-test";
 
 /// One valid row for every synchronised brain table, in an order that satisfies their foreign keys
@@ -390,39 +393,28 @@ fn brain_migrations_apply_once_into_the_vault_ledger_only() {
 }
 
 #[test]
-fn a_row_lands_in_every_synchronised_brain_table() {
+fn archive_report_uses_a_merge_index_for_crdt_09() {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open(dir.path(), true);
-    let device = this_device(&db, dir.path());
 
-    db.write(|tx| {
-        for (table, columns, values) in ROWS {
-            let values = fill(values, device);
-            tx.execute(
-                &format!("INSERT INTO {table} ({columns}) VALUES ({values})"),
-                params![],
-            )?;
-        }
-        Ok(())
-    })
-    .expect("write a row into every synchronised brain table");
-
-    let synced: Vec<String> = brain_tables()
-        .into_iter()
-        .filter(|t| !t.ends_with("_no_sync"))
-        .collect();
-    for table in &synced {
-        assert!(ROWS.iter().any(|(t, _, _)| t == table), "{table} has a row");
-        let unstamped = count(
+    assert_eq!(
+        count(
             &db,
-            &format!("SELECT COUNT(*) FROM {table} WHERE haex_hlc_no_sync IS NULL"),
-        );
-        let rows = count(&db, &format!("SELECT COUNT(*) FROM {table}"));
-        assert!(
-            rows > 0 && unstamped == 0,
-            "{table}: haex-crdt stamped its rows"
-        );
-    }
+            "SELECT COUNT(*) FROM pragma_index_list('archive_location_report') \
+             WHERE name = 'archive_location_report_merge' AND \"unique\" = 1",
+        ),
+        1,
+        "the composite uniqueness rule is a CRDT merge index",
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM pragma_index_list('archive_location_report') \
+             WHERE name = 'sqlite_autoindex_archive_location_report_2'",
+        ),
+        0,
+        "the old inline unique constraint was removed",
+    );
 }
 
 #[test]
