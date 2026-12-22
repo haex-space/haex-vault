@@ -113,7 +113,15 @@ pub(crate) async fn session_for_turn(
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
                 let context = delegate_chat_context(app, state, chat)?;
-                Some(load_api_key_model(state, &id, provider, Some(context)).await?)
+                match load_api_key_model(state, &id, provider, Some(context)).await {
+                    Ok(session) => Some(session),
+                    // The saved provider model can disappear from the catalog while the open
+                    // conversation has already resolved to the last-picked usable model. Preserve
+                    // the established fallback for that stale selection; the provider usability
+                    // check above still prevents contacting a deleted or disabled provider.
+                    Err(HaexError::ModelNotFound { .. }) => None,
+                    Err(error) => return Err(error),
+                }
             }
             None => {
                 return Err(HaexError::InvalidInput {
