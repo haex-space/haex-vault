@@ -236,11 +236,24 @@ jobs:
           set -euo pipefail
           abi_suffix="${FILE#haexvault-"$VERSION"-}"
           mkdir -p previous
-          if ! releases=$(gh release list --limit 1 --json tagName); then
+          if ! releases=$(gh release list --limit 100 --json tagName); then
             echo "::error::could not determine the latest published release"
             exit 1
           fi
-          tag=$(jq -r '.[0].tagName // empty' <<< "$releases")
+          # A manually dispatched signature check can rebuild the already-published version.
+          # Installing that same version over itself is not a forward update, so use the next
+          # older published release as the baseline in that case.
+          current_tag="v$VERSION"
+          tag=$(
+            {
+              jq -r '.[].tagName' <<< "$releases"
+              printf '%s\n' "$current_tag"
+            } | grep -E '^v[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$' | sort -V | awk -v current="$current_tag" '
+              $0 == current { print previous; found = 1; exit }
+              { previous = $0 }
+              END { if (!found) exit 1 }
+            '
+          )
           if [ -z "$tag" ]; then
             echo "::notice::no earlier release exists; the update test is skipped"
             echo "file=" >> "$GITHUB_OUTPUT"

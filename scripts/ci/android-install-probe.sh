@@ -100,6 +100,7 @@ if [ -n "$died" ] || [ -z "$pid" ]; then
   native=$(grep -E " F (libc|DEBUG) " "$logcat" || true)
   echo "${died:-no process of $package}"
   grep -E "Fatal signal|Cause:|backtrace:|#[0-9]+ pc" <<< "$native" | head -n 40 || true
+  [ "$(grep -c . <<< "$died")" -le 1 ] || fail "$name died more than once within 15 s"
   crash_pid=$(sed -nE "s/.*ActivityManager: Process $package \\(pid ([0-9]+)\\) has died.*/\\1/p" <<< "$died" | tail -n 1)
   translated_crash=""
   if [ -n "$crash_pid" ]; then
