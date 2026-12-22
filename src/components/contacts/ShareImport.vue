@@ -148,7 +148,6 @@ async function acceptAsync() {
       shown.targetRevision,
     )
     await store.quietReloadAsync()
-    toast.success(t('contacts.import.accepted', { name: contact.name }))
     await router.replace(`/entry/${contact.id}`)
   } catch (cause) {
     if (
