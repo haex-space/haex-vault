@@ -1,6 +1,6 @@
-//! Signing out of a subscription provider (spec 121 FR-010): the connection and the cached models
-//! go; the row, its id and the program stay; a reconnect reuses the row; a busy vendor is refused.
-//! What else names the models goes too (FR-019); `delete_cleanup_tests` covers those tables.
+//! Signing out of a subscription provider (spec 121 FR-010): only the connection goes; the row,
+//! its id, its models and the program stay; a reconnect reuses the row; a busy vendor is refused.
+//! What names the models stays too; `delete_cleanup_tests` covers those tables.
 
 use std::sync::Arc;
 
@@ -68,7 +68,7 @@ fn model_names(db: &VaultDb, id: Uuid) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn signing_out_clears_the_credentials_and_the_models_and_keeps_the_row() {
+async fn signing_out_clears_the_credentials_and_keeps_the_row_and_its_models() {
     let dir = tempfile::tempdir().expect("tmp dir");
     let db = vault(dir.path());
     let provider = connect(&db, "claude", b"token").await;
@@ -81,10 +81,12 @@ async fn signing_out_clears_the_credentials_and_the_models_and_keeps_the_row() {
     assert_eq!(after.credentials, None, "no credential is kept");
     assert_eq!(after.id, provider.id, "the id stays");
     assert_eq!(after.adapter.as_deref(), Some("claude"));
-    assert!(
-        model_names(&db, provider.id).is_empty(),
-        "no model is offered"
-    );
+    assert_eq!(model_names(&db, provider.id), ["model-a", "model-b"]);
+    let offered = db
+        .read_blocking(|r| Ok(crate::model_jobs::candidates::job_models(r).map(|m| m.len())))
+        .expect("read")
+        .expect("job models");
+    assert_eq!(offered, 0, "a signed-out provider offers no model");
 }
 
 #[tokio::test]
