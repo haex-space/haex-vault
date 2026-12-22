@@ -13,8 +13,6 @@ export interface FirstOpenFacts {
   deviceNamed: boolean
   /** The contact card was asked in this vault already (it syncs to every device). */
   contactCardAsked: boolean
-  /** The own contact "Ich" has a name. */
-  ownContactNamed: boolean
   /** The devices of the vault, this one included. */
   deviceCount: number
 }
@@ -31,10 +29,7 @@ export interface FirstOpenFacts {
 export function firstOpenSteps(facts: FirstOpenFacts): FirstOpenStep[] {
   const steps: FirstOpenStep[] = []
   const veryFirstOpen =
-    !facts.deviceNamed &&
-    facts.deviceCount <= 1 &&
-    !facts.contactCardAsked &&
-    !facts.ownContactNamed
+    !facts.deviceNamed && facts.deviceCount <= 1 && !facts.contactCardAsked
   if (veryFirstOpen) steps.push('contact')
   if (!facts.deviceNamed) steps.push('device')
   return steps

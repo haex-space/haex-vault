@@ -14,6 +14,7 @@ import type { SourceRef } from '@bindings/SourceRef'
 import type { FilesContactShares } from '@bindings/FilesContactShares'
 import { asFilesError } from '~/composables/useFiles'
 import { useActionOrThrow } from '~/composables/useActionOrThrow'
+import { fileContactName } from '~/lib/files/contactName'
 
 const props = defineProps<{
   entry: Entry | null
@@ -46,10 +47,7 @@ const loadFailed = ref(false)
 let loadGeneration = 0
 
 const contactName = (vault: string, fallback: string | null = null) =>
-  props.contacts.find((contact) => contact.vaultPubkey === vault)
-    ?.contactName ??
-  fallback ??
-  vault.slice(0, 8)
+  fileContactName(vault, props.contacts, fallback)
 
 watch(
   [open, () => props.entry?.path, () => props.share],
@@ -194,10 +192,10 @@ async function endAsync() {
               v-for="row in rows"
               :key="row.vaultPubkey"
               class="flex items-center gap-2"
-              :data-testid="`files-share-grant-${row.name}`"
+              :data-testid="`files-share-grant-${row.vaultPubkey}`"
             >
               <span class="min-w-0 flex-1 truncate text-sm">{{
-                row.name
+                contactName(row.vaultPubkey, row.name)
               }}</span>
               <UiSelect
                 :model-value="row.level"

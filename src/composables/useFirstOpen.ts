@@ -30,7 +30,6 @@ export function useFirstOpen() {
       steps.value = firstOpenSteps({
         deviceNamed,
         contactCardAsked: true,
-        ownContactNamed: true,
         deviceCount: 0,
       })
       return
@@ -47,8 +46,6 @@ export function useFirstOpen() {
     steps.value = firstOpenSteps({
       deviceNamed,
       contactCardAsked: asked !== null,
-      // Generated values are defaults, not a user answer: an unasked contact step must still show.
-      ownContactNamed: asked !== null,
       deviceCount: devices.length,
     })
   }
