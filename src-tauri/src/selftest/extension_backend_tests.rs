@@ -12,7 +12,7 @@ use haex_crdt::rusqlite::params;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::extension_backend::{outcome_of, VaultExtensionBackend};
+use super::extension_backend::{input, outcome_of, VaultExtensionBackend};
 use super::extension_discovery::TestExtension;
 use super::extension_suite::{ExtensionBackend, FailureKind};
 use super::test_support::test_extension;
@@ -280,4 +280,26 @@ async fn a_tool_that_fails_is_a_failed_call() {
         .await
         .unwrap_err();
     assert_eq!(failed.kind, FailureKind::Failed);
+}
+
+#[test]
+fn the_input_names_the_run_the_suite_the_deadline_and_the_files_when_there_are_any() {
+    let none = input(
+        "run-1",
+        "files",
+        Duration::from_secs(120),
+        &Default::default(),
+    );
+    assert_eq!(
+        none,
+        json!({ "runId": "run-1", "suite": "files", "deadlineMs": 120_000 })
+    );
+
+    let files = [(
+        "data".to_owned(),
+        "/tmp/haex-selftest-run-1/data.bin".to_owned(),
+    )]
+    .into();
+    let with = input("run-1", "files", Duration::from_secs(120), &files);
+    assert_eq!(with["files"]["data"], "/tmp/haex-selftest-run-1/data.bin");
 }

@@ -7,6 +7,7 @@
 //! table belongs to the extension, so every column can hold anything: a value of the wrong kind
 //! reads as missing, and a text is read only a little past its limit.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -30,6 +31,8 @@ pub struct VaultExtensionBackend {
     db: VaultDb,
     links: Arc<dyn Links>,
     extension: TestExtension,
+    /// The test files of the run, by name (research A5).
+    files: BTreeMap<String, String>,
 }
 
 impl VaultExtensionBackend {
@@ -38,7 +41,13 @@ impl VaultExtensionBackend {
             db,
             links,
             extension,
+            files: BTreeMap::new(),
         }
+    }
+
+    /// The same backend, naming the test files of the run in every call.
+    pub fn with_files(self, files: BTreeMap<String, String>) -> Self {
+        Self { files, ..self }
     }
 
     /// The table's name quoted for SQL. The name is built from a verified prefix, so a quote in it
@@ -81,6 +90,24 @@ pub fn outcome_of(result: &ToolResult) -> Result<(), CallFailure> {
         });
     }
     Ok(())
+}
+
+/// The input of a call of `selftest_run`; `files` only when the run wrote any.
+pub fn input(
+    run_id: &str,
+    suite: &str,
+    deadline: Duration,
+    files: &BTreeMap<String, String>,
+) -> Json {
+    let mut input = json!({
+        "runId": run_id,
+        "suite": suite,
+        "deadlineMs": u64::try_from(deadline.as_millis()).unwrap_or(u64::MAX),
+    });
+    if !files.is_empty() {
+        input["files"] = json!(files);
+    }
+    input
 }
 
 fn text(value: Value) -> Option<String> {
@@ -126,11 +153,7 @@ impl ExtensionBackend for VaultExtensionBackend {
             Arc::clone(&self.links),
             deadline,
         );
-        let input = json!({
-            "runId": run_id,
-            "suite": suite,
-            "deadlineMs": u64::try_from(deadline.as_millis()).unwrap_or(u64::MAX),
-        });
+        let input = input(run_id, suite, deadline, &self.files);
         outcome_of(&tool.execute(input, CancellationToken::new()).await)
     }
 

@@ -6,12 +6,14 @@
 //! results live in three `_no_sync` tables of the vault file ([`store`]); nothing here writes to a
 //! table that syncs. One run at a time ([`guard`]).
 
+pub mod bundle;
 pub mod cleanup;
 pub mod commands;
 pub mod declaration;
 pub mod eligibility;
 pub mod extension_backend;
 pub mod extension_discovery;
+pub mod extension_files;
 pub mod extension_suite;
 pub mod guard;
 pub mod host;
@@ -41,6 +43,9 @@ pub const EVENT_STATE: &str = "selftest://state";
 pub const EVENT_WINDOW_CHECKS: &str = "selftest://window-checks";
 
 #[cfg(test)]
+#[path = "bundle_tests.rs"]
+mod bundle_tests;
+#[cfg(test)]
 #[path = "cleanup_tests.rs"]
 mod cleanup_tests;
 #[cfg(test)]
@@ -58,6 +63,9 @@ mod extension_backend_tests;
 #[cfg(test)]
 #[path = "extension_discovery_tests.rs"]
 mod extension_discovery_tests;
+#[cfg(test)]
+#[path = "extension_files_tests.rs"]
+mod extension_files_tests;
 #[cfg(test)]
 #[path = "extension_suite_tests.rs"]
 mod extension_suite_tests;

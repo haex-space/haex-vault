@@ -1,0 +1,1 @@
+CREATE TABLE `4f3cf311461c921a84e4657edd23b1dc8ffce92c45c5e5978498d2b91d6ad10a__selftest__selftest_results_no_sync` (`run_id` text NOT NULL, `seq` integer NOT NULL, `suite` text, `check_id` text, `name` text, `outcome` text, `duration_ms` integer, `detail` text, `value` real, `unit` text, `target` real, PRIMARY KEY(`run_id`, `seq`));

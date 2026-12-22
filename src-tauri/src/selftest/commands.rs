@@ -8,7 +8,9 @@ use uuid::Uuid;
 
 use super::declaration;
 use super::eligibility::{self, Eligibility, Refusal};
+use super::extension_discovery::find;
 use super::guard::RUN;
+use super::run_ops::ext_suite_id;
 use crate::diagnostic_log::now_ms;
 use crate::error::{HaexError, Result};
 use crate::extensions::dev;
@@ -56,6 +58,27 @@ pub struct SelfTestStatus {
     pub published: bool,
     /// The run in progress, `null` when none.
     pub active_run: Option<String>,
+    /// The installed extensions that deliver suites (contracts/test-extension.md).
+    pub test_extensions: Vec<TestExtensionInfo>,
+}
+
+/// An installed extension that delivers suites, as the page lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct TestExtensionInfo {
+    pub id: String,
+    pub title: String,
+    pub suites: Vec<TestSuiteInfo>,
+}
+
+/// A suite of an extension; `id` is what `selftest_start` takes for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src/types/bindings/")]
+pub struct TestSuiteInfo {
+    pub id: String,
+    pub name: String,
 }
 
 impl From<Eligibility> for SelfTestEligibility {
@@ -93,6 +116,25 @@ pub async fn status_of(
             classification_complete,
         )?;
         let state = declaration::read_state(q)?;
+        let found = match find(q, device) {
+            Ok(found) => found,
+            Err(error) => return Err(error.into()),
+        };
+        let test_extensions = found
+            .into_iter()
+            .map(|ext| TestExtensionInfo {
+                id: ext.id.to_string(),
+                title: ext.title,
+                suites: ext
+                    .suites
+                    .iter()
+                    .map(|suite| TestSuiteInfo {
+                        id: ext_suite_id(ext.id, &suite.id),
+                        name: suite.name.clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
         Ok(SelfTestStatus {
             developer_mode,
             eligibility: eligibility.into(),
@@ -100,6 +142,7 @@ pub async fn status_of(
             reference_device: state.reference_device,
             published: published_for_session,
             active_run,
+            test_extensions,
         })
     })
     .await

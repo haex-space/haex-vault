@@ -314,3 +314,14 @@ As the e2e fixtures do (ADR 0012, `src-tauri/tests/extension_e2e_fixtures.rs`): 
 `extensions/selftest/` by a script (`HAEX_WRITE_SELFTEST_BUNDLE=1`), and embedded with `include_bytes!`. A test fails when
 the sources and the committed bundle differ. It adds the size of the bundle (tens of KiB, the e2e fixtures are 2 to 65 KiB)
 to every installer, and nothing else: no tauri `resources` entry is needed.
+
+### A5. The files the test extension streams (T048, decided 2026-12-19)
+
+A stream opens a file of the device the extension may read (`extension_filesystem_open_stream`), and haex-vault's own
+places (data, cache, logs) are never reachable for an extension (FR-049). A fixed path in the manifest does not fit every
+system. So the app writes the test files of a run into a folder of the system's temporary directory
+(`haex-selftest-<runId>`), passes their paths in the call's `files`, and deletes the folder when the run ends. The first
+open asks the person like any other read of an extension, and the extension waits for the answer within its deadline. The
+person started the run on the developer page, so the question finds them; the e2e scene allows it as
+`extension-file-streams` does. Rejected: a grant the app gives the extension for the run, because it would be a second way
+to give an extension a permission, with its own risks.
