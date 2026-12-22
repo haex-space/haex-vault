@@ -151,4 +151,23 @@ DROP TABLE extension_kv;
 --> statement-breakpoint
 ALTER TABLE extension_kv_new RENAME TO extension_kv;
 --> statement-breakpoint
-CREATE UNIQUE INDEX extension_kv_merge ON extension_kv (vault_device_uuid, extension_id, key);"#;
+CREATE UNIQUE INDEX extension_kv_merge ON extension_kv (vault_device_uuid, extension_id, key);
+--> statement-breakpoint
+-- The original known_devices migration used inline UNIQUE, which creates a SQLite autoindex.
+-- haex-crdt 0.9 cannot resolve that index, so rebuild it under an explicit merge-index name.
+CREATE TABLE known_devices_new (
+  installation_uuid TEXT PRIMARY KEY NOT NULL,
+  vault_device_uuid TEXT NOT NULL,
+  alias TEXT,
+  first_seen INTEGER NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO known_devices_new (installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM known_devices;
+--> statement-breakpoint
+DROP TABLE known_devices;
+--> statement-breakpoint
+ALTER TABLE known_devices_new RENAME TO known_devices;
+--> statement-breakpoint
+CREATE UNIQUE INDEX known_devices_merge ON known_devices (vault_device_uuid);"#;
