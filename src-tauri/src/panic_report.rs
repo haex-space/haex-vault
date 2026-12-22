@@ -74,12 +74,7 @@ fn line(info: &PanicHookInfo<'_>) -> String {
     let location = info
         .location()
         .map_or_else(|| "an unknown location".to_owned(), ToString::to_string);
-    let payload = info.payload();
-    let message = payload
-        .downcast_ref::<&str>()
-        .copied()
-        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-        .unwrap_or("(no text)");
+    let message = info.payload_as_str().unwrap_or("(no text)");
     format!("panic at {location}: {message}")
 }
 
