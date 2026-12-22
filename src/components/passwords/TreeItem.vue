@@ -134,22 +134,28 @@ function onDrop(event: DragEvent) {
             :name="isOpen ? 'lucide:chevron-down' : 'lucide:chevron-right'"
             class="size-4"
         /></UiButtonIcon>
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
+        <SidebarRow
+          class="min-h-0 flex-1 rounded-none px-0 enabled:hover:bg-transparent"
           @click="emit('menu', 'open', group)"
         >
-          <span
-            class="size-4 shrink-0"
-            :style="group.color ? { color: group.color } : undefined"
-          >
-            <PasswordsEntryIcon :value="group.icon" fallback="lucide:folder" />
-          </span>
-          <span class="min-w-0 flex-1 truncate">{{ name }}</span>
-          <span v-if="node.itemCount" class="text-xs text-muted-foreground">{{
-            node.itemCount
-          }}</span>
-        </button>
+          <template #icon>
+            <span
+              class="size-4 shrink-0"
+              :style="group.color ? { color: group.color } : undefined"
+            >
+              <PasswordsEntryIcon
+                :value="group.icon"
+                fallback="lucide:folder"
+              />
+            </span>
+          </template>
+          {{ name }}
+          <template #trailing>
+            <span v-if="node.itemCount" class="text-xs text-muted-foreground">{{
+              node.itemCount
+            }}</span>
+          </template>
+        </SidebarRow>
         <PasswordsEntryMenuButton
           :entries="menuEntries"
           :label="t('passwords.folders.menu', { name })"

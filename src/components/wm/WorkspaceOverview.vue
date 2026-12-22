@@ -90,23 +90,26 @@ function remove(workspaceId: string) {
               : 'border-border'
           "
         >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-2 text-left max-md:min-h-12 max-md:gap-3"
+          <SidebarRow
+            class="min-h-0 flex-1 rounded-none p-0 enabled:hover:bg-transparent max-md:min-h-12 max-md:gap-3"
             @click="select(row.workspace.id)"
           >
-            <span class="shrink-0 truncate font-medium">{{
-              numberLabel(row.workspace.position)
-            }}</span>
-            <span class="min-w-0 truncate text-xs text-muted-foreground">{{
+            <template #icon>
+              <span class="shrink-0 truncate font-medium">{{
+                numberLabel(row.workspace.position)
+              }}</span>
+            </template>
+            <span class="text-xs text-muted-foreground">{{
               t('wm.workspaces.windowCount', row.windowCount)
             }}</span>
-            <span
-              v-if="row.hasAttention"
-              class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning max-md:h-2.5 max-md:w-2.5"
-              :aria-label="t('wm.attention')"
-            />
-          </button>
+            <template #trailing>
+              <span
+                v-if="row.hasAttention"
+                class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning max-md:h-2.5 max-md:w-2.5"
+                :aria-label="t('wm.attention')"
+              />
+            </template>
+          </SidebarRow>
           <UiButtonDelete
             v-if="wm.workspaces.length > 1"
             :label="t('wm.workspaces.delete')"

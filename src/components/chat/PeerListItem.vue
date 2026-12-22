@@ -30,10 +30,9 @@ const time = computed(() =>
 <template>
   <ShadcnContextMenu>
     <ShadcnContextMenuTrigger as-child :disabled="!mutable">
-      <button
-        type="button"
+      <SidebarRow
         :data-testid="testId ?? 'chat-peer'"
-        class="flex w-full min-w-0 items-center rounded-lg px-3 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="gap-0 py-3 transition-colors enabled:hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :class="{ 'bg-hover': active }"
         @click="emit('select')"
       >
@@ -76,7 +75,7 @@ const time = computed(() =>
             />
           </template>
         </ChatListRowBody>
-      </button>
+      </SidebarRow>
     </ShadcnContextMenuTrigger>
     <ShadcnContextMenuContent v-if="mutable" class="min-w-48">
       <ShadcnContextMenuItem

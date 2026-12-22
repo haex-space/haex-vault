@@ -46,57 +46,54 @@ const kind = computed(() => t(`passwords.kinds.${passKindOf(props.header)}`))
     :aria-posinset="position"
     :aria-setsize="count"
   >
-    <button
-      type="button"
-      class="flex min-h-14 min-w-0 flex-1 items-center gap-4 py-3 pl-4 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+    <SidebarRow
+      class="min-h-14 flex-1 gap-4 rounded-none px-0 py-3 pl-4 enabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       draggable="true"
       :data-testid="`wallet-pass-${header.id}`"
       @click="emit('open')"
       @dragstart="onDragStart"
     >
-      <span
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background"
-        :style="header.color ? { color: header.color } : undefined"
-        aria-hidden="true"
-      >
-        <span class="size-5">
-          <PasswordsEntryIcon
-            :value="header.icon"
-            :fallback="passFallbackIcon(header) ?? DEFAULT_ENTRY_ICON"
-          />
+      <template #icon>
+        <span
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background"
+          :style="header.color ? { color: header.color } : undefined"
+          aria-hidden="true"
+        >
+          <span class="size-5">
+            <PasswordsEntryIcon
+              :value="header.icon"
+              :fallback="passFallbackIcon(header) ?? DEFAULT_ENTRY_ICON"
+            />
+          </span>
         </span>
+      </template>
+      <span :class="title === null ? 'text-muted-foreground italic' : ''">
+        {{ title ?? t('passwords.untitled') }}
       </span>
-      <span class="flex min-w-0 flex-1 flex-col">
-        <span
-          class="truncate"
-          :class="title === null ? 'text-muted-foreground italic' : ''"
-        >
-          {{ title ?? t('passwords.untitled') }}
-        </span>
-        <span
-          class="truncate text-sm text-muted-foreground"
-          data-testid="wallet-pass-subtitle"
-        >
+      <template #description>
+        <span data-testid="wallet-pass-subtitle">
           {{ start ? `${kind} · ${start.place}` : kind }}
         </span>
-      </span>
-      <!-- The tags give way before the title does: a long tag name is cut, never pushes the row. -->
-      <span
-        class="flex min-w-0 max-w-[40%] shrink flex-wrap items-center justify-end gap-1.5"
-      >
-        <ShadcnBadge v-if="expired" variant="destructive">
-          {{ t('passwords.expired') }}
-        </ShadcnBadge>
-        <ShadcnBadge
-          v-for="tag in header.tags"
-          :key="tag.id"
-          variant="secondary"
-          class="min-w-0 max-w-full"
-          :style="tag.color ? { color: tag.color } : undefined"
+      </template>
+      <template #trailing>
+        <!-- The tags give way before the title does: a long tag name is cut, never pushes the row. -->
+        <span
+          class="flex min-w-0 max-w-[40%] shrink flex-wrap items-center justify-end gap-1.5"
         >
-          <span class="truncate">{{ tag.name }}</span>
-        </ShadcnBadge>
-      </span>
-    </button>
+          <ShadcnBadge v-if="expired" variant="destructive">
+            {{ t('passwords.expired') }}
+          </ShadcnBadge>
+          <ShadcnBadge
+            v-for="tag in header.tags"
+            :key="tag.id"
+            variant="secondary"
+            class="min-w-0 max-w-full"
+            :style="tag.color ? { color: tag.color } : undefined"
+          >
+            <span class="truncate">{{ tag.name }}</span>
+          </ShadcnBadge>
+        </span>
+      </template>
+    </SidebarRow>
   </li>
 </template>
