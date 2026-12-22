@@ -110,7 +110,11 @@ fn card_rows(vault: &TestVault) -> i64 {
 }
 
 fn card_without_name() -> String {
-    let card = card(&BEN, &[1], &[], 1_760_000_000);
+    let mut card = card(&BEN, &[1], &[], 1_760_000_000).card;
+    card.name.clear();
+    let card = crate::contacts::card::format::sign_with(card, &BEN, None)
+        .expect("sign nameless card")
+        .0;
     let mut shared = ShareEnvelope::new(crate::contacts::card::received::npub(&card.card.vault));
     shared.values = vec![value("email", "work", "ben@example.org")];
     shared.card = Some(card.bytes);
