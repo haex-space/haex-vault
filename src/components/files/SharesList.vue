@@ -13,6 +13,7 @@ import type { FilesContactShares } from '@bindings/FilesContactShares'
 import { asFilesError } from '~/composables/useFiles'
 import { useActionOrThrow } from '~/composables/useActionOrThrow'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
+import { fileContactName } from '~/lib/files/contactName'
 
 const props = defineProps<{
   /** The contacts with a stored card (`Sources.contacts`), for the share dialog. */
@@ -68,27 +69,20 @@ function contactName(
   vaultPubkey: string,
   fallback: string | null = null,
 ): string {
-  return (
-    props.contacts.find((contact) => contact.vaultPubkey === vaultPubkey)
-      ?.contactName ??
-    fallback ??
-    vaultPubkey.slice(0, 8)
-  )
+  return fileContactName(vaultPubkey, props.contacts, fallback)
 }
 
 function contactText(grant: FileShareGrant): string {
   return contactName(grant.vaultPubkey, grant.contactName)
 }
 
-const contactOptions = computed(() =>
-  [
-    ...new Set(
-      (shares.value ?? []).flatMap((share) =>
-        share.grants.map((grant) => grant.vaultPubkey),
-      ),
+const contactOptions = computed(() => [
+  ...new Set(
+    (shares.value ?? []).flatMap((share) =>
+      share.grants.map((grant) => grant.vaultPubkey),
     ),
-  ],
-)
+  ),
+])
 
 /** The shares whose name, path or a contact's name holds the filter text. */
 const rows = computed(() => {

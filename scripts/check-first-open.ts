@@ -8,7 +8,6 @@ import { firstOpenSteps } from '../src/lib/onboarding/firstOpen.ts'
 const newVault = {
   deviceNamed: false,
   contactCardAsked: false,
-  ownContactNamed: false,
   deviceCount: 1,
 }
 
@@ -21,9 +20,6 @@ test('a new device in a vault asks its name only, never the contact card again',
   assert.deepEqual(firstOpenSteps({ ...newVault, contactCardAsked: true }), [
     'device',
   ])
-  assert.deepEqual(firstOpenSteps({ ...newVault, ownContactNamed: true }), [
-    'device',
-  ])
 })
 
 test('a device that has a name asks nothing, whatever else is missing', () => {
@@ -32,7 +28,6 @@ test('a device that has a name asks nothing, whatever else is missing', () => {
     firstOpenSteps({
       deviceNamed: true,
       contactCardAsked: false,
-      ownContactNamed: false,
       deviceCount: 1,
     }),
     [],
