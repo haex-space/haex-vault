@@ -88,9 +88,9 @@ fn an_empty_text_or_an_agent_thread_is_refused() {
 fn a_message_has_no_character_limit_but_the_wrap_and_the_bound() {
     let anna = ChatDevice::genesis(&[]);
     let thread = direct(&anna);
-    send(&anna, thread, "e1", &"a".repeat(10_000)).expect("10,000 characters fit one wrap");
+    send(&anna, thread, "e1", &"a".repeat(5_000)).expect("5,000 characters fit one wrap");
 
-    let large = send(&anna, thread, "e2", &"a".repeat(30_000)).expect_err("over one wrap");
+    let large = send(&anna, thread, "e2", &"a".repeat(15_000)).expect_err("over one wrap");
     assert!(large.to_string().contains("chat.error.tooLarge"), "{large}");
     let long = send(
         &anna,
@@ -114,14 +114,14 @@ fn fits(anna: &ChatDevice, thread: Uuid, text: &str) -> bool {
 fn a_text_fits_inline_by_the_size_of_its_encoded_event_not_by_its_length() {
     let anna = ChatDevice::genesis(&[]);
     let thread = direct(&anna);
-    assert!(fits(&anna, thread, &"a".repeat(10_000)));
-    assert!(!fits(&anna, thread, &"a".repeat(30_000)));
+    assert!(fits(&anna, thread, &"a".repeat(5_000)));
+    assert!(!fits(&anna, thread, &"a".repeat(15_000)));
     // Escaping doubles every quote in the event and again in the ratchet's plaintext (spec 095),
     // so as many quotes as there were letters do not fit although the letters do.
-    assert!(!fits(&anna, thread, &"\"".repeat(10_000)));
-    // Four bytes each: 6,000 characters are 24,000 bytes.
-    assert!(!fits(&anna, thread, &"😀".repeat(6_000)));
-    assert!(fits(&anna, thread, &"😀".repeat(2_000)));
+    assert!(!fits(&anna, thread, &"\"".repeat(5_000)));
+    // Four bytes each: 3,000 characters are 12,000 bytes.
+    assert!(!fits(&anna, thread, &"😀".repeat(3_000)));
+    assert!(fits(&anna, thread, &"😀".repeat(1_000)));
 }
 
 #[test]
