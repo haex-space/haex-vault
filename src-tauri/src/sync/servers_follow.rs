@@ -14,6 +14,7 @@ use tokio::sync::{watch, Mutex, Notify};
 
 use iroh::{RelayMode, RelayUrl};
 
+use crate::locks::lock_or_recover;
 use crate::sync::endpoint::SyncNode;
 use crate::sync::replica::Replica;
 use crate::sync::servers::{self, parse_relay_urls, relay_mode_for, ServerConfig};
@@ -163,7 +164,7 @@ impl ServersFollower {
             .filter(|_| limited)
             .map(|grace| parse_relay_urls(&grace.iroh))
             .unwrap_or_default();
-        inputs.home_missing = self.home.lock().unwrap_or_else(|e| e.into_inner()).update(
+        inputs.home_missing = lock_or_recover(&self.home).update(
             clock.now,
             limited,
             &old,
@@ -232,9 +233,7 @@ impl ServersFollower {
     /// limited to removed relays (its home relay changes without a wake), else the tick that ends a
     /// grace period by date.
     fn wait(&self, now: Instant) -> Duration {
-        self.home
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.home)
             .pending(now)
             .map_or(TICK, |left| left.clamp(Duration::from_secs(1), TICK))
     }

@@ -5,13 +5,14 @@
 //! [`PathTimeline`]; no feature reads a path itself. Five seconds after the connection, a path
 //! that is still not direct gets the line that says why it may be ([`relay_reason`]).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use iroh::RelayMode;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+use crate::locks::lock_or_recover;
 use crate::sync::connections::{ConnectionPath, ConnectionRegistry, Purpose};
 use crate::sync::keys;
 use crate::sync::link::address_classes::AddressClasses;
@@ -74,7 +75,7 @@ impl PathWatch {
                     .unwrap_or(ConnectionPath::None);
                 let at = started.elapsed();
                 let direct = {
-                    let mut timeline = shared.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mut timeline = lock_or_recover(&shared);
                     timeline.observe(at, &path);
                     timeline.is_direct()
                 };
@@ -101,10 +102,7 @@ impl PathWatch {
     /// Stops watching and returns what was seen.
     pub fn finish(self) -> PathTimeline {
         self.task.abort();
-        self.timeline
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.timeline).clone()
     }
 }
 

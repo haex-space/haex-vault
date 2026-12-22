@@ -22,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 
+use crate::locks::lock_or_recover;
 use crate::sync::connections::ConnectionRegistry;
 use crate::sync::keys::DeviceKeys;
 use crate::sync::problems::{DuplicateWatch, Problem};
@@ -268,7 +269,7 @@ impl SyncNode {
     /// device that is gone keeps its dial waiting for the connect timeout, which must not hold
     /// up the dials to the others. Does nothing while a dial to that address is under way.
     pub fn dial(&self, addr: EndpointAddr) {
-        let mut dialing = self.inner.dialing.lock().unwrap_or_else(|e| e.into_inner());
+        let mut dialing = lock_or_recover(&self.inner.dialing);
         if !dialing.insert(addr.clone()) {
             return;
         }
@@ -276,11 +277,7 @@ impl SyncNode {
         let inner = Arc::clone(&self.inner);
         self.inner.tracker.spawn(async move {
             let connected = connect_sync(&inner, addr.clone()).await;
-            inner
-                .dialing
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .remove(&addr);
+            lock_or_recover(&inner.dialing).remove(&addr);
             match connected {
                 Ok(connection) => run_connection(inner, connection, Side::Dial).await,
                 Err(error) => log::info!("sync: dialing a device did not succeed yet: {error}"),

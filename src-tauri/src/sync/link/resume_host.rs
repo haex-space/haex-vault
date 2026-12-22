@@ -9,12 +9,13 @@
 //! learns nothing about which links exist (research R8).
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
+use crate::locks::lock_or_recover;
 use crate::storage::query;
 use crate::sync::device_list;
 use crate::sync::handshake::local_schema;
@@ -86,12 +87,8 @@ impl<'a> RunGuard<'a> {
         cancelling: &Mutex<HashSet<[u8; 32]>>,
         link_id: [u8; 32],
     ) -> Option<Self> {
-        let mut set = running.lock().unwrap_or_else(PoisonError::into_inner);
-        if cancelling
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&link_id)
-        {
+        let mut set = lock_or_recover(&running);
+        if lock_or_recover(&cancelling).contains(&link_id) {
             return None;
         }
         // Not `then_some`: that builds the guard even when the link is taken, and dropping it
@@ -103,10 +100,7 @@ impl<'a> RunGuard<'a> {
                 cancel: CancellationToken::new(),
                 done: Arc::new(Notify::new()),
             };
-            running_cancel
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(link_id, control.clone());
+            lock_or_recover(&running_cancel).insert(link_id, control.clone());
             Some(Self {
                 running,
                 running_cancel,
@@ -122,12 +116,9 @@ impl<'a> RunGuard<'a> {
 
 impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
-        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut running = lock_or_recover(&self.running);
         running.remove(&self.link_id);
-        self.running_cancel
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.link_id);
+        lock_or_recover(&self.running_cancel).remove(&self.link_id);
         drop(running);
         self.done.notify_waiters();
     }
@@ -141,11 +132,7 @@ pub struct CancelGuard<'a> {
 
 impl Drop for CancelGuard<'_> {
     fn drop(&mut self) {
-        self.host
-            .cancelling
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.link_id);
+        lock_or_recover(&self.host.cancelling).remove(&self.link_id);
     }
 }
 
@@ -165,10 +152,7 @@ impl ResumeHost {
 
     /// Whether a continuation of `link_id` runs now.
     pub fn is_running(&self, link_id: &[u8; 32]) -> bool {
-        self.running
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(link_id)
+        lock_or_recover(&self.running).contains(link_id)
     }
 
     /// Blocks new continuations and stops any active one before its paused record is removed.
@@ -176,16 +160,9 @@ impl ResumeHost {
         let control = {
             // Admission and cancellation share the running lock. A continuation cannot pass its
             // cancellation check and enter `running_cancel` after this operation sees no control.
-            let _running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
-            self.cancelling
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(*link_id);
-            self.running_cancel
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .get(link_id)
-                .cloned()
+            let _running = lock_or_recover(&self.running);
+            lock_or_recover(&self.cancelling).insert(*link_id);
+            lock_or_recover(&self.running_cancel).get(link_id).cloned()
         };
         if let Some(control) = control {
             control.cancel.cancel();

@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::VaultGate;
+use crate::locks::lock_or_recover;
 
 // ponytail: fixed deadlines, 1 s cooperative and 3 s in total. Ceiling: they do not adapt to a
 // slow disk or a busy machine. Upgrade path: make them configurable in one place.
@@ -54,13 +55,7 @@ impl VaultGate {
             self.inner.children.kill_all();
             return DrainOutcome::Drained;
         }
-        for abort in self
-            .inner
-            .aborts
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .drain(..)
-        {
+        for abort in lock_or_recover(&self.inner.aborts).drain(..) {
             abort.abort();
         }
         self.inner.children.kill_all();
@@ -108,7 +103,7 @@ where
 }
 
 fn run_once<F: FnOnce()>(slot: &Mutex<Option<F>>) {
-    let action = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let action = lock_or_recover(&slot).take();
     if let Some(action) = action {
         action();
     }
