@@ -71,10 +71,7 @@ impl LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -368,10 +365,7 @@ impl ObjectStore for LocalStore {
         })
         .await?;
         let id = Uuid::new_v4().to_string();
-        self.uploads
-            .lock()
-            .expect("uploads")
-            .insert(id.clone(), (part, HashSet::new()));
+        lock_or_recover(&self.uploads).insert(id.clone(), (part, HashSet::new()));
         Ok(id)
     }
 
@@ -412,10 +406,7 @@ impl ObjectStore for LocalStore {
         _marks: &[String],
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let (part, _) = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let (part, _) = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .ok_or(StorageError::NotFound)?;
         let (root, key) = (root(access), key.to_owned());
@@ -468,10 +459,7 @@ impl ObjectStore for LocalStore {
         upload_id: &str,
         deadline: Instant,
     ) -> Result<(), StorageError> {
-        let part = self
-            .uploads
-            .lock()
-            .expect("uploads")
+        let part = lock_or_recover(&self.uploads)
             .remove(upload_id)
             .map(|(part, _)| part);
         match part {

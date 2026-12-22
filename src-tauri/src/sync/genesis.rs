@@ -60,7 +60,8 @@ pub fn ensure_sync_state(
 ) -> haex_crdt::Result<SyncState> {
     let vault_device_uuid = db.device_id();
     let now = now_ms();
-    let signer = crate::sync::column_signer::DeviceSigner::of(db);
+    let signer = crate::sync::column_signer::DeviceSigner::of(db)
+        .map_err(|error| haex_crdt::Error::consumer(error.to_string()))?;
     let result = crate::sync::column_signer::write_and_reload(db, |tx| {
         let Some(vault_pubkey) = keys::ensure_vault_identity(tx, allow_genesis)? else {
             return Ok(SyncState {

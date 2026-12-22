@@ -38,7 +38,10 @@ async fn the_new_device_trusts_the_listed_devices_and_learns_the_vault_key() {
     let (result, sent) = receive(&joiner, &message).await;
     assert_eq!(result.expect("trusted").vault, main.vault);
     assert!(sent.is_empty(), "nothing goes back on success");
-    let signers = DeviceSigner::of(joiner.db()).expect("provider").signers();
+    let signers = DeviceSigner::of(joiner.db())
+        .expect("registry lock")
+        .expect("provider")
+        .signers();
     assert_eq!(
         signers.get(&main.keys.device_pubkey),
         Some(&Signer::Trusted)
@@ -122,7 +125,10 @@ async fn lists_another_vault_key_signed_end_the_link_as_incompatible() {
         vault_pubkey: other.vault,
         lists,
     };
-    let before = DeviceSigner::of(joiner.db()).expect("provider").signers();
+    let before = DeviceSigner::of(joiner.db())
+        .expect("registry lock")
+        .expect("provider")
+        .signers();
 
     let (result, sent) = receive(&joiner, &forged).await;
     assert!(matches!(result, Err(LinkError::List(_))), "{result:?}");
@@ -135,7 +141,10 @@ async fn lists_another_vault_key_signed_end_the_link_as_incompatible() {
             reason: AbortReason::Incompatible
         }
     );
-    let after = DeviceSigner::of(joiner.db()).expect("provider").signers();
+    let after = DeviceSigner::of(joiner.db())
+        .expect("registry lock")
+        .expect("provider")
+        .signers();
     assert_eq!(after, before, "nothing is trusted");
 }
 
