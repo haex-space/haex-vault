@@ -21,7 +21,7 @@ static CLEARING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static BLOCKED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 fn with<R>(set: &Mutex<Option<HashSet<String>>>, f: impl FnOnce(&mut HashSet<String>) -> R) -> R {
-    let mut guard = lock_or_recover(&set);
+    let mut guard = lock_or_recover(set);
     f(guard.get_or_insert_with(HashSet::new))
 }
 
