@@ -135,11 +135,14 @@ pub(super) fn plan(
         ]
         .into_iter()
         .any(|part| filled(part).is_some());
-        let has_user_display_name = filled(&head.display_name).is_some_and(|display_name| {
-            display_name != received::npub(&card.card.vault)
-        });
+        let has_user_display_name = filled(&head.display_name)
+            .is_some_and(|display_name| display_name != received::npub(&card.card.vault));
         if !has_name_parts && has_user_display_name {
-            let generated = name_for(&crate::contacts::model::Head::default(), Some(card.card.vault)).1;
+            let generated = name_for(
+                &crate::contacts::model::Head::default(),
+                Some(card.card.vault),
+            )
+            .1;
             incoming_head_fields.retain(|(kind, _, text, _)| {
                 let generated_part = match kind {
                     ContactShareItemKind::NamePart { field } if field == "given" => {
