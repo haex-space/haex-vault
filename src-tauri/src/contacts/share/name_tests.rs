@@ -59,9 +59,20 @@ fn without_name_parts_and_without_a_vault_nothing() {
 }
 
 #[test]
-fn nickname_organization_and_display_name_are_no_substitute() {
+fn a_display_name_is_used_when_name_parts_are_missing() {
     let head = Head {
         display_name: Some("Ada".into()),
+        nickname: Some("Countess".into()),
+        organization: Some("Analytical Engines".into()),
+        ..head()
+    };
+    assert_eq!(name_for(&head, None).0, "Ada");
+    assert_eq!(name_for(&head, Some(VAULT)).0, "Ada");
+}
+
+#[test]
+fn nickname_and_organization_are_not_name_fallbacks() {
+    let head = Head {
         nickname: Some("Countess".into()),
         organization: Some("Analytical Engines".into()),
         ..head()

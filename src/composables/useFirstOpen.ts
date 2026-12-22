@@ -65,8 +65,8 @@ export function useFirstOpen() {
     const [given, family] = [givenName.trim(), familyName.trim()]
     if (given || family) {
       await contacts.updateAsync(SELF_CONTACT_ID, {
-        ...(given ? { givenName: given } : {}),
-        ...(family ? { familyName: family } : {}),
+        givenName: given || null,
+        familyName: family || null,
       })
     }
     await markContactAskedAsync()

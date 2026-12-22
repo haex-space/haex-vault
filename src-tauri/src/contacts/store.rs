@@ -172,41 +172,9 @@ pub fn group_ids_if_exists(q: &mut impl Query, contact_id: &str) -> Result<Optio
     ))
 }
 
-/// One contact with its values and groups.
-pub fn load(q: &mut impl Query, contact_id: &str) -> Result<Contact> {
-    let row = q
-        .query_row(
-            &format!("{SELECT_CONTACT} WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v WHERE v.contact_id = haex_contacts.id AND v.kind = ?2)"),
-            params![contact_id, MERGED_INTO_KIND],
-            contact_row,
-        )?
-        .ok_or(HaexError::ContactsNotFound)?;
-    let values = values_of(q, contact_id)?;
-    let texts = |kind: &str| -> Vec<String> {
-        values
-            .iter()
-            .filter(|value| value.kind == kind)
-            .map(|value| value.value.clone())
-            .collect()
-    };
-    let head = super::names::with_generated_vault_name(q, contact_id, row.head)?;
-    let name = derived_name(&head, &texts(PHONE), &texts(EMAIL));
-    Ok(Contact {
-        id: row.id,
-        name,
-        head,
-        photo: row.photo,
-        origin: row.origin,
-        groups: groups_of(q, contact_id)?,
-        targets: targets::of(q, contact_id)?,
-        issues: targets::issues_of(q, contact_id)?,
-        card: super::card::received::of(q, contact_id)?,
-        is_self: ids::is_self(contact_id),
-        values,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    })
-}
+mod load;
+pub use load::load;
+pub(crate) use load::load_stored;
 
 /// Headers of every visible contact, put together from three queries.
 pub fn headers(q: &mut impl Query) -> Result<Vec<ContactHeader>> {
