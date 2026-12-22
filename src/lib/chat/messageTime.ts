@@ -1,15 +1,11 @@
 import { daysBetween } from './listTime.ts'
 
-/**
- * The time a message of a conversation shows: the clock time for a message of today, the short date
- * with the clock time for an older one, in the language `locale`. Shared by the contact
- * conversation and the agent's transcript.
- */
-export function messageTime(at: number, now: Date, locale: string): string {
-  const date = new Date(at)
-  return date.toDateString() === now.toDateString()
-    ? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-    : date.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
+/** The clock time shown inside a message bubble, in the language `locale`. */
+export function messageTime(at: number, locale: string): string {
+  return new Date(at).toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 /** The full date and clock time of a message, for its tooltip. */

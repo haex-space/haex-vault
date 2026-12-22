@@ -16,12 +16,12 @@ const at = (month: number, day: number, hour: number, minute: number) =>
   new Date(2026, month, day, hour, minute).getTime()
 
 test('a message of today shows the clock time only', () => {
-  assert.equal(messageTime(at(10, 26, 1, 6), now, 'de'), '01:06')
-  assert.equal(messageTime(at(10, 26, 14, 30), now, 'de'), '14:30')
+  assert.equal(messageTime(at(10, 26, 1, 6), 'de'), '01:06')
+  assert.equal(messageTime(at(10, 26, 14, 30), 'de'), '14:30')
 })
 
-test('an older message shows the short date and the clock time', () => {
-  assert.equal(messageTime(at(10, 25, 23, 59), now, 'de'), '25.11.26, 23:59')
+test('a message bubble time does not include its date', () => {
+  assert.equal(messageTime(at(10, 25, 23, 59), 'de'), '23:59')
 })
 
 test('the tooltip names the date and the clock time', () => {
