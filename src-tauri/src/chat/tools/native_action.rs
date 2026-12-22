@@ -142,6 +142,12 @@ pub trait NativeExecutor: Send + Sync {
         &[]
     }
 
+    /// The action ids whose every call needs the user's approval, in every permission mode, "Plan"
+    /// included: a decision that is the user's (haex-brain chat-tools contract rule 2).
+    fn always_asking_action_ids(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Whether it runs calls of external agents (spec 021) as themselves; an executor that serves
     /// only the built-in agent is never offered to them.
     fn serves_external_agents(&self) -> bool {
@@ -265,6 +271,12 @@ impl Tool for NativeActionTool {
 
     fn action_definition(&self) -> Option<&AgentActionDef> {
         Some(&self.def)
+    }
+
+    fn always_ask(&self) -> bool {
+        self.executor
+            .always_asking_action_ids()
+            .contains(&self.def.action_id.as_str())
     }
 
     fn confirms_itself(&self) -> bool {
