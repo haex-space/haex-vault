@@ -83,7 +83,10 @@ fn close_invalidates_a_model_load_before_its_session_publication() {
         || published.set(true),
     );
     assert!(result.is_none());
-    assert!(!published.get(), "a closed Vault cannot install a model session");
+    assert!(
+        !published.get(),
+        "a closed Vault cannot install a model session"
+    );
     assert!(chat.session.lock().unwrap().is_none());
 }
 
