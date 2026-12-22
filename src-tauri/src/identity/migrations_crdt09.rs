@@ -7,8 +7,91 @@ pub const CHAT_IDEMPOTENCY_0082: &str = "DROP INDEX idx_chat_messages_idempotenc
     CREATE UNIQUE INDEX idx_chat_messages_idempotency_key ON chat_messages (idempotency_key);";
 
 /// haex-crdt 0.9 requires non-null natural keys to use explicit merge indexes, not inline UNIQUE
-/// constraints, because it cannot resolve the generated SQLite autoindexes.
-pub const NATURAL_KEY_MERGE_INDEXES_0083: &str = r#"CREATE TABLE haex_contacts_phone_runs_new (
+/// constraints, because it cannot resolve the generated SQLite autoindexes. Rebuild all seven
+/// tables converted by 0077; each row id remains derived from the same natural key and retains its
+/// HLCs.
+pub const NATURAL_KEY_MERGE_INDEXES_0083: &str = r#"CREATE TABLE preferences_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT
+);
+--> statement-breakpoint
+INSERT INTO preferences_new (id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM preferences;
+--> statement-breakpoint
+DROP TABLE preferences;
+--> statement-breakpoint
+ALTER TABLE preferences_new RENAME TO preferences;
+--> statement-breakpoint
+CREATE INDEX idx_preferences_key ON preferences (key, vault_device_uuid);
+--> statement-breakpoint
+CREATE UNIQUE INDEX preferences_merge ON preferences (vault_device_uuid, key);
+--> statement-breakpoint
+CREATE TABLE vault_key_envelopes_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  key_id BLOB NOT NULL,
+  recipient BLOB NOT NULL,
+  sender BLOB NOT NULL,
+  envelope TEXT NOT NULL,
+  device_list_hash BLOB NOT NULL,
+  authorization BLOB NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO vault_key_envelopes_new (id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM vault_key_envelopes;
+--> statement-breakpoint
+DROP TABLE vault_key_envelopes;
+--> statement-breakpoint
+ALTER TABLE vault_key_envelopes_new RENAME TO vault_key_envelopes;
+--> statement-breakpoint
+CREATE UNIQUE INDEX vault_key_envelopes_merge ON vault_key_envelopes (key_id, recipient);
+--> statement-breakpoint
+CREATE TABLE haex_passwords_pass_details_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL REFERENCES haex_passwords_item_details(id) ON DELETE CASCADE,
+  pass_kind TEXT NOT NULL DEFAULT 'other',
+  start_date TEXT,
+  start_at TEXT,
+  start_zone TEXT,
+  parent_id TEXT,
+  source_id TEXT
+);
+--> statement-breakpoint
+INSERT INTO haex_passwords_pass_details_new (id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM haex_passwords_pass_details;
+--> statement-breakpoint
+DROP TABLE haex_passwords_pass_details;
+--> statement-breakpoint
+ALTER TABLE haex_passwords_pass_details_new RENAME TO haex_passwords_pass_details;
+--> statement-breakpoint
+CREATE INDEX idx_haex_passwords_pass_details_parent_id ON haex_passwords_pass_details (parent_id);
+--> statement-breakpoint
+CREATE UNIQUE INDEX haex_passwords_pass_details_merge ON haex_passwords_pass_details (item_id);
+--> statement-breakpoint
+CREATE TABLE haex_passwords_group_items_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL REFERENCES haex_passwords_item_details(id) ON DELETE CASCADE,
+  group_id TEXT REFERENCES haex_passwords_groups(id) ON DELETE CASCADE,
+  trashed_from_group_id TEXT
+);
+--> statement-breakpoint
+INSERT INTO haex_passwords_group_items_new (id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM haex_passwords_group_items;
+--> statement-breakpoint
+DROP TABLE haex_passwords_group_items;
+--> statement-breakpoint
+ALTER TABLE haex_passwords_group_items_new RENAME TO haex_passwords_group_items;
+--> statement-breakpoint
+CREATE INDEX idx_pw_group_items_group ON haex_passwords_group_items (group_id);
+--> statement-breakpoint
+CREATE UNIQUE INDEX haex_passwords_group_items_merge ON haex_passwords_group_items (item_id);
+--> statement-breakpoint
+CREATE TABLE haex_contacts_phone_runs_new (
   id TEXT PRIMARY KEY NOT NULL,
   vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
   state TEXT NOT NULL,
@@ -26,6 +109,31 @@ DROP TABLE haex_contacts_phone_runs;
 ALTER TABLE haex_contacts_phone_runs_new RENAME TO haex_contacts_phone_runs;
 --> statement-breakpoint
 CREATE UNIQUE INDEX haex_contacts_phone_runs_merge ON haex_contacts_phone_runs (vault_device_uuid);
+--> statement-breakpoint
+CREATE TABLE model_checks_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  vault_device_uuid TEXT NOT NULL REFERENCES known_devices(vault_device_uuid) ON DELETE CASCADE,
+  model_id TEXT NOT NULL,
+  check_name TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  matched_marker TEXT,
+  duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
+  completion_tokens INTEGER CHECK (completion_tokens IS NULL OR completion_tokens >= 0),
+  file_sha256 TEXT NOT NULL,
+  suite_version INTEGER NOT NULL,
+  support_version INTEGER NOT NULL,
+  finished_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO model_checks_new (id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync)
+  SELECT id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync
+  FROM model_checks;
+--> statement-breakpoint
+DROP TABLE model_checks;
+--> statement-breakpoint
+ALTER TABLE model_checks_new RENAME TO model_checks;
+--> statement-breakpoint
+CREATE UNIQUE INDEX model_checks_merge ON model_checks (vault_device_uuid, model_id, check_name);
 --> statement-breakpoint
 CREATE TABLE extension_kv_new (
   id TEXT PRIMARY KEY NOT NULL,

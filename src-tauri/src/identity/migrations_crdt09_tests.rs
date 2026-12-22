@@ -43,6 +43,17 @@ async fn migration_0083_replaces_inline_natural_keys_with_merge_indexes() {
             haex_migration_source(),
         );
         for (table, index) in [
+            ("preferences", "preferences_merge"),
+            ("vault_key_envelopes", "vault_key_envelopes_merge"),
+            (
+                "haex_passwords_pass_details",
+                "haex_passwords_pass_details_merge",
+            ),
+            (
+                "haex_passwords_group_items",
+                "haex_passwords_group_items_merge",
+            ),
+            ("model_checks", "model_checks_merge"),
             ("extension_kv", "extension_kv_merge"),
             ("haex_contacts_phone_runs", "haex_contacts_phone_runs_merge"),
         ] {
