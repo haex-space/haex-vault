@@ -11,8 +11,10 @@ right to a file share of spec 056 and queues a message with a card. The card is 
 an older version shows a readable text. Using the card asks the contact's devices, as the file browser does, and then
 uses its viewer and its transfers.
 
-A copy from another device survives a break because the reader waits and asks for the rest of the file; the protocol
-already reads from any position. For the closed vault a device-local table keeps where a copy stood.
+A copy from another device into a local folder survives a break because the reader waits and asks for the rest of the
+same source version. Resuming uses a capability-gated, version-bound range read; sources without a reliable mark restart
+from zero. For the closed vault a device-local table keeps where a copy stood and recovers a completed rename by its
+persisted size and hash.
 
 The decisions are in [research.md](research.md) (R1 to R10).
 
@@ -60,7 +62,8 @@ the design, with the same result._
 
 **Reused as it is**
 
-- `Op::Read` with a start and `Op::Stat` with the version mark: `src-tauri/src/files/peer/wire.rs`
+- `Op::Stat` and the existing ranged read for ordinary copies: `src-tauri/src/files/peer/wire.rs`; add a
+  version-bound ranged read for resume, with capability fallback to restart from zero
 - `PeerStore` and `Connections`: `src-tauri/src/files/peer/store.rs`, `connect.rs`
 - `share_at`, `create_share`, `save_grant`, `grant_for`: `src-tauri/src/files/share/store.rs`
 - Actions `files.shares.revoke` and `files.shares.delete`: `src/stores/fileShareActionHandlers.ts`
@@ -68,30 +71,35 @@ the design, with the same result._
 
 **Extended**
 
-- `MessageBody` gains `fileShares`: `src-tauri/src/chat/peer/envelope.rs`. Touches `receive.rs`, `send.rs`.
+- `MessageBody` gains `fileShares`: `src-tauri/src/chat/peer/envelope.rs`. Decode each entry separately from raw JSON
+  so a malformed card does not reject the message. Touches `receive.rs`, `send.rs`.
 - `insert_attachments` writes share rows: `src-tauri/src/chat/peer/receive.rs`. Callers: `receive.rs`, `send.rs`.
 - `PeerMessage` gains `shares`: `src-tauri/src/chat/peer/messages.rs`. Caller: `chat_peer_messages_list`.
 - `save_from` hands granting to a new additive function that the chat uses too: `src-tauri/src/files/share/manage.rs`
-  (459 lines; the function goes to a new `share/grant.rs`).
+  (459 lines; the function goes to a new `share/grant.rs`). The same module handles revoke and delete-if-empty in one
+  transaction.
 - `query` keeps per device whether it answered, refused or was not reached: `src-tauri/src/files/peer/contacts.rs`. Its
   caller `files_contact_query` keeps its answer.
 - `Hooks` gains the optional waiting: `src-tauri/src/files/transfer/local.rs`. Built in `execution.rs`, `sync_copy.rs`,
   `agent/exec_write.rs` and test support; all but the first leave it empty.
-- `Run::fetch`, `Run::download` and the reads in `send` and `remote_encrypted.rs` use the resuming reader; `download` and
-  `fetch` move out of `src-tauri/src/files/transfer/remote.rs` first.
+- `Run::fetch` and `Run::download` into an ordinary local folder use the resuming reader; `download` and `fetch` move
+  out of `src-tauri/src/files/transfer/remote.rs` first. Remote-storage and encrypted-folder writes keep today's
+  behavior unless their destination write state can be recovered; they do not wait with an idle provider upload.
 - `TransferEvent` and `TransferManager`: the waiting event, and closed told apart from cancelled:
   `src-tauri/src/files/transfer/mod.rs` (389 lines).
 - The transfer store gains the states `waiting` and `interrupted`: `src/stores/filesTransfers.ts`
 
 **New**
 
-- `ResumingRead`, `src-tauri/src/files/transfer/remote_resume.rs`. Looked at `ExactBytes` (checks a length, knows no
-  source to ask again), `Run::retried` (repeats a call, not a stream) and the ranged source of the media server (serves
-  a player's requests, does not wait). None can hold a broken stream.
+- `ResumingRead`, `src-tauri/src/files/transfer/remote_resume.rs`, plus the version-bound range operation in
+  `src-tauri/src/files/peer/wire.rs`. Looked at `ExactBytes` (checks a length, knows no source to ask again),
+  `Run::retried` (repeats a call, not a stream) and the ranged source of the media server (serves a player's requests,
+  does not wait). None can hold a broken stream.
 - The store of interrupted copies, `src-tauri/src/files/transfer/interrupted.rs`. Looked at `join_resume.rs` of the
   linking (resumes a link, not a file) and the tables of the sync rules (state of a rule, not of a copy).
-- `chat_peer_share_files` and `chat_share_resolve`, `src-tauri/src/chat/peer/commands/shares.rs`. `chat_peer_send` uploads
-  its files, which is what must not happen here.
+- `chat_peer_share_files` and `chat_share_resolve`, `src-tauri/src/chat/peer/commands/shares.rs`. Resolve a single-file
+  share with `Stat` at its known root; do not enumerate its parent. `chat_peer_send` uploads its files, which is what
+  must not happen here.
 - Registration of the two migrations, `src-tauri/src/identity/migrations_large_files.rs`.
 - `usePeerAttachments`, `src/composables/usePeerAttachments.ts`: drawn out of `PeerConversation.vue` as its split plan
   says, then extended by the way to a file share.

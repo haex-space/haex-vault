@@ -10,9 +10,10 @@
 A row with `kind = 'share'` uses `name`, `mime` and `size` for display and leaves `sha256`, `blossom_url`,
 `blob_sha256` and `blob_key` empty. `HAEX_TRIGGER_VERSION` rises by one.
 
-**Validation on arrival**: `share_id` is a UUID, `share_device` is 64 hex characters, `name` is at most 255 characters.
-A reference that fails is left out; the message stays. The owner of the share is always the message's `sender_vault`
-and is never read from the message (FR-007).
+**Validation on arrival**: decode each `fileShares` entry as raw JSON and parse it separately. `share_id` is a UUID,
+`share_device` is 64 hex characters, `name` is at most 255 characters. A reference with a wrong JSON type or a failed
+validation is left out; the message text and other valid references stay. The owner of the share is always the message's
+`sender_vault` and is never read from the message (FR-007).
 
 ## `haex_files_interrupted_no_sync` (new, device-local; migration `files_interrupted`)
 
@@ -28,12 +29,20 @@ and is never read from the message (FR-007).
 | `mark_size`  | INTEGER | Size from the start of the current file                                       |
 | `mark_etag`  | TEXT    | Version mark from the start of the current file                               |
 | `checkpoint` | INTEGER | Bytes of the part file that are safely on the disk                            |
+| `finalizing_path` | TEXT | Destination path being atomically finalized; empty outside finalization      |
+| `final_size` | INTEGER | Expected size of the completed destination during finalization                |
+| `final_sha256` | TEXT | SHA-256 of the completed part, persisted before its final rename              |
 | `updated_at` | TEXT    | Last change; rows older than 30 days go with their part file (FR-016)         |
 
 The table is `_no_sync`, so `HAEX_TRIGGER_VERSION` is not affected by it.
 
 **Lifetime**: the row is written before the first byte, updated at every checkpoint and finished file, and removed when
 the copy is done, cancelled or has failed for good. After the vault was closed it is what is left.
+
+**Finalization recovery**: after the part is complete and synced, persist `finalizing_path`, `final_size` and
+`final_sha256` before the atomic rename. If the part is missing on resume but that destination matches both recorded
+size and hash, the rename had completed and the item is marked done. A mismatching destination is a name conflict, not
+this copy's completed output.
 
 ## States of a transfer in the window
 
