@@ -25,6 +25,7 @@ use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
+use crate::storage::models as models_store;
 use crate::storage::providers as providers_store;
 
 /// Where a turn takes its session from.
@@ -119,7 +120,17 @@ pub(crate) async fn session_for_turn(
                     // conversation has already resolved to the last-picked usable model. Preserve
                     // the established fallback for that stale selection; the provider usability
                     // check above still prevents contacting a deleted or disabled provider.
-                    Err(HaexError::ModelNotFound { .. }) => None,
+                    Err(error @ HaexError::ModelNotFound { .. }) => {
+                        let db = active_database(state)?;
+                        let lookup_id = id.clone();
+                        let still_cataloged = db
+                            .read(move |r| Ok(models_store::get_model(r, &lookup_id)?.is_some()))
+                            .await?;
+                        if still_cataloged {
+                            return Err(error);
+                        }
+                        None
+                    }
                     Err(error) => return Err(error),
                 }
             }
