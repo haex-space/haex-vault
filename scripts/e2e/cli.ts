@@ -31,6 +31,7 @@ import {
   writeReport,
 } from './lib/report.ts'
 import type { RunFacts } from './lib/report.ts'
+import type { ScenarioResult } from './lib/scenario.ts'
 import { parseCliOptions, selectShard } from './lib/cli-options.ts'
 import type { CliOptions } from './lib/cli-options.ts'
 import { checkAndroidPreflight } from './lib/platform/android-preflight.ts'
@@ -139,7 +140,7 @@ export async function runCli(
   mkdirSync(runDir, { recursive: true })
   const skippedHere =
     options.platform === 'android' ? exclusionsFor('android') : new Map()
-  const names = selectShard(
+  const selected = selectShard(
     known
       .filter(
         (name) => options.grep === undefined || name.includes(options.grep),
@@ -147,10 +148,31 @@ export async function runCli(
       .filter(
         (name) =>
           options.scenarios === undefined || options.scenarios.includes(name),
-      )
-      .filter((name) => !skippedHere.has(name)),
+      ),
     options.shard,
   )
+  const expected =
+    options.scenarios === undefined
+      ? selected.filter((name) => !skippedHere.has(name))
+      : selected
+  const names = expected.filter((name) => !skippedHere.has(name))
+  const explicitlySkipped: ScenarioResult[] =
+    options.scenarios === undefined
+      ? []
+      : expected.flatMap((name) => {
+          const exclusion = skippedHere.get(name)
+          return exclusion === undefined
+            ? []
+            : [
+                {
+                  name,
+                  status: 'skipped',
+                  durationMs: 0,
+                  steps: [],
+                  skipReason: exclusion.reason,
+                },
+              ]
+        })
 
   const base = {
     runId,
@@ -163,7 +185,10 @@ export async function runCli(
     facts: Partial<RunFacts> &
       Pick<RunFacts, 'outcome' | 'application' | 'expected'>,
   ): number => {
-    const report = buildReport({ ...base, ...facts }, readResults(runDir))
+    const report = buildReport(
+      { ...base, ...facts },
+      [...readResults(runDir), ...explicitlySkipped],
+    )
     for (const line of formatSummary(report)) deps.print(line)
     if (env.GITHUB_ACTIONS === 'true') {
       for (const line of annotations(report)) deps.print(line)
@@ -361,7 +386,7 @@ export async function runCli(
       interruptedBy,
       runLimitReached: runLimitReached && interruptedBy === undefined,
       application,
-      expected: names,
+      expected,
     })
   } finally {
     deps.signals.off('SIGINT', onInt)
