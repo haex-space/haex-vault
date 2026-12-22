@@ -41,6 +41,7 @@ enum Call {
         text: String,
         delegate_notice_due: bool,
     },
+    Decide(String, bool),
     AbortTurn,
     Say(String),
     StopOutput,
@@ -61,6 +62,7 @@ struct Fake {
     notes: Vec<(Uuid, Note)>,
     /// The texts queued as sentences of an answer (`say_answer`).
     answer_sentences: Vec<String>,
+    settled: Vec<(String, Outcome)>,
 }
 
 impl Ports for Fake {
@@ -106,6 +108,12 @@ impl Ports for Fake {
             text,
             delegate_notice_due,
         });
+    }
+    fn decide(&mut self, id: &str, allow: bool) {
+        self.calls.push(Call::Decide(id.to_owned(), allow));
+    }
+    fn settle_question(&mut self, id: String, outcome: Outcome) {
+        self.settled.push((id, outcome));
     }
     fn abort_turn(&mut self) {
         self.calls.push(Call::AbortTurn);

@@ -79,6 +79,11 @@ pub trait Ports {
         text: String,
         delegate_notice_due: bool,
     );
+    /// Approves or declines the tool call the question `id` asked about (FR-024). Every decision,
+    /// from here or from a window, comes back as [`Input::ApprovalDecided`].
+    fn decide(&mut self, id: &str, allow: bool);
+    /// Writes into the transcript how the open question `id` ended.
+    fn settle_question(&mut self, id: String, outcome: Outcome);
     /// Aborts the running round with its tool calls.
     fn abort_turn(&mut self);
     /// Queues `text` for speaking; returns its ticket. [`Input::Played`] reports it once it has
@@ -163,6 +168,11 @@ pub enum Input {
     /// Round `round` could not start (no model, an error before the turn ran).
     TurnFailed {
         round: u64,
+    },
+    /// The approval `id` was decided, by voice or in a window.
+    ApprovalDecided {
+        id: String,
+        allow: bool,
     },
     /// The sentence with this ticket is over.
     Played(u64),
@@ -386,6 +396,7 @@ impl Core {
                     self.drive(Event::TurnEnded, now, ports);
                 }
             }
+            Input::ApprovalDecided { id, allow } => self.approval_decided(id, allow, now, ports),
             Input::Played(ticket) => {
                 self.played = self.played.max(ticket);
                 self.answer_over_if_done(ports);

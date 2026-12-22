@@ -1,6 +1,9 @@
 //! The voice assistant (spec 066): wake word, spoken conversation and speech output over the
 //! built-in agent. Gated by the `voice` feature like `audio`.
 
+pub mod approval;
+#[cfg(test)]
+mod approval_tests;
 pub mod assets;
 #[cfg(test)]
 mod assets_tests;

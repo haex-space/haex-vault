@@ -366,16 +366,17 @@ cancels.
 
 ### Tests first
 
-- [ ] T076 [P] [US3] Answer classification tests in src-tauri/src/assistant/approval_tests.rs: rows `hear.yes`/`hear.no` of the word list in all six languages incl. "ja, mach", "okay", "nein, lass", "nicht"; anything else is unclear; unclear twice → declined; silence → stays open; the model is never asked
-- [ ] T077 [P] [US3] Announcement tests in src-tauri/src/assistant/approval_tests.rs: effect and target from action description, `riskClass` and redacted inputs (`mcp_server::redact`); destructive adds the "cannot be undone" phrase (FR-024)
+- [x] T076 [P] [US3] Answer classification tests in src-tauri/src/assistant/approval_tests.rs: rows `hear.yes`/`hear.no` of the word list in all six languages incl. "ja, mach", "okay", "nein, lass", "nicht"; anything else is unclear; unclear twice → declined; silence → stays open; the model is never asked
+- [x] T077 [P] [US3] Announcement tests in src-tauri/src/assistant/approval_tests.rs: effect and target from action description, `riskClass` and redacted inputs (`mcp_server::redact`); destructive adds the "cannot be undone" phrase (FR-024)
 - [ ] T078 [P] [US3] Integration tests in src-tauri/tests/assistant_conversation.rs: two approvals yes/no; silence → open question, next trigger asks it first (FR-040); background completion plays `attention` and speaks, then follow-up window; active end cancels the turn and reports progress (FR-039); muted → completion only visible; a guardrail request is refused with the spoken hint (FR-028)
-- [ ] T079 [P] [US3] Integration test: an approval answered in an open chat window closes the spoken question, and vice versa
+- [x] T079 [P] [US3] Integration test: an approval answered in an open chat window closes the spoken question, and vice versa
+  - 2026-12-22: covered by unit tests instead: driver_questions_and_shutdown_tests.rs (window decides, spoken question ends; a yes for a question the window answered does not approve the next one) and scripts/check-chat-attention.ts (spoken decision removes the prompt)
 
 ### Implementation
 
-- [ ] T080 [US3] Extract the body of `respond_tool_permission` into `chat::approvals::resolve(request_id, decision)` in src-tauri/src/chat/approvals.rs; the command calls it; existing tests stay green
-  - Status 2026-11-08: private `resolve_tool_permission` in chat/commands.rs; no public `chat::approvals::resolve`
-- [ ] T081 [US3] Implement `assistant::approval` in src-tauri/src/assistant/approval.rs: react to `tool-permission-request` in the emit bridge, play `question`, announce, classify, resolve through `chat::approvals::resolve`
+- [x] T080 [US3] Extract the body of `respond_tool_permission` into `chat::approvals::resolve(request_id, decision)` in src-tauri/src/chat/approvals.rs; the command calls it; existing tests stay green
+  - 2026-12-22: `approvals::decide` resolves and emits `tool-permission-resolved`; the command and the assistant both call it
+- [x] T081 [US3] Implement `assistant::approval` in src-tauri/src/assistant/approval.rs: react to `tool-permission-request` in the emit bridge, play `question`, announce, classify, resolve through `chat::approvals::resolve`
 - [x] T082 [US3] Open questions in src-tauri/src/assistant/conversation.rs: track request ids of this conversation, keep the follow-up timer off while open, ask the oldest first on the next trigger, phase `awaitingAnswer` — reconciled 2026-11-08: `open_questions`, phase `AwaitingAnswer`, tests in conversation_tests.rs
 - [ ] T083 [US3] Progress notice and `working` tone after 4 s without spoken output (FR-023) in src-tauri/src/assistant/turn.rs, naming the running tool from `chat-tool-call` in plain words
   - Status 2026-11-08: `working` tone after 4 s built; the progress line is never spoken (driver maps `Line::Progress` to nothing)
@@ -385,7 +386,7 @@ cancels.
   - Status 2026-11-08: abort paths built; `Line::DoneSoFar` is emitted but not spoken
 - [ ] T086 [US3] Screen-needed steps (spec Edge Cases): when a tool needs the window, raise it (`raiseWindowAsync` pattern), say so and keep the step as open question kind `"screen"`
 - [ ] T128 [US3] Transcript entries for approvals and questions (FR-047): `approvalQuestion`/`approvalAnswer` with `outcome` updated from `open` when answered, `choiceQuestion`/`choiceAnswer`, `progress`, `report`, in src-tauri/src/assistant/approval.rs, choice.rs and conversation.rs; cover in T078
-  - Status 2026-11-08: question and answer entries written; `set_outcome`, `progress` and `report` entries missing
+  - Status 2026-12-22: approval entries get their `outcome` when decided by voice or in the window; missing: `outcome` of choices and of questions dropped with an aborted round, `progress` and `report` entries
 - [x] T087 ~~[P] [US3] Show the open question highlighted in src/components/assistant/CompactTranscript.vue and the phase `awaitingAnswer` in the indicator and tray~~ Superseded by T161 (spec Clarifications 2026-11-02): CompactTranscript.vue is gone; `awaitingAnswer` is an indicator phase of the dock toggle
 
 **Checkpoint**: Spoken workflows with approvals work.

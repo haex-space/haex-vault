@@ -43,13 +43,114 @@ fn an_open_question_is_spoken_and_answered_in_the_window() {
     assert_eq!(rig.wake_up(), [Call::Listen(2)]);
 
     // Approved in the window: the turn goes on.
-    let calls = rig.turn(1, Output::Event(Event::QuestionResolved("q1".to_owned())));
+    let calls = rig.on(Input::ApprovalDecided {
+        id: "q1".to_owned(),
+        allow: true,
+    });
     assert_eq!(
         calls,
         [Call::StopListening, Call::Listen(3)],
         "haex listens on while the round runs (operator 2026-11-06)"
     );
     assert_eq!(rig.phase(), Phase::Thinking);
+}
+
+/// haex asked for approvals `ids` and listens for the answer to the first one.
+fn asking(ids: &[&str]) -> Rig {
+    let mut rig = Rig::new();
+    rig.talk();
+    rig.heard(1, "Schick die Mail");
+    for id in ids {
+        rig.turn(
+            1,
+            Output::Event(Event::Question(OpenQuestion {
+                id: (*id).to_owned(),
+                kind: QuestionKind::Approval,
+                text: format!("Soll ich {id}?"),
+            })),
+        );
+    }
+    listening(&mut rig);
+    rig
+}
+
+/// Everything said has sounded; returns the listener that starts then.
+fn listening(rig: &mut Rig) -> u64 {
+    let said = rig.ports.tickets;
+    let mut calls = rig.on(Input::Played(said));
+    calls.extend(rig.wake_up());
+    calls
+        .iter()
+        .find_map(|call| match call {
+            Call::Listen(id) => Some(*id),
+            _ => None,
+        })
+        .expect("a listener")
+}
+
+#[test]
+fn a_spoken_yes_approves_and_the_round_goes_on() {
+    let mut rig = asking(&["q1"]);
+    let calls = rig.heard(2, "Ja, mach das");
+    assert!(calls.contains(&Call::Decide("q1".to_owned(), true)));
+    assert_eq!(rig.phase(), Phase::Thinking);
+    assert!(
+        !calls.iter().any(|c| matches!(c, Call::StartTurn { .. })),
+        "the answer never reaches the model"
+    );
+}
+
+#[test]
+fn two_approvals_are_answered_one_after_the_other() {
+    let mut rig = asking(&["q1", "q2"]);
+    let calls = rig.heard(2, "Ja");
+    assert!(calls.contains(&Call::Decide("q1".to_owned(), true)));
+    assert!(calls.contains(&Call::Say("Soll ich q2?".to_owned())));
+    let listener = listening(&mut rig);
+    let calls = rig.heard(listener, "Nein, lass das");
+    assert!(calls.contains(&Call::Decide("q2".to_owned(), false)));
+    assert_eq!(rig.phase(), Phase::Thinking);
+}
+
+#[test]
+fn an_unclear_answer_is_asked_once_more_and_then_counts_as_no() {
+    let mut rig = asking(&["q1"]);
+    let calls = rig.heard(2, "Ja, aber nicht an Jonas");
+    assert!(calls.contains(&Call::Say(phrases::yes_or_no("de"))));
+    assert!(!calls.iter().any(|c| matches!(c, Call::Decide(..))));
+    let listener = listening(&mut rig);
+    let calls = rig.heard(listener, "Was meinst du");
+    assert!(calls.contains(&Call::Say(phrases::no_clear_yes("de"))));
+    assert!(calls.contains(&Call::Decide("q1".to_owned(), false)));
+}
+
+#[test]
+fn silence_leaves_the_question_open() {
+    let mut rig = asking(&["q1"]);
+    let mut listener = 2;
+    for _ in 0..3 {
+        let calls = rig.heard(listener, "");
+        assert!(!calls.iter().any(|c| matches!(c, Call::Decide(..))));
+        assert_eq!(rig.phase(), Phase::AwaitingAnswer);
+        listener = listening(&mut rig);
+    }
+    assert!(rig
+        .heard(listener, "Ja")
+        .contains(&Call::Decide("q1".to_owned(), true)));
+}
+
+#[test]
+fn a_yes_meant_for_a_question_the_window_answered_does_not_approve_the_next() {
+    let mut rig = asking(&["q1", "q2"]);
+    rig.on(Input::ApprovalDecided {
+        id: "q1".to_owned(),
+        allow: false,
+    });
+    assert!(rig.heard(2, "Ja").is_empty(), "that listener is stopped");
+    let listener = listening(&mut rig);
+    assert!(rig
+        .heard(listener, "Ja")
+        .contains(&Call::Decide("q2".to_owned(), true)));
 }
 
 #[test]
