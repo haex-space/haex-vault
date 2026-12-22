@@ -15,6 +15,10 @@ let openFrames = 0
 </script>
 
 <script setup lang="ts">
+// Vue requires setup-only imports to live in this block, after the module script.
+// eslint-disable-next-line import/first
+import { onVaultTablesChanged } from '~/composables/useVaultData'
+
 /**
  * The file browser frame (spec 044, US1): its toolbar is the window's header (spec 090), below it
  * the sidebar (known places, drives) and the panel area with the open folder as list or grid and
@@ -24,8 +28,6 @@ let openFrames = 0
  * panels share (`composables/useFilesSplit.ts`): the tab location, the sources, the sidebar and the
  * transfer bar.
  */
-import { onVaultTablesChanged } from '~/composables/useVaultData'
-
 const { t } = useI18n()
 const prefs = useFilesPrefs()
 const { sourcesAsync, releaseTabAsync } = useFiles()
