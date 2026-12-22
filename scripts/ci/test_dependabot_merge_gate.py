@@ -68,6 +68,11 @@ class MergeGateTest(unittest.TestCase):
         self.assertEqual(gate.verdict(full_run(), WORKFLOW_RUNS), "merge")
         self.assertEqual(gate.verdict(full_run(probe, run("Android", "failure")), WORKFLOW_RUNS), "refuse")
 
+    def test_green_checks_do_not_merge_while_a_companion_workflow_is_running(self):
+        probes = {"workflow_id": 8, "run_number": 3, "check_suite_id": 3, "status": "in_progress"}
+        checks = full_run()
+        self.assertEqual(gate.verdict(checks, [*WORKFLOW_RUNS, probes]), "wait")
+
     def test_a_workflow_that_has_not_started_its_probes_yet_waits(self):
         checks = [run(name) for name in gate.FULL_SUITE if not name.startswith("Platform probe")]
         probes = {"workflow_id": 8, "run_number": 3, "check_suite_id": 3, "status": "in_progress"}

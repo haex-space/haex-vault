@@ -4,9 +4,14 @@ name: Android debug APK
 # environment instead of the Nix devShell; `pnpm check:android-versions` (job documentation of
 # ci.yml) keeps the SDK packages, the NDK and the Rust toolchain below equal to the devShell's.
 # Called by ci.yml (for the Android end-to-end suite) and by platform-probes.yml (for the Android
-# probe); each run builds its own APK and uploads it as `haex-android-debug`.
+# probe); each caller supplies a distinct artifact name because a release invokes both workflows.
 on:
   workflow_call:
+    inputs:
+      artifact_name:
+        description: Name for the APK artifact in this workflow run.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -130,7 +135,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: haex-android-debug
+          name: ${{ inputs.artifact_name }}
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
