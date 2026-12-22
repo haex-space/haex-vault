@@ -74,7 +74,7 @@ function reason(code: string | null) {
         <span class="h-px flex-1 bg-border" />
         <span>
           {{
-            dayLabel(message.sortAt, now.value, {
+            dayLabel(message.sortAt, now, {
               today: t('chat.day.today'),
               yesterday: t('chat.day.yesterday'),
               date: (date) => d(date, { dateStyle: 'medium' }),
