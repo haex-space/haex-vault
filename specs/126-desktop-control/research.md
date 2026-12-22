@@ -123,3 +123,9 @@ Not covered:
 
 WCAG 2.2, 2.3.1 allows at most three flashes per second. Tauri offers the system's request for attention for a window.
 `DESIGN.md` has no pattern for a pulsing dialog; it has to be added there with the feature.
+
+## R10: Unlocking by fingerprint (for the later spec)
+
+The official `tauri-plugin-biometric` supports Android, iOS and macOS, not Windows and Linux; only on Android it also encrypts
+with a key protected by the fingerprint. The community plugin `tauri-plugin-biometry` 0.3.0-rc.4 adds Windows. Neither covers
+Linux. A bare "yes, it was the finger" does not open a vault: its key has to be kept in the device's protected storage.
