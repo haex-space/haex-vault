@@ -7,7 +7,7 @@
 //! logger broke) is not reported again, so the hook never recurses. The earlier hook runs after
 //! it, so the panic still reaches stderr as before.
 
-use std::panic::{self, PanicHookInfo};
+use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
 use std::sync::mpsc::{self, Sender, SyncSender};
 use std::thread;
 use std::time::Duration;
@@ -28,7 +28,10 @@ pub(crate) type Hook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync + 'static>;
 pub fn install<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     let _ = install_with(
-        |line| log::error!(target: ORIGIN, "{line}"),
+        |line| {
+            log::error!(target: ORIGIN, "{line}");
+            crate::diagnostic_log::flush_sync();
+        },
         move || {
             let _ = app.emit(EVENT_PANIC, ());
         },
@@ -43,8 +46,8 @@ pub(crate) fn install_with(
     let (sender, receiver) = mpsc::channel::<Request>();
     let reporter = thread::Builder::new().name(REPORTER.into()).spawn(move || {
         for (line, done) in receiver {
-            log(&line);
-            announce();
+            let _ = panic::catch_unwind(AssertUnwindSafe(|| log(&line)));
+            let _ = panic::catch_unwind(AssertUnwindSafe(&announce));
             let _ = done.send(());
         }
     });
