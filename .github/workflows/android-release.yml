@@ -292,7 +292,8 @@ jobs:
   # started (install-tests.yml). `release.yml` publishes only when these pass.
   install-tests:
     name: Install tests
-    # Release runs test signed APK updates. Pull requests test the unsigned build as a fresh install.
+    # Release runs test signed APK updates. Pull requests test the unsigned build as a
+    # fresh install, signed there with a throwaway key.
     needs: [build, sign]
     if: always() && needs.build.result == 'success' && (github.event_name == 'pull_request' || needs.sign.result == 'success')
     uses: ./.github/workflows/install-tests.yml
