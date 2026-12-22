@@ -41,7 +41,7 @@ const newDays = computed(() =>
   dayStarts(
     sorted.value.map((message) => ({
       id: message.id,
-      createdAt: message.sentAt,
+      createdAt: message.sortAt,
     })),
   ),
 )
@@ -68,7 +68,7 @@ function reason(code: string | null) {
         <span class="h-px flex-1 bg-border" />
         <span>
           {{
-            dayLabel(message.sentAt, new Date(), {
+            dayLabel(message.sortAt, new Date(), {
               today: t('chat.day.today'),
               yesterday: t('chat.day.yesterday'),
               date: (date) => d(date, { dateStyle: 'medium' }),
