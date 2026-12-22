@@ -14,6 +14,7 @@ use crate::chat::model_loading::load_api_key_model;
 use crate::chat::session::ChatState;
 use crate::cli_tools::runtime::DelegateTools;
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::providers::{self as storage, ProviderKind};
@@ -74,22 +75,28 @@ async fn reload_open_session(
     chat: &State<'_, ChatState>,
     provider_id: Uuid,
 ) {
-    let open = chat.session.lock().ok().and_then(|session| session.clone());
+    let open = lock_or_recover(&chat.session).clone();
     let Some(open) = open.filter(|open| open.provider_id == Some(provider_id)) else {
         return;
     };
     let fresh = load_api_key_model(state, &open.model_id, &provider_id.to_string(), None)
         .await
         .ok();
-    if let Ok(mut session) = chat.session.lock() {
+    let retired = {
+        let mut session = lock_or_recover(&chat.session);
         // Only the session that was seen: another model may have been loaded meanwhile.
         if session
             .as_ref()
-            .is_some_and(|now| now.model_id == open.model_id)
+            .is_some_and(|now| {
+                now.model_id == open.model_id && now.provider_id == Some(provider_id)
+            })
         {
-            *session = fresh;
+            std::mem::replace(&mut *session, fresh)
+        } else {
+            None
         }
-    }
+    };
+    drop(retired);
 }
 
 /// [`set_provider_connection`] on a vault at hand.

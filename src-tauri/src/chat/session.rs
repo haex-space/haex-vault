@@ -189,6 +189,22 @@ impl ChatState {
         lock_or_recover(&self.local_model).clone()
     }
 
+    /// Drops an open provider session after the provider is deleted.
+    pub(crate) fn clear_provider_session(&self, provider_id: Uuid) {
+        let retired = {
+            let mut session = lock_or_recover(&self.session);
+            if session
+                .as_ref()
+                .is_some_and(|session| session.provider_id == Some(provider_id))
+            {
+                session.take()
+            } else {
+                None
+            }
+        };
+        drop(retired);
+    }
+
     /// A chat session on the active local model `model_id`, sharing its engine; `None` when that
     /// model is not in memory as the active one. The chat loads the active local model on first use.
     pub fn session_for_local_model(&self, model_id: &str) -> Option<ActiveSession> {
