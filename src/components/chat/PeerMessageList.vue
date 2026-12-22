@@ -34,24 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, d, locale } = useI18n()
-const now = ref(new Date())
-let midnightTimeout: ReturnType<typeof setTimeout> | undefined
-
-function refreshAtNextMidnight() {
-  const current = new Date()
-  const nextMidnight = new Date(
-    current.getFullYear(),
-    current.getMonth(),
-    current.getDate() + 1,
-  )
-  midnightTimeout = setTimeout(() => {
-    now.value = new Date()
-    refreshAtNextMidnight()
-  }, nextMidnight.getTime() - current.getTime())
-}
-
-onMounted(refreshAtNextMidnight)
-onBeforeUnmount(() => clearTimeout(midnightTimeout))
+const now = useSharedNow()
 
 const sorted = computed(() =>
   [...props.messages].sort((a, b) =>
