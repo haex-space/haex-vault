@@ -43,4 +43,8 @@ pub fn register(m: &mut BTreeMap<MigrationName, String>) {
         MigrationName::from("vault_0001_archive_location_report_merge"),
         include_str!("migrations/vault_0001_archive_location_report_merge.sql").to_owned(),
     );
+    m.insert(
+        MigrationName::from("vault_0002_claim_derivation_merge"),
+        include_str!("migrations/vault_0002_claim_derivation_merge.sql").to_owned(),
+    );
 }

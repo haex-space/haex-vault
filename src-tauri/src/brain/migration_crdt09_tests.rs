@@ -27,6 +27,31 @@ fn archive_report_uses_a_merge_index() {
 }
 
 #[test]
+fn claim_derivation_uses_a_merge_index() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = open(dir.path(), true);
+
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM pragma_index_list('claim_derivation') \
+             WHERE name = 'claim_derivation_merge' AND \"unique\" = 1",
+        ),
+        1,
+        "the composite uniqueness rule is a CRDT merge index",
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM pragma_index_list('claim_derivation') \
+             WHERE name = 'sqlite_autoindex_claim_derivation_2'",
+        ),
+        0,
+        "the old inline unique constraint was removed",
+    );
+}
+
+#[test]
 fn archive_report_merge_migration_keeps_its_applied_content() {
     use sha2::{Digest, Sha256};
 
