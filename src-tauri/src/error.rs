@@ -1,5 +1,5 @@
 //! Top-level error type surfaced across the Tauri boundary; contract: [`specs/001-frontend-onboarding/contracts/tauri-commands.md`](../../../specs/001-frontend-onboarding/contracts/tauri-commands.md).
-//! Maintainability exception (spaex 500-LoC rule): the stable TypeScript command-error union stays together; split feature variants and conversions once generated bindings preserve one union across submodules.
+//! Maintainability exception (spaex 500-LoC rule): the stable TypeScript command-error union stays together; split plan: move feature variants and conversions to submodules once generated bindings preserve one union.
 
 use serde::Serialize;
 use ts_rs::TS;
