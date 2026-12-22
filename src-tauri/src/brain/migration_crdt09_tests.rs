@@ -36,8 +36,7 @@ fn archive_report_merge_migration_keeps_its_applied_content() {
         .map(|byte| format!("{byte:02x}"))
         .collect();
     assert_eq!(
-        actual,
-        "53fe258c2e058b4072c8039c32686a34e9c2918a756b92952ebbc46ce64bc2c6",
+        actual, "53fe258c2e058b4072c8039c32686a34e9c2918a756b92952ebbc46ce64bc2c6",
         "a change goes into a new numbered migration",
     );
 }
@@ -60,7 +59,10 @@ fn a_row_lands_in_every_synchronised_brain_table() {
     })
     .expect("write a row into every synchronised brain table");
 
-    for table in brain_tables().into_iter().filter(|t| !t.ends_with("_no_sync")) {
+    for table in brain_tables()
+        .into_iter()
+        .filter(|t| !t.ends_with("_no_sync"))
+    {
         assert!(
             ROWS.iter().any(|(t, _, _)| *t == table.as_str()),
             "{table} has a row"
