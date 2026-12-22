@@ -5,8 +5,9 @@ name: Release
 #
 #   guard    the tag is on main and equals the app version, so a mistake fails before any build,
 #   ci       the whole CI (`ci.yml`) on the tagged commit: desktop and Android end-to-end suites,
-#            the Windows and macOS platform probes, Android build and clippy. Unlike branch
-#            protection, which leaves the Android jobs optional, every one of them has to pass here,
+#            Android build and clippy. Unlike branch protection, which leaves the Android jobs
+#            optional, every one of them has to pass here,
+#   probes   the platform probes on Windows, macOS, Linux and Android (`platform-probes.yml`),
 #   desktop  the installers for Linux, Windows and macOS (`desktop-release.yml`),
 #   android  the signed APKs (`android-release.yml`),
 #   llamacpp the llama.cpp engine on Windows and macOS with a real model (`llamacpp-platforms.yml`),
@@ -69,6 +70,11 @@ jobs:
     needs: guard
     uses: ./.github/workflows/ci.yml
 
+  probes:
+    name: Platform probes
+    needs: guard
+    uses: ./.github/workflows/platform-probes.yml
+
   desktop:
     name: Desktop
     needs: guard
@@ -103,7 +109,7 @@ jobs:
   # A job of its own, so the write token never shares a job with a build or a signing key.
   publish:
     name: Publish the release
-    needs: [guard, ci, desktop, android, llamacpp, models]
+    needs: [guard, ci, probes, desktop, android, llamacpp, models]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
