@@ -12,11 +12,11 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
 use super::error::InvocationError;
-use crate::locks::lock_or_recover;
+use crate::locks::{lock_or_recover, wait_or_recover};
 use uuid::Uuid;
 
 /// How a change meets the calls that run (spec 110 FR-033, research R16).
@@ -138,11 +138,7 @@ impl Gate {
                         gate.changed.notify_all();
                         return Err(InvocationError::Busy);
                     }
-                    state = gate
-                        .changed
-                        .wait_timeout(state, remaining)
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .0;
+                    state = wait_or_recover(gate.changed.wait_timeout(state, remaining)).0;
                 }
             }
             state.entered += 1;
@@ -225,10 +221,7 @@ impl Gate {
         let mut state = gate.state();
         // Another change on the same extension goes first.
         while state.applying {
-            state = gate
-                .changed
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+            state = wait_or_recover(gate.changed.wait(state));
         }
         state.applying = true;
         state.operation_id = operation_id;
@@ -238,10 +231,7 @@ impl Gate {
         }
         gate.changed.notify_all();
         while state.entered > 0 {
-            state = gate
-                .changed
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+            state = wait_or_recover(gate.changed.wait(state));
         }
         drop(state);
         // A panic in `change` must not leave the extension closed for good.
