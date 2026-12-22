@@ -61,7 +61,10 @@ fn a_row_lands_in_every_synchronised_brain_table() {
     .expect("write a row into every synchronised brain table");
 
     for table in brain_tables().into_iter().filter(|t| !t.ends_with("_no_sync")) {
-        assert!(ROWS.iter().any(|(t, _, _)| *t == table), "{table} has a row");
+        assert!(
+            ROWS.iter().any(|(t, _, _)| *t == table.as_str()),
+            "{table} has a row"
+        );
         let unstamped = count(
             &db,
             &format!("SELECT COUNT(*) FROM {table} WHERE haex_hlc_no_sync IS NULL"),
