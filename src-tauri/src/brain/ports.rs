@@ -139,7 +139,7 @@ impl BlobPort for VaultBlobs {
 }
 
 /// The text of a PDF through [`brain_text`]: the whole text, its page starts and the extractor
-/// version the brain CLI records too. A file over the brain's limit is a failed extraction.
+/// version. A file over the brain's limit is a failed extraction.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VaultPdfText;
 
