@@ -1,6 +1,7 @@
 //! Hands an event to the conversation and carries out what it decides: listening, speaking, turns and transcript entries.
 
-use super::super::conversation::{Effect, Event, Line, QuestionKind, Utterance};
+use super::super::approval::{self, Reply};
+use super::super::conversation::{Effect, Event, Line, Phase, QuestionKind, Utterance};
 use super::super::phrases;
 use super::super::tones::ToneId;
 use super::super::turn::Output;
@@ -16,9 +17,42 @@ impl Core {
             Utterance::End
         } else if phrases::is_empty(&self.language, &text) {
             Utterance::Empty
+        } else if self.awaits_approval() {
+            match approval::classify(&self.language, &text) {
+                Reply::Yes => Utterance::Decision(true),
+                Reply::No => Utterance::Decision(false),
+                Reply::Unclear => Utterance::Unclear,
+            }
         } else {
             Utterance::Request(text)
         }
+    }
+
+    fn awaits_approval(&self) -> bool {
+        self.state.phase() == Phase::AwaitingAnswer
+            && self
+                .state
+                .open_question()
+                .is_some_and(|q| q.kind == QuestionKind::Approval)
+    }
+
+    /// An approval was decided, by voice or in a window: its question is over and the transcript
+    /// says how it ended.
+    pub(super) fn approval_decided(
+        &mut self,
+        id: String,
+        allow: bool,
+        now: Instant,
+        ports: &mut dyn Ports,
+    ) {
+        let outcome = decided(allow);
+        for note in &mut self.pending_notes {
+            if note.ref_id.as_ref() == Some(&id) && note.outcome == Some(Outcome::Open) {
+                note.outcome = Some(outcome.clone());
+            }
+        }
+        ports.settle_question(id.clone(), outcome);
+        self.drive(Event::QuestionResolved(id), now, ports);
     }
 
     pub(super) fn turn_output(&mut self, output: Output, now: Instant, ports: &mut dyn Ports) {
@@ -96,7 +130,8 @@ impl Core {
                     .is_none_or(|c| !c.spoke_delegate_notice);
                 ports.start_turn(self.round, thread_id, text, due);
             }
-            // Spoken yes, no and choices come with PR E; until then the window answers.
+            Effect::Decide { id, allow } => ports.decide(&id, allow),
+            // Spoken choices come with T089; until then the window answers.
             Effect::AnswerQuestion { id, .. } => {
                 log::info!("assistant: spoken answer to question {id} is left to the window");
             }
@@ -139,6 +174,8 @@ impl Core {
                 let text = match line {
                     Line::Repeat => Some(phrases::repeat(&self.language)),
                     Line::Goodbye => Some(phrases::goodbye(&self.language)),
+                    Line::YesOrNo => Some(phrases::yes_or_no(&self.language)),
+                    Line::NoClearYes => Some(phrases::no_clear_yes(&self.language)),
                     Line::Progress | Line::DoneSoFar => None,
                 };
                 if let Some(text) = text {
@@ -163,5 +200,13 @@ impl Core {
                 self.close_when_quiet = true;
             }
         }
+    }
+}
+
+pub(super) fn decided(allow: bool) -> Outcome {
+    if allow {
+        Outcome::Approved
+    } else {
+        Outcome::Declined
     }
 }

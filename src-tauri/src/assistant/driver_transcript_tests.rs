@@ -163,6 +163,34 @@ fn a_spoken_question_and_its_answer_are_noted_with_their_id() {
     assert_eq!(answered.kind, EntryKind::ApprovalAnswer);
     assert_eq!(answered.text, "Ja");
     assert_eq!(answered.ref_id.as_deref(), Some("q1"));
+    assert_eq!(answered.outcome, Some(Outcome::Approved));
+    rig.on(Input::ApprovalDecided {
+        id: "q1".to_owned(),
+        allow: true,
+    });
+    assert_eq!(rig.ports.settled, [("q1".to_owned(), Outcome::Approved)]);
+}
+
+#[test]
+fn a_question_decided_before_the_thread_exists_is_noted_with_its_outcome() {
+    let mut rig = Rig::new();
+    rig.talk();
+    rig.heard(1, "Schick die Mail");
+    rig.turn(
+        1,
+        Output::Event(Event::Question(OpenQuestion {
+            id: "q1".to_owned(),
+            kind: QuestionKind::Approval,
+            text: "mail.send".to_owned(),
+        })),
+    );
+    rig.on(Input::ApprovalDecided {
+        id: "q1".to_owned(),
+        allow: false,
+    });
+    rig.turn(1, Output::Event(Event::ThreadStarted(Uuid::new_v4())));
+    assert_eq!(rig.ports.notes[1].1.kind, EntryKind::ApprovalQuestion);
+    assert_eq!(rig.ports.notes[1].1.outcome, Some(Outcome::Declined));
 }
 
 /// Spec 081 FR-007: only the sentences of answers are measured, not questions or announcements.

@@ -14,7 +14,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -23,11 +23,12 @@ use super::conversation::Timing;
 use super::driver::{Core, Input, StateWire};
 use super::listen::{self};
 use super::vad::Utterance;
+use crate::chat::events::{ToolPermissionResolvedEvent, EVENT_TOOL_PERMISSION_RESOLVED};
 use crate::error::Result;
 use crate::local_time::Clock;
 use crate::state::AppState;
 use crate::storage::preferences::{self, PrefScope};
-use crate::storage::voice_transcript::{self, NewEntry, TranscriptEntry};
+use crate::storage::voice_transcript::{self, NewEntry, Outcome, TranscriptEntry};
 use crate::vault_gate::VaultGate;
 
 mod audio;
@@ -124,7 +125,29 @@ impl AssistantDriver {
             clock: Clock::at(0, 0),
         };
         let core = Core::new("en", Timing::default(), Instant::now());
-        gate.spawn(run(core, ports, messages, gate.token()))?;
+        // An approval a window decides ends the spoken question, and a spoken one comes back here too.
+        let decided = {
+            let inbox = inbox.clone();
+            app.listen(
+                EVENT_TOOL_PERMISSION_RESOLVED,
+                move |event| match serde_json::from_str::<ToolPermissionResolvedEvent>(
+                    event.payload(),
+                ) {
+                    Ok(event) => {
+                        let _ = inbox.send(Msg::Input(Input::ApprovalDecided {
+                            id: event.request_id.to_string(),
+                            allow: event.allowed,
+                        }));
+                    }
+                    Err(error) => log::warn!("assistant: read a decided approval: {error}"),
+                },
+            )
+        };
+        let (task_app, token) = (app.clone(), gate.token());
+        gate.spawn(async move {
+            run(core, ports, messages, token).await;
+            task_app.unlisten(decided);
+        })?;
         *slot = Some(inbox.clone());
         Ok(inbox)
     }
@@ -151,12 +174,22 @@ struct RunningTurn {
     chat_turn: Arc<Mutex<Option<Uuid>>>,
 }
 
+/// What [`write_notes`] stores.
+enum NoteWrite {
+    Append(NewEntry),
+    /// The question `ref_id` ended with `outcome`.
+    Settle {
+        ref_id: String,
+        outcome: Outcome,
+    },
+}
+
 struct RealPorts {
     app: AppHandle,
     gate: VaultGate,
     inbox: mpsc::UnboundedSender<Msg>,
     /// Transcript entries for [`write_notes`], in order.
-    notes: mpsc::UnboundedSender<NewEntry>,
+    notes: mpsc::UnboundedSender<NoteWrite>,
     shared: Arc<Mutex<Option<StateWire>>>,
     /// Counts audio sessions; reports of an earlier speaker are dropped.
     session: u64,
@@ -196,9 +229,25 @@ struct TranscriptEntryWire {
 
 /// Stores transcript entries one after the other, so `seq` follows the order of the
 /// conversation, and shows each to the window.
-async fn write_notes(app: AppHandle, mut notes: mpsc::UnboundedReceiver<NewEntry>) {
-    while let Some(entry) = notes.recv().await {
+async fn write_notes(app: AppHandle, mut notes: mpsc::UnboundedReceiver<NoteWrite>) {
+    while let Some(write) = notes.recv().await {
         let state = app.state::<AppState>();
+        let entry = match write {
+            NoteWrite::Append(entry) => entry,
+            NoteWrite::Settle { ref_id, outcome } => {
+                // The open transcript page reads the table again after a change.
+                let settled = async {
+                    crate::state_utils::active_database(&state)?
+                        .write(move |tx| voice_transcript::set_outcome(tx, &ref_id, &outcome))
+                        .await
+                }
+                .await;
+                if let Err(error) = settled {
+                    log::warn!("assistant: could not store how a question ended: {error}");
+                }
+                continue;
+            }
+        };
         let stored = async {
             let db = crate::state_utils::active_database(&state)?;
             let now = now_ms();

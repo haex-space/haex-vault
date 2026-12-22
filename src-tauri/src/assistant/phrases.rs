@@ -37,6 +37,16 @@ pub fn repeat(language: &str) -> String {
     lexicon::say("say.repeat", language, &[])
 }
 
+/// The answer to an approval was unclear (FR-024).
+pub fn yes_or_no(language: &str) -> String {
+    lexicon::say("say.approval.yesOrNo", language, &[])
+}
+
+/// The answer to an approval was unclear again and counts as a no (FR-024).
+pub fn no_clear_yes(language: &str) -> String {
+    lexicon::say("say.approval.unclear", language, &[])
+}
+
 /// A chat turn already runs in a window; the assistant waits (research R12).
 pub fn busy(language: &str) -> String {
     lexicon::say("say.busy", language, &[])
