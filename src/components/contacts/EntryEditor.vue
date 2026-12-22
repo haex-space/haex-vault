@@ -222,6 +222,7 @@ function cancel() {
           </template>
           <UiButton
             v-else
+            type="button"
             variant="link"
             class="h-auto justify-start whitespace-normal p-0 text-left font-normal sm:col-span-2"
             data-testid="contacts-editor-more"
