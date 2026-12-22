@@ -10,7 +10,12 @@
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { ChatPeerMessage } from '@bindings/ChatPeerMessage'
 import { textFile } from '~/lib/chat/longText'
-import { dayLabel, dayStarts, messageTime } from '~/lib/chat/messageTime'
+import {
+  dayLabel,
+  dayStarts,
+  messageDateTime,
+  messageTime,
+} from '~/lib/chat/messageTime'
 
 const props = defineProps<{
   messages: ChatPeerMessage[]
@@ -29,6 +34,24 @@ const emit = defineEmits<{
 }>()
 
 const { t, d, locale } = useI18n()
+const now = ref(new Date())
+let midnightTimeout: ReturnType<typeof setTimeout> | undefined
+
+function refreshAtNextMidnight() {
+  const current = new Date()
+  const nextMidnight = new Date(
+    current.getFullYear(),
+    current.getMonth(),
+    current.getDate() + 1,
+  )
+  midnightTimeout = setTimeout(() => {
+    now.value = new Date()
+    refreshAtNextMidnight()
+  }, nextMidnight.getTime() - current.getTime())
+}
+
+onMounted(refreshAtNextMidnight)
+onBeforeUnmount(() => clearTimeout(midnightTimeout))
 
 const sorted = computed(() =>
   [...props.messages].sort((a, b) =>
@@ -68,7 +91,7 @@ function reason(code: string | null) {
         <span class="h-px flex-1 bg-border" />
         <span>
           {{
-            dayLabel(message.sortAt, new Date(), {
+            dayLabel(message.sortAt, now.value, {
               today: t('chat.day.today'),
               yesterday: t('chat.day.yesterday'),
               date: (date) => d(date, { dateStyle: 'medium' }),
@@ -115,7 +138,9 @@ function reason(code: string | null) {
           <span
             class="flex items-center justify-end gap-1 text-[0.7rem] opacity-70"
           >
-            {{ messageTime(message.sentAt, locale) }}
+            <span :title="messageDateTime(message.sentAt, locale)">
+              {{ messageTime(message.sentAt, locale) }}
+            </span>
             <ChatDeliveryMark
               v-if="message.own && message.delivery"
               :state="message.delivery"
