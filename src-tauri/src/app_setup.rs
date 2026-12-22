@@ -15,12 +15,15 @@ use crate::AppState;
 use crate::{
     agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
-    message_history, notifications, passwords, platform, remote_storage, shared_files, sync, tls,
+    message_history, notifications, panic_report, passwords, platform, remote_storage, shared_files,
+    sync, tls,
 };
 use tauri::{Emitter, Manager};
 
 /// Runs as the `setup` hook of the Tauri builder (`crate::run`).
 pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    // Issue #1336 (RULE-8): a backend panic reaches the diagnostic log and an error toast.
+    panic_report::install(app.handle());
     // Spec 085 (research R4): WebKitGTK needs its media stream setting for the scanner.
     #[cfg(target_os = "linux")]
     camera_gate::enable_media_stream(app.handle());
