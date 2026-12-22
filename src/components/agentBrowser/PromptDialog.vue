@@ -254,19 +254,20 @@ async function answerAsync(allow: boolean, remembering?: Remember) {
           <legend class="text-sm font-medium">
             {{ t('agentBrowser.prompt.fill.choose') }}
           </legend>
-          <label
-            v-for="entry in question.entries"
-            :key="entry.id"
-            class="flex items-center gap-2 text-sm"
+          <ShadcnRadioGroup
+            v-model="chosenEntry"
+            class="gap-1"
+            :aria-label="t('agentBrowser.prompt.fill.choose')"
           >
-            <input
-              v-model="chosenEntry"
-              type="radio"
-              name="agent-browser-entry"
-              :value="entry.id"
-            />
-            {{ entry.title || t('agentBrowser.prompt.fill.untitled') }}
-          </label>
+            <label
+              v-for="entry in question.entries"
+              :key="entry.id"
+              class="flex cursor-pointer items-center gap-2 text-sm"
+            >
+              <ShadcnRadioGroupItem :value="entry.id" />
+              {{ entry.title || t('agentBrowser.prompt.fill.untitled') }}
+            </label>
+          </ShadcnRadioGroup>
         </fieldset>
         <p
           v-else-if="choosesEntry && question.entries?.[0]"
@@ -292,12 +293,9 @@ async function answerAsync(allow: boolean, remembering?: Remember) {
             class="flex items-center gap-2 text-sm"
             :data-testid="`agent-browser-prompt-row-${row.id}`"
           >
-            <input
-              type="checkbox"
-              :checked="!skipped.has(row.id)"
-              @change="
-                toggleRow(row.id, ($event.target as HTMLInputElement).checked)
-              "
+            <ShadcnCheckbox
+              :model-value="!skipped.has(row.id)"
+              @update:model-value="toggleRow(row.id, $event === true)"
             />
             <span class="min-w-0 break-words">{{ row.field }}</span>
             <span class="text-muted-foreground">←</span>
@@ -343,19 +341,20 @@ async function answerAsync(allow: boolean, remembering?: Remember) {
             class="space-y-1 pl-6"
             data-testid="agent-browser-prompt-remember-level"
           >
-            <label
-              v-for="level in ['site-operate', 'site-read'] as const"
-              :key="level"
-              class="flex items-center gap-2 text-sm"
+            <ShadcnRadioGroup
+              v-model="rememberLevel"
+              class="gap-1"
+              :aria-label="t('agentBrowser.prompt.site.remember')"
             >
-              <input
-                v-model="rememberLevel"
-                type="radio"
-                name="agent-browser-remember-level"
-                :value="level"
-              />
-              {{ t(`agentBrowser.prompt.site.${level}`) }}
-            </label>
+              <label
+                v-for="level in ['site-operate', 'site-read'] as const"
+                :key="level"
+                class="flex cursor-pointer items-center gap-2 text-sm"
+              >
+                <ShadcnRadioGroupItem :value="level" />
+                {{ t(`agentBrowser.prompt.site.${level}`) }}
+              </label>
+            </ShadcnRadioGroup>
           </fieldset>
         </div>
         <p class="text-sm text-muted-foreground">

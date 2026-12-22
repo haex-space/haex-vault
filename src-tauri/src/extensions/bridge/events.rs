@@ -50,3 +50,40 @@ pub fn emit_to_frames_counted(
         );
     }
 }
+
+/// Sends `event_type` to `frame` only, and only while it is an open frame of `extension_id`: a
+/// second frame of the same extension and a frame of another extension get nothing (spec 123 R7).
+/// `false` when nobody was sent to.
+pub fn emit_to_frame(
+    emitter: &dyn Emit,
+    host: &ExtensionHost,
+    extension_id: Uuid,
+    frame: &str,
+    event_type: &str,
+    data: &Value,
+) -> bool {
+    let Some(session) = host
+        .frames
+        .get(frame)
+        .filter(|s| s.extension_id == extension_id)
+    else {
+        return false;
+    };
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    emitter.emit(
+        FRAME_EVENT,
+        json!({
+            "frame": session.frame,
+            "type": event_type,
+            "data": data,
+            "timestamp": timestamp,
+        }),
+    );
+    true
+}
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

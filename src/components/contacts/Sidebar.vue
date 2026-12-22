@@ -18,7 +18,6 @@ const { errString } = useErrorString()
 const router = useTabRouter()
 const store = useContactsStore()
 const { groupTargetSetAsync } = useContactTargets()
-const { openApp } = useWmTab()
 const actions = useContactsActions()
 
 const activeGroup = computed(() =>
@@ -148,13 +147,6 @@ async function sendAsync(group: ContactGroup, phone: ContactsPhoneSummary) {
           @click="go('/sync')"
         >
           {{ t('contacts.sidebar.sync') }}
-        </SidebarRow>
-        <SidebarRow
-          icon="lucide:settings-2"
-          data-testid="contacts-settings"
-          @click="openApp('system.settings', '/contacts')"
-        >
-          {{ t('contacts.sidebar.settings') }}
         </SidebarRow>
       </div>
     </div>

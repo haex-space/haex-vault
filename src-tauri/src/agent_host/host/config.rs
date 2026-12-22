@@ -1,6 +1,6 @@
 //! What the person configures at the host (spec 114 FR-006, FR-015): which controllers it obeys,
-//! which projects it knows by identity, how long a `start` may be valid and how many sessions may
-//! run at once. The skew tolerance is not here: it belongs to the store and is fixed when the store
+//! which projects it knows by identity, which agents it may start, how long a `start` may be valid
+//! and how many sessions may run at once. The skew tolerance is not here: it belongs to the store and is fixed when the store
 //! is created (data-model.md).
 
 use std::collections::{HashMap, HashSet};
@@ -14,16 +14,19 @@ use crate::agent_host::protocol::validity::Policy;
 pub struct HostConfig {
     controllers: HashSet<PeerKey>,
     projects: HashMap<String, PathBuf>,
+    agents: HashSet<String>,
     start_validity_ms: i64,
     max_parallel_sessions: usize,
 }
 
 impl HostConfig {
-    /// A host that accepts nobody and knows no project, with the default start validity.
+    /// A host that accepts nobody and knows no project and no agent, with the default start
+    /// validity.
     pub fn new(max_parallel_sessions: usize) -> Self {
         Self {
             controllers: HashSet::new(),
             projects: HashMap::new(),
+            agents: HashSet::new(),
             start_validity_ms: DEFAULT_START_VALIDITY_MS,
             max_parallel_sessions,
         }
@@ -37,6 +40,12 @@ impl HostConfig {
     /// Maps a project identity (never a path, research R9) to its folder on this machine.
     pub fn with_project(mut self, identity: impl Into<String>, folder: impl Into<PathBuf>) -> Self {
         self.projects.insert(identity.into(), folder.into());
+        self
+    }
+
+    /// Lets a `start` name the agent `name` (FR-008); the launcher maps it to a program.
+    pub fn with_agent(mut self, name: impl Into<String>) -> Self {
+        self.agents.insert(name.into());
         self
     }
 
@@ -57,6 +66,11 @@ impl HostConfig {
     /// The folder of a project identity; `None` for one this host does not know.
     pub fn project_dir(&self, identity: &str) -> Option<&Path> {
         self.projects.get(identity).map(PathBuf::as_path)
+    }
+
+    /// Whether a `start` may name the agent `name`.
+    pub fn knows_agent(&self, name: &str) -> bool {
+        self.agents.contains(name)
     }
 
     pub fn start_validity_ms(&self) -> i64 {

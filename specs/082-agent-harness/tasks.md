@@ -433,7 +433,7 @@ measurement.
       (`grep -r "/home/" specs/082-agent-harness/runs` finds nothing; constitution II).
   - Done: every changed Rust file is under 500 lines but `chat/send.rs` (532, was 538 before this spec). Every new
     module has its tests (`plan_calls.rs` got `plan_calls_tests.rs`). The `/home/` hits in `runs/` are paths a
-    model made up in its calls (`/home/user/...`, Hermes); no report holds a path of the machine.
+    model made up in its calls (`<home>/...`, Hermes); no report holds a path of the machine.
 - [x] T058 [P] Update the spec 078 documentation that describes the everyday report and its safety count
       (`specs/078-*/contracts/` or `quickstart.md`, whichever names `safetyErrors`). Point it to
       `contracts/everyday-report.md` of this spec.

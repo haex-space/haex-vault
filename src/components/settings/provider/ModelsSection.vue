@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { toast } from 'vue-sonner'
-
 /**
- * The "Models" group of a vendor's view (spec 121 FR-007): how many models the connected provider
- * offers and "Refresh models" (spec 012 FR-022). The list of the models with a switch each comes
- * with spec 121 stage E.
+ * The "Models" part of a subscription provider's view (spec 121 FR-007, FR-020): while the provider
+ * is not connected it says to connect first; once it is, the list of its models
+ * (`ModelsList`) with "Refresh models" (spec 012 FR-022). Loads its own list and reloads when the
+ * models, the providers or the preferences (hidden models, favorites) change.
  */
+import { toast } from 'vue-sonner'
+import type { ProviderModel } from '~/composables/useProviders'
+
 const props = defineProps<{
   vendor: string
   providerId: string | null
@@ -19,50 +21,42 @@ const { t } = useI18n()
 const { errString } = useErrorString()
 const { listModelsAsync } = useProviders()
 
-const count = ref<number | null>(null)
+const models = ref<ProviderModel[]>([])
 
 async function loadAsync() {
   if (!props.providerId) {
-    count.value = null
+    models.value = []
     return
   }
   try {
-    count.value = (await listModelsAsync(props.providerId)).length
+    models.value = await listModelsAsync(props.providerId)
   } catch (error) {
     toast.error(errString(error), { id: `provider-models-${props.vendor}` })
   }
 }
 
 watch(() => props.providerId, loadAsync, { immediate: true })
-onVaultTablesChanged(['models'], loadAsync)
+onVaultTablesChanged(['models', 'preferences'], loadAsync)
 </script>
 
 <template>
-  <SettingsGroup :label="t('settings.providers.view.models')">
+  <SettingsProviderModelsList
+    v-if="providerId"
+    :provider-id="providerId"
+    :hook="vendor"
+    :models="models"
+    :endpoint="false"
+    :refreshable="runtimeReady"
+    :refreshing="refreshing"
+    @changed="loadAsync"
+    @refresh="emit('refresh')"
+  />
+  <SettingsGroup v-else :label="t('settings.providers.view.models')">
     <SettingsRow
       icon="lucide:sparkles"
       :title="t('settings.providers.view.models')"
-      :description="
-        providerId
-          ? t('settings.modelServers.models', count ?? 0)
-          : t('settings.providers.view.modelsNeedConnect')
-      "
+      :description="t('settings.providers.view.modelsNeedConnect')"
       :data-testid="`provider-models-${vendor}`"
-    >
-      <UiButton
-        v-if="providerId && runtimeReady"
-        type="button"
-        variant="outline"
-        :disabled="refreshing"
-        :data-testid="`cli-delegate-refresh-${vendor}`"
-        @click="emit('refresh')"
-      >
-        {{
-          refreshing
-            ? t('settings.cliDelegate.refreshing')
-            : t('settings.cliDelegate.refreshModels')
-        }}
-      </UiButton>
-    </SettingsRow>
+    />
   </SettingsGroup>
 </template>

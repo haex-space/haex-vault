@@ -1,12 +1,14 @@
 //! What presence listens to: the day's mailboxes of the content keys this device holds.
 
+use zeroize::Zeroizing;
+
 use super::read_roster;
 use crate::sync::keys::DeviceKeys;
 use crate::sync::presence::{mailbox_keys, PresenceError};
 
 /// What this device listens to: the day and the content keys whose mailboxes it is subscribed to, the
 /// current key first.
-pub(super) type Subscription = (u32, Vec<[u8; 32]>);
+pub(super) type Subscription = (u32, Vec<Zeroizing<[u8; 32]>>);
 
 /// Brings the subscription in line with the day and the keys this device holds now.
 pub(super) async fn refresh_subscription(
@@ -48,7 +50,7 @@ pub(super) async fn resubscribe(
     vault: [u8; 32],
     keys: &DeviceKeys,
     day: u32,
-) -> Result<Option<Vec<[u8; 32]>>, PresenceError> {
+) -> Result<Option<Vec<Zeroizing<[u8; 32]>>>, PresenceError> {
     let Some(roster) = read_roster(replica, vault, &keys.device_pubkey)? else {
         let _ = client.unsubscribe_all().await;
         return Ok(None);
@@ -78,6 +80,6 @@ pub(super) fn held_mailbox_keys(
     replica: &crate::sync::replica::Replica,
     vault: [u8; 32],
     own: &[u8; 32],
-) -> Result<Option<Vec<[u8; 32]>>, PresenceError> {
+) -> Result<Option<Vec<Zeroizing<[u8; 32]>>>, PresenceError> {
     Ok(read_roster(replica, vault, own)?.map(|roster| roster.listening_keys()))
 }

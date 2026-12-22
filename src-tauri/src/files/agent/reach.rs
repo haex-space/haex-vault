@@ -187,7 +187,7 @@ impl<E: AgentEnv> FilesAgent<E> {
         let device = Path::new(path);
         let root = self.env.device_root(device)?;
         let (resolved, by_ref) = self.resolved(&root.storage_id, &root.view_of(device));
-        if !by_ref && (has_raw_part(device) || device.symlink_metadata().is_ok()) {
+        if !by_ref && (has_raw_part(device) || tokio::fs::symlink_metadata(device).await.is_ok()) {
             return None;
         }
         let files = self.env.open_storage(&root.storage_id).await.ok()?;

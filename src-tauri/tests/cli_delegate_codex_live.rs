@@ -25,7 +25,7 @@ fn live_program(variable: &str) -> std::path::PathBuf {
 }
 
 #[tokio::test]
-#[ignore]
+#[ignore = "needs a real codex login (~/.codex/auth.json) and spends API quota"]
 async fn spawn_codex_app_server_answers_a_real_question() {
     let auth = std::fs::read(dirs_auth_json_path())
         .expect("this machine's ~/.codex/auth.json (test requires a real login)");

@@ -159,7 +159,7 @@ where
         join.keys,
         join.now_ms,
         snapshot,
-        record.resume_secret,
+        record.resume_secret.clone(),
         peer_device,
         trusted,
     )

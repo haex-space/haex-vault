@@ -12,6 +12,7 @@
  */
 import type { AttachmentView } from '@bindings/AttachmentView'
 import type { TextContent } from '@bindings/TextContent'
+import { toast } from 'vue-sonner'
 import { fileKind } from '~/lib/passwords/format'
 
 const props = defineProps<{
@@ -36,7 +37,13 @@ const kind = computed(() => fileKind(props.attachment.fileName))
 const text = ref<TextContent | null>(null)
 /** The media server's URL of the PDF on show. */
 const url = ref<string | null>(null)
-const failed = ref<string | null>(null)
+/** The attachment cannot be shown here; the reason was a toast, the way on stays as buttons. */
+const failed = ref(false)
+
+function fail(message: string) {
+  failed.value = true
+  toast.error(message)
+}
 let mounted = true
 
 function dropUrl() {
@@ -79,7 +86,7 @@ watch(
   async ([id, binaryHash]) => {
     text.value = null
     dropUrl()
-    failed.value = null
+    failed.value = false
     const current = () =>
       mounted &&
       id === props.attachment.id &&
@@ -94,10 +101,10 @@ watch(
         if (current()) url.value = opened
         else void releaseAsync(opened).catch(() => {})
       } else {
-        failed.value = t('passwords.attachments.viewer.notText')
+        fail(t('passwords.attachments.viewer.notText'))
       }
     } catch (cause) {
-      if (current()) failed.value = failureText(cause)
+      if (current()) fail(failureText(cause))
     }
   },
   { immediate: true },
@@ -180,7 +187,6 @@ onBeforeUnmount(() => {
         class="flex flex-col items-center gap-4 p-6 text-center"
         data-testid="passwords-attachment-viewer-failed"
       >
-        <p class="text-sm text-muted-foreground">{{ failed }}</p>
         <div class="flex flex-wrap justify-center gap-2">
           <UiButton type="button" @click="emit('save')">
             <Icon name="lucide:download" class="size-4" />
@@ -210,7 +216,7 @@ onBeforeUnmount(() => {
       <div v-else-if="url" data-testid="passwords-attachment-viewer-pdf">
         <LazyFilesPdfViewer
           :url="url"
-          @failed="failed = t('passwords.attachments.viewer.pdfUnreadable')"
+          @failed="fail(t('passwords.attachments.viewer.pdfUnreadable'))"
         />
       </div>
     </div>

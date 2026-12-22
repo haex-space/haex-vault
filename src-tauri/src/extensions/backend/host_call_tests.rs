@@ -75,7 +75,8 @@ fn an_invented_name_answers_not_supported_on_both_paths() {
 fn every_method_answers_a_backend_as_it_answers_the_frame() {
     let s = setup(&fixtures::echo());
     for method in all_methods() {
-        if method.name == "extension_backend_call" {
+        // A backend does not get the calls that start something a frame owns (`NOT_FOR_BACKENDS`).
+        if crate::extensions::bridge::backend_methods::NOT_FOR_BACKENDS.contains(&method.name) {
             continue;
         }
         let frame = by_frame(&s, method.name, &empty());

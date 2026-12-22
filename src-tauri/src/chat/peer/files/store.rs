@@ -72,6 +72,13 @@ impl ChatFileStore {
         })
     }
 
+    /// Whether the folder of the store is there.
+    async fn has_dir(&self) -> bool {
+        tokio::fs::metadata(&self.dir)
+            .await
+            .is_ok_and(|meta| meta.is_dir())
+    }
+
     fn view(&self, rel: &[&str]) -> String {
         let mut path = self.dir.clone();
         path.extend(rel);
@@ -80,7 +87,7 @@ impl ChatFileStore {
 
     /// The file of attachment `id` opened for reading; `None` when this device has none.
     pub async fn open(&self, id: &str) -> Result<Option<EncryptedFile>> {
-        if !self.dir.is_dir() {
+        if !self.has_dir().await {
             return Ok(None);
         }
         let Route::Encrypted(at) = route(&self.files, &self.view(&[FOLDER, id]))
@@ -158,7 +165,7 @@ impl ChatFileStore {
         let missing = || HaexError::NotFound {
             name: "chat file".into(),
         };
-        if !self.dir.is_dir() {
+        if !self.has_dir().await {
             return Err(missing());
         }
         let Route::Encrypted(at) = route(&self.files, &self.view(&[FOLDER, id]))
@@ -228,9 +235,11 @@ impl ChatFileStore {
                 .map_err(|_| HaexError::InvalidInput {
                     reason: "the chat files store is closed".into(),
                 })?;
-            std::fs::create_dir_all(&self.dir).map_err(|e| HaexError::InvalidInput {
-                reason: format!("the chat files folder: {e}"),
-            })?;
+            tokio::fs::create_dir_all(&self.dir)
+                .await
+                .map_err(|e| HaexError::InvalidInput {
+                    reason: format!("the chat files folder: {e}"),
+                })?;
             if !matches!(
                 route(&self.files, &self.view(&[FOLDER]))
                     .await
@@ -264,7 +273,7 @@ impl ChatFileStore {
 
     /// Deletes the file of attachment `id`; a missing one is not an error.
     pub async fn remove(&self, id: &str) -> Result<()> {
-        if !self.dir.is_dir() {
+        if !self.has_dir().await {
             return Ok(());
         }
         let _same_id = self.lock_attachment(id).await;

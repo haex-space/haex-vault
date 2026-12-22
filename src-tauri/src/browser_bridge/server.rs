@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -113,7 +114,15 @@ async fn accept_loop(core: Arc<BridgeCore>, listener: OwnListener) {
             _ = core.token.cancelled() => break,
             accepted = listener.accept() => accepted,
         };
-        let Ok((stream, _)) = accepted else { continue };
+        let stream = match accepted {
+            Ok((stream, _)) => stream,
+            Err(error) => {
+                // A lasting error (out of file handles) would otherwise spin a core at full load.
+                log::warn!("browser bridge: accept failed: {error}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
         // Beyond the limit a connection is dropped before the upgrade (research R1).
         let Ok(slot) = Arc::clone(&core.slots).try_acquire_owned() else {
             continue;

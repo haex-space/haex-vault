@@ -143,6 +143,8 @@ pub(crate) fn close_frame(host: &ExtensionHost, emitter: &dyn Emit, frame: &str,
         let keeping = keep && last && host.has_backend(closed.extension_id);
         host.fs
             .frame_closed(frame, closed.extension_id, last && !keeping);
+        // A connection belongs to its frame: it ends with it, not only with the last one.
+        host.sockets.end_frame(frame);
         if last {
             if keeping {
                 host.peers.end_all_but_lobbies(closed.extension_id);
@@ -176,6 +178,8 @@ pub async fn extension_frame_reloaded(state: State<'_, AppState>, frame: String)
 /// keep, so it asks nothing (spec 110 FR-030).
 pub(crate) fn reload_frame(host: &ExtensionHost, frame: &str) {
     host.shells.frame_reloaded(frame);
+    // The new page knows no handle of the old one, and its window counts afresh.
+    host.sockets.end_frame(frame);
     if let Some(session) = host.frames.get(frame) {
         host.fs.frame_reloaded(frame);
         // The new page runs a new MCP server; the agent's next call connects to it.

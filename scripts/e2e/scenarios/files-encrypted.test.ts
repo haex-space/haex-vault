@@ -22,6 +22,7 @@ import { scenario, type ScenarioContext } from '../lib/scenario.ts'
 import { connectStorage, filesGo } from '../lib/storage-setup.ts'
 import { encryptedSystemAppFiles } from '../lib/system-app-files.ts'
 import { runAction } from '../lib/settings.ts'
+import { errorToasts } from '../lib/toasts.ts'
 
 // Spec 048, quickstart §2 and §3 (T031, T035): an encrypted folder in a storage of RustFS. It is
 // created after the one-time notice, files and a folder go in from the device, the browser lists
@@ -230,15 +231,17 @@ scenario(
     await instance.click('files-reload')
     await instance.waitForDisplayed('files-entry-notiz.txt')
 
+    const refused = async () => (await errorToasts(instance)).length > 0
     await doubleClick(instance, 'files-entry-notiz.txt')
-    await instance.waitForDisplayed('files-viewer-failed')
+    await ctx.waitFor('the changed note refused in a toast', refused)
     assert.doesNotMatch(
       await textOf(instance, 'files-viewer'),
       new RegExp(NOTE),
     )
     await instance.click('files-viewer-close')
+    await ctx.waitFor("the note's toast to go", async () => !(await refused()))
     await doubleClick(instance, 'files-entry-foto.png')
-    await instance.waitForDisplayed('files-viewer-failed')
+    await ctx.waitFor('the cut photo refused in a toast', refused)
     await instance.click('files-viewer-close')
     await instance.waitForDisplayed(
       'files-entry-brief.pdf',

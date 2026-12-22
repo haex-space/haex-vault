@@ -271,8 +271,9 @@ refused addresses and close appear with outcomes from the real frame.
       _Stage F1: `extension_suite.rs` holds the harvest, the validation and the run of one suite
       behind the trait `ExtensionBackend`, tested with a fake. Stage F2: `runner_extensions.rs` runs the suites of the
       extensions of a `RunPlan` after the app's own (a stop or developer mode off skips them, one skipped result per
-      suite), records and counts what they deliver, and `Summary.dropped` keeps what the limits dropped, which the report
-      shows as `droppedRows`. Still open for F3: the real backend (the call through `ExtensionTool` and a `Links` that
+      suite), records and counts what they deliver, shares one `HarvestBudget` across the suites of an extension, empties
+      the extension's buffer only after its results are stored, and `Summary.dropped` keeps what the limits dropped, which
+      the report shows as `droppedRows`. Still open for F3: the real backend (the call through `ExtensionTool` and a `Links` that
       opens the frame, the raw read and delete of the extension's table), finding the extensions that declare
       `selftest.suites`, and the call from the commands._
 - [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest.run`

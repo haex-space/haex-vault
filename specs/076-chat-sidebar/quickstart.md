@@ -6,9 +6,11 @@ way on Pop!_OS). Use a vault with an agent session, two contacts, one group and 
 ## A — sidebar (US1; revised 2026-11-14, the rail is gone)
 
 1. Open the chat. The sidebar shows "Chats"; no logo, no instance name, no row of the chat's own. The
-   window's header has the sidebar button and, at its right, the new-conversation icon button.
+   window's header has the sidebar button and, at its right, "Verlauf" and the pencil ("Neue Sitzung")
+   while the agent is open.
 2. Press the sidebar button: the sidebar is gone completely; press it again: it is back.
-3. Press the icon button in the header: the new-conversation dialog opens.
+3. Press the icon button next to "Chats" in the sidebar: the new-conversation dialog opens. (Open a
+   contact conversation: the pencil in the header opens it too.)
 4. Drag the window below 672 px: the sidebar is gone; the sidebar button opens it over the chat; picking
    a chat or the button closes it.
 5. Hide the sidebar, switch to another tab and back: the sidebar is as left.

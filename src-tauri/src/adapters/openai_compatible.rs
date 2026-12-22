@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::anthropic::truncate_body;
+use super::anthropic::{bounded_error_body, truncate_body};
 use super::openai_compatible_capabilities::Described;
 use super::openai_request::{build_chat_body_with_limit, TokenLimitField};
 use super::types::{AdapterStream, ChatRequest, StreamChunk, StreamError, ToolCall};
@@ -151,7 +151,7 @@ impl ProviderAdapter for OpenAiCompatibleAdapter {
             .map_err(|e| super::transport_error(format!("GET {endpoint}"), e))?;
         let status = resp.status();
         if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
+            let body = bounded_error_body(resp).await;
             return Err(status_error(status.as_u16(), body));
         }
         let list: ModelList = resp.json().await.map_err(|e| AdapterError::Parse {
@@ -175,7 +175,7 @@ impl ProviderAdapter for OpenAiCompatibleAdapter {
             .map_err(|e| super::transport_error(format!("POST {endpoint}"), e))?;
         let status = resp.status();
         if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
+            let body = bounded_error_body(resp).await;
             return Err(status_error(status.as_u16(), body));
         }
 

@@ -264,6 +264,7 @@ impl Acting<'_> {
                 point.1,
                 button,
                 count,
+                || {},
             ))
             .await;
         if clicked.is_err() {

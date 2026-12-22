@@ -9,7 +9,6 @@ export type SettingsCategoryId =
   | 'general'
   | 'ai'
   | 'storage'
-  | 'contacts'
   | 'chat'
   | 'extensions'
   | 'federation'
@@ -68,7 +67,6 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   category('general', '/', 'lucide:sliders-horizontal'),
   category('ai', '/ai', 'lucide:sparkles'),
   category('storage', '/storage', 'lucide:cloud'),
-  category('contacts', '/contacts', 'lucide:contact'),
   category('chat', '/chat', 'lucide:message-circle'),
   category('extensions', '/extensions', 'lucide:puzzle'),
   category('federation', '/federation', 'lucide:share-2'),
@@ -199,8 +197,8 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // "KI" gathers the models and the agents, grouped by task in the overview.
   categoryLocation('ai'),
   // "Anbieter": Claude, Codex and OpenAI-compatible endpoints (spec 055 US5) on one page; an
-  // endpoint's page is reached from its row, never searched for. An agent opens it with
-  // `wm.app.open`.
+  // endpoint's page is reached from its row. Its views have a route parameter, so the search gets
+  // them as data (`useProviderSearchEntries`, spec 121 US6); an agent opens one with `wm.app.open`.
   subView('ai.providers', 'ai/providers', 'ai', {
     icon: 'lucide:plug',
     group: 'chat',
@@ -280,6 +278,19 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
   // Spec 065 FR-046: the cookies of the agent browser's profile, by website; reached from the
   // agent browser's page, never searched for.
   subView('ai.browser.cookies', 'ai/browser/cookies', 'ai.browser'),
+  // haex-brain T069: the knowledge base's settings, one set for the whole vault; which sources it
+  // may fetch from (FR-028) is the user's choice.
+  subView('ai.knowledge', 'ai/knowledge', 'ai', {
+    icon: 'lucide:library',
+    group: 'agents',
+    overviewRow: true,
+    settingKeys: [
+      'settings.knowledge.sources.title',
+      'settings.knowledge.revisions.title',
+      'settings.knowledge.archiveAge.title',
+      'settings.knowledge.freshness.title',
+    ],
+  }),
   // Spec 038: storage connections (S3) and the storages on them. The forms and the removal are
   // reached from the list, never searched for.
   categoryLocation('storage'),
@@ -290,9 +301,6 @@ export const SETTINGS_LOCATIONS: readonly SettingsLocation[] = [
     'storage',
   ),
   subView('storage.remove', 'storage/remove/:kind/:id', 'storage'),
-  // Spec 051 FR-015a: the address book; phone sync, business card and blocked vaults come with
-  // their stories.
-  categoryLocation('contacts'),
   // Spec 072 FR-080: the settings of the chat with contacts; the Blossom-Server comes first.
   categoryLocation('chat'),
   // Spec 017: installed extensions, installing from a file.

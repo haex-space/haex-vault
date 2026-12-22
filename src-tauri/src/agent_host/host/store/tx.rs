@@ -44,8 +44,9 @@ impl Tx<'_> {
             .tx
             .execute("DELETE FROM results WHERE created_at < ?1", params![cutoff])?;
         let log_rows = self.tx.execute(
-            "DELETE FROM command_log WHERE at < ?1 AND type IN (?2, ?3, ?4, ?5) \
-             AND (outcome = 'accepted' OR (type = 'output' AND outcome = 'refused'))",
+            "DELETE FROM command_log WHERE at < ?1 AND (outcome = 'ignored' \
+             OR (type IN (?2, ?3, ?4, ?5) \
+             AND (outcome = 'accepted' OR (type = 'output' AND outcome = 'refused'))))",
             params![
                 cutoff,
                 READ_ONLY_COMMANDS[0],
@@ -194,6 +195,16 @@ impl Tx<'_> {
                 |row| row.get(0),
             )
             .map_err(StoreError::from)
+    }
+
+    /// Notes that a copy of the command with this nonce was refused `replay`; `false` when one
+    /// was already, so that a later copy gets no result and no log row of its own.
+    pub fn note_replay(&self, sender: &PeerKey, nonce: &str) -> Result<bool, StoreError> {
+        let changed = self.tx.execute(
+            "UPDATE nonces SET replayed = 1 WHERE sender = ?1 AND nonce = ?2 AND replayed = 0",
+            params![sender.0.as_slice(), nonce],
+        )?;
+        Ok(changed == 1)
     }
 
     /// Runs handler work in a savepoint, rolling back its writes when `keep` rejects the reply.

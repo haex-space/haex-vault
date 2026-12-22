@@ -4,9 +4,9 @@ import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { runAction, waitForLocation } from '../lib/settings.ts'
 
-// Spec 121 FR-013, FR-014 (quickstart steps 7 and 8): a provider has a switch on its row, outside
-// the row's button; switching it off keeps its key and models and says so on the row; the view
-// takes a display name that the row and the lists then show, and an empty name clears it.
+// Spec 121 FR-013, FR-014 (quickstart steps 7 and 8): a provider has a switch at the end of the
+// Status row of its view and none on its list row; switching it off keeps its key and models and
+// the list row says so; the view takes a display name that the row and the lists then show, and an empty name clears it.
 scenario('provider-enabled', {}, async (ctx) => {
   const instance = await ctx.startInstance()
   await createAndUnlock(instance, { name: 'provider-enabled-vault' })
@@ -19,7 +19,7 @@ scenario('provider-enabled', {}, async (ctx) => {
         kind: 'api_key',
         name: 'list-endpoint',
         adapter: 'openai_compatible',
-        baseUrl: server.baseUrl,
+        baseUrl: `${server.baseUrl}/v1`,
         apiKey: randomUUID(),
       },
     }),
@@ -40,32 +40,48 @@ scenario('provider-enabled', {}, async (ctx) => {
     return found
   }
 
-  const opened = await runAction(instance, 'wm.app.open', {
-    appId: 'system.settings',
-    at: '/ai/providers',
-  })
-  assert.ok(opened.ok, JSON.stringify(opened))
-  await waitForLocation(instance, 'ai.providers')
+  const openList = async () => {
+    const opened = await runAction(instance, 'wm.app.open', {
+      appId: 'system.settings',
+      at: '/ai/providers',
+    })
+    assert.ok(opened.ok, JSON.stringify(opened))
+    await waitForLocation(instance, 'ai.providers')
+    await instance.waitForDisplayed('model-server-row')
+  }
+  const rowSaysOff = async () =>
+    (await instance.exec<boolean>(
+      `const row = document.querySelector('[data-testid="model-server-row"]')
+       return Boolean(row) && /Switched off|Ausgeschaltet/.test(row.textContent ?? '')`,
+      [],
+    )) === true
+
+  await openList()
+  const switchesInList = await instance.exec<number>(
+    `return document.querySelectorAll('[data-testid="settings-providers"] [role="switch"]').length`,
+    [],
+  )
+  assert.equal(switchesInList, 0, 'the list rows carry no switch')
+  ctx.step('the list rows carry no switch')
+
+  await instance.click('model-server-row')
+  await waitForLocation(instance, 'ai.providers.provider')
   await instance.waitForDisplayed(`provider-switch-${id}`)
   assert.equal((await provider()).enabled, true, 'a new provider is on')
-  ctx.step('a stored provider has a switch on its row, and it is on')
+  ctx.step('the Status row of the view has the switch, and it is on')
 
   await instance.click(`provider-switch-${id}`)
   await ctx.waitFor(
     'the provider is switched off',
     async () => !(await provider()).enabled,
   )
-  await ctx.waitFor(
-    'the row says it is switched off',
-    async () =>
-      (await instance.exec<boolean>(
-        `const row = document.querySelector('[data-testid="model-server-row"]')
-         return Boolean(row) && /Switched off|Ausgeschaltet/.test(row.textContent ?? '')`,
-        [],
-      )) === true,
-  )
-  ctx.step('the switch turns the provider off and the row keeps its place')
+  await openList()
+  await ctx.waitFor('the list row says it is switched off', rowSaysOff)
+  ctx.step('the switch turns the provider off and the list row says so')
 
+  await instance.click('model-server-row')
+  await waitForLocation(instance, 'ai.providers.provider')
+  await instance.waitForDisplayed(`provider-switch-${id}`)
   await instance.click(`provider-switch-${id}`)
   await ctx.waitFor(
     'the provider is switched on again',
@@ -73,8 +89,6 @@ scenario('provider-enabled', {}, async (ctx) => {
   )
   ctx.step('switching it on again restores it')
 
-  await instance.click('model-server-row')
-  await waitForLocation(instance, 'ai.providers.provider')
   await instance.waitForDisplayed('provider-display-name')
   await instance.type('provider-display-name', 'Work server\uE007')
   await ctx.waitFor('the display name is stored and shown', async () => {

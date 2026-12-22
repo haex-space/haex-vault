@@ -7,6 +7,7 @@ import {
   asksBeforeChange,
   changeWithRunning,
   endsAlongText,
+  escalateUntilSettled,
   type RunningAnswer,
   type RunningWork,
 } from '../src/lib/extensions/runningChange.ts'
@@ -89,4 +90,64 @@ test('a failing read of the work stops before anything changes', async () => {
     /gone/,
   )
   assert.equal(acted, false)
+})
+
+test('"End now" is repeated until the change is over, so a click before the change reached the gate is not lost', async () => {
+  let escalations = 0
+  let secondEscalation: () => void = () => {}
+  const second = new Promise<void>((resolve) => (secondEscalation = resolve))
+  let finish: () => void = () => {}
+  const change = new Promise<void>((resolve) => (finish = resolve))
+  const ended = escalateUntilSettled(
+    change,
+    async () => {
+      escalations++
+      if (escalations === 2) secondEscalation()
+    },
+    0,
+  )
+  try {
+    await second
+    assert.equal(escalations, 2)
+  } finally {
+    finish()
+    await ended
+  }
+  assert.equal(escalations, 2, 'no escalation after the change is over')
+})
+
+test('"End now" stops when the change fails, and a failed escalation does not stop it', async () => {
+  let escalations = 0
+  let secondEscalation: () => void = () => {}
+  const second = new Promise<void>((resolve) => (secondEscalation = resolve))
+  let fail: (error: Error) => void = () => {}
+  const change = new Promise<void>((_, reject) => (fail = reject))
+  const ended = escalateUntilSettled(
+    change,
+    async () => {
+      escalations++
+      if (escalations === 2) secondEscalation()
+      throw new Error('window closed')
+    },
+    0,
+  )
+  try {
+    await second
+    assert.equal(escalations, 2)
+  } finally {
+    fail(new Error('the change failed'))
+    await ended
+  }
+})
+
+test('"End now" for a change that is already over escalates once and returns', async () => {
+  let escalations = 0
+  await escalateUntilSettled(
+    Promise.resolve(),
+    async () => {
+      escalations++
+    },
+    5,
+  )
+  assert.equal(escalations, 1)
 })

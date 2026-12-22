@@ -1,3 +1,11 @@
+// Maintainability exception (spaex 500-LoC rule): the load lifecycle of the active model: loading,
+// progress, errors, retry, restoring the last model and the listeners of the load events. They
+// share the load phase refs (`loadingPhase`, `loadingModelId`, the load token), which both the
+// actions and the listeners write; lists and integrity already live in `useModelInventory` and
+// `useModelIntegrity`. Split plan: the listeners (`startListening`, `stopListening`,
+// `applyLoadProgress`, `applyLoadStatus`, `applyLoadError`) into `useModelLoadEvents`, and the
+// restore at start (`initialize`, `shouldSkipAutoLoad`, `restoreLastModel`) into `useModelRestore`,
+// each given the refs it writes.
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
@@ -320,7 +328,7 @@ export const useModelsStore = defineStore('models', () => {
     lastError.value = null
     downloadingId.value = entry.id
     downloadProgressBytes.value = 0
-    downloadTotalBytes.value = entry.approx_size_bytes
+    downloadTotalBytes.value = entry.size_bytes
     try {
       await models.downloadFromCatalogAsync(entry.id)
       await refreshInstalledAndCatalog()
@@ -517,9 +525,9 @@ export const useModelsStore = defineStore('models', () => {
     if (listenerRegistration === registration) listenerRegistration = null
   }
 
-  // Providers and their cached models come from the vault, so another device or window can
-  // change them (spec 024 FR-032). Reads the local cache only, so it writes nothing itself.
-  onVaultTablesChanged(['providers', 'models'], async () => {
+  // Providers, their cached models and the hidden ones (a preference, spec 121) come from the vault,
+  // so another device can change them (spec 024 FR-032). Reads the local cache only.
+  onVaultTablesChanged(['providers', 'models', 'preferences'], async () => {
     try {
       await refreshProviders()
     } catch (e: unknown) {

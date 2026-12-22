@@ -76,9 +76,10 @@ pub(crate) fn running_work(host: &ExtensionHost, extension: Uuid) -> RunningWork
 }
 
 /// Ends the calls a waiting change is waiting for. Does nothing when no change waits.
-pub(crate) fn escalate(host: &ExtensionHost, extension_id: &str) -> Result<()> {
+pub(crate) fn escalate(host: &ExtensionHost, extension_id: &str, change_id: &str) -> Result<()> {
     let extension = Uuid::parse_str(extension_id).map_err(|_| HaexError::ExtensionNotFound)?;
-    host.backend_gate.escalate(extension);
+    let change_id = Uuid::parse_str(change_id).map_err(|_| HaexError::ExtensionNotFound)?;
+    host.backend_gate.escalate_for(extension, Some(change_id));
     Ok(())
 }
 
@@ -98,9 +99,10 @@ pub async fn extension_running_work(
 pub async fn extension_change_escalate(
     state: State<'_, AppState>,
     extension_id: String,
+    change_id: String,
 ) -> Result<()> {
     active_database(&state)?;
-    escalate(&state.extensions(), &extension_id)
+    escalate(&state.extensions(), &extension_id, &change_id)
 }
 
 #[cfg(test)]

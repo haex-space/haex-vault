@@ -16,7 +16,8 @@
       "typeName": "Zum Bestätigen den Namen des Tresors eingeben",
       "confirm": "Endgültig löschen",
       "cancel": "Abbrechen"
-    }
+    },
+    "languageFailed": "Die Sprache ließ sich nicht wechseln."
   },
   "fields": {
     "show": "Passwort anzeigen",
@@ -121,7 +122,6 @@
     "firstOpen": {
       "loadFailed": {
         "title": "Etwas ist schiefgelaufen",
-        "description": "Die Geräteinformationen ließen sich nicht lesen, das Gerät kann deshalb noch nicht benannt werden.",
         "retry": "Erneut versuchen"
       },
       "contact": {
@@ -1085,13 +1085,9 @@
         "title": "Föderation",
         "keywords": "Geräte Vault Synchronisation Sync"
       },
-      "contacts": {
-        "title": "Kontakte",
-        "keywords": "Kontakte Adressbuch Telefonbuch Personen Gruppen"
-      },
       "chat": {
         "title": "Chat",
-        "keywords": "Chat Nachrichten Kontakte Dateien Blossom Server Anhänge"
+        "keywords": "Chat Nachrichten Kontakte Dateien Blossom Server Anhänge Gesperrt Entsperren"
       },
       "developer": {
         "title": "Entwickler",
@@ -1195,6 +1191,11 @@
             "title": "Cookies im Profil",
             "keywords": "Cookies Profil Websites Anmeldungen löschen Agenten-Browser"
           }
+        },
+        "knowledge": {
+          "title": "Wissensbasis",
+          "description": "Erlaubte Quellen, Überarbeitungen und wie lange Wissen frisch bleibt",
+          "keywords": "Wissensbasis Wissen Brain Experten Quellen erlaubt freigeben Recherche abrufen Frische Gültigkeit Aussagen Archiv Überarbeitungen"
         },
         "profiles": {
           "title": "Agentenprofile",
@@ -1495,7 +1496,8 @@
       "failed": "Die Anfrage ließ sich nicht beantworten.",
       "notMain": "Nur ein Hauptgerät kann Anfragen beantworten.",
       "copyNotice": "Diese Vault-Datei ist die Kopie eines Hauptgeräts. Dieses Gerät ist jetzt ebenfalls ein Hauptgerät und kann Geräte verknüpfen, aufnehmen und entfernen.",
-      "dismiss": "Verstanden"
+      "dismiss": "Verstanden",
+      "dismissFailed": "Der Hinweis ließ sich nicht ausblenden."
     },
     "appearance": {
       "preset": {
@@ -1870,7 +1872,7 @@
         "generateKey": "Schlüssel erzeugen",
         "copyPublicKey": "Öffentlichen Schlüssel kopieren",
         "copied": "Kopiert",
-        "readKeyFile": "Oder aus einer Datei lesen:",
+        "readKeyFile": "Aus einer Datei lesen",
         "confirmHostKey": "Bestätigen und speichern",
         "acceptHostKey": "Neuen Schlüssel annehmen"
       },
@@ -1886,16 +1888,6 @@
         "compareHint": "Den Fingerabdruck nennt dein Anbieter, oder du liest ihn auf dem Server mit ssh-keygen -lf.",
         "hetznerHint": "Hetzner nennt die Fingerabdrücke der Storage Boxen in seiner Dokumentation.",
         "changedHint": "Öffne den Speicher und teste ihn: Der Test zeigt beide Fingerabdrücke."
-      }
-    },
-    "contacts": {
-      "open": "Kontakte öffnen",
-      "count": "Noch keine Kontakte | Ein Kontakt | {count} Kontakte",
-      "blocked": {
-        "title": "Gesperrte Vaults",
-        "since": "Gesperrt seit {at}",
-        "unblock": "Entsperren",
-        "history": "Verlauf ansehen"
       }
     },
     "chat": {
@@ -1926,6 +1918,12 @@
       "groups": {
         "files": "Dateien",
         "messages": "Nachrichten"
+      },
+      "blocked": {
+        "title": "Gesperrte Vaults",
+        "since": "Gesperrt seit {at}",
+        "unblock": "Entsperren",
+        "history": "Verlauf ansehen"
       },
       "allowStrangers": {
         "label": "Anfragen von Fremden zulassen",
@@ -1969,7 +1967,6 @@
     "modelServers": {
       "intro": "Ein Rechner mit Grafikkarte, ein Schul-Server oder ein Dienst mit OpenAI-kompatibler Schnittstelle (Ollama, vLLM, llama.cpp und andere). HaexVault liest die Modelle des Servers und bietet sie wie die übrigen an.",
       "models": "keine Modelle | ein Modell | {n} Modelle",
-      "add": "Server hinzufügen",
       "name": "Name",
       "address": "Adresse",
       "addressHint": "Bis einschließlich /v1, etwa http://192.168.1.20:11434/v1 oder https://openrouter.ai/api/v1.",
@@ -2009,7 +2006,6 @@
       "imagesReportedNo": "Nimmt keine Bilder an (vom Server gemeldet)",
       "imagesOf": "Bilder bei {name}",
       "levels": "Aufwandsstufen, niedrigste zuerst",
-      "saveLevels": "Übernehmen",
       "removeTitle": "„{name}“ entfernen?",
       "removeBody": "Der Server und seine Modelle werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt.",
       "keyTitle": "Zugangsschlüssel",
@@ -2022,6 +2018,47 @@
       "remove": "Entfernen"
     },
     "providers": {
+      "add": {
+        "title": "Anbieter hinzufügen",
+        "description": "Ein Abo verbinden oder einen OpenAI-kompatiblen Server hinzufügen.",
+        "vendor": "Installieren und anmelden",
+        "endpoint": "OpenAI-kompatibler Server",
+        "endpointHint": "Ein eigener Rechner, ein Schul-Server oder ein Dienst wie OpenRouter.",
+        "cancel": "Abbrechen"
+      },
+      "search": {
+        "vendor": {
+          "claude": "Anthropic Abo CLI anmelden installieren aktualisieren",
+          "codex": "OpenAI ChatGPT Abo CLI anmelden installieren aktualisieren",
+          "abacusai": "Abacus ChatLLM RouteLLM Abo CLI anmelden installieren aktualisieren"
+        },
+        "endpoint": "OpenAI-kompatibler Server Endpunkt Adresse Schlüssel Modelle Ollama vLLM llama.cpp OpenRouter"
+      },
+      "models": {
+        "favorites": "Favoriten",
+        "hiddenGroup": "Ausgeblendet",
+        "favoritesCount": "keine Favoriten | ein Favorit | {n} Favoriten",
+        "hiddenCount": "keines ausgeblendet | eines ausgeblendet | {n} ausgeblendet",
+        "enableAll": "Alle einschalten",
+        "disableAll": "Alle ausschalten",
+        "filter": "Modelle filtern",
+        "filterPlaceholder": "Name oder Kennung",
+        "noMatch": "Kein Modell passt zum Filter.",
+        "allHidden": "Alle Modelle sind ausgeblendet. Der Anbieter erscheint nicht in der Modellauswahl.",
+        "offer": "{name} anbieten",
+        "added": "von dir hinzugefügt",
+        "name": "Name",
+        "remove": "{name} entfernen",
+        "addTitle": "Modell hinzufügen",
+        "addHint": "Für ein neues Modell vor dem nächsten Lesen oder eines, das der Server nicht auflistet. Es wird wie ein gelistetes angeboten.",
+        "addIdentifier": "Kennung des Modells",
+        "addName": "Name (optional)",
+        "addButton": "Hinzufügen",
+        "addProblem": {
+          "empty": "Gib die Kennung des Modells an.",
+          "listed": "Dieses Modell ist schon in der Liste."
+        }
+      },
       "row": {
         "update": "Update"
       },
@@ -2323,6 +2360,44 @@
         "after": "Neu",
         "added": "Wird angefügt",
         "removed": "Wird entfernt"
+      }
+    },
+    "knowledge": {
+      "limits": "Grenzen",
+      "invalidCount": "Gib eine ganze Zahl ab 1 ein.",
+      "sources": {
+        "title": "Erlaubte Quellen",
+        "none": "Keine Quelle erlaubt",
+        "noneHint": "Die Wissensbasis ruft nichts ab, bis du eine Quelle erlaubst.",
+        "add": "Adresse der Quelle",
+        "addButton": "Erlauben",
+        "remove": "{source} entfernen",
+        "hint": "Die Wissensbasis ruft nur die hier aufgeführten Adressen ab: Eine erlaubte Seite erlaubt weder ihre Nachbarn noch die Seiten darunter. Gilt für die ganze Vault, auf allen Geräten."
+      },
+      "revisions": {
+        "title": "Überarbeitungen",
+        "hint": "Wie oft ein abgelehnter Vorschlag überarbeitet werden darf, bevor er aufgegeben wird."
+      },
+      "archiveAge": {
+        "title": "Alter des Archivberichts (Tage)",
+        "hint": "Nach wie vielen Tagen der Bericht, wo die archivierten Kopien liegen, als veraltet gilt."
+      },
+      "freshness": {
+        "title": "Gültigkeit je Aussageart (Tage)",
+        "never": "Standard: läuft nie ab",
+        "defaultDays": "Standard: {days} Tage",
+        "placeholder": "Standard",
+        "hint": "Eine Aussage, die älter als ihre Gültigkeit ist, wird erneut geprüft oder mit einem Hinweis gezeigt. Lass ein Feld leer, um den Standard zu nutzen."
+      },
+      "claimTypes": {
+        "definition": "Definition",
+        "formula": "Formel",
+        "measured_value": "Messwert",
+        "event": "Ereignis",
+        "software_behaviour": "Softwareverhalten",
+        "procedure": "Vorgehen",
+        "assessment": "Bewertung",
+        "opinion": "Meinung"
       }
     },
     "messageHistory": {
@@ -2861,7 +2936,8 @@
       "disabled": "Die Erweiterung ist deaktiviert.",
       "notReady": "Die Erweiterung ist auf diesem Gerät noch nicht bereit."
     },
-    "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal."
+    "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal.",
+    "answerFailed": "Die Antwort ließ sich nicht übermitteln."
   },
   "actions": {
     "wm": {
@@ -3093,6 +3169,9 @@
         "change": "Seite im Gedächtnis ändern",
         "remove": "Seite aus dem Gedächtnis entfernen"
       },
+      "knowledge": {
+        "set": "Wissensbasis einstellen"
+      },
       "localData": {
         "clear": "Eine Art von Daten auf diesem Gerät löschen",
         "clearAll": "Alles löschen, was auf diesem Gerät gelöscht werden darf"
@@ -3101,7 +3180,11 @@
         "setEnabled": "Anbieter ein- oder ausschalten",
         "setDisplayName": "Anzeigenamen eines Anbieters festlegen",
         "signOut": "Anbieter abmelden",
-        "setConnection": "Adresse oder Schlüssel eines Servers ändern"
+        "setConnection": "Adresse oder Schlüssel eines Servers ändern",
+        "setModelsHidden": "Modelle eines Anbieters ein- oder ausblenden",
+        "addModel": "Modell zu einem Anbieter hinzufügen",
+        "renameModel": "Hinzugefügtes Modell umbenennen",
+        "removeModel": "Hinzugefügtes Modell entfernen"
       }
     },
     "scopes": {
@@ -3922,7 +4005,7 @@
       "replaceSameVersion": "Die Fassung {version} ist schon mit anderem Inhalt in der Vault. Welche läuft, wäre dann zufällig; installieren ersetzt sie auf allen Geräten.",
       "confirmReplace": "Vorhandene Fassung ersetzen",
       "permissions": "Berechtigungen",
-      "groupWide": "Weitreichend: enthält eine Berechtigung für alles dieser Art",
+      "groupWarn": "Mit Vorsicht: enthält eine Berechtigung für alles dieser Art oder für ein Programm auf diesem Computer oder ein Gerät in deinem Netzwerk",
       "groupCount": "{granted} von {total} angehakt",
       "agentTools": {
         "title": "Werkzeuge für den Agenten",
@@ -3991,6 +4074,12 @@
         "destructive": "löscht oder ist nicht rückgängig zu machen"
       },
       "everyMethod": "alle Anfragen",
+      "addressClass": {
+        "loopback": "Ein Programm auf diesem Computer",
+        "localNetwork": "Ein Gerät in deinem Netzwerk"
+      },
+      "allPorts": "{label}, jeder Port",
+      "unencrypted": "Die Verbindung ist nicht verschlüsselt.",
       "contactsGroup": "Kontakte der Gruppe „{name}“",
       "peers": {
         "description": "Kanäle zu derselben Erweiterung auf Geräten anderer Vaults öffnen. Mitspieler können bei direkter Verbindung die Netzwerkadresse dieses Geräts sehen."
@@ -4025,6 +4114,10 @@
       "byAgent": "Ausgelöst durch einen Aufruf des Agenten.",
       "targetMissing": "Die Erweiterung, deren Daten angefragt werden, ist nicht installiert.",
       "shellWarning": "Achtung: Mit dieser Berechtigung kann die Erweiterung Programme auf diesem Gerät ausführen.",
+      "loopbackWarning": "Achtung: Die Erweiterung würde ein Programm auf diesem Computer erreichen, das HaexVault nicht kontrolliert. Erlaube es nur, wenn du weißt, um welches Programm es geht.",
+      "loopbackAllPortsWarning": "Achtung: Die Erweiterung würde jedes Programm auf diesem Computer erreichen, das auf irgendeinem Port lauscht. HaexVault kontrolliert keines davon. Erlaube es nur, wenn du der Erweiterung alle anvertraust.",
+      "localNetworkWarning": "Achtung: Die Erweiterung würde ein Gerät in deinem Netzwerk erreichen, das HaexVault nicht kontrolliert. Erlaube es nur, wenn du weißt, um welches Gerät es geht.",
+      "localNetworkAllPortsWarning": "Achtung: Die Erweiterung würde jeden Dienst eines Geräts in deinem Netzwerk erreichen, auf jedem Port. HaexVault kontrolliert keinen davon. Erlaube es nur, wenn du der Erweiterung alle anvertraust.",
       "remember": "Merken",
       "scopeVault": "Gilt dann auf allen deinen Geräten.",
       "scopeDevice": "Gilt dann nur auf diesem Gerät. Auf deinen anderen Geräten fragt HaexVault erneut.",
@@ -4066,7 +4159,11 @@
       "console": "Konsole ({count})",
       "loadTitle": "Erweiterung im Entwicklermodus laden",
       "loadHint": "Unsigniert vom Entwicklungsserver auf diesem Gerät. Tabellen, Berechtigungen und Speicher bleiben auf diesem Gerät und gehen beim Entladen.",
-      "load": "Laden"
+      "load": "Laden",
+      "level": {
+        "error": "Fehler",
+        "warn": "Warnung"
+      }
     },
     "storageDialog": {
       "title": {
@@ -4410,7 +4507,8 @@
         "page": "Seite {page} von {pages}",
         "zoomIn": "Vergrößern",
         "zoomOut": "Verkleinern"
-      }
+      },
+      "zoom": "Bild {name} vergrößern"
     },
     "info": {
       "name": "Name",
@@ -4954,8 +5052,7 @@
       "show": "Seitenleiste zeigen",
       "hide": "Seitenleiste ausblenden",
       "all": "Alle Kontakte",
-      "sync": "Telefon-Abgleich",
-      "settings": "Einstellungen"
+      "sync": "Telefon-Abgleich"
     },
     "search": {
       "placeholder": "Kontakte durchsuchen",
@@ -5623,7 +5720,7 @@
       },
       "folderUnknown": "Verschlüsselter Ordner",
       "sourcesUnavailable": "Andere Geräte oder empfangene Freigaben konnten nicht geladen werden.",
-      "retrySources": "Erneut versuchen",
+      "retrySources": "Geräte und Freigaben erneut laden",
       "folderDescription": "Verschlüsselter Ordner in „{storage}“ · {status} · {reach}",
       "folderDescriptionDevice": "Verschlüsselter Ordner auf diesem Gerät · {status} · {reach}",
       "reach": {

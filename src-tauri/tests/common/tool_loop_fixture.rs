@@ -18,6 +18,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use haex_lib::adapters::cli_delegate::DelegateVendor;
 use haex_lib::adapters::types::{ChatRequest, ToolCall as LlmToolCall, ToolSpec};
 use haex_lib::adapters::{
     AdapterError, AdapterStream, ProviderAdapter, ProviderModel, StreamChunk, StreamError,
@@ -148,6 +149,7 @@ pub fn seed_thread(db: &Database, thread_id: Uuid, user_message_id: Uuid) {
 pub struct StubAdapter {
     steps: StdMutex<VecDeque<Vec<Result<StreamChunk, StreamError>>>>,
     requests: Arc<StdMutex<Vec<ChatRequest>>>,
+    delegate: Option<DelegateVendor>,
 }
 
 impl StubAdapter {
@@ -155,6 +157,18 @@ impl StubAdapter {
         Self {
             steps: StdMutex::new(steps.into()),
             requests: Arc::default(),
+            delegate: None,
+        }
+    }
+
+    /// Like `new`, but the adapter reports itself as the CLI delegate `vendor`.
+    pub fn delegate(
+        vendor: DelegateVendor,
+        steps: Vec<Vec<Result<StreamChunk, StreamError>>>,
+    ) -> Self {
+        Self {
+            delegate: Some(vendor),
+            ..Self::new(steps)
         }
     }
 
@@ -205,6 +219,10 @@ impl ProviderAdapter for StubAdapter {
             }
         });
         Ok(AdapterStream::new(rx, task.abort_handle()))
+    }
+
+    fn delegate_vendor(&self) -> Option<DelegateVendor> {
+        self.delegate
     }
 }
 

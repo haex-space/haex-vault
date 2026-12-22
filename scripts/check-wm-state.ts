@@ -7,6 +7,12 @@
 // T051/T052). Geometry and hydration live in check-wm-geometry.ts, the persistence queue in
 // check-wm-persistence.ts (split per plan.md Complexity Tracking, T059), the focus rule of the
 // reducers in check-wm-focus.ts.
+//
+// Maintainability exception (spaex 500-LoC rule): 31 reducer and tab cases; after the split into
+// the files named above the cases alone are still a few lines over, because the multi-instance
+// cases of User Story 7 need the reducer setup of this file. Split plan: move the multi-instance
+// sections (`freshMultiState`, `freshShippedState` and their cases) to
+// `check-wm-multi-instance.ts`, added to `check:wm-state`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

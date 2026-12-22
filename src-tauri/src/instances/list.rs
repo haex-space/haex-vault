@@ -1,6 +1,7 @@
 //! `list_instances` — directory scan under `<AppLocalData>/vaults/`.
 
 use std::fs;
+use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use tauri::{AppHandle, State};
@@ -27,12 +28,21 @@ pub fn active_instance_name(state: State<'_, AppState>) -> Result<Option<String>
 #[tauri::command]
 pub async fn list_instances(app: AppHandle) -> Result<Vec<InstanceInfo>> {
     let dir = vault_paths(&app)?.vaults_dir();
+    tauri::async_runtime::spawn_blocking(move || scan(&dir))
+        .await
+        .map_err(|e| HaexError::Io {
+            reason: format!("vault list task failed: {e}"),
+        })?
+}
+
+/// The vaults in `dir`, newest first.
+fn scan(dir: &Path) -> Result<Vec<InstanceInfo>> {
     if !dir.exists() {
         return Ok(vec![]);
     }
 
     let mut out: Vec<InstanceInfo> = Vec::new();
-    for entry in fs::read_dir(&dir).map_err(HaexError::from)? {
+    for entry in fs::read_dir(dir).map_err(HaexError::from)? {
         let entry = entry.map_err(HaexError::from)?;
         let folder = entry.path();
         let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {

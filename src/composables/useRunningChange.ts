@@ -2,11 +2,15 @@ import { ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import {
   changeWithRunning,
+  escalateUntilSettled,
   type ChangeResult,
   type RunningAnswer,
   type RunningChoice,
   type RunningWork,
 } from '~/lib/extensions/runningChange'
+
+/** How often "end now" is sent again until the change is over. */
+const ESCALATE_EVERY_MS = 250
 
 /**
  * The question before a disable, an update or a removal of an extension whose backend still runs
@@ -19,15 +23,21 @@ export function useRunningChange() {
   const work = ref<RunningWork | null>(null)
   const name = ref('')
   let extension = ''
+  let activeChangeId = ''
+  /** Settles when the change in flight is over, for the repeats of "end now". */
+  let inFlight: Promise<unknown> | null = null
+  let endingChangeId = ''
   let answer: ((value: RunningAnswer) => void) | null = null
 
   /** Runs `act` for `extensionId` after asking when needed; `done` is false when cancelled. */
   async function runAsync<T>(
     extensionId: string,
     extensionName: string,
-    act: (running: RunningChoice | undefined) => Promise<T>,
+    act: (running: RunningChoice | undefined, changeId: string) => Promise<T>,
   ): Promise<ChangeResult<T>> {
     extension = extensionId
+    const changeId = crypto.randomUUID()
+    activeChangeId = changeId
     name.value = extensionName
     try {
       return await changeWithRunning<T>({
@@ -43,13 +53,17 @@ export function useRunningChange() {
           }),
         act: (running) => {
           phase.value = running === 'wait' ? 'waiting' : 'idle'
-          return act(running)
+          const change = act(running, changeId)
+          inFlight = change
+          return change
         },
       })
     } finally {
       phase.value = 'idle'
       work.value = null
       answer = null
+      inFlight = null
+      if (activeChangeId === changeId) activeChangeId = ''
     }
   }
 
@@ -61,7 +75,20 @@ export function useRunningChange() {
 
   /** "End now" while the change waits for the running calls. */
   async function endNowAsync() {
-    await invoke('extension_change_escalate', { extensionId: extension })
+    if (!inFlight) return
+    const extensionId = extension
+    const changeId = activeChangeId
+    if (!changeId || endingChangeId === changeId) return
+    endingChangeId = changeId
+    try {
+      await escalateUntilSettled(
+        inFlight,
+        () => invoke('extension_change_escalate', { extensionId, changeId }),
+        ESCALATE_EVERY_MS,
+      )
+    } finally {
+      if (endingChangeId === changeId) endingChangeId = ''
+    }
   }
 
   return { phase, work, name, runAsync, choose, endNowAsync }

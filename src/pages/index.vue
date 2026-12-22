@@ -117,7 +117,9 @@ async function chooseLanguage(value: string) {
   try {
     await language.showAsync(value)
   } catch (error) {
-    console.error('[settings] changing the language failed', error)
+    toast.error(t('landing.languageFailed'), {
+      description: error instanceof Error ? error.message : String(error),
+    })
   }
 }
 

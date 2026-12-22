@@ -54,9 +54,12 @@ provider: grants, default model, profile membership, favorites); the row, its id
 The tools keep no sign-in file of their own (a fresh configuration folder per run), so no file is deleted. A connect writes the
 credentials into the same row again.
 
-## Stage E (direction, see research R6)
+## Stage E (decided, see research R6)
 
-| Where                                                           | Field                      | Meaning                                                                 |
-| --------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
-| preference `providers.hidden_models.<providerId>` (vault scope) | JSON list of model ids     | models hidden from the picker; kept when a refresh no longer lists them |
-| `models.user_added`                                             | INTEGER NOT NULL DEFAULT 0 | 1 for a model the person added; a refresh keeps these rows              |
+| Where                                                           | Field                        | Meaning                                                                                                                                                             |
+| --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| preference `providers.hidden_models.<providerId>` (vault scope) | JSON list of model ids       | models hidden from every offer; kept when a refresh no longer lists them; the preference is removed when the list empties and when the provider is removed (FR-019) |
+| `models.source_kind`                                            | TEXT, new value `user_added` | a model the person added; a refresh keeps these rows; no new column and no migration                                                                                |
+
+The model id of an added model is `<providerId>:<identifier>`, as for a listed one, so a model the provider lists later takes
+the row over (the refresh rewrites it as `provider`). The payload of `list_provider_models` gains `hidden` and `userAdded`.

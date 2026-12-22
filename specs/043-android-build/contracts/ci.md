@@ -24,11 +24,14 @@ Der Job `documentation` führt zusätzlich `pnpm check:e2e-exclusions` und
   ganze CI, auch die Android-Jobs) und `workflow_dispatch` (zum Prüfen der Signatur ohne
   Release-Anhang).
 - Schritte: wie `android-build`, aber `pnpm tauri android build --apk --split-per-abi --target
-aarch64 --target x86_64` (Release); vorher den Keystore aus den Geheimnissen nach
-  `$RUNNER_TEMP` und `src-tauri/gen/android/keystore.properties` (von git ignoriert) schreiben,
-  nach dem Bau beide löschen; danach `apksigner verify --print-certs` gegen den erwarteten
-  Fingerabdruck des Zertifikats (Variable `ANDROID_CERT_SHA256`, öffentlich): genau ein
-  Unterzeichner, genau dieser Fingerabdruck.
+aarch64 --target x86_64` (Release) ohne Schlüssel; das Ergebnis sind unsignierte APKs. Ein
+  eigener Job `sign` (Issue #1336, SEC-12), der keinen Code auscheckt und nichts aus dem Projekt
+  ausführt, lädt sie herunter, schreibt den Keystore aus den Geheimnissen nach `$RUNNER_TEMP`,
+  richtet die APKs mit `zipalign -P 16` aus, signiert sie mit `apksigner sign` und löscht den
+  Keystore; danach `apksigner verify --print-certs` gegen den erwarteten Fingerabdruck des
+  Zertifikats (Variable `ANDROID_CERT_SHA256`, öffentlich): genau ein Unterzeichner, genau dieser
+  Fingerabdruck. So läuft kein Build-Skript, Gradle-Plugin oder npm-Paket, solange der Schlüssel
+  auf der Platte liegt.
 - Geheimnisse: `ANDROID_KEY_BASE64` (Keystore, Base64), `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD` (PKCS12: ein Passwort für Keystore und Schlüssel). Fehlen sie oder die
   Variable, scheitert der Workflow im ersten Schritt; es entsteht nie ein unsigniertes oder mit

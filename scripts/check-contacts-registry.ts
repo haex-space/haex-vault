@@ -53,12 +53,7 @@ test('every place has a title and the sidebar entry to the sync has a label in b
   }
 })
 
-test('the settings category no longer holds the phone sync, the app does', () => {
-  const settings = readFileSync(
-    new URL('../src/components/settings/ContactsView.vue', import.meta.url),
-    'utf8',
-  )
-  assert.ok(!settings.includes('PhoneSetting'), 'the phone sync left settings')
+test('the phone sync lives in the app, not in the settings', () => {
   const app = readFileSync(
     new URL('../src/components/contacts/Sync.vue', import.meta.url),
     'utf8',

@@ -42,7 +42,8 @@ pub(super) async fn copy_inner(
         folder: sink.full_path(folder),
         replaces,
         // The plan listed the target for this run: a file it does not expect there is sent
-        // without looking for it in a storage first; one it expects (`replaces`) is checked.
+        // without looking for it in an object storage first; one it expects (`replaces`) is
+        // checked.
         known_free: !replaces,
         decrypts: target.rule.allow_decrypted,
     };

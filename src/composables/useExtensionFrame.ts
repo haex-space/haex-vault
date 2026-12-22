@@ -6,18 +6,20 @@ import type { ExtensionStatusChanged } from '@bindings/ExtensionStatusChanged'
 import type { FrameOpened } from '@bindings/FrameOpened'
 import {
   DEV_CONSOLE_LINES,
-  readConsoleForward,
   type DevConsoleLine,
 } from '~/lib/extensions/devConsole'
+import { forwardFrameWindowMessage } from '~/lib/extensions/frameConsole'
 import { ALL_ACTIONS } from '~/lib/actions/catalog'
 import {
   FrameEventQueue,
+  openedSocket,
   encodeBytes,
   eventMessage,
   readRequest,
   type FrameEvent,
 } from '~/lib/extensions/bridge'
 import { readyFrames } from '~/lib/extensions/agentFrames'
+import { frameSessions } from '~/lib/extensions/frameSessions'
 import { mcpPortMessage, readMcpMessage } from '~/lib/extensions/mcpRelay'
 import {
   navigateMessage,
@@ -178,6 +180,9 @@ export function useExtensionFrame(
       error: { code: 1000, message: errString(e) },
     }))
     port.postMessage(response)
+    // Events of a new connection may go on now; a page loaded anew meanwhile never learns it.
+    const handle = openedSocket(request.method, response)
+    if (handle !== null && sdkPort === port) events.learn(handle)
   }
 
   /** One handshake attempt: a fresh channel, since a port can be transferred only once. */
@@ -307,6 +312,7 @@ export function useExtensionFrame(
         return
       }
       frame = opened.frame
+      frameSessions.opened(extensionId, tab.tabId)
       dev.value = opened.dev
       events = new FrameEventQueue(
         opened.frame,
@@ -368,6 +374,7 @@ export function useExtensionFrame(
       await invoke('extension_frame_close', { frame: closing, keep }).catch(
         () => {},
       )
+    if (closing) frameSessions.closed(extensionId, tab.tabId)
   }
 
   /** "Neu laden": a new frame session and a fresh document. Reloads run one after the other: two
@@ -398,22 +405,16 @@ export function useExtensionFrame(
 
   // Console output of the extension counts only from this frame's own window.
   function onWindowMessage(event: MessageEvent): void {
-    if (!iframe.value || event.source !== iframe.value.contentWindow) return
-    if (dev.value) {
-      const line = readConsoleForward(event.data)
-      if (line)
+    forwardFrameWindowMessage(event, {
+      frame: iframe.value,
+      dev: dev.value,
+      extensionId,
+      onConsoleLine: (line) => {
         consoleLines.value = [...consoleLines.value, line].slice(
           -DEV_CONSOLE_LINES,
         )
-      return
-    }
-    const data = event.data as { type?: unknown } | null
-    if (
-      data &&
-      typeof data.type === 'string' &&
-      data.type.startsWith('haexspace:')
-    )
-      console.debug('[extension]', extensionId, data.type)
+      },
+    })
   }
   window.addEventListener('message', onWindowMessage)
 

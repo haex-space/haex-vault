@@ -6,7 +6,8 @@
 //! 3. a type that is no command is logged and ignored, never fatal,
 //! 4. the sender must be on the list (`notAllowed` once per sender, then only counted: `unlisted.rs`),
 //! 5. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
-//! 6. the `(sender, nonce)` (`replay`),
+//! 6. the `(sender, nonce)` (`replay` for the first copy; a later copy is dropped unlogged); a
+//!    nonce is spent once its command passed validity, whatever the answer,
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
@@ -50,11 +51,42 @@ pub struct Call<'a> {
 
 /// Work that may run only once the command is committed; it is given the id of the command's
 /// log row, which is `accepted-pending` until the work settles it.
-pub struct AfterCommit(Box<dyn FnOnce(i64) + Send + Sync>);
+pub struct AfterCommit {
+    work: Option<Box<dyn FnOnce(i64) + Send + Sync>>,
+    rollback: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
 
 impl AfterCommit {
     pub fn new(work: impl FnOnce(i64) + Send + Sync + 'static) -> Self {
-        Self(Box::new(work))
+        Self {
+            work: Some(Box::new(work)),
+            rollback: None,
+        }
+    }
+
+    pub(crate) fn with_rollback(
+        work: impl FnOnce(i64) + Send + Sync + 'static,
+        rollback: impl FnOnce() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            work: Some(Box::new(work)),
+            rollback: Some(Box::new(rollback)),
+        }
+    }
+
+    fn run(mut self, log_id: i64) {
+        self.rollback.take();
+        if let Some(work) = self.work.take() {
+            work(log_id);
+        }
+    }
+}
+
+impl Drop for AfterCommit {
+    fn drop(&mut self) {
+        if let Some(rollback) = self.rollback.take() {
+            rollback();
+        }
     }
 }
 
@@ -102,6 +134,8 @@ pub enum Dropped {
     /// The sender is not on the list and has had its one `notAllowed` result, or has no row of its
     /// own: the message is only counted (`unlisted.rs`, FR-009).
     Unlisted,
+    /// A replay nonce was already refused once; further copies are dropped without a result or log row.
+    Replay,
 }
 
 /// What the intake did with a message.
@@ -165,7 +199,7 @@ impl Intake {
 
     /// The host's periodic 60-second tick: the probe, which advances the durable clock high-water
     /// mark, then the refusals held while the store could not be written, then the removal of
-    /// results and read-only log rows older than 30 days. An error that
+    /// results, read-only log rows and rows of ignored messages older than 30 days. An error that
     /// [`StoreError::is_unavailable`] means the store still cannot be written. The caller owns the
     /// timer so tests can drive it with their manual clock.
     pub fn tick(&self) -> Result<i64, StoreError> {
@@ -260,8 +294,20 @@ impl Intake {
             ) {
                 Reply::Refused(reason)
             } else if tx.contains_nonce(&sender, &envelope.nonce)? {
+                if !tx.note_replay(&sender, &envelope.nonce)? {
+                    return Ok((Received::Dropped(Dropped::Replay), None));
+                }
                 Reply::Refused(Reason::Replay)
             } else {
+                // A refused command spends its nonce as well, so that a copy of it cannot run
+                // once the reason is gone (contracts/protocol.md, "Nonces"). The transaction lock
+                // prevents another command from inserting this nonce after the check above; if
+                // that invariant is broken, abort so no handler effect commits.
+                if !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)? {
+                    return Err(StoreError::Corrupt(
+                        "nonce appeared during command transaction",
+                    ));
+                }
                 match Command::parse(kind, &envelope.body) {
                     Err(reason) => Reply::Refused(reason),
                     Ok(command) => match self.handlers.get(&kind) {
@@ -284,15 +330,6 @@ impl Intake {
                     },
                 }
             };
-            if reply.is_accepted()
-                && !tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)?
-            {
-                // The transaction lock prevents another command from inserting this nonce after
-                // the check above. If that invariant is broken, abort so no handler effect commits.
-                return Err(StoreError::Corrupt(
-                    "nonce appeared during command transaction",
-                ));
-            }
             let (answer, after) = match reply {
                 Reply::Accepted(data) => (Some((Outcome::Accepted, None, data)), None),
                 Reply::Pending(data, after) => (Some((Outcome::Accepted, None, data)), Some(after)),
@@ -351,8 +388,8 @@ impl Intake {
             }
             answered => answered?,
         };
-        if let Some((AfterCommit(work), log_id)) = after {
-            work(log_id);
+        if let Some((work, log_id)) = after {
+            work.run(log_id);
         }
         Ok(received)
     }

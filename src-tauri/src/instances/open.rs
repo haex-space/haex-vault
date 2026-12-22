@@ -66,7 +66,16 @@ pub async fn open_instance_core<R: Runtime>(
     let app_local_data = get_app_local_data(app)?;
     let installation_id_file = installation_id_path(&app_local_data);
 
-    if !db_path.exists() {
+    let check_path = db_path.clone();
+    let (found, pending) = tauri::async_runtime::spawn_blocking(move || {
+        let pending = pending_marker.exists() || super::paused::is_paused(&check_path);
+        (check_path.exists(), pending)
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("vault check task failed: {e}"),
+    })?;
+    if !found {
         return Err(HaexError::NotFound {
             name: name.to_string(),
         });
@@ -74,7 +83,7 @@ pub async fn open_instance_core<R: Runtime>(
     // A pending marker means Genesis for this name never completed —
     // treat the file as non-instance until startup cleanup runs.
     // A vault whose link is paused is not an instance either, until the link has finished.
-    if pending_marker.exists() || super::paused::is_paused(&db_path) {
+    if pending {
         return Err(HaexError::NotFound {
             name: name.to_string(),
         });
@@ -115,11 +124,24 @@ pub async fn open_instance_core<R: Runtime>(
     )
     .await?;
 
-    // Spec 043: the fingerprint beside the vault, so an imported copy of it is recognised.
-    super::vault_id::write(&db_path, &candidate)?;
-    // Spec 112: a deletion of device-local data that the last run left half done is finished or undone
-    // before the vault is published, so no writer sees the folder in between.
-    crate::local_data::recover::recover_on_open(app, &candidate, name);
+    let (open_app, open_db, open_path, open_name) = (
+        app.clone(),
+        Arc::clone(&candidate),
+        db_path.clone(),
+        name.to_owned(),
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        // Spec 043: the fingerprint beside the vault, so an imported copy of it is recognised.
+        super::vault_id::write(&open_path, &open_db)?;
+        // Spec 112: a deletion of device-local data that the last run left half done is finished
+        // or undone before the vault is published, so no writer sees the folder in between.
+        crate::local_data::recover::recover_on_open(&open_app, &open_db, &open_name);
+        Ok::<_, HaexError>(())
+    })
+    .await
+    .map_err(|e| HaexError::Io {
+        reason: format!("vault open task failed: {e}"),
+    })??;
     state.install(
         ActiveInstanceHandle {
             name: name.to_string(),
@@ -169,7 +191,8 @@ pub async fn open_instance(
     emit_model_load_status(&app, &chat);
 
     // Refresh mtime so `list_instances` shows this instance at the top.
-    let _ = set_file_mtime(&db_path, FileTime::now());
+    let _ = tauri::async_runtime::spawn_blocking(move || set_file_mtime(&db_path, FileTime::now()))
+        .await;
 
     let info = InstanceInfo {
         name: name.clone(),

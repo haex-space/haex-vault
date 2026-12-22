@@ -67,9 +67,6 @@ impl PinnedFile {
     /// Downloads the file unless it is installed, reporting progress as the shared
     /// `model-download-progress` with `modelId` = `progress_id` and `total` bytes, then checks it.
     pub async fn download(&self, app: &AppHandle, progress_id: &str, total: u64) -> Result<()> {
-        if self.is_installed(app) {
-            return Ok(());
-        }
         self.download_with(app, progress_id, 0, total).await
     }
 
@@ -82,19 +79,34 @@ impl PinnedFile {
         before: u64,
         total: u64,
     ) -> Result<()> {
-        if self.is_installed(app) {
+        let (this, app_for_path) = (*self, app.clone());
+        let found = tauri::async_runtime::spawn_blocking(move || {
+            let path = this.path(&app_for_path)?;
+            Ok::<_, HaexError>((!this.is_installed_at(&path)).then_some(path))
+        })
+        .await
+        .map_err(|e| self.failed("check", e))??;
+        let Some(path) = found else {
             return Ok(());
-        }
-        let path = self.path(app)?;
+        };
         // From the check of the installation to the marker, one download of this file at a time; the
         // second one finds the file installed and returns.
         let lock = lock_of(&path);
         let _turn = lock.lock().await;
-        if self.is_installed_at(&path) {
+        let (this, checked) = (*self, path.clone());
+        let installed = tauri::async_runtime::spawn_blocking(move || {
+            if this.is_installed_at(&checked) {
+                return Ok(true);
+            }
+            if let Some(dir) = checked.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| this.failed("create the folder of", e))?;
+            }
+            Ok::<_, HaexError>(false)
+        })
+        .await
+        .map_err(|e| self.failed("check", e))??;
+        if installed {
             return Ok(());
-        }
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| self.failed("create the folder of", e))?;
         }
         let url = format!(
             "https://huggingface.co/{}/resolve/{}/{}",
@@ -119,12 +131,13 @@ impl PinnedFile {
             .map_err(|e| self.failed("check", e))?
             .map_err(|e| self.failed("check", e))?;
         if hash != self.sha256 {
-            let _ = std::fs::remove_file(&path);
+            let _ = tokio::fs::remove_file(&path).await;
             return Err(HaexError::SpeechFailed {
                 reason: format!("{} is damaged (its checksum does not match)", self.label),
             });
         }
-        std::fs::write(Self::checked_marker(&path), self.sha256)
+        tokio::fs::write(Self::checked_marker(&path), self.sha256)
+            .await
             .map_err(|e| self.failed("record the check of", e))
     }
 }

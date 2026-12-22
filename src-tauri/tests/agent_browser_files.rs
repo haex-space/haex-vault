@@ -2,7 +2,8 @@
 //! in `HaexVault/<vault>` of the downloads folder under the name the website gave it; one of 150 MB
 //! asks the user and, declined, is cancelled and never reaches the agent; an upload without file
 //! rights is refused alike for a file that is there and one that is not, and with them it asks like
-//! a submit, puts the file into the field and sends nothing by itself. Without a Chromium-based
+//! a submit, puts the file into the field and sends nothing by itself. A download no
+//! `browser.download` call follows is cancelled (issue #1336, SEC-6). Without a Chromium-based
 //! browser the test says so and stops.
 
 #[path = "common/agent_browser_fixture.rs"]
@@ -10,6 +11,8 @@
 mod agent_browser_fixture;
 #[path = "common/agent_browser_scene.rs"]
 mod agent_browser_scene;
+
+use std::time::Duration;
 
 use serde_json::{json, Value};
 
@@ -140,4 +143,61 @@ async fn an_agent_downloads_and_uploads_within_its_rights() {
         .await
         .expect_err("plan");
     assert_eq!(plan.code, "plan_mode");
+}
+
+/// A page cannot fill the disk with a download no call asked for: the browser cancels it and
+/// removes what arrived, while the website still sends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_download_no_call_follows_is_cancelled() {
+    let Some(scene) = scene_with(true, SiteLevel::Operate).await else {
+        return;
+    };
+    let page = files_page(&scene).await;
+    let tab = page.result["tab"].as_str().unwrap().to_owned();
+    let work = scene
+        .browser
+        .downloads_dir()
+        .await
+        .expect("the browser runs");
+
+    // A plain click, not `browser.download`: the website starts 150 MB and holds the line open.
+    let big = element(&page, "Großen Download starten");
+    let click = scene
+        .auto("browser.click", json!({ "tab": tab, "element": big }))
+        .await;
+    assert!(
+        click.is_ok()
+            || click
+                .as_ref()
+                .is_err_and(|error| error.code == "page_timeout"),
+        "the click only times out while the cancelled download keeps navigation open: {click:?}"
+    );
+    for _ in 0..100 {
+        if scene.site.count("GET", "/big.bin") > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(
+        scene.site.count("GET", "/big.bin") > 0,
+        "the download began"
+    );
+    // The first 64 KB arrive at once; without the cancel they stay for the minute the site holds.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let mut left = Vec::new();
+    for _ in 0..50 {
+        left = std::fs::read_dir(&work)
+            .expect("the browser download directory remains available")
+            .map(|entry| {
+                entry
+                    .expect("download directory entry is readable")
+                    .file_name()
+            })
+            .collect();
+        if left.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    assert!(left.is_empty(), "the browser kept {left:?}");
 }

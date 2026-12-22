@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use std::ops::ControlFlow;
 
 use haex_crdt::sqlparser::ast::{
-    AlterTableOperation, ColumnOption, Expr, ObjectName, ObjectNamePart, ObjectType, Query,
-    SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit, Visitor,
+    AlterTableOperation, ColumnDef, ColumnOption, Expr, ObjectName, ObjectNamePart, ObjectType,
+    Query, SetExpr, Statement, TableConstraint, TableFactor, TableObject, Visit, Visitor,
 };
 
 use super::ast_check::{check_words, table_name};
@@ -153,19 +153,20 @@ fn only_own_tables(statement: &Statement, own: &TablePrefix) -> Result<(), Bridg
     }
 }
 
+/// The tables the `REFERENCES` options of `column` name.
+fn referenced_by(column: &ColumnDef) -> impl Iterator<Item = &ObjectName> {
+    column.options.iter().filter_map(|o| match &o.option {
+        ColumnOption::ForeignKey(fk) => Some(&fk.foreign_table),
+        _ => None,
+    })
+}
+
 /// `REFERENCES` only to own tables (a foreign key to haex-vault's tables would tie their deletes).
 fn check_references(statement: &Statement, own: &TablePrefix) -> Result<(), BridgeError> {
     let Statement::CreateTable(create) = statement else {
         return Ok(());
     };
-    let columns = create
-        .columns
-        .iter()
-        .flat_map(|c| &c.options)
-        .filter_map(|o| match &o.option {
-            ColumnOption::ForeignKey(fk) => Some(&fk.foreign_table),
-            _ => None,
-        });
+    let columns = create.columns.iter().flat_map(referenced_by);
     let constraints = create.constraints.iter().filter_map(|c| match c {
         TableConstraint::ForeignKey(fk) => Some(&fk.foreign_table),
         _ => None,
@@ -225,8 +226,13 @@ fn check_statement(
             let table = own_table(&alter.name, own)?;
             for operation in &alter.operations {
                 match operation {
-                    AlterTableOperation::AddColumn { .. }
-                    | AlterTableOperation::DropColumn { .. }
+                    // The same `REFERENCES` rule as in `CREATE TABLE`.
+                    AlterTableOperation::AddColumn { column_def, .. } => {
+                        for referenced in referenced_by(column_def) {
+                            own_table(referenced, own)?;
+                        }
+                    }
+                    AlterTableOperation::DropColumn { .. }
                     | AlterTableOperation::RenameColumn { .. } => {}
                     AlterTableOperation::RenameTable { table_name: to } => {
                         let to = match to {

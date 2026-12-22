@@ -240,6 +240,9 @@ use providers::connect::{
     cancel_cli_delegate_connect, cli_delegate_unverified_approvals, connect_cli_delegate,
     submit_cli_delegate_code, DelegateConnectState,
 };
+use providers::provider_models::{
+    add_provider_model, remove_provider_model, rename_provider_model, set_provider_models_hidden,
+};
 use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
 use providers::set_connection::set_provider_connection;
 use providers::sign_out::sign_out_cli_delegate;

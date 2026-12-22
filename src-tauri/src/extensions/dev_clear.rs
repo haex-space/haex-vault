@@ -34,6 +34,7 @@ fn release(db: &VaultDb, host: &ExtensionHost, device: Uuid, id: Uuid) -> Result
     host.notifications.close_all(id);
     host.mail_watches.end_all(id);
     host.shells.end_all(id);
+    host.sockets.end_extension(id);
     host.peers.end_all(id);
     reconcile(db, host, device, unix_millis(std::time::SystemTime::now())).map(drop)
 }
@@ -83,6 +84,7 @@ impl Owner for DevExtensionsOwner {
             self.host.notifications.close_all(*id);
             self.host.mail_watches.end_all(*id);
             self.host.shells.end_all(*id);
+            self.host.sockets.end_extension(*id);
             self.host.peers.end_all(*id);
         }
         if !unloaded.is_empty() {

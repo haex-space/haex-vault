@@ -106,7 +106,7 @@ pub fn rename(path: &Path, new_name: &str, own: &OwnPlaces) -> Result<Entry, Fil
 }
 
 /// Whether two spellings name the same entry (case-insensitive file systems).
-fn same_entry(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_entry(a: &Path, b: &Path) -> bool {
     match (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b)) {
         #[cfg(unix)]
         (Ok(a), Ok(b)) => {

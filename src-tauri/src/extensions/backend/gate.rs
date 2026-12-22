@@ -34,6 +34,8 @@ struct State {
     entered: usize,
     /// A change is being applied: nobody enters.
     applying: bool,
+    /// The UI operation that owns an escalation, when this change was started from a question.
+    operation_id: Option<Uuid>,
     /// Calls waiting for a change to finish.
     waiting: usize,
     /// Changes whenever a backend transition starts or finishes.
@@ -205,9 +207,14 @@ impl Gate {
     /// A waiting change of `extension` stops waiting: its running calls are cancelled. Does
     /// nothing when no change is being applied, so a stray call cannot cancel the next call.
     pub fn escalate(&self, extension: Uuid) {
+        self.escalate_for(extension, None);
+    }
+
+    /// Escalates only the change that owns `operation_id`.
+    pub fn escalate_for(&self, extension: Uuid, operation_id: Option<Uuid>) {
         let gate = self.of(extension);
         let state = gate.state();
-        if state.applying {
+        if state.applying && state.operation_id == operation_id {
             gate.cancel.store(true, Ordering::Release);
         }
         drop(state);
@@ -224,6 +231,17 @@ impl Gate {
     /// cancels the running calls first, `Wait` lets them finish. Calls waiting to enter during the
     /// change are cancelled. Returns what `change` returns.
     pub fn change<R>(&self, extension: Uuid, mode: ChangeMode, change: impl FnOnce() -> R) -> R {
+        self.change_for(extension, mode, None, change)
+    }
+
+    /// Applies a change with an optional owner for user initiated escalation.
+    pub fn change_for<R>(
+        &self,
+        extension: Uuid,
+        mode: ChangeMode,
+        operation_id: Option<Uuid>,
+        change: impl FnOnce() -> R,
+    ) -> R {
         let gate = self.of(extension);
         let mut state = gate.state();
         // Another change on the same extension goes first.
@@ -234,6 +252,7 @@ impl Gate {
                 .unwrap_or_else(PoisonError::into_inner);
         }
         state.applying = true;
+        state.operation_id = operation_id;
         state.generation = state.generation.wrapping_add(1);
         if mode == ChangeMode::End {
             gate.cancel.store(true, Ordering::Release);
@@ -268,6 +287,7 @@ impl Drop for Restore<'_> {
         }
         state.generation = state.generation.wrapping_add(1);
         state.applying = false;
+        state.operation_id = None;
         drop(state);
         self.0.changed.notify_all();
     }

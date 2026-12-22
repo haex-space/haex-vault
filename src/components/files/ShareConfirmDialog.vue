@@ -7,10 +7,12 @@
  * its buttons answer it; Escape does nothing (spec 065 FR-042).
  */
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'vue-sonner'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { FileShareConfirmRequest } from '@bindings/FileShareConfirmRequest'
 
 const { t } = useI18n()
+const { errString } = useErrorString()
 const queue = ref<FileShareConfirmRequest[]>([])
 const current = computed(() => queue.value[0])
 const CONFIRM_TIMEOUT_MS = 120_000
@@ -55,7 +57,10 @@ async function answerAsync(confirmed: boolean) {
     requestId: request.requestId,
     confirmed,
   }).catch((error: unknown) => {
-    console.error('[files] answering the share confirmation failed', error)
+    toast.error(t('errors.answerFailed'), {
+      id: 'file-share-confirm-answer',
+      description: errString(error),
+    })
   })
 }
 </script>

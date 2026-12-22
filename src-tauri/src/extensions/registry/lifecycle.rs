@@ -139,13 +139,14 @@ pub fn reconcile(
     Ok(changed)
 }
 
-/// Ends everything an extension has running in this process: its file and mail watches, shells
-/// and channels, and closes its notifications. Shared by the end of an extension and by a backend
+/// Ends everything an extension has running in this process: its file and mail watches, shells,
+/// sockets and channels, and closes its notifications. Shared by the end of an extension and by a backend
 /// host call that finished after such an end (`backend/host_runner.rs`).
 pub fn end_running(host: &ExtensionHost, extension_id: Uuid) {
     host.fs.watches.end_all(extension_id);
     host.mail_watches.end_all(extension_id);
     host.shells.end_all(extension_id);
+    host.sockets.end_extension(extension_id);
     host.peers.end_all(extension_id);
     host.notifications.close_all(extension_id);
 }

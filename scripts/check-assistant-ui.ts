@@ -1,5 +1,13 @@
 // Spec 066 T027: the assistant's settings in the interface. Every device setting of data-model.md
 // has a German and an English label, and its pages sit under KI → Sprache (`ai/speech`).
+//
+// Maintainability exception (spaex 500-LoC rule): 28 tests that read the assistant's pages, tones,
+// toggle and transcript (spec 066) as text and compare them with data-model.md and the Rust enums;
+// they share the readers `read`, `localeText`, `dataModelKeys`, `rustTones` and `rustTextEnum`.
+// Split plan: move the readers to `scripts/lib/assistant-ui.ts`, the toggle tests (from `the toggle
+// shows every phase` to `the window gives Berlin's winter UTC offset`) to
+// `check-assistant-toggle.ts`, and the transcript tests (`rustTextEnum` and the T127 cases) to
+// `check-assistant-transcript.ts`; `check:assistant` picks them up by its glob.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -556,11 +564,10 @@ test('the chat shows the transcript of a spoken session and searches transcripts
     app.includes('v-if="transcriptOpen && activeIsVoice && activeThreadId"'),
     'only a spoken session shows a transcript',
   )
-  assert.ok(app.includes('v-model:transcript="transcriptOpen"'))
+  assert.ok(app.includes('@transcript="transcriptOpen = !transcriptOpen"'))
   assert.ok(app.includes('@open-transcript="openTranscript"'))
-  const header = read('src/components/chat/AgentHeader.vue')
-  assert.match(header, /v-if="session\?\.origin === 'voice'"\s+variant="ghost"/)
-  assert.match(header, /:aria-pressed="transcript"/)
+  const header = read('src/lib/chat/header.ts')
+  assert.match(header, /voiceSession[\s\S]*'transcript'[\s\S]*transcriptOpen/)
   const view = read('src/components/chat/VoiceTranscript.vue')
   assert.ok(view.includes("'assistant_transcript_list'"))
   assert.ok(view.includes("'assistant-transcript'"))

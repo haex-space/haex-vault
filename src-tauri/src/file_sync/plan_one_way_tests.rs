@@ -313,3 +313,27 @@ fn folders_come_first_and_deletions_last() {
         ]
     );
 }
+
+#[test]
+fn a_file_the_source_cannot_read_is_not_deleted_at_the_target() {
+    let plan = Case::new(
+        unreadable(&[], "x"),
+        listing(&[("x", 1, 9)]),
+        vec![row("x", seen(1, 1), seen(1, 9))],
+    )
+    .mode(SyncRuleDeleteMode::Mirror)
+    .plan();
+    assert_eq!(plan.steps, []);
+}
+
+#[test]
+fn a_file_the_target_cannot_read_is_neither_replaced_nor_forgotten() {
+    let plan = Case::new(
+        listing(&[("x", 2, 2)]),
+        unreadable(&[], "x"),
+        vec![row("x", seen(1, 1), seen(1, 9))],
+    )
+    .mode(SyncRuleDeleteMode::Mirror)
+    .plan();
+    assert_eq!(plan.steps, []);
+}
