@@ -24,12 +24,14 @@ let openFrames = 0
  * panels share (`composables/useFilesSplit.ts`): the tab location, the sources, the sidebar and the
  * transfer bar.
  */
+import { onVaultTablesChanged } from '~/composables/useVaultData'
 
 const { t } = useI18n()
 const prefs = useFilesPrefs()
 const { sourcesAsync, releaseTabAsync } = useFiles()
 
 const sources = useAsyncState(() => sourcesAsync(), null)
+onVaultTablesChanged(['haex_contacts*'], () => void sources.execute())
 // Spec 064: the drive list stays live while a frame is open; until its first message the sources'
 // drives stand in.
 const liveDrives = useFilesDrives()

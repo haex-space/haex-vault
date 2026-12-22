@@ -100,7 +100,11 @@ pub async fn known(
                     continue;
                 }
                 let rows = received::of_vault(q, &hex(&card.card.vault))?;
-                let contact_name = crate::contacts::store::load(q, &contact_id)?.name;
+                let contact_name = match crate::contacts::store::load(q, &contact_id) {
+                    Ok(contact) => contact.name,
+                    Err(HaexError::ContactsNotFound) => continue,
+                    Err(error) => return Err(error),
+                };
                 found.push((contact_id, card, contact_name, rows));
             }
             Ok(found)
@@ -135,7 +139,11 @@ pub async fn query(
             }
             // The devices of all stored cards of the vault, not of one (spec 060).
             let addresses = cards::addresses(q, &card.card.vault)?;
-            let contact_name = crate::contacts::store::load(q, &id)?.name;
+            let contact_name = match crate::contacts::store::load(q, &id) {
+                Ok(contact) => contact.name,
+                Err(HaexError::ContactsNotFound) => return Ok(None),
+                Err(error) => return Err(error),
+            };
             Ok(Some((card, addresses, contact_name)))
         })
         .await
