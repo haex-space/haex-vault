@@ -24,6 +24,8 @@ export interface E2EEnv {
   marker: string
   /** Keep the material of passing scenarios too. */
   keep: boolean
+  /** A scenario the machine lacks a tool for fails instead of being skipped (`E2E_REQUIRE_ENVIRONMENT=1`). */
+  requireEnvironment?: boolean
   /** Set when the run drives the app on an Android device instead of Linux (spec 043). */
   android?: AndroidEnv
 }

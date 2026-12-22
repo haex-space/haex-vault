@@ -811,13 +811,6 @@ jobs:
           sudo systemctl restart polkit
           sudo systemctl restart udisks2
 
-      # Spike (spec 064 T033): shows in the log whether loop images, mounting
-      # and LUKS unlocking work for the runner user. Replaced by the scenario
-      # `files-drives` (T035); until then it must not fail the job.
-      - name: udisks2 smoke check
-        continue-on-error: true
-        run: scripts/e2e/udisks-ci-smoke.sh
-
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
@@ -906,9 +899,12 @@ jobs:
 
       # The run limit (default 30 minutes) was reached by the suite as it grew. Keep the 60-minute
       # limit below the job timeout so the last scenarios finish before the runner is stopped.
+      # E2E_REQUIRE_ENVIRONMENT: the hosted runner has docker and installs udisks2 and cryptsetup above, so a
+      # scenario skipped for want of one of them fails the run instead of passing unseen (#1336).
       - name: Run the end-to-end suite
         env:
           E2E_SCENARIO_FILTER: ${{ inputs.e2e_scenario }}
+          E2E_REQUIRE_ENVIRONMENT: '1'
         run: |
           args=(--run-timeout 3600 --shard '${{ matrix.shard }}/2')
           if [ -n "$E2E_SCENARIO_FILTER" ]; then args+=(--grep "$E2E_SCENARIO_FILTER"); fi

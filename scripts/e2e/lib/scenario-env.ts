@@ -41,6 +41,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): E2EEnv {
     timeScale,
     marker: need('HAEX_E2E_RUN'),
     keep: source.E2E_KEEP === '1',
+    requireEnvironment: source.E2E_REQUIRE_ENVIRONMENT === '1',
     android:
       platform === 'android'
         ? {
