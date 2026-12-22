@@ -16,22 +16,21 @@
 //! (FR-015). The sync code reaches the provider of an open vault through [`DeviceSigner::of`] and
 //! reloads it with [`refresh`] when the device lists may have changed.
 
-use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
-use haex_crdt::{
-    compare_hlc_strings, AuthorId, CrdtTransaction, Database, SignatureProvider, Verdict,
-};
-use serde_json::Value as JsonValue;
+use haex_crdt::{CrdtTransaction, Database};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use crate::locks::{lock_or_fail, read_or_fail, write_or_fail};
 use crate::storage::query::{self, Query};
 use crate::sync::device_list::StoredList;
 use crate::sync::keys::{self, DeviceKeys};
-use crate::sync::signing::{self, Domain};
+use crate::sync::signing;
 
+#[path = "column_signer/provider.rs"]
+mod provider;
 mod signers;
 
 pub use signers::{Signer, Signers};
@@ -104,7 +103,9 @@ impl DeviceSigner {
     /// list trusts the own key alone.
     pub fn load(&self, q: &mut impl Query, keys: &DeviceKeys) -> haex_crdt::Result<()> {
         let stored = signers::from_store(q)?;
-        let mut state = self.write();
+        let mut state = self.write().ok_or_else(|| {
+            haex_crdt::Error::consumer("sync: signer state is poisoned; restart the app")
+        })?;
         state.own = Some(OwnKey {
             secret: keys.device_secret.clone(),
             pubkey: keys.device_pubkey,
@@ -121,31 +122,36 @@ impl DeviceSigner {
         let Some(stored) = signers::from_store(q)? else {
             return Ok(false);
         };
-        Ok(self.replace(stored, true))
+        Ok(self.replace(stored, true).unwrap_or(false))
     }
 
     /// Whether this device is an active signer on the current effective list.
     pub fn own_is_trusted(&self) -> bool {
-        let state = self.read();
-        state
-            .own
-            .as_ref()
-            .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted)))
+        self.read().is_some_and(|state| {
+            state
+                .own
+                .as_ref()
+                .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted)))
+        })
     }
 
     /// Runs a repair pass with a verifier that rejects only intact legacy authorship claims by
     /// this signer and holds every other invalid value. The guard restores normal verification
     /// even if the pass returns an error or unwinds.
-    pub fn with_legacy_repair_filter<R>(&self, operation: impl FnOnce() -> R) -> R {
-        let previous = std::mem::replace(&mut self.write().repair_legacy_claims_only, true);
+    pub fn with_legacy_repair_filter<R>(&self, operation: impl FnOnce() -> R) -> Option<R> {
+        let mut state = self.write()?;
+        let previous = std::mem::replace(&mut state.repair_legacy_claims_only, true);
+        drop(state);
         struct Restore(DeviceSigner, bool);
         impl Drop for Restore {
             fn drop(&mut self) {
-                self.0.write().repair_legacy_claims_only = self.1;
+                if let Some(mut state) = self.0.write() {
+                    state.repair_legacy_claims_only = self.1;
+                }
             }
         }
         let _restore = Restore(self.clone(), previous);
-        operation()
+        Some(operation())
     }
 
     /// Trusts the device lists a host sent before the snapshot of a link (FR-016): every list is
@@ -157,18 +163,22 @@ impl DeviceSigner {
         lists: &[StoredList],
     ) -> Result<bool, NoValidList> {
         let trusted = signers::from_lists(lists, vault_pubkey).ok_or(NoValidList)?;
-        Ok(self.replace(trusted, true))
+        Ok(self.replace(trusted, true).unwrap_or(false))
     }
 
     /// Records that the bootstrap of this open created the device key of `installation`.
     pub fn set_created_key(&self, installation: Uuid) {
-        self.write().created_for = Some(installation);
+        if let Some(mut state) = self.write() {
+            state.created_for = Some(installation);
+        }
     }
 
     /// Whether the bootstrap of this open created the device key of `installation`; answers
     /// `true` once, so a second run of genesis in the same open sees the key as there before.
     pub fn take_created_key(&self, installation: Uuid) -> bool {
-        let mut state = self.write();
+        let Some(mut state) = self.write() else {
+            return false;
+        };
         let created = state.created_for == Some(installation);
         if created {
             state.created_for = None;
@@ -179,41 +189,47 @@ impl DeviceSigner {
     /// Whether this open created the device key without consuming the marker. Genesis only
     /// consumes it after its database transaction commits.
     pub fn created_key_for(&self, installation: Uuid) -> bool {
-        self.read().created_for == Some(installation)
+        self.read()
+            .is_some_and(|state| state.created_for == Some(installation))
     }
 
     /// The vault device uuid the bootstrap registered, `None` before the store opened.
     pub fn device_uuid(&self) -> Option<Uuid> {
-        self.read().device
+        self.read().and_then(|state| state.device)
     }
 
     /// The signers this provider trusts now.
     pub fn signers(&self) -> Signers {
-        self.read().signers.clone()
+        self.read()
+            .map_or_else(Signers::default, |state| state.signers.clone())
     }
 
     /// Makes this provider the one [`Self::of`] finds for the store of `device_uuid`.
     pub fn register(&self, device_uuid: Uuid) {
-        let mut state = self.write();
+        let Some(mut state) = self.write() else {
+            return;
+        };
         state.device = Some(device_uuid);
         if let Some(own) = state.own.as_ref().map(|own| own.pubkey) {
             state.signers = state.signers.clone().with_own(own, device_uuid);
         }
         drop(state);
-        let mut registry = registry().lock().unwrap_or_else(|e| e.into_inner());
+        let Ok(mut registry) = lock_or_fail(registry()) else {
+            return;
+        };
         registry.retain(|_, state| state.strong_count() > 0);
         registry.insert(device_uuid, Arc::downgrade(&self.state));
     }
 
     /// The provider of the open store `db`, if its bootstrap registered one.
     pub fn of(db: &Database) -> Option<Self> {
-        let registry = registry().lock().unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_fail(registry()).ok()?;
         let state = registry.get(&db.device_id())?.upgrade()?;
         Some(Self { state })
     }
 
-    fn replace(&self, signers: Signers, has_effective_list: bool) -> bool {
-        let mut state = self.write();
+    fn replace(&self, signers: Signers, has_effective_list: bool) -> Option<bool> {
+        let mut state = self.write()?;
         let own = state.own.as_ref().map(|own| own.pubkey);
         let next = match (own, state.device) {
             (Some(own), Some(device)) => signers.with_own(own, device),
@@ -225,165 +241,29 @@ impl DeviceSigner {
         state.signers = next;
         state.has_effective_list = has_effective_list;
         state.held_retry_pending |= changed;
-        changed
+        Some(changed)
     }
 
     /// Takes the request to retry held groups: `true` when one was pending. A refresh that sets
     /// it again meanwhile is not lost, since the flag is clear again and the next call sees it.
     fn claim_held_retry(&self) -> bool {
-        std::mem::take(&mut self.write().held_retry_pending)
+        self.write()
+            .is_some_and(|mut state| std::mem::take(&mut state.held_retry_pending))
     }
 
     /// Puts a claimed request back, as a retry that failed leaves its groups held.
     fn restore_held_retry(&self) {
-        self.write().held_retry_pending = true;
-    }
-
-    fn read(&self) -> RwLockReadGuard<'_, State> {
-        self.state.read().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn write(&self) -> RwLockWriteGuard<'_, State> {
-        self.state.write().unwrap_or_else(|e| e.into_inner())
-    }
-}
-
-impl SignatureProvider for DeviceSigner {
-    fn sign_column(&self, preimage: &[u8]) -> haex_crdt::Result<Vec<u8>> {
-        let state = self.read();
-        let own = state.own.as_ref().ok_or_else(|| {
-            haex_crdt::Error::consumer("sync: the device key is not loaded, nothing can be signed")
-        })?;
-        let device = state.device.ok_or_else(|| {
-            haex_crdt::Error::consumer(
-                "sync: the device identity is not loaded, nothing can be signed",
-            )
-        })?;
-        let hlc = preimage_hlc(preimage).ok_or_else(|| {
-            haex_crdt::Error::consumer("sync: the column to sign carries no timestamp")
-        })?;
-        let origin = crate::sync::progress::origin_of(hlc).ok_or_else(|| {
-            haex_crdt::Error::consumer(
-                "sync: the column HLC has no device origin, nothing can be signed",
-            )
-        })?;
-        let foreign = origin != device;
-        let authored = hlc != ADDED_COLUMN_BASELINE_HLC;
-        let own_trust = state.signers.get(&own.pubkey);
-        if matches!(own_trust, Some(Signer::Removed { limit_hlc }) if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
-        {
-            return Err(haex_crdt::Error::consumer(
-                "sync: the removed device is past its signing limit",
-            ));
-        }
-        if foreign && authored {
-            match state.signers.for_device_uuid(origin) {
-                Some(Signer::Removed { limit_hlc })
-                    if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater =>
-                {
-                    return Err(haex_crdt::Error::consumer(
-                        "sync: the column author is past its removal limit",
-                    ));
-                }
-                Some(_) => {}
-                // A legacy store may have values from another device but no valid device list
-                // yet. Let the one-time signature upgrade finish; verification still holds this
-                // attestation as UnknownSigner until a valid list names the original author.
-                None if !state.has_effective_list => {}
-                None => {
-                    return Err(haex_crdt::Error::consumer(
-                        "sync: the column author is not on the effective device list",
-                    ));
-                }
-            }
-        }
-        let (format, domain) = if foreign {
-            (FORMAT_V2, Domain::ColumnAttestation)
-        } else {
-            (FORMAT_V1, Domain::Column)
-        };
-        let signature =
-            signing::sign(domain, preimage, &own.secret).map_err(haex_crdt::Error::consumer)?;
-        let mut bytes = Vec::with_capacity(SIGNATURE_LEN);
-        bytes.push(format);
-        bytes.extend_from_slice(&own.pubkey);
-        bytes.extend_from_slice(&signature);
-        Ok(bytes)
-    }
-
-    fn verify_column(&self, preimage: &[u8], sig: &JsonValue) -> Verdict {
-        let state = self.read();
-        let invalid = || {
-            if state.repair_legacy_claims_only {
-                Verdict::UnknownSigner
-            } else {
-                Verdict::Invalid
-            }
-        };
-        let Some((format, pubkey, signature)) = sig.as_str().and_then(parse_any_signature) else {
-            return invalid();
-        };
-        let Some(signer) = state.signers.get(&pubkey) else {
-            return Verdict::UnknownSigner;
-        };
-        let Some(device_uuid) = state.signers.device_uuid(&pubkey) else {
-            return invalid();
-        };
-        let Some(hlc) = preimage_hlc(preimage) else {
-            return invalid();
-        };
-        let Some(origin) = crate::sync::progress::origin_of(hlc) else {
-            return invalid();
-        };
-        let own_pubkey = state.own.as_ref().map(|own| own.pubkey);
-        if state.repair_legacy_claims_only
-            && format == FORMAT_V1
-            && own_pubkey == Some(pubkey)
-            && origin != device_uuid
-            && signing::verify(Domain::Column, preimage, &signature, &pubkey).is_ok()
-        {
-            return Verdict::Invalid;
-        }
-        let domain = if format == FORMAT_V2 {
-            // A removed device never vouches: the timestamp is the author's and says nothing
-            // about when the removed device signed. The author cannot vouch for itself.
-            if !matches!(signer, Signer::Trusted) || origin == device_uuid {
-                return invalid();
-            }
-            if hlc != ADDED_COLUMN_BASELINE_HLC {
-                let Some(author) = state.signers.for_device_uuid(origin) else {
-                    return Verdict::UnknownSigner;
-                };
-                if matches!(author, Signer::Removed { limit_hlc } if compare_hlc_strings(hlc, limit_hlc) == Ordering::Greater)
-                {
-                    return invalid();
-                }
-            }
-            Domain::ColumnAttestation
-        } else {
-            if origin != device_uuid {
-                return invalid();
-            }
-            match signer {
-                Signer::Trusted => {}
-                Signer::Removed { limit_hlc }
-                    if compare_hlc_strings(hlc, limit_hlc) != Ordering::Greater => {}
-                Signer::Removed { .. } => return invalid(),
-            }
-            Domain::Column
-        };
-        match signing::verify(domain, preimage, &signature, &pubkey) {
-            Ok(()) => Verdict::Valid,
-            Err(_) => invalid(),
+        if let Some(mut state) = self.write() {
+            state.held_retry_pending = true;
         }
     }
 
-    fn author_id(&self) -> AuthorId {
-        self.read()
-            .own
-            .as_ref()
-            .map(|own| AuthorId(keys::hex(&own.pubkey)))
-            .unwrap_or_else(AuthorId::anonymous)
+    fn read(&self) -> Option<RwLockReadGuard<'_, State>> {
+        read_or_fail(&self.state).ok()
+    }
+
+    fn write(&self) -> Option<RwLockWriteGuard<'_, State>> {
+        write_or_fail(&self.state).ok()
     }
 }
 
