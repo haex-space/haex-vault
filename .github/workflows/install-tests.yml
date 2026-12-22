@@ -31,6 +31,16 @@ on:
         required: false
         type: string
         default: 'linux,windows,macos,android'
+      android_artifact:
+        description: 'Artifact containing Android installers built by the caller'
+        required: false
+        type: string
+        default: haex-android-release
+      android_update:
+        description: 'Install the latest release first and require a forward update'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -210,12 +220,13 @@ jobs:
       - name: Download the APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: haex-android-release
+          name: ${{ inputs.android_artifact }}
           path: apks
 
-      # The update test needs the APK users have now: the latest release's file of the same ABI.
+      # Release updates use the APK users have now. Pull requests exercise a fresh unsigned install.
       - name: Download the latest release's APK
         id: previous
+        if: inputs.android_update
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -23,6 +23,15 @@ on:
       ANDROID_KEY_PASSWORD:
         required: false
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/android-release.yml'
+      - '.github/workflows/install-tests.yml'
+      - 'src-tauri/build.rs'
+      - 'src-tauri/tauri.android.conf.json'
+      - 'src-tauri/gen/android/**'
+      - 'scripts/ci/android-install-probe.sh'
+      - 'packaging/install-methods.json'
 
 permissions:
   contents: read
@@ -36,6 +45,7 @@ jobs:
   # does not hold the secrets.
   secrets:
     name: Check the signing secrets
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - name: Check the signing secrets
@@ -58,6 +68,7 @@ jobs:
   build:
     name: Unsigned release APKs
     needs: secrets
+    if: always() && (github.event_name == 'pull_request' || needs.secrets.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -188,6 +199,7 @@ jobs:
   sign:
     name: Signed release APKs
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -280,10 +292,13 @@ jobs:
   # started (install-tests.yml). `release.yml` publishes only when these pass.
   install-tests:
     name: Install tests
-    # `sign` uploads the signed APKs, `build` names the version.
+    # Release runs test signed APK updates. Pull requests test the unsigned build as a fresh install.
     needs: [build, sign]
+    if: always() && needs.build.result == 'success' && (github.event_name == 'pull_request' || needs.sign.result == 'success')
     uses: ./.github/workflows/install-tests.yml
     with:
       part: downloads
       version: ${{ needs.build.outputs.version }}
       platforms: android
+      android_artifact: ${{ github.event_name == 'pull_request' && 'haex-android-unsigned' || 'haex-android-release' }}
+      android_update: ${{ github.event_name != 'pull_request' }}
