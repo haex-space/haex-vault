@@ -15,8 +15,8 @@ use crate::AppState;
 use crate::{
     agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
-    message_history, notifications, panic_report, passwords, platform, remote_storage, shared_files,
-    sync, tls,
+    message_history, notifications, panic_report, passwords, platform, remote_storage,
+    shared_files, sync, tls,
 };
 use tauri::{Emitter, Manager};
 
