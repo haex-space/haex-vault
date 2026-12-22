@@ -83,15 +83,15 @@ def problems(check_runs: list[dict], workflow_runs: list[dict]) -> list[str]:
 def verdict(check_runs: list[dict], workflow_runs: list[dict]) -> str:
     """`merge`, `wait` (nothing failed, but a check or a workflow run is not finished) or `refuse`."""
     kinds = {kind for kind, _ in findings(check_runs, workflow_runs)}
-    if not kinds:
-        return "merge"
     if "failed" in kinds:
         return "refuse"
     replaced = superseded_suites(workflow_runs)
     unfinished = any(
         run["status"] != "completed" for run in workflow_runs if run["check_suite_id"] not in replaced
     )
-    return "wait" if "running" in kinds or unfinished else "refuse"
+    if "running" in kinds or unfinished:
+        return "wait"
+    return "merge" if not kinds else "refuse"
 
 
 def read_lines(path: str) -> list[dict]:

@@ -917,6 +917,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.non_docs == 'true'
     uses: ./.github/workflows/android-debug-apk.yml
+    with:
+      artifact_name: haex-android-debug-ci
 
   android-lint:
     name: Android clippy (${{ matrix.features }})
@@ -1153,7 +1155,7 @@ jobs:
       - name: Download the APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: haex-android-debug
+          name: haex-android-debug-ci
           path: ${{ runner.temp }}/apk
 
       - name: Enable KVM
