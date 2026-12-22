@@ -162,10 +162,16 @@ async fn a_download_no_call_follows_is_cancelled() {
 
     // A plain click, not `browser.download`: the website starts 150 MB and holds the line open.
     let big = element(&page, "Großen Download starten");
-    scene
+    let click = scene
         .auto("browser.click", json!({ "tab": tab, "element": big }))
-        .await
-        .expect("the download click was accepted");
+        .await;
+    assert!(
+        click.is_ok()
+            || click
+                .as_ref()
+                .is_err_and(|error| error.code == "page_timeout"),
+        "the click only times out while the cancelled download keeps navigation open: {click:?}"
+    );
     for _ in 0..100 {
         if scene.site.count("GET", "/big.bin") > 0 {
             break;
