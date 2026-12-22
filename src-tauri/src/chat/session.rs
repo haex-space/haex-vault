@@ -7,7 +7,7 @@
 //! second GGUF would fight over VRAM/RAM.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -101,6 +101,8 @@ pub struct ChatState {
     /// The running turns, one slot each.
     pub turns: Arc<TurnSlots>,
     pub session: Arc<Mutex<Option<ActiveSession>>>,
+    /// Serializes edits to one API-key provider through its session reload.
+    provider_connection_update_locks: Arc<Mutex<HashMap<Uuid, Weak<tokio::sync::Mutex<()>>>>>,
     /// The active local model: loaded in memory until the person unloads it in the settings, and
     /// whatever the chat chooses. A chat session on that model shares its engine, see
     /// [`ChatState::session_for_local_model`].
@@ -132,6 +134,7 @@ impl Clone for ChatState {
             operation: Arc::clone(&self.operation),
             turns: Arc::clone(&self.turns),
             session: Arc::clone(&self.session),
+            provider_connection_update_locks: Arc::clone(&self.provider_connection_update_locks),
             local_model: Arc::clone(&self.local_model),
             tool_registry: Arc::clone(&self.tool_registry),
             action_bridge: self.action_bridge.clone(),
@@ -149,6 +152,21 @@ impl Clone for ChatState {
 }
 
 impl ChatState {
+    /// Gets the lock that keeps updates to one provider and its open adapter in order.
+    pub(crate) fn provider_connection_update_lock(
+        &self,
+        provider_id: Uuid,
+    ) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = lock_or_recover(&self.provider_connection_update_locks);
+        locks.retain(|_, lock| lock.strong_count() > 0);
+        if let Some(lock) = locks.get(&provider_id).and_then(Weak::upgrade) {
+            return lock;
+        }
+        let lock = Arc::new(tokio::sync::Mutex::new(()));
+        locks.insert(provider_id, Arc::downgrade(&lock));
+        lock
+    }
+
     /// The host-CLI tool is registered unconditionally and immediately —
     /// unlike MCP tools it is never connection-dependent (T019).
     pub fn new() -> Self {
@@ -163,6 +181,7 @@ impl ChatState {
             operation: Arc::new(tokio::sync::RwLock::new(())),
             turns: Arc::new(TurnSlots::default()),
             session: Arc::new(Mutex::new(None)),
+            provider_connection_update_locks: Arc::new(Mutex::new(HashMap::new())),
             local_model: Arc::new(Mutex::new(None)),
             tool_registry: Arc::new(Mutex::new(registry)),
             action_bridge: ActionBridge::default(),

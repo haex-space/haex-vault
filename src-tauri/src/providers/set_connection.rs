@@ -58,6 +58,8 @@ pub async fn set_provider_connection(
     let tools = crate::cli_tools::tools_of_open_vault(&app, &state).ok();
     let children = state.gate().children();
     let provider_id = args.provider_id;
+    let update_lock = chat.provider_connection_update_lock(provider_id);
+    let _update = update_lock.lock().await;
     let result = state
         .gate()
         .run(set_connection_with(&db, args, tools, children))
