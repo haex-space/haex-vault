@@ -52,6 +52,50 @@ fn claim_derivation_uses_a_merge_index() {
 }
 
 #[test]
+fn brain_unique_rules_use_merge_indexes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = open(dir.path(), true);
+
+    for (table, index) in [
+        ("wiki", "wiki_merge"),
+        ("page", "page_merge"),
+        ("page_link", "page_link_merge"),
+        ("structured_value", "structured_value_merge"),
+        ("claim_quote", "claim_quote_merge"),
+        ("claim_frame", "claim_frame_merge"),
+        ("claim_derivation", "claim_derivation_merge"),
+        ("proposal_payload_removal", "proposal_payload_removal_merge"),
+        ("removed_content_blob", "removed_content_blob_merge"),
+        ("full_copy", "full_copy_merge"),
+        ("full_copy_extraction", "full_copy_extraction_merge"),
+        ("relies_on", "relies_on_merge"),
+    ] {
+        assert_eq!(
+            count(
+                &db,
+                &format!(
+                    "SELECT COUNT(*) FROM pragma_index_list('{table}') \
+                     WHERE name = '{index}' AND \"unique\" = 1",
+                ),
+            ),
+            1,
+            "{table} has its explicit CRDT merge index",
+        );
+        assert_eq!(
+            count(
+                &db,
+                &format!(
+                    "SELECT COUNT(*) FROM pragma_index_list('{table}') \
+                     WHERE origin = 'u' AND \"unique\" = 1",
+                ),
+            ),
+            0,
+            "{table} has no incompatible inline unique index",
+        );
+    }
+}
+
+#[test]
 fn archive_report_merge_migration_keeps_its_applied_content() {
     use sha2::{Digest, Sha256};
 
