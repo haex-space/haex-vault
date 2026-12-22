@@ -3614,7 +3614,6 @@
       "title": "Verlauf",
       "states": "Stände (neueste zuerst)",
       "restore": "Diesen Stand wiederherstellen",
-      "restored": "Stand wiederhergestellt.",
       "skipped": "Wiederhergestellt, aber diese Anhänge fehlen und wurden nicht übernommen: {files}",
       "attachmentGone": "Die Daten dieses Anhangs gibt es nicht mehr.",
       "fields": {
@@ -5073,8 +5072,7 @@
       "title": "Kontakt löschen",
       "one": "„{name}“ wird auf allen deinen Geräten gelöscht.",
       "many": "Ein Kontakt wird auf allen deinen Geräten gelöscht. | {count} Kontakte werden auf allen deinen Geräten gelöscht.",
-      "confirm": "Löschen",
-      "done": "Kontakt gelöscht | Kontakte gelöscht"
+      "confirm": "Löschen"
     },
     "photo": {
       "change": "Foto ändern",
@@ -5225,11 +5223,7 @@
       "fromHaex": "Kein Kontakt | Ein Kontakt wurde in HaexVault gelöscht und ginge aus dem Telefon | {count} Kontakte wurden in HaexVault gelöscht und gingen aus dem Telefon",
       "later": "Später",
       "keep": "Behalten",
-      "delete": "Löschen",
-      "done": {
-        "delete": "Die Kontakte sind gelöscht.",
-        "keep": "Die Kontakte bleiben erhalten."
-      }
+      "delete": "Löschen"
     },
     "error": {
       "contactsDenied": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen. Du kannst es in den Android-Einstellungen unter Apps › HaexVault › Berechtigungen › Kontakte erlauben.",

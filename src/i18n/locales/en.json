@@ -3614,7 +3614,6 @@
       "title": "History",
       "states": "States (newest first)",
       "restore": "Restore this state",
-      "restored": "State restored.",
       "skipped": "Restored, but these attachments are missing and were not taken over: {files}",
       "attachmentGone": "The data of this attachment no longer exists.",
       "fields": {
@@ -5073,8 +5072,7 @@
       "title": "Delete contact",
       "one": "“{name}” will be deleted on all your devices.",
       "many": "One contact will be deleted on all your devices. | {count} contacts will be deleted on all your devices.",
-      "confirm": "Delete",
-      "done": "Contact deleted | Contacts deleted"
+      "confirm": "Delete"
     },
     "photo": {
       "change": "Change photo",
@@ -5225,11 +5223,7 @@
       "fromHaex": "No contact | One contact was deleted in HaexVault and would go from the phone | {count} contacts were deleted in HaexVault and would go from the phone",
       "later": "Later",
       "keep": "Keep",
-      "delete": "Delete",
-      "done": {
-        "delete": "The contacts are deleted.",
-        "keep": "The contacts are kept."
-      }
+      "delete": "Delete"
     },
     "error": {
       "contactsDenied": "HaexVault may not access the phone's contacts. You can allow it in the Android settings under Apps › HaexVault › Permissions › Contacts.",
