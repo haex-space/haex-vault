@@ -120,7 +120,8 @@ fn identity(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
     };
     // SAFETY: the structure is plain data, for which all zeroes is a valid value.
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    // SAFETY: `file` keeps its handle open for the call, and `info` is a valid structure to fill.
+    // SAFETY: the handle belongs to `file`, which stays open for the whole call, and `info` is a
+    // valid, writable structure the call only fills.
     if unsafe { GetFileInformationByHandle(file.as_raw_handle().cast(), &mut info) } == 0 {
         return Err(std::io::Error::last_os_error());
     }
