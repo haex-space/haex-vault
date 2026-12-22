@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use url::Url;
@@ -14,6 +14,7 @@ use uuid::Uuid;
 use super::header_icons::HeaderChannel;
 use crate::extensions::agent_tools::slot::McpSlot;
 use crate::extensions::protocol::token;
+use crate::locks::lock_or_recover;
 
 /// What a frame shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,10 +58,7 @@ pub struct FrameSession {
 impl FrameSession {
     /// Runs work that may register or emit a frame-scoped request only while this frame is live.
     pub(crate) fn while_open<R>(&self, action: impl FnOnce() -> R) -> Option<R> {
-        let _lifecycle = self
-            .lifecycle
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _lifecycle = lock_or_recover(&self.lifecycle);
         if self.ended.load(Ordering::Acquire) {
             None
         } else {
@@ -73,10 +71,7 @@ impl FrameSession {
     }
 
     fn end(&self) {
-        let _lifecycle = self
-            .lifecycle
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _lifecycle = lock_or_recover(&self.lifecycle);
         self.ended.store(true, Ordering::Release);
     }
 }
@@ -88,9 +83,7 @@ pub struct FrameRegistry {
 
 impl FrameRegistry {
     fn sessions(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<FrameSession>>> {
-        self.sessions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock_or_recover(&self.sessions)
     }
 
     /// Opens the session of a frame that runs the stored bundle `bundle_id`.
