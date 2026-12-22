@@ -11,6 +11,7 @@ import { toast } from 'vue-sonner'
 import type { Sources } from '@bindings/Sources'
 import { onVaultTablesChanged } from '~/composables/useVaultData'
 import { isPeerStorage, isRemoteStorage } from '~/lib/files/registry'
+import { fileContactName } from '~/lib/files/contactName'
 import type { AccessLevel, FilesRights, FolderRight } from '~/lib/agents/rights'
 
 const props = defineProps<{
@@ -28,6 +29,10 @@ const remote = ref<{ id: string; name: string }[]>([])
 async function loadRemoteAsync() {
   try {
     const sources = await invoke<Sources>('files_sources')
+    const contactNames = sources.contacts.map((contact) => ({
+      vaultPubkey: contact.vaultPubkey,
+      contactName: contact.contactName,
+    }))
     remote.value = [
       ...sources.devices.map((device) => ({
         id: device.id,
@@ -38,7 +43,11 @@ async function loadRemoteAsync() {
           id: share.storageId,
           name: t('mcpAgents.files.receivedShare', {
             name: share.name,
-            contact: contact.contactName,
+            contact: fileContactName(
+              contact.vaultPubkey,
+              contactNames,
+              contact.contactName,
+            ),
           }),
         })),
       ),
