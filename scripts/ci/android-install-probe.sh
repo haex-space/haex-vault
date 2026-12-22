@@ -6,10 +6,12 @@
 #
 # With --update-from the previous release is installed first and the APK must install over it as
 # an update (same signing certificate, higher versionCode), as a user's phone receives it.
-# --translated: the APK's ABI is not the emulator's, the system translates it (research R5); the
-# probe prints the ABI the app ran under either way.
+# --translated: the APK's ABI is not the emulator's, the system translates it (research R5). The
+# translators of Android 11 to 15 all crash in the constructor of libonnxruntime.so, which reads the
+# CPU from /proc/cpuinfo. The linker runs constructors only after it found every library, so this one
+# crash is accepted: a missing library or any other crash still fails.
 #
-# Start check: `am start` of the main activity; after 15 s the app's process must be alive and
+# Start check: `am start` of the main activity; for 15 s the app's process must not die, and
 # logcat must hold no FATAL EXCEPTION of the package. A release APK refuses `run-as`, so the
 # probe cannot look into the app's data. One script, because the emulator action runs every line of
 # its `script:` in a shell of its own. Logcat is saved to $RUNNER_TEMP/android-install-logcat.txt.
@@ -82,11 +84,20 @@ if [ -n "$crash" ]; then
   echo "$crash"
   fail "$name crashed at start (logcat above, whole log in the failure material)"
 fi
-if [ -z "$pid" ]; then
-  grep -i -E "$package|AndroidRuntime|libc|DEBUG" "$logcat" | tail -n 60 || true
-  fail "$name started, but its process was gone after 15 s"
+# A native crash is no FATAL EXCEPTION, and Android may start the app again right away: a living
+# process alone proves nothing, so any death of the app since the start counts.
+died=$(grep -E "ActivityManager: Process $package \(pid [0-9]+\) has died" "$logcat" || true)
+if [ -n "$died" ] || [ -z "$pid" ]; then
+  native=$(grep -E " F (libc|DEBUG) " "$logcat" || true)
+  echo "${died:-no process of $package}"
+  grep -E "Fatal signal|Cause:|backtrace:|#[0-9]+ pc" <<< "$native" | head -n 40 || true
+  # See --translated above. Both frames must be in the crash: anything else is a real failure.
+  if [ "$translated" = true ] && grep -q "libonnxruntime.so" <<< "$native" && grep -q "call_constructors" <<< "$native"; then
+    echo "::notice::$name: installed${previous:+ as an update}, every native library was found; the start ends in the translator (libonnxruntime.so's CPU detection), so it is not covered here"
+    exit 0
+  fi
+  fail "$name started, but its process died within 15 s"
 fi
-abi=$(adb shell cat "/proc/$pid/maps" | tr -d '\r' | grep -o -m 1 -E 'lib/(arm64|x86_64)' || true)
-echo "running: pid $pid, native code from ${abi:-unknown}$([ "$translated" = true ] && echo ', translated by the system')"
+echo "running: pid $pid$([ "$translated" = true ] && echo ', translated by the system')"
 adb shell am force-stop "$package"
 echo "OK: $name installs${previous:+ as an update} and starts on the emulator"

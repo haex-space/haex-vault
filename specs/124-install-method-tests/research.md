@@ -93,7 +93,13 @@ flag, unlike the platform probe, which needs `--features platform-probe`).
 | `.dmg` arm64, Homebrew                 | `macos-latest` (Apple Silicon)                                                                                          |                                                                                                                                                                                                 |
 | `.dmg` x86_64, Homebrew Intel          | `macos-latest` under Rosetta 2                                                                                          | the same x86_64 file executes; the desktop build already avoids the Intel runners GitHub is retiring. The probe prints which one it used                                                        |
 | `.apk` x86_64                          | Android emulator x86_64, API 35 (the e2e AVD and its snapshot cache)                                                    |                                                                                                                                                                                                 |
-| `.apk` arm64                           | the same emulator                                                                                                       | Android 11+ x86_64 system images translate arm64 code; installing the arm64 APK there runs the arm64 file. To be confirmed by the first run; the probe prints the ABI it ran under              |
+| `.apk` arm64                           | the same emulator                                                                                                       | Android 11+ x86_64 system images translate arm64 code; installing the arm64 APK there runs the arm64 file. Install, update and library loading only, see below                                  |
+
+The arm64 APK cannot start fully on any x86_64 image: on Android 11, 12, 14 and 15 (run 50545837209 and local runs,
+2026-12-22) the translator crashes with a null pointer in the constructor of `libonnxruntime.so`, most likely its CPU
+detection, which reads an x86 `/proc/cpuinfo`; the Android 13 image does not translate arm64 at all. The linker runs
+constructors only after it found every library, so the probe accepts exactly this crash and still fails on a missing
+library or any other one. A full start of the arm64 APK stays a manual check on a phone.
 
 ## R6 Unsigned installers
 

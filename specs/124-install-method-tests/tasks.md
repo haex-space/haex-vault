@@ -114,7 +114,7 @@ quickstart L1 and R2.
       `ubuntu-24.04` with the emulator setup of `ci.yml` "Android end-to-end" (KVM, AVD snapshot cache key, x86_64 API
       35), artifact `haex-android-release`, both APKs, `--update-from` the latest release's APK of the same ABI
       (`gh release download --pattern`), skipped with a printed notice when no earlier release has that file
-- [ ] T016 [US2] Confirm on the run that the arm64 APK installs and starts on the x86_64 emulator (research R5); if
+- [x] T016 (no image starts it fully, see research R5) [US2] Confirm on the run that the arm64 APK installs and starts on the x86_64 emulator (research R5); if
       the image does not translate arm64, record it in research.md R5 and choose a system image that does
 - [ ] T017 [US2] In `.github/workflows/release.yml`, make `publish` need the `downloads` part (`install-tests.yml`)
       besides `ci`, `desktop`, `android`; `android-release.yml` gets the same PR path trigger as `desktop-release.yml`
