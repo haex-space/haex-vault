@@ -169,6 +169,10 @@ async fn the_user_takes_over_and_gives_back() {
         .auto("browser.click", json!({ "tab": "t1", "element": details }))
         .await
         .expect("clicked");
+    // A negative check: nothing on the path of the agent's own input is observable, so the test
+    // can only wait and look. The wait must outlast `OWN_INPUT_ECHO` (500 ms in
+    // `agent_browser/session_pause.rs`, private there), the window in which an input event counts
+    // as the agent's own echo; keep the two in step.
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(pause(&scene), None, "the agent's own input");
 
