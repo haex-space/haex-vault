@@ -1,0 +1,356 @@
+name: Platform probes
+
+# Issue #1336 (CI-1): the platform probes run in a workflow of their own, beside ci.yml. They need
+# scarce runners (macOS, Windows), an Android emulator and the network; a missing runner or a
+# network failure there no longer turns the CI run red, and each probe stays visible as its own
+# check. They run on the same events and in the same full mode as ci.yml: every push to main,
+# manual and release runs (release.yml calls this workflow), the merge queue, and a pull request
+# with the label `full-ci` or from Dependabot. `dependabot-auto-merge.yml` also starts when this
+# workflow finishes and merges only after `Platform probe (linux)` and `Platform probe (android)`
+# passed (scripts/ci/dependabot-merge-gate.py).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-probes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Outputs:
+  #   full      the Linux and Android probes run (as the heavy suites of ci.yml)
+  #   platform  the Windows and macOS probes run: `full`, and on a pull request only when it
+  #             touches what they exercise (they compile the whole crate in the release profile
+  #             on slow runners and take one to three hours)
+  changes:
+    name: Classify probe changes
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.detect.outputs.full }}
+      platform: ${{ steps.detect.outputs.platform }}
+    steps:
+      - name: Check out pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect what the platform probes exercise
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          FULL_REQUESTED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') || github.event.pull_request.user.login == 'dependabot[bot]' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo 'full=true' >> "$GITHUB_OUTPUT"
+            echo 'platform=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "full=$FULL_REQUESTED" >> "$GITHUB_OUTPUT"
+          if [ "$FULL_REQUESTED" != true ]; then
+            echo 'platform=false' >> "$GITHUB_OUTPUT"
+            echo 'Platform probes not requested. Add the label `full-ci` to run them.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # The parts of the crate the probes build and test (files and drives, streams, the agent
+          # browser, voice, the platform layer, the probe itself), and what builds them.
+          platform=false
+          while IFS= read -r path; do
+            case "$path" in
+              src-tauri/src/files/*|src-tauri/src/extensions/*|src-tauri/src/agent_browser/*) platform=true ;;
+              src-tauri/src/stt/*|src-tauri/src/tts/*|src-tauri/src/audio/*|src-tauri/src/platform/*) platform=true ;;
+              src-tauri/src/platform_probe*|src-tauri/tests/agent_browser_*|src-tauri/plugins/*) platform=true ;;
+              src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/build.rs|src-tauri/tauri*.json) platform=true ;;
+              src-tauri/Info.plist|src-tauri/windows-app-manifest.xml|src-tauri/capabilities/*) platform=true ;;
+              scripts/run-platform-probe.ts|scripts/fetch-sherpa-onnx.ts|scripts/lib/sherpaOnnxArchives.ts) platform=true ;;
+              .github/workflows/platform-probes.yml) platform=true ;;
+            esac
+            [ "$platform" = true ] && break
+          done < <(git diff --name-only "$BASE_SHA...$GITHUB_SHA")
+
+          # Code for one operating system lives anywhere in the crate: a changed platform `cfg`
+          # also sends the pull request through the probes. `grep -c` reads all of its input, so
+          # `git diff` never meets a closed pipe.
+          if [ "$platform" = false ]; then
+            cfg_lines=$(git diff -U0 "$BASE_SHA...$GITHUB_SHA" -- 'src-tauri/*.rs' \
+              | grep -Ec '^[+-].*cfg.*(windows|macos|target_os|target_family|unix)' || true)
+            if [ "$cfg_lines" -gt 0 ]; then platform=true; fi
+          fi
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+
+  # Spec 044 (T007, research R4): may haex-vault's web view fetch from a server on 127.0.0.1 on Windows
+  # and macOS? Local Network Access in WebView2 could forbid it. The probe build reports one line and
+  # exits; `scripts/run-platform-probe.ts` judges it. Not a required check until it has run green.
+  # Split into three parts per OS, each with its own build and time limit (one cache per OS): with a cold cache
+  # the macOS build alone took 37 minutes and the agent browser tests 30, so one job ran into its
+  # 90-minute limit. `probe` builds and runs the probe, `agent-browser` runs the spec 065 tests,
+  # `drives` runs the spec 064 drives tests and the clippy over the OS backend.
+  #
+  # The macOS cache (1.2 GB, saved by `drives` on main) is the least recently used one and falls to
+  # the repository's 10 GB quota first. Without it a part compiles all 819 crates: `agent-browser`
+  # spent 90 minutes on its unit tests alone and hit the 120-minute limit in its profile test, which
+  # failed the release run of v3.2.0 (it also failed main's CI on 2026-11-30 and 2026-12-01). A cold
+  # macOS part gets 240 minutes; Windows needs about 70 and keeps the short limit that catches a hang.
+  platform-probe:
+    name: Platform probe (${{ matrix.os }}, ${{ matrix.part }})
+    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 240 || 120 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        part: [probe, agent-browser, drives]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.19.0
+
+      # The Tauri CLI runs `beforeBuildCommand` (`pnpm generate`), so `pnpm` has to be on PATH.
+      - name: Enable corepack
+        if: matrix.part == 'probe'
+        run: corepack enable
+
+      - name: Install frontend dependencies
+        if: matrix.part == 'probe'
+        run: corepack pnpm install --frozen-lockfile
+
+      # A release build embeds `frontendDist` (`../.output/public`) and refuses to compile without
+      # it. The test parts never load a page of haex-vault's own, so a placeholder page will do and
+      # spares them the frontend build.
+      - name: Placeholder frontend for the test parts
+        if: matrix.part != 'probe'
+        shell: bash
+        run: |
+          mkdir -p .output/public
+          printf '<!doctype html><title>HaexVault</title>\n' > .output/public/index.html
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
+          # The drives part lints the OS backend (spec 064 T069, T073).
+          components: clippy
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          # All parts build the same dependencies in the release profile with the same features,
+          # so they share one cache per OS; `drives` compiles the most (tests and clippy), so it
+          # saves it. Six caches of 1.3 GB each did not fit the 10 GB quota of the repository
+          # next to the Android and Linux ones, and the runner found none.
+          shared-key: platform-probe-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'drives' }}
+
+      # Spec 066 (T001): the native sherpa-onnx libraries the `voice` feature links, checked
+      # against their pinned SHA-256 (scripts/lib/sherpaOnnxArchives.ts); cargo takes them from
+      # `SHERPA_ONNX_ARCHIVE_DIR` and never downloads them itself.
+      - name: Fetch sherpa-onnx
+        run: node scripts/fetch-sherpa-onnx.ts
+
+      # Without local inference, but with voice: spec 066 (T005, T006) checks that sherpa-onnx links
+      # and detects speech on Windows and macOS. The runner's default shell on purpose: under Git
+      # Bash, `perl` is Git's MSYS Perl, which lacks modules openssl-src (SQLCipher) needs;
+      # PowerShell finds Strawberry Perl.
+      - name: Build HaexVault with the probe
+        if: matrix.part == 'probe'
+        run: corepack pnpm tauri build --no-bundle --features platform-probe,voice -- --no-default-features
+
+      - name: Run the probe
+        if: matrix.part == 'probe'
+        shell: bash
+        run: |
+          binary=src-tauri/target/release/haex
+          if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
+          node scripts/run-platform-probe.ts "$binary"
+
+      # Spec 065 (T030): the agent browser's pipe on Windows (`lpReserved2`) and macOS, against
+      # the runner's own Chrome; the tests say so and stop when a runner has none. The same
+      # profile and features as the probe build; the runner's default shell for the same Perl
+      # reason as the build.
+      - name: Agent browser unit tests
+        if: matrix.part == 'agent-browser'
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib -- "agent_browser::"
+
+      - name: Agent browser profile test
+        if: matrix.part == 'agent-browser'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --test agent_browser_profile
+
+      # Spec 064 (T069, T073), spec 109: the drives (the fixture tests, on macOS also the real
+      # `diskutil` of the runner) and the streams of files at the operating system's own file
+      # calls: positional reads (`seek_read` on Windows), the identity of an open file, the media
+      # server's scope and the limit. The end-to-end scenario runs on Linux only; this is what
+      # Windows and macOS check. One `cargo test` for all four filters: compiling the crate's
+      # tests in the release profile takes one to one and a half hours, and every separate
+      # invocation after a clippy run compiled it again. The tests go first, clippy follows.
+      - name: Drives and stream tests
+        if: matrix.part == 'drives'
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --lib --
+          "files::local::drives::" "extensions::fs::streams" "files::streaming_open" "files::media"
+
+      # Clippy over the OS backends, which no Linux job compiles. The runner's default shell, as
+      # above (PowerShell fails a step only on its last command's exit code, so the tests are their
+      # own step).
+      - name: Drives clippy
+        if: matrix.part == 'drives'
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --no-default-features --features platform-probe,voice --all-targets -- -D warnings
+
+  # Spec 109 (T006, research R5): the same probe in WebKitGTK on Linux, under a virtual display, so
+  # the frame step covers all four systems. Only the `probe` part: the agent browser and the drives
+  # have their own Linux jobs. No `voice`: the probe does not need it, and it spares the sherpa-onnx
+  # libraries. The cache is only read; the Linux jobs' own caches stay the ones that are saved.
+  platform-probe-linux:
+    name: Platform probe (linux)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.19.0
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install frontend dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Install Linux dependencies
+        run: |
+          # The hosted runner's Azure mirror can stall even after individual request timeouts.
+          # Use Ubuntu's public mirror, as in the Rust checks, so the probe can start reliably.
+          sudo sed -i \
+            -e 's|http://[^/]*\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://[^/]*\.ec2\.archive\.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
+            /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get update \
+            -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            libclang-dev \
+            xvfb \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: platform-probe-linux
+          # This job is the only Linux platform-probe build and should refresh its own cache on main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build HaexVault with the probe
+        run: corepack pnpm tauri build --no-bundle --features platform-probe -- --no-default-features
+
+      - name: Run the probe
+        run: xvfb-run -a node scripts/run-platform-probe.ts src-tauri/target/release/haex
+
+  # The debug APK the Android probe installs, built in this run.
+  android-apk:
+    name: Android APK
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    uses: ./.github/workflows/android-debug-apk.yml
+
+  # Spec 044 (T007, research R4): the same probe in Android's web view, on the emulator snapshot
+  # that `android-e2e` in ci.yml saves. The web view's version is in the job log and in the probe's user agent.
+  platform-probe-android:
+    name: Platform probe (android)
+    needs: [changes, android-apk]
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.19.0
+
+      - name: Download the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: haex-android-debug
+          path: ${{ runner.temp }}/apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Restore the emulator snapshot
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-35-google_apis-x86_64-v1
+
+      - name: Run the probe on the emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: scripts/ci/android-platform-probe.sh ${{ runner.temp }}/apk/x86_64/debug/app-x86_64-debug.apk

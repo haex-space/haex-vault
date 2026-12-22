@@ -1,14 +1,16 @@
 name: Dependabot auto-merge
 
 # Merges a Dependabot pull request once its CI run has finished. ci.yml runs the complete suite for
-# Dependabot (end-to-end, Android end-to-end, platform probes), but branch protection requires only
-# some of those checks, so `gh pr merge --auto` would merge before Android or the probes finish.
-# This workflow starts when the CI run is done and merges only if every check on the head commit
-# passed and the heavy suites really ran (scripts/ci/dependabot-merge-gate.py). Re-running a failed
-# job ends the CI run again and starts this workflow once more.
+# Dependabot (end-to-end, Android end-to-end) and platform-probes.yml the platform probes, but
+# branch protection requires only some of those checks, so `gh pr merge --auto` would merge before
+# Android or the probes finish. This workflow starts when either workflow is done and merges only if
+# every check on the head commit passed and the heavy suites really ran
+# (scripts/ci/dependabot-merge-gate.py); while the other workflow still runs it waits for that one
+# to finish and start it again. Re-running a failed job ends the run again and starts this workflow
+# once more.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Platform probes]
     types: [completed]
 
 permissions: {}
@@ -22,6 +24,10 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    # CI and the platform probes may finish together: one merge job per branch at a time; the second
+    # then finds the pull request merged and stops.
+    concurrency:
+      group: dependabot-merge-${{ github.event.workflow_run.head_branch }}
     permissions:
       actions: read
       checks: read
@@ -57,6 +63,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Require every check and the complete suite to pass
+        id: gate
         if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,14 +73,22 @@ jobs:
             --jq '.check_runs[]' > "$RUNNER_TEMP/check-runs.jsonl"
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
             --jq '.workflow_runs[]' > "$RUNNER_TEMP/workflow-runs.jsonl"
+          # Exit 2: nothing failed, but a check still runs; the workflow that runs it starts this
+          # one again when it finishes.
+          status=0
           python3 scripts/ci/dependabot-merge-gate.py \
-            "$RUNNER_TEMP/check-runs.jsonl" "$RUNNER_TEMP/workflow-runs.jsonl"
+            "$RUNNER_TEMP/check-runs.jsonl" "$RUNNER_TEMP/workflow-runs.jsonl" || status=$?
+          case "$status" in
+            0) echo 'merge=true' >> "$GITHUB_OUTPUT" ;;
+            2) echo 'merge=false' >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
 
       # A merge commit, never rebase or squash; its subject is the Conventional-Commits title
       # Dependabot writes, with the pull request number, as for every other merge to main.
       # `--match-head-commit` refuses the merge if the branch moved after the checked run.
       - name: Merge
-        if: steps.pr.outputs.number != ''
+        if: steps.gate.outputs.merge == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}

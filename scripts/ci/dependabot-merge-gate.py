@@ -9,8 +9,11 @@ cancels the run before it, and its cancelled checks stay on the commit.
 
 Exits 0 only when every check that counts has finished as success, skipped or neutral, and the
 complete suite ran: the end-to-end shards and the platform probes that only run in full mode
-(label `full-ci` or a Dependabot author, see the `changes` job in ci.yml) must have passed, not
-been skipped. Otherwise it prints what stands in the way and exits 1.
+(label `full-ci` or a Dependabot author, see the `changes` jobs in ci.yml and
+platform-probes.yml) must have passed, not been skipped. Exits 2 when nothing failed but a check
+or a workflow run has not finished yet: CI and the platform probes are two workflows, and the
+merge starts again when the later one finishes. Otherwise it prints what stands in the way and
+exits 1.
 """
 
 import json
@@ -18,7 +21,7 @@ import sys
 
 PASSING = {"success", "skipped", "neutral"}
 
-# Jobs of ci.yml that run only in full mode. If one is missing or skipped, the run was a quick one.
+# Jobs of ci.yml and platform-probes.yml that run only in full mode. If one is missing or skipped, the run was a quick one.
 FULL_SUITE = (
     "End-to-end suite shard (1/2)",
     "End-to-end suite shard (2/2)",
@@ -54,20 +57,41 @@ def latest(check_runs: list[dict], workflow_runs: list[dict]) -> dict[tuple[str,
     return newest
 
 
-def problems(check_runs: list[dict], workflow_runs: list[dict]) -> list[str]:
+def findings(check_runs: list[dict], workflow_runs: list[dict]) -> list[tuple[str, str]]:
+    """What stands in the way, each as (`running`, `missing` or `failed`, text)."""
     runs = latest(check_runs, workflow_runs)
-    found: list[str] = []
+    found: list[tuple[str, str]] = []
     for (_, name), run in sorted(runs.items(), key=lambda item: item[0][1]):
         if run.get("status") != "completed":
-            found.append(f"{name}: still {run.get('status')}")
+            found.append(("running", f"{name}: still {run.get('status')}"))
         elif run.get("conclusion") not in PASSING:
-            found.append(f"{name}: {run.get('conclusion')}")
+            found.append(("failed", f"{name}: {run.get('conclusion')}"))
     by_name = {name: run for (_, name), run in runs.items()}
     for name in FULL_SUITE:
-        conclusion = by_name.get(name, {}).get("conclusion")
-        if conclusion != "success":
-            found.append(f"{name}: {conclusion or 'did not run'} (the complete suite must pass)")
+        run = by_name.get(name)
+        if run is None:
+            found.append(("missing", f"{name}: did not run (the complete suite must pass)"))
+        elif run.get("status") == "completed" and run.get("conclusion") != "success":
+            found.append(("failed", f"{name}: {run.get('conclusion')} (the complete suite must pass)"))
     return found
+
+
+def problems(check_runs: list[dict], workflow_runs: list[dict]) -> list[str]:
+    return [text for _, text in findings(check_runs, workflow_runs)]
+
+
+def verdict(check_runs: list[dict], workflow_runs: list[dict]) -> str:
+    """`merge`, `wait` (nothing failed, but a check or a workflow run is not finished) or `refuse`."""
+    kinds = {kind for kind, _ in findings(check_runs, workflow_runs)}
+    if not kinds:
+        return "merge"
+    if "failed" in kinds:
+        return "refuse"
+    replaced = superseded_suites(workflow_runs)
+    unfinished = any(
+        run["status"] != "completed" for run in workflow_runs if run["check_suite_id"] not in replaced
+    )
+    return "wait" if "running" in kinds or unfinished else "refuse"
 
 
 def read_lines(path: str) -> list[dict]:
@@ -79,10 +103,11 @@ def main() -> int:
     check_runs, workflow_runs = read_lines(sys.argv[1]), read_lines(sys.argv[2])
     found = problems(check_runs, workflow_runs)
     if found:
-        print("Not merging:", file=sys.stderr)
+        waiting = verdict(check_runs, workflow_runs) == "wait"
+        print("Not merging yet, waiting for:" if waiting else "Not merging:", file=sys.stderr)
         for problem in found:
             print(f"- {problem}", file=sys.stderr)
-        return 1
+        return 2 if waiting else 1
     print(f"All {len(latest(check_runs, workflow_runs))} checks passed, the complete suite included.")
     return 0
 
