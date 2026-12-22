@@ -415,7 +415,9 @@ pub fn check(
     Ok(json!({ "status": status }))
 }
 
-#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
+// Two attributes: clippy only sees a plain `cfg(test)` as test code (`allow-unwrap-in-tests`).
+#[cfg(test)]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[path = "fs_encrypted_tests.rs"]
 mod fs_encrypted_tests;
 #[cfg(test)]
@@ -423,6 +425,8 @@ pub(crate) mod test_support;
 #[cfg(test)]
 #[path = "fs_tests.rs"]
 mod tests;
-#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
+// Two attributes: clippy only sees a plain `cfg(test)` as test code (`allow-unwrap-in-tests`).
+#[cfg(test)]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[path = "watch_revoke_tests.rs"]
 mod watch_revoke_tests;
