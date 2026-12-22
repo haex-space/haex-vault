@@ -6,7 +6,7 @@
 //! the user allowed it. An upload takes only a file the agent's file rights reach, and says the same
 //! for a file that is not there as for one it may not take.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::fs::OpenOptions;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -275,10 +275,6 @@ impl Tracker {
     }
 }
 
-/// How many refused downloads [`Claims`] remembers, so a page that starts one download after the
-/// other does not make it grow without end.
-const REFUSED_KEPT: usize = 1024;
-
 /// Which `browser.download` call follows which download (research R11). The browser saves every
 /// download of every page; one that no running call claims is cancelled at once, so a page cannot
 /// fill the disk with a download nobody asked for. The watcher of the whole browser and the call
@@ -293,10 +289,16 @@ struct ClaimsInner {
     next: u64,
     /// The running calls, in the order they began.
     open: Vec<OpenClaim>,
-    /// The call each download that began belongs to, `None` for a refused one.
-    decided: HashMap<String, Option<u64>>,
-    /// The refused downloads in `decided`, oldest first.
-    refused: VecDeque<String>,
+    /// The owner of each claimed download. Keep it until the watcher and every already-open call
+    /// have consumed their copy of the event, so a closed call cannot leave a replay assignable.
+    decided: HashMap<String, Decision>,
+}
+
+#[derive(Debug)]
+struct Decision {
+    owner: Option<u64>,
+    pending_calls: HashSet<u64>,
+    watcher_pending: bool,
 }
 
 #[derive(Debug)]
@@ -314,9 +316,15 @@ impl ClaimsInner {
     /// The call the download `guid` from `frame` belongs to: the first running call whose tab
     /// has the frame and that has not been assigned a download yet.
     fn owner(&mut self, guid: &str, frame: &str, sequence: u64) -> Option<u64> {
-        if let Some(owner) = self.decided.get(guid) {
-            return *owner;
+        if let Some(decision) = self.decided.get(guid) {
+            return decision.owner;
         }
+        let pending_calls = self
+            .open
+            .iter()
+            .filter(|claim| sequence > claim.after_event && claim.frames.iter().any(|f| f == frame))
+            .map(|claim| claim.id)
+            .collect();
         let owner = self
             .open
             .iter_mut()
@@ -332,16 +340,27 @@ impl ClaimsInner {
                 claim.guids.push(guid.to_owned());
                 claim.id
             });
-        self.decided.insert(guid.to_owned(), owner);
-        if owner.is_none() {
-            self.refused.push_back(guid.to_owned());
-            if self.refused.len() > REFUSED_KEPT {
-                if let Some(oldest) = self.refused.pop_front() {
-                    self.decided.remove(&oldest);
-                }
-            }
+        if let Some(owner) = owner {
+            self.decided.insert(
+                guid.to_owned(),
+                Decision {
+                    owner: Some(owner),
+                    pending_calls,
+                    watcher_pending: true,
+                },
+            );
         }
         owner
+    }
+
+    fn prune_decision(&mut self, guid: &str) {
+        let consumed = self
+            .decided
+            .get(guid)
+            .is_some_and(|decision| !decision.watcher_pending && decision.pending_calls.is_empty());
+        if consumed {
+            self.decided.remove(guid);
+        }
     }
 }
 
@@ -367,16 +386,34 @@ impl Claims {
         id
     }
 
+    /// The click is about to be sent. Ignore download events from earlier page activity.
+    pub fn arm(&self, id: u64, after_event: u64) {
+        if let Some(claim) = self.inner().open.iter_mut().find(|claim| claim.id == id) {
+            claim.after_event = after_event;
+        }
+    }
+
     /// Whether a running call takes the download `guid` that began in `frame`; `false`: cancel it.
     pub fn wanted(&self, guid: &str, frame: &str, sequence: u64) -> bool {
-        self.inner().owner(guid, frame, sequence).is_some()
+        let mut inner = self.inner();
+        let owner = inner.owner(guid, frame, sequence);
+        if let Some(decision) = inner.decided.get_mut(guid) {
+            decision.watcher_pending = false;
+        }
+        inner.prune_decision(guid);
+        owner.is_some()
     }
 
     /// Call `id` follows the download `guid` that began in `frame`: the other downloads given to
     /// the call, to cancel; `None` when the download is not the call's.
     pub fn follow(&self, id: u64, guid: &str, frame: &str, sequence: u64) -> Option<Vec<String>> {
         let mut inner = self.inner();
-        if inner.owner(guid, frame, sequence) != Some(id) {
+        let owner = inner.owner(guid, frame, sequence);
+        if let Some(decision) = inner.decided.get_mut(guid) {
+            decision.pending_calls.remove(&id);
+        }
+        inner.prune_decision(guid);
+        if owner != Some(id) {
             return None;
         }
         let claim = inner.open.iter_mut().find(|claim| claim.id == id)?;
@@ -400,9 +437,11 @@ impl Claims {
             return Vec::new();
         };
         let claim = inner.open.remove(at);
-        for guid in &claim.guids {
-            inner.decided.remove(guid);
-        }
+        inner.decided.retain(|_, decision| {
+            !decision.pending_calls.remove(&id)
+                || decision.watcher_pending
+                || !decision.pending_calls.is_empty()
+        });
         claim
             .guids
             .into_iter()
