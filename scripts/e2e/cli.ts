@@ -123,6 +123,16 @@ export async function runCli(
     return 2
   }
 
+  // A renamed scenario must not silently drop out of a fixed list such as the CI's smoke run.
+  const known = deps.scenarioNames()
+  const unknown = (options.scenarios ?? []).filter(
+    (name) => !known.includes(name),
+  )
+  if (unknown.length > 0) {
+    deps.print(`--scenario: no scenario named ${unknown.join(', ')}`)
+    return 2
+  }
+
   const marker = deps.newMarker()
   const runId = deps.newRunId()
   const runDir = join(deps.artifactsRoot, runId)
@@ -130,10 +140,13 @@ export async function runCli(
   const skippedHere =
     options.platform === 'android' ? exclusionsFor('android') : new Map()
   const names = selectShard(
-    deps
-      .scenarioNames()
+    known
       .filter(
         (name) => options.grep === undefined || name.includes(options.grep),
+      )
+      .filter(
+        (name) =>
+          options.scenarios === undefined || options.scenarios.includes(name),
       )
       .filter((name) => !skippedHere.has(name)),
     options.shard,

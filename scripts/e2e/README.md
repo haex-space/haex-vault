@@ -15,11 +15,12 @@ scenario, runs every `scripts/e2e/scenarios/*.test.ts` file, prints a summary, a
 
 Common options:
 
-| Option          | Meaning                                                                |
-| --------------- | ---------------------------------------------------------------------- |
-| `--app <path>`  | Test this already-built application instead of building one.           |
-| `--grep <text>` | Run only scenarios whose name contains the text.                       |
-| `--keep`        | Keep the run's material (screenshots, logs) for passing scenarios too. |
+| Option              | Meaning                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `--app <path>`      | Test this already-built application instead of building one.           |
+| `--grep <text>`     | Run only scenarios whose name contains the text.                       |
+| `--scenario <name>` | Run only the scenario with exactly this name; repeatable.              |
+| `--keep`            | Keep the run's material (screenshots, logs) for passing scenarios too. |
 
 `--app` is for a release build: the ordinary run always builds and tests the debug profile (clarified in
 `specs/016-e2e-testing/spec.md`); pointing `--app` at a release binary is the only way this suite tests

@@ -684,22 +684,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    env:
+        include:
+          - shard: 1
+            args: --shard 1/2
+          - shard: 2
+            args: --shard 2/2
+    # `e2e-smoke` below runs these same steps (`*e2e-env`, `*e2e-steps`).
+    env: &e2e-env
       # Shares the Rust job's default-features cache entry below; the debug
       # build this job produces is that same feature set.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       # The dev binary links sherpa-onnx dynamically; make the fetched native
       # libraries visible when tauri-driver launches it.
       LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/target/sherpa-onnx-prebuilt/sherpa-onnx-v2.0.1-linux-x64-shared-lib/lib
-    steps:
+    steps: &e2e-steps
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Use the exact vault and passphrase checked and uploaded by the Rust no-default leg (T017).
+      # The smoke run starts beside the Rust checks and runs no scenario that opens it.
       - name: Download the published test vault artifact
+        if: matrix.shard != 'smoke'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: published-test-vault
@@ -861,6 +868,7 @@ jobs:
       # Spec 111 T019: open the same artifact that passed the fingerprint check and was uploaded
       # by T017, including its paired passphrase (ADR 0031).
       - name: Set the published test vault path
+        if: matrix.shard != 'smoke'
         run: |
           echo "HAEX_PUBLISHED_VAULT_DIR=$RUNNER_TEMP/published-test-vault" >> "$GITHUB_ENV"
 
@@ -872,8 +880,9 @@ jobs:
         env:
           E2E_SCENARIO_FILTER: ${{ inputs.e2e_scenario }}
           E2E_REQUIRE_ENVIRONMENT: '1'
+          E2E_ARGS: ${{ matrix.args }}
         run: |
-          args=(--run-timeout 3600 --shard '${{ matrix.shard }}/2')
+          read -ra args <<< "--run-timeout 3600 $E2E_ARGS"
           if [ -n "$E2E_SCENARIO_FILTER" ]; then args+=(--grep "$E2E_SCENARIO_FILTER"); fi
           corepack pnpm test:e2e "${args[@]}"
 
@@ -890,25 +899,60 @@ jobs:
           path: src-tauri/target/e2e
           if-no-files-found: ignore
 
+  # Issue #1336 (CI-1): a pull request that changes code and does not carry the label `full-ci`
+  # still runs a few core scenarios on Linux: create and unlock a vault, sync two devices, install
+  # an extension, a file sync rule, the settings categories. It starts beside the Rust checks (it
+  # needs no artifact of theirs), so it does not lengthen the pull request's run. Each scenario
+  # takes seconds; the job is mostly the debug build. `--scenario` takes exact names and refuses
+  # a name that no longer exists, so a renamed scenario cannot silently drop out of this list.
+  e2e-smoke:
+    name: End-to-end suite ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - shard: smoke
+            args: >-
+              --scenario create-and-unlock
+              --scenario sync-two-devices
+              --scenario extension-install-open
+              --scenario files-sync-file-rule
+              --scenario settings-categories
+    env: *e2e-env
+    steps: *e2e-steps
+
   e2e:
     # Keep the required branch-protection check stable while the implementation runs in shards.
     name: End-to-end suite
     runs-on: ubuntu-24.04
-    needs: [changes, e2e-shards]
+    needs: [changes, e2e-shards, e2e-smoke]
     if: always()
     steps:
-      # A pull request without the label `full-ci` does not run the shards; the check then passes
-      # so that the pull request is not blocked on a suite it did not ask for.
-      - name: Require every shard to pass
+      # The full suite (label `full-ci`, main, merge queue, release, Dependabot) needs every shard;
+      # any other pull request that changes code needs the smoke run. Only a pull request that
+      # changes no code (documentation, specs, workflow policy) runs no scenario.
+      - name: Require the end-to-end run to pass
         env:
+          CHANGES: ${{ needs.changes.result }}
           FULL: ${{ needs.changes.outputs.full }}
+          RUST: ${{ needs.changes.outputs.rust }}
           SHARDS_RESULT: ${{ needs.e2e-shards.result }}
+          SMOKE_RESULT: ${{ needs.e2e-smoke.result }}
         run: |
-          if [ "$FULL" != true ]; then
-            echo "End-to-end suite not requested (label full-ci)."
-            exit 0
+          echo "changes=$CHANGES full=$FULL code=$RUST shards=$SHARDS_RESULT smoke=$SMOKE_RESULT"
+          test "$CHANGES" = success
+          if [ "$FULL" = true ]; then
+            test "$SHARDS_RESULT" = success
+          elif [ "$RUST" = true ]; then
+            test "$SMOKE_RESULT" = success
+          else
+            echo "No code changed; no end-to-end run needed."
           fi
-          test "$SHARDS_RESULT" = success
 
   # Spec 043 (research R15, contracts/ci.md): haex-vault for Android, built by
   # `android-debug-apk.yml` (the platform probes build the same APK in their own workflow).
