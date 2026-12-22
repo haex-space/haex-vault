@@ -102,7 +102,7 @@ pub async fn list(
 }
 
 pub(super) fn view(rule: SyncRule, pending: usize, shared: Option<&Mutex<Shared>>) -> SyncRuleView {
-    let guard = shared.map(|shared| lock_or_recover(&shared));
+    let guard = shared.map(|shared| lock_or_recover(shared));
     let running = guard
         .as_ref()
         .is_some_and(|shared| shared.running.contains(&rule.id));
