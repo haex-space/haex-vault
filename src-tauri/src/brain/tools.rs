@@ -1,0 +1,324 @@
+//! The knowledge base as actions of the built-in agent (haex-brain T068, its
+//! `contracts/chat-tools.md`): native actions of the catalog (`src/lib/actions/brainActions.ts`)
+//! that call `brain-kb` and answer with its JSON views. They decide nothing themselves.
+//!
+//! - Who calls: the read and propose actions run as the assistant, attributed to the model of the
+//!   running turn; `brain_add_page`, `brain_rate_source` and `brain_keep_full_copy` are the user's
+//!   decisions, run as the user and only after the user approved the call, in every permission mode
+//!   ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
+//!   never offered any of them: the executor serves only the built-in agent until the rights group
+//!   `knowledge` of haex-brain T131 exists.
+//! - Fetching: the brain's permitted sources and, in front of them, the profile's browser rights
+//!   ([`grant`], host-ports rule 3).
+//! - Ports: one set per open vault, kept here with the per-host rate limit of its fetch port and
+//!   built again when the vault, the device or the knowledge-base settings change. Closing the vault
+//!   ends the process (spec 013), which drops them. They are built and used off the async runtime,
+//!   since the fetch port is a blocking client.
+//! - Permanent removal is no action here (haex-brain T068a).
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use async_trait::async_trait;
+use brain_core::actor::Actor;
+use brain_core::error::PortError;
+use brain_core::model_identity::ModelIdentity;
+use brain_core::settings::Settings;
+use brain_kb::{Env, KbError};
+use brain_sources::archive::SourcesError;
+use brain_store::StoreError;
+use futures::future::BoxFuture;
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use super::ports::Ports;
+use super::settings;
+use crate::agent_profiles::local::{builtin_subject, rights_for};
+use crate::agent_profiles::Subject;
+use crate::chat::tools::agent_task;
+use crate::chat::tools::native_action::{
+    builtin_only, NativeCall, NativeError, NativeExecutor, NativeReply,
+};
+use crate::device::commands::resolve_vault_device_uuid;
+use crate::error::HaexError;
+use crate::instances::paths::vault_paths;
+use crate::instances::vault_paths::VaultPaths;
+use crate::mcp_server::grants::BrowserRights;
+use crate::state::AppState;
+use crate::vault_gate::VaultDb;
+
+mod grant;
+mod ops;
+
+pub use grant::granted;
+use grant::GrantedPermit;
+
+#[cfg(test)]
+#[path = "tools_tests.rs"]
+mod tests;
+
+pub const ASK: &str = "brain.ask";
+pub const SEARCH: &str = "brain.search";
+pub const WHERE_FROM: &str = "brain.where.from";
+pub const VERIFY: &str = "brain.verify";
+pub const PROPOSE: &str = "brain.propose";
+pub const PROPOSALS: &str = "brain.proposals";
+pub const ADD_PAGE: &str = "brain.add.page";
+pub const RATE_SOURCE: &str = "brain.rate.source";
+pub const KEEP_FULL_COPY: &str = "brain.keep.full.copy";
+
+/// Written out, so `scripts/check-agent-actions.ts` reads them against the catalog.
+pub const BRAIN_ACTION_IDS: &[&str] = &[
+    "brain.ask",
+    "brain.search",
+    "brain.where.from",
+    "brain.verify",
+    "brain.propose",
+    "brain.proposals",
+    "brain.add.page",
+    "brain.rate.source",
+    "brain.keep.full.copy",
+];
+/// The actions of the scope `knowledge.read`.
+pub const READ_ACTION_IDS: &[&str] = &[
+    "brain.ask",
+    "brain.search",
+    "brain.where.from",
+    "brain.verify",
+];
+/// The actions of the scope `knowledge.propose`.
+pub const PROPOSE_ACTION_IDS: &[&str] = &["brain.propose", "brain.proposals"];
+/// The actions of the scope `knowledge.user`: the user's decisions, asked for every call.
+pub const USER_ACTION_IDS: &[&str] = &[
+    "brain.add.page",
+    "brain.rate.source",
+    "brain.keep.full.copy",
+];
+
+pub const KNOWLEDGE_READ_SCOPE: &str = "knowledge.read";
+pub const KNOWLEDGE_PROPOSE_SCOPE: &str = "knowledge.propose";
+pub const KNOWLEDGE_USER_SCOPE: &str = "knowledge.user";
+pub const KNOWLEDGE_SCOPES: [&str; 3] = [
+    KNOWLEDGE_READ_SCOPE,
+    KNOWLEDGE_PROPOSE_SCOPE,
+    KNOWLEDGE_USER_SCOPE,
+];
+
+/// What decides whether the ports of the open vault can be used again.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortsKey {
+    pub vault: String,
+    pub device: Uuid,
+    pub settings: Settings,
+}
+
+/// The open vault as the ports need it, read on the async runtime.
+pub struct OpenVault {
+    pub key: PortsKey,
+    pub paths: VaultPaths,
+}
+
+/// What the executor needs of the app.
+pub trait BrainEnv: Send + Sync {
+    fn database(&self) -> Result<VaultDb, HaexError>;
+    fn open_vault<'a>(&'a self, db: &'a VaultDb) -> BoxFuture<'a, Result<OpenVault, HaexError>>;
+}
+
+struct Cached {
+    key: PortsKey,
+    ports: Ports,
+}
+
+pub struct BrainActions<E> {
+    env: E,
+    ports: Arc<Mutex<Option<Arc<Cached>>>>,
+}
+
+impl<E: BrainEnv> BrainActions<E> {
+    pub fn new(env: E) -> Self {
+        Self {
+            env,
+            ports: Arc::default(),
+        }
+    }
+}
+
+fn internal(error: impl std::fmt::Display) -> NativeError {
+    NativeError::new("internal", error.to_string())
+}
+
+/// The ports of `open`, the kept ones when they still fit. Blocks; a replaced set is dropped here,
+/// off the async runtime, unless a running call still holds it.
+fn ports_for(
+    slot: &Mutex<Option<Arc<Cached>>>,
+    open: OpenVault,
+) -> Result<Arc<Cached>, NativeError> {
+    let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(cached) = slot.as_ref().filter(|cached| cached.key == open.key) {
+        return Ok(Arc::clone(cached));
+    }
+    let key = open.key;
+    let ports =
+        Ports::new(&open.paths, &key.vault, key.settings.clone(), key.device).map_err(internal)?;
+    let cached = Arc::new(Cached { key, ports });
+    drop(slot.replace(Arc::clone(&cached)));
+    Ok(cached)
+}
+
+/// The assistant as the model of the running turn: its name and its model id name the identity.
+fn assistant() -> Result<Actor, NativeError> {
+    let task = agent_task::current()
+        .ok_or_else(|| internal("the knowledge base is used only within a turn of the chat"))?;
+    let model_id = match &task.subject {
+        Some(Subject::Model(id)) => id.clone(),
+        _ => task.model.clone(),
+    };
+    let identity = ModelIdentity::new(&task.model, &model_id, "", "").map_err(internal)?;
+    Ok(Actor::Assistant {
+        model_identity_id: identity.id(),
+    })
+}
+
+/// What a failed operation tells the model.
+fn refused(error: KbError, browser: Option<&BrowserRights>) -> NativeError {
+    match error {
+        KbError::NotAllowed { .. } => NativeError::new("not_allowed", error.to_string()),
+        KbError::Invalid(message) => NativeError::invalid_input(None, message),
+        KbError::Store(StoreError::NotFound { .. } | StoreError::Removed { .. }) => {
+            NativeError::new("not_found", error.to_string())
+        }
+        KbError::Sources(SourcesError::Port(PortError::NotPermitted { locator }))
+            if !granted(browser, &locator) =>
+        {
+            NativeError::new(
+                "not_allowed",
+                format!(
+                    "The agent profile of this model does not give the website of {locator} in its \
+                     browser rights, so the knowledge base cannot fetch it. The agent profile has \
+                     to allow it."
+                ),
+            )
+        }
+        KbError::Sources(SourcesError::Port(PortError::NotPermitted { locator })) => {
+            NativeError::new(
+                "source_not_permitted",
+                format!(
+                    "The knowledge base does not permit fetching {locator}. The user can permit the \
+                     source in the knowledge-base settings."
+                ),
+            )
+        }
+        KbError::ChangedWhileFetching { .. } => {
+            NativeError::new("changed_while_fetching", error.to_string())
+        }
+        other => NativeError::new("failed", other.to_string()),
+    }
+}
+
+impl<E: BrainEnv> BrainActions<E> {
+    /// The browser rights of the turn's model: nothing when they cannot be read, less, never more.
+    async fn browser_rights(db: &VaultDb) -> Option<BrowserRights> {
+        let subject = builtin_subject();
+        match db.read(move |q| rights_for(q, subject.as_ref())).await {
+            Ok(rights) => rights.browser,
+            Err(error) => {
+                log::warn!("knowledge base: could not read the agent profile: {error}");
+                None
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
+    fn action_ids(&self) -> &'static [&'static str] {
+        BRAIN_ACTION_IDS
+    }
+
+    fn always_asking_action_ids(&self) -> &'static [&'static str] {
+        USER_ACTION_IDS
+    }
+
+    async fn run(
+        &self,
+        action_id: &str,
+        input: Value,
+        call: &NativeCall,
+        _cancel: &CancellationToken,
+    ) -> Result<NativeReply, NativeError> {
+        builtin_only(call)?;
+        let op = ops::parse_op(action_id, input).unwrap_or_else(|| {
+            Err(NativeError::new(
+                "unknown_action",
+                format!("{action_id} is no action of the knowledge base"),
+            ))
+        })?;
+        let actor = if USER_ACTION_IDS.contains(&action_id) {
+            Actor::User
+        } else {
+            assistant()?
+        };
+        let db = self.env.database().map_err(internal)?;
+        let browser = if op.may_fetch() {
+            Self::browser_rights(&db).await
+        } else {
+            None
+        };
+        let open = self.env.open_vault(&db).await.map_err(internal)?;
+        let slot = Arc::clone(&self.ports);
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            let cached = ports_for(&slot, open)?;
+            let base = cached.ports.env();
+            let permit = GrantedPermit {
+                permit: base.permit,
+                browser: browser.as_ref(),
+            };
+            let env = Env {
+                permit: &permit,
+                ..base
+            };
+            ops::run(&db, &env, &actor, op).map_err(|error| refused(error, browser.as_ref()))
+        })
+        .await
+        .map_err(internal)??;
+        Ok(result.into())
+    }
+}
+
+/// The app as the executor's environment.
+pub struct TauriBrainEnv {
+    app: AppHandle,
+}
+
+impl TauriBrainEnv {
+    pub fn new(app: AppHandle) -> Self {
+        Self { app }
+    }
+}
+
+impl BrainEnv for TauriBrainEnv {
+    fn database(&self) -> Result<VaultDb, HaexError> {
+        self.app.state::<AppState>().database()
+    }
+
+    fn open_vault<'a>(&'a self, db: &'a VaultDb) -> BoxFuture<'a, Result<OpenVault, HaexError>> {
+        Box::pin(async move {
+            let vault = self
+                .app
+                .state::<AppState>()
+                .active_name()?
+                .ok_or(HaexError::VaultClosed)?;
+            let device = resolve_vault_device_uuid(&self.app, db).await?;
+            let settings = settings::load(db).await?;
+            Ok(OpenVault {
+                key: PortsKey {
+                    vault,
+                    device,
+                    settings,
+                },
+                paths: vault_paths(&self.app)?,
+            })
+        })
+    }
+}

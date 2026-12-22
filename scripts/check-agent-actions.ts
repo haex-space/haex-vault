@@ -33,6 +33,7 @@ import { forDevice } from '../src/lib/actions/browserActions.ts'
 import type { ActionCaller, JsonSchema } from '../src/lib/actions/types.ts'
 import { TOOLS_PATH, evalTools } from './export-eval-tools.ts'
 import { TARGET_FIELD, catalogRunner, sample } from './lib/actions-harness.ts'
+import { nativeExecutorIds } from './lib/native-executor-ids.ts'
 
 const BUILTIN: ActionCaller = { kind: 'builtinAgent' }
 const EXTERNAL: ActionCaller = { kind: 'externalAgent', agentId: 'agent-1' }
@@ -171,32 +172,6 @@ test('every built-in-callable read action runs for a built-in agent naming its t
     assert.equal(outcome.ok, true, action.id)
   }
 })
-
-/** The ids of the Rust executors of the native actions (`FILE_ACTION_IDS`, `SHARE_ACTION_IDS`,
- * `CONTACT_ACTION_IDS`, …). */
-function nativeExecutorIds(): string[] {
-  const ids = (file: string, name: string) => {
-    const source = readFileSync(
-      new URL(`../src-tauri/src/${file}`, import.meta.url),
-      'utf8',
-    )
-    const list = new RegExp(`${name}: &\\[&str\\] = &\\[([^\\]]*)\\]`).exec(
-      source,
-    )?.[1]
-    assert.ok(list, `${name} not found`)
-    return [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? '')
-  }
-  return [
-    ...ids('files/agent/exec.rs', 'FILE_ACTION_IDS'),
-    ...ids('files/agent/shares.rs', 'SHARE_ACTION_IDS'),
-    ...ids('contacts/agent_actions.rs', 'CONTACT_ACTION_IDS'),
-    ...ids('passwords/agent_actions.rs', 'PASSWORD_ACTION_IDS'),
-    ...ids('contacts/agent_share.rs', 'SHARE_ACTION_IDS'),
-    ...ids('file_sync/agent.rs', 'SYNC_RULE_ACTION_IDS'),
-    ...ids('agent_browser/executor_ids.rs', 'BROWSER_ACTION_IDS'),
-    ...ids('agent_memory/executor.rs', 'MEMORY_ACTION_IDS'),
-  ]
-}
 
 test('every native action has its Rust executor and every executor its action (ADR 0011)', () => {
   const native = ALL_ACTIONS.filter((a) => a.runner === 'native')

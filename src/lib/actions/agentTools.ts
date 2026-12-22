@@ -98,6 +98,14 @@ export const AGENT_DOMAINS: readonly AgentDomain[] = [
     alsoNeeds: ['wm_app_open'],
   },
   {
+    key: 'brain',
+    name: 'knowledge',
+    titles: { de: 'Wissensbasis', en: 'Knowledge base' },
+    description:
+      'facts from the knowledge base of experts with their sources and quotes, and offering new knowledge with its source',
+    alsoNeeds: [],
+  },
+  {
     key: 'memory',
     name: 'memory',
     titles: { de: 'Gedächtnis', en: 'Memory' },

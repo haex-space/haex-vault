@@ -3222,7 +3222,12 @@
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
       },
-      "browser": "Webseiten im Agenten-Browser lesen und bedienen"
+      "browser": "Webseiten im Agenten-Browser lesen und bedienen",
+      "knowledge": {
+        "read": "Wissensbasis lesen",
+        "propose": "Wissen vorschlagen",
+        "user": "Entscheidungen zur Wissensbasis (fragt jedes Mal)"
+      }
     },
     "passwords": {
       "items": {
@@ -3306,6 +3311,17 @@
     },
     "assistant": {
       "toggle": "Sprachassistent ein- oder ausschalten"
+    },
+    "brain": {
+      "ask": "Die Wissensbasis fragen",
+      "search": "Die Wissensbasis durchsuchen",
+      "whereFrom": "Woher eine Aussage stammt",
+      "verify": "Ein Zitat an seiner Quelle prüfen",
+      "propose": "Wissen für die Wissensbasis vorschlagen",
+      "proposals": "Vorschläge an die Wissensbasis auflisten",
+      "addPage": "Eine Seite in der Wissensbasis anlegen",
+      "rateSource": "Eine Quelle bewerten",
+      "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
     }
   },
   "passwords": {

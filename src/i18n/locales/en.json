@@ -3222,7 +3222,12 @@
         "read": "Read memory",
         "write": "Write memory"
       },
-      "browser": "Read and operate web pages in the agent browser"
+      "browser": "Read and operate web pages in the agent browser",
+      "knowledge": {
+        "read": "Read the knowledge base",
+        "propose": "Offer knowledge",
+        "user": "Knowledge-base decisions (asks every time)"
+      }
     },
     "passwords": {
       "items": {
@@ -3306,6 +3311,17 @@
     },
     "assistant": {
       "toggle": "Switch the voice assistant on or off"
+    },
+    "brain": {
+      "ask": "Ask the knowledge base",
+      "search": "Search the knowledge base",
+      "whereFrom": "Where a claim comes from",
+      "verify": "Check a quote against its source",
+      "propose": "Offer knowledge to the knowledge base",
+      "proposals": "List proposals to the knowledge base",
+      "addPage": "Create a page in the knowledge base",
+      "rateSource": "Rate a source",
+      "keepFullCopy": "Keep a full copy of a source"
     }
   },
   "passwords": {
