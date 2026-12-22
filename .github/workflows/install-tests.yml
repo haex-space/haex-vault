@@ -223,7 +223,7 @@ jobs:
           name: ${{ inputs.android_artifact }}
           path: apks
 
-      # Release updates use the APK users have now. Pull requests exercise a fresh unsigned install.
+      # Release updates use the APK users have now. Pull requests exercise a fresh install.
       - name: Download the latest release's APK
         id: previous
         if: inputs.android_update
@@ -257,6 +257,25 @@ jobs:
             exit 1
           fi
           echo "file=${apks[0]}" >> "$GITHUB_OUTPUT"
+
+      # Android refuses an unsigned APK, and a pull request has no release key: a key made here and
+      # thrown away with the runner signs it (aligned as in android-release.yml, "Sign the APKs").
+      - name: Sign the pull request's APK with a throwaway key
+        if: ${{ !inputs.android_update }}
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          echo "build tools: $tools"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.keystore" -alias test \
+            -storepass throwaway -keypass throwaway -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=HaexVault install test"
+          "$tools/zipalign" -f -P 16 4 "apks/$FILE" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/throwaway.keystore" --ks-key-alias test \
+            --ks-pass pass:throwaway --key-pass pass:throwaway --v4-signing-enabled false \
+            --out "apks/$FILE" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs "apks/$FILE"
 
       - name: Enable KVM
         run: |

@@ -103,14 +103,12 @@ if [ -n "$died" ] || [ -z "$pid" ]; then
   crash_pid=$(sed -nE "s/.*ActivityManager: Process $package \\(pid ([0-9]+)\\) has died.*/\\1/p" <<< "$died" | tail -n 1)
   translated_crash=""
   if [ -n "$crash_pid" ]; then
+    # The crash report of this pid only, without the lines other processes log in between. libc
+    # writes "... in tid N (<name>), pid N (<name>)".
     translated_crash=$(awk -v pid="$crash_pid" '
-      /Fatal signal/ {
-        if (capturing) exit
-        if (index($0, "pid " pid ",")) { print; capturing = 1; remaining = 60 }
-        next
-      }
-      capturing { print; if (remaining-- <= 0) exit }
-    ' "$logcat")
+      /Fatal signal/ { capturing = index($0, ", pid " pid " (") > 0 }
+      capturing
+    ' <<< "$native")
   fi
   # See --translated above. Only the documented null dereference from this app's own crash may
   # pass: match its PID, signal, fault, process identity and both constructor frames together.
