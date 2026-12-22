@@ -8,7 +8,7 @@
 //! shows it.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -21,6 +21,7 @@ use super::session::SessionAgent;
 use crate::adapters::cli_delegate::haex_mcp::{HaexAccess, HaexServer};
 use crate::adapters::cli_delegate::DelegateVendor;
 use crate::agent_profiles::STANDARD_PROFILE_ID;
+use crate::locks::lock_or_recover;
 
 /// Namespace of the row ids of delegates in `haex_mcp_agents`.
 const NS_MCP_DELEGATE: Uuid = Uuid::from_u128(0x6d63_7021_de1e_4a7e_8c3b_5f0e_2d9a_c021);
@@ -91,8 +92,7 @@ static LIVE: Mutex<Vec<(String, Uuid, String)>> = Mutex::new(Vec::new());
 
 /// The model a technical delegate session runs with now, while its pass lives.
 pub fn live_model(agent: Uuid) -> Option<String> {
-    LIVE.lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    lock_or_recover(&LIVE)
         .iter()
         .rev()
         .find(|(_, live, _)| *live == agent)
@@ -107,13 +107,8 @@ pub struct PassGuard {
 
 impl Drop for PassGuard {
     fn drop(&mut self) {
-        self.passes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.key);
-        LIVE.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|(key, _, _)| *key != self.key);
+        lock_or_recover(&self.passes).remove(&self.key);
+        lock_or_recover(&LIVE).retain(|(key, _, _)| *key != self.key);
     }
 }
 
@@ -130,21 +125,16 @@ pub struct DelegateHub {
 impl DelegateHub {
     /// Records why the server did not start (`None` once it runs), for the next delegate start.
     pub(super) fn set_unavailable(&self, reason: Option<String>) {
-        *self
-            .unavailable
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = reason;
+        *lock_or_recover(&self.unavailable) = reason;
     }
 
     /// The server that answers delegates now.
     pub(super) fn attach(&self, core: &Arc<Core>) {
-        *self.core.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(core);
+        *lock_or_recover(&self.core) = Arc::downgrade(core);
     }
 
     fn core(&self) -> Option<Arc<Core>> {
-        self.core
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.core)
             .upgrade()
             .filter(|core| !core.token.is_cancelled())
     }
@@ -153,15 +143,8 @@ impl DelegateHub {
     pub fn issue(&self, pass: DelegatePass) -> std::io::Result<(Credential, PassGuard)> {
         let credential = Credential::generate()?;
         let key = registry::hash(credential.as_str());
-        LIVE.lock().unwrap_or_else(PoisonError::into_inner).push((
-            key.clone(),
-            pass.agent,
-            pass.model.clone(),
-        ));
-        self.passes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key.clone(), pass);
+        lock_or_recover(&LIVE).push((key.clone(), pass.agent, pass.model.clone()));
+        lock_or_recover(&self.passes).insert(key.clone(), pass);
         let guard = PassGuard {
             passes: Arc::clone(&self.passes),
             key,
@@ -171,9 +154,7 @@ impl DelegateHub {
 
     /// What `credential` stands for, while its start runs.
     pub fn find(&self, credential: &str) -> Option<DelegatePass> {
-        self.passes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.passes)
             .get(&registry::hash(credential))
             .cloned()
     }
@@ -207,10 +188,7 @@ impl HaexAccess for DelegateHub {
             reason
         };
         let Some(core) = self.core() else {
-            let reason = self
-                .unavailable
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            let reason = lock_or_recover(&self.unavailable)
                 .clone()
                 .unwrap_or_else(|| "HaexVault's server is not running".to_owned());
             return Err(refuse(reason));
