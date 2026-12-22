@@ -86,12 +86,12 @@ range; otherwise a file changed between those requests could produce a copy with
 
 **When it waits, when it stops**:
 
-| Answer                                            | What happens                                    |
-| ------------------------------------------------- | ----------------------------------------------- |
-| `Network`, `TimedOut`                             | Waits and tries again                           |
-| `MissingRight`                                    | Tries once more after the next wait, then fails |
-| `NotFound`                                        | Fails                                           |
-| Head differs, no strong mark, or version-bound read is unsupported | Drops the partial data and asks to restart |
+| Answer                                                             | What happens                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------- |
+| `Network`, `TimedOut`                                              | Waits and tries again                           |
+| `MissingRight`                                                     | Tries once more after the next wait, then fails |
+| `NotFound`                                                         | Fails                                           |
+| Head differs, no strong mark, or version-bound read is unsupported | Drops the partial data and asks to restart      |
 
 The second try for `MissingRight` is there because a connection that breaks during the handshake looks like a refusal.
 
