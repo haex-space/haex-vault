@@ -31,6 +31,10 @@ pub enum HaexError {
     #[error("The vault is closed")]
     VaultClosed,
 
+    /// A lock of vault state was poisoned (ADR 0033); the window asks to restart the app.
+    #[error("Internal error: a lock of vault state was poisoned")]
+    LockPoisoned,
+
     #[error("A vault is already open in this app process")]
     VaultAlreadyActive,
 

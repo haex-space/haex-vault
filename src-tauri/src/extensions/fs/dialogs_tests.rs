@@ -13,9 +13,10 @@ use serde_json::json;
 
 use crate::extensions::bridge::dispatch::Emit;
 
+use super::super::ops;
 use super::super::test_support::setup;
-use super::super::{lock, ops};
 use super::*;
+use crate::locks::lock_or_recover;
 
 const ADDRESS: &str = "content://provider/Bericht.txt";
 
@@ -23,7 +24,7 @@ const ADDRESS: &str = "content://provider/Bericht.txt";
 fn an_opened_document_is_read_through_its_address_and_only_by_its_frame() {
     let s = setup();
     std::fs::write(s.documents.join("Bericht.txt"), "vom Anbieter").unwrap();
-    *lock(&s.dialogs.document) = Some(ADDRESS.to_string());
+    *lock_or_recover(&s.dialogs.document) = Some(ADDRESS.to_string());
     let frame = s.frame("good-notes-like.xt");
 
     let chosen = select_file(&frame, &json!({})).unwrap();
@@ -63,7 +64,7 @@ fn an_opened_document_is_read_through_its_address_and_only_by_its_frame() {
 #[test]
 fn a_saved_document_is_written_through_its_address_and_stays_writable_for_the_frame() {
     let s = setup();
-    *lock(&s.dialogs.document) = Some(ADDRESS.to_string());
+    *lock_or_recover(&s.dialogs.document) = Some(ADDRESS.to_string());
     let frame = s.frame("good-notes-like.xt");
 
     let saved = save_file(&frame, &json!({ "data": [104, 105] })).unwrap();
@@ -84,7 +85,7 @@ fn a_saved_document_is_written_through_its_address_and_stays_writable_for_the_fr
 fn the_choice_of_a_document_ends_with_its_frame() {
     let s = setup();
     std::fs::write(s.documents.join("Bericht.txt"), "x").unwrap();
-    *lock(&s.dialogs.document) = Some(ADDRESS.to_string());
+    *lock_or_recover(&s.dialogs.document) = Some(ADDRESS.to_string());
     let frame = s.frame("good-notes-like.xt");
     select_file(&frame, &json!({})).unwrap();
 
@@ -99,7 +100,7 @@ fn the_choice_of_a_document_ends_with_its_frame() {
 fn a_chosen_document_that_is_gone_no_longer_exists() {
     let s = setup();
     std::fs::write(s.documents.join("Bericht.txt"), "x").unwrap();
-    *lock(&s.dialogs.document) = Some(ADDRESS.to_string());
+    *lock_or_recover(&s.dialogs.document) = Some(ADDRESS.to_string());
     let frame = s.frame("good-notes-like.xt");
     select_file(&frame, &json!({})).unwrap();
 

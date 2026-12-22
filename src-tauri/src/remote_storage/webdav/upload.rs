@@ -15,6 +15,8 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use uuid::Uuid;
 
+use crate::locks::lock_or_recover;
+
 use super::super::address::Resolver;
 use super::super::{Access, StorageError};
 use super::request::{send_raw, status_error, url_of};
@@ -46,14 +48,14 @@ pub(super) struct Sessions {
 
 impl Sessions {
     fn take(&self, id: &str) -> Option<Session> {
-        self.open.lock().expect("sessions").remove(id)
+        lock_or_recover(&self.open).remove(id)
     }
 
     /// Ends sessions without a part for [`IDLE`]; their temporary files stay until a listing
     /// cleans them (research R7).
     fn drop_idle(&self) {
         let now = Instant::now();
-        self.open.lock().expect("sessions").retain(|_, session| {
+        lock_or_recover(&self.open).retain(|_, session| {
             let alive = now.duration_since(session.touched) < IDLE;
             if !alive {
                 session.put.abort();
@@ -88,7 +90,7 @@ impl Sessions {
             Ok(response.status())
         });
         let id = Uuid::new_v4().to_string();
-        self.open.lock().expect("sessions").insert(
+        lock_or_recover(&self.open).insert(
             id.clone(),
             Session {
                 part,
@@ -109,7 +111,7 @@ impl Sessions {
         deadline: Instant,
     ) -> Result<(), StorageError> {
         let mut sender = {
-            let mut open = self.open.lock().expect("sessions");
+            let mut open = lock_or_recover(&self.open);
             let session = open.get_mut(id).ok_or(StorageError::NotFound)?;
             if session.broken {
                 return Err(StorageError::Network);
@@ -123,7 +125,7 @@ impl Sessions {
             Err(_) => Err(StorageError::TimedOut),
         };
         if sent.is_err() {
-            if let Some(session) = self.open.lock().expect("sessions").get_mut(id) {
+            if let Some(session) = lock_or_recover(&self.open).get_mut(id) {
                 session.broken = true;
             }
         }

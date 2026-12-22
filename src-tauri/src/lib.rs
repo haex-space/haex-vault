@@ -35,6 +35,7 @@ pub mod link_camera;
 pub mod llm;
 pub mod local_data;
 pub mod local_time;
+pub mod locks;
 pub mod marketplace;
 pub mod mcp_server;
 pub mod message_history;

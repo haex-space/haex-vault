@@ -11,7 +11,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::dialogs::DialogRequest;
-use super::{lock, FileDialogs, FsEnvironment};
+use super::{FileDialogs, FsEnvironment};
 use crate::extensions::bridge::dispatch::{CallContext, Emit};
 use crate::extensions::bridge::events::FRAME_EVENT;
 use crate::extensions::host::ExtensionHost;
@@ -21,6 +21,7 @@ use crate::extensions::registry::effective::effective_bundle;
 use crate::extensions::registry::install::install;
 use crate::files::picked::PickedFile;
 use crate::files::test_support::{picked, PathOpener};
+use crate::locks::lock_or_recover;
 use crate::passwords::test_support::open_test_vault;
 use crate::storage::known_devices;
 use crate::vault_gate::{VaultDb, VaultGate};
@@ -31,7 +32,7 @@ pub(crate) struct Recorded(pub(crate) Mutex<Vec<Value>>);
 impl Emit for Recorded {
     fn emit(&self, event: &str, payload: Value) {
         if event == FRAME_EVENT {
-            lock(&self.0).push(payload);
+            lock_or_recover(&self.0).push(payload);
         }
     }
 }
@@ -50,10 +51,10 @@ pub(crate) struct FakeDialogs {
 
 impl FakeDialogs {
     fn picked(&self) -> Option<PickedFile> {
-        if let Some(address) = lock(&self.document).clone() {
+        if let Some(address) = lock_or_recover(&self.document).clone() {
             return Some(PickedFile(address));
         }
-        lock(&self.choice).as_deref().map(picked)
+        lock_or_recover(&self.choice).as_deref().map(picked)
     }
 }
 
@@ -62,20 +63,20 @@ impl FileDialogs for FakeDialogs {
         self.picked()
     }
     fn pick_folder(&self, _request: DialogRequest) -> Option<PathBuf> {
-        lock(&self.choice).clone()
+        lock_or_recover(&self.choice).clone()
     }
     fn pick_files(&self, _request: DialogRequest) -> Option<Vec<PickedFile>> {
         self.picked().map(|file| vec![file])
     }
     fn open(&self, path: &Path) -> Result<(), String> {
-        lock(&self.opened).push(path.to_path_buf());
+        lock_or_recover(&self.opened).push(path.to_path_buf());
         Ok(())
     }
     fn offer_pass(&self, name: &str, data: &[u8]) -> Result<(), String> {
-        if *lock(&self.pass_refused) {
+        if *lock_or_recover(&self.pass_refused) {
             return Err("refused".to_owned());
         }
-        lock(&self.passes).push((name.to_owned(), data.to_vec()));
+        lock_or_recover(&self.passes).push((name.to_owned(), data.to_vec()));
         Ok(())
     }
 }

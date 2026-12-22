@@ -12,6 +12,8 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 use tokio::time::Instant;
 
+use crate::locks::lock_or_recover;
+
 use super::super::{Access, Credentials};
 use super::connect::{Refused, Session};
 
@@ -81,7 +83,7 @@ impl Pool {
     {
         let lane_key = lane_of(access);
         {
-            let mut lanes = self.lanes.lock().expect("pool");
+            let mut lanes = lock_or_recover(&self.lanes);
             Self::sweep(&mut lanes);
             let lane = lanes.entry(lane_key.clone()).or_default();
             let idle = lane
@@ -105,7 +107,7 @@ impl Pool {
             lane.opening += 1;
         }
         let opened = open().await;
-        let mut lanes = self.lanes.lock().expect("pool");
+        let mut lanes = lock_or_recover(&self.lanes);
         let lane = lanes.entry(lane_key).or_default();
         lane.opening -= 1;
         let session = Arc::new(opened?);
@@ -136,7 +138,7 @@ impl Pool {
             loop {
                 tokio::time::sleep(IDLE + Duration::from_secs(1)).await;
                 let Some(lanes) = lanes.upgrade() else { return };
-                let mut lanes = lanes.lock().expect("pool");
+                let mut lanes = lock_or_recover(&lanes);
                 Self::sweep(&mut lanes);
                 if lanes.is_empty() {
                     return;
