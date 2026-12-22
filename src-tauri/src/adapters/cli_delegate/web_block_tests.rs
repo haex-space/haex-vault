@@ -210,7 +210,10 @@ fn abacus_server_side_web_use_is_recognised_from_its_events() {
 fn every_version_of_the_shipped_catalog_was_checked_against_the_block() {
     // FR-006, SC-005: a version enters the catalog only after quickstart §4.
     check_catalog(Catalog::shipped()).unwrap_or_else(|gap| panic!("{gap}"));
-    assert_eq!(checked_versions(DelegateVendor::Claude), ["2.1.311"]);
+    assert_eq!(
+        checked_versions(DelegateVendor::Claude),
+        ["2.1.355", "2.1.311"]
+    );
     assert_eq!(checked_versions(DelegateVendor::Codex), ["0.169.0"]);
     assert_eq!(checked_versions(DelegateVendor::Abacus), ["2.10.23"]);
 }
