@@ -72,6 +72,9 @@ jobs:
       # A merge commit, never rebase or squash; its subject is the Conventional-Commits title
       # Dependabot writes, with the pull request number, as for every other merge to main.
       # `--match-head-commit` refuses the merge if the branch moved after the checked run.
+      # With the merge queue on main this adds the pull request to the queue instead: GitHub merges
+      # it only after ci.yml passed again on the queue's merge commit (the complete suite), with the
+      # queue's merge method and the repository's default merge commit title (`PR_TITLE`).
       - name: Merge
         if: steps.pr.outputs.number != ''
         env:
