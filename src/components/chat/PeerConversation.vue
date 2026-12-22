@@ -410,14 +410,14 @@ watch(
           >
             <Icon name="lucide:info" class="h-3 w-3 shrink-0" />
             {{ t('chat.peer.noFileServer') }}
-            <button
-              type="button"
-              class="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            <UiButton
+              variant="link"
+              class="h-auto whitespace-normal p-0 text-xs font-normal text-current underline underline-offset-2 hover:text-foreground"
               data-testid="chat-peer-open-chat-settings"
               @click="emit('openChatSettings')"
             >
               {{ t('chat.peer.openChatSettings') }}
-            </button>
+            </UiButton>
           </p>
           <p
             v-if="conversation.blockedByPeer"

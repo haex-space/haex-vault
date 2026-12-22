@@ -220,15 +220,15 @@ function cancel() {
               :data-testid="`contacts-field-${field}`"
             />
           </template>
-          <button
+          <UiButton
             v-else
-            type="button"
-            class="text-left text-sm text-primary sm:col-span-2"
+            variant="link"
+            class="h-auto justify-start whitespace-normal p-0 text-left font-normal sm:col-span-2"
             data-testid="contacts-editor-more"
             @click="showMore = true"
           >
             {{ t('contacts.editor.moreName') }}
-          </button>
+          </UiButton>
         </li>
       </SettingsGroup>
 

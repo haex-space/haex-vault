@@ -78,15 +78,15 @@ function openParent() {
     </span>
     <span v-else class="min-w-0 flex-1">
       {{ t('passwords.pass.links.belongsTo') }}
-      <button
+      <UiButton
         v-if="state.state === 'open' || state.state === 'in_trash'"
-        type="button"
-        class="font-medium underline-offset-2 hover:underline"
+        variant="link"
+        class="inline h-auto whitespace-normal p-0 text-left text-current underline-offset-2"
         data-testid="wallet-parent-link"
         @click="openParent"
       >
         {{ parentTitle }}
-      </button>
+      </UiButton>
       <span
         v-else
         class="text-muted-foreground"

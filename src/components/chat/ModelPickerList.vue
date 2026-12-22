@@ -100,14 +100,9 @@ const shortcutSlot = computed(
             {{ row.provider.name }}
           </span>
         </button>
-        <button
+        <UiButtonIcon
           v-if="row.starrable"
-          type="button"
-          data-testid="chat-model-star"
-          :data-value="row.model.id"
-          :aria-pressed="row.favorite"
-          :disabled="locked || starsLocked"
-          :aria-label="
+          :label="
             t(
               row.favorite
                 ? 'chat.composer.modelPicker.unstar'
@@ -115,7 +110,13 @@ const shortcutSlot = computed(
               { name: row.model.name },
             )
           "
-          class="mr-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+          size="icon-sm"
+          hover="none"
+          data-testid="chat-model-star"
+          :data-value="row.model.id"
+          :aria-pressed="row.favorite"
+          :disabled="locked || starsLocked"
+          class="mr-1 size-7 text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:opacity-100 disabled:opacity-40 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
           :class="row.favorite ? 'opacity-100' : 'opacity-0'"
           @click="
             !locked && !starsLocked && emit('toggleFavorite', row.model.id)
@@ -127,7 +128,7 @@ const shortcutSlot = computed(
             :class="row.favorite ? '[&_g]:fill-current' : ''"
             :aria-hidden="true"
           />
-        </button>
+        </UiButtonIcon>
         <span v-else class="mr-1 size-7 shrink-0" aria-hidden="true" />
         <span
           v-if="shortcutSlot"
@@ -144,14 +145,14 @@ const shortcutSlot = computed(
         </span>
       </div>
     </div>
-    <button
+    <UiButton
       v-if="hasMore"
-      type="button"
+      variant="ghost"
       data-testid="chat-model-show-more"
-      class="mt-1 cursor-pointer rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      class="mt-1 h-auto justify-start px-2 py-1.5 font-normal text-muted-foreground hover:text-foreground"
       @click="emit('expand')"
     >
       {{ t('chat.composer.modelPicker.showMore') }}
-    </button>
+    </UiButton>
   </div>
 </template>
