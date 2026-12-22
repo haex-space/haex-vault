@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -24,6 +24,7 @@ use super::permissions::store::candidates;
 use super::permissions::{
     evaluate, Action, Decision, PermissionKind, PermissionRequest, RequestTarget,
 };
+use crate::locks::lock_or_recover;
 
 pub const MODULE: &str = module_path!();
 
@@ -89,7 +90,7 @@ pub struct NotificationState {
 
 impl NotificationState {
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Open>> {
-        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.open)
     }
 
     fn forget(&self, id: &str) -> bool {

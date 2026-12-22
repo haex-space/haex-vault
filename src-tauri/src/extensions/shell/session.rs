@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime};
 
 use serde_json::json;
@@ -25,6 +25,7 @@ use crate::extensions::bridge::events::{emit_to_frames, emit_to_frames_counted};
 use crate::extensions::error::{BridgeError, ExtensionErrorCode};
 use crate::extensions::flow::Flow;
 use crate::extensions::host::ExtensionHost;
+use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 use crate::vault_gate::{kill_process_tree, ChildGuard, ChildRegistry};
 
@@ -83,7 +84,7 @@ struct Leader(Arc<Mutex<Option<u32>>>);
 
 impl Leader {
     fn lock(&self) -> MutexGuard<'_, Option<u32>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.0)
     }
 
     /// A hangup to the shell's group, as from a closed terminal.
@@ -189,7 +190,7 @@ pub struct ShellState {
 
 impl ShellState {
     pub(super) fn lock(&self) -> MutexGuard<'_, HashMap<String, Session>> {
-        self.sessions.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.sessions)
     }
 
     /// The vault's registry of child processes; set once, at start.

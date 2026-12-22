@@ -7,7 +7,7 @@
 //! another one listens, as the relay of the code would. The relay path itself is checked in the
 //! E2E scene, which has a relay.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use haex_crdt::rusqlite::params;
@@ -31,6 +31,7 @@ use crate::extensions::host::ExtensionHost;
 use crate::extensions::ids::{extension_id, ExtensionName, PublicKey};
 use crate::extensions::permissions::store::{put, NewPermission};
 use crate::extensions::permissions::VAULT_WIDE;
+use crate::locks::lock_or_recover;
 use crate::sync::endpoint::{NodeConfig, NodeTasks, Protocols, SyncNode};
 use crate::sync::foreign_auth;
 use crate::sync::test_support::Member;
@@ -53,7 +54,7 @@ pub(crate) struct Window {
 impl Emit for Window {
     fn emit(&self, event: &str, payload: Value) {
         let len = {
-            let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut events = lock_or_recover(&self.events);
             events.push((Instant::now(), event.to_owned(), payload));
             events.len()
         };
@@ -71,9 +72,7 @@ impl Window {
 
     /// The frame events of `event_type`: `(arrival, frame, data)`.
     pub(crate) fn frame_events(&self, event_type: &str) -> Vec<(Instant, String, Value)> {
-        self.events
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.events)
             .iter()
             .filter(|(_, event, payload)| event == FRAME_EVENT && payload["type"] == event_type)
             .map(|(at, _, payload)| {
@@ -88,9 +87,7 @@ impl Window {
 
     /// The events haex-vault's own window got under `event`, in order.
     pub(crate) fn window_events(&self, event: &str) -> Vec<Value> {
-        self.events
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.events)
             .iter()
             .filter(|(_, name, _)| name == event)
             .map(|(_, _, payload)| payload.clone())
@@ -99,9 +96,7 @@ impl Window {
 
     /// Every frame event, of any type.
     pub(crate) fn all_frame_events(&self) -> usize {
-        self.events
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.events)
             .iter()
             .filter(|(_, event, _)| event == FRAME_EVENT)
             .count()

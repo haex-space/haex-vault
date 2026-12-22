@@ -15,7 +15,7 @@ pub mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde_json::json;
 use uuid::Uuid;
@@ -33,6 +33,7 @@ use crate::files::media::MediaServer;
 use crate::files::picked::{Opener, PickedFile};
 use crate::local_data::folders::LocalFolder;
 use crate::locks::lock_or_recover;
+use crate::locks::{read_or_recover, write_or_recover};
 use crate::vault_gate::VaultDb;
 
 pub use dialogs::FileDialogs;
@@ -141,10 +142,7 @@ pub struct FsState {
 
 impl FsState {
     pub fn set_environment(&self, environment: FsEnvironment) {
-        *self
-            .environment
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(environment));
+        *write_or_recover(&self.environment) = Some(Arc::new(environment));
     }
 
     /// Gives the file calls the media server; only the first call counts.
@@ -162,9 +160,7 @@ impl FsState {
 
     /// The environment; a host without one (never in the app) offers no files.
     pub fn environment(&self) -> Result<Arc<FsEnvironment>, BridgeError> {
-        self.environment
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
+        read_or_recover(&self.environment)
             .clone()
             .ok_or_else(BridgeError::not_available)
     }

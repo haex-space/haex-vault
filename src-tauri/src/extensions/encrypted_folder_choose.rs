@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -28,6 +28,7 @@ use crate::files::access::is_device_storage;
 use crate::files::encrypted::by_id::{known_on_device, readable_folders};
 use crate::files::encrypted::format::encode_id;
 use crate::files::encrypted::EncryptedFolders;
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 
 /// A chooser nobody answers ends as a cancel, like a confirmation dialog.
@@ -86,7 +87,7 @@ impl EncryptedFolderState {
     }
 
     fn choosers(&self) -> MutexGuard<'_, Choosers> {
-        self.choosers.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.choosers)
     }
 
     /// Registers a chooser of `frame`; `false` while that frame has one open.

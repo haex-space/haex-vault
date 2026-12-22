@@ -8,6 +8,7 @@ use crate::extensions::ids::ExtensionTable;
 use crate::extensions::registry::purge::{prefixed, quoted};
 use crate::extensions::sql::authorizer::MIGRATION_JOURNAL;
 use crate::extensions::sql::migrate::applying;
+use crate::locks::lock_or_recover;
 use crate::vault_gate::VaultDb;
 
 fn registrations(tx: &mut CrdtTransaction<'_>) -> Result<Vec<DevRegistration>> {
@@ -86,9 +87,7 @@ fn unload(tx: &mut CrdtTransaction<'_>, registration: &DevRegistration) -> Resul
 }
 
 pub(crate) fn unload_all_if_no_protected_data(db: &VaultDb) -> Result<Vec<Uuid>> {
-    let _applying = applying()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _applying = lock_or_recover(applying());
     let guard = SqlGuard {
         authorizer: std::sync::Arc::new(|_: &AuthContext<'_>| Authorization::Allow),
         progress: None,
