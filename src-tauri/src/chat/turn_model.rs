@@ -113,13 +113,15 @@ pub(crate) async fn session_for_turn(
         TurnModel::Local(id) => chat.session_for_local_model(&id),
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
+                let provider_id = Uuid::parse_str(provider).map_err(|_| HaexError::InvalidInput {
+                    reason: format!("bad composite model id: {id}"),
+                })?;
                 let context = delegate_chat_context(app, state, chat)?;
                 match load_api_key_model(state, &id, provider, Some(context)).await {
                     Ok(session) => Some(session),
-                    // The saved provider model can disappear from the catalog while the open
-                    // conversation has already resolved to the last-picked usable model. Preserve
-                    // the established fallback for that stale selection; the provider usability
-                    // check above still prevents contacting a deleted or disabled provider.
+                    // The saved model can disappear from the catalog while opening has resolved
+                    // the conversation to a usable last-picked model. A second database check
+                    // distinguishes that stale selection from a transient load error.
                     Err(error @ HaexError::ModelNotFound { .. }) => {
                         let db = active_database(state)?;
                         let lookup_id = id.clone();
@@ -129,6 +131,13 @@ pub(crate) async fn session_for_turn(
                         if still_cataloged {
                             return Err(error);
                         }
+                        None
+                    }
+                    // An enabled provider can still fail adapter construction (for example, its
+                    // saved connection is malformed). Opening may already have loaded the
+                    // conversation's usable fallback model; keep it for this turn as before.
+                    Err(HaexError::InvalidInput { .. }) => {
+                        refuse_if_unusable(state, &id, Some(provider_id)).await?;
                         None
                     }
                     Err(error) => return Err(error),
