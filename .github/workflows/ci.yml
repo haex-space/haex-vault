@@ -9,6 +9,11 @@ on:
   # Direct pushes to main run the same full suite as pull requests.
   push:
     branches: [main]
+  # The merge queue of main (issue #1336, CI-1): GitHub tests each queued pull request on the merge
+  # commit it would create and merges only when the required checks pass there. Not a pull request
+  # event, so the `changes` job runs the complete suite, as for `full-ci`.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       e2e_scenario:
