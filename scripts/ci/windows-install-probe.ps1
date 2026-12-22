@@ -88,7 +88,8 @@ Write-Output "uninstall entry: $($entry.PSChildName), $($entry.DisplayName) $($e
 Write-Output "  InstallLocation: $($entry.InstallLocation)"
 Write-Output "  UninstallString: $($entry.UninstallString)"
 
-$location = $entry.InstallLocation
+# NSIS writes the folder in quotes, msiexec without.
+$location = "$($entry.InstallLocation)".Trim('"')
 if (-not $location -and $entry.DisplayIcon) {
   $location = Split-Path -Parent (($entry.DisplayIcon -split ',')[0].Trim('"'))
 }
