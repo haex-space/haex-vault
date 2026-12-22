@@ -30,7 +30,7 @@ fn the_viewer_opens_documents_and_media_but_no_programs_or_pages() {
     ] {
         assert_eq!(code(open(name)), validation, "{name}");
     }
-    assert_eq!(lock(&s.dialogs.opened).len(), 3);
+    assert_eq!(lock_or_recover(&s.dialogs.opened).len(), 3);
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn the_viewer_takes_its_ending_from_the_type_when_the_name_has_none() {
     ] {
         assert_eq!(open(name, mime).unwrap()["success"], true, "{name}");
     }
-    let opened: Vec<String> = lock(&s.dialogs.opened)
+    let opened: Vec<String> = lock_or_recover(&s.dialogs.opened)
         .iter()
         .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
         .collect();

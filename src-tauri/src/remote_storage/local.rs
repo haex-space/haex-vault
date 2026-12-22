@@ -16,6 +16,8 @@ use tokio::time::Instant;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use crate::locks::lock_or_recover;
+
 use super::local_fs::{
     append, error_of, etag_of, http_date_of, make_parent, part_of, read_entries, resolve,
     resolve_below, settle, settle_if_absent, write_whole,
@@ -384,7 +386,7 @@ impl ObjectStore for LocalStore {
         deadline: Instant,
     ) -> Result<String, StorageError> {
         let part = {
-            let mut uploads = self.uploads.lock().expect("uploads");
+            let mut uploads = lock_or_recover(&self.uploads);
             let (part, parts) = uploads.get_mut(upload_id).ok_or(StorageError::NotFound)?;
             if !parts.insert(number) {
                 return Ok(number.to_string());
@@ -393,7 +395,7 @@ impl ObjectStore for LocalStore {
         };
         if let Err(error) = blocking(deadline, move || append(&part, &body)).await {
             if !matches!(error, StorageError::TimedOut) {
-                if let Some((_, parts)) = self.uploads.lock().expect("uploads").get_mut(upload_id) {
+                if let Some((_, parts)) = lock_or_recover(&self.uploads).get_mut(upload_id) {
                     parts.remove(&number);
                 }
             }

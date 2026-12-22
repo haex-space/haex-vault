@@ -14,6 +14,8 @@ use tokio::time::Instant;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use crate::locks::lock_or_recover;
+
 /// The comment of a key haex-vault generates.
 const COMMENT: &str = "haex";
 
@@ -72,7 +74,7 @@ impl PendingKeys {
     pub fn generate(&self) -> Result<(String, String), KeyError> {
         let (private, public) = generate()?;
         let id = Uuid::new_v4().to_string();
-        let mut keys = self.keys.lock().expect("pending keys");
+        let mut keys = lock_or_recover(&self.keys);
         keys.retain(|_, (at, _)| at.elapsed() < PENDING_FOR);
         keys.insert(id.clone(), (Instant::now(), private));
         Ok((id, public))
@@ -81,20 +83,20 @@ impl PendingKeys {
     /// The private key of `id`, which stays in the store (a save may fail and be tried again);
     /// `None` when it is unknown or too old.
     pub fn get(&self, id: &str) -> Option<Zeroizing<String>> {
-        let keys = self.keys.lock().expect("pending keys");
+        let keys = lock_or_recover(&self.keys);
         let (at, key) = keys.get(id)?;
         (at.elapsed() < PENDING_FOR).then(|| key.clone())
     }
 
     /// The private key of `id`, which leaves the store; `None` when it is unknown or too old.
     pub fn take(&self, id: &str) -> Option<Zeroizing<String>> {
-        let (at, key) = self.keys.lock().expect("pending keys").remove(id)?;
+        let (at, key) = lock_or_recover(&self.keys).remove(id)?;
         (at.elapsed() < PENDING_FOR).then_some(key)
     }
 
     /// Drops every waiting key (the vault locks).
     pub fn clear(&self) {
-        self.keys.lock().expect("pending keys").clear();
+        lock_or_recover(&self.keys).clear();
     }
 }
 
