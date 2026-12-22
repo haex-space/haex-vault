@@ -191,34 +191,46 @@ pub(crate) async fn load_model_inner(
     };
     // Publish the session and its Ready status atomically against vault close. The final
     // cancellation check above is advisory; close can start immediately after it.
-    let tool_check = chat.publish_model_ready_with(
+    let published = chat.publish_model_ready_with(
         identity.vault_generation,
         identity.load_id,
         info.model_id.clone(),
         info.name.clone(),
         || {
+            let mut retired = Vec::new();
             match mode {
                 LoadMode::Chat => {
                     if loads_local {
                         // The model is in memory now: the active local model is this one, as after an
                         // activation. Before the chat's session is set, so the session survives it.
                         chat.cancel_tool_check();
-                        chat.replace_local_model(Some(session.clone()));
+                        let (previous, ended) =
+                            chat.replace_local_model_deferred(Some(session.clone()));
+                        retired.extend(previous);
+                        retired.extend(ended);
                     }
-                    *lock_or_recover(&chat.session) = Some(session);
+                    if let Some(previous) = lock_or_recover(&chat.session).replace(session) {
+                        retired.push(previous);
+                    }
                 }
                 LoadMode::Activate => {
                     // Another local model becomes active only when this load can still be published.
                     chat.cancel_tool_check();
-                    chat.replace_local_model(Some(session));
+                    let (previous, ended) = chat.replace_local_model_deferred(Some(session));
+                    retired.extend(previous);
+                    retired.extend(ended);
                 }
             }
-            local_adapter.as_ref().map(|_| chat.begin_tool_check())
+            (
+                local_adapter.as_ref().map(|_| chat.begin_tool_check()),
+                retired,
+            )
         },
     );
-    let Some(tool_check) = tool_check else {
+    let Some((tool_check, retired)) = published else {
         return Ok(LoadOutcome::Cancelled);
     };
+    drop(retired);
     emit_load_progress(
         app,
         identity.vault_generation,
