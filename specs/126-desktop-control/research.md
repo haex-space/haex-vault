@@ -82,7 +82,7 @@ Operating other apps is out of scope (operator, 2026-12-22). For the record: Goo
 accessibility interface that lets an app "autonomously initiate, plan, and execute actions or decisions"
 (<https://support.google.com/googleplay/android-developer/answer/10964491>), and no public interface for it was found on iOS.
 
-## R7: The locked places today
+## R7: The lock today
 
 The lock exists for tool calls only. `src/lib/actions/runner.ts` refuses an action that is not `agentCallable` when the
 **caller** is an agent; without a caller it assumes the user. A click of desktop control in the page of the agent profiles
@@ -101,4 +101,25 @@ Two points have to refuse while an agent has pointer and keyboard:
 The state "an agent has pointer and keyboard" belongs in Rust, set by the session. Refusing in Rust is the stronger place; the
 runner's handlers end in commands there too. The plan decides whether point 1 can move there completely.
 
-Not covered by any lock inside HaexVault: other programs. An agent with the right "operate" can use a terminal (FR-017b).
+Not covered:
+
+- Other programs. An agent with the right "operate" can use a terminal (FR-017b).
+- A subscription agent's own computer use. Spec 102 leaves Codex' `computer_use` on, so such an agent may already be able to
+  click in HaexVault's windows today, and HaexVault does not notice. The plan decides between switching it off once HaexVault
+  has its own tools and a proof for protected settings that no click can give (FR-035).
+
+## R8: Spoken answers today
+
+- `src-tauri/src/assistant` speaks approvals and choices of the running conversation and waits, but the answer is not used:
+  `driver/effects.rs` logs that it "is left to the window". Tasks T076 to T090 of spec 066 (stories 3 and 4) are open.
+- Other consent questions (extensions, storages, external agents, devices) do not reach the voice conversation at all.
+- ADR 0020 has the pattern: a consent value only the approval module can build, required by the service that acts. The same
+  value fits FR-016 and FR-029: a decision needs the consent of a click while no agent has the pointer, or of a clear spoken yes.
+- Enrolled voices exist (`speakers.rs`, similarity from 0.5). They may recognise people with a speech impairment less well,
+  hence the changing word as a second way (FR-035).
+- Echo suppression (spec 066, story 2) is open. Until then sound of the computer's own loudspeaker can reach the microphone.
+
+## R9: Drawing attention
+
+WCAG 2.2, 2.3.1 allows at most three flashes per second. Tauri offers the system's request for attention for a window.
+`DESIGN.md` has no pattern for a pulsing dialog; it has to be added there with the feature.
