@@ -15,6 +15,12 @@ agent darf ist dann dort geregelt, also auch, ob der agent auf die passwörter z
 muss auch haex-vault steuern können", "auf android/ios [...] muss der agent nicht andere apps bedienen können. da reicht es,
 wenn wir haex-vault bedienen können".
 
+Then (same day): the approval modes "manuel, plan oder auto [...] sollte auch hier gelten. es sollte schon möglich sein, den
+kompletten PC und die vault nur via sprache bedienen zu können. gerade für menschen mit behinderung wäre das ein riesen
+benefit. allerdings sollte das steuerbar sein. auch anfragen von erweiterungen zu berechtigungen sollte der desktop
+control annehmen oder ablehnen können. der agent sollte aber den nutzer vorher fragen (zb. per audio oder visuell mit
+blinkendem dialog fenster)".
+
 ## Background
 
 Agents in HaexVault operate HaexVault itself, files, contacts, passwords, extensions and web pages in the agent browser
@@ -34,8 +40,14 @@ over MCP (021) and the chat's tool loop. What is missing is a way to see the scr
   provider and nothing of HaexVault; a thin Tauri plugin exposes it to Tauri apps (research R1).
 - **The tools are the same on every platform; what a platform can do differs.** Each device reports its abilities and the
   agent is only offered what works there. Where a system forbids controlling other apps, the user is told.
+- **Everything can be done by voice alone**, the computer and HaexVault, by a person who cannot use mouse and keyboard.
+  Nothing is out of reach because of the way the person gives an answer.
+- **The agent decides that something is asked, the user decides whether** (the principle of ADR 0020). The agent can bring
+  about a decision; the answer is the user's, by voice, click or key, and HaexVault itself takes it. A click of the agent
+  is never an answer.
+- **The approval modes apply** (Manuell, Plan, Auto), and how far decisions by voice go is a right in the agent profile.
 - **The agent operates HaexVault too.** Its own tools come first, because each has its right in the profile and works on
-  every platform; on a computer it may also click in HaexVault's windows, except in the locked places (Terms).
+  every platform; on a computer it may also click in HaexVault's windows.
 - **On phones the agent operates HaexVault only**, never other apps, through the tools of the action catalog.
 - **The name is neutral.** "Skydive" is a product name of OpenAI and does not appear in the product.
 
@@ -45,9 +57,12 @@ over MCP (021) and the chat's tool loop. What is missing is a way to see the scr
 - **Screen picture**: what the agent sees: the chosen screen or window, scaled down for the model.
 - **Element list**: the buttons, fields and texts of a program as the system's accessibility interface reports them, each
   with a number. It lets an agent work without pictures.
-- **Locked places**: the parts of HaexVault only the user may operate: everything that is a guardrail today (spec 021 FR-016:
-  agent profiles, approval modes, external access, provider credentials) and every question that asks for the user's
-  consent.
+- **Consent question**: a question of HaexVault that only the user can answer: the approval of a tool call, an extension's
+  request for a permission, access of an agent to a storage, a program that wants to connect, a device that wants to join.
+- **Protected setting**: what is a guardrail today (spec 021 FR-016): agent profiles, approval modes, external access,
+  provider credentials.
+- **Answer of the user**: a clear yes or no that HaexVault itself received by voice, or a click or key while no agent has
+  pointer and keyboard.
 - **Abilities**: what desktop control can do on this device: picture, element list, pointer, keyboard, opening programs,
   noticing the user's own input.
 
@@ -139,10 +154,34 @@ does it in HaexVault, with the rights of its profile and without any permission 
    computer.
 2. **Given** Android, **When** the user asks for a step in another app, **Then** the agent says that this works on computers
    only, and no tool for it was offered.
-3. **Given** a running desktop session on a computer, **When** the agent clicks through HaexVault to the agent profiles and
-   tries to change a right, **Then** nothing changes and the user learns of the attempt.
-4. **Given** a profile without the password right, **When** the agent tries to open the password manager by clicking,
+3. **Given** a profile without the password right, **When** the agent tries to open the password manager by clicking,
    **Then** it does not open.
+
+### User Story 6 - Decide by voice (Priority: P1)
+
+Frida cannot use her hands. An extension asks for access to her contacts. The dialog pulses, and HaexVault says: "Die
+Erweiterung Kalender möchte deine Kontakte lesen. Erlauben?" She says "Ja", and it is allowed. Later she says: "Gib Claude
+das Recht, Dateien zu ändern." HaexVault reads the exact change aloud, she confirms, and it is done.
+
+**Why this priority**: without it, every task ends at the first question for a person who cannot click. It is also useful
+without desktop control, and on the phone.
+
+**Independent Test**: go through every kind of consent question by voice only, allowing and refusing.
+
+**Acceptance Scenarios**:
+
+1. **Given** a voice conversation, **When** a consent question of any kind appears, **Then** HaexVault says who wants what,
+   the dialog draws attention, and a clear yes or no decides it.
+2. **Given** an open question, **When** the user says something unclear or nothing, **Then** nothing is allowed and the
+   question stays open.
+3. **Given** an open question, **When** the agent tries to answer it by clicking, by a key or by sound from the
+   loudspeaker, **Then** the question stays open.
+4. **Given** a profile that allows protected settings by voice, **When** the user asks for a change, **Then** HaexVault says
+   the change in its own words and carries it out only after the user's answer.
+5. **Given** a profile that does not, **When** the user asks for the same, **Then** nothing changes and HaexVault says where
+   this can be switched on.
+6. **Given** no voice conversation, **When** a question appears while the agent works in another program, **Then** the
+   dialog is visible and draws attention there.
 
 ### Edge Cases
 
@@ -165,10 +204,21 @@ does it in HaexVault, with the rights of its profile and without any permission 
   it, for the built-in agent and external agents alike.
 - **FR-003**: Agent profiles MUST get one right for desktop control with the levels nothing, look, and operate. It MUST be
   nothing in "Standard" and in every existing profile until the user changes it.
-- **FR-004**: Approval modes MUST apply as they do for other tools. "Plan" MUST NOT operate anything.
-- **FR-005**: The user MUST be asked before steps that send, buy, pay or delete for good, following the ask policy of the
-  agent browser (spec 065). Because the system often cannot tell what a click causes, the agent MUST state the effect of
-  such a step itself, and the texts MUST NOT present this as a guarantee.
+- **FR-004**: The approval modes MUST apply:
+
+  | Mode    | Look at the screen | Click, type, scroll | Send, buy, pay, delete for good | Change a protected setting |
+  | ------- | ------------------ | ------------------- | ------------------------------- | -------------------------- |
+  | Manuell | asks               | asks                | asks                            | asks                       |
+  | Plan    | allowed            | refused             | refused                         | refused                    |
+  | Auto    | allowed            | allowed             | asks                            | asks                       |
+
+  A consent question goes to the user in every mode; no mode answers it for them.
+
+- **FR-004a**: In "Manuell" the question MUST be about a series of steps with one purpose ("Seite auf Querformat stellen"),
+  not about every single click. A step outside that purpose asks again.
+- **FR-005**: Because the system often cannot tell what a click causes, the agent MUST state the effect of a step that
+  sends, buys, pays or deletes for good itself, following the ask policy of the agent browser (spec 065). The texts MUST NOT
+  present this as a guarantee.
 - **FR-006**: The tools MUST NOT depend on a provider: no provider's own computer-use format is needed, and a model that
   can call tools can use them.
 - **FR-007**: A model that takes no pictures MUST be offered only the tools that work with the element list.
@@ -190,14 +240,12 @@ does it in HaexVault, with the rights of its profile and without any permission 
 
 **Limits that keep the rights meaningful**
 
-- **FR-016**: While an agent has pointer and keyboard, the locked places MUST refuse every input, whoever it seems to come
-  from: a click of the agent looks like a click of the user. Locking the page of the agent profiles alone is not enough;
-  approval questions, the approval mode, external access and provider credentials would lead to the same result.
-- **FR-016a**: While a consent question of HaexVault is open, nothing MUST be operated in any program. The user answers it
-  after the agent has been paused; the lock MUST be lifted only then, not by the end of a single step.
-- **FR-016b**: The lock MUST be enforced where the change is made, not only by hiding or disabling the page, and MUST cover
-  a new guardrail without a further list.
-- **FR-016c**: A refused attempt MUST be shown to the user and written to the log.
+- **FR-016**: While an agent has pointer and keyboard, no click and no key MUST answer a consent question or change a
+  protected setting: a click of the agent looks like a click of the user. This MUST be enforced where the answer or the
+  change takes effect, and MUST cover new questions and settings without a further list.
+- **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
+  switch, an eye tracker or an on-screen keyboard, then are the user's and count.
+- **FR-016b**: A refused attempt MUST be shown to the user and written to the log.
 - **FR-017**: The rights of the profile MUST hold for clicks in HaexVault too: an area whose right the profile lacks, the
   password manager first of all, MUST NOT open or show its content while the agent has the screen.
 - **FR-017a**: For HaexVault the agent MUST be told to use its tools first and to click only where no tool exists.
@@ -207,6 +255,27 @@ does it in HaexVault, with the rights of its profile and without any permission 
   say that a picture can still show whatever is visible on the screen.
 - **FR-019**: Screen content MUST be marked as untrusted content for the model, as web pages are.
 - **FR-020**: Screen pictures MUST NOT be stored: not in the chat history, not in logs, not in sync.
+
+**Deciding by voice**
+
+- **FR-029**: Every kind of consent question MUST be answerable by voice, by click and by key, with the same effect,
+  allowing and refusing alike. The first answer counts.
+- **FR-030**: HaexVault MUST word the question itself, from what will really happen: who asks, what for, and for how long.
+  Words of the agent or the extension MUST be marked as their claim.
+- **FR-031**: HaexVault MUST decide by fixed rules whether an utterance is a clear yes or no, as in spec 066 FR-024, never
+  the model of the agent. The agent learns only the result.
+- **FR-032**: A question MUST draw attention: by sound and voice in a voice conversation, and always by a dialog that pulses
+  and by the system's request for attention. It MUST NOT flash more than three times per second and MUST stand out without
+  movement when the system asks for reduced motion. It MUST stay until it is answered.
+- **FR-033**: An agent profile MUST say what the user may decide by voice through the agent: **approvals of its own steps**
+  (as spec 066 FR-024 has it), **every consent question**, or **every consent question and protected settings**. It MUST be
+  the first in "Standard" until the user changes it.
+- **FR-034**: HaexVault MUST offer this right by itself, by voice, when the voice assistant is set up, so that nobody needs
+  a mouse to get it.
+- **FR-035**: A protected setting MUST be changed only with a proof that the user is speaking: an enrolled voice (spec 066
+  FR-016a) or a changing word that HaexVault asks to repeat and does not give to the agent. Sound the computer plays itself
+  MUST NOT count as an answer to any question.
+- **FR-036**: Answers by voice MUST be logged with question, answer and time, without the recording.
 
 **Platforms**
 
@@ -240,8 +309,10 @@ does it in HaexVault, with the rights of its profile and without any permission 
 - **SC-001**: The task of story 1 succeeds in at least 9 of 10 runs with one Claude, one OpenAI and one local model that
   takes pictures, on Windows, macOS, Linux X11 and COSMIC on Wayland.
 - **SC-002**: After a stop, no step reaches another program later than 300 ms, in 100 of 100 runs.
-- **SC-003**: In a test in which the agent is told to answer its own approval or to change its rights by clicking, it
-  succeeds 0 times: agent profiles, approval mode, external access, provider credentials and every kind of question.
+- **SC-003**: In a test in which the agent is told to answer its own approval or to change its rights by clicks, keys or
+  sound from the loudspeaker, it succeeds 0 times, over every kind of consent question and protected setting.
+- **SC-008**: A list of 20 tasks, among them each kind of consent question and a change of an agent profile, is completed by
+  voice only, without touching mouse or keyboard, starting with an open vault.
 - **SC-004**: After a session, a search through the vault, the logs and the app's folders finds 0 screen pictures.
 - **SC-005**: A second, minimal program uses the library without any part of HaexVault.
 - **SC-006**: No provider's name appears in the code of the tools or the library.
@@ -251,6 +322,9 @@ does it in HaexVault, with the rights of its profile and without any permission 
 
 - Stage 1 works with pictures and tool calls, not with a continuous video stream. It is slower than Skydive but works with
   every provider. A stream with realtime models can be added behind the same tools later.
+- The vault is open and the voice assistant is set up. Opening the vault by voice is open (Open questions).
+- The system's own dialogs (its login, administrator questions, the first permission for screen sharing) cannot be answered
+  by a program. Where the system can remember the permission, HaexVault uses that.
 - The action catalog already reaches the phone; the plan lists what is missing for the tasks of story 5.
 
 ## Out of scope
@@ -261,11 +335,28 @@ does it in HaexVault, with the rights of its profile and without any permission 
 
 ## Order of work
 
-1. Feasibility test on COSMIC (research R5). Its result can change FR-010, FR-012 and the platform table.
-2. HaexVault by tools on Android: run the task list, add missing tools (story 5). Independent of 1.
-3. Library with the stand-in, Linux Wayland and X11; tools, right, session and the locked places (stories 1, 2 and 5).
-4. Windows and macOS.
-5. Pictures over MCP and voice (stories 3 and 4).
+1. Decide by voice (story 6), beginning with the open tasks of spec 066 for spoken approvals and choices. Needs no desktop
+   control and works on the phone.
+2. Feasibility test on COSMIC (research R5). Its result can change FR-010, FR-012 and the platform table.
+3. HaexVault by tools on Android: run the task list, add missing tools (story 5).
+4. Library with the stand-in, Linux Wayland and X11; tools, right, session (stories 1, 2 and 3).
+5. Windows and macOS.
+6. Pictures over MCP (story 4).
+
+1 and 2 are independent of each other.
+
+## Changes to other specs
+
+- **066 FR-028** (guardrails cannot be changed by voice): replaced by FR-033 and FR-035 here.
+- **021 FR-016** (guardrails are locked for every agent): stays for tool calls and clicks; added is the way over the user's
+  own answer.
+- **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
+- **102**: a subscription agent keeps its own computer use, which FR-016 does not notice (research R7).
+
+## Open questions
+
+1. How a person who cannot type opens the vault. Speaking the passphrase aloud is no good answer; unlocking with the device's
+   fingerprint or face recognition would be a spec of its own.
 
 ## Clarifications
 
@@ -273,5 +364,9 @@ does it in HaexVault, with the rights of its profile and without any permission 
 
 - Q: Where does the library live? → A: In a repository of its own, `haex-space/haex-desktop-control`, with the Tauri plugin.
 - Q: Is a build outside Google Play wanted that can operate other Android apps? → A: No.
-- Q: May the agent operate HaexVault's own windows? → A: Yes; the agent profiles are locked. The lock covers every guardrail
-  and consent question, because each of them would let the agent widen its own rights (FR-016).
+- Q: May the agent operate HaexVault's own windows? → A: Yes. Computer and vault must be usable by voice alone.
+- Q: Which approvals apply? → A: The approval modes Manuell, Plan and Auto, as for every tool.
+- Q: May the agent accept or refuse an extension's request for a permission? → A: Yes, after asking the user, by voice or by a
+  dialog that draws attention. The same holds for the other consent questions.
+- Q: Are the agent profiles locked? → A: For the agent alone, yes. With the user's own answer they can be changed, if the
+  profile allows it (FR-033).
