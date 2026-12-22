@@ -22,6 +22,7 @@ use crate::chat::tools::mcp::{self, McpServerConfig};
 use crate::chat::tools::native_action::NativeExecutors;
 use crate::chat::tools::{ApprovalDecision, Tool, ToolRegistry};
 use crate::chat::turn_slots::TurnSlots;
+use crate::locks::lock_or_recover;
 use crate::storage::providers::ProviderKind;
 use crate::vault_gate::ChildRegistry;
 
@@ -185,10 +186,7 @@ impl ChatState {
 
     /// The active local model, if one is loaded.
     pub fn local_model(&self) -> Option<ActiveSession> {
-        self.local_model
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        lock_or_recover(&self.local_model).clone()
     }
 
     /// A chat session on the active local model `model_id`, sharing its engine; `None` when that
@@ -202,13 +200,10 @@ impl ChatState {
     /// in memory. A session on a provider's model, and one on the new active engine, stay.
     pub fn replace_local_model(&self, model: Option<ActiveSession>) {
         let new_adapter = model.as_ref().map(|m| Arc::clone(&m.adapter));
-        let previous = std::mem::replace(
-            &mut *self.local_model.lock().unwrap_or_else(|e| e.into_inner()),
-            model,
-        );
+        let previous = std::mem::replace(&mut *lock_or_recover(&self.local_model), model);
         // Dropped after the guards are gone, so no drop of an adapter runs while a lock is held.
         let ended = {
-            let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = lock_or_recover(&self.session);
             let ends = session.as_ref().is_some_and(|s| {
                 s.provider_id.is_none()
                     && !new_adapter
@@ -228,11 +223,7 @@ impl ChatState {
     /// token that ends this one when the model changes, a message is sent or the vault closes.
     pub fn begin_tool_check(&self) -> CancellationToken {
         let token = CancellationToken::new();
-        let previous = self
-            .tool_check
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .replace(token.clone());
+        let previous = lock_or_recover(&self.tool_check).replace(token.clone());
         if let Some(previous) = previous {
             previous.cancel();
         }
@@ -241,11 +232,7 @@ impl ChatState {
 
     /// Ends the running check of a model's tool use, if any. Idempotent.
     pub fn cancel_tool_check(&self) {
-        let token = self
-            .tool_check
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let token = lock_or_recover(&self.tool_check).take();
         if let Some(token) = token {
             token.cancel();
         }
@@ -266,33 +253,14 @@ impl ChatState {
         self.cancel_tool_check();
         // Take each value out under its lock and drop it after the guard is gone, so no drop of
         // an adapter or tool ever runs while a lock is held.
-        let session = self
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        let local_model = self
-            .local_model
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let session = lock_or_recover(&self.session).take();
+        let local_model = lock_or_recover(&self.local_model).take();
         let generations = self.turns.clear();
-        let pending = std::mem::take(
-            &mut *self
-                .pending_tool_approvals
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()),
-        );
-        self.cancelled_tool_approvals
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        let pending = std::mem::take(&mut *lock_or_recover(&self.pending_tool_approvals));
+        lock_or_recover(&self.cancelled_tool_approvals).clear();
         self.pending_choices.reset();
         let host_only = host_tools(&self.children, crate::platform::capabilities().command_tool);
-        let tools = std::mem::replace(
-            &mut *self.tool_registry.lock().unwrap_or_else(|e| e.into_inner()),
-            host_only,
-        );
+        let tools = std::mem::replace(&mut *lock_or_recover(&self.tool_registry), host_only);
         let extension_tools = self.extension_tools.snapshot();
         self.extension_tools.replace(Vec::new());
         // The registry above already dropped the action tools; open calls end as cancelled. The
@@ -336,7 +304,7 @@ impl ChatState {
         )
         .await;
 
-        let mut registry = self.tool_registry.lock().unwrap_or_else(|e| e.into_inner());
+        let mut registry = lock_or_recover(&self.tool_registry);
         // Only the MCP tools are rebuilt; the actions of the app (spec 032) stay registered.
         registry.remove_source("mcp");
         registry.register(Arc::new(CliTool::new(self.children.clone())));

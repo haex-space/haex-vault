@@ -14,6 +14,7 @@ use super::{
     superseded, LoadIdentity, LoadMode, LoadOptions, LoadOutcome, LoadPhase, LoadedModelInfo,
 };
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use std::sync::Arc;
 #[cfg(feature = "llm-llamacpp")]
@@ -196,9 +197,7 @@ pub(crate) async fn load_model_inner(
                 chat.cancel_tool_check();
                 chat.replace_local_model(Some(session.clone()));
             }
-            *chat.session.lock().map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.session mutex poisoned: {e}"),
-            })? = Some(session);
+            *lock_or_recover(&chat.session) = Some(session);
         }
         LoadMode::Activate => {
             // Another local model becomes the active one: the check of the last one is moot. Only

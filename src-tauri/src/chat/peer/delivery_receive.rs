@@ -22,7 +22,6 @@
 //! whose receipt was lost: it is acknowledged again (T032).
 
 use std::collections::HashSet;
-use std::sync::PoisonError;
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
@@ -42,6 +41,7 @@ use crate::chat::peer::targets;
 use crate::chat::peer::verify::{self, Drop, Incoming};
 use crate::chat::peer::wrap::{self, Opened};
 use crate::error::Result;
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 use crate::sync::keys::hex;
 
@@ -148,9 +148,7 @@ impl Delivery {
                     acknowledge,
                 }) => {
                     if acknowledge {
-                        self.receipts
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
+                        lock_or_recover(&self.receipts)
                             .entry(one.peer.clone())
                             .or_default()
                             .push(event_id);

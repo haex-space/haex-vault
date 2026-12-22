@@ -9,6 +9,7 @@ use crate::chat::tools::availability::ToolAvailability;
 use crate::chat::tools::extension_offer::extensions_overview;
 use crate::chat::tools::offer::earlier_user_messages;
 use crate::chat::tools::route::{first_step_offer_in, last_turn_tools, RouteCall};
+use crate::locks::lock_or_recover;
 use crate::mcp_server::grants::Rights;
 use crate::mcp_server::memory_rights::MemoryLevel;
 use crate::model_capabilities::ModelCapabilities;
@@ -88,7 +89,7 @@ pub(super) async fn first_step_offer(
         let mut tools = tools;
         let mut overview = None;
         if !tools.is_empty() {
-            let registry = chat.tool_registry.lock().unwrap_or_else(|e| e.into_inner());
+            let registry = lock_or_recover(&chat.tool_registry);
             // Spec 097: a turn that gets the memory's block gets the tools it names.
             if memory_block.is_some() {
                 crate::agent_memory::turn::offer_with_block(&registry, &mut tools, memory_level);

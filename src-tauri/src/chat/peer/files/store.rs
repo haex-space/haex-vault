@@ -28,6 +28,7 @@ use crate::files::encrypted::{EncryptedFolders, Scope, VaultSource};
 use crate::files::storage_source::StorageFiles;
 use crate::files::{FilesError, FilesErrorCode};
 use crate::instances::vault_paths::VaultPaths;
+use crate::locks::lock_or_recover;
 use crate::passwords::attachment_view::copy_file_name;
 use crate::remote_storage::local::LocalStore;
 
@@ -205,10 +206,7 @@ impl ChatFileStore {
     /// independent; the guard can be passed to [`Self::writer_with_lock`].
     pub async fn lock_attachment(&self, id: &str) -> OwnedMutexGuard<()> {
         let same_id = {
-            let mut writing = self
-                .writing
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
+            let mut writing = lock_or_recover(&self.writing);
             writing.retain(|_, lock| lock.strong_count() > 0);
             // The weak registry must not be the only owner of a lock.
             let lock = writing

@@ -29,6 +29,7 @@ use crate::extensions::agent_tools::defs::ExtensionToolDef;
 use crate::extensions::agent_tools::slot::McpLink;
 use crate::extensions::agent_tools::tool::{ExtensionTool, Links};
 use crate::extensions::bridge::frames::FrameSession;
+use crate::locks::lock_or_recover;
 
 use super::scoring::{
     report, score_with, EvalReport, EvalSet, Expect, Observed, ObservedCall, Scored,
@@ -239,16 +240,13 @@ pub async fn run_eval(
     let registry = extension_registry(extensions);
     let search = FindActionsTool::with_extensions(tools.to_vec(), &registry);
     let extension_specs: Vec<ToolSpec> = {
-        let registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+        let registry = lock_or_recover(&registry);
         registry
             .iter()
             .map(|tool| tool_spec(tool.as_ref()))
             .collect()
     };
-    let entries = registry
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .match_entries();
+    let entries = lock_or_recover(&registry).match_entries();
     let all_names: HashSet<String> = extension_specs.iter().map(|s| s.name.clone()).collect();
     let mut scored = Vec::new();
 

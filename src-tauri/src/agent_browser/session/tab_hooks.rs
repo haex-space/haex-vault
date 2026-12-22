@@ -7,9 +7,10 @@ use super::super::tab::TabHooks;
 use super::pause::Front;
 use super::Session;
 use crate::caller::Caller;
+use crate::locks::lock_or_recover;
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 impl Session {
     /// The next tab id, `t1`, `t2`, ….
@@ -101,19 +102,11 @@ impl Session {
     /// Counts a request the tracker filters blocked, by the website it went to; never its content.
     pub(super) fn count_blocked(&self, url: &str) {
         let site = Site::parse(url).map_or_else(|_| "other".to_owned(), |site| site.to_string());
-        *self
-            .blocked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(site)
-            .or_default() += 1;
+        *lock_or_recover(&self.blocked).entry(site).or_default() += 1;
     }
 
     /// How many requests the tracker filters blocked in this session, per website.
     pub fn blocked(&self) -> BTreeMap<String, u32> {
-        self.blocked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.blocked).clone()
     }
 }

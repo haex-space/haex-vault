@@ -1,6 +1,7 @@
 //! The lifecycle of a model load: its status and runtime record, and the transitions that keep them tied to the active vault generation.
 
 use super::ChatState;
+use crate::locks::lock_or_recover;
 use serde::Serialize;
 
 /// Structured lifecycle state shared by the Workspace and Chat views.
@@ -63,15 +64,12 @@ pub(super) struct ModelLoadRuntime {
 impl ChatState {
     /// Returns the current active-Vault generation.
     pub fn vault_generation(&self) -> u64 {
-        self.model_load
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .vault_generation
+        lock_or_recover(&self.model_load).vault_generation
     }
 
     /// Invalidates loads belonging to the previous Vault and resets status.
     pub fn bump_vault_generation(&self) -> u64 {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         runtime.vault_generation = runtime.vault_generation.saturating_add(1);
         runtime.next_load_id = runtime.next_load_id.saturating_add(1);
         runtime.status = ModelLoadStatus::Idle {
@@ -82,7 +80,7 @@ impl ChatState {
 
     /// Allocates a load id within the current Vault generation.
     pub fn begin_model_load(&self) -> (u64, u64) {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         runtime.next_load_id = runtime.next_load_id.saturating_add(1);
         (runtime.vault_generation, runtime.next_load_id)
     }
@@ -96,7 +94,7 @@ impl ChatState {
         phase: String,
         provider_name: Option<String>,
     ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
             return false;
         }
@@ -118,7 +116,7 @@ impl ChatState {
         model_id: String,
         model_name: String,
     ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
             return false;
         }
@@ -139,7 +137,7 @@ impl ChatState {
         model_name: Option<String>,
         code: String,
     ) -> bool {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
             return false;
         }
@@ -154,15 +152,11 @@ impl ChatState {
     }
 
     pub fn model_load_status(&self) -> ModelLoadStatus {
-        self.model_load
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .status
-            .clone()
+        lock_or_recover(&self.model_load).status.clone()
     }
 
     pub fn is_current_load(&self, vault_generation: u64, load_id: u64) -> bool {
-        let runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let runtime = lock_or_recover(&self.model_load);
         runtime.vault_generation == vault_generation && runtime.next_load_id == load_id
     }
 }

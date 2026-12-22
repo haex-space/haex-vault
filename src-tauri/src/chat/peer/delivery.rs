@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use haex_crdt::rusqlite::params;
@@ -28,6 +28,7 @@ use super::targets::{self, Target};
 use super::wrap::BACKDATE_SECS;
 use super::{gate, send, session::Me};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::storage::query::Query;
 use crate::vault_gate::VaultDb;
 
@@ -166,11 +167,7 @@ impl Delivery {
     /// The wraps to this device since the oldest cursor of the listening Nostr-Relays, 48 h
     /// earlier for the backdated `created_at` (contracts/nostr-chat.md "Receiving").
     async fn filter(&self) -> Result<Filter> {
-        let relays = self
-            .read_relays
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let relays = lock_or_recover(&self.read_relays).clone();
         let since = self
             .db
             .read(move |r| {
@@ -219,11 +216,7 @@ impl Delivery {
     /// received even when the contact's own card lists no Nostr-Relays.
     async fn refresh_read_relays(&self) -> Result<()> {
         let desired = self.db.read(|r| Ok(targets::listening_relays(r)?)).await?;
-        let current = self
-            .read_relays
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let current = lock_or_recover(&self.read_relays).clone();
         let added: Vec<String> = desired
             .iter()
             .filter(|url| !current.contains(url))
@@ -256,10 +249,7 @@ impl Delivery {
             changed = true;
         }
         if changed {
-            *self
-                .read_relays
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = next.clone();
+            *lock_or_recover(&self.read_relays) = next.clone();
             self.subscribe().await?;
         }
         Ok(())
@@ -295,8 +285,7 @@ impl Delivery {
 
     /// Queues the collected delivery receipts, one per other vault, and publishes them.
     pub async fn flush_receipts(&self) -> Result<()> {
-        let batch =
-            std::mem::take(&mut *self.receipts.lock().unwrap_or_else(PoisonError::into_inner));
+        let batch = std::mem::take(&mut *lock_or_recover(&self.receipts));
         if batch.is_empty() {
             return Ok(());
         }
@@ -409,11 +398,7 @@ impl Delivery {
 
     /// Ensures the target relays are available for publishing and receiving.
     async fn use_relays(&self, relays: &[String]) {
-        let mut read_relays = self
-            .read_relays
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let mut read_relays = lock_or_recover(&self.read_relays).clone();
         let new_relays: Vec<String> = relays
             .iter()
             .filter(|url| !read_relays.contains(url))
@@ -438,10 +423,7 @@ impl Delivery {
             added_for_reading = true;
         }
         if added_for_reading {
-            *self
-                .read_relays
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = read_relays;
+            *lock_or_recover(&self.read_relays) = read_relays;
             if let Err(error) = self.subscribe().await {
                 log::warn!("chat: not subscribed after adding contact relays: {error}");
             }
