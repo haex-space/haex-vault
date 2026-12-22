@@ -166,6 +166,7 @@ impl AppState {
         self.sync_servers_update.lock().await
     }
 
+    /// The open vault's handle; a poisoned lock fails the call (ADR 0033).
     fn slot(&self) -> Result<MutexGuard<'_, Option<ActiveInstanceHandle>>> {
         lock_or_fail(&self.active_instance).map_err(Into::into)
     }

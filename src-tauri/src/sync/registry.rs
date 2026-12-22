@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
 
+use crate::locks::lock_or_recover;
 use crate::sync::endpoint::SyncNode;
 use crate::sync::keys::DeviceKeys;
 use crate::sync::link::host_task::LinkHost;
@@ -46,18 +47,15 @@ pub struct SyncRegistry {
 
 impl SyncRegistry {
     pub fn set(&self, runtime: Arc<SyncRuntime>) {
-        *self.runtime.lock().unwrap_or_else(|e| e.into_inner()) = Some(runtime);
+        *lock_or_recover(&self.runtime) = Some(runtime);
     }
 
     pub fn clear(&self) {
-        *self.runtime.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *lock_or_recover(&self.runtime) = None;
     }
 
     /// The runtime of the open vault, if its service is up.
     pub fn get(&self) -> Option<Arc<SyncRuntime>> {
-        self.runtime
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        lock_or_recover(&self.runtime).clone()
     }
 }

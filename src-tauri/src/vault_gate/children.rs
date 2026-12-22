@@ -5,6 +5,7 @@
 //! its own process group, and ends them all when the close runs out of patience: at the abort rung
 //! of the drain ladder and again right before a forced end.
 
+use crate::locks::lock_or_recover;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -38,7 +39,7 @@ pub struct ChildGuard {
 impl ChildRegistry {
     fn lock(&self) -> MutexGuard<'_, Inner> {
         // The state is a set and a flag, so a poisoned lock holds nothing half-written.
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.inner)
     }
 
     /// Registers `pid`, the leader of its own process group. After [`ChildRegistry::kill_all`]

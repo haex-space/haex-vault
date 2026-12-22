@@ -11,16 +11,17 @@
 //! The first kind of both is the self-test (spec 111), which asks [`writers_allowed`].
 
 use std::collections::HashSet;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use super::KindId;
 use crate::error::HaexError;
+use crate::locks::lock_or_recover;
 
 static CLEARING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static BLOCKED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 fn with<R>(set: &Mutex<Option<HashSet<String>>>, f: impl FnOnce(&mut HashSet<String>) -> R) -> R {
-    let mut guard = set.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut guard = lock_or_recover(set);
     f(guard.get_or_insert_with(HashSet::new))
 }
 

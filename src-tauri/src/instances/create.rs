@@ -16,6 +16,7 @@ use crate::chat::events::emit_model_load_status;
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::identity::installation_id_path;
+use crate::locks::lock_or_recover;
 use crate::state::{ActiveInstanceHandle, AppState};
 use crate::voice::VoiceState;
 
@@ -135,7 +136,7 @@ pub async fn create_instance(
     }
     super::session_services::start(&app, &state, &chat).await;
 
-    *chat.session.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *lock_or_recover(&chat.session) = None;
     voice.invalidate_stt_cache().await;
     emit_instance_list_changed(&app, "created", Some(args.name.clone()));
     chat.bump_vault_generation();

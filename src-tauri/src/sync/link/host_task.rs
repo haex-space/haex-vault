@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::error::HaexError;
+use crate::locks::lock_or_recover;
 use crate::storage::query;
 use crate::sync::keys;
 use crate::sync::link::code::{LinkCode, CODE_LIFETIME};
@@ -150,11 +151,7 @@ impl LinkHost {
         let expires_at = now_ms() + CODE_LIFETIME.as_millis() as u64;
         let cancel = runtime.cancel.child_token();
         let id = {
-            let mut next = self
-                .shared
-                .next_id
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut next = lock_or_recover(&self.shared.next_id);
             *next += 1;
             *next
         };
