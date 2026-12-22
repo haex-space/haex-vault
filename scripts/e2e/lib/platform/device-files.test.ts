@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict'
+import { utimesSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { deviceFiles } from './device-files.ts'
 
 describe('deviceFiles on Linux', () => {
+  it('reads the modification time the device gives a file', () => {
+    const files = deviceFiles('haex-device-files-test-', {})
+    try {
+      files.write('x.txt', 'eins')
+      const stamp = new Date('2026-01-02T03:04:05Z')
+      utimesSync(files.path('x.txt'), stamp, stamp)
+      assert.equal(files.modifiedMs('x.txt'), stamp.getTime())
+    } finally {
+      files.remove()
+    }
+  })
+
   it('names the files below a folder that hold any of the texts', () => {
     const files = deviceFiles('haex-device-files-test-', {})
     try {
