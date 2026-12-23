@@ -151,3 +151,24 @@ fn a_clock_that_jumped_back_cannot_make_an_expired_message_current() {
     );
     assert_eq!(rig.send(&late), refused(Reason::Expired, 2));
 }
+
+#[test]
+fn a_command_refused_for_clock_skew_spends_its_nonce_and_its_later_copy_is_a_replay() {
+    let rig = rig();
+    let now = rig.clock.now();
+    let ahead = now + DEFAULT_SKEW_TOLERANCE_MS + MINUTE_MS;
+    let command = Envelope::new(
+        Some(SESSION),
+        1,
+        MessageType::Stop,
+        ahead,
+        ahead + MINUTE_MS,
+        json!({}),
+    );
+    assert_eq!(rig.send(&command), refused(Reason::ClockSkew, 1));
+
+    // The host clock catches up: the command would now be in range.
+    rig.clock.advance(2 * MINUTE_MS);
+    assert_eq!(rig.send(&command), refused(Reason::Replay, 2));
+    assert_eq!(rig.stop.calls(), 0, "the copy starts nothing");
+}

@@ -110,9 +110,25 @@ path, MAX_COMPONENT_BYTES)` (it re-hashes the stored bytes against the signed li
   made from bytes that were just verified). If the compile time is a problem on the Android vault, a cache with an
   integrity tag is its own decision then.
 
-**Measure in T055** and write the numbers here: compile time of a 1 MB and a 5 MB component on desktop and on the
-Android device, and the per-call instantiation time. The performance goal in the plan (under 5 ms per trivial call)
-assumes instantiation, not compilation.
+**Measured in T055 (2026-12-23, desktop; Android is measured in T056).** Real components built from the `backend-echo`
+example with heavy dependencies added (release, `wasm32-unknown-unknown`, `wasm-tools component new`): 1.16 MB with `regex`
+and `pulldown-cmark`; 4.93 MB with `syntect`, `image` (twelve codecs) and `chrono-tz` as well, at `opt-level=3`. Host: the
+test build with `wasmtime` and `cranelift` at `opt-level=3`, so close to a release host.
+
+| Component    | Size    | Compile | Instantiate and one call |
+| ------------ | ------- | ------- | ------------------------ |
+| echo fixture | 661 B   | 2.2 ms  | 34 µs                    |
+| real         | 1.16 MB | 1.40 s  | 56 µs                    |
+| real         | 4.93 MB | 5.22 s  | 61 µs                    |
+
+Compile time grows with the size, about 1.1 s per MB on this machine; the call does not (it is instantiation, not
+compilation, as the goal in the plan assumes). **The compile counts against the first call's wall clock.** `run_call`
+starts the clock, then `source::load` compiles the component and nothing can interrupt it; if the clock has run out by
+then, `run_for_frame` answers `timeout`. The compiled component stays in the cache, so the repeat of that call is fast.
+This happens once per component and process start, and only when compile time plus the call exceeds the wall clock:
+10 s is about 9 MB on this machine, and a phone that is three times slower reaches it near 3 MB. The remedies, none
+chosen yet (T056 shows whether a phone needs one): compile outside the call's clock under a bound of its own, compile
+when the extension starts, or the cache with an integrity tag below.
 
 **Why not compile once and share across extensions.** Each extension has its own component; a shared `Engine` is enough.
 
@@ -165,9 +181,9 @@ A manifest's resource request is validated and ignored for the limit (FR-015): t
 - **Compile.** The 75 KB component compiled in 1.25 s and the 661-byte fixture in 14.5 ms, **on a debug build of the host**
   (the dev profile builds wasmtime without optimization), so these are an upper bound. The same component and the five
   calls of the spike on a release build for Android (research R11) took 0.20 s in all.
-- **Not measured.** Components of 1 MB and 5 MB: no real component that size exists yet, and an inflated one would not
-  show what compile time costs. The compile happens once per process and component (R4); if a real component compiles too
-  slowly on a device, the cache with an integrity tag of the follow-ups is the answer.
+- **Real 1 MB and 5 MB components (T055, 2026-12-23).** Instantiating and calling took 56 µs and 61 µs; compiling took
+  1.40 s and 5.22 s (table in R4). The fuel stays at 10 000 000 000: the rate of 1.4 billion per second means about 7 s
+  for an empty loop, the order of the wall clock, and no number here argues for another value. `limits.rs` is unchanged.
 
 **Scheduler.** A `Mutex<State>` and a `Condvar`. `State` holds the running count, per-extension running and waiting
 counts, and a queue of waiters grouped by extension. A call that finds a free slot runs at once. Otherwise it joins its
@@ -364,6 +380,37 @@ operator's decision, and SC-008 is revised before more is built. The spike resul
   in an app, so a refusal is not expected, but it stays to be seen in the app (T055 covers the Android run with the
   real runtime). Epoch interruption and fuel were not part of this spike: they are runtime behaviour, not platform.
 - Decision: go. SC-008 stands as written; T004 onward may proceed.
+
+**Device result (2026-12-23, T056, in the app).** The vault built for `aarch64-linux-android` with the runtime in it
+(a debug build, `tauri android build --debug`, installed under a separate application id next to the release app) starts
+on a Pixel 11 (Android 17) with no crash, so the Cranelift compiler also runs inside the app's own SELinux domain. The
+`backend-echo` bundle (a signed `.xt`, 109 kB, component 75 KB) was picked from the file picker; the install preview
+accepted it (the component compiles at install), the install ran, and an update of the same extension to a newer version
+(same key) was offered as "Update from 0.1.0 to 0.1.1" and applied. The page then called the backend:
+
+| Call              | Result                                                    | Time (debug build)            |
+| ----------------- | --------------------------------------------------------- | ----------------------------- |
+| `echo`            | `{"a":1}` back                                            | 1035 ms (first call: compile) |
+| `parse`           | `{"chars":18,"lines":2,"words":4}`                        | 24 ms                         |
+| `count` x3        | `{"calls":1}`, `{"calls":2}`, `{"calls":3}`               | 31, 38, 31 ms                 |
+| unknown operation | error 3100, `class: backend_failure`, "unknown operation" | 27 ms                         |
+
+The counter advances across calls because the example keeps it in the extension's storage; the component itself keeps
+nothing between calls. SC-008's "the same bundle runs there without a second build" holds for this bundle.
+
+Lifecycle on the device, with the example (which has no shell, file watch or slow variant, so nothing was running): the
+update ran with the frame open; disabling asked nothing and closed the frame; enabling again and calling gave the same
+results, and the counter had kept its value (storage survives a disable and an update); removing asked only whether to
+keep the data and, with "delete data", the extension was gone and no question about background activity came. The
+questions of quickstart 4a and 4b (a running shell or file watch, a call in flight) need the variants of T057 and were
+not exercised here.
+
+Size added to the APK: not measured in the app build (a debug build of 354 MB says nothing, and the delta would need a
+release build with and without the runtime). The spike's figure of about 3.95 MB stays the number; the operator judged
+it negligible for the app, so no further measurement is planned.
+
+Not measured: compile time of a 1 MB and a 5 MB component on the device (T055) and release-build timings. The times above
+are a debug build and include the page's own message round trip.
 
 ## R12. Bounding every host call: the runner (FR-026)
 
