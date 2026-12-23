@@ -129,9 +129,6 @@ cask_version() { # <cask file>
   sed -n 's/^ *version "\([^"]*\)".*/\1/p' "$1"
 }
 
-# The first release whose disk images carry today's names; the tap has nothing older to update from.
-first_version=3.2.2
-
 check_homebrew() {
   local name="Homebrew cask $expected" app=/Applications/HaexVault.app folder installed previous
   [ -f "$commands/install-stable.sh" ] && [ -n "$expected" ] || fail "$usage"
@@ -169,10 +166,7 @@ check_homebrew() {
   previous="$work/previous.rb"
   python3 "$(dirname "$0")/previous_cask.py" "$folder" "$cask" "$expected" "$previous"
   if [ ! -f "$previous" ]; then
-    [ "$expected" = "$first_version" ] \
-      || fail "$name: the tap's history names no earlier version with a downloadable file to update from"
-    echo "::warning::$name: the tap has no earlier cask with a downloadable file; the update is not tested"
-    return
+    fail "$name: the tap's history names no earlier version with a downloadable file to update from"
   fi
   step "removing the app again" brew uninstall --cask "$token"
   cp "$previous" "$folder/Casks/$token.rb"
