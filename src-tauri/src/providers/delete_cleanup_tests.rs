@@ -1,6 +1,6 @@
-//! Removing a provider, or signing out of a subscription provider, removes its models and every
-//! place that names one of them (spec 121 FR-019); another provider's rows stay. One test per
-//! table for the removal, one each for a subscription provider and for the sign-out.
+//! Removing a provider removes its models and every place that names one of them (spec 121
+//! FR-019); another provider's rows stay. One test per table for the removal, one for a
+//! subscription provider. A sign-out removes none of it (FR-010).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -344,22 +344,20 @@ async fn removing_a_subscription_provider_takes_what_names_its_models_with_it() 
 }
 
 #[tokio::test]
-async fn signing_out_takes_what_names_the_models_with_it_and_keeps_the_row() {
+async fn signing_out_keeps_what_names_the_models() {
     let f = fixture().await;
     let provider = write_delegate_provider(&f.db, "claude", "Claude".into(), b"token".to_vec())
         .await
         .expect("connect");
     name_provider_everywhere(&f, provider.id, f.kept).await;
 
+    let before = left_over(&f);
+
     sign_out_in(&f.db, "claude", || false)
         .await
         .expect("sign out");
 
-    let (grants, default, subjects, favorites) = left_over(&f);
-    assert_eq!(grants, [f.model(f.kept, "b")]);
-    assert_eq!(default, None);
-    assert_eq!(subjects, [format!("provider:{}", f.kept)]);
-    assert_eq!(favorites, [f.model(f.kept, "b")]);
+    assert_eq!(left_over(&f), before, "nothing that names a model goes");
     let id = provider.id;
     let row =
         f.db.read_blocking(move |q| providers_store::get_provider(q, id))
@@ -429,7 +427,10 @@ async fn signing_out_keeps_the_models_the_person_added_and_what_is_hidden() {
             ))
         })
         .expect("read");
-    assert_eq!(rows.iter().map(|m| &m.id).collect::<Vec<_>>(), [&added.id]);
+    assert!(
+        rows.iter().any(|m| m.id == added.id),
+        "the added model stays"
+    );
     assert!(
         hidden.contains(&added.id),
         "a re-sign-in finds it hidden still"

@@ -15,11 +15,12 @@ scenario, runs every `scripts/e2e/scenarios/*.test.ts` file, prints a summary, a
 
 Common options:
 
-| Option          | Meaning                                                                |
-| --------------- | ---------------------------------------------------------------------- |
-| `--app <path>`  | Test this already-built application instead of building one.           |
-| `--grep <text>` | Run only scenarios whose name contains the text.                       |
-| `--keep`        | Keep the run's material (screenshots, logs) for passing scenarios too. |
+| Option              | Meaning                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `--app <path>`      | Test this already-built application instead of building one.           |
+| `--grep <text>`     | Run only scenarios whose name contains the text.                       |
+| `--scenario <name>` | Run only the scenario with exactly this name; repeatable.              |
+| `--keep`            | Keep the run's material (screenshots, logs) for passing scenarios too. |
 
 `--app` is for a release build: the ordinary run always builds and tests the debug profile (clarified in
 `specs/016-e2e-testing/spec.md`); pointing `--app` at a release binary is the only way this suite tests
@@ -274,6 +275,9 @@ control's own data — never its displayed text).
 `E2E_RUN_DIR`, `E2E_APP`, `E2E_CLOSE_BEHAVIOR`, `E2E_TOOLS` (JSON), `E2E_SCENARIO_TIMEOUT_MS`,
 `E2E_TIME_SCALE`, `E2E_KEEP`, `HAEX_E2E_RUN` (the run's process marker). `scripts/e2e/lib/scenario-env.ts`
 reads it once, in `readEnv()`. A scenario file is not meant to be run any other way.
+
+`E2E_REQUIRE_ENVIRONMENT=1` (set by CI) turns a scenario that would be skipped because the machine lacks
+docker, udisks2 or cryptsetup into a failure; a scenario for another platform or build is still skipped.
 
 `local-model-answer` runs a real model (Qwen3 0.6B, about 480 MB): `lib/local-model.ts` fetches it once,
 pinned and checked by its SHA-256, into `~/.cache/haex-e2e/models` (or `E2E_MODEL_CACHE`).

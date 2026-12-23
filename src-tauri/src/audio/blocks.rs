@@ -13,6 +13,8 @@ use crossbeam_queue::ArrayQueue;
 pub struct Block {
     pub samples: Vec<f32>,
     pub index: u64,
+    /// The speech ticket; zero for tones and reference blocks.
+    pub ticket: u64,
 }
 
 /// The sending side: takes empty blocks from the pool and sends filled ones.
@@ -42,6 +44,7 @@ pub fn block_queue(blocks: usize, block_len: usize) -> (BlockSender, BlockReceiv
         let _ = free.push(Block {
             samples: Vec::with_capacity(block_len),
             index: 0,
+            ticket: 0,
         });
     }
     (

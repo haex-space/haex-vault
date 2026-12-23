@@ -13,7 +13,7 @@ export type ContactSharePreview = { name: string, npub?: string,
  */
 vaultPubkey?: string,
 /**
- * The name is the `npub` of the vault: the sender gave no name.
+ * The sender's supplied name was the vault `npub`, rather than a contact name.
  */
 nameIsNpub: boolean, target: ContactShareTarget,
 /**

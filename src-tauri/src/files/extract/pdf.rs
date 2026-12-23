@@ -6,7 +6,7 @@
 //! into those before the text is read, or all such lines would be missing.
 //!
 //! Both paths take their text from haex-brain's per-page extraction, so a PDF gives the same text
-//! to agents, to the brain and to the brain CLI. That routine also leaves out inline images while
+//! to agents and to the brain. That routine also leaves out inline images while
 //! it spells out, since lopdf cannot write them back as inline images and pdf-extract would fail
 //! on the page. The brain takes the whole text with page starts and extractor version through
 //! [`brain_text`]; agents get it through [`text`], under their own limits and notes.

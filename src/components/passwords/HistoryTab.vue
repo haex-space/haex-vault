@@ -83,8 +83,6 @@ async function restoreAsync() {
           files: outcome.skippedAttachments.join(', '),
         }),
       )
-    } else {
-      toast.success(t('passwords.history.restored'))
     }
     confirming.value = false
     emit('restored')

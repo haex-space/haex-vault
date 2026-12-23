@@ -223,3 +223,44 @@ fn the_filters_combine_and_page_without_gaps_in_both_directions() {
         "nearest first, the same entries"
     );
 }
+
+#[test]
+fn the_comparison_in_place_finds_what_the_folded_copy_finds() {
+    let fields = [
+        "",
+        "a",
+        "Read Page 12 of the ACCOUNT",
+        "aaab",
+        "Straße",
+        "ÄRGER im Log",
+        "\u{212a}elvin",
+        "[x]@{y}",
+    ];
+    let texts = [
+        "",
+        "a",
+        "AAB",
+        "account",
+        "page 12 of",
+        "ss",
+        "ß",
+        "ärger",
+        "k",
+        "\u{212a}",
+        "[X]",
+        "{x}",
+        "`",
+        "longer than every one of the fields above",
+    ];
+    for field in fields {
+        for text in texts {
+            let folded: String = text.case_fold().collect();
+            let copy: String = field.case_fold().collect();
+            assert_eq!(
+                contains_folded(field, &folded),
+                copy.contains(&folded),
+                "{text:?} in {field:?}"
+            );
+        }
+    }
+}

@@ -208,6 +208,54 @@ for (const filename of files) {
   if (ast) checkSettingsRows(ast, filename)
 }
 
+// Issue #1336 (UI-5), DESIGN.md §4: actions use the shared buttons (`UiButton`, `UiButtonIcon` and the
+// named icon buttons), so they look and behave the same everywhere. A native `<button>` is allowed only
+// in a file that DESIGN.md §8 lists as an exception, with its reason; a listed file without one is a
+// stale exception and fails too, so the list stays the true set.
+const design = readFileSync('DESIGN.md', 'utf8')
+const exceptionSection =
+  /^## 8\. Exceptions$([\s\S]*?)^## /m.exec(design)?.[1] ?? ''
+const nativeButtonExceptions = new Set(
+  [...exceptionSection.matchAll(/`(src\/[^`]+\.vue)`/g)].map((m) => m[1]),
+)
+const countNativeButtons = (node: TemplateNode): number =>
+  (isElement(node) && node.tag === 'button' ? 1 : 0) +
+  (node.children ?? []).reduce(
+    (sum, child) => sum + countNativeButtons(child),
+    0,
+  )
+for (const filename of files) {
+  if (!filename.startsWith('src/')) continue
+  const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
+  const ast = descriptor.template?.ast as TemplateNode | undefined
+  const count = ast ? countNativeButtons(ast) : 0
+  if (count > 0 && !nativeButtonExceptions.has(filename)) {
+    failures.push({
+      filename,
+      message: `native button: ${count} <button> in the template — use UiButton, UiButtonIcon or a named icon button (DESIGN.md §4), or list the file with its reason in DESIGN.md §8`,
+    })
+  }
+}
+for (const filename of nativeButtonExceptions) {
+  if (!files.includes(filename)) {
+    failures.push({
+      filename,
+      message:
+        'native button: DESIGN.md §8 lists this file, but it does not exist — remove it from the list',
+    })
+    continue
+  }
+  const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
+  const ast = descriptor.template?.ast as TemplateNode | undefined
+  if (!ast || countNativeButtons(ast) === 0) {
+    failures.push({
+      filename,
+      message:
+        'native button: DESIGN.md §8 lists this file, but it has no native <button> any more — remove it from the list',
+    })
+  }
+}
+
 function describe(error: unknown) {
   const detail = error as {
     message?: string
@@ -231,7 +279,8 @@ if (failures.length > 0) {
         !f.message.startsWith('direct write') &&
         !f.message.startsWith('palette color') &&
         !f.message.startsWith('unresolved component') &&
-        !f.message.startsWith('settings field'),
+        !f.message.startsWith('settings field') &&
+        !f.message.startsWith('native button'),
     )
   ) {
     console.error(
@@ -244,5 +293,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `${files.length} Vue templates compile; no direct writes outside the action catalog; no palette colors; no component tag without its folder prefix; no text field in a settings row without its width wrapper.`,
+  `${files.length} Vue templates compile; no direct writes outside the action catalog; no palette colors; no component tag without its folder prefix; no text field in a settings row without its width wrapper; no native button outside the exceptions of DESIGN.md §8.`,
 )

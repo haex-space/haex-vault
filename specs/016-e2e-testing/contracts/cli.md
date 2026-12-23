@@ -19,6 +19,7 @@ Nix shell the bridge script runs the command unchanged.
 | `--app <path>`                    | Test this built application and skip the build (FR-004). Typically a release build made for a release.           |
 | `--close-behavior exit\|relaunch` | State what the given application does on close. Needed only when the path has neither `/debug/` nor `/release/`. |
 | `--grep <text>`                   | Run only scenarios whose name contains the text.                                                                 |
+| `--scenario <name>`               | Run only the scenario with exactly this name; repeatable. An unknown name exits 2 before anything starts.        |
 | `--keep`                          | Keep the run directory's material for passing scenarios too.                                                     |
 | `--scenario-timeout <seconds>`    | Per-scenario limit. Default 60.                                                                                  |
 | `--run-timeout <seconds>`         | Whole-run limit. Default 1800 (600 until the multi-device scenarios of spec 033)                                 |

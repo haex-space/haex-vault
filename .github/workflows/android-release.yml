@@ -23,6 +23,19 @@ on:
       ANDROID_KEY_PASSWORD:
         required: false
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/android-release.yml'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/install-tests.yml'
+      - 'src-tauri/build.rs'
+      - 'src-tauri/tauri.conf.json'
+      - 'src-tauri/tauri.android.conf.json'
+      - 'src-tauri/gen/android/**'
+      - 'scripts/ci/app-version.sh'
+      - 'scripts/ci/install_test_matrix.py'
+      - 'scripts/ci/android-install-probe.sh'
+      - 'packaging/install-methods.json'
 
 permissions:
   contents: read
@@ -36,6 +49,7 @@ jobs:
   # does not hold the secrets.
   secrets:
     name: Check the signing secrets
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - name: Check the signing secrets
@@ -58,6 +72,7 @@ jobs:
   build:
     name: Unsigned release APKs
     needs: secrets
+    if: always() && (github.event_name == 'pull_request' || needs.secrets.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -77,10 +92,10 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
-            echo "::error::tag $REF_NAME does not match version $version in src-tauri/tauri.conf.json"
-            exit 1
+          if [ "$REF_TYPE" = tag ]; then
+            version=$(scripts/ci/app-version.sh --tag "$REF_NAME")
+          else
+            version=$(scripts/ci/app-version.sh)
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -188,6 +203,7 @@ jobs:
   sign:
     name: Signed release APKs
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -275,3 +291,19 @@ jobs:
           path: ${{ runner.temp }}/apks/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  # Spec 124: both APKs installed on the emulator, as an update over the latest release's APK, and
+  # started (install-tests.yml). `release.yml` publishes only when these pass.
+  install-tests:
+    name: Install tests
+    # Release runs test signed APK updates. Pull requests test the unsigned build as a
+    # fresh install, signed there with a throwaway key.
+    needs: [build, sign]
+    if: always() && needs.build.result == 'success' && (github.event_name == 'pull_request' || needs.sign.result == 'success')
+    uses: ./.github/workflows/install-tests.yml
+    with:
+      part: downloads
+      version: ${{ needs.build.outputs.version }}
+      platforms: android
+      android_artifact: ${{ github.event_name == 'pull_request' && 'haex-android-unsigned' || 'haex-android-release' }}
+      android_update: ${{ github.event_name != 'pull_request' }}

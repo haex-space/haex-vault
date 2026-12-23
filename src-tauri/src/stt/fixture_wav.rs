@@ -17,7 +17,10 @@ pub(crate) fn decode_fixture_wav(bytes: &[u8]) -> Vec<f32> {
     let mut data: Option<&[u8]> = None;
     while pos + 8 <= bytes.len() {
         let chunk_id = &bytes[pos..pos + 4];
-        let chunk_size = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        let size: [u8; 4] = bytes[pos + 4..pos + 8]
+            .try_into()
+            .expect("the range is four bytes long");
+        let chunk_size = u32::from_le_bytes(size) as usize;
         let body_start = pos + 8;
         if chunk_id == b"data" {
             data = Some(&bytes[body_start..body_start + chunk_size]);

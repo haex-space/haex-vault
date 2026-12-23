@@ -30,6 +30,7 @@
 //! the speaker, the listener and `assistant::turn`, and sends [`Input::Tick`] at
 //! [`Core::next_wakeup`].
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
@@ -79,6 +80,11 @@ pub trait Ports {
         text: String,
         delegate_notice_due: bool,
     );
+    /// Approves or declines the tool call the question `id` asked about (FR-024). Every decision,
+    /// from here or from a window, comes back as [`Input::ApprovalDecided`].
+    fn decide(&mut self, id: &str, allow: bool);
+    /// Writes into the transcript how the open question `id` ended.
+    fn settle_question(&mut self, id: String, outcome: Outcome);
     /// Aborts the running round with its tool calls.
     fn abort_turn(&mut self);
     /// Queues `text` for speaking; returns its ticket. [`Input::Played`] reports it once it has
@@ -93,6 +99,8 @@ pub trait Ports {
     fn finish_answer(&mut self) {}
     /// Silences speech at once.
     fn stop_output(&mut self);
+    /// Drops one queued sentence without cutting earlier output.
+    fn stop_ticket(&mut self, ticket: u64);
     /// Sends the state to the window (`assistant-state`) and keeps it for `assistant_get_state`.
     fn publish(&mut self, state: &StateWire);
     /// Releases microphone and speaker.
@@ -164,6 +172,11 @@ pub enum Input {
     TurnFailed {
         round: u64,
     },
+    /// The approval `id` was decided, by voice or in a window.
+    ApprovalDecided {
+        id: String,
+        allow: bool,
+    },
     /// The sentence with this ticket is over.
     Played(u64),
     /// Watcher `watcher` heard the user talk while haex spoke (FR-016).
@@ -207,6 +220,8 @@ pub struct Core {
     answer: Option<Answer>,
     /// Notes waiting for the conversation's thread.
     pending_notes: Vec<Note>,
+    /// The speech ticket for each question that has been asked.
+    question_tickets: HashMap<String, u64>,
     /// The thread of the conversation that just ended, for what haex says after the end.
     ended_thread: Option<Uuid>,
     /// The stream cancels haex's own output, so the user may talk over it (FR-016).
@@ -270,6 +285,7 @@ impl Core {
             published: None,
             answer: None,
             pending_notes: Vec::new(),
+            question_tickets: HashMap::new(),
             ended_thread: None,
             barge_in: false,
             watcher: 0,
@@ -313,6 +329,7 @@ impl Core {
         self.state.timing = timing;
         self.said = 0;
         self.played = 0;
+        self.question_tickets.clear();
     }
 
     /// When the runtime has to send [`Input::Tick`]: a timer of the conversation, or the end of a
@@ -386,6 +403,7 @@ impl Core {
                     self.drive(Event::TurnEnded, now, ports);
                 }
             }
+            Input::ApprovalDecided { id, allow } => self.approval_decided(id, allow, now, ports),
             Input::Played(ticket) => {
                 self.played = self.played.max(ticket);
                 self.answer_over_if_done(ports);

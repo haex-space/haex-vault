@@ -146,3 +146,6 @@ impl Deref for VaultDb {
 #[cfg(test)]
 #[path = "db_tests.rs"]
 mod db_tests;
+
+#[path = "db_brain.rs"]
+mod brain;

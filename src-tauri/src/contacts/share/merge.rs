@@ -13,6 +13,7 @@ use super::model::{
     ContactShareChoice, ContactShareDecision, ContactShareIdentity, ContactShareItem,
     ContactShareState, ContactShareTarget,
 };
+use super::name::name_for;
 use super::preview::{plan, Payload, Plan};
 use crate::contacts::card::received;
 use crate::contacts::model::{Contact, Head, Origin};
@@ -126,6 +127,11 @@ pub fn apply(
             if head.display_name.is_none() {
                 head.display_name = plan.new_display_name.clone();
             }
+            if let Some(card) = plan.decoded.card.as_ref() {
+                let (_, parts) = name_for(&head, Some(card.card.vault));
+                head.given_name = parts.given;
+                head.family_name = parts.family;
+            }
             store::insert(tx, &id, &head, origin, &now)?;
             id
         }
@@ -171,9 +177,10 @@ pub fn apply(
                     .card
                     .as_ref()
                     .ok_or_else(|| invalid("the share has no card"))?;
-                match pick {
+                let accepted = match pick {
                     Some((ContactShareChoice::Add, _)) => {
                         received::save(tx, &contact_id, card)?;
+                        true
                     }
                     Some((ContactShareChoice::Replace, _)) => {
                         let older = received::stored(tx, &card.card.vault)?
@@ -182,8 +189,21 @@ pub fn apply(
                             return Err(HaexError::CardOlder);
                         }
                         received::replace(tx, &contact_id, card)?;
+                        true
                     }
-                    _ => {}
+                    _ => false,
+                };
+                if accepted && plan.target.is_some() {
+                    // Generated vault-name parts are a read-time projection. Do not persist them
+                    // over a recipient's saved display name when accepting a contact card.
+                    let head = store::load_stored(tx, &contact_id)?.head;
+                    let (_, parts) = name_for(&head, Some(card.card.vault));
+                    if let Some(given) = parts.given.as_deref() {
+                        store::set_head(tx, &contact_id, "given_name", Some(given))?;
+                    }
+                    if let Some(family) = parts.family.as_deref() {
+                        store::set_head(tx, &contact_id, "family_name", Some(family))?;
+                    }
                 }
             }
         }

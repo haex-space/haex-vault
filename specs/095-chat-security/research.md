@@ -77,6 +77,8 @@ Terms: a **device session** is the key state between two devices (spec.md, Key E
 
 **Measured (2026-11-17)**: the ratchet adds one base64 layer below the two NIP-44 layers. A plaintext of 24 KiB gives a wrap of 76,993 bytes, above the 60 KiB wrap limit; NIP-44's padding steps make the wrap jump from 55,149 to 66,073 bytes. The largest plaintext whose wrap stays within 60 KiB is 21,215 bytes for an opening message. The limit for the plaintext of a ratchet message is therefore 20 KiB (20,480 bytes), instead of 24 KiB for a rumor in spec 072. Group invitation parts (spec 072 US4, not built yet) have to be cut by size, about 9 members a part instead of 12.
 
+**Amended 2026-12-22 (operator)**: one of the default Nostr-Relays refuses every gift wrap over 32,768 bytes (spec 114 research S1), so a message between about 10 and 20 KiB of plaintext never reached a recipient through it. The wrap limit becomes **32 KiB** for sending and receiving, with no allowance for wraps of earlier builds (there are no users yet). Measured the same way as above: the largest plaintext whose opening message wraps within 32 KiB is 10,463 bytes (wrap 27,841 bytes; 11 KiB already gives 33,305). The plaintext limit of a ratchet message is therefore **10 KiB** (10,240 bytes). A longer text goes as a file with a preview, as before (spec 072 R2 as amended 2026-11-20). Ten file attachments with ordinary names, a 1,000-character preview and a full card still fit (9,692 bytes, `wrap_tests.rs`); ten names of 120 characters with an emoji preview (13,752 bytes) do not and are refused as too large. Group invitation parts (not built yet) shrink accordingly.
+
 ## R6: Keys are renewed without the user
 
 **Decision**:

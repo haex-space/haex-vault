@@ -40,8 +40,7 @@ function iconOf(hit: SettingsSearchHit): string {
   )
 }
 
-const ITEM =
-  'flex w-full items-center gap-3 rounded-md p-3 text-left text-base font-medium hover:bg-foreground/5'
+const ITEM = 'gap-3 rounded-md p-3 text-base font-medium'
 
 defineExpose({
   focusActive() {
@@ -65,24 +64,21 @@ defineExpose({
           :aria-label="t('settings.search.label')"
         >
           <li v-for="hit in hits" :key="`${hit.location.id}:${hit.label}`">
-            <button
-              type="button"
+            <SidebarRow
               :class="ITEM"
+              description-class="text-xs"
               data-testid="settings-search-hit"
               :data-location="hit.location.id"
               @click="emit('select', hit.path)"
             >
-              <Icon :name="iconOf(hit)" class="size-6 shrink-0" />
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate">{{ hit.label }}</span>
-                <span
-                  v-if="hit.trail.length > 0"
-                  class="truncate text-xs text-muted-foreground"
-                >
-                  {{ hit.trail.join(' › ') }}
-                </span>
-              </span>
-            </button>
+              <template #icon>
+                <Icon :name="iconOf(hit)" class="size-6 shrink-0" />
+              </template>
+              {{ hit.label }}
+              <template v-if="hit.trail.length > 0" #description>
+                {{ hit.trail.join(' › ') }}
+              </template>
+            </SidebarRow>
           </li>
         </ul>
         <p v-else class="px-3 py-2 text-sm text-muted-foreground" role="status">
@@ -92,22 +88,23 @@ defineExpose({
 
       <ul v-else class="flex flex-col gap-1">
         <li v-for="category in categories" :key="category.id">
-          <button
-            type="button"
+          <SidebarRow
             class="whitespace-nowrap"
             :class="[
               ITEM,
               active === category.id
-                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                ? 'bg-primary text-primary-foreground enabled:hover:bg-primary/90'
                 : '',
             ]"
             :aria-current="active === category.id ? 'page' : undefined"
             :data-testid="`settings-category-${category.id}`"
             @click="emit('select', category.path)"
           >
-            <Icon :name="category.icon" class="size-6 shrink-0" />
-            <span class="truncate">{{ t(category.titleKey) }}</span>
-          </button>
+            <template #icon>
+              <Icon :name="category.icon" class="size-6 shrink-0" />
+            </template>
+            {{ t(category.titleKey) }}
+          </SidebarRow>
         </li>
       </ul>
     </div>

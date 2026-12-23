@@ -1,8 +1,8 @@
-//! What goes with a provider when it is removed or signed out (spec 121 FR-019): its models and
+//! What goes with a provider when it is removed (spec 121 FR-019): its models and
 //! every place that names one of them, so no list, grant or profile keeps a model that cannot run.
 //! All of it is one transaction with the removal of the provider row, through the CRDT-tracked
 //! tables, so the removal is a synced delete on every device. Chat history keeps what it recorded:
-//! a thread that used a model still names it.
+//! a thread that used a model still names it. A sign-out removes none of this (FR-010).
 
 use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
@@ -20,14 +20,6 @@ const PREF_MODEL_FAVORITES: &str = "chat.model.favorites";
 pub(crate) fn remove_provider(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<()> {
     models_store::delete_provider_models(tx, id)?;
     hidden_models::forget_provider(tx, id)?;
-    remove_references(tx, id)
-}
-
-/// A subscription provider is signed out: the models it listed go with every reference to them,
-/// while the models the person added and the hidden list stay (spec 121 FR-022: they survive a
-/// re-sign-in).
-pub(crate) fn sign_out(tx: &mut CrdtTransaction<'_>, id: Uuid) -> haex_crdt::Result<()> {
-    models_store::replace_provider_models(tx, id, &[])?;
     remove_references(tx, id)
 }
 

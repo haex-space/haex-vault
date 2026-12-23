@@ -130,6 +130,7 @@ export function useModelInventory(deps: ModelInventoryDeps) {
           p.enabled &&
           (p.kind === 'api_key' ||
             (p.kind === 'cli_delegate' &&
+              p.hasCredentials &&
               delegatesHere() &&
               !toolMissing(p.adapter ?? ''))),
       )
@@ -274,10 +275,13 @@ export function useModelInventory(deps: ModelInventoryDeps) {
     const listed = await providers.listAsync()
     if (generation !== providerRefreshGeneration) return
     providerList.value = listed
-    // A provider that is switched off offers no model (spec 121 FR-013); its row stays in
-    // `providerList` so a message it once answered still names it.
+    // A provider that is switched off or signed out offers no model (spec 121 FR-010, FR-013);
+    // its row stays in `providerList` so a message it once answered still names it.
     const relevant = providerList.value.filter(
-      (p) => p.enabled && (p.kind === 'api_key' || p.kind === 'cli_delegate'),
+      (p) =>
+        p.enabled &&
+        (p.kind === 'api_key' ||
+          (p.kind === 'cli_delegate' && p.hasCredentials)),
     )
     const next: Record<string, ProviderModel[]> = {}
     const results = await Promise.allSettled(

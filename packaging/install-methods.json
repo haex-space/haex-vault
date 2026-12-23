@@ -1,0 +1,122 @@
+{
+  "$schema": "./install-methods.schema.json",
+  "version": 1,
+  "methods": [
+    {
+      "id": "deb",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.deb"],
+      "systems": [
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        },
+        {
+          "name": "Debian 13",
+          "image": "debian:13"
+        }
+      ]
+    },
+    {
+      "id": "rpm",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.rpm"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "openSUSE Tumbleweed",
+          "image": "opensuse/tumbleweed"
+        }
+      ]
+    },
+    {
+      "id": "appimage",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.AppImage"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        }
+      ]
+    },
+    {
+      "id": "dmg",
+      "platform": "macos",
+      "kind": "download",
+      "files": [
+        "haexvault-{version}-macos-aarch64.dmg",
+        "haexvault-{version}-macos-x86_64.dmg"
+      ],
+      "systems": [
+        {
+          "name": "macOS, Apple Silicon",
+          "runner": "macos-latest",
+          "files": ["haexvault-{version}-macos-aarch64.dmg"]
+        },
+        {
+          "name": "macOS, Intel file under Rosetta",
+          "runner": "macos-latest",
+          "emulation": "rosetta",
+          "files": ["haexvault-{version}-macos-x86_64.dmg"]
+        }
+      ]
+    },
+    {
+      "id": "windows-setup",
+      "platform": "windows",
+      "kind": "download",
+      "files": ["haexvault-{version}-windows-x86_64.exe"],
+      "systems": [
+        {
+          "name": "Windows",
+          "runner": "windows-latest"
+        }
+      ]
+    },
+    {
+      "id": "windows-msi",
+      "platform": "windows",
+      "kind": "download",
+      "files": ["haexvault-{version}-windows-x86_64.msi"],
+      "systems": [
+        {
+          "name": "Windows",
+          "runner": "windows-latest"
+        }
+      ]
+    },
+    {
+      "id": "apk",
+      "platform": "android",
+      "kind": "download",
+      "files": [
+        "haexvault-{version}-x86_64.apk",
+        "haexvault-{version}-arm64.apk"
+      ],
+      "systems": [
+        {
+          "name": "Android emulator x86_64",
+          "runner": "ubuntu-24.04",
+          "files": ["haexvault-{version}-x86_64.apk"]
+        },
+        {
+          "name": "Android emulator x86_64, arm64 file translated",
+          "runner": "ubuntu-24.04",
+          "emulation": "android-arm64-translation",
+          "files": ["haexvault-{version}-arm64.apk"]
+        }
+      ]
+    }
+  ]
+}

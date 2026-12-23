@@ -7,6 +7,10 @@
 > accepted is not given up after 24 hours: it keeps being tried, and a message without a receipt is
 > sent again after 1, 3 and then every 7 days.
 
+> **Amended 2026-12-22** (spec 095 [research R5](../../095-chat-security/research.md#r5-transport-and-sizes)): a wrap
+> is at most 32 KiB (instead of the 60 KiB below) and the plaintext of a ratchet message at most 10 KiB, because one
+> default Nostr-Relay refuses larger gift wraps.
+
 > **Amended by spec 099** ([contract](../../099-chat-contact-gate/contracts/nostr-chat-gate.md)): a direct
 > message of a vault without a stored, unblocked card stores no message and no attachment; it leaves a
 > request and gets no receipt of any kind. A receipt may carry an `answer` (`accepted` or `blocked`) that

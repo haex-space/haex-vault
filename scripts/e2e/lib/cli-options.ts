@@ -14,6 +14,8 @@ export interface CliOptions {
   app?: string
   closeBehavior?: CloseBehavior
   grep?: string
+  /** Runs only the scenarios with exactly these names (`--scenario`, repeatable). */
+  scenarios?: string[]
   /** Where the app runs: Linux processes (default) or an Android device (spec 043). */
   platform: 'linux' | 'android'
   /** Android: a debug APK to install before the run. */
@@ -41,6 +43,7 @@ export function parseCliOptions(
     app?: string
     'close-behavior'?: string
     grep?: string
+    scenario?: string[]
     keep?: boolean
     'scenario-timeout'?: string
     'run-timeout'?: string
@@ -55,6 +58,7 @@ export function parseCliOptions(
         app: { type: 'string' },
         'close-behavior': { type: 'string' },
         grep: { type: 'string' },
+        scenario: { type: 'string', multiple: true },
         keep: { type: 'boolean' },
         'scenario-timeout': { type: 'string' },
         'run-timeout': { type: 'string' },
@@ -89,6 +93,7 @@ export function parseCliOptions(
     app: values.app ?? (env.E2E_APP === '' ? undefined : env.E2E_APP),
     closeBehavior,
     grep: values.grep,
+    scenarios: values.scenario,
     platform,
     apk: values.apk,
     shard: values.shard === undefined ? undefined : parseShard(values.shard),

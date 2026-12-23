@@ -1,7 +1,9 @@
 //! How the machine takes a wake word, an utterance, a barge-in, a stop word and the first words of an answer.
 
 use super::super::tones::ToneId;
-use super::{AssistantState, Conversation, Effect, Line, Phase, Utterance, LISTENING};
+use super::{
+    AssistantState, Conversation, Effect, Line, Phase, QuestionKind, Utterance, LISTENING,
+};
 use std::time::Instant;
 
 impl AssistantState {
@@ -42,9 +44,10 @@ impl AssistantState {
 
     /// Speaks the first open question and listens for the answer.
     pub(super) fn ask_first_question(&mut self, out: &mut Vec<Effect>) {
-        let Some(c) = &self.conversation else {
+        let Some(c) = &mut self.conversation else {
             return;
         };
+        c.unclear_once = false;
         let Some(q) = c.open_questions.front() else {
             return;
         };
@@ -82,28 +85,45 @@ impl AssistantState {
                     out.push(Effect::Listen);
                     return;
                 }
+                // The caller only hears these while haex waits for an answer.
+                Utterance::Decision(_) | Utterance::Unclear => return,
                 Utterance::End | Utterance::Stop => {}
             }
         }
         match utterance {
             Utterance::Request(text) if c.phase == Phase::AwaitingAnswer => {
-                let Some(q) = c.open_questions.pop_front() else {
-                    return;
-                };
+                out.extend([Effect::Tone(ToneId::Understood), Effect::StopListening]);
+                self.answered(|id| Effect::AnswerQuestion { id, text }, now, out);
+            }
+            Utterance::Decision(_) | Utterance::Unclear if c.phase != Phase::AwaitingAnswer => {}
+            Utterance::Decision(allow) => {
+                out.extend([Effect::Tone(ToneId::Understood), Effect::StopListening]);
+                self.answered(|id| Effect::Decide { id, allow }, now, out);
+            }
+            // Only a window can approve this one: say so again and leave it open.
+            Utterance::Unclear
+                if c.open_questions
+                    .front()
+                    .is_some_and(|q| q.kind == QuestionKind::Screen) =>
+            {
+                out.push(Effect::StopListening);
+                self.ask_first_question(out);
+            }
+            Utterance::Unclear if !c.unclear_once => {
+                c.unclear_once = true;
                 out.extend([
-                    Effect::Tone(ToneId::Understood),
-                    Effect::StopListening,
-                    Effect::AnswerQuestion { id: q.id, text },
+                    Effect::Tone(ToneId::NotUnderstood),
+                    Effect::Say(Line::YesOrNo),
+                    Effect::Listen,
                 ]);
-                if !c.open_questions.is_empty() {
-                    self.ask_first_question(out);
-                } else if c.running_turn {
-                    c.phase = Phase::Thinking;
-                    c.round_started = Some(now);
-                    out.push(Effect::Listen);
-                } else {
-                    self.after_round(now, out);
-                }
+            }
+            Utterance::Unclear => {
+                out.extend([
+                    Effect::Tone(ToneId::NotUnderstood),
+                    Effect::StopListening,
+                    Effect::Say(Line::NoClearYes),
+                ]);
+                self.answered(|id| Effect::Decide { id, allow: false }, now, out);
             }
             Utterance::Request(text) => {
                 c.phase = Phase::Thinking;
@@ -137,6 +157,32 @@ impl AssistantState {
                 ]);
             }
             Utterance::Stop => self.stop(now, out),
+        }
+    }
+
+    /// The first open question has its answer: carry it out with `effect` and ask the next one, or
+    /// let the round go on.
+    fn answered(
+        &mut self,
+        effect: impl FnOnce(String) -> Effect,
+        now: Instant,
+        out: &mut Vec<Effect>,
+    ) {
+        let Some(c) = &mut self.conversation else {
+            return;
+        };
+        let Some(q) = c.open_questions.pop_front() else {
+            return;
+        };
+        out.push(effect(q.id));
+        if !c.open_questions.is_empty() {
+            self.ask_first_question(out);
+        } else if c.running_turn {
+            c.phase = Phase::Thinking;
+            c.round_started = Some(now);
+            out.push(Effect::Listen);
+        } else {
+            self.after_round(now, out);
         }
     }
 

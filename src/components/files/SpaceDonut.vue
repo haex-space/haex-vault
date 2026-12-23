@@ -30,10 +30,11 @@ const usedLength = computed(() =>
 <template>
   <ShadcnPopover>
     <ShadcnPopoverTrigger as-child>
-      <button
-        type="button"
-        class="shrink-0 rounded p-1.5 hover:bg-hover"
-        :aria-label="t('files.sidebar.spaceOf', { name })"
+      <UiButtonIcon
+        :label="t('files.sidebar.spaceOf', { name })"
+        size="icon-sm"
+        hover="none"
+        class="size-7 rounded"
         v-bind="$attrs"
       >
         <svg viewBox="0 0 20 20" class="size-4 -rotate-90" aria-hidden="true">
@@ -58,7 +59,7 @@ const usedLength = computed(() =>
             :stroke-dasharray="`${usedLength} 100`"
           />
         </svg>
-      </button>
+      </UiButtonIcon>
     </ShadcnPopoverTrigger>
     <ShadcnPopoverContent align="start" class="w-56 p-3 text-sm">
       <p class="truncate pb-2 font-medium">{{ name }}</p>

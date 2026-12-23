@@ -19,36 +19,36 @@ const { t } = useI18n()
 <template>
   <div class="flex shrink-0 items-center gap-2" @pointerdown.stop>
     <template v-if="!compact">
-      <button
-        type="button"
-        class="rounded p-1.5 text-muted-foreground hover:bg-warning/20 hover:text-warning"
-        :aria-label="t('wm.window.minimize')"
+      <UiButtonIcon
+        :label="t('wm.window.minimize')"
+        size="icon-sm"
+        hover="warning"
+        class="text-muted-foreground"
         @click="emit('minimize')"
       >
-        <Icon name="lucide:minus" class="h-5 w-5" :aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="rounded p-1.5 text-muted-foreground hover:bg-success/20 hover:text-success"
-        :aria-label="
-          maximized ? t('wm.window.restore') : t('wm.window.maximize')
-        "
+        <Icon name="lucide:minus" class="size-5" :aria-hidden="true" />
+      </UiButtonIcon>
+      <UiButtonIcon
+        :label="maximized ? t('wm.window.restore') : t('wm.window.maximize')"
+        size="icon-sm"
+        hover="success"
+        class="text-muted-foreground"
         @click="emit('toggleMaximize')"
       >
         <Icon
           :name="maximized ? 'lucide:minimize-2' : 'lucide:maximize-2'"
-          class="h-5 w-5"
+          class="size-5"
           :aria-hidden="true"
         />
-      </button>
+      </UiButtonIcon>
     </template>
-    <button
-      type="button"
-      class="rounded p-1.5 text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
-      :aria-label="t('wm.window.close')"
+    <UiButtonClose
+      :label="t('wm.window.close')"
+      size="icon-sm"
+      hover="destructive"
+      icon-class="size-5"
+      class="text-muted-foreground"
       @click="emit('close')"
-    >
-      <Icon name="lucide:x" class="h-5 w-5" :aria-hidden="true" />
-    </button>
+    />
   </div>
 </template>

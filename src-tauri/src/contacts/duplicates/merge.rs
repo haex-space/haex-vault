@@ -32,12 +32,12 @@ pub fn merge_group(tx: &mut CrdtTransaction<'_>, group: &Group, now: &str) -> Re
 
 fn merge_one(tx: &mut CrdtTransaction<'_>, winner: &str, loser: &str, now: &str) -> Result<()> {
     // A loser another device merged already is hidden: nothing left to do.
-    let from = match store::load(tx, loser) {
+    let from = match store::load_stored(tx, loser) {
         Ok(from) => from,
         Err(HaexError::ContactsNotFound) => return Ok(()),
         Err(error) => return Err(error),
     };
-    let into = store::load(tx, winner)?;
+    let into = store::load_stored(tx, winner)?;
 
     validate_card_vaults(tx, winner, loser)?;
     validate_head(&into.head, &from.head, loser)?;

@@ -1,3 +1,9 @@
+// Production code does not `.unwrap()`: it returns the error or names the invariant in an `expect`
+// (issue #1336, RULE-8). Set here rather than in `[lints.clippy]` so the lint covers the library
+// only: integration tests and examples are test code, but clippy recognises only `cfg(test)` code
+// and `#[test]` functions as such (`allow-unwrap-in-tests` in clippy.toml).
+#![deny(clippy::unwrap_used)]
+
 pub mod adapters;
 pub mod agent_browser;
 pub mod agent_host;
@@ -45,6 +51,7 @@ mod navigation_guard;
 pub mod net_class;
 pub mod notifications;
 pub mod openers;
+pub mod panic_report;
 pub mod passwords;
 pub mod patch;
 pub mod platform;
@@ -105,6 +112,7 @@ use chat::peer::commands::settings::{
     chat_blossom_check, chat_blossom_key, chat_blossom_key_candidates, chat_blossom_key_choose,
     chat_blossom_key_create, chat_blossom_key_remove, chat_blossom_server,
 };
+use chat::peer::commands::shares::{chat_peer_share_files, chat_share_resolve};
 use chat::search::chat_search;
 use chat::session::ChatState;
 use chat::thread_commands::{

@@ -15,9 +15,6 @@ import { KEY, runAction } from '../lib/settings.ts'
 // pickers. Moves and the other rows of the plan are covered by the Rust runs
 // against real folders (`file_sync::run`).
 
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms))
-
 const draft = (
   name: string,
   sourcePath: string,
@@ -131,8 +128,16 @@ scenario('files-sync-rules', { timeoutMs: 180_000 }, async (ctx) => {
       }),
     )
     left.write('x.txt', 'links geändert')
-    await sleep(1500)
-    right.write('x.txt', 'rechts geändert!')
+    // The newer edit keeps the name: write the right side until the device dates it after the left
+    // one (the phone keeps whole seconds), instead of sleeping for a guessed gap.
+    await ctx.waitFor(
+      'the right edit dated after the left one',
+      () => {
+        right.write('x.txt', 'rechts geändert!')
+        return right.modifiedMs('x.txt') > left.modifiedMs('x.txt')
+      },
+      { timeoutMs: 10_000 },
+    )
     const settled = (side: typeof left) =>
       side.files().length === 4 &&
       side.files().some((name) => name.startsWith('x (Konflikt ')) &&

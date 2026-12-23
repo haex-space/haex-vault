@@ -59,15 +59,16 @@ watch(
           />
           <ul class="max-h-80 space-y-1 overflow-y-auto">
             <li v-for="contact in shown" :key="contact.id">
-              <button
-                type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <SidebarRow
+                class="gap-3 px-2 py-2 text-sm enabled:hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid="chat-new-contact-entry"
                 @click="emit('select', contact.id)"
               >
-                <ContactsAvatar :name="contact.name" :photo="contact.photo" />
-                <span class="truncate">{{ contact.name }}</span>
-              </button>
+                <template #icon>
+                  <ContactsAvatar :name="contact.name" :photo="contact.photo" />
+                </template>
+                {{ contact.name }}
+              </SidebarRow>
             </li>
           </ul>
           <p v-if="shown.length === 0" class="text-sm text-muted-foreground">

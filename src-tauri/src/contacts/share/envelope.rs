@@ -58,7 +58,7 @@ pub struct ShareValue {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShareEnvelope {
     pub version: u8,
-    /// The name of FR-011: name parts, else the `npub`, else empty.
+    /// The name of FR-011: name parts, else the readable vault name, else empty.
     pub name: String,
     pub name_parts: NameParts,
     pub head: ShareHead,

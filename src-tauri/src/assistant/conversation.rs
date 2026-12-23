@@ -81,6 +81,8 @@ impl Timing {
 pub enum QuestionKind {
     Approval,
     Choice,
+    /// An approval that only a window can give, because the user has to read something first; a
+    /// spoken no still counts.
     Screen,
 }
 
@@ -105,6 +107,10 @@ pub enum Utterance {
     End,
     /// A stop word (FR-017).
     Stop,
+    /// A clear yes (`true`) or no to the approval haex asked for (FR-024).
+    Decision(bool),
+    /// Neither yes nor no to the approval haex asked for: asked once more, then taken as a no.
+    Unclear,
 }
 
 /// Everything that moves the machine.
@@ -157,6 +163,10 @@ pub enum Line {
     Progress,
     /// What was done until an active end aborted the round (FR-039).
     DoneSoFar,
+    /// The answer to an approval was unclear: please say yes or no (FR-024).
+    YesOrNo,
+    /// It was unclear again, so it counts as a no (FR-024).
+    NoClearYes,
 }
 
 /// What the caller carries out, in order.
@@ -172,7 +182,12 @@ pub enum Effect {
         thread_id: Option<Uuid>,
         text: String,
     },
-    /// Hand a spoken answer to the open question (PR E resolves yes, no and choices).
+    /// Approve or decline the step the question asked about (FR-024).
+    Decide {
+        id: String,
+        allow: bool,
+    },
+    /// Hand a spoken answer to an open choice (still left to the window).
     AnswerQuestion {
         id: String,
         text: String,
@@ -204,6 +219,8 @@ pub struct Conversation {
     pub running_turn: bool,
     /// Questions of this conversation in the order they were asked.
     pub open_questions: VecDeque<OpenQuestion>,
+    /// The first open question got an unclear answer since haex asked it.
+    unclear_once: bool,
     pub spoke_delegate_notice: bool,
     pub spoke_tts_fallback_notice: bool,
     /// Output is queued or sounding.
@@ -222,6 +239,7 @@ impl Conversation {
             phase,
             running_turn: false,
             open_questions: VecDeque::new(),
+            unclear_once: false,
             spoke_delegate_notice: false,
             spoke_tts_fallback_notice: false,
             speaking: false,

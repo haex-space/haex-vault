@@ -4,11 +4,13 @@
 use serde_json::json;
 use uuid::Uuid;
 
+use super::approval::ToolFacts;
 use super::conversation::{Event, OpenQuestion, QuestionKind};
 use super::lexicon;
 use super::phrases;
 use super::speakable::{Civil, Clock};
-use super::turn::{voice_instruction, Bridge, Output};
+use super::turn::{voice_instruction, Bridge, Output, ToolLookup};
+use crate::chat::tools::action_tool::ActionTitles;
 
 fn clock() -> Clock {
     Clock {
@@ -17,8 +19,18 @@ fn clock() -> Clock {
     }
 }
 
+fn tools() -> ToolLookup {
+    Box::new(|name| ToolFacts {
+        titles: ActionTitles {
+            de: format!("Titel von {name}"),
+            en: String::new(),
+        },
+        schema: json!({}),
+    })
+}
+
 fn bridge() -> Bridge {
-    Bridge::new("de", clock(), true)
+    Bridge::new("de", clock(), true, tools())
 }
 
 fn token(delta: &str) -> serde_json::Value {
@@ -88,7 +100,7 @@ fn the_delegate_notice_is_said_once_when_due() {
     );
     assert!(b.on_event("chat-tool-availability", &delegate).is_empty());
 
-    let mut said_before = Bridge::new("de", clock(), false);
+    let mut said_before = Bridge::new("de", clock(), false, tools());
     assert!(said_before
         .on_event("chat-tool-availability", &delegate)
         .is_empty());
@@ -106,16 +118,28 @@ fn approvals_and_choices_become_open_questions() {
         "requestId": request,
         "threadId": Uuid::new_v4(),
         "toolName": "mail.send",
-        "toolInput": {},
+        "toolInput": { "to": "Anna" },
         "riskClass": "change",
         "toolSource": "action"
     });
+    let mut memory = approval.clone();
+    memory["memoryPage"] = serde_json::Value::Null;
+    assert!(matches!(
+        bridge()
+            .on_event("tool-permission-request", &memory)
+            .as_slice(),
+        [Output::Event(Event::Question(OpenQuestion {
+            kind: QuestionKind::Screen,
+            ..
+        }))]
+    ));
     assert_eq!(
         b.on_event("tool-permission-request", &approval),
         [Output::Event(Event::Question(OpenQuestion {
             id: request.to_string(),
             kind: QuestionKind::Approval,
-            text: "mail.send".to_owned()
+            text: "Ich brauche deine Freigabe: Titel von mail.send, Anna. Soll ich das machen?"
+                .to_owned()
         }))]
     );
 

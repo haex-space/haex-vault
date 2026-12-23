@@ -1,6 +1,7 @@
 //! Hands an event to the conversation and carries out what it decides: listening, speaking, turns and transcript entries.
 
-use super::super::conversation::{Effect, Event, Line, QuestionKind, Utterance};
+use super::super::approval::{self, Reply};
+use super::super::conversation::{Effect, Event, Line, Phase, QuestionKind, Utterance};
 use super::super::phrases;
 use super::super::tones::ToneId;
 use super::super::turn::Output;
@@ -16,9 +17,60 @@ impl Core {
             Utterance::End
         } else if phrases::is_empty(&self.language, &text) {
             Utterance::Empty
+        } else if let Some(kind) = self.awaited_approval() {
+            match approval::classify(&self.language, &text) {
+                Reply::Yes if kind == QuestionKind::Approval => Utterance::Decision(true),
+                Reply::No => Utterance::Decision(false),
+                Reply::Yes | Reply::Unclear => Utterance::Unclear,
+            }
         } else {
             Utterance::Request(text)
         }
+    }
+
+    /// The kind of the approval haex waits for.
+    fn awaited_approval(&self) -> Option<QuestionKind> {
+        self.state
+            .open_question()
+            .filter(|_| self.state.phase() == Phase::AwaitingAnswer)
+            .map(|q| q.kind)
+            .filter(|kind| *kind != QuestionKind::Choice)
+    }
+
+    /// An approval was decided, by voice or in a window: its question is over and the transcript
+    /// says how it ended.
+    pub(super) fn approval_decided(
+        &mut self,
+        id: String,
+        allow: bool,
+        now: Instant,
+        ports: &mut dyn Ports,
+    ) {
+        let outcome = if allow {
+            Outcome::Approved
+        } else {
+            Outcome::Declined
+        };
+        // Answered in a window while haex still asks: drop the question and what haex added to it.
+        // The answer before the question is spoken to its end. After a spoken answer the question is
+        // not open any more and there is nothing to silence.
+        let asked = self.question_tickets.remove(&id);
+        let open = self.state.open_question().is_some_and(|q| q.id == id);
+        if let Some(ticket) = asked.filter(|_| open) {
+            let first = ticket.max(self.played + 1);
+            for ticket in first..=self.said {
+                ports.stop_ticket(ticket);
+            }
+            // Listening does not wait for speech the mixer drops.
+            self.said = self.said.min(first - 1);
+        }
+        for note in &mut self.pending_notes {
+            if note.ref_id.as_ref() == Some(&id) && note.outcome == Some(Outcome::Open) {
+                note.outcome = Some(outcome.clone());
+            }
+        }
+        ports.settle_question(id.clone(), outcome);
+        self.drive(Event::QuestionResolved(id), now, ports);
     }
 
     pub(super) fn turn_output(&mut self, output: Output, now: Instant, ports: &mut dyn Ports) {
@@ -96,7 +148,8 @@ impl Core {
                     .is_none_or(|c| !c.spoke_delegate_notice);
                 ports.start_turn(self.round, thread_id, text, due);
             }
-            // Spoken yes, no and choices come with PR E; until then the window answers.
+            Effect::Decide { id, allow } => ports.decide(&id, allow),
+            // Spoken choices come with T089; until then the window answers.
             Effect::AnswerQuestion { id, .. } => {
                 log::info!("assistant: spoken answer to question {id} is left to the window");
             }
@@ -110,15 +163,18 @@ impl Core {
                     .and_then(|c| c.open_questions.iter().find(|q| q.id == id))
                     .map(|q| (q.text.clone(), q.kind));
                 if let Some((text, kind)) = question {
-                    self.said = ports.say(text.clone());
                     let kind = match kind {
-                        QuestionKind::Approval => EntryKind::ApprovalQuestion,
-                        QuestionKind::Choice | QuestionKind::Screen => EntryKind::ChoiceQuestion,
+                        QuestionKind::Approval | QuestionKind::Screen => {
+                            EntryKind::ApprovalQuestion
+                        }
+                        QuestionKind::Choice => EntryKind::ChoiceQuestion,
                     };
-                    let mut note = Note::new(now, Speaker::Haex, kind, text);
+                    let mut note = Note::new(now, Speaker::Haex, kind, text.clone());
                     note.outcome = Some(Outcome::Open);
-                    note.ref_id = Some(id);
+                    note.ref_id = Some(id.clone());
                     self.note(note, ports);
+                    self.said = ports.say(text);
+                    self.question_tickets.insert(id, self.said);
                 }
             }
             Effect::AbortTurn => {
@@ -139,6 +195,8 @@ impl Core {
                 let text = match line {
                     Line::Repeat => Some(phrases::repeat(&self.language)),
                     Line::Goodbye => Some(phrases::goodbye(&self.language)),
+                    Line::YesOrNo => Some(phrases::yes_or_no(&self.language)),
+                    Line::NoClearYes => Some(phrases::no_clear_yes(&self.language)),
                     Line::Progress | Line::DoneSoFar => None,
                 };
                 if let Some(text) = text {

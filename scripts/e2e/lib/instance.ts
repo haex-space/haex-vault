@@ -171,6 +171,9 @@ export async function removeRootSettled(
  * R11, T068). `-fbdir` is an **Xvfb server** option, not an `xvfb-run` one: it must be appended inside
  * the same `-s` server-args string, not as a separate argument (`xvfb-run` would otherwise misparse it
  * as the command to run and never start the driver at all - found the hard way in T068's spike).
+ *
+ * `-dpi 96` keeps the page at a device pixel ratio of 1. Without it the screen can report 100 dpi, the
+ * page is scaled by 1.04, and the driver, which does not know the scale, clicks beside small controls.
  */
 export function driverCommand(
   tools: Tools,
@@ -179,8 +182,8 @@ export function driverCommand(
 ) {
   const screen =
     options.framebufferDir === undefined
-      ? '-screen 0 1280x800x24'
-      : `-screen 0 1280x800x24 -fbdir ${options.framebufferDir}`
+      ? '-screen 0 1280x800x24 -dpi 96'
+      : `-screen 0 1280x800x24 -dpi 96 -fbdir ${options.framebufferDir}`
   return {
     command: tools.xvfbRun,
     args: [

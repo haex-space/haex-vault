@@ -11,8 +11,9 @@ Desktop: `haex --mcp-agent` with no further argument, standard input closed, at 
 contains `missing the agent's slug` (printed by `src-tauri/src/mcp_server/helper.rs`). Any other output or a timeout
 fails and prints exit code and output.
 
-Android: `am start -W -n space.haex.vault/.MainActivity`; passed when `pidof space.haex.vault` answers after 15 s and
-logcat has no `FATAL EXCEPTION` for the package.
+Android: `am start -W -n space.haex.vault/.MainActivity`; passed when the app's process did not die within 15 s
+(a process Android started again after a native crash does not count) and logcat has no `FATAL EXCEPTION` for the
+package. The translated arm64 APK may end in the one crash of research R5.
 
 ## `linux-install-probe.sh` (from #1462, extended)
 

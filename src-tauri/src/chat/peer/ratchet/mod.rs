@@ -29,8 +29,8 @@ pub const RESET_KIND: Kind = Kind::Custom(24123);
 /// Event kind of a chat key record.
 pub const KEY_RECORD_KIND: Kind = Kind::Custom(10120);
 /// The largest plaintext of a ratchet message: an opening message with it still wraps within
-/// [`super::wrap::MAX_WRAP_BYTES`] (measured: 21,215 bytes, research "Checks done for tasks").
-pub const MAX_PLAINTEXT_BYTES: usize = 20 * 1024;
+/// [`super::wrap::MAX_WRAP_BYTES`] (measured: 10,463 bytes, research R5 as amended 2026-12-22).
+pub const MAX_PLAINTEXT_BYTES: usize = 10 * 1024;
 /// A new start key after this long.
 pub const START_KEY_RENEW_MS: i64 = 30 * DAY_MS;
 /// A session this device sends on gets an event at least this often while the vault is open.
