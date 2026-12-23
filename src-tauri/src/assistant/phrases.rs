@@ -42,6 +42,11 @@ pub fn yes_or_no(language: &str) -> String {
     lexicon::say("say.approval.yesOrNo", language, &[])
 }
 
+/// A protected memory write must be reviewed and approved in the chat window.
+pub fn review_in_chat(language: &str) -> String {
+    lexicon::say("say.approval.reviewInChat", language, &[])
+}
+
 /// The answer to an approval was unclear again and counts as a no (FR-024).
 pub fn no_clear_yes(language: &str) -> String {
     lexicon::say("say.approval.unclear", language, &[])

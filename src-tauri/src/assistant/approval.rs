@@ -89,7 +89,11 @@ pub fn question(language: &str, request: &Request, facts: &ToolFacts) -> String 
         _ => "say.approval",
     };
     // Last, so no value can put a placeholder into the sentence.
-    lexicon::say(row, language, &[("action", &parts.join(", "))])
+    let action = parts.join(", ");
+    if crate::agent_memory::gate::is_write_tool(&request.tool_name) {
+        return lexicon::say("say.approval.screen", language, &[("action", &action)]);
+    }
+    lexicon::say(row, language, &[("action", &action)])
 }
 
 /// The step in words. Titles exist in German and English; the other languages get the English one.

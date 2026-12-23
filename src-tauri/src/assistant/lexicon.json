@@ -950,6 +950,24 @@
       "pt": "há mais detalhes no chat"
     },
     {
+      "id": "say.approval.screen",
+      "de": "Ich brauche deine Freigabe für {action}. Bitte prüfe die Änderung im Chat und entscheide dort.",
+      "en": "I need your permission for {action}. Please review the change in the chat and decide there.",
+      "fr": "J'ai besoin de ton accord pour {action}. Vérifie la modification dans le chat et décide là-bas.",
+      "es": "Necesito tu permiso para {action}. Revisa el cambio en el chat y decide allí.",
+      "it": "Mi serve il tuo permesso per {action}. Controlla la modifica nella chat e decidi lì.",
+      "pt": "Preciso da sua permissão para {action}. Revise a alteração no chat e decida lá."
+    },
+    {
+      "id": "say.approval.reviewInChat",
+      "de": "Bitte prüfe die Änderung im Chat und entscheide dort.",
+      "en": "Please review the change in the chat and decide there.",
+      "fr": "Vérifie la modification dans le chat et décide là-bas.",
+      "es": "Revisa el cambio en el chat y decide allí.",
+      "it": "Controlla la modifica nella chat e decidi lì.",
+      "pt": "Revise a alteração no chat e decida lá."
+    },
+    {
       "id": "say.approval.yesOrNo",
       "de": "Das war mir nicht eindeutig. Bitte sag Ja oder Nein.",
       "en": "I'm not sure what you mean. Please say yes or no.",
