@@ -388,7 +388,7 @@ pub async fn delete_provider(
     let db = active_database(&state)?;
     let update_lock = chat.provider_connection_update_lock(id);
     let _update = update_lock.lock().await;
-    delete_provider_in(&db, id).await?;
+    state.gate().run(delete_provider_in(&db, id)).await??;
     chat.clear_provider_session(id);
     Ok(())
 }

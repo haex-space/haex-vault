@@ -77,7 +77,13 @@ impl SignatureProvider for DeviceSigner {
     fn verify_column(&self, preimage: &[u8], sig: &JsonValue) -> Verdict {
         let Ok(state) = self.read() else {
             // UnknownSigner is held by haex-crdt and retried once the signer state is available.
-            return Verdict::UnknownSigner;
+            // During the one-time repair pass, an Invalid result forces sign_column to fail on
+            // the same poisoned state, so the CRDT pass cannot record itself complete.
+            return if self.repair_active.load(std::sync::atomic::Ordering::SeqCst) {
+                Verdict::Invalid
+            } else {
+                Verdict::UnknownSigner
+            };
         };
         let invalid = || {
             if state.repair_legacy_claims_only {

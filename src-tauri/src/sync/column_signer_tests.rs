@@ -360,14 +360,20 @@ fn a_retry_request_is_claimed_once_and_a_newer_one_is_not_lost() {
     let keys = DeviceKeys::generate();
     let signer = signer_with(&keys);
     let vault = vault();
-    assert!(!signer.claim_held_retry(), "no signer changed yet");
+    assert!(
+        !signer.claim_held_retry().expect("signer state"),
+        "no signer changed yet"
+    );
 
     let second = DeviceKeys::generate().device_pubkey;
     let lists = [stored_list(&vault, &[keys.device_pubkey, second], None)];
     assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
-    assert!(signer.claim_held_retry(), "the change asks for a retry");
     assert!(
-        !signer.claim_held_retry(),
+        signer.claim_held_retry().expect("signer state"),
+        "the change asks for a retry"
+    );
+    assert!(
+        !signer.claim_held_retry().expect("signer state"),
         "claimed, so a second caller skips"
     );
 
@@ -380,13 +386,13 @@ fn a_retry_request_is_claimed_once_and_a_newer_one_is_not_lost() {
     )];
     assert!(signer.trust_lists(&vault.pubkey, &lists).expect("valid"));
     assert!(
-        signer.claim_held_retry(),
+        signer.claim_held_retry().expect("signer state"),
         "the newer request was not cleared"
     );
 
     // A retry that failed asks for another attempt.
-    signer.restore_held_retry();
-    assert!(signer.claim_held_retry());
+    signer.restore_held_retry().expect("signer state");
+    assert!(signer.claim_held_retry().expect("signer state"));
 }
 
 #[path = "column_signer_registry_tests.rs"]

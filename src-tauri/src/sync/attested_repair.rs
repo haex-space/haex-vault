@@ -45,7 +45,7 @@ pub fn run(db: &Database) -> haex_crdt::Result<Outcome> {
     if !query::read(db, |r| has_effective_list(r))? {
         return Ok(Outcome::NoDeviceList);
     }
-    if !signer.own_is_trusted() {
+    if !signer.own_is_trusted().map_err(sync_error)? {
         return Ok(Outcome::RemovedLocalSigner);
     }
     signer

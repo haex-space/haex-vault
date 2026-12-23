@@ -17,6 +17,7 @@
 //! reloads it with [`refresh`] when the device lists may have changed.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 
 use haex_crdt::{CrdtTransaction, Database};
@@ -60,9 +61,19 @@ pub const SIGNATURE_LEN: usize = 1 + 32 + 64;
 pub const ADDED_COLUMN_BASELINE_HLC: &str = "0/1";
 
 /// The provider haex-vault configures for every vault. Clones share one state.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct DeviceSigner {
     state: Arc<RwLock<State>>,
+    repair_active: Arc<AtomicBool>,
+}
+
+impl Default for DeviceSigner {
+    fn default() -> Self {
+        Self {
+            state: Arc::default(),
+            repair_active: Arc::default(),
+        }
+    }
 }
 
 fn poisoned_sync_error(error: LockPoisoned) -> haex_crdt::Error {
@@ -146,13 +157,11 @@ impl DeviceSigner {
     }
 
     /// Whether this device is an active signer on the current effective list.
-    pub fn own_is_trusted(&self) -> bool {
-        self.read().is_ok_and(|state| {
-            state
-                .own
-                .as_ref()
-                .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted)))
-        })
+    pub fn own_is_trusted(&self) -> Result<bool, LockPoisoned> {
+        let state = self.read()?;
+        Ok(state.own.as_ref().is_some_and(|own| {
+            matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted))
+        }))
     }
 
     /// Runs a repair pass with a verifier that rejects only intact legacy authorship claims by
@@ -164,16 +173,18 @@ impl DeviceSigner {
     ) -> Result<R, LockPoisoned> {
         let mut state = self.write()?;
         let previous = std::mem::replace(&mut state.repair_legacy_claims_only, true);
+        let previous_active = self.repair_active.swap(true, Ordering::SeqCst);
         drop(state);
-        struct Restore(DeviceSigner, bool);
+        struct Restore(DeviceSigner, bool, bool);
         impl Drop for Restore {
             fn drop(&mut self) {
                 if let Ok(mut state) = self.0.write() {
                     state.repair_legacy_claims_only = self.1;
                 }
+                self.0.repair_active.store(self.2, Ordering::SeqCst);
             }
         }
-        let _restore = Restore(self.clone(), previous);
+        let _restore = Restore(self.clone(), previous, previous_active);
         Ok(operation())
     }
 
@@ -269,16 +280,15 @@ impl DeviceSigner {
 
     /// Takes the request to retry held groups: `true` when one was pending. A refresh that sets
     /// it again meanwhile is not lost, since the flag is clear again and the next call sees it.
-    fn claim_held_retry(&self) -> bool {
-        self.write()
-            .is_ok_and(|mut state| std::mem::take(&mut state.held_retry_pending))
+    fn claim_held_retry(&self) -> Result<bool, LockPoisoned> {
+        let mut state = self.write()?;
+        Ok(std::mem::take(&mut state.held_retry_pending))
     }
 
     /// Puts a claimed request back, as a retry that failed leaves its groups held.
-    fn restore_held_retry(&self) {
-        if let Ok(mut state) = self.write() {
-            state.held_retry_pending = true;
-        }
+    fn restore_held_retry(&self) -> Result<(), LockPoisoned> {
+        self.write()?.held_retry_pending = true;
+        Ok(())
     }
 
     fn read(&self) -> Result<RwLockReadGuard<'_, State>, LockPoisoned> {
@@ -308,13 +318,15 @@ pub fn retry_pending(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
     let Some(signer) = DeviceSigner::of(db).map_err(poisoned_sync_error)? else {
         return Ok(BTreeSet::new());
     };
-    if !signer.claim_held_retry() {
+    if !signer.claim_held_retry().map_err(poisoned_sync_error)? {
         return Ok(BTreeSet::new());
     }
     match crate::sync::inbound::retry::try_retry(db) {
         Ok(released) => Ok(released.tables),
         Err(error) => {
-            signer.restore_held_retry();
+            signer
+                .restore_held_retry()
+                .map_err(poisoned_sync_error)?;
             Err(error)
         }
     }
