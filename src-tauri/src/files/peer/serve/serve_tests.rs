@@ -140,6 +140,22 @@ async fn a_shared_file_is_all_its_contact_sees() {
         ["Brief.pdf"]
     );
     assert_eq!(
+        names(
+            ask(
+                &link,
+                Caller::User,
+                Op::ListDir {
+                    share: Some(share.clone()),
+                    path: "/".to_owned(),
+                    max: 1
+                }
+            )
+            .await
+        ),
+        ["Brief.pdf"],
+        "the files beside it do not count against the limit of a listing"
+    );
+    assert_eq!(
         ask(
             &link,
             Caller::User,
@@ -150,6 +166,14 @@ async fn a_shared_file_is_all_its_contact_sees() {
         )
         .await,
         Reply::Failed(FailCode::NotFound)
+    );
+
+    std::fs::remove_file(&letter).expect("the file goes");
+    anna.write("Post/Brief.pdf/geheim.txt", b"x");
+    let replaced = ask(&link, Caller::User, list(Some(&share), "/Brief.pdf")).await;
+    assert!(
+        !matches!(&replaced, Reply::Entries(entries) if !entries.is_empty()),
+        "a folder that takes the place of the shared file shows nothing: {replaced:?}"
     );
 }
 
