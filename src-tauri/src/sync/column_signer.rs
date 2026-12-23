@@ -119,7 +119,7 @@ pub enum TrustListError {
     LockPoisoned(#[from] LockPoisoned),
 }
 
-type Registry = Mutex<HashMap<Uuid, Weak<RwLock<State>>>>;
+type Registry = Mutex<HashMap<Uuid, (Weak<RwLock<State>>, Weak<AtomicBool>)>>;
 
 fn registry() -> &'static Registry {
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
@@ -248,8 +248,11 @@ impl DeviceSigner {
             state.signers = state.signers.clone().with_own(own, device_uuid);
         }
         drop(state);
-        registry.retain(|_, state| state.strong_count() > 0);
-        registry.insert(device_uuid, Arc::downgrade(&self.state));
+        registry.retain(|_, (state, _)| state.strong_count() > 0);
+        registry.insert(
+            device_uuid,
+            (Arc::downgrade(&self.state), Arc::downgrade(&self.repair_active)),
+        );
         Ok(())
     }
 
@@ -258,8 +261,12 @@ impl DeviceSigner {
         let registry = lock_or_fail(registry())?;
         Ok(registry
             .get(&db.device_id())
-            .and_then(Weak::upgrade)
-            .map(|state| Self { state }))
+            .and_then(|(state, repair_active)| {
+                Some(Self {
+                    state: state.upgrade()?,
+                    repair_active: repair_active.upgrade()?,
+                })
+            }))
     }
 
     fn replace(&self, signers: Signers, has_effective_list: bool) -> Result<bool, LockPoisoned> {
