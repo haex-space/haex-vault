@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_queue::ArrayQueue;
 
-use super::blocks::{Block, BlockReceiver, BlockSender, block_queue};
+use super::blocks::{block_queue, Block, BlockReceiver, BlockSender};
 
 /// Samples per queued block.
 const BLOCK_LEN: usize = 1024;

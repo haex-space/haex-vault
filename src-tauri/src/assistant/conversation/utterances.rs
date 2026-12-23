@@ -1,7 +1,9 @@
 //! How the machine takes a wake word, an utterance, a barge-in, a stop word and the first words of an answer.
 
 use super::super::tones::ToneId;
-use super::{AssistantState, Conversation, Effect, Line, Phase, QuestionKind, Utterance, LISTENING};
+use super::{
+    AssistantState, Conversation, Effect, Line, Phase, QuestionKind, Utterance, LISTENING,
+};
 use std::time::Instant;
 
 impl AssistantState {
@@ -98,20 +100,20 @@ impl AssistantState {
                 out.extend([Effect::Tone(ToneId::Understood), Effect::StopListening]);
                 self.answered(|id| Effect::Decide { id, allow }, now, out);
             }
+            // Only a window can approve this one: say so again and leave it open.
+            Utterance::Unclear
+                if c.open_questions
+                    .front()
+                    .is_some_and(|q| q.kind == QuestionKind::Screen) =>
+            {
+                out.push(Effect::StopListening);
+                self.ask_first_question(out);
+            }
             Utterance::Unclear if !c.unclear_once => {
                 c.unclear_once = true;
-                let line = if c
-                    .open_questions
-                    .front()
-                    .is_some_and(|question| question.kind == QuestionKind::Screen)
-                {
-                    Line::ReviewInChat
-                } else {
-                    Line::YesOrNo
-                };
                 out.extend([
                     Effect::Tone(ToneId::NotUnderstood),
-                    Effect::Say(line),
+                    Effect::Say(Line::YesOrNo),
                     Effect::Listen,
                 ]);
             }

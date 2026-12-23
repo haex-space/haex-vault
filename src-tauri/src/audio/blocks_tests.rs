@@ -1,4 +1,4 @@
-use super::{Block, block_queue};
+use super::{block_queue, Block};
 use std::sync::mpsc::TryRecvError;
 
 #[test]

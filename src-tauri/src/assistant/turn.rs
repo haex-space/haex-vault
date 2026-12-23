@@ -156,15 +156,14 @@ impl Bridge {
             EVENT_TOOL_PERMISSION_REQUEST => {
                 if let Some(request) = parse::<approval::Request>(payload) {
                     let facts = (self.tools)(&request.tool_name);
-                    let kind = if crate::agent_memory::gate::is_write_tool(&request.tool_name) {
-                        QuestionKind::Screen
-                    } else {
-                        QuestionKind::Approval
-                    };
                     self.asked.push(request.request_id.to_string());
                     out.push(Output::Event(Event::Question(OpenQuestion {
                         id: request.request_id.to_string(),
-                        kind,
+                        kind: if request.needs_window {
+                            QuestionKind::Screen
+                        } else {
+                            QuestionKind::Approval
+                        },
                         text: approval::question(&self.language, &request, &facts),
                     })));
                 }
@@ -280,7 +279,7 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
     let window = app.clone();
     let to_sink = Arc::clone(&sink);
     let emit = Arc::new(move |name: &'static str, payload: Value| {
-        let _ = window.emit(name, payload.clone());
+        // The conversation first: a window cannot answer a question it does not know yet.
         let outputs = bridge
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -288,6 +287,7 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         for output in outputs {
             to_sink(output);
         }
+        let _ = window.emit(name, payload);
     });
     let result = start_turn(
         app,

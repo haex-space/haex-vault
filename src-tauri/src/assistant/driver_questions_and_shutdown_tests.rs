@@ -61,17 +61,21 @@ fn asking(ids: &[&str]) -> Rig {
     rig.talk();
     rig.heard(1, "Schick die Mail");
     for id in ids {
-        rig.turn(
-            1,
-            Output::Event(Event::Question(OpenQuestion {
-                id: (*id).to_owned(),
-                kind: QuestionKind::Approval,
-                text: format!("Soll ich {id}?"),
-            })),
-        );
+        ask(&mut rig, id, QuestionKind::Approval);
     }
     listening(&mut rig);
     rig
+}
+
+fn ask(rig: &mut Rig, id: &str, kind: QuestionKind) {
+    rig.turn(
+        1,
+        Output::Event(Event::Question(OpenQuestion {
+            id: id.to_owned(),
+            kind,
+            text: format!("Soll ich {id}?"),
+        })),
+    );
 }
 
 /// Everything said has sounded; returns the listener that starts then.
@@ -151,6 +155,58 @@ fn a_yes_meant_for_a_question_the_window_answered_does_not_approve_the_next() {
     assert!(rig
         .heard(listener, "Ja")
         .contains(&Call::Decide("q2".to_owned(), true)));
+}
+
+#[test]
+fn an_answer_in_the_window_silences_only_the_question() {
+    let stopped = |calls: &[Call]| -> Vec<u64> {
+        let ticket = |call: &Call| match call {
+            Call::StopTicket(ticket) => Some(*ticket),
+            _ => None,
+        };
+        calls.iter().filter_map(ticket).collect()
+    };
+    let decided = |id: &str| Input::ApprovalDecided {
+        id: id.to_owned(),
+        allow: true,
+    };
+    let mut rig = Rig::new();
+    rig.talk();
+    rig.heard(1, "Schick die Mail");
+    rig.turn(1, say("Ich schaue nach."));
+    let before = rig.ports.tickets;
+    ask(&mut rig, "q1", QuestionKind::Approval);
+    let question = rig.ports.tickets;
+    assert!(question > before);
+    let calls = rig.on(decided("other"));
+    assert_eq!(stopped(&calls), [0; 0]);
+    let calls = rig.on(decided("q1"));
+    assert_eq!(stopped(&calls), [question]);
+    assert!(!calls.contains(&Call::StopOutput));
+
+    // Nothing to silence once the question has sounded.
+    let mut rig = asking(&["q1"]);
+    let calls = rig.on(decided("q1"));
+    assert_eq!(stopped(&calls), [0; 0]);
+}
+
+#[test]
+fn a_question_for_the_window_takes_no_spoken_yes_but_a_no() {
+    let mut rig = Rig::new();
+    rig.talk();
+    rig.heard(1, "Merk dir das");
+    ask(&mut rig, "q1", QuestionKind::Screen);
+    for _ in 0..3 {
+        let listener = listening(&mut rig);
+        let calls = rig.heard(listener, "Ja");
+        assert!(!calls.iter().any(|c| matches!(c, Call::Decide(..))));
+        assert!(calls.contains(&Call::Say("Soll ich q1?".to_owned())));
+        assert_eq!(rig.phase(), Phase::AwaitingAnswer);
+    }
+    let listener = listening(&mut rig);
+    assert!(rig
+        .heard(listener, "Nein")
+        .contains(&Call::Decide("q1".to_owned(), false)));
 }
 
 #[test]

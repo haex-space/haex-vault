@@ -5,7 +5,7 @@ use super::super::listen::{self, Start};
 use super::super::tones::{self, ToneId};
 use super::super::turn::{self, Started, VoiceTurn};
 use super::{
-    EVENT_ERROR, EVENT_STATE, Msg, NoteWrite, RealPorts, RunningTurn, error_payload, unix_ms,
+    error_payload, unix_ms, Msg, NoteWrite, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE,
 };
 use crate::chat::approvals;
 use crate::chat::session::ChatState;

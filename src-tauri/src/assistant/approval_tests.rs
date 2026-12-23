@@ -12,7 +12,7 @@ fn a_clear_yes_is_consent_in_every_language() {
     for (language, texts) in [
         (
             "de",
-            ["Ja.", "Ja, mach das.", "Okay", "Klar, schick sie ab"],
+            ["Ja.", "Ja, mach das.", "Okay", "Klar, mach mal bitte"],
         ),
         ("en", ["Yes.", "Yes, please", "Go ahead", "Sure, do it"]),
         ("fr", ["Oui.", "Oui, vas-y", "D'accord", "Bien sûr"]),
@@ -54,6 +54,10 @@ fn a_yes_with_a_condition_a_doubt_or_a_question_is_unclear() {
         ("de", "Ja?"),
         ("de", "Ja, mach das lieber morgen"),
         ("de", "Wie wird das Wetter"),
+        ("de", "Ja, nach dem Essen"),
+        ("de", "Ja, brich das ab"),
+        ("en", "Yes, cancel that"),
+        ("en", "Yes, after lunch"),
         ("de", "Ja ich habe gestern noch mit Anna darüber gesprochen"),
         ("en", "Yes, but only the first one"),
         ("fr", "Oui, mais pas à Jonas"),
@@ -117,6 +121,8 @@ fn ids_secrets_switches_and_long_texts_leave_only_a_hint() {
     let more = lexicon::say("say.approval.more", "de", &[]);
     for input in [
         json!({ "messageId": Uuid::new_v4() }),
+        json!({ "url": format!("/geheim/{}/x", Uuid::new_v4()) }),
+        json!({ "url": format!("geheim{}", Uuid::new_v4().simple()) }),
         json!({ "code": "4711-geheim" }),
         json!({ "permanent": true }),
         json!({ "command": "curl -H --token abc123" }),
@@ -140,9 +146,30 @@ fn a_destructive_step_says_that_it_is_final() {
         "riskClass": "risky", "toolSource": "cli", "toolName": "run_command",
         "toolInput": { "command": "rm", "args": ["-r", "alt"] }
     });
-    let asked = question("de", &request(command), &ToolFacts::default());
+    let asked = question(
+        "de",
+        &request(command.clone()),
+        &ToolFacts {
+            schema: json!({}),
+            ..ToolFacts::default()
+        },
+    );
     assert!(asked.contains("run_command, rm, -r, alt"), "{asked}");
     assert!(asked.contains("vielleicht nicht rückgängig"), "{asked}");
+    // Without the schema nothing says which value is a secret.
+    let gone = question("de", &request(command), &ToolFacts::default());
+    assert!(!gone.contains("alt"), "{gone}");
+}
+
+#[test]
+fn a_write_to_the_agent_memory_needs_the_window() {
+    for page in [Value::Null, json!({ "description": "", "body": "alt" })] {
+        let request = request(json!({ "memoryPage": page }));
+        assert!(request.needs_window);
+        let asked = question("de", &request, &send_mail());
+        assert!(asked.contains("antworte dort"), "{asked}");
+    }
+    assert!(!request(json!({})).needs_window);
 }
 
 #[test]

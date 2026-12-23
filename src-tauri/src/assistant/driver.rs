@@ -100,7 +100,7 @@ pub trait Ports {
     /// Silences speech at once.
     fn stop_output(&mut self);
     /// Drops one queued sentence without cutting earlier output.
-    fn stop_ticket(&mut self, _ticket: u64) {}
+    fn stop_ticket(&mut self, ticket: u64);
     /// Sends the state to the window (`assistant-state`) and keeps it for `assistant_get_state`.
     fn publish(&mut self, state: &StateWire);
     /// Releases microphone and speaker.
@@ -220,8 +220,6 @@ pub struct Core {
     answer: Option<Answer>,
     /// Notes waiting for the conversation's thread.
     pending_notes: Vec<Note>,
-    /// Decisions that arrived after a window showed a request but before its Question event.
-    early_decisions: HashMap<String, Outcome>,
     /// The speech ticket for each question that has been asked.
     question_tickets: HashMap<String, u64>,
     /// The thread of the conversation that just ended, for what haex says after the end.
@@ -287,7 +285,6 @@ impl Core {
             published: None,
             answer: None,
             pending_notes: Vec::new(),
-            early_decisions: HashMap::new(),
             question_tickets: HashMap::new(),
             ended_thread: None,
             barge_in: false,
@@ -332,6 +329,7 @@ impl Core {
         self.state.timing = timing;
         self.said = 0;
         self.played = 0;
+        self.question_tickets.clear();
     }
 
     /// When the runtime has to send [`Input::Tick`]: a timer of the conversation, or the end of a
