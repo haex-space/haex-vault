@@ -61,19 +61,10 @@ pub const SIGNATURE_LEN: usize = 1 + 32 + 64;
 pub const ADDED_COLUMN_BASELINE_HLC: &str = "0/1";
 
 /// The provider haex-vault configures for every vault. Clones share one state.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct DeviceSigner {
     state: Arc<RwLock<State>>,
     repair_active: Arc<AtomicBool>,
-}
-
-impl Default for DeviceSigner {
-    fn default() -> Self {
-        Self {
-            state: Arc::default(),
-            repair_active: Arc::default(),
-        }
-    }
 }
 
 fn poisoned_sync_error(error: LockPoisoned) -> haex_crdt::Error {
