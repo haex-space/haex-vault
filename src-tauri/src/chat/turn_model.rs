@@ -213,15 +213,23 @@ pub(crate) async fn session_for_turn(
             }
         }
         let current = lock_or_recover(&chat.session).clone();
-        if !matches!((expected, current.as_ref()), (expected, Some(current))
-            if expected.model_id == current.model_id && expected.provider_id == current.provider_id)
-        {
-            return Err(HaexError::InvalidInput {
-                reason: "the open model changed while the conversation was starting; try again"
-                    .into(),
-            });
+        match current {
+            Some(current)
+                if expected.model_id == current.model_id
+                    && expected.provider_id == current.provider_id =>
+            {
+                Some(current)
+            }
+            // A captured local adapter has no replaceable address or credential. Keep this send on
+            // that valid snapshot if another conversation changed the window while lookup waited.
+            _ if expected.provider_id.is_none() => Some(expected.clone()),
+            _ => {
+                return Err(HaexError::InvalidInput {
+                    reason: "the open model changed while the conversation was starting; try again"
+                        .into(),
+                });
+            }
         }
-        current
     } else {
         own.or(open)
     }

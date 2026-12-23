@@ -308,12 +308,21 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         cancel.clone(),
     )
     .await;
-    if cancel.is_cancelled() {
-        return Ok(Started::Cancelled);
+    match result {
+        // Chat may accept the turn just before Stop cancels the shared token. Return its identity
+        // anyway: the caller records the thread and aborts this exact turn by id.
+        Ok(result) => {
+            sink(Output::Event(Event::ThreadStarted(result.thread_id)));
+            Ok(Started::Running(result))
+        }
+        Err(_) if cancel.is_cancelled() => {
+            // Admission ended before Chat accepted a turn. Close the voice round so it does not
+            // remain stuck waiting for an identity that will never arrive.
+            sink(Output::Event(Event::TurnEnded));
+            Ok(Started::Cancelled)
+        }
+        Err(error) => Err(error),
     }
-    let result = result?;
-    sink(Output::Event(Event::ThreadStarted(result.thread_id)));
-    Ok(Started::Running(result))
 }
 
 /// Waits while a chat turn runs in a window: says once that haex is busy, gives up after
