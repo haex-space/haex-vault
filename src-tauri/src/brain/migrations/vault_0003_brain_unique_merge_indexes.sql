@@ -21,6 +21,8 @@ DROP TRIGGER full_copy_extraction_removal_records_hashes;
 --> statement-breakpoint
 DROP TRIGGER full_copy_holds_the_original;
 --> statement-breakpoint
+DROP TRIGGER full_copy_not_of_a_repository;
+--> statement-breakpoint
 DROP TRIGGER proposal_immutable_columns;
 --> statement-breakpoint
 DROP TRIGGER source_extraction_path_for_repositories;
