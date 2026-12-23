@@ -10,8 +10,9 @@ use std::cell::Cell;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::thread::{self};
+use std::time::Duration;
 
 use jiff::civil::DateTime;
 use log::{Level, Log, Metadata, Record};
@@ -33,6 +34,7 @@ const STANDARD: u8 = 0;
 const VERBOSE: u8 = 1;
 const DETACHED: u8 = 2;
 const QUEUE_CAPACITY: usize = 512;
+const PANIC_WRITE_WAIT: Duration = Duration::from_secs(1);
 
 thread_local! {
     static IN_SINK_WRITE: Cell<bool> = const { Cell::new(false) };
@@ -218,6 +220,19 @@ impl DiagnosticSink {
             .map(|attached| attached.session.clone())
     }
 
+    /// What an attempt may log now. Non-blocking because a panic hook can run while the caller
+    /// holds this lock; logging that panic into the same mutex would deadlock.
+    pub fn try_session(&self) -> Option<String> {
+        match self.attached.try_lock() {
+            Ok(attached) => attached.as_ref().map(|active| active.session.clone()),
+            Err(TryLockError::Poisoned(error)) => error
+                .into_inner()
+                .as_ref()
+                .map(|active| active.session.clone()),
+            Err(TryLockError::WouldBlock) => None,
+        }
+    }
+
     pub fn is_attached(&self) -> bool {
         self.level.load(Ordering::Acquire) != DETACHED
     }
@@ -265,9 +280,59 @@ impl DiagnosticSink {
             .as_ref()
             .map(|writer| writer.sender.clone());
         if let Some(sender) = sender {
-            match sender.try_send(WriterCommand::Write { session, line }) {
+            match sender.try_send(WriterCommand::Write {
+                session,
+                line,
+                reply: None,
+            }) {
                 Ok(()) => {}
                 Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => self.failed(),
+            }
+        }
+    }
+
+    /// Writes and acknowledges one panic location, but only if `session` is still attached.
+    pub(crate) fn write_session_sync(
+        &self,
+        session: &str,
+        level: Level,
+        origin: &str,
+        message: &str,
+    ) -> bool {
+        let Some(_write_guard) = SinkWriteGuard::enter() else {
+            return false;
+        };
+        let active = {
+            let guard = self.lock();
+            let Some(attached) = guard.as_ref() else {
+                return false;
+            };
+            attached.session == session && attached.level.allows(origin, level)
+        };
+        if !active {
+            return false;
+        }
+        let Some(sender) = self
+            .writer
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|writer| writer.sender.clone())
+        else {
+            return false;
+        };
+        let (reply, result) = mpsc::sync_channel(1);
+        match sender.try_send(WriterCommand::Write {
+            session: session.to_owned(),
+            line: format_record(now(), level, origin, message),
+            reply: Some(reply),
+        }) {
+            Ok(()) => result
+                .recv_timeout(PANIC_WRITE_WAIT)
+                .is_ok_and(|written| written.is_ok()),
+            Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => {
+                self.failed();
+                false
             }
         }
     }

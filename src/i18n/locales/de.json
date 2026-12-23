@@ -2938,7 +2938,8 @@
     },
     "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal.",
     "answerFailed": "Die Antwort ließ sich nicht übermitteln.",
-    "backendPanic": "Unerwarteter Fehler – Details unter Meldungen"
+    "backendPanic": "Unerwarteter Fehler – Details unter Meldungen",
+    "backendPanicNoDetails": "Unerwarteter Fehler"
   },
   "actions": {
     "wm": {

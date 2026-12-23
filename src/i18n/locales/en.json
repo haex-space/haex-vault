@@ -2938,7 +2938,8 @@
     },
     "operationBusy": "haex is still busy with another request. Try again in a moment.",
     "answerFailed": "The answer could not be sent.",
-    "backendPanic": "Unexpected error – details under Messages"
+    "backendPanic": "Unexpected error – details under Messages",
+    "backendPanicNoDetails": "Unexpected error"
   },
   "actions": {
     "wm": {

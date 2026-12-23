@@ -22,7 +22,8 @@ use tauri::{Emitter, Manager};
 
 /// Runs as the `setup` hook of the Tauri builder (`crate::run`).
 pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    // Issue #1336 (RULE-8): a backend panic reaches the diagnostic log and an error toast.
+    // Issue #1336 (RULE-8): a backend panic may reach the attached vault's log and the window; a
+    // panic before unlock is not persisted, and the toast says whether the log writer recorded it.
     panic_report::install(app.handle());
     // Spec 085 (research R4): WebKitGTK needs its media stream setting for the scanner.
     #[cfg(target_os = "linux")]
