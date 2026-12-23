@@ -172,15 +172,16 @@ without desktop control, and on the phone.
 
 1. **Given** a voice conversation, **When** a consent question of any kind appears, **Then** HaexVault says who wants what,
    the dialog draws attention, and a clear yes or no decides it.
-2. **Given** an open question, **When** the user says something unclear or nothing, **Then** nothing is allowed and the
-   question stays open.
-3. **Given** an open question, **When** the agent tries to answer it by clicking, by a key or by sound from the
+2. **Given** an open question, **When** the user says nothing, **Then** nothing is allowed and the question stays open.
+3. **Given** an open question, **When** the user's spoken answer is unclear, **Then** HaexVault asks once for
+   clarification; if that answer is unclear too, nothing is allowed and the question is declined, as in spec 066 FR-024.
+4. **Given** an open question, **When** the agent tries to answer it by clicking, by a key or by sound from the
    loudspeaker, **Then** the question stays open.
-4. **Given** a profile that allows protected settings by voice, **When** the user asks for a change, **Then** HaexVault says
+5. **Given** a profile that allows protected settings by voice, **When** the user asks for a change, **Then** HaexVault says
    the change in its own words and carries it out only after the user's answer.
-5. **Given** a profile that does not, **When** the user asks for the same, **Then** nothing changes and HaexVault says where
+6. **Given** a profile that does not, **When** the user asks for the same, **Then** nothing changes and HaexVault says where
    this can be switched on.
-6. **Given** no voice conversation, **When** a question appears while the agent works in another program, **Then** the
+7. **Given** no voice conversation, **When** a question appears while the agent works in another program, **Then** the
    dialog is visible and draws attention there.
 
 ### Edge Cases
@@ -339,8 +340,9 @@ without desktop control, and on the phone.
 
 ## Order of work
 
-1. Decide by voice (story 6), beginning with the open tasks of spec 066 for spoken approvals and choices. Needs no desktop
-   control and works on the phone.
+1. Decide by voice (story 6), beginning with the open tasks of spec 066 for spoken approvals and choices. Replace T078's
+   superseded FR-028 refusal assertion with the behavior in FR-033 and FR-035 here. Needs no desktop control and works on
+   the phone.
 2. Feasibility test on COSMIC (research R5). Its result can change FR-010, FR-012 and the platform table.
 3. HaexVault by tools on Android: run the task list, add missing tools (story 5).
 4. Library with the stand-in, Linux Wayland and X11; tools, right, session (stories 1, 2 and 3).
