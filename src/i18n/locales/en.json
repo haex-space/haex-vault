@@ -987,8 +987,7 @@
       "downloadProgress": "{percent} % · {done} of {total}",
       "updateAvailable": "Version {version} is available",
       "unconfirmed": "This version has not finished a request yet. Version {previous} is kept until it has, and you can go back to it.",
-      "untested": "Newer than the versions HaexVault has tested. It is still used.",
-      "outdated": "Older than the versions HaexVault has tested. Update to get a tested one.",
+      "untested": "This version is not tested with HaexVault. Its approvals count as not verified.",
       "statusUnavailable": "Tool status unavailable",
       "info": "Details",
       "actions": "Actions",
@@ -1012,13 +1011,31 @@
       },
       "isolation": {
         "bestEffort": "Kept in this vault as far as the program allows. It is not blocked from the rest of this device.",
-        "enforced": "Blocked from the rest of this device while it runs."
+        "enforced": "Blocked from the rest of this device while it runs.",
+        "notMeasured": "How far this version is kept inside this vault has not been measured."
       },
       "phase": {
         "downloading": "Downloading",
         "verifying": "Checking the download",
         "unpacking": "Unpacking",
         "publishing": "Finishing"
+      },
+      "belowMinimum": "This version is too old for HaexVault and is not started. Update it.",
+      "blocked": "This version is blocked and is not started: {reason}",
+      "newerBlocked": "Version {version} is not offered: {reason}",
+      "updateAvailableUntested": "Version {version} is available, but not tested with HaexVault",
+      "checkUpdates": "Check for updates",
+      "checkedAt": "Last checked for new versions: {time}",
+      "installUntested": "Install version {version} (not tested)",
+      "useTested": "Use the newest tested version {version}",
+      "untestedDialog": {
+        "title": "{name} {version} is not tested",
+        "body": "This version is not tested with HaexVault: neither its approvals nor its containment were checked. Its approvals are treated as unverified.",
+        "restorable": "Version {previous} is kept until the new one has finished a request.",
+        "notRestorable": "There is no earlier version you can go back to.",
+        "keep": "Keep {version}",
+        "install": "Install {version}",
+        "installTested": "Install tested {version}"
       }
     },
     "cliDelegate": {
@@ -2059,7 +2076,8 @@
         }
       },
       "row": {
-        "update": "Update"
+        "update": "Update",
+        "updateUntested": "Update (not tested)"
       },
       "view": {
         "status": "Status",
@@ -2850,7 +2868,12 @@
       "nothing_to_revert": "There is no earlier version to go back to.",
       "in_use": "A request of this program is running. Try again when it has finished.",
       "io_error": "The program could not be written to this vault's folder.",
-      "failed": "The program could not be installed."
+      "failed": "The program could not be installed.",
+      "untested_not_accepted": "This version is not tested and was not confirmed.",
+      "below_minimum": "This version is too old for HaexVault.",
+      "blocked": "This version is blocked.",
+      "signature_invalid": "The signature of this version is invalid. It was not installed.",
+      "bad_answer": "The vendor answered in a form HaexVault does not understand."
     },
     "vaultAlreadyOpenElsewhere": "This vault is open in another HaexVault instance.",
     "vaultAlreadyActive": "A vault is already open in this window.",

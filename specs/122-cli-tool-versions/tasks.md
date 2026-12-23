@@ -49,10 +49,10 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 - [x] T010 [US1] `cli_tools/selection.rs`: the file `selected`; `installed.rs` resolves it first and falls back to the
       highest complete version; install and revert write it; `uses::prune` is relative to it; `inspect` judges an unlisted
       `linux-x64` by the vendor's listed versions, not as needing AVX2; tests
-- [ ] T011 [US1] `status.rs`: `rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `measured`; the update is
+- [x] T011 [US1] `status.rs`: `rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `measured`; the update is
       offered for a newer installable known version; `untested` and `outdated` are replaced; regenerate `src/types/bindings`
       and adapt `src/lib/cli-tools.ts`
-- [ ] T012 [US1] `UntestedVersionDialog.vue` in `src/components/settings/provider/` (FR-008 text, both choices, the first
+- [x] T012 [US1] `UntestedVersionDialog.vue` in `src/components/settings/provider/` (FR-008 text, both choices, the first
       install wording); `StatusSection.vue` gets "Check for updates" and opens the dialog; `VendorView.vue` checks on open;
       `rowState.ts` words "not tested", "blocked", "below minimum"; `de.json` and `en.json`; `scripts/check-provider-rows.ts`
 
@@ -66,12 +66,12 @@ offers them.
 - [ ] T014 [US2] `cli_delegate_unverified_approvals` in `providers/connect.rs` names claude or abacusai only when the
       version in use is unverified and the active agent profile asks; refresh the model list when the profile or the installed
       version changes; tests
-- [ ] T015 [US2] The provider view shows the reason whenever the version is unverified, with "Use the newest tested
+- [x] T015 [US2] The provider view shows the reason whenever the version is unverified, with "Use the newest tested
       version" (`StatusSection.vue`, `useDelegateVendor.ts`)
 
 ## Phase 6: US3, minimum and blocked (P2)
 
-- [ ] T016 [US3] The view says why a newer version is not offered and offers the newest tested one; an installed blocked or
+- [x] T016 [US3] The view says why a newer version is not offered and offers the newest tested one; an installed blocked or
       too old version shows the reason and the update; tests with a test catalog
 
 ## Phase 7: Polish

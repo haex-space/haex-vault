@@ -10,6 +10,8 @@ import {
   phaseKey,
   progressFraction,
   stateKey,
+  offeredVersion,
+  untestedOffer,
   updatable,
   usable,
   type CliToolStatusLike,
@@ -38,6 +40,8 @@ export interface RowState {
   tail: { msg: Msg; success: boolean } | null
   /** A newer installable version is known (it never installs by itself). */
   updateMark: boolean
+  /** The newer version behind the mark is not tested (spec 122 FR-018). */
+  updateUntested?: boolean
   /** Standing lines for the view: the unconfirmed update, the version's rating. */
   notes: Msg[]
 }
@@ -144,17 +148,40 @@ function vendorNotes(status: CliToolStatusLike | undefined): Msg[] {
       key: 'settings.cliTools.unconfirmed',
       params: { previous: status.previousVersion },
     })
-  } else if (
-    status.state === 'update_available' &&
-    status.latestListedVersion
-  ) {
+  } else if (status.state === 'update_available') {
+    const version = offeredVersion(status)
+    if (version) {
+      notes.push({
+        key: untestedOffer(status)
+          ? 'settings.cliTools.updateAvailableUntested'
+          : 'settings.cliTools.updateAvailable',
+        params: { version },
+      })
+    }
+  }
+  if (status.rating === 'untested') {
+    notes.push({ key: 'settings.cliTools.untested' })
+  } else if (status.rating === 'below_minimum') {
+    notes.push({ key: 'settings.cliTools.belowMinimum' })
+  } else if (status.rating === 'blocked') {
     notes.push({
-      key: 'settings.cliTools.updateAvailable',
-      params: { version: status.latestListedVersion },
+      key: 'settings.cliTools.blocked',
+      params: { reason: status.blockedReason ?? '' },
     })
   }
-  if (status.outdated) notes.push({ key: 'settings.cliTools.outdated' })
-  if (status.untested) notes.push({ key: 'settings.cliTools.untested' })
+  if (
+    status.newestKnownRating === 'blocked' &&
+    status.newestKnownVersion &&
+    status.newestKnownVersion !== status.installedVersion
+  ) {
+    notes.push({
+      key: 'settings.cliTools.newerBlocked',
+      params: {
+        version: status.newestKnownVersion,
+        reason: status.newestBlockedReason ?? '',
+      },
+    })
+  }
   return notes
 }
 
@@ -165,8 +192,11 @@ function vendorTone(facts: VendorFacts): Tone {
     return status.state === 'needs_reinstall' ? 'error' : 'neutral'
   }
   if (!usable(status)) return 'error'
+  if (status.rating === 'below_minimum' || status.rating === 'blocked') {
+    return 'error'
+  }
   if (facts.connecting) return 'neutral'
-  if (!facts.connected || facts.approvalsUnverified || status.outdated) {
+  if (!facts.connected || facts.approvalsUnverified) {
     return 'warning'
   }
   return 'ready'
@@ -189,6 +219,7 @@ function vendorStateOn(facts: VendorFacts): RowState {
       usable(status) &&
       status.state === 'update_available' &&
       updatable(status),
+    updateUntested: status !== undefined && untestedOffer(status) !== null,
     notes: vendorNotes(status),
   }
 }

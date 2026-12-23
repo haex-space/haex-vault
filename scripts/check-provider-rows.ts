@@ -20,8 +20,13 @@ function status(overrides: Partial<CliToolStatusLike> = {}): CliToolStatusLike {
     isolation: 'best_effort',
     installedVersion: '2.1.311',
     previousVersion: null,
-    untested: false,
-    outdated: false,
+    rating: 'tested',
+    newestKnownVersion: '2.1.311',
+    newestKnownRating: 'tested',
+    blockedReason: null,
+    newestBlockedReason: null,
+    checkedAt: null,
+    checksUpdates: true,
     latestListedVersion: '2.1.311',
     downloadBytes: 293_776_752,
     unpackedBytes: 497_000_000,
@@ -146,6 +151,7 @@ test('an update on offer sets the mark and a note, and keeps the tone ready', ()
     status: status({
       state: 'update_available',
       latestListedVersion: '2.1.320',
+      newestKnownVersion: '2.1.320',
     }),
   })
   assert.equal(state.updateMark, true)
@@ -167,21 +173,47 @@ test('an update that has not finished a request offers the way back and no mark'
   ])
 })
 
-test('an outdated or untested version is noted; outdated is a warning', () => {
-  const outdated = vendorState({
-    ...base,
-    connected: true,
-    status: status({ outdated: true }),
+test('the rating of the version in use is noted; one that is not started is an error', () => {
+  const facts = { ...base, connected: true }
+  const old = vendorState({
+    ...facts,
+    status: status({ rating: 'below_minimum' }),
   })
-  assert.deepEqual(outdated.notes.map(render), ['settings.cliTools.outdated'])
-  assert.equal(outdated.tone, 'warning')
+  assert.deepEqual(old.notes.map(render), ['settings.cliTools.belowMinimum'])
+  assert.equal(old.tone, 'error')
   const untested = vendorState({
-    ...base,
-    connected: true,
-    status: status({ untested: true }),
+    ...facts,
+    status: status({ rating: 'untested' }),
   })
   assert.deepEqual(untested.notes.map(render), ['settings.cliTools.untested'])
   assert.equal(untested.tone, 'ready')
+})
+
+test('a newer version that is not tested is marked as such, a blocked one says why', () => {
+  const untested = vendorState({
+    ...base,
+    status: status({
+      state: 'update_available',
+      newestKnownVersion: '2.1.330',
+      newestKnownRating: 'untested',
+    }),
+  })
+  assert.equal(untested.updateUntested, true)
+  assert.deepEqual(untested.notes.map(render), [
+    'settings.cliTools.updateAvailableUntested(version=2.1.330)',
+  ])
+  const blocked = vendorState({
+    ...base,
+    status: status({
+      newestKnownVersion: '2.1.330',
+      newestKnownRating: 'blocked',
+      newestBlockedReason: 'asks nothing',
+    }),
+  })
+  assert.equal(blocked.updateMark, false)
+  assert.deepEqual(blocked.notes.map(render), [
+    'settings.cliTools.newerBlocked(version=2.1.330,reason=asks nothing)',
+  ])
 })
 
 test('unverified approvals make a connected tool a warning', () => {

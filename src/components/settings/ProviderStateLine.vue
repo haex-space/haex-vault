@@ -53,7 +53,11 @@ const lineTitle = computed(() => text.line(props.state))
       :data-testid="`provider-update-mark-${vendor}`"
     >
       <Icon name="lucide:circle-arrow-up" class="size-4" />
-      {{ t('settings.providers.row.update') }}
+      {{
+        state.updateUntested
+          ? t('settings.providers.row.updateUntested')
+          : t('settings.providers.row.update')
+      }}
     </span>
   </span>
 </template>
