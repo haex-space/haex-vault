@@ -55,8 +55,8 @@ macos-install-probe.sh --homebrew <folder> --version <expected> [--cask <candida
 commands (`<folder>` as above) with the tap `haex-space/vault`; `--cask` first replaces the tap's cask by the
 candidate's, so the same commands install a release that is not published yet. Then the newest earlier version
 in the tap's history is installed (`previous_cask.py`: the tested cask with that version and its checksums, because
-Homebrew refuses the syntax of old casks) and the page's update command has to bring the version; only 3.2.2, the
-first release with today's file names, has nothing to update from. Both modes: report
+Homebrew refuses the syntax of old casks) and the page's update command has to bring the version. Without such a
+version the probe fails; that includes 3.2.2, the first release with today's file names. Both modes: report
 `com.apple.quarantine`, remove it (what "Open Anyway" does, research R6), start check on
 `HaexVault.app/Contents/MacOS/haex`.
 

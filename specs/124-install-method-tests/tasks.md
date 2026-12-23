@@ -161,7 +161,7 @@ FR-010).
       fail and print what each address served
 - [x] T025 [US1] Add the methods `apt`, `dnf`, `zypper`, `pacman` to `packaging/install-methods.json`, and the `candidate` and `published` parts for them (with the parts in `scripts/ci/install_test_matrix.py`) to
       `.github/workflows/install-tests.yml`: wait (T024, 20 / 60 min), then the probe in method mode with update from
-      the latest stable version (skipped with a notice when stable is empty, the first release after T022)
+      the latest stable version (skipped with a notice when stable offers nothing older, the first release after T022)
 
 **Checkpoint**: quickstart L2 passes against the stable channel.
 
