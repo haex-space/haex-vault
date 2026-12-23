@@ -13,7 +13,6 @@ use uuid::Uuid;
 
 use crate::chat::tools::ApprovalDecision;
 use crate::error::{HaexError, Result};
-use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::models as models_store;
