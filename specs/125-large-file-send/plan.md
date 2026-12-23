@@ -75,9 +75,10 @@ the design, with the same result._
   so a malformed card does not reject the message. Touches `receive.rs`, `send.rs`.
 - `insert_attachments` writes share rows: `src-tauri/src/chat/peer/receive.rs`. Callers: `receive.rs`, `send.rs`.
 - `PeerMessage` gains `shares`: `src-tauri/src/chat/peer/messages.rs`. Caller: `chat_peer_messages_list`.
-- `save_from` hands granting to a new additive function that the chat uses too: `src-tauri/src/files/share/manage.rs`
-  (459 lines; the function goes to a new `share/grant.rs`). The same module handles revoke and delete-if-empty in one
-  transaction.
+- The path, contact and serving checks of `src-tauri/src/files/share/manage.rs` are opened to the new additive function in
+  `share/grant.rs`, which the chat uses. `save_from` keeps replacing a share's rights as its dialog shows them.
+  `manage.rs` also handles revoke and delete-if-empty in one transaction.
+- The listing of a shared single file reads the file, not its folder: `src-tauri/src/files/peer/serve/ops.rs`, `storage.rs`.
 - `query` keeps per device whether it answered, refused or was not reached: `src-tauri/src/files/peer/contacts.rs`. Its
   caller `files_contact_query` keeps its answer.
 - `Hooks` gains the optional waiting: `src-tauri/src/files/transfer/local.rs`. Built in `execution.rs`, `sync_copy.rs`,
