@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { releaseFixture as fixture } from '../lib/file-fixtures.ts'
 import { scenario } from '../lib/scenario.ts'
 import { createAndUnlock, unwrap } from '../lib/flows.ts'
 import { runAction } from '../lib/settings.ts'
@@ -16,13 +16,6 @@ import { runAction } from '../lib/settings.ts'
 const TESTED = '1.0.0'
 const NEWEST = '9.9.9'
 const STANDARD_PROFILE_ID = '61705f70-726f-6669-6c65-5f7374640083'
-const fixture = (name: string) =>
-  readFileSync(
-    new URL(
-      `../../../src-tauri/src/cli_tools/fixtures/release/${name}`,
-      import.meta.url,
-    ),
-  )
 
 interface ToolStatus {
   vendor: string
