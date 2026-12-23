@@ -1,6 +1,7 @@
 //! The lifecycle of a model load: its status and runtime record, and the transitions that keep them tied to the active vault generation.
 
 use super::ChatState;
+use crate::locks::lock_or_recover;
 use serde::Serialize;
 
 /// Structured lifecycle state shared by the Workspace and Chat views.
@@ -71,7 +72,7 @@ impl ChatState {
 
     /// Invalidates loads belonging to the previous Vault and resets status.
     pub fn bump_vault_generation(&self) -> u64 {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         runtime.vault_generation = runtime.vault_generation.saturating_add(1);
         runtime.next_load_id = runtime.next_load_id.saturating_add(1);
         runtime.status = ModelLoadStatus::Idle {
@@ -121,7 +122,7 @@ impl ChatState {
         model_name: String,
         publish: impl FnOnce() -> T,
     ) -> Option<T> {
-        let mut runtime = self.model_load.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runtime = lock_or_recover(&self.model_load);
         if runtime.vault_generation != vault_generation || runtime.next_load_id != load_id {
             return None;
         }
