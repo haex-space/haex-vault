@@ -43,6 +43,8 @@ Dials the contact's devices, so the window calls it only on the person's action 
 
 New: `{ kind: 'waiting', waiting: boolean }`. While true, the transfer waits for the other device (R6).
 
+New: `{ kind: 'restarted' }`. The source cannot continue safely, so the file started again from zero (FR-013).
+
 `Failed` with code `conflict` after a break means that the file has changed.
 
 ## Interrupted copies
