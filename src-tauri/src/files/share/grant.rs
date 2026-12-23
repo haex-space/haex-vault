@@ -72,11 +72,9 @@ pub fn add_reader(
     let id = match store::share_at(tx, device, &SourceRef::Device, &file.path)? {
         Some(share) if share.item_kind == FileShareItemKind::File => share.id,
         Some(_) => {
-            return Err(FilesError::new(
-                FilesErrorCode::InvalidPath,
-                "path is already shared as a folder",
-            )
-            .into())
+            return Err(crate::error::HaexError::InvalidInput {
+                reason: "chat.share.notAFile".into(),
+            })
         }
         None => store::create_share(
             tx,
