@@ -310,18 +310,19 @@ opens prefilled (quickstart M5, M6).
 
 ## Phase 8: Polish & cross-cutting
 
-- [ ] T042 [P] Measure SC-004: a test in `src-tauri/src/message_history/commands_tests.rs` (ignored by default, run with
+- [x] T042 [P] Measure SC-004: a test in `src-tauri/src/message_history/commands_measure_tests.rs` (ignored by default, run with
       `--ignored --release`) that fills 500 toasts and a 5 × 4 MiB log and times `message_history_list` with and without
       filters; record the numbers in research.md R5
-- [ ] T043 [P] Make the page reachable for agents only as reading: check `src/lib/actions/settingsActions.ts` and the
+- [x] T043 [P] Make the page reachable for agents only as reading: check `src/lib/actions/settingsActions.ts` and the
       catalog; no action may record, clear or open a ticket on behalf of an agent
-- [ ] T044 Run `pnpm typecheck`, `pnpm lint`, `pnpm check:message-history`, `pnpm check:settings`,
+      (none does; `scripts/check-message-history.ts` keeps it so)
+- [x] T044 Run `pnpm typecheck`, `pnpm lint`, `pnpm check:message-history`, `pnpm check:settings`,
       `pnpm check:diagnostic-log`, the targeted `cargo test` filters and `cargo clippy` for the touched modules; prettier
       over the touched files
 - [ ] T045 Manual quickstart M1–M9 of `specs/117-message-history/quickstart.md` on Linux and on the Android emulator (`haex-emulator` devShell); M5 on Windows if a
       machine is at hand, otherwise note it as open; switch on private vulnerability reporting in the repository before M6
       (operator)
-- [ ] T046 Set the status in `specs/117-message-history/spec.md` to "Done" when every task except the manual ones is merged, and list the open manual
+- [x] T046 Set the status in `specs/117-message-history/spec.md` to "Done" when every task except the manual ones is merged, and list the open manual
       checks in the PR
 
 ---

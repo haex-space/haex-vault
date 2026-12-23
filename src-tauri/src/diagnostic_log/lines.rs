@@ -28,8 +28,8 @@ use super::rotation::files_oldest_first;
 const CONTINUATION: &str = "    ";
 const UNKNOWN_ORIGIN: &str = "?";
 const UNKNOWN_LEVEL: &str = "INFO";
-/// Hex characters of the hash kept in a key; 64 bits are plenty for the records of one log.
-const KEY_HEX: usize = 16;
+/// Bytes of the hash kept in a key; 64 bits are plenty for the records of one log.
+const KEY_BYTES: usize = 8;
 
 /// One record of the diagnostic log.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,11 +106,9 @@ struct Keys {
 impl Keys {
     fn next(&mut self, raw: &str) -> String {
         let digest = Sha256::digest(raw.as_bytes());
-        let hash: String = digest
-            .iter()
-            .take(KEY_HEX / 2)
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let mut kept = [0; KEY_BYTES];
+        kept.copy_from_slice(&digest[..KEY_BYTES]);
+        let hash = format!("{:016x}", u64::from_be_bytes(kept));
         let count = self.seen.entry(hash.clone()).or_insert(0);
         *count += 1;
         if *count == 1 {
@@ -123,12 +121,13 @@ impl Keys {
 
 fn parse_file(text: &str) -> Vec<Raw> {
     let mut records: Vec<Raw> = Vec::new();
+    let zone = TimeZone::system();
     let mut lines: Vec<&str> = text.split('\n').collect();
     if lines.last() == Some(&"") {
         lines.pop();
     }
     for line in lines {
-        if let Some(record) = header(line) {
+        if let Some(record) = header(line, &zone) {
             records.push(record);
             continue;
         }
@@ -156,7 +155,7 @@ fn parse_file(text: &str) -> Vec<Raw> {
 }
 
 /// The parts of a line that begins a record, or `None`.
-fn header(line: &str) -> Option<Raw> {
+fn header(line: &str, zone: &TimeZone) -> Option<Raw> {
     // [2026-11-21][07:02:02.123][WARN][origin] message
     let rest = line.strip_prefix('[')?;
     let (date, rest) = rest.split_once("][")?;
@@ -166,7 +165,7 @@ fn header(line: &str) -> Option<Raw> {
     if !matches!(level, "ERROR" | "WARN" | "INFO" | "DEBUG" | "TRACE") {
         return None;
     }
-    let at_ms = local_ms(date, time)?;
+    let at_ms = local_ms(date, time, zone)?;
     Some(Raw {
         raw: line.to_owned(),
         at_ms: Some(at_ms),
@@ -176,12 +175,12 @@ fn header(line: &str) -> Option<Raw> {
     })
 }
 
-fn local_ms(date: &str, time: &str) -> Option<i64> {
+fn local_ms(date: &str, time: &str, zone: &TimeZone) -> Option<i64> {
     if date.len() != 10 || time.len() != 12 {
         return None;
     }
     let at: DateTime = format!("{date}T{time}").parse().ok()?;
-    let zoned = at.to_zoned(TimeZone::system()).ok()?;
+    let zoned = at.to_zoned(zone.clone()).ok()?;
     Some(zoned.timestamp().as_millisecond())
 }
 
