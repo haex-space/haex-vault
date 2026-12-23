@@ -126,8 +126,8 @@ returns bounded pages to repair control gaps. A `history` result is a fresh cont
 event sequence numbers; the host never republishes an expired event envelope as current.
 Each controller is sent the same session events with the same numbers (the outbox holds one sealed copy per accepted
 controller). A controller that resends a command and is answered `replay` recovers the original's outcome with `resultHistory`: the
-host keeps the nonce of every command that passed the validity check, accepted or refused, so a command refused for now
-(`limitReached`) cannot run when the relay delivers it again (contracts/protocol.md, "Nonces").
+host keeps the nonce of every command it answered, accepted or refused, also by the validity check, so a command refused for now
+(`limitReached`, `clockSkew`) cannot run when the relay delivers it again (contracts/protocol.md, "Nonces").
 
 **Rationale**: This reads FR-005 for the direction in which a gap is normal. A start command has no session yet, so it and
 `list` travel on a **control stream** (session id `null`, own sequence numbers), and the host's answers to them are `result`

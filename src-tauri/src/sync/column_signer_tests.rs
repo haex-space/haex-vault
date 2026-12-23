@@ -397,3 +397,26 @@ fn a_retry_request_is_claimed_once_and_a_newer_one_is_not_lost() {
 
 #[path = "column_signer_registry_tests.rs"]
 mod registry_tests;
+
+/// The repair pass records itself complete only when nothing failed, so a poisoned signer state
+/// has to reject (and then fail to sign) instead of answering `UnknownSigner`, which skips.
+#[test]
+fn a_poisoned_signer_holds_values_but_fails_a_repair_pass() {
+    let signer = signer_with(&DeviceKeys::generate());
+    let value = sign(&signer, &hlc_for(&signer, 1));
+    let preimage = preimage(&hlc_for(&signer, 1));
+
+    let result = signer.with_legacy_repair_filter(|| {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _state = signer.state.write();
+            panic!("poison the signer state");
+        }));
+        assert_eq!(signer.verify_column(&preimage, &value), Verdict::Invalid);
+        assert!(signer.sign_column(&preimage).is_err());
+    });
+    assert!(result.is_ok(), "the filter was installed before the panic");
+    assert_eq!(
+        signer.verify_column(&preimage, &value),
+        Verdict::UnknownSigner
+    );
+}
