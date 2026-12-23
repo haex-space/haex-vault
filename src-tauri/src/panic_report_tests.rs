@@ -73,11 +73,7 @@ fn a_panic_in_a_spawned_thread_is_logged_and_announced() {
 #[test]
 fn a_logger_that_panics_neither_recurses_nor_blocks_later_panics() {
     let serial = HOOK_LOCK.lock().unwrap();
-    let _restore = install_test_hook(
-        serial,
-        |_, _| panic!("the logger itself broke"),
-        |_| {},
-    );
+    let _restore = install_test_hook(serial, |_, _| panic!("the logger itself broke"), |_| {});
     let installed = _restore.previous.is_some();
 
     let first = thread::spawn(|| panic!("panic-report-first")).join();
