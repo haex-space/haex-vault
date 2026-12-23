@@ -3,9 +3,9 @@
 // invalid, so the full list has to pass the same checks the built-in agent's share passes; the
 // guardrails of the MCP access must never reach any agent (FR-016).
 //
-// Maintainability exception (spaex 500-LoC rule): split the rights-row tests from
-// `every scope of "HaexVault bedienen" is in exactly one row` onward into
-// `check-mcp-rights-rows.ts`, then add it to `check:mcp-actions`.
+// Maintainability exception (spaex 500-LoC rule): MCP push tests and profile-rights rows cover one boundary.
+// Split plan: move rights-row tests from `every scope of "HaexVault bedienen" is in exactly one row` onward
+// to `check-mcp-rights-rows.ts` and add the file to `check:mcp-actions`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
