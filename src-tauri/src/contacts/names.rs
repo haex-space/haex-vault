@@ -23,7 +23,10 @@ pub(crate) fn with_generated_vault_name(
         &head.name_suffix,
     ]
     .into_iter()
-    .any(|part| part.as_deref().is_some_and(|value| !value.trim().is_empty()));
+    .any(|part| {
+        part.as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+    });
     if has_name_parts {
         return Ok(head);
     }
