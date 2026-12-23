@@ -13,6 +13,7 @@ use super::{FileShareItemKind, FileShareLevel, FileShareSourceState};
 use crate::contacts::card::received;
 use crate::files::local::{resolve, OwnPlaces};
 use crate::files::peer::connect::key_of;
+use crate::files::peer::serve::roots::window_of;
 use crate::files::peer::serve::storage::StorageOpener;
 use crate::files::{EntryKind, FilesError, FilesErrorCode, SourceRef};
 use crate::passwords::clock;
@@ -371,11 +372,11 @@ fn root_path(
     } else {
         FileShareItemKind::File
     };
-    Ok((real.to_string_lossy().into_owned(), kind))
+    Ok((window_of(&real), kind))
 }
 
 /// Whether `vault_pubkey` may get a grant: its card is stored and it is not blocked (FR-016).
-fn may_receive(q: &mut impl Query, vault_pubkey: &str) -> crate::error::Result<bool> {
+pub(crate) fn may_receive(q: &mut impl Query, vault_pubkey: &str) -> crate::error::Result<bool> {
     let Some(vault) = key_of(vault_pubkey) else {
         return Ok(false);
     };
