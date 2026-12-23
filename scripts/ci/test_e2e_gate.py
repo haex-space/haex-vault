@@ -16,7 +16,12 @@ CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
 
 
 def gate_script() -> str:
-    match = re.search(r"- name: Require the end-to-end run to pass\n(?:.*\n)*?        run: \|\n((?:          .*\n|\n)+)", CI)
+    match = re.search(
+        r"(?ms)^      - name: Require the end-to-end run to pass\n"
+        r"(?:(?!^      - name:|^  [\w-]+:).*(?:\n|$))*?"
+        r"^        run: \|\n((?:(?:          .*|)\n)+)",
+        CI,
+    )
     if not match:
         raise AssertionError("ci.yml: the step of the gate job `e2e` was not found")
     return match.group(1)
@@ -50,7 +55,14 @@ class EndToEndGateTest(unittest.TestCase):
         names = re.findall(r"--scenario ([\w-]+)", job)
         self.assertGreaterEqual(len(names), 5)
         for name in names:
-            self.assertTrue((ROOT / "scripts" / "e2e" / "scenarios" / f"{name}.test.ts").is_file(), name)
+            path = ROOT / "scripts" / "e2e" / "scenarios" / f"{name}.test.ts"
+            self.assertTrue(path.is_file(), name)
+            source = path.read_text()
+            self.assertRegex(
+                source,
+                rf"\bscenario\(\s*['\"]{re.escape(name)}['\"]",
+                f"{path} must declare the smoke scenario {name}",
+            )
 
 
 if __name__ == "__main__":
