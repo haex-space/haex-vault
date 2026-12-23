@@ -87,12 +87,9 @@ async fn reload_open_session(
     let retired = {
         let mut session = lock_or_recover(&chat.session);
         // Only the session that was seen: another model may have been loaded meanwhile.
-        if session
-            .as_ref()
-            .is_some_and(|now| {
-                now.model_id == open.model_id && now.provider_id == Some(provider_id)
-            })
-        {
+        if session.as_ref().is_some_and(|now| {
+            now.model_id == open.model_id && now.provider_id == Some(provider_id)
+        }) {
             std::mem::replace(&mut *session, fresh)
         } else {
             None

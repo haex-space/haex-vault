@@ -21,6 +21,7 @@ use std::sync::Arc;
 use tauri::Manager;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 /// Shared implementation for the chat's model selection and the activation of a local model.
 /// The operation mutex is deliberately owned by the caller.
@@ -45,6 +46,23 @@ pub(crate) async fn load_model_inner(
             reason: "only a local model can be activated".into(),
         });
     }
+
+    // Keep provider selection and publication ordered with connection edits and deletion. Without
+    // this guard, a load that started before deletion could publish a cached adapter after the
+    // delete path cleared the open session.
+    let provider_update = if mode == LoadMode::Chat {
+        model_id
+            .split_once(':')
+            .and_then(|(provider, _)| Uuid::parse_str(provider).ok())
+            .map(|provider_id| chat.provider_connection_update_lock(provider_id))
+    } else {
+        None
+    };
+    let _provider_update = match provider_update {
+        Some(update_lock) => Some(update_lock.lock_owned().await),
+        None => None,
+    };
+
     if cancelled(cancel) || superseded(chat, identity, mode) {
         return Ok(LoadOutcome::Cancelled);
     }
