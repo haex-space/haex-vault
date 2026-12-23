@@ -315,9 +315,10 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
             sink(Output::Event(Event::ThreadStarted(result.thread_id)));
             Ok(Started::Running(result))
         }
-        Err(_) if cancel.is_cancelled() => {
+        Err(error) if cancel.is_cancelled() => {
             // Admission ended before Chat accepted a turn. Close the voice round so it does not
             // remain stuck waiting for an identity that will never arrive.
+            log::warn!("assistant: admission ended during Stop: {error}");
             sink(Output::Event(Event::TurnEnded));
             Ok(Started::Cancelled)
         }
