@@ -7,7 +7,7 @@ use crate::chat::peer::delivery::now_ms;
 use crate::chat::peer::{envelope, receive, settings};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
-use haex_crdt::rusqlite::params;
+use haex_crdt::rusqlite::{params, OptionalExtension};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -60,7 +60,7 @@ impl ChatFiles {
         // The attachments a message file carries become rows before it shows as stored, so a window
         // that reloads then finds them.
         let received = match received {
-            Ok(()) if inline => self.unpack(id, &message_id).await.map_err(Receive::Damaged),
+            Ok(()) if inline => self.unpack(id, &message_id).await,
             other => other,
         };
         match received {
@@ -87,10 +87,10 @@ impl ChatFiles {
     /// Writes the rows of the attachments the stored message file `id` of `message_id` carries
     /// (research R2 as amended 2026-12-23) and wakes the downloads for them. A file that is no
     /// message file is damaged, and its copy goes.
-    async fn unpack(&self, id: &str, message_id: &str) -> Result<()> {
-        let carried = match self.store.get(id).await? {
-            Some(bytes) => envelope::read_message_file(&bytes),
-            None => Err(invalid("chat.file.damaged")),
+    async fn unpack(&self, id: &str, message_id: &str) -> std::result::Result<(), Receive> {
+        let carried = match self.store.get(id).await.map_err(Receive::Store)? {
+            Some(bytes) => envelope::read_message_file(&bytes).map_err(Receive::Damaged),
+            None => Err(Receive::Damaged(invalid("chat.file.damaged"))),
         };
         let carried = match carried {
             Ok(body) => body.attachments,
@@ -98,16 +98,30 @@ impl ChatFiles {
                 if let Err(removed) = self.store.remove(id).await {
                     log::warn!("chat: a damaged message file was not deleted: {removed}");
                 }
-                return Err(error);
+                return Err(Receive::Damaged(error));
             }
         };
         if carried.is_empty() {
             return Ok(());
         }
-        let message_id = Uuid::parse_str(message_id).map_err(|_| invalid("chat.file.damaged"))?;
+        let message_id = Uuid::parse_str(message_id)
+            .map_err(|_| Receive::Damaged(invalid("chat.file.damaged")))?;
         self.db
-            .write(move |tx| Ok(receive::insert_carried(tx, message_id, &carried)?))
-            .await?;
+            .write(move |tx| {
+                let present: Option<i64> = tx
+                    .query_row(
+                        "SELECT 1 FROM chat_peer_messages WHERE id = ?1",
+                        params![message_id.to_string()],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                if present.is_some() {
+                    receive::insert_carried(tx, message_id, &carried)?;
+                }
+                Ok(())
+            })
+            .await
+            .map_err(Receive::Store)?;
         self.wake.notify_one();
         Ok(())
     }
@@ -209,19 +223,26 @@ impl ChatFiles {
                 };
                 let due = r.query_map(
                     &format!(
-                        "SELECT a.id, COALESCE(a.size, 0) FROM chat_attachments a \
+                        "SELECT a.id, COALESCE(a.size, 0), a.inline FROM chat_attachments a \
                          LEFT JOIN chat_attachment_files_no_sync f ON f.attachment_id = a.id \
                          WHERE a.kind = 'file' AND ({states})"
                     ),
                     params![],
-                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, i64>(1)?,
+                            row.get::<_, i64>(2)? != 0,
+                        ))
+                    },
                 )?;
                 Ok((limit, due))
             })
             .await?;
-        for (id, size) in due {
+        for (id, size, inline) in due {
             let size = u64::try_from(size).unwrap_or(0);
-            if size > limit {
+            let bounded_message = inline && size <= envelope::MAX_MESSAGE_FILE_BYTES;
+            if size > limit && !(limit > 0 && bounded_message) {
                 self.record(&id, "pending", 0, size, None).await?;
                 continue;
             }
