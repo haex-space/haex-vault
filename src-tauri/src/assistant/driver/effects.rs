@@ -51,31 +51,18 @@ impl Core {
         } else {
             Outcome::Declined
         };
-        let is_open = self
-            .state
-            .open_question()
-            .is_some_and(|question| question.id == id);
-        if !is_open {
-            // The window can answer between emitting its request and the turn bridge delivering
-            // the Question event. Keep the terminal decision until AskQuestion registers it.
-            self.early_decisions.insert(id, outcome);
-            return;
-        }
-        // Answered in a window while haex still asks: be quiet. An answer before the question has
-        // sounded by now, so nothing else is cut.
-        let asked = self.awaited_approval().is_some()
-            && self.state.open_question().is_some_and(|q| q.id == id);
-        if asked {
-            if let Some(ticket) = self.question_tickets.remove(&id) {
-                if ticket > self.played {
-                    ports.stop_ticket(ticket);
-                    // This is the last queued item while the question is open. Do not make
-                    // listening wait for the synthesis duration of audio the mixer will drop.
-                    if self.said == ticket {
-                        self.said = ticket.saturating_sub(1);
-                    }
-                }
+        // Answered in a window while haex still asks: drop the question and what haex added to it.
+        // The answer before the question is spoken to its end. After a spoken answer the question is
+        // not open any more and there is nothing to silence.
+        let asked = self.question_tickets.remove(&id);
+        let open = self.state.open_question().is_some_and(|q| q.id == id);
+        if let Some(ticket) = asked.filter(|_| open) {
+            let first = ticket.max(self.played + 1);
+            for ticket in first..=self.said {
+                ports.stop_ticket(ticket);
             }
+            // Listening does not wait for speech the mixer drops.
+            self.said = self.said.min(first - 1);
         }
         for note in &mut self.pending_notes {
             if note.ref_id.as_ref() == Some(&id) && note.outcome == Some(Outcome::Open) {
@@ -186,18 +173,6 @@ impl Core {
                     note.outcome = Some(Outcome::Open);
                     note.ref_id = Some(id.clone());
                     self.note(note, ports);
-                    if let Some(outcome) = self.early_decisions.remove(&id) {
-                        ports.settle_question(id.clone(), outcome.clone());
-                        for note in &mut self.pending_notes {
-                            if note.ref_id.as_ref() == Some(&id)
-                                && note.outcome == Some(Outcome::Open)
-                            {
-                                note.outcome = Some(outcome.clone());
-                            }
-                        }
-                        self.drive(Event::QuestionResolved(id), now, ports);
-                        return;
-                    }
                     self.said = ports.say(text);
                     self.question_tickets.insert(id, self.said);
                 }
@@ -221,7 +196,6 @@ impl Core {
                     Line::Repeat => Some(phrases::repeat(&self.language)),
                     Line::Goodbye => Some(phrases::goodbye(&self.language)),
                     Line::YesOrNo => Some(phrases::yes_or_no(&self.language)),
-                    Line::ReviewInChat => Some(phrases::review_in_chat(&self.language)),
                     Line::NoClearYes => Some(phrases::no_clear_yes(&self.language)),
                     Line::Progress | Line::DoneSoFar => None,
                 };

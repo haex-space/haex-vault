@@ -163,7 +163,8 @@ fn a_spoken_question_and_its_answer_are_noted_with_their_id() {
     assert_eq!(answered.kind, EntryKind::ApprovalAnswer);
     assert_eq!(answered.text, "Ja");
     assert_eq!(answered.ref_id.as_deref(), Some("q1"));
-    assert_eq!(answered.outcome, Some(Outcome::Approved));
+    // What counts is the decision that reached the step, not what haex heard.
+    assert_eq!(answered.outcome, Some(Outcome::Open));
     rig.on(Input::ApprovalDecided {
         id: "q1".to_owned(),
         allow: true,

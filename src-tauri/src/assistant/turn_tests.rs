@@ -25,7 +25,7 @@ fn tools() -> ToolLookup {
             de: format!("Titel von {name}"),
             en: String::new(),
         },
-        ..ToolFacts::default()
+        schema: json!({}),
     })
 }
 
@@ -122,6 +122,17 @@ fn approvals_and_choices_become_open_questions() {
         "riskClass": "change",
         "toolSource": "action"
     });
+    let mut memory = approval.clone();
+    memory["memoryPage"] = serde_json::Value::Null;
+    assert!(matches!(
+        bridge()
+            .on_event("tool-permission-request", &memory)
+            .as_slice(),
+        [Output::Event(Event::Question(OpenQuestion {
+            kind: QuestionKind::Screen,
+            ..
+        }))]
+    ));
     assert_eq!(
         b.on_event("tool-permission-request", &approval),
         [Output::Event(Event::Question(OpenQuestion {

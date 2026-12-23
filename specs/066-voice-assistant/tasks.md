@@ -377,6 +377,7 @@ cancels.
 - [x] T080 [US3] Extract the body of `respond_tool_permission` into `chat::approvals::resolve(request_id, decision)` in src-tauri/src/chat/approvals.rs; the command calls it; existing tests stay green
   - 2026-12-22: `approvals::decide` resolves and emits `tool-permission-resolved`; the command and the assistant both call it
 - [x] T081 [US3] Implement `assistant::approval` in src-tauri/src/assistant/approval.rs: react to `tool-permission-request` in the emit bridge, play `question`, announce, classify, resolve through `chat::approvals::resolve`
+  - Only an utterance that is a yes from its first to its last word approves (`hear.yes`, `hear.yesExtra`). A write to the agent memory can be declined by voice but only approved in a window, because its whole text has to be read first (spec 097 FR-021).
 - [x] T082 [US3] Open questions in src-tauri/src/assistant/conversation.rs: track request ids of this conversation, keep the follow-up timer off while open, ask the oldest first on the next trigger, phase `awaitingAnswer` — reconciled 2026-11-08: `open_questions`, phase `AwaitingAnswer`, tests in conversation_tests.rs
 - [ ] T083 [US3] Progress notice and `working` tone after 4 s without spoken output (FR-023) in src-tauri/src/assistant/turn.rs, naming the running tool from `chat-tool-call` in plain words
   - Status 2026-11-08: `working` tone after 4 s built; the progress line is never spoken (driver maps `Line::Progress` to nothing)

@@ -2,9 +2,9 @@
 //! research R2). Blocks travel through bounded lock-free queues and are allocated once, so the
 //! realtime callbacks neither wait for another thread nor allocate.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
+use std::sync::Arc;
 
 use crossbeam_queue::ArrayQueue;
 

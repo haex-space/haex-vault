@@ -45,6 +45,7 @@ enum Call {
     AbortTurn,
     Say(String),
     StopOutput,
+    StopTicket(u64),
     CloseAudio,
     ListenAfterBargeIn(u64),
     Watch(u64),
@@ -129,6 +130,9 @@ impl Ports for Fake {
     }
     fn stop_output(&mut self) {
         self.calls.push(Call::StopOutput);
+    }
+    fn stop_ticket(&mut self, ticket: u64) {
+        self.calls.push(Call::StopTicket(ticket));
     }
     fn publish(&mut self, state: &StateWire) {
         self.published.push(state.clone());

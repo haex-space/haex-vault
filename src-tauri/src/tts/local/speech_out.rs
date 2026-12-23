@@ -1,11 +1,11 @@
 //! Where synthesized speech goes and how it is fed to the mixer without blocking.
 
-use super::{POLL, PlaybackBatch};
+use super::{PlaybackBatch, POLL};
 use crate::audio::mixer::MixerInput;
 use crate::audio::stream::AudioStream;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Where synthesized speech goes: the mixer of a running stream, or a bare mixer in tests.

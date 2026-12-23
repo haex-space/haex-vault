@@ -2,7 +2,8 @@
 //! answer means. haex-vault decides both itself from fixed words; the model is never asked, so it
 //! cannot approve its own step.
 
-use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -25,27 +26,37 @@ pub enum Reply {
     Unclear,
 }
 
-/// Only a short utterance that starts with a yes and holds no refusal, condition or question back
-/// counts as consent: "ja, aber nicht an Jonas" is unclear.
+/// Only an utterance that is a yes from its first to its last word counts as consent: "ja, nach dem
+/// Essen" and "ja, aber nicht an Jonas" are unclear, whatever the other words mean.
 pub fn classify(language: &str, text: &str) -> Reply {
     if lexicon::hears("hear.no", language, text) {
         return Reply::No;
     }
     let said = lexicon::words(text);
-    let clear = lexicon()
-        .phrases("hear.yes", language)
+    let yes = lexicon().phrases("hear.yes", language);
+    let known = [yes, lexicon().phrases("hear.yesExtra", language)].concat();
+    let clear = yes
         .iter()
-        .any(|yes| yes == &said)
-        && !text.contains('?');
-    if clear {
+        .any(|phrase| said.starts_with(phrase) && consists_of(&said[phrase.len()..], &known));
+    if clear && !text.contains('?') {
         Reply::Yes
     } else {
         Reply::Unclear
     }
 }
 
+/// Whether `said` is nothing but `phrases`, one after the other.
+fn consists_of(said: &[String], phrases: &[Vec<String>]) -> bool {
+    said.is_empty()
+        || phrases.iter().any(|phrase| {
+            !phrase.is_empty()
+                && said.starts_with(phrase)
+                && consists_of(&said[phrase.len()..], phrases)
+        })
+}
+
 /// What the registry knows about a tool: the titles of an action and the schema that marks its
-/// secrets.
+/// secrets. Without a schema (the tool is gone) no input value is read out.
 #[derive(Debug, Clone, Default)]
 pub struct ToolFacts {
     pub titles: ActionTitles,
@@ -66,6 +77,15 @@ pub struct Request {
     tool_source: String,
     #[serde(default)]
     tool_origin: Option<ToolOrigin>,
+    /// A write to the agent memory: the user has to see its whole text (spec 097 FR-021), so only a
+    /// window can approve it.
+    #[serde(default, rename = "memoryPage", deserialize_with = "is_there")]
+    pub needs_window: bool,
+}
+
+/// True for every value, `null` included.
+fn is_there<'de, D: Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
+    IgnoredAny::deserialize(value).map(|_| true)
 }
 
 /// The question haex asks: what the step does and to what, whether it is final, and yes or no.
@@ -77,17 +97,14 @@ pub fn question(language: &str, request: &Request, facts: &ToolFacts) -> String 
         parts.push(lexicon::say("say.approval.more", language, &[]));
     }
     let row = match (request.risk_class.as_str(), request.tool_source.as_str()) {
+        _ if request.needs_window => "say.approval.window",
         // An action is risky only when it is declared destructive; other tools are by default.
         ("risky", "action") => "say.approval.final",
         ("risky", _) => "say.approval.maybeFinal",
         _ => "say.approval",
     };
     // Last, so no value can put a placeholder into the sentence.
-    let action = parts.join(", ");
-    if crate::agent_memory::gate::is_write_tool(&request.tool_name) {
-        return lexicon::say("say.approval.screen", language, &[("action", &action)]);
-    }
-    lexicon::say(row, language, &[("action", &action)])
+    lexicon::say(row, language, &[("action", &parts.join(", "))])
 }
 
 /// The step in words. Titles exist in German and English; the other languages get the English one.
@@ -109,8 +126,11 @@ fn what(language: &str, request: &Request, facts: &ToolFacts) -> String {
 
 /// The first few readable input values, the target first, and whether that is all of them.
 fn values(schema: &Value, input: &Value) -> (Vec<String>, bool) {
-    let shown = redact(schema, input);
     let mut found = Vec::new();
+    if schema.is_null() {
+        return (found, false);
+    }
+    let shown = redact(schema, input);
     let mut complete = true;
     if let Some(target) = target_of(&shown) {
         collect(&Value::String(target), &mut found, &mut complete);
@@ -146,7 +166,7 @@ fn collect(value: &Value, found: &mut Vec<String>, complete: &mut bool) {
     if text.is_empty() {
         return;
     }
-    if text.contains(SECRET_PLACEHOLDER) || Uuid::parse_str(&text).is_ok() {
+    if text.contains(SECRET_PLACEHOLDER) || holds_id(&text) {
         *complete = false;
         return;
     }
@@ -157,4 +177,13 @@ fn collect(value: &Value, found: &mut Vec<String>, complete: &mut bool) {
     if !found.contains(&short) {
         found.push(short);
     }
+}
+
+/// Whether a UUID stands anywhere in `text`, with or without hyphens: `/entry/<id>` too.
+fn holds_id(text: &str) -> bool {
+    [36, 32].into_iter().any(|length| {
+        text.as_bytes()
+            .windows(length)
+            .any(|part| Uuid::try_parse_ascii(part).is_ok())
+    })
 }
