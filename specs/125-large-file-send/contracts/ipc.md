@@ -23,6 +23,15 @@ by agents goes through spec 056 FR-045 only.
 
 Dials the device the card names, so the window calls it only on the person's action (FR-008).
 
+## `file_share_end` (action `chat.peer.endShare`)
+
+```ts
+{ shareId: string; vaultPubkey: string } → nothing
+```
+
+Ends the access of one vault to a file share and deletes the share when no access right is left, in one transaction
+(R10). A share that is already gone is no failure. Agents use `files.shares.revoke` and `files.shares.delete`.
+
 ## `ChatPeerMessage.shares`
 
 ```ts
