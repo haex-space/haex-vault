@@ -32,6 +32,9 @@ struct FakeExtension {
     buffer: Mutex<Vec<RawRow>>,
     omitted: u64,
     call: Result<(), CallFailure>,
+    /// How many of the first reads fail.
+    failing_reads: Mutex<u32>,
+    delete: Result<(), String>,
     asked: Mutex<Vec<Asked>>,
 }
 
@@ -46,6 +49,8 @@ impl FakeExtension {
             buffer: Mutex::new(Vec::new()),
             omitted: 0,
             call: Ok(()),
+            failing_reads: Mutex::new(0),
+            delete: Ok(()),
             asked: Mutex::new(Vec::new()),
         }
     }
@@ -78,6 +83,11 @@ impl ExtensionBackend for FakeExtension {
             .lock()
             .unwrap()
             .push(Asked::Read(run_id.to_owned()));
+        let mut failing = self.failing_reads.lock().unwrap();
+        if *failing > 0 {
+            *failing -= 1;
+            return Err("the table is locked".to_owned());
+        }
         Ok(RawRows {
             rows: self.buffer.lock().unwrap().clone(),
             omitted: self.omitted,
@@ -89,6 +99,7 @@ impl ExtensionBackend for FakeExtension {
             .lock()
             .unwrap()
             .push(Asked::Delete(run_id.to_owned()));
+        self.delete.clone()?;
         self.buffer.lock().unwrap().clear();
         Ok(())
     }
@@ -347,4 +358,73 @@ async fn the_proof_that_nothing_synced_covers_the_extension_suites_too() {
     assert_eq!(rows[0].source, "ext-1");
     assert_eq!(rows[1].check_id, "sync-proof.nothing-synced");
     assert_eq!(rows[1].seq, 2);
+}
+
+#[tokio::test]
+async fn a_buffer_that_could_not_be_read_stays_for_the_next_suite() {
+    let host = FakeHost::new();
+    let backend = FakeExtension::new(vec![raw(1, "files", "passed")]);
+    *backend.failing_reads.lock().unwrap() = 1;
+    let backend = Arc::new(backend);
+    let extensions = [extension_plan(backend.clone(), &["files", "media"])];
+
+    start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
+        .await
+        .expect("run");
+
+    let rows = host.results();
+    assert_eq!(
+        rows.iter().map(|r| r.check_id.as_str()).collect::<Vec<_>>(),
+        ["files.read", "files.check-1"]
+    );
+    let deletes = backend
+        .asked()
+        .iter()
+        .filter(|a| matches!(a, Asked::Delete(_)))
+        .count();
+    assert_eq!(deletes, 1);
+}
+
+#[tokio::test]
+async fn rows_read_again_after_a_failed_delete_are_not_counted_as_dropped() {
+    let host = FakeHost::new();
+    let mut backend = FakeExtension::new(vec![raw(1, "files", "passed"), raw(2, "files", "great")]);
+    backend.delete = Err("the table is locked".to_owned());
+    let extensions = [extension_plan(Arc::new(backend), &["files", "media"])];
+
+    let result = start(&host, &RunGuard::new(), with(plan(&[]), &extensions))
+        .await
+        .expect("run");
+
+    assert_eq!(result.summary.passed, 1);
+    let dropped = summary_of(&host).dropped.expect("dropped rows");
+    assert_eq!(dropped.len(), 1);
+    assert_eq!(
+        (dropped[0].reason.as_str(), dropped[0].count),
+        ("unknown outcome", 1)
+    );
+}
+
+#[tokio::test]
+async fn a_measurement_of_an_extension_is_judged_on_a_reference_device_only() {
+    for (reference_device, outcome) in [(true, "failed"), (false, "measurement")] {
+        let host = FakeHost::new();
+        let mut slow = raw(1, "files", "measurement");
+        slow.value = Some(9500.0);
+        slow.unit = Some("ms".to_owned());
+        slow.target = Some(2000.0);
+        let extensions = [extension_plan(
+            Arc::new(FakeExtension::new(vec![slow])),
+            &["files"],
+        )];
+        let mut planned = with(plan(&[]), &extensions);
+        planned.reference_device = reference_device;
+
+        start(&host, &RunGuard::new(), planned).await.expect("run");
+
+        let row = &host.results()[0];
+        assert_eq!(row.outcome, outcome);
+        assert_eq!(row.judged, reference_device);
+        assert_eq!(row.value, Some(9500.0));
+    }
 }

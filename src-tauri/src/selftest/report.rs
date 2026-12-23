@@ -233,6 +233,9 @@ fn line_of(result: &ReportResult) -> String {
         "{} ({}) {} ms",
         result.name, result.check_id, result.duration_ms
     );
+    if result.source != "app" {
+        let _ = write!(line, " from {}", result.source);
+    }
     if let (Some(value), Some(unit)) = (result.value, &result.unit) {
         let _ = write!(line, ": {value} {unit}");
         if let Some(target) = result.target {

@@ -340,7 +340,7 @@ async fn run_check(check: &Check) -> Outcome {
 /// A measurement that has a target is judged on a reference device: within the target passes, over
 /// it fails. Anywhere else it stays a measurement. The value, the unit and the target stay with a
 /// judged result, so the report can show them.
-fn judge(outcome: Outcome, reference_device: bool) -> (Outcome, Option<Measure>, bool) {
+pub(super) fn judge(outcome: Outcome, reference_device: bool) -> (Outcome, Option<Measure>, bool) {
     let Outcome::Measurement {
         value,
         unit,
@@ -376,7 +376,7 @@ fn judge(outcome: Outcome, reference_device: bool) -> (Outcome, Option<Measure>,
     }
 }
 
-struct Measure {
+pub(super) struct Measure {
     value: f64,
     unit: String,
     target: Option<f64>,

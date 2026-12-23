@@ -31,8 +31,11 @@ export function rowsOf(
   suites: readonly SuiteInfo[],
   results: readonly ReportResult[],
 ): SuiteRows[] {
+  // Only the app fills a listed check: an extension may use the same ids.
   const found = new Map(
-    results.map((result) => [`${result.suite}/${result.checkId}`, result]),
+    results
+      .filter((result) => result.source === 'app')
+      .map((result) => [`${result.suite}/${result.checkId}`, result]),
   )
   const used = new Set<string>()
   const listed: SuiteRows[] = suites.map((suite) => ({
@@ -52,7 +55,7 @@ export function rowsOf(
   }))
   for (const result of results) {
     const key = `${result.suite}/${result.checkId}`
-    if (used.has(key)) continue
+    if (result.source === 'app' && used.has(key)) continue
     let suite = listed.find((candidate) => candidate.id === result.suite)
     if (!suite) {
       suite = { id: result.suite, rows: [] }
@@ -124,6 +127,7 @@ export function applyProgress(
   if (runId === null || event.runId !== runId) return results
   const next = results.filter(
     (result) =>
+      result.source !== event.result.source ||
       result.suite !== event.result.suite ||
       result.checkId !== event.result.checkId,
   )

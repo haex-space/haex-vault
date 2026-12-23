@@ -275,7 +275,8 @@ refused addresses and close appear with outcomes from the real frame.
       the extension's buffer only after its results are stored, and `Summary.dropped` keeps what the limits dropped, which
       the report shows as `droppedRows`. Still open for F3: the real backend (the call through `ExtensionTool` and a `Links` that
       opens the frame, the raw read and delete of the extension's table), finding the extensions that declare
-      `selftest.suites`, and the call from the commands._
+      `selftest.suites`, the call from the commands, and the cleanup of buffer rows a run left behind (at startup and
+      with Delete Run)._
 - [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest.run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).

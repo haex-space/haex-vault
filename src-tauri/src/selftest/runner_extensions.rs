@@ -11,8 +11,9 @@ use super::extension_suite::{run_suite, ExtensionBackend, ExtensionRef, Harvest,
 use super::guard::Running;
 use super::report::DroppedRows;
 use super::run_log::{tag, TARGET};
-use super::runner::{RunHost, RunPlan, Summary, Walk, PERSON_NOTE, STOPPED_NOTE};
+use super::runner::{judge, RunHost, RunPlan, Summary, Walk, PERSON_NOTE, STOPPED_NOTE};
 use super::store::ResultRow;
+use super::suite::Outcome;
 use crate::error::Result;
 
 /// An extension that delivers suites in this run.
@@ -45,7 +46,7 @@ pub(super) async fn walk_extensions(
             }
             let first_seq = walk.seq + 1;
             let called = !walk.stopped;
-            let delivered = if called {
+            let mut delivered = if called {
                 run_suite(
                     &*extension.backend,
                     &extension.extension,
@@ -62,27 +63,31 @@ pub(super) async fn walk_extensions(
                 Harvest {
                     rows: vec![skipped(&extension.extension, suite, first_seq, reason)],
                     dropped: Vec::new(),
+                    unread: false,
                 }
             };
-            for row in &delivered.rows {
+            // Before the first write that can fail, so the run keeps the counts.
+            for dropped in std::mem::take(&mut delivered.dropped) {
+                add_dropped(&mut walk.dropped, dropped);
+            }
+            for row in &mut delivered.rows {
+                judge_row(row, plan.reference_device);
                 host.record(&plan.run_id, row).await?;
                 walk.seq = row.seq;
                 count_row(&mut walk.summary, &row.outcome);
             }
-            // Only now that the results are stored may the extension's buffer go. If it stays, the
-            // next suite reads the same rows again and the budget drops them as duplicates.
-            if called {
-                if let Err(error) = extension.backend.delete_rows(&plan.run_id).await {
-                    log::warn!(
+            // Only a buffer that was read and whose results are stored may go. If it stays, the
+            // next suite reads it again, and the budget skips the rows it has already seen.
+            if called && !delivered.unread {
+                match extension.backend.delete_rows(&plan.run_id).await {
+                    Ok(()) => budget.buffer_emptied(),
+                    Err(error) => log::warn!(
                         target: TARGET,
                         "{} the results of {} stay in its table: {error}",
                         tag(&plan.run_id),
                         extension.extension.id
-                    );
+                    ),
                 }
-            }
-            for dropped in delivered.dropped {
-                add_dropped(&mut walk.dropped, dropped);
             }
             log::info!(
                 target: TARGET,
@@ -113,6 +118,29 @@ fn skipped(extension: &ExtensionRef, suite: &str, seq: i64, reason: &str) -> Res
         target: None,
         judged: false,
         source: extension.id.clone(),
+    }
+}
+
+/// The rule of the app's own measurements (R15) for a row of an extension.
+fn judge_row(row: &mut ResultRow, reference_device: bool) {
+    let (Some(value), Some(unit), Some(target)) = (row.value, row.unit.as_deref(), row.target)
+    else {
+        return;
+    };
+    let measurement = Outcome::Measurement {
+        value,
+        unit: unit.to_owned(),
+        target: Some(target),
+    };
+    let (outcome, _, judged) = judge(measurement, reference_device);
+    row.outcome = outcome.name().to_owned();
+    row.judged = judged;
+    if let Outcome::Failed { tried, seen } = outcome {
+        row.tried = Some(tried);
+        row.detail = Some(match row.detail.take() {
+            Some(detail) => format!("{seen}; {detail}"),
+            None => seen,
+        });
     }
 }
 
