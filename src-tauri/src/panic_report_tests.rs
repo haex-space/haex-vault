@@ -21,11 +21,11 @@ impl Drop for RestoreHook {
 
 fn install_test_hook(
     _serial: MutexGuard<'static, ()>,
-    log: impl Fn(&str) + Send + 'static,
-    announce: impl Fn() + Send + 'static,
+    log: impl Fn(&str, &str) -> bool + Send + 'static,
+    announce: impl Fn(bool) + Send + 'static,
 ) -> RestoreHook {
     RestoreHook {
-        previous: install_with(log, announce),
+        previous: install_with(|| Some("test-session".to_owned()), log, announce),
         _serial,
     }
 }
@@ -39,11 +39,15 @@ fn a_panic_in_a_spawned_thread_is_logged_and_announced() {
         serial,
         {
             let lines = Arc::clone(&lines);
-            move |line| lines.lock().unwrap().push(line.to_owned())
+            move |_, line| {
+                lines.lock().unwrap().push(line.to_owned());
+                true
+            }
         },
         {
             let announced = Arc::clone(&announced);
-            move || {
+            move |recorded| {
+                assert!(recorded);
                 announced.fetch_add(1, Ordering::SeqCst);
             }
         },
@@ -55,20 +59,25 @@ fn a_panic_in_a_spawned_thread_is_logged_and_announced() {
         .lock()
         .unwrap()
         .iter()
-        .find(|line| line.contains("panic-report-marker"))
+        .find(|line| line.contains("panic at"))
         .cloned();
     let count = announced.load(Ordering::SeqCst);
     drop(_restore);
     assert!(result.is_err());
     let line = line.expect("the panic reaches the log");
     assert!(line.contains("panic_report_tests.rs"), "{line}");
+    assert!(!line.contains("panic-report-marker"), "{line}");
     assert!(count >= 1);
 }
 
 #[test]
 fn a_logger_that_panics_neither_recurses_nor_blocks_later_panics() {
     let serial = HOOK_LOCK.lock().unwrap();
-    let _restore = install_test_hook(serial, |_| panic!("the logger itself broke"), || {});
+    let _restore = install_test_hook(
+        serial,
+        |_, _| panic!("the logger itself broke"),
+        |_| {},
+    );
     let installed = _restore.previous.is_some();
 
     let first = thread::spawn(|| panic!("panic-report-first")).join();
