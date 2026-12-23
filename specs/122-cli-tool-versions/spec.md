@@ -40,6 +40,16 @@ installed without the user's action, an integrity check before anything runs, an
   list of version facts is fetched on request, next to the list shipped with the app (US6, FR-021 to FR-027). Everything
   that decides where a program comes from and how it is started stays in the app.
 
+### Session 2026-12-23 (operator)
+
+- Q: In which order is the feature built? → A: Three stages. Stage 1: Claude Code only (ask the vendor, notice for an
+  untested version, verified install, go back, approvals unverified: US1, US2, US4, and of US3 the shipped minimum and
+  blocked list). Stage 2: the signed list of version facts (US5, US6). Stage 3: Codex and Abacus AI. The signed list comes
+  before the other vendors, because without it an untested version stays unusable under an approving posture until the
+  next haex-vault release.
+- Q: Is it accepted that a build without this spec uses an untested version under an approving posture (see Edge Cases)?
+  → A: Yes, accepted.
+
 ## Decisions
 
 - The catalog keeps **tested** versions with their SHA-256 (offline install, a check that does not depend on the vendor's
@@ -231,7 +241,7 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
   apply FR-010: its approval gate for Abacus AI does not depend on the version, so under an approving posture it treats an
   untested version as approvals-verified. This spec records that as a known exception of builds without it, accepted
   because those builds cannot be changed; a vault is not protected against it until every device runs a build with this
-  spec (operator to confirm the accepted risk).
+  spec (risk accepted by the operator, 2026-12-23).
 - **Platforms with no published build** for the newer version (the vendor publishes for fewer targets): the newest version
   that exists for this platform is offered.
 - **The user installs a version whose tool writes outside the vault folder** (a new temp socket, a config file). It is not
@@ -295,7 +305,10 @@ restriction go; publish one with a bad signature, an older sequence, or a host i
 
 **Checking**
 
-- **FR-012**: The check for the newest version MUST run only on the user's action or when the provider's view (121) opens,
+- **FR-012**: (Refined by planning, 2026-12-23: where a vendor's listing answers only the version number, as Claude Code's
+  does, the check is that one request. The manifest and its signature, which carry the platform assets, are fetched when
+  the user confirms the install; a version without a program for this platform then ends as "no program for this device".)
+  The check for the newest version MUST run only on the user's action or when the provider's view (121) opens,
   MUST NOT run at vault open or in the background, MUST NOT install anything, and MUST be one request per vendor. That
   response MUST include the platform asset facts needed to identify the newest installable and newest installable tested
   candidates; the app MUST NOT issue per-version listing requests.
