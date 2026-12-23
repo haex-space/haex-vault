@@ -212,6 +212,8 @@ pub(crate) async fn load_model_inner(
     let published = chat.publish_model_ready_with(
         identity.vault_generation,
         identity.load_id,
+        // See `superseded`: a chat load does not replace an activation.
+        mode == LoadMode::Activate,
         info.model_id.clone(),
         info.name.clone(),
         || {
@@ -245,19 +247,21 @@ pub(crate) async fn load_model_inner(
             )
         },
     );
-    let Some((tool_check, retired)) = published else {
+    let Some(((tool_check, retired), ready)) = published else {
         return Ok(LoadOutcome::Cancelled);
     };
     drop(retired);
-    emit_load_progress(
-        app,
-        identity.vault_generation,
-        identity.load_id,
-        model_id,
-        &info.name,
-        LoadPhase::Ready,
-        None,
-    );
+    if ready {
+        emit_load_progress(
+            app,
+            identity.vault_generation,
+            identity.load_id,
+            model_id,
+            &info.name,
+            LoadPhase::Ready,
+            None,
+        );
+    }
     if let (Some(adapter), Some(token)) = (local_adapter, tool_check) {
         spawn_tool_use_check(app, info.model_id.clone(), adapter, token);
     }
