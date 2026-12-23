@@ -196,22 +196,32 @@ pub(crate) async fn session_for_turn(
         },
     };
     let session = if own.is_none() && !is_open_decision {
-        // The conversation-specific choice fell back to the open session. Drop its lock before
-        // acquiring the fallback provider, then re-read the session after the wait.
-        _provider_update = None;
-        held_provider_id = None;
-        loop {
-            let current = lock_or_recover(&chat.session).clone();
-            let needed = current.as_ref().and_then(|session| session.provider_id);
-            if needed == held_provider_id {
-                break current;
-            }
+        // A missing conversation model may use the open session observed before its lookup, but it
+        // must not inherit a different conversation's model if the window changed while the lookup
+        // was pending. Re-read only to get a reloaded adapter for the same model after a connection
+        // edit; the provider update lock serializes that edit.
+        let Some(expected) = open.as_ref() else {
+            return Err(HaexError::InvalidInput {
+                reason: "no model loaded".into(),
+            });
+        };
+        let needed = expected.provider_id;
+        if needed != held_provider_id {
             _provider_update = None;
-            held_provider_id = needed;
             if let Some(provider_id) = needed {
                 _provider_update = Some(hold_provider_update(chat, provider_id, cancel).await?);
             }
         }
+        let current = lock_or_recover(&chat.session).clone();
+        if !matches!((expected, current.as_ref()), (expected, Some(current))
+            if expected.model_id == current.model_id && expected.provider_id == current.provider_id)
+        {
+            return Err(HaexError::InvalidInput {
+                reason: "the open model changed while the conversation was starting; try again"
+                    .into(),
+            });
+        }
+        current
     } else {
         own.or(open)
     }
