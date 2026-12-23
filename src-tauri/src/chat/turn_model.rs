@@ -18,7 +18,7 @@ use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use super::delegate_context::delegate_chat_context;
-use super::model_loading::{load_api_key_model, refresh_open_provider_model};
+use super::model_loading::load_api_key_model;
 use super::session::{ActiveSession, ChatState};
 use crate::error::{HaexError, Result};
 use crate::locks::lock_or_recover;
@@ -151,7 +151,7 @@ pub(crate) async fn session_for_turn(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
     );
-    let is_provider_decision = matches!(&decision, TurnModel::Provider(_));
+    let is_open_decision = matches!(&decision, TurnModel::Open);
     let own = match decision {
         TurnModel::Open => None,
         TurnModel::Local(id) => chat.session_for_local_model(&id),
@@ -195,15 +195,9 @@ pub(crate) async fn session_for_turn(
             }
         },
     };
-    if let Some(session) = own.as_ref() {
-        super::model_loading::verify_current_provider_model(state, session, cancel).await?;
-    }
-    let own_is_provider = own
-        .as_ref()
-        .is_some_and(|session| session.provider_id.is_some());
-    let session = if own.is_none() && is_provider_decision {
-        // The conversation-specific model was stale and fell back to the open session. Drop its
-        // lock before acquiring the fallback provider, then validate the open provider again.
+    let session = if own.is_none() && !is_open_decision {
+        // The conversation-specific choice fell back to the open session. Drop its lock before
+        // acquiring the fallback provider, then re-read the session after the wait.
         _provider_update = None;
         held_provider_id = None;
         loop {
@@ -225,21 +219,8 @@ pub(crate) async fn session_for_turn(
         reason: "no model loaded".into(),
     })?;
     refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
-    // The open session can outlive a provider connection edit. Resolve it from the stored row for
-    // every new turn so a cached adapter cannot send the new request to an old endpoint or with an
-    // old key. Provider-specific conversation models were already loaded above.
-    if !own_is_provider {
-        if let Some(provider_id) = session.provider_id {
-            let context = delegate_chat_context(app, state, chat)?;
-            return refresh_open_provider_model(
-                state,
-                &session.model_id,
-                &provider_id.to_string(),
-                Some(context),
-                cancel,
-            )
-            .await;
-        }
-    }
+    // Keep the adapter already loaded in the open session. Local connection edits reload it while
+    // holding the provider update lock; a synced address change must not silently redirect an
+    // existing conversation or its credentials to a new endpoint during turn admission.
     Ok(session)
 }
