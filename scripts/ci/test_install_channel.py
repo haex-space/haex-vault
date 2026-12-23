@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_channel  # noqa: E402
 import install_commands  # noqa: E402
 import install_test_matrix  # noqa: E402
+import previous_cask  # noqa: E402
 
 PACKAGES = """Package: haex-vault
 Architecture: amd64
@@ -79,6 +80,57 @@ class ServedVersionsTest(unittest.TestCase):
             with mock.patch.object(install_channel, "served", answer), contextlib.redirect_stdout(output):
                 self.assertEqual(install_channel.wait("apt", "stable", "3.2.3", 0), 1)
             self.assertIn(f"::error::apt stable does not serve 3.2.3 after 0 min; {expected}", output.getvalue())
+
+
+    def test_previous_refuses_a_channel_that_names_no_version(self):
+        for versions, status, printed in (([], 1, ""), (["3.2.2"], 0, "3.2.2\n"), (["3.2.3"], 0, "\n")):
+            output, errors = io.StringIO(), io.StringIO()
+            with (
+                self.subTest(versions),
+                mock.patch.object(install_channel, "served", mock.Mock(return_value=versions)),
+                contextlib.redirect_stdout(output),
+                contextlib.redirect_stderr(errors),
+            ):
+                self.assertEqual(install_channel.main(["", "previous", "apt", "3.2.3"]), status)
+                self.assertEqual(output.getvalue(), printed)
+                self.assertEqual("apt stable names no haex-vault version" in errors.getvalue(), status == 1)
+
+
+def cask(version, digit, file="haexvault-#{version}-macos-#{arch}.dmg", extra=""):
+    return (
+        f'  version "{version}"\n  sha256 arm:   "{digit * 64}",\n         intel: "{digit * 63}0"\n  url "https://x/{file}"\n{extra}'
+    )
+
+
+class PreviousCaskTest(unittest.TestCase):
+    CASKS = [cask("3.2.4", "4"), cask("3.2.2", "2"), cask("3.2.10", "a"), cask("2.17.0", "1", "haex-vault_#{version}.dmg")]
+
+    def test_only_older_versions_with_todays_file_name_newest_first(self):
+        found = previous_cask.candidates(self.CASKS, "3.2.11")
+        self.assertEqual([version for version, _ in found], ["3.2.10", "3.2.4", "3.2.2"])
+        self.assertEqual([version for version, _ in previous_cask.candidates(self.CASKS, "3.2.3")], ["3.2.2"])
+        self.assertEqual(previous_cask.candidates(self.CASKS, "3.2.2"), [])
+
+    def test_the_tested_cask_gets_the_older_version_and_checksums(self):
+        version, checksums = previous_cask.candidates([cask("3.2.2", "2", extra="  depends_on old\n")], "3.2.3")[0]
+        self.assertEqual(previous_cask.with_version(cask("3.2.3", "3"), version, checksums), cask("3.2.2", "2"))
+
+
+class MatrixSelectionTest(unittest.TestCase):
+    def test_a_selection_without_tests_is_refused(self):
+        for part, jobs, status in (
+            ("published", "linux", 2),
+            ("published", "linux,homebrew", 0),
+            ("downloads", "homebrew", 2),
+        ):
+            errors = io.StringIO()
+            with (
+                self.subTest(f"{part} {jobs}"),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(errors),
+            ):
+                self.assertEqual(install_test_matrix.main(["", part, "3.2.3", jobs]), status)
+                self.assertEqual("has no tests for" in errors.getvalue(), status == 2)
 
 
 class CommandsTest(unittest.TestCase):

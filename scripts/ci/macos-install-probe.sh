@@ -129,21 +129,8 @@ cask_version() { # <cask file>
   sed -n 's/^ *version "\([^"]*\)".*/\1/p' "$1"
 }
 
-# The newest cask in the tap's history that is older than the tested version and whose disk image can
-# still be downloaded, written to <out>; without one, <out> is not written.
-write_previous_cask() { # <tap folder> <out>
-  local commit version url
-  for commit in $(git -C "$1" log --format=%H -- "Casks/$token.rb"); do
-    git -C "$1" show "$commit:Casks/$token.rb" > "$work/older.rb"
-    version=$(cask_version "$work/older.rb")
-    [ "$version" != "$expected" ] || continue
-    url="https://github.com/haex-space/haex-vault/releases/download/v$version/haexvault-$version-macos-aarch64.dmg"
-    if grep -q 'haexvault-#{version}-macos-#{arch}.dmg' "$work/older.rb" && curl -fsSIL -o /dev/null "$url"; then
-      cp "$work/older.rb" "$2"
-      return 0
-    fi
-  done
-}
+# The first release whose disk images carry today's names; the tap has nothing older to update from.
+first_version=3.2.2
 
 check_homebrew() {
   local name="Homebrew cask $expected" app=/Applications/HaexVault.app folder installed previous
@@ -180,8 +167,10 @@ check_homebrew() {
   check_app "$app" "$name"
 
   previous="$work/previous.rb"
-  write_previous_cask "$folder" "$previous"
+  python3 "$(dirname "$0")/previous_cask.py" "$folder" "$cask" "$expected" "$previous"
   if [ ! -f "$previous" ]; then
+    [ "$expected" = "$first_version" ] \
+      || fail "$name: the tap's history names no earlier version with a downloadable file to update from"
     echo "::warning::$name: the tap has no earlier cask with a downloadable file; the update is not tested"
     return
   fi

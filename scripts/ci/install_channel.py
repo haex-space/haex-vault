@@ -152,10 +152,15 @@ def main(argv: list[str]) -> int:
             return 2
         return wait(argv[2], argv[3], argv[4], float(argv[5]))
     try:
-        print(previous(served("apt" if argv[2] == "pacman" else argv[2], "stable"), argv[3]))
+        versions = served("apt" if argv[2] == "pacman" else argv[2], "stable")
     except NotServed as error:
         print(f"::error::{argv[2]} stable did not answer: {error}", file=sys.stderr)
         return 1
+    if not versions:
+        # The server fills stable before anything else, so this is no metadata, not a first release.
+        print(f"::error::{argv[2]} stable names no {PACKAGE} version", file=sys.stderr)
+        return 1
+    print(previous(versions, argv[3]))
     return 0
 
 

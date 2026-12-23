@@ -70,7 +70,11 @@ def main(argv: list[str]) -> int:
     if unknown:
         print(f"unknown job {', '.join(unknown)}, expected {', '.join(JOBS)}", file=sys.stderr)
         return 2
-    for job, tests in entries(load_methods(), part, version).items():
+    grouped = entries(load_methods(), part, version)
+    if not any(grouped[job] for job in wanted):
+        print(f"part {part} has no tests for {', '.join(wanted)}", file=sys.stderr)
+        return 2
+    for job, tests in grouped.items():
         if job not in wanted:
             tests = []
         # An empty matrix is refused by Actions; the workflow skips a job with `[]`.
