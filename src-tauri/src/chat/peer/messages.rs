@@ -44,7 +44,7 @@ pub struct PeerMessage {
     pub sender_vault: String,
     /// Written by this vault (on any own device).
     pub own: bool,
-    /// `None` when the message has share cards: its text is for versions that do not know them.
+    /// With share cards it says what they show, for versions that do not know them.
     pub text: Option<String>,
     #[ts(type = "number")]
     pub sent_at: i64,

@@ -98,3 +98,21 @@ async fn a_folder_a_missing_file_and_haex_vaults_own_data_are_refused() {
         assert_eq!(refused.map_err(|error| error.code), Err(code), "{path}");
     }
 }
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_socket_and_a_path_no_contact_can_ask_for_are_refused() {
+    let anna = Device::of(Member::genesis()).await;
+    let own = OwnPlaces::new(vec![anna.own_place()]);
+    let strange = anna.write("a\\b/film.mp4", b"mp4");
+    let socket = anna.root().join("s");
+    let _listener = std::os::unix::net::UnixListener::bind(&socket).expect("socket");
+    for path in [strange, socket] {
+        let refused = local_file(&own, &path.to_string_lossy());
+        assert_eq!(
+            refused.map_err(|error| error.code),
+            Err(FilesErrorCode::Unsupported),
+            "{path:?}"
+        );
+    }
+}

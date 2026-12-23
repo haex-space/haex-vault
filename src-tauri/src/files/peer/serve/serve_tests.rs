@@ -139,22 +139,18 @@ async fn a_shared_file_is_all_its_contact_sees() {
         names(ask(&link, Caller::User, list(Some(&share), "/")).await),
         ["Brief.pdf"]
     );
-    assert_eq!(
-        names(
-            ask(
-                &link,
-                Caller::User,
-                Op::ListDir {
-                    share: Some(share.clone()),
-                    path: "/".to_owned(),
-                    max: 1
-                }
-            )
-            .await
-        ),
-        ["Brief.pdf"],
-        "the files beside it do not count against the limit of a listing"
-    );
+    for (max, shown) in [(1, &["Brief.pdf"][..]), (0, &[])] {
+        let one = Op::ListDir {
+            share: Some(share.clone()),
+            path: "/".to_owned(),
+            max,
+        };
+        assert_eq!(
+            names(ask(&link, Caller::User, one).await),
+            shown,
+            "the files beside it do not count against the limit {max}"
+        );
+    }
     assert_eq!(
         ask(
             &link,

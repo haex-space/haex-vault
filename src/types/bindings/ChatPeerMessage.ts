@@ -12,7 +12,7 @@ export type ChatPeerMessage = { id: string, senderVault: string,
  */
 own: boolean,
 /**
- * `None` when the message has share cards: its text is for versions that do not know them.
+ * With share cards it says what they show, for versions that do not know them.
  */
 text: string | null, sentAt: number, sortAt: number,
 /**

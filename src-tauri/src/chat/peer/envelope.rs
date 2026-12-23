@@ -78,7 +78,8 @@ pub struct FileShareRef {
 }
 
 impl FileShareRef {
-    fn is_valid(&self) -> bool {
+    /// Whether a recipient takes the reference; it skips any other.
+    pub fn is_valid(&self) -> bool {
         let short = |text: &str| text.chars().count() <= MAX_SHARE_NAME_CHARS;
         Uuid::parse_str(&self.share).is_ok_and(|id| id.to_string() == self.share)
             && check_vault(&self.device).is_ok()
