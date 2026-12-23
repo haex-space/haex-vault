@@ -1,11 +1,11 @@
 //! Where synthesized speech goes and how it is fed to the mixer without blocking.
 
-use super::{PlaybackBatch, POLL};
+use super::{POLL, PlaybackBatch};
 use crate::audio::mixer::MixerInput;
 use crate::audio::stream::AudioStream;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Where synthesized speech goes: the mixer of a running stream, or a bare mixer in tests.
@@ -45,9 +45,15 @@ pub(super) fn feed_speech(
                 }
                 let mixer = out.mixer();
                 let batch_generation = batch.generation;
-                let queued = mixer.queue_speech_at_epoch(&batch.samples, batch.mixer_epoch, || {
-                    closing.is_cancelled() || batch_generation != generation.load(Ordering::Acquire)
-                });
+                let queued = mixer.queue_speech_at_epoch(
+                    &batch.samples,
+                    batch.mixer_epoch,
+                    batch.ticket,
+                    || {
+                        closing.is_cancelled()
+                            || batch_generation != generation.load(Ordering::Acquire)
+                    },
+                );
                 if !queued {
                     let _ = failed.send((batch.ticket, batch.generation));
                 }

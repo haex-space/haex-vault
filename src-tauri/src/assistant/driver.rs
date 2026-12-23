@@ -30,6 +30,7 @@
 //! the speaker, the listener and `assistant::turn`, and sends [`Input::Tick`] at
 //! [`Core::next_wakeup`].
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
@@ -98,6 +99,8 @@ pub trait Ports {
     fn finish_answer(&mut self) {}
     /// Silences speech at once.
     fn stop_output(&mut self);
+    /// Drops one queued sentence without cutting earlier output.
+    fn stop_ticket(&mut self, _ticket: u64) {}
     /// Sends the state to the window (`assistant-state`) and keeps it for `assistant_get_state`.
     fn publish(&mut self, state: &StateWire);
     /// Releases microphone and speaker.
@@ -217,6 +220,10 @@ pub struct Core {
     answer: Option<Answer>,
     /// Notes waiting for the conversation's thread.
     pending_notes: Vec<Note>,
+    /// Decisions that arrived after a window showed a request but before its Question event.
+    early_decisions: HashMap<String, Outcome>,
+    /// The speech ticket for each question that has been asked.
+    question_tickets: HashMap<String, u64>,
     /// The thread of the conversation that just ended, for what haex says after the end.
     ended_thread: Option<Uuid>,
     /// The stream cancels haex's own output, so the user may talk over it (FR-016).
@@ -280,6 +287,8 @@ impl Core {
             published: None,
             answer: None,
             pending_notes: Vec::new(),
+            early_decisions: HashMap::new(),
+            question_tickets: HashMap::new(),
             ended_thread: None,
             barge_in: false,
             watcher: 0,

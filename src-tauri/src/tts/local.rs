@@ -7,16 +7,16 @@
 //! sentence, and [`Speaker::stop`] also drops what the mixer still holds.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::vault_gate::VaultGate;
 
+use super::TtsError;
 use super::check::SpeechShare;
 use super::speed::Meter;
-use super::TtsError;
 
 pub use super::{RATE_DEFAULT, RATE_MAX, RATE_MIN};
 
@@ -24,9 +24,9 @@ mod pocket;
 mod speech_out;
 mod worker;
 
-pub use pocket::{speakable_text, PocketModel};
-use speech_out::feed_speech;
+pub use pocket::{PocketModel, speakable_text};
 pub use speech_out::SpeechOut;
+use speech_out::feed_speech;
 use worker::{Held, Job, PlaybackBatch, Worker};
 
 /// Reference embeddings sherpa keeps, one per voice used recently.
@@ -292,5 +292,10 @@ impl Speaker {
     pub fn stop(&self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.out.mixer().stop_speech();
+    }
+
+    /// Drops one queued sentence without stopping earlier sentences in the mixer.
+    pub fn stop_ticket(&self, ticket: u64) {
+        self.out.mixer().stop_speech_ticket(ticket);
     }
 }

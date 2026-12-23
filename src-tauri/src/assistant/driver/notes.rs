@@ -1,9 +1,8 @@
 //! The transcript entries the driver collects: the thread they go to, utterances and the answer noted so far.
 
 use super::super::conversation::{Phase, Utterance};
-use super::effects::decided;
 use super::{Core, Note, Ports};
-use crate::storage::voice_transcript::{EntryKind, Speaker};
+use crate::storage::voice_transcript::{EntryKind, Outcome, Speaker};
 use std::time::Instant;
 use uuid::Uuid;
 
@@ -58,8 +57,9 @@ impl Core {
         };
         let mut note = Note::new(now, Speaker::User, kind, text);
         note.ref_id = ref_id;
-        if let Utterance::Decision(allow) = utterance {
-            note.outcome = Some(decided(*allow));
+        if matches!(utterance, Utterance::Decision(_)) && note.ref_id.is_some() {
+            // Settled with its question: a window may have been faster, or the step cancelled.
+            note.outcome = Some(Outcome::Open);
         }
         self.note(note, ports);
     }

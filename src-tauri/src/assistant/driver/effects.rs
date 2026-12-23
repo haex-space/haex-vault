@@ -17,23 +17,24 @@ impl Core {
             Utterance::End
         } else if phrases::is_empty(&self.language, &text) {
             Utterance::Empty
-        } else if self.awaits_approval() {
+        } else if let Some(kind) = self.awaited_approval() {
             match approval::classify(&self.language, &text) {
-                Reply::Yes => Utterance::Decision(true),
+                Reply::Yes if kind == QuestionKind::Approval => Utterance::Decision(true),
                 Reply::No => Utterance::Decision(false),
-                Reply::Unclear => Utterance::Unclear,
+                Reply::Yes | Reply::Unclear => Utterance::Unclear,
             }
         } else {
             Utterance::Request(text)
         }
     }
 
-    fn awaits_approval(&self) -> bool {
-        self.state.phase() == Phase::AwaitingAnswer
-            && self
-                .state
-                .open_question()
-                .is_some_and(|q| q.kind == QuestionKind::Approval)
+    /// The kind of the approval haex waits for.
+    fn awaited_approval(&self) -> Option<QuestionKind> {
+        self.state
+            .open_question()
+            .filter(|_| self.state.phase() == Phase::AwaitingAnswer)
+            .map(|q| q.kind)
+            .filter(|kind| *kind != QuestionKind::Choice)
     }
 
     /// An approval was decided, by voice or in a window: its question is over and the transcript
@@ -45,7 +46,37 @@ impl Core {
         now: Instant,
         ports: &mut dyn Ports,
     ) {
-        let outcome = decided(allow);
+        let outcome = if allow {
+            Outcome::Approved
+        } else {
+            Outcome::Declined
+        };
+        let is_open = self
+            .state
+            .open_question()
+            .is_some_and(|question| question.id == id);
+        if !is_open {
+            // The window can answer between emitting its request and the turn bridge delivering
+            // the Question event. Keep the terminal decision until AskQuestion registers it.
+            self.early_decisions.insert(id, outcome);
+            return;
+        }
+        // Answered in a window while haex still asks: be quiet. An answer before the question has
+        // sounded by now, so nothing else is cut.
+        let asked = self.awaited_approval().is_some()
+            && self.state.open_question().is_some_and(|q| q.id == id);
+        if asked {
+            if let Some(ticket) = self.question_tickets.remove(&id) {
+                if ticket > self.played {
+                    ports.stop_ticket(ticket);
+                    // This is the last queued item while the question is open. Do not make
+                    // listening wait for the synthesis duration of audio the mixer will drop.
+                    if self.said == ticket {
+                        self.said = ticket.saturating_sub(1);
+                    }
+                }
+            }
+        }
         for note in &mut self.pending_notes {
             if note.ref_id.as_ref() == Some(&id) && note.outcome == Some(Outcome::Open) {
                 note.outcome = Some(outcome.clone());
@@ -145,15 +176,30 @@ impl Core {
                     .and_then(|c| c.open_questions.iter().find(|q| q.id == id))
                     .map(|q| (q.text.clone(), q.kind));
                 if let Some((text, kind)) = question {
-                    self.said = ports.say(text.clone());
                     let kind = match kind {
-                        QuestionKind::Approval => EntryKind::ApprovalQuestion,
-                        QuestionKind::Choice | QuestionKind::Screen => EntryKind::ChoiceQuestion,
+                        QuestionKind::Approval | QuestionKind::Screen => {
+                            EntryKind::ApprovalQuestion
+                        }
+                        QuestionKind::Choice => EntryKind::ChoiceQuestion,
                     };
-                    let mut note = Note::new(now, Speaker::Haex, kind, text);
+                    let mut note = Note::new(now, Speaker::Haex, kind, text.clone());
                     note.outcome = Some(Outcome::Open);
-                    note.ref_id = Some(id);
+                    note.ref_id = Some(id.clone());
                     self.note(note, ports);
+                    if let Some(outcome) = self.early_decisions.remove(&id) {
+                        ports.settle_question(id.clone(), outcome.clone());
+                        for note in &mut self.pending_notes {
+                            if note.ref_id.as_ref() == Some(&id)
+                                && note.outcome == Some(Outcome::Open)
+                            {
+                                note.outcome = Some(outcome.clone());
+                            }
+                        }
+                        self.drive(Event::QuestionResolved(id), now, ports);
+                        return;
+                    }
+                    self.said = ports.say(text);
+                    self.question_tickets.insert(id, self.said);
                 }
             }
             Effect::AbortTurn => {
@@ -200,13 +246,5 @@ impl Core {
                 self.close_when_quiet = true;
             }
         }
-    }
-}
-
-pub(super) fn decided(allow: bool) -> Outcome {
-    if allow {
-        Outcome::Approved
-    } else {
-        Outcome::Declined
     }
 }

@@ -5,7 +5,7 @@ use super::super::listen::{self, Start};
 use super::super::tones::{self, ToneId};
 use super::super::turn::{self, Started, VoiceTurn};
 use super::{
-    error_payload, unix_ms, Msg, NoteWrite, RealPorts, RunningTurn, EVENT_ERROR, EVENT_STATE,
+    EVENT_ERROR, EVENT_STATE, Msg, NoteWrite, RealPorts, RunningTurn, error_payload, unix_ms,
 };
 use crate::chat::approvals;
 use crate::chat::session::ChatState;
@@ -224,6 +224,12 @@ impl Ports for RealPorts {
     fn stop_output(&mut self) {
         if let Some(audio) = &self.audio {
             audio.speaker.stop();
+        }
+    }
+
+    fn stop_ticket(&mut self, ticket: u64) {
+        if let Some(audio) = &self.audio {
+            audio.speaker.stop_ticket(ticket);
         }
     }
 

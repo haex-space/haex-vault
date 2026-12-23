@@ -149,11 +149,13 @@ impl ChatState {
         if let Some(generation) = taken.generation {
             generation.abort();
         }
+        // Remove the prompts before signalling cancellation, so a racing answer cannot resolve a
+        // step that has already been cancelled and announce a decision that did not take effect.
+        self.drop_prompts(&taken.open_prompts);
         // The turn's own cooperative signal: `chat/turn/step.rs` races every step against it, so this
         // is what actually stops the stream promptly (T032); CLI and MCP tools race their own work
         // against it too and tear it down on the spot.
         taken.cancel.cancel();
-        self.drop_prompts(&taken.open_prompts);
     }
 
     /// Drops the approvals and questions in `ids` that are still open, and remembers them as
