@@ -12,7 +12,7 @@
 //!   started again (FR-025).
 //! - A folder onto a folder merges; only files ask about a taken name.
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,7 +21,7 @@ use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 use tokio::time::Instant;
 
-use super::local::{free_name, Hooks, Outcome, Totals, CHUNK};
+use super::local::{free_name, Hooks, Outcome, Totals};
 use super::{ConflictChoice, TransferOp, TransferProgress};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{folder_prefix, storage_error, StorageFiles};
@@ -406,63 +406,6 @@ impl Run<'_, '_> {
         }
     }
 
-    /// Fills a part file beside `path` with `fetch` and renames it at the end.
-    fn download(
-        &mut self,
-        path: &Path,
-        fetch: impl FnOnce(&mut Self, &Path) -> Result<(), Stop>,
-    ) -> Result<(), Stop> {
-        let folder = path
-            .parent()
-            .ok_or_else(|| FilesError::invalid_path("no target folder"))?;
-        std::fs::create_dir_all(folder).map_err(|error| io_error(error, folder))?;
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let part = folder.join(format!(".{name}.haex-part-{}", uuid::Uuid::new_v4()));
-        let result = fetch(self, &part).and_then(|()| {
-            (self.hooks.rename)(&part, path).map_err(|error| Stop::from(io_error(error, path)))
-        });
-        if result.is_err() {
-            let _ = std::fs::remove_file(&part);
-        }
-        result
-    }
-
-    fn fetch(
-        &mut self,
-        files: &StorageFiles,
-        key: &str,
-        size: u64,
-        part: &Path,
-    ) -> Result<(), Stop> {
-        let mut reader = self.retried(|| {
-            self.handle.block_on(
-                files
-                    .store()
-                    .get_range(files.access(), key, 0, size, soon()),
-            )
-        })?;
-        let mut out = std::fs::File::create(part).map_err(|error| io_error(error, part))?;
-        let mut buf = vec![0u8; CHUNK];
-        loop {
-            self.check()?;
-            let read = self
-                .handle
-                .block_on(reader.read(&mut buf))
-                .map_err(|_| Stop::Failed(storage_error(StorageError::Network)))?;
-            if read == 0 {
-                break;
-            }
-            out.write_all(&buf[..read])
-                .map_err(|error| io_error(error, part))?;
-            self.done.bytes += read as u64;
-            self.report();
-        }
-        out.sync_all().map_err(|error| io_error(error, part).into())
-    }
-
     /// After a move: the source goes (a device file for good, an object of a storage, a file of
     /// an encrypted folder with its versions).
     fn remove_source(&mut self, item: &Item) -> Result<(), Stop> {
@@ -485,6 +428,8 @@ impl Run<'_, '_> {
     }
 }
 
+#[path = "remote_download.rs"]
+mod download;
 #[path = "remote_encrypted.rs"]
 mod encrypted;
 #[path = "remote_encrypted_move.rs"]
