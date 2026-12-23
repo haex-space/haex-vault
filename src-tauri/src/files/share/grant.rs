@@ -29,16 +29,34 @@ pub fn local_file(own: &OwnPlaces, path: &str) -> std::result::Result<LocalFile,
     if kind != FileShareItemKind::File {
         return Err(FilesError::new(FilesErrorCode::InvalidPath, "not a file"));
     }
+    if super::super::peer::serve::roots::on_device(&stored).is_err() {
+        return Err(FilesError::new(
+            FilesErrorCode::InvalidPath,
+            "path cannot be served",
+        ));
+    }
     let real = resolve(Path::new(path))?;
     let gone = || FilesError::new(FilesErrorCode::NotFound, "not found");
+    let metadata = std::fs::metadata(&real).map_err(|_| gone())?;
+    if !metadata.is_file() {
+        return Err(FilesError::new(
+            FilesErrorCode::InvalidPath,
+            "not a regular file",
+        ));
+    }
+    let name = real
+        .file_name()
+        .ok_or_else(gone)?
+        .to_string_lossy()
+        .into_owned();
     Ok(LocalFile {
         path: stored,
-        name: real
-            .file_name()
-            .ok_or_else(gone)?
-            .to_string_lossy()
-            .into_owned(),
-        size: std::fs::metadata(&real).map_err(|_| gone())?.len(),
+        name: if name.trim().is_empty() {
+            "file".to_owned()
+        } else {
+            name
+        },
+        size: metadata.len(),
     })
 }
 
@@ -52,7 +70,14 @@ pub fn add_reader(
     now: &str,
 ) -> Result<String> {
     let id = match store::share_at(tx, device, &SourceRef::Device, &file.path)? {
-        Some(share) => share.id,
+        Some(share) if share.item_kind == FileShareItemKind::File => share.id,
+        Some(_) => {
+            return Err(FilesError::new(
+                FilesErrorCode::InvalidPath,
+                "path is already shared as a folder",
+            )
+            .into())
+        }
         None => store::create_share(
             tx,
             &NewFileShare {

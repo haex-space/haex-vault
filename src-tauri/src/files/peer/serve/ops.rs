@@ -118,6 +118,9 @@ pub async fn list(
     max: usize,
     hide_own: bool,
 ) -> Result<Vec<WireEntry>, FailCode> {
+    if max == 0 {
+        return Ok(Vec::new());
+    }
     if let (Some(name), "") = (at.only.as_ref(), at.key.as_str()) {
         // The folder around a shared file may hold more entries than a listing takes.
         let file = Located {

@@ -187,6 +187,11 @@ async fn share_files(
     .map_err(unshareable)?;
     let me = me.clone();
     db.write(move |tx| {
+        // A concurrent retry may have queued the same event while files were resolved. Do not
+        // commit grants for cards that this transaction will not queue.
+        if let Some(message_id) = send::sent_already(tx, &me, thread_id, &event_id)? {
+            return Ok(message_id);
+        }
         let peer = send::direct_recipient(tx, thread_id)?;
         if !may_receive(tx, &peer)? {
             return Err(refused("chat.share.noCard").into());
