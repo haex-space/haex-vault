@@ -194,7 +194,9 @@ pub fn apply(
                     _ => false,
                 };
                 if accepted && plan.target.is_some() {
-                    let head = store::load(tx, &contact_id)?.head;
+                    // Generated vault-name parts are a read-time projection. Do not persist them
+                    // over a recipient's saved display name when accepting a contact card.
+                    let head = store::load_stored(tx, &contact_id)?.head;
                     let (_, parts) = name_for(&head, Some(card.card.vault));
                     if let Some(given) = parts.given.as_deref() {
                         store::set_head(tx, &contact_id, "given_name", Some(given))?;
