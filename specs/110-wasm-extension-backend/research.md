@@ -388,12 +388,12 @@ on a Pixel 11 (Android 17) with no crash, so the Cranelift compiler also runs in
 accepted it (the component compiles at install), the install ran, and an update of the same extension to a newer version
 (same key) was offered as "Update from 0.1.0 to 0.1.1" and applied. The page then called the backend:
 
-| Call             | Result                                                     | Time (debug build) |
-|------------------|------------------------------------------------------------|--------------------|
-| `echo`           | `{"a":1}` back                                             | 1035 ms (first call: compile) |
-| `parse`          | `{"chars":18,"lines":2,"words":4}`                         | 24 ms              |
-| `count` x3       | `{"calls":1}`, `{"calls":2}`, `{"calls":3}`                | 31, 38, 31 ms      |
-| unknown operation| error 3100, `class: backend_failure`, "unknown operation"  | 27 ms              |
+| Call              | Result                                                    | Time (debug build)            |
+| ----------------- | --------------------------------------------------------- | ----------------------------- |
+| `echo`            | `{"a":1}` back                                            | 1035 ms (first call: compile) |
+| `parse`           | `{"chars":18,"lines":2,"words":4}`                        | 24 ms                         |
+| `count` x3        | `{"calls":1}`, `{"calls":2}`, `{"calls":3}`               | 31, 38, 31 ms                 |
+| unknown operation | error 3100, `class: backend_failure`, "unknown operation" | 27 ms                         |
 
 The counter advances across calls because the example keeps it in the extension's storage; the component itself keeps
 nothing between calls. SC-008's "the same bundle runs there without a second build" holds for this bundle.
