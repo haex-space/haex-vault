@@ -137,11 +137,9 @@ pub async fn open_instance_core<R: Runtime>(
         // or undone before the vault is published, so no writer sees the folder in between.
         crate::local_data::recover::recover_on_open(&open_app, &open_db, &open_name);
         let paths = super::paths::vault_paths(&open_app)?;
-        crate::brain::ports::clear_staging_for_open(&paths, &open_name).map_err(|error| {
-            HaexError::Io {
-                reason: format!("could not clear interrupted brain blob writes: {error}"),
-            }
-        })?;
+        if let Err(error) = crate::brain::ports::clear_staging_for_open(&paths, &open_name) {
+            log::warn!("could not clear interrupted brain blob writes: {error}");
+        }
         Ok::<_, HaexError>(())
     })
     .await
