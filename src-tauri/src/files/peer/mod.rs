@@ -13,6 +13,8 @@ pub mod store;
 pub mod wire;
 
 #[cfg(test)]
+mod contact_device_tests;
+#[cfg(test)]
 pub(crate) mod contact_tests;
 #[cfg(test)]
 mod contact_write_tests;

@@ -117,6 +117,24 @@ pub async fn list(
     max: usize,
     hide_own: bool,
 ) -> Result<Vec<WireEntry>, FailCode> {
+    if max == 0 {
+        return Ok(Vec::new());
+    }
+    if let (Some(name), "") = (at.only.as_ref(), at.key.as_str()) {
+        // The folder around a shared file may hold more entries than a listing takes.
+        let file = Located {
+            key: name.clone(),
+            ..at.clone()
+        };
+        if hide_own && ctx.own.contains_resolved(&file.path()) {
+            return Ok(Vec::new());
+        }
+        return match stat(ctx, &file).await {
+            Ok(entry) => Ok(vec![entry]),
+            Err(FailCode::NotFound) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
+    }
     let prefix = at.folder_prefix();
     let listing = ctx
         .store

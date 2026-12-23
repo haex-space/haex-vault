@@ -645,6 +645,15 @@
       "keyMissing": "The upload key is missing from the password manager. Remove it in the chat settings and create a new one.",
       "keySyncing": "The upload key has not arrived on this device yet. Try again in a moment."
     },
+    "share": {
+      "message": "File share: {files}",
+      "needsUpdate": "Opening it needs a newer version of HaexVault.",
+      "directOnly": "Files can only be shared in conversations with a contact.",
+      "noCard": "No confirmed vault address of this contact is stored. Without one no file can be shared with them.",
+      "tooMany": "At most 10 files at a time.",
+      "notAFile": "Only files can be shared here, not folders.",
+      "ownData": "HaexVault’s own data cannot be shared."
+    },
     "error": {
       "tooLong": "The text is too long (at most 1,000,000 characters).",
       "tooLarge": "The message is too large.",
@@ -3043,6 +3052,7 @@
       },
       "peer": {
         "send": "Send message to contact",
+        "shareFiles": "Share files in the chat",
         "resend": "Send message again"
       },
       "request": {

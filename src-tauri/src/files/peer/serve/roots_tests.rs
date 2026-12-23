@@ -110,3 +110,11 @@ fn a_share_of_a_storage_comes_later() {
     );
     assert_eq!(in_share(&row, "/"), Err(FailCode::Unsupported));
 }
+
+#[test]
+fn a_windows_path_becomes_a_window_path_with_and_without_the_canonical_prefix() {
+    for path in [r"C:\Users\Anna\Film.mp4", r"\\?\C:\Users\Anna\Film.mp4"] {
+        assert_eq!(super::windows_window(path), "/C:/Users/Anna/Film.mp4");
+    }
+    assert_eq!(super::windows_window(r"C:\"), "/C:");
+}
