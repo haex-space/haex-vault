@@ -298,6 +298,17 @@ export function useDelegateVendor(vendor: DelegateVendor) {
     }
   }
 
+  async function loadUnverifiedAsync() {
+    try {
+      unverifiedApprovals.value = await unverifiedApprovalsAsync()
+    } catch {
+      unverifiedApprovals.value = []
+    }
+  }
+  // The answer depends on the version in use and on the agent profile (spec 122 FR-010).
+  watch(() => cliTools.statusOf(vendor)?.installedVersion, loadUnverifiedAsync)
+  onVaultTablesChanged(['haex_agent_profile*'], loadUnverifiedAsync)
+
   onMounted(async () => {
     // Acquire both subscriptions before awaiting reads, so a connection cannot emit its initial
     // progress before this view starts listening. Late completions are released after disposal.
@@ -322,11 +333,7 @@ export function useDelegateVendor(vendor: DelegateVendor) {
 
     await reloadAsync()
     if (disposed) return
-    try {
-      unverifiedApprovals.value = await unverifiedApprovalsAsync()
-    } catch {
-      unverifiedApprovals.value = []
-    }
+    await loadUnverifiedAsync()
   })
 
   onVaultTablesChanged(['providers'], () => reloadAsync(true))

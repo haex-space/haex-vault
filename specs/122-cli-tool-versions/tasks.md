@@ -61,9 +61,9 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 **Independent test**: with an untested version, an asking profile holds its models back and refuses a run; an ungated one
 offers them.
 
-- [ ] T013 [US2] `DelegateRuntime` in `cli_tools/runtime.rs` carries `approvals_verified`; the claude launch refuses
+- [x] T013 [US2] `DelegateRuntime` in `cli_tools/runtime.rs` carries `approvals_verified`; the claude launch refuses
       `mode != Ungated && !approvals_verified` before anything starts; a blocked or too old version is not started; tests
-- [ ] T014 [US2] `cli_delegate_unverified_approvals` in `providers/connect.rs` names claude or abacusai only when the
+- [x] T014 [US2] `cli_delegate_unverified_approvals` in `providers/connect.rs` names claude or abacusai only when the
       version in use is unverified and the active agent profile asks; refresh the model list when the profile or the installed
       version changes; tests
 - [x] T015 [US2] The provider view shows the reason whenever the version is unverified, with "Use the newest tested

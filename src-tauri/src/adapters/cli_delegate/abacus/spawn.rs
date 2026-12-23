@@ -4,9 +4,9 @@ use super::super::autonomy::{AutonomyMode, AutonomyUnavailable};
 use super::super::process::{configure_process_group, map_spawn_error, ChildLifecycle};
 use super::super::{build_transcript_prompt, haex_mcp, DelegateChatContext, DelegateVendor};
 use super::{
-    approvals_unverified, build_command, drive, fatal_reason, permission_mode, read_credential,
-    read_stderr_tail, startup_error, user_line, write_attachments, write_line, write_run_settings,
-    Outcome, CREDENTIAL_REFUSED, DEVICE_CODE_ENV, READ_ONLY_TOOLS_REACH_APPROVAL_BRIDGE,
+    build_command, drive, fatal_reason, permission_mode, read_credential, read_stderr_tail,
+    startup_error, user_line, write_attachments, write_line, write_run_settings, Outcome,
+    CREDENTIAL_REFUSED, DEVICE_CODE_ENV, READ_ONLY_TOOLS_REACH_APPROVAL_BRIDGE,
     STARTUP_PROBE_TIMEOUT,
 };
 use crate::adapters::types::StreamError;
@@ -53,8 +53,8 @@ pub(super) async fn spawn_abacus_invocation_with_coverage(
         });
     }
     let asks = mode == AutonomyMode::Standard;
-    if asks && !approval_coverage_verified {
-        return Err(approvals_unverified());
+    if asks && !(approval_coverage_verified && runtime.approvals_verified) {
+        return Err(super::super::approvals_unverified(DelegateVendor::Abacus));
     }
     let credential = read_credential(context.database.as_ref()).await?;
     let run = runtime.run_folder().map_err(|error| AdapterError::Http {

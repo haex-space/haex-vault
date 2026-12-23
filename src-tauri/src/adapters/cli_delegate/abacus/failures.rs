@@ -27,12 +27,6 @@ pub(in super::super) fn credential_refused() -> AdapterError {
     }
 }
 
-pub(super) fn approvals_unverified() -> AdapterError {
-    AdapterError::Unavailable {
-        reason: APPROVALS_UNVERIFIED.into(),
-    }
-}
-
 /// The reason the program gave for ending with exit 1: the `reason` of the last line of stderr
 /// that is `{"type":"fatal","reason":...}`.
 pub(in super::super) fn fatal_reason(stderr: &str) -> Option<String> {

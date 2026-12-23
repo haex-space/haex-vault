@@ -23,7 +23,7 @@
       "src/composables/useChatTranscript.ts": 548,
       "src/lib/actions/browserActions.ts": 655,
       "src/lib/actions/settingsActions.ts": 605,
-      "src/stores/models.ts": 600,
+      "src/stores/models.ts": 594,
       "src/stores/windowManager.ts": 515
     },
     "inline-tests": []

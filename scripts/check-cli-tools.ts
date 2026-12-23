@@ -411,7 +411,7 @@ test('the chat picker and the connect flow use the same readiness as the view', 
   const rows = read('src/lib/providers/rowState.ts')
   assert.match(rows, /usable\(/)
   assert.match(view, /@revert="[^"]*revertAsync\(vendor\)"/)
-  const store = read('src/stores/models.ts')
+  const store = read('src/lib/models/delegateQuestions.ts')
   assert.match(store, /usable\(tool\)/)
   assert.ok(!/state === 'installed'/.test(store))
 })

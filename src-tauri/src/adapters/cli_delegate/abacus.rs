@@ -40,7 +40,6 @@ pub(super) use command::{
 #[cfg(all(test, unix))]
 pub(super) use command::{chosen_model, APPROVAL_SETTINGS_FILE};
 use drive::{drive, Outcome};
-use failures::approvals_unverified;
 pub(super) use failures::{
     credential_refused, fatal_reason, not_connected, read_stderr_tail, startup_error,
     CREDENTIAL_REFUSED,

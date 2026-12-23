@@ -237,8 +237,8 @@ use passwords::commands::trash::{
 use passwords::commands::usage::passwords_item_usage;
 use providers::capabilities::set_model_user_capabilities;
 use providers::connect::{
-    cancel_cli_delegate_connect, cli_delegate_unverified_approvals, connect_cli_delegate,
-    submit_cli_delegate_code, DelegateConnectState,
+    cancel_cli_delegate_connect, connect_cli_delegate, submit_cli_delegate_code,
+    DelegateConnectState,
 };
 use providers::provider_models::{
     add_provider_model, remove_provider_model, rename_provider_model, set_provider_models_hidden,
@@ -246,6 +246,7 @@ use providers::provider_models::{
 use providers::provider_settings::{set_provider_display_name, set_provider_enabled};
 use providers::set_connection::set_provider_connection;
 use providers::sign_out::sign_out_cli_delegate;
+use providers::unverified::cli_delegate_unverified_approvals;
 use providers::{
     add_provider, delete_provider, list_provider_models, list_providers, refresh_provider_models,
 };

@@ -29,6 +29,10 @@ pub(in super::super) async fn spawn_claude_invocation(
     // The model as a subject of the agent profiles (`<provider id>:<remote id>`).
     model: String,
 ) -> Result<AdapterStream, AdapterError> {
+    // A version that is not tested starts only where nothing has to be asked (spec 122 FR-010).
+    if req.autonomy_mode != AutonomyMode::Ungated && !runtime.approvals_verified {
+        return Err(super::super::approvals_unverified(DelegateVendor::Claude));
+    }
     let token = super::super::decode_claude_oauth_token(&credentials)?;
 
     // Disposable per-invocation CLAUDE_CONFIG_DIR + cwd (spec 007-cli-delegate
