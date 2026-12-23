@@ -28,7 +28,7 @@ use crate::chat::events::{
     EVENT_TOOL_PERMISSION_REQUEST,
 };
 use crate::chat::reply_language::ReplyLanguage;
-use crate::chat::send::{start_turn, SendMessageResult, StartTurn};
+use crate::chat::send::{start_turn_with_cancel, SendMessageResult, StartTurn};
 use crate::chat::session::ChatState;
 use crate::error::{HaexError, Result};
 use crate::storage::chat_threads::ThreadOrigin;
@@ -289,7 +289,8 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
         }
         let _ = window.emit(name, payload);
     });
-    let result = start_turn(
+    let cancel = turn.cancel.clone();
+    let result = start_turn_with_cancel(
         app,
         StartTurn {
             thread_id: turn.thread_id,
@@ -304,8 +305,13 @@ pub async fn start(app: &AppHandle, turn: VoiceTurn, sink: Sink) -> Result<Start
             attachments: Vec::new(),
             emit,
         },
+        cancel.clone(),
     )
-    .await?;
+    .await;
+    if cancel.is_cancelled() {
+        return Ok(Started::Cancelled);
+    }
+    let result = result?;
     sink(Output::Event(Event::ThreadStarted(result.thread_id)));
     Ok(Started::Running(result))
 }

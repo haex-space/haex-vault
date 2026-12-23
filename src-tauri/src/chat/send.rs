@@ -52,6 +52,17 @@ pub use turn_args::{Emit, SendMessageResult, StartTurn};
 /// Persists the user message, starts the first step and spawns the rest of the turn; returns the
 /// ids the caller follows the turn by. The assistant message is inserted on completion.
 pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageResult> {
+    start_turn_with_cancel(app, turn, CancellationToken::new()).await
+}
+
+/// Starts a turn with a token owned by its caller. The voice assistant uses this so stopping a
+/// round also cancels admission while Chat is still waiting for a provider update lock and has not
+/// returned the chat turn id yet.
+pub(crate) async fn start_turn_with_cancel(
+    app: &AppHandle,
+    turn: StartTurn,
+    cancel_token: CancellationToken,
+) -> Result<SendMessageResult> {
     if turn.idempotency_key.trim().is_empty() {
         return Err(HaexError::InvalidIdempotencyKey);
     }
@@ -63,7 +74,6 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     // will write, which the key already fixes (`derive_message_ids`); a retried send of a running
     // turn finds that id taken and is refused without touching the live turn's token (spec 068 R1).
     let db = state.database()?;
-    let cancel_token = CancellationToken::new();
     let turn_id = derive_message_ids(&turn.idempotency_key).1;
     // Reserve cancellation before the first await, including DB staging.
     let permit = chat.begin_turn(turn_id, turn.thread_id, cancel_token.clone());
