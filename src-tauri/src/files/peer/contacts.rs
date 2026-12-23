@@ -19,6 +19,7 @@ use crate::passwords::clock;
 use crate::sync::keys::hex;
 use crate::sync::presence::endpoint_addr_of;
 use crate::vault_gate::VaultDb;
+use crate::HaexError;
 
 /// How long a contact's devices get to answer (FR-008: then "nicht erreichbar").
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(10);
@@ -62,12 +63,13 @@ fn failed(error: crate::error::HaexError) -> FilesError {
 fn view(
     contact_id: String,
     card: &SignedCard,
+    contact_name: String,
     rows: Vec<ReceivedShare>,
     links: Option<&Connections>,
 ) -> FilesContactShares {
     FilesContactShares {
         contact_id,
-        contact_name: card.card.name.clone(),
+        contact_name,
         vault_pubkey: hex(&card.card.vault),
         shares: rows
             .into_iter()
@@ -99,7 +101,12 @@ pub async fn known(
                     continue;
                 }
                 let rows = received::of_vault(q, &hex(&card.card.vault))?;
-                found.push((contact_id, card, rows));
+                let contact_name = match crate::contacts::store::load(q, &contact_id) {
+                    Ok(contact) => contact.name,
+                    Err(HaexError::ContactsNotFound) => continue,
+                    Err(error) => return Err(error.into()),
+                };
+                found.push((contact_id, card, contact_name, rows));
             }
             Ok(found)
         })
@@ -107,7 +114,9 @@ pub async fn known(
         .map_err(failed)?;
     let mut contacts: Vec<FilesContactShares> = found
         .into_iter()
-        .map(|(contact_id, card, rows)| view(contact_id, &card, rows, links))
+        .map(|(contact_id, card, contact_name, rows)| {
+            view(contact_id, &card, contact_name, rows, links)
+        })
         .collect();
     contacts.sort_by_cached_key(|contact| contact.contact_name.to_lowercase());
     Ok(contacts)
@@ -121,7 +130,7 @@ pub async fn query(
     contact_id: String,
 ) -> Result<FilesContactShares, FilesError> {
     let id = contact_id.clone();
-    let (card, addresses) = db
+    let (card, addresses, contact_name) = db
         .read(move |q| {
             let Some(card) = cards::stored_of_contact(q, &id)? else {
                 return Ok(None);
@@ -131,7 +140,12 @@ pub async fn query(
             }
             // The devices of all stored cards of the vault, not of one (spec 060).
             let addresses = cards::addresses(q, &card.card.vault)?;
-            Ok(Some((card, addresses)))
+            let contact_name = match crate::contacts::store::load(q, &id) {
+                Ok(contact) => contact.name,
+                Err(HaexError::ContactsNotFound) => return Ok(None),
+                Err(error) => return Err(error.into()),
+            };
+            Ok(Some((card, addresses, contact_name)))
         })
         .await
         .map_err(failed)?
@@ -170,7 +184,7 @@ pub async fn query(
     })
     .await
     .map_err(failed)
-    .map(|rows| view(contact_id, &card, rows, Some(links)))
+    .map(|rows| view(contact_id, &card, contact_name, rows, Some(links)))
 }
 
 /// The id at its owner of the received share `storage_id`, which its requests name.

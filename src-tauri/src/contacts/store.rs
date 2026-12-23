@@ -1,7 +1,5 @@
 //! The SQL of the address book (spec 051, data-model.md). Only [`super::service`] calls it; the
-//! access checks happen there. Writes touch only the rows they name: a value row is updated in
-//! place and never deleted and inserted again, so a value of a kind this version does not know
-//! survives every edit (FR-007, research R3).
+//! access checks happen there. Writes keep unknown value kinds intact (FR-007, research R3).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -174,40 +172,9 @@ pub fn group_ids_if_exists(q: &mut impl Query, contact_id: &str) -> Result<Optio
     ))
 }
 
-/// One contact with its values and groups.
-pub fn load(q: &mut impl Query, contact_id: &str) -> Result<Contact> {
-    let row = q
-        .query_row(
-            &format!("{SELECT_CONTACT} WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM haex_contacts_values v WHERE v.contact_id = haex_contacts.id AND v.kind = ?2)"),
-            params![contact_id, MERGED_INTO_KIND],
-            contact_row,
-        )?
-        .ok_or(HaexError::ContactsNotFound)?;
-    let values = values_of(q, contact_id)?;
-    let texts = |kind: &str| -> Vec<String> {
-        values
-            .iter()
-            .filter(|value| value.kind == kind)
-            .map(|value| value.value.clone())
-            .collect()
-    };
-    let name = derived_name(&row.head, &texts(PHONE), &texts(EMAIL));
-    Ok(Contact {
-        id: row.id,
-        name,
-        head: row.head,
-        photo: row.photo,
-        origin: row.origin,
-        groups: groups_of(q, contact_id)?,
-        targets: targets::of(q, contact_id)?,
-        issues: targets::issues_of(q, contact_id)?,
-        card: super::card::received::of(q, contact_id)?,
-        is_self: ids::is_self(contact_id),
-        values,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    })
-}
+mod load;
+pub use load::load;
+pub(crate) use load::load_stored;
 
 /// Headers of every visible contact, put together from three queries.
 pub fn headers(q: &mut impl Query) -> Result<Vec<ContactHeader>> {
@@ -241,29 +208,29 @@ pub fn headers(q: &mut impl Query) -> Result<Vec<ContactHeader>> {
     let mut marks = targets::marks(q)?;
     let cards = super::card::received::with_cards(q)?;
     let hidden = super::card::received::hidden_contacts(q)?;
-    Ok(rows
-        .into_iter()
-        .map(|row| {
-            let (phones, emails) = texts.remove(&row.id).unwrap_or_default();
-            ContactHeader {
-                name: derived_name(&row.head, &phones, &emails),
-                groups: memberships.remove(&row.id).unwrap_or_default(),
-                given_name: row.head.given_name,
-                family_name: row.head.family_name,
-                organization: row.head.organization,
-                phones,
-                emails,
-                photo: row.photo,
-                origin_kind: row.origin.kind,
-                targets: marks.targets.remove(&row.id).unwrap_or_default(),
-                issue: marks.issues.remove(&row.id),
-                has_card: cards.contains(&row.id),
-                is_self: ids::is_self(&row.id),
-                blocked: hidden.contains(&row.id),
-                id: row.id,
-            }
-        })
-        .collect())
+    let mut headers = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (phones, emails) = texts.remove(&row.id).unwrap_or_default();
+        let head = super::names::with_generated_vault_name(q, &row.id, row.head)?;
+        headers.push(ContactHeader {
+            name: derived_name(&head, &phones, &emails),
+            groups: memberships.remove(&row.id).unwrap_or_default(),
+            given_name: head.given_name,
+            family_name: head.family_name,
+            organization: head.organization,
+            phones,
+            emails,
+            photo: row.photo,
+            origin_kind: row.origin.kind,
+            targets: marks.targets.remove(&row.id).unwrap_or_default(),
+            issue: marks.issues.remove(&row.id),
+            has_card: cards.contains(&row.id),
+            is_self: ids::is_self(&row.id),
+            blocked: hidden.contains(&row.id),
+            id: row.id,
+        });
+    }
+    Ok(headers)
 }
 
 /// Inserts a new contact row.

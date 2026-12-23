@@ -14,6 +14,7 @@ pub mod ids;
 pub mod kinds;
 pub mod maintenance;
 pub mod model;
+pub(crate) mod names;
 pub mod outside;
 pub mod phone;
 pub mod photos;
