@@ -5,11 +5,91 @@ PRAGMA defer_foreign_keys = ON;
 --> statement-breakpoint
 DROP TRIGGER claim_frame_targets_frame;
 --> statement-breakpoint
+DROP TRIGGER source_version_not_removed;
+--> statement-breakpoint
+DROP TRIGGER repository_version_requires_revision;
+--> statement-breakpoint
+DROP TRIGGER document_version_requires_size;
+--> statement-breakpoint
+DROP TRIGGER source_version_append_only;
+--> statement-breakpoint
+DROP TRIGGER source_version_removal_only;
+--> statement-breakpoint
 DROP TRIGGER full_copy_removal_records_hashes;
 --> statement-breakpoint
 DROP TRIGGER full_copy_extraction_removal_records_hashes;
 --> statement-breakpoint
 DROP TRIGGER proposal_immutable_columns;
+--> statement-breakpoint
+CREATE TABLE source_version_crdt09 (
+    id                 TEXT PRIMARY KEY NOT NULL,
+    source_id          TEXT NOT NULL REFERENCES source (id),
+    archive_hash       TEXT NOT NULL
+        CHECK (length(archive_hash) = 64 AND glob('*[^0-9a-f]*', archive_hash) = 0),
+    byte_size          INTEGER CHECK (byte_size >= 0),
+    content_type       TEXT CHECK (length(trim(content_type)) > 0),
+    retrieved_at       TEXT NOT NULL,
+    retrieved_from     TEXT NOT NULL,
+    acquired_on_device TEXT NOT NULL CHECK (length(trim(acquired_on_device)) > 0),
+    revision           TEXT,
+    page_count         INTEGER CHECK (page_count >= 1)
+);
+--> statement-breakpoint
+INSERT INTO source_version_crdt09
+    (id, source_id, archive_hash, byte_size, content_type, retrieved_at, retrieved_from,
+     acquired_on_device, revision, page_count)
+SELECT id, source_id, archive_hash, byte_size, content_type, retrieved_at, retrieved_from,
+       acquired_on_device, revision, page_count
+FROM source_version;
+--> statement-breakpoint
+DROP TABLE source_version;
+--> statement-breakpoint
+ALTER TABLE source_version_crdt09 RENAME TO source_version;
+--> statement-breakpoint
+CREATE UNIQUE INDEX source_version_merge ON source_version (source_id, archive_hash);
+--> statement-breakpoint
+CREATE INDEX source_version_source ON source_version (source_id);
+--> statement-breakpoint
+CREATE INDEX source_version_archive_hash ON source_version (archive_hash);
+--> statement-breakpoint
+CREATE TRIGGER source_version_not_removed BEFORE INSERT ON source_version
+WHEN EXISTS (
+    SELECT 1 FROM removed_content WHERE id = NEW.id AND kind = 'source_version')
+BEGIN
+    SELECT RAISE(ABORT, 'source_version: permanently removed');
+END;
+--> statement-breakpoint
+CREATE TRIGGER repository_version_requires_revision BEFORE INSERT ON source_version
+WHEN EXISTS (SELECT 1 FROM source WHERE id = NEW.source_id AND type = 'repository')
+  AND length(trim(coalesce(NEW.revision, ''))) = 0
+BEGIN
+    SELECT RAISE(ABORT, 'source_version: repository revision is required');
+END;
+--> statement-breakpoint
+CREATE TRIGGER document_version_requires_size BEFORE INSERT ON source_version
+WHEN EXISTS (SELECT 1 FROM source WHERE id = NEW.source_id AND type <> 'repository')
+  AND NEW.byte_size IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'source_version: the byte size is required');
+END;
+--> statement-breakpoint
+CREATE TRIGGER source_version_append_only BEFORE UPDATE ON source_version
+WHEN NEW.id IS NOT OLD.id OR NEW.source_id IS NOT OLD.source_id
+  OR NEW.archive_hash IS NOT OLD.archive_hash OR NEW.byte_size IS NOT OLD.byte_size
+  OR NEW.content_type IS NOT OLD.content_type OR NEW.retrieved_at IS NOT OLD.retrieved_at
+  OR NEW.retrieved_from IS NOT OLD.retrieved_from
+  OR NEW.acquired_on_device IS NOT OLD.acquired_on_device OR NEW.revision IS NOT OLD.revision
+  OR NEW.page_count IS NOT OLD.page_count
+BEGIN
+    SELECT RAISE(ABORT, 'source_version: append-only, a changed re-fetch is a new version');
+END;
+--> statement-breakpoint
+CREATE TRIGGER source_version_removal_only BEFORE DELETE ON source_version
+WHEN NOT EXISTS (
+    SELECT 1 FROM removed_content WHERE id = OLD.id AND kind = 'source_version')
+BEGIN
+    SELECT RAISE(ABORT, 'source_version: append-only, only permanent removal deletes');
+END;
 --> statement-breakpoint
 CREATE TABLE wiki_crdt09 (
     id        TEXT PRIMARY KEY NOT NULL,
