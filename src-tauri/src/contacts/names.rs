@@ -13,6 +13,21 @@ pub(crate) fn with_generated_vault_name(
     contact_id: &str,
     mut head: Head,
 ) -> Result<Head> {
+    // `name_for` cannot generate defaults when any user-provided name part is present. Avoid
+    // looking up and verifying the card again for the common named-contact path.
+    let has_name_parts = [
+        &head.name_prefix,
+        &head.given_name,
+        &head.middle_name,
+        &head.family_name,
+        &head.name_suffix,
+    ]
+    .into_iter()
+    .any(|part| part.as_deref().is_some_and(|value| !value.trim().is_empty()));
+    if has_name_parts {
+        return Ok(head);
+    }
+
     let vault = if ids::is_self(contact_id) {
         crate::sync::keys::vault_pubkey(q)?
     } else {
