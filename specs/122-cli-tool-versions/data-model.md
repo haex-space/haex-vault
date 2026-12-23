@@ -25,7 +25,7 @@ Order of judgement: blocked, below minimum, tested, untested. Approvals are veri
 | File under `cli-tools/<vendor>/` | Content                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------- |
 | `latest.json`                    | `{ "version": "2.1.357", "checkedAt": <seconds since 1970> }`; reused for one hour |
-| `selected`                       | the version chosen by the user; written after a successful install or go back      |
+| `selected`                       | the version chosen by the user; written after an install or choice while a higher version is installed, removed otherwise and on go back      |
 | `<version>/install.json`         | unchanged; its artifact hash is what the rating compares                           |
 
 ## Status (additions to `CliToolStatus`)

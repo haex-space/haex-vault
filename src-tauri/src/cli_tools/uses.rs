@@ -99,9 +99,9 @@ impl Lease {
         }
     }
 
-    /// Whether a folder of a newer version lies next to this one: this lease may be the last
-    /// claim on a fallback that is waiting for deletion. A directory listing, no more.
-    fn newer_version_exists(&self) -> bool {
+    /// Whether a folder of another version lies next to this one: this lease may be the last
+    /// claim on a version that is waiting for deletion. A directory listing, no more.
+    fn another_version_exists(&self) -> bool {
         let Ok(mine) = semver::Version::parse(&self.version) else {
             return false;
         };
@@ -111,7 +111,7 @@ impl Lease {
             .flatten()
             .filter_map(|entry| entry.file_name().into_string().ok())
             .filter_map(|name| semver::Version::parse(&name).ok())
-            .any(|version| version > mine)
+            .any(|version| version != mine)
     }
 }
 
@@ -134,7 +134,7 @@ impl Drop for Lease {
             last
         };
         if last
-            && self.newer_version_exists()
+            && self.another_version_exists()
             && prune(&self.vendor_dir, &self.vendor, self.host) > 0
         {
             self.notify();

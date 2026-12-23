@@ -9,11 +9,14 @@ use std::sync::Arc;
 use semver::Version;
 use tauri::{AppHandle, Emitter, State};
 
-use super::catalog::{Catalog, VendorDefinition};
+use super::catalog::{Artifact, Catalog, VendorDefinition};
+use super::commands_updates;
 use super::install::{self, InstallContext, InstallError, Phase, Progress};
-use super::installed::{self, Resolution};
+use super::installed::{self, Found, Resolution};
 use super::platform::{self, PlatformKey};
+use super::rating::{self, Rating};
 use super::runtime::DelegateTools;
+use super::selection;
 use super::status::{self, CliToolChanged, CliToolPhase, CliToolProgress, CliToolStatus};
 use super::uses;
 use crate::error::{HaexError, Result};
@@ -28,7 +31,7 @@ fn registry_key(vendor: &str) -> String {
     format!("cli-tool:{vendor}")
 }
 
-fn ensure_available() -> Result<()> {
+pub(super) fn ensure_available() -> Result<()> {
     if crate::platform::capabilities().cli_delegates {
         Ok(())
     } else {
@@ -39,7 +42,7 @@ fn ensure_available() -> Result<()> {
     }
 }
 
-fn failed(error: InstallError) -> HaexError {
+pub(super) fn failed(error: InstallError) -> HaexError {
     HaexError::InvalidInput {
         reason: error.to_string(),
     }
@@ -57,7 +60,7 @@ pub(crate) fn status_of_all(
         .collect()
 }
 
-fn status_of(
+pub(super) fn status_of(
     tools: &DelegateTools,
     running: &DownloadRegistry,
     vendor_id: &str,
@@ -117,7 +120,6 @@ pub(crate) fn plan_for_host(
     host: Option<PlatformKey>,
     avx2: bool,
 ) -> std::result::Result<Plan, InstallError> {
-    let vendor_id = vendor.vendor.as_str();
     if vendor.versions.is_empty() {
         return Err(InstallError::NoTestedVersion);
     }
@@ -141,23 +143,49 @@ pub(crate) fn plan_for_host(
             (found.version, found.platform, found.artifact)
         }
     };
-    let artifact = artifact.clone();
+    let version = entry.version.clone();
+    plan_selected(tools, vendor, host, version, platform, artifact.clone())
+}
 
+/// The plan for a program that is decided: a listed one, or one the vendor's signed manifest
+/// names (spec 122).
+pub(crate) fn plan_selected(
+    tools: &DelegateTools,
+    vendor: &VendorDefinition,
+    host: PlatformKey,
+    version: String,
+    platform: PlatformKey,
+    artifact: Artifact,
+) -> std::result::Result<Plan, InstallError> {
+    let vendor_id = vendor.vendor.as_str();
     let vendor_dir = tools.paths().cli_tool_dir(tools.vault(), vendor_id);
     let mut found = installed::scan(&vendor_dir, vendor, Some(host));
     if let Resolution::Usable(current) = installed::resolve_found(&found) {
         // An install never switches to an older version: that is the revert's job (FR-022).
-        let wanted = Version::parse(&entry.version).ok();
+        let wanted = Version::parse(&version).ok();
         let have = Version::parse(&current.version).ok();
-        if wanted.is_some() && have.is_some() && wanted <= have {
+        // Except from a version that is not tested back to a tested one (spec 122 FR-010).
+        let back_to_tested = wanted < have
+            && rating::rate(vendor, &version, None) == Rating::Tested
+            && rating::rate(vendor, &current.version, None) != Rating::Tested;
+        if back_to_tested {
+            if found.iter().any(|entry| {
+                matches!(entry, Found::Usable(installation) if installation.version == version)
+            }) {
+                selection::choose(&vendor_dir, &version).map_err(|e| InstallError::Io {
+                    reason: format!("keep the chosen version: {e}"),
+                })?;
+                return Ok(Plan::AlreadyInstalled);
+            }
+        } else if wanted.is_some() && have.is_some() && wanted <= have {
             return Ok(Plan::AlreadyInstalled);
         }
         // An update keeps the version in use as the way back until the new one is confirmed, so
         // a second one must wait: the way back would be gone, or unclear (FR-022).
-        if !current.confirmed && installed::previous_version(&found).is_some() {
+        if !back_to_tested && !current.confirmed && installed::previous_version(&found).is_some() {
             return Err(InstallError::UnconfirmedUpdate);
         }
-        if current.confirmed && installed::older_remains(&found) {
+        if !back_to_tested && current.confirmed && installed::older_remains(&found) {
             // A deletion that an earlier run's end or a failure left pending may be doable now.
             uses::prune(&vendor_dir, vendor, Some(host));
             found = installed::scan(&vendor_dir, vendor, Some(host));
@@ -168,7 +196,7 @@ pub(crate) fn plan_for_host(
     }
     Ok(Plan::Install(Box::new(InstallContext {
         vendor: Arc::new(vendor.clone()),
-        version: entry.version.clone(),
+        version,
         artifact,
         platform,
         vendor_dir,
@@ -188,7 +216,7 @@ fn phase_of(phase: Phase) -> CliToolPhase {
     }
 }
 
-fn emit_changed(app: &AppHandle, vendor: &str) {
+pub(super) fn emit_changed(app: &AppHandle, vendor: &str) {
     let _ = app.emit(
         EVENT_CHANGED,
         CliToolChanged {
@@ -219,6 +247,7 @@ pub async fn cli_tools_install(
     running: State<'_, DownloadRegistry>,
     vendor: String,
     version: Option<String>,
+    accept_untested: Option<bool>,
 ) -> Result<CliToolStatus> {
     ensure_available()?;
     let tools = super::tools_of_open_vault(&app, &state)?;
@@ -226,7 +255,9 @@ pub async fn cli_tools_install(
         .vendor(&vendor)
         .ok_or_else(|| failed(InstallError::UnknownVendor))?;
 
-    let context = match plan_install(&tools, &vendor, version.as_deref()).map_err(failed)? {
+    let accept = accept_untested.unwrap_or(false);
+    let plan = commands_updates::plan(&tools, definition, version.as_deref(), accept).await;
+    let context = match plan.map_err(failed)? {
         Plan::AlreadyInstalled => return Ok(status_of(&tools, &running, &vendor, definition)),
         Plan::Install(context) => context,
     };

@@ -152,3 +152,26 @@ async fn a_redirect_to_another_host_is_not_followed() {
         })
     );
 }
+
+#[tokio::test]
+async fn a_download_is_not_redirected_to_another_host() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/program"))
+        .respond_with(
+            ResponseTemplate::new(302).insert_header("location", "https://example.com/program"),
+        )
+        .mount(&server)
+        .await;
+    let dir = tempfile::TempDir::new().unwrap();
+    let client = super::client(&vendor(&server)).unwrap();
+    let address = format!("{}/program", server.uri());
+    let got = crate::models::download::download_with(
+        client,
+        &address,
+        dir.path().join("program"),
+        |_| {},
+    )
+    .await;
+    assert!(got.is_err_and(|error| error.to_string().contains("302")));
+}

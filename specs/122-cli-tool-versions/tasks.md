@@ -30,7 +30,7 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 - [x] T005 [US4] `cli_tools/vendor_release.rs`: ask `latest_url` (client name `haex`, redirects only to listed hosts;
       accept only a plain semver release of at most 32 characters), keep `latest.json` in the vendor folder for one hour
       unless forced; a failure leaves the earlier answer; tests with `stand_in.rs`
-- [ ] T006 [US4] Command `cli_tools_check_updates(vendor, force)` in `cli_tools/commands_updates.rs`, registered in
+- [x] T006 [US4] Command `cli_tools_check_updates(vendor, force)` in `cli_tools/commands_updates.rs`, registered in
       `lib.rs`, `command_list.rs` and wherever the command list is checked; emits `cli-tool-changed`; a vendor without
       `updates` makes no request; error `cli_tools.bad_answer`
 
@@ -41,12 +41,12 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 - [x] T007 [US1] In `vendor_release.rs`: fetch manifest and signature, verify with the catalog's key, require the asked
       version, build the artifact from `download_url` with the manifest's checksum and size; tests for good, tampered, wrong
       key, wrong version, missing platform
-- [ ] T008 [US1] `plan_for_host` in `cli_tools/commands.rs` (move the planning to a new file if it grows the file): an
+- [x] T008 [US1] `plan_for_host` in `cli_tools/commands.rs` (move the planning to a new file if it grows the file): an
       unlisted version only with `acceptUntested`, refused below minimum or blocked; errors `untested_not_accepted`,
       `below_minimum`, `blocked`, `signature_invalid`; without a version the newest tested one, as today
-- [ ] T009 [US1] A download that follows redirects only to listed hosts, in `models/download.rs`, used by the vendor
+- [x] T009 [US1] A download that follows redirects only to listed hosts, in `models/download.rs`, used by the vendor
       install; test with a redirect to another host
-- [ ] T010 [US1] `cli_tools/selection.rs`: the file `selected`; `installed.rs` resolves it first and falls back to the
+- [x] T010 [US1] `cli_tools/selection.rs`: the file `selected`; `installed.rs` resolves it first and falls back to the
       highest complete version; install and revert write it; `uses::prune` is relative to it; `inspect` judges an unlisted
       `linux-x64` by the vendor's listed versions, not as needing AVX2; tests
 - [ ] T011 [US1] `status.rs`: `rating`, `newestKnownVersion`, `newestKnownRating`, `checkedAt`, `measured`; the update is

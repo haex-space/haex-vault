@@ -212,6 +212,7 @@ macro_rules! command_list_with {
         cli_tools::commands::cli_tools_install,
         cli_tools::commands::cli_tools_cancel,
         cli_tools::commands::cli_tools_revert,
+        cli_tools::commands_updates::cli_tools_check_updates,
         cli_tools::commands::cli_tools_remove,
         model_download_check,
         e2e_stand_in_models,

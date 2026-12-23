@@ -21,6 +21,7 @@
 
 pub mod catalog;
 pub mod commands;
+pub mod commands_updates;
 pub mod containment;
 pub mod install;
 pub mod installed;
@@ -28,6 +29,7 @@ pub mod platform;
 pub mod rating;
 pub mod record;
 pub mod runtime;
+pub mod selection;
 pub mod stand_in;
 pub mod status;
 pub mod unpack;

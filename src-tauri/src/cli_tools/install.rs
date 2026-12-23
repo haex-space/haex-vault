@@ -25,6 +25,7 @@ use super::installed::{
 };
 use super::platform::PlatformKey;
 use super::record::Record;
+use super::selection;
 use crate::models::download_check;
 
 mod artifact;
@@ -424,6 +425,9 @@ async fn publish(ctx: &InstallContext, staging: &Path) -> Result<Installation, I
     .ok()
     .flatten();
     if let Some(installation) = validated {
+        // The installed version is the chosen one from now on (spec 122 FR-016).
+        selection::choose(&ctx.vendor_dir, &ctx.version)
+            .map_err(|e| io_error("keep the chosen version", e))?;
         if moved_aside {
             let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(aside)).await;
         }
