@@ -170,7 +170,7 @@ check_homebrew() {
   fi
   step "removing the app again" brew uninstall --cask "$token"
   cp "$previous" "$folder/Casks/$token.rb"
-  step "installing $(cask_version "$previous")" brew install --cask "$token"
+  step "installing $(cask_version "$previous")" brew install --cask "$tap/$token"
   cp "$cask" "$folder/Casks/$token.rb"
   step "the page's update command" run_commands "$commands/update.sh"
   installed=$(brew list --cask --versions "$token")
