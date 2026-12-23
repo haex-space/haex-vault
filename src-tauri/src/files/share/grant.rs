@@ -31,7 +31,7 @@ pub fn local_file(own: &OwnPlaces, path: &str) -> std::result::Result<LocalFile,
     }
     if super::super::peer::serve::roots::on_device(&stored).is_err() {
         return Err(FilesError::new(
-            FilesErrorCode::InvalidPath,
+            FilesErrorCode::Unsupported,
             "path cannot be served",
         ));
     }
@@ -40,7 +40,7 @@ pub fn local_file(own: &OwnPlaces, path: &str) -> std::result::Result<LocalFile,
     let metadata = std::fs::metadata(&real).map_err(|_| gone())?;
     if !metadata.is_file() {
         return Err(FilesError::new(
-            FilesErrorCode::InvalidPath,
+            FilesErrorCode::Unsupported,
             "not a regular file",
         ));
     }

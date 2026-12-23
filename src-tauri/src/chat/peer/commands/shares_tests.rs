@@ -125,7 +125,7 @@ async fn a_file_is_shared_and_its_card_leads_the_other_vault_to_it() {
         .expect("share");
 
     let sent = &listed(&anna, thread)[0];
-    assert_eq!(sent.text, None, "the card stands for the text");
+    assert!(sent.text.is_some(), "for a window that shows no cards");
     assert_eq!(sent.shares[0].name.as_deref(), Some("Urlaub.mp4"));
     assert_eq!(sent.shares[0].size, 3);
     assert_eq!(sent.shares[0].active, Some(true));
@@ -226,6 +226,44 @@ async fn a_retry_sends_once_and_two_files_get_a_card_each() {
         .filter_map(|card| card.name.clone())
         .collect();
     assert_eq!(names, ["a.mp4", "b.mp4"], "in the order picked");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_calls_with_one_key_give_access_only_to_the_file_of_the_message() {
+    let (anna, _ben, thread) = two_vaults().await;
+    anna.write("a.mp4", b"a");
+    anna.write("b.mp4", b"b");
+    let (first, second) = tokio::join!(
+        share(&anna, thread, EVENT, &["a.mp4"]),
+        share(&anna, thread, EVENT, &["b.mp4"])
+    );
+    assert_eq!(first.expect("one"), second.expect("the other"));
+    assert_eq!(written(&anna), [1, 1, 1, 1]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_path_shared_as_a_folder_is_refused() {
+    let (anna, _ben, thread) = two_vaults().await;
+    let was_folder = anna.write("Filme", b"now a file");
+    anna.share(&was_folder, FileShareItemKind::Folder, "Filme");
+    let error = share(&anna, thread, EVENT, &["Filme"])
+        .await
+        .expect_err("a folder share")
+        .to_string();
+    assert!(error.contains("chat.share.notAFile"), "{error}");
+    assert_eq!(written(&anna), [1, 0, 0, 0]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_with_a_blank_name_still_gets_a_card() {
+    let (anna, ben, thread) = two_vaults().await;
+    anna.write("\u{a0}", b"x");
+    share(&anna, thread, EVENT, &["\u{a0}"])
+        .await
+        .expect("share");
+    deliver(&anna, &ben, thread);
+    let got = &listed(&ben, thread)[0];
+    assert_eq!(got.shares[0].name.as_deref(), Some("file"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

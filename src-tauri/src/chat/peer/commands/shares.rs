@@ -187,8 +187,8 @@ async fn share_files(
     .map_err(unshareable)?;
     let me = me.clone();
     db.write(move |tx| {
-        // A concurrent retry may have queued the same event while files were resolved. Do not
-        // commit grants for cards that this transaction will not queue.
+        // Again under the write lock: a call with the same key may have come first, and this one must
+        // not leave access to files its message does not name.
         if let Some(message_id) = send::sent_already(tx, &me, thread_id, &event_id)? {
             return Ok(message_id);
         }
@@ -200,7 +200,7 @@ async fn share_files(
         let mut file_shares = Vec::with_capacity(files.len());
         for file in &files {
             let share = grant::add_reader(tx, &me.device_uuid, file, &peer, &shared_at)?;
-            file_shares.push(FileShareRef {
+            let card = FileShareRef {
                 share,
                 device: hex(&me.keys.endpoint_id),
                 name: file.name.clone(),
@@ -208,7 +208,11 @@ async fn share_files(
                     .unwrap_or("application/octet-stream")
                     .to_owned(),
                 size: file.size,
-            });
+            };
+            if !card.is_valid() {
+                return Err(refused("chat.file.unreadable").into());
+            }
+            file_shares.push(card);
         }
         let content = Content {
             text: &fallback_text(&locale, &files),
