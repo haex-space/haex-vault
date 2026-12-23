@@ -645,6 +645,15 @@
       "keyMissing": "Der Upload-Schlüssel fehlt im Passwort-Manager. Entferne ihn in den Chat-Einstellungen und lege einen neuen an.",
       "keySyncing": "Der Upload-Schlüssel ist noch nicht auf diesem Gerät angekommen. Versuche es gleich noch einmal."
     },
+    "share": {
+      "message": "Dateifreigabe: {files}",
+      "needsUpdate": "Zum Öffnen wird eine neuere Version von HaexVault gebraucht.",
+      "directOnly": "Dateien lassen sich nur in Unterhaltungen mit einem Kontakt freigeben.",
+      "noCard": "Für diesen Kontakt ist keine bestätigte Vault-Adresse gespeichert. Ohne sie lässt sich keine Datei für ihn freigeben.",
+      "tooMany": "Höchstens 10 Dateien auf einmal.",
+      "notAFile": "Hier lassen sich nur Dateien freigeben, keine Ordner.",
+      "ownData": "Die eigenen Daten von HaexVault lassen sich nicht freigeben."
+    },
     "error": {
       "tooLong": "Der Text ist zu lang (höchstens 1.000.000 Zeichen).",
       "tooLarge": "Die Nachricht ist zu groß.",
@@ -3043,6 +3052,7 @@
       },
       "peer": {
         "send": "Nachricht an Kontakt senden",
+        "shareFiles": "Dateien im Chat freigeben",
         "resend": "Nachricht erneut senden"
       },
       "request": {

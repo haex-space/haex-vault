@@ -4,6 +4,7 @@
 
 pub mod commands;
 pub mod device_access;
+pub mod grant;
 pub mod manage;
 pub mod received;
 pub mod served;

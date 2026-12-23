@@ -107,7 +107,7 @@ fn failed(error: crate::error::HaexError) -> FilesError {
     FilesError::new(FilesErrorCode::Unsupported, "the share could not be saved")
 }
 
-fn ensure_sharing_allowed(here: &Here<'_>) -> Result<(), FilesError> {
+pub(super) fn ensure_sharing_allowed(here: &Here<'_>) -> Result<(), FilesError> {
     if here.published_vault_restricted {
         return Err(FilesError::new(
             FilesErrorCode::Blocked,
@@ -347,7 +347,7 @@ async fn storage_root(
     Ok((entry.path, kind))
 }
 
-fn root_path(
+pub(super) fn root_path(
     own: &OwnPlaces,
     source: &SourceRef,
     path: &str,
@@ -384,7 +384,7 @@ pub(crate) fn may_receive(q: &mut impl Query, vault_pubkey: &str) -> crate::erro
 }
 
 /// A change made on the serving device itself is seen there at once (FR-026).
-fn served_here(
+pub(super) fn served_here(
     tx: &mut haex_crdt::CrdtTransaction<'_>,
     device: &str,
     share: &str,

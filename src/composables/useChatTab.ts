@@ -80,6 +80,12 @@ export function useChatTab(deps: {
       idempotencyKey: string,
       files: string[],
     ) => Promise<{ messageId: string }>
+    /** Shares files too large for a message and sends their cards (spec 125). */
+    shareFilesAsync: (
+      threadId: string,
+      paths: string[],
+      idempotencyKey: string,
+    ) => Promise<{ messageId: string }>
     resendAsync: (messageId: string) => Promise<unknown>
     refresh: () => Promise<void>
   }
@@ -303,6 +309,13 @@ export function useChatTab(deps: {
       String(input.text),
       String(input.idempotencyKey),
       Array.isArray(input.files) ? input.files.map(String) : [],
+    ),
+  )
+  handle('chat.peer.shareFiles', (input) =>
+    peer.shareFilesAsync(
+      String(input.threadId),
+      Array.isArray(input.paths) ? input.paths.map(String) : [],
+      String(input.idempotencyKey),
     ),
   )
   handle('chat.peer.resend', async (input) => {
