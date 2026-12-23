@@ -69,7 +69,7 @@ export function rowsOf(
   return listed
 }
 
-export type Counts = Omit<Summary, 'note'>
+export type Counts = Omit<Summary, 'note' | 'dropped'>
 
 export function countsOf(results: readonly ReportResult[]): Counts {
   const counts: Counts = {

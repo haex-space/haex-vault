@@ -279,4 +279,5 @@ fn the_report_shows_the_dropped_rows_and_keeps_them_out_of_the_summary() {
     assert_eq!(report.dropped_rows[0].count, 3);
     assert_eq!(report.summary.dropped, None);
     assert_eq!(report.summary.passed, 1);
+    assert!(to_text(&report).contains("Dropped rows\n  3 from ext-1: text too long\n"));
 }
