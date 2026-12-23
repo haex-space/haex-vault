@@ -21,8 +21,8 @@ pub const NATURAL_KEY_MERGE_INDEXES_0083: &str = r#"CREATE TABLE preferences_new
   value TEXT
 );
 --> statement-breakpoint
-INSERT INTO preferences_new (id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO preferences_new (id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, vault_device_uuid, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM preferences;
 --> statement-breakpoint
 DROP TABLE preferences;
@@ -43,8 +43,8 @@ CREATE TABLE vault_key_envelopes_new (
   authorization BLOB NOT NULL
 );
 --> statement-breakpoint
-INSERT INTO vault_key_envelopes_new (id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO vault_key_envelopes_new (id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, key_id, recipient, sender, envelope, device_list_hash, authorization, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM vault_key_envelopes;
 --> statement-breakpoint
 DROP TABLE vault_key_envelopes;
@@ -64,8 +64,8 @@ CREATE TABLE haex_passwords_pass_details_new (
   source_id TEXT
 );
 --> statement-breakpoint
-INSERT INTO haex_passwords_pass_details_new (id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO haex_passwords_pass_details_new (id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, item_id, pass_kind, start_date, start_at, start_zone, parent_id, source_id, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM haex_passwords_pass_details;
 --> statement-breakpoint
 DROP TABLE haex_passwords_pass_details;
@@ -83,8 +83,8 @@ CREATE TABLE haex_passwords_group_items_new (
   trashed_from_group_id TEXT
 );
 --> statement-breakpoint
-INSERT INTO haex_passwords_group_items_new (id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO haex_passwords_group_items_new (id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, item_id, group_id, trashed_from_group_id, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM haex_passwords_group_items;
 --> statement-breakpoint
 DROP TABLE haex_passwords_group_items;
@@ -104,8 +104,8 @@ CREATE TABLE haex_contacts_phone_runs_new (
   counts TEXT
 );
 --> statement-breakpoint
-INSERT INTO haex_contacts_phone_runs_new (id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO haex_contacts_phone_runs_new (id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, vault_device_uuid, state, paused_reason, last_run_at, counts, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM haex_contacts_phone_runs;
 --> statement-breakpoint
 DROP TABLE haex_contacts_phone_runs;
@@ -129,8 +129,8 @@ CREATE TABLE model_checks_new (
   finished_at INTEGER NOT NULL
 );
 --> statement-breakpoint
-INSERT INTO model_checks_new (id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO model_checks_new (id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, vault_device_uuid, model_id, check_name, verdict, matched_marker, duration_ms, completion_tokens, file_sha256, suite_version, support_version, finished_at, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM model_checks;
 --> statement-breakpoint
 DROP TABLE model_checks;
@@ -147,8 +147,8 @@ CREATE TABLE extension_kv_new (
   value TEXT NOT NULL
 );
 --> statement-breakpoint
-INSERT INTO extension_kv_new (id, vault_device_uuid, extension_id, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT id, vault_device_uuid, extension_id, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO extension_kv_new (id, vault_device_uuid, extension_id, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT id, vault_device_uuid, extension_id, key, value, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM extension_kv;
 --> statement-breakpoint
 DROP TABLE extension_kv;
@@ -168,8 +168,8 @@ pub const KNOWN_DEVICES_MERGE_INDEX_0084: &str = r#"CREATE TABLE known_devices_n
   first_seen INTEGER NOT NULL
 );
 --> statement-breakpoint
-INSERT INTO known_devices_new (installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync)
-  SELECT installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync
+INSERT INTO known_devices_new (installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync)
+  SELECT installation_uuid, vault_device_uuid, alias, first_seen, haex_hlc_no_sync, haex_column_hlcs_no_sync, haex_column_sigs_no_sync
   FROM known_devices;
 --> statement-breakpoint
 DROP TABLE known_devices;
