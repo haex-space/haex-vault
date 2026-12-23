@@ -105,8 +105,8 @@ Not covered:
 
 - Other programs. An agent with the right "operate" can use a terminal (FR-017b).
 - A subscription agent's own computer use. Spec 102 leaves Codex' `computer_use` on, so such an agent may already be able to
-  click in HaexVault's windows today, and HaexVault does not notice. The plan decides between switching it off once HaexVault
-  has its own tools and a proof for protected settings that no click can give (FR-035).
+  click in HaexVault's windows today, and HaexVault does not notice. FR-016c closes this. The plan decides between
+  switching it off, keeping its input apart, and a proof that no click can give (FR-035).
 
 ## R8: Spoken answers today
 
