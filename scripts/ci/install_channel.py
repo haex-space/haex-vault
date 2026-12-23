@@ -17,6 +17,7 @@ gives the older versions; whether the package file is there shows when the probe
 from __future__ import annotations
 
 import gzip
+import http.client
 import io
 import re
 import subprocess
@@ -40,6 +41,20 @@ INTERVAL_SECONDS = 30
 
 class NotServed(Exception):
     """The address did not answer with metadata; the text says what it answered."""
+
+
+# A file that is missing, cut off or half written while the repository is being published: asked again.
+# `ElementTree.ParseError` is a `SyntaxError`, `gzip.BadGzipFile` an `OSError`.
+UNREADABLE = (
+    NotServed,
+    OSError,
+    EOFError,
+    ValueError,
+    SyntaxError,
+    tarfile.TarError,
+    http.client.HTTPException,
+    subprocess.CalledProcessError,
+)
 
 
 def fetch(url: str) -> bytes:
@@ -132,7 +147,7 @@ def wait(method: str, channel: str, version: str, minutes: float) -> int:
             if version in versions:
                 print(f"{method} {channel} {observed}")
                 return 0
-        except NotServed as error:
+        except UNREADABLE as error:
             observed = f"did not answer: {error}"
         if time.monotonic() >= deadline:
             print(f"::error::{method} {channel} does not serve {version} after {minutes:g} min; it {observed}")
@@ -153,7 +168,7 @@ def main(argv: list[str]) -> int:
         return wait(argv[2], argv[3], argv[4], float(argv[5]))
     try:
         versions = served("apt" if argv[2] == "pacman" else argv[2], "stable")
-    except NotServed as error:
+    except UNREADABLE as error:
         print(f"::error::{argv[2]} stable did not answer: {error}", file=sys.stderr)
         return 1
     if not versions:

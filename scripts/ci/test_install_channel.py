@@ -81,6 +81,16 @@ class ServedVersionsTest(unittest.TestCase):
                 self.assertEqual(install_channel.wait("apt", "stable", "3.2.3", 0), 1)
             self.assertIn(f"::error::apt stable does not serve 3.2.3 after 0 min; {expected}", output.getvalue())
 
+    def test_half_published_metadata_is_waited_out_not_a_crash(self):
+        for method, content in (("dnf", b"<repomd"), ("pacman", b"not a tar file"), ("apt", b"\xff")):
+            output = io.StringIO()
+            with (
+                self.subTest(method),
+                mock.patch.object(install_channel, "fetch", lambda url, content=content: content),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(install_channel.wait(method, "stable", "3.2.3", 0), 1)
+            self.assertIn("it did not answer: ", output.getvalue())
 
     def test_previous_refuses_a_channel_that_names_no_version(self):
         for versions, status, printed in (([], 1, ""), (["3.2.2"], 0, "3.2.2\n"), (["3.2.3"], 0, "\n")):
