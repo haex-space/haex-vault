@@ -21,6 +21,8 @@ DROP TRIGGER full_copy_extraction_removal_records_hashes;
 --> statement-breakpoint
 DROP TRIGGER proposal_immutable_columns;
 --> statement-breakpoint
+DROP TRIGGER source_extraction_path_for_repositories;
+--> statement-breakpoint
 CREATE TABLE source_version_crdt09 (
     id                 TEXT PRIMARY KEY NOT NULL,
     source_id          TEXT NOT NULL REFERENCES source (id),
@@ -51,6 +53,14 @@ CREATE UNIQUE INDEX source_version_merge ON source_version (source_id, archive_h
 CREATE INDEX source_version_source ON source_version (source_id);
 --> statement-breakpoint
 CREATE INDEX source_version_archive_hash ON source_version (archive_hash);
+--> statement-breakpoint
+CREATE TRIGGER source_extraction_path_for_repositories BEFORE INSERT ON source_extraction
+WHEN (NEW.path IS NOT NULL) <> EXISTS (
+    SELECT 1 FROM source_version v JOIN source s ON s.id = v.source_id
+    WHERE v.id = NEW.source_version_id AND s.type = 'repository')
+BEGIN
+    SELECT RAISE(ABORT, 'source_extraction: a path names a repository file, and only that');
+END;
 --> statement-breakpoint
 CREATE TRIGGER source_version_not_removed BEFORE INSERT ON source_version
 WHEN EXISTS (
