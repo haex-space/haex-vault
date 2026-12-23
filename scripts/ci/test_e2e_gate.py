@@ -16,15 +16,34 @@ CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
 
 
 def gate_script() -> str:
-    match = re.search(
-        r"(?ms)^      - name: Require the end-to-end run to pass\n"
-        r"(?:(?!^      - name:|^  [\w-]+:).*(?:\n|$))*?"
-        r"^        run: \|\n((?:(?:          .*|)\n)+)",
-        CI,
-    )
-    if not match:
+    lines = CI.splitlines()
+    try:
+        job_start = lines.index("  e2e:")
+        job_end = next(
+            i for i in range(job_start + 1, len(lines))
+            if lines[i].startswith("  ") and not lines[i].startswith("    ") and lines[i].endswith(":")
+        )
+        step_start = lines.index(
+            "      - name: Require the end-to-end run to pass", job_start, job_end
+        )
+        step_end = next(
+            (
+                i for i in range(step_start + 1, job_end)
+                if lines[i].startswith("      - name:")
+            ),
+            job_end,
+        )
+        run_start = next(
+            i for i in range(step_start + 1, step_end) if lines[i] == "        run: |"
+        )
+    except (ValueError, StopIteration):
         raise AssertionError("ci.yml: the step of the gate job `e2e` was not found")
-    return match.group(1)
+    script = []
+    for line in lines[run_start + 1 : step_end]:
+        if line and not line.startswith("          "):
+            break
+        script.append(line[10:] if line else "")
+    return "\n".join(script)
 
 
 def gate(changes="success", full="false", rust="true", shards="skipped", smoke="skipped") -> bool:

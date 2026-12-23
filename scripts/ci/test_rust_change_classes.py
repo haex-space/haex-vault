@@ -17,14 +17,18 @@ ROOT = Path(__file__).resolve().parents[2]
 def rust_loop() -> str:
     """The loop of the `changes` job that sets `rust`, reading paths from stdin."""
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    match = re.search(r"^ *rust=false\n(.*?^ *done) < <\(git diff[^\n]*\n", workflow, re.S | re.M)
+    match = re.search(
+        r"^          rust=false\n(.*?^          done <<< \"\$changed_paths\")\n",
+        workflow,
+        re.S | re.M,
+    )
     if not match:
         raise AssertionError("ci.yml: the loop that sets `rust` was not found")
     return match.group(1)
 
 
 def runs_rust(paths: list[str]) -> bool:
-    script = f'rust=false\n{rust_loop()}\necho "$rust"\n'
+    script = f'changed_paths=$(cat)\nrust=false\n{rust_loop()}\necho "$rust"\n'
     result = subprocess.run(
         ["bash", "-c", script], input="\n".join(paths) + "\n", capture_output=True, text=True, check=True
     )
