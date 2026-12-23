@@ -293,7 +293,7 @@ test('the profile page can save every rights group through its action (spec 083 
   )
   assert.deepEqual(
     validate(action.input, {
-      id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+      id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c', expectedRights: rightsOf(draft({})),
       rights,
     }),
     { ok: true },
@@ -301,7 +301,7 @@ test('the profile page can save every rights group through its action (spec 083 
   // Every group off, the least a profile can hold.
   assert.deepEqual(
     validate(action.input, {
-      id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c',
+      id: '1f6a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c', expectedRights: rightsOf(draft({})),
       rights: rightsOf(draft({})),
     }),
     { ok: true },
@@ -410,7 +410,7 @@ function profileTakes(rights: BrowserRights | null) {
   )
   assert.ok(action)
   return validate(action.input, {
-    id: 'a-profile',
+    id: 'a-profile', expectedRights: { operate: {} },
     rights: { operate: {}, browser: rights },
   })
 }
