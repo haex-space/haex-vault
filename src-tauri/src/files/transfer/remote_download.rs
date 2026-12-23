@@ -1,17 +1,24 @@
 //! Down from a storage or another device into a folder of this device (FR-020): into a part file
 //! beside the target, renamed at the end.
 
-use std::io::Write;
+use std::io::{Seek, Write};
 use std::path::Path;
 
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncRead, AsyncReadExt};
 
+use super::resume::{self, Got, ResumingRead};
 use super::{soon, Run, Stop};
 use crate::files::local::ops::io_error;
 use crate::files::storage_source::{storage_error, StorageFiles};
 use crate::files::transfer::local::CHUNK;
 use crate::files::FilesError;
 use crate::remote_storage::StorageError;
+
+/// Where the bytes of a file come from.
+enum Source<'f> {
+    Plain(Box<dyn AsyncRead + Send + Unpin>),
+    Resuming(ResumingRead<'f>),
+}
 
 impl Run<'_, '_> {
     /// Fills a part file beside `path` with `fetch` and renames it at the end.
@@ -38,6 +45,7 @@ impl Run<'_, '_> {
         result
     }
 
+    /// Reads the `size` bytes of `key` into the part file `part`.
     pub(super) fn fetch(
         &mut self,
         files: &StorageFiles,
@@ -45,21 +53,39 @@ impl Run<'_, '_> {
         size: u64,
         part: &Path,
     ) -> Result<(), Stop> {
-        let mut reader = self.retried(|| {
-            self.handle.block_on(
-                files
-                    .store()
-                    .get_range(files.access(), key, 0, size, soon()),
-            )
-        })?;
+        let mut source = if resume::waits(self.hooks, files) {
+            Source::Resuming(ResumingRead::new(files, key, size))
+        } else {
+            Source::Plain(self.retried(|| {
+                self.handle.block_on(
+                    files
+                        .store()
+                        .get_range(files.access(), key, 0, size, soon()),
+                )
+            })?)
+        };
+        let before = self.done.bytes;
         let mut out = std::fs::File::create(part).map_err(|error| io_error(error, part))?;
         let mut buf = vec![0u8; CHUNK];
         loop {
             self.check()?;
-            let read = self
-                .handle
-                .block_on(reader.read(&mut buf))
-                .map_err(|_| Stop::Failed(storage_error(StorageError::Network)))?;
+            let read = match &mut source {
+                Source::Plain(reader) => self
+                    .handle
+                    .block_on(reader.read(&mut buf))
+                    .map_err(|_| Stop::Failed(storage_error(StorageError::Network)))?,
+                Source::Resuming(reader) => match reader.read(self, &mut buf)? {
+                    Got::Bytes(read) => read,
+                    Got::Restart => {
+                        out.set_len(0)
+                            .and_then(|()| out.rewind())
+                            .map_err(|error| io_error(error, part))?;
+                        self.done.bytes = before;
+                        self.report();
+                        continue;
+                    }
+                },
+            };
             if read == 0 {
                 break;
             }

@@ -10,6 +10,7 @@
 //!   more than one part in memory.
 //! - A network error is tried again after 1, 2 and 4 seconds, then the transfer fails and can be
 //!   started again (FR-025).
+//! - A copy from another device into a folder of this one waits for it instead (spec 125 FR-012).
 //! - A folder onto a folder merges; only files ask about a taken name.
 
 use std::io::Read;
@@ -40,6 +41,8 @@ pub const RETRIES: [Duration; 3] = [
 
 /// How long one call may take; a part of 8 MiB on a slow line needs a while.
 pub(super) const CALL: Duration = Duration::from_secs(5 * 60);
+
+pub use resume::WAITS;
 
 pub use super::remote_plan::{prepare_remote, Plan, RemoteJob, Side};
 use super::remote_plan::{remove_empty, EncSource, EncTarget, Item};
@@ -287,7 +290,11 @@ impl Run<'_, '_> {
             };
             let before = self.done.bytes;
             match self.send(item, &place) {
-                Err(Stop::Failed(error)) if error.code == FilesErrorCode::Conflict => {
+                // On this device only the source can have changed, which no choice of a name solves.
+                Err(Stop::Failed(error))
+                    if error.code == FilesErrorCode::Conflict
+                        && !matches!(place, Place::Device(_)) =>
+                {
                     self.done.bytes = before;
                     if !self.after_conflict(item, place)? {
                         self.skipped(item);
@@ -434,6 +441,8 @@ mod download;
 mod encrypted;
 #[path = "remote_encrypted_move.rs"]
 mod encrypted_move;
+#[path = "remote_resume.rs"]
+mod resume;
 #[path = "remote_upload.rs"]
 mod upload;
 

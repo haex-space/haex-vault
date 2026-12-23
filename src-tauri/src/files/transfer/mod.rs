@@ -122,6 +122,14 @@ pub enum TransferEvent {
     Paused {
         paused: bool,
     },
+    /// The device it copies from is out of reach; the transfer waits and goes on by itself (spec 125
+    /// FR-012).
+    Waiting {
+        waiting: bool,
+    },
+    /// The source cannot go on safely after a break, so the file started again from zero (spec 125
+    /// FR-013).
+    Restarted,
     Done,
     Cancelled,
     /// May start again with [`TransferManager::retry`].
