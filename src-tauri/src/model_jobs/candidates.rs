@@ -32,12 +32,12 @@ pub(crate) struct Candidate {
 }
 
 /// The models of the vault that can take a job: the chat models of every provider that is switched
-/// on, whatever their source (spec 055 FR-031, spec 121 FR-013): a local one, one with an address, a
+/// on and, for a subscription, signed in, whatever their source (spec 055 FR-031, spec 121 FR-013): a local one, one with an address, a
 /// connected subscription. A model the person hid is none of them (spec 121 FR-021).
 pub(crate) fn job_models(q: &mut impl Query) -> Result<Vec<JobModel>> {
     let providers: HashMap<Uuid, Provider> = list_providers(q)?
         .into_iter()
-        .filter(|p| p.capability == ProviderCapability::Chat && p.enabled)
+        .filter(|p| p.capability == ProviderCapability::Chat && p.is_usable())
         .map(|p| (p.id, p))
         .collect();
     // A model the person hid is offered to no extension and no agent (spec 121 FR-021).

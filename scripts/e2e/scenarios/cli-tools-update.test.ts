@@ -178,7 +178,7 @@ scenario('cli-tools-update', { timeoutMs: 300_000 }, async (ctx) => {
       'no second update while the new version has not finished a run',
     )
     const revertLabel = await instance.exec<string>(
-      `return document.querySelector('[data-testid="cli-tool-revert-claude"]')?.textContent ?? ''`,
+      `return document.querySelector('[data-testid="cli-tool-revert-claude"]')?.getAttribute('aria-label') ?? ''`,
       [],
     )
     assert.ok(
