@@ -2,7 +2,7 @@
 // the wiki, show where a claim comes from, re-check a quote, offer knowledge and list proposals, and
 // the user's own decisions: a new page, a source's rating and a kept full copy. They run in Rust
 // (`runner: 'native'`, `src-tauri/src/brain/tools.rs`) for the built-in agent only; the three user
-// actions ask the user every call, in every permission mode. Permanent removal is no action. Pure,
+// actions ask the user every call outside Plan mode, which blocks changes. Permanent removal is no action. Pure,
 // relative `.ts` imports only.
 import type { ActionDefinition, JsonSchema } from './types.ts'
 

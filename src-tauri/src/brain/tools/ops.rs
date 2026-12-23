@@ -20,7 +20,6 @@ use super::{
     ADD_PAGE, ASK, KEEP_FULL_COPY, PROPOSALS, PROPOSE, RATE_SOURCE, SEARCH, VERIFY, WHERE_FROM,
 };
 use crate::chat::tools::native_action::NativeError;
-use crate::vault_gate::VaultDb;
 
 /// One call, its input read.
 #[derive(Debug, Clone, PartialEq)]
@@ -211,7 +210,7 @@ fn recorded_claim(recorded: &Recorded) -> Option<ClaimId> {
 }
 
 /// Runs `op` as `actor`. Blocks: it reads, fetches and writes through `db`.
-pub fn run(db: &VaultDb, env: &Env<'_>, actor: &Actor, op: Op) -> KbResult<Value> {
+pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbResult<Value> {
     use brain_kb::{full_copy, pages, proposals, propose, ratings, read, recheck};
     Ok(match op {
         Op::Ask { question, expert } => {
@@ -234,17 +233,30 @@ pub fn run(db: &VaultDb, env: &Env<'_>, actor: &Actor, op: Op) -> KbResult<Value
                 ))
             }
             Revalidation::Checked(_) => {
-                let view = Transactions::read(db, |r| read::quote_origin(r, env, actor, quote))?;
-                json::recheck_json(&view)
+                match Transactions::read(db, |r| read::quote_origin(r, env, actor, quote)) {
+                    Ok(view) => json::recheck_json(&view),
+                    Err(error) => {
+                        log::warn!(
+                            "knowledge re-check committed but origin lookup failed: {error}"
+                        );
+                        json!({ "rechecked": true, "origin": null })
+                    }
+                }
             }
         },
         Op::Propose(input) => {
             let parsed = Transactions::read(db, |r| json::proposal_input(r, actor, &input))?;
             let outcome = propose::propose(db, env, actor, parsed)?;
             let claim = match recorded_claim(&outcome.recorded) {
-                Some(id) => Some(Transactions::read(db, |r| {
-                    read::where_from(r, env, actor, id)
-                })?),
+                Some(id) => match Transactions::read(db, |r| read::where_from(r, env, actor, id)) {
+                    Ok(claim) => Some(claim),
+                    Err(error) => {
+                        log::warn!(
+                            "knowledge proposal recorded but claim enrichment failed: {error}"
+                        );
+                        None
+                    }
+                },
                 None => None,
             };
             json::proposal_json(&outcome, claim.as_ref())

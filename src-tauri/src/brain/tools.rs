@@ -4,8 +4,8 @@
 //!
 //! - Who calls: the read and propose actions run as the assistant, attributed to the model of the
 //!   running turn; `brain_add_page`, `brain_rate_source` and `brain_keep_full_copy` are the user's
-//!   decisions, run as the user and only after the user approved the call, in every permission mode
-//!   ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
+//!   decisions, run as the user and only after the user approved the call; Plan mode blocks these
+//!   changes ([`NativeExecutor::always_asking_action_ids`], contract rule 2). Agents outside haex-vault are
 //!   never offered any of them: the executor serves only the built-in agent until the rights group
 //!   `knowledge` of haex-brain T131 exists.
 //! - Fetching: the brain's permitted sources and, in front of them, the profile's browser rights
@@ -25,8 +25,10 @@ use brain_core::model_identity::ModelIdentity;
 use brain_core::settings::Settings;
 use brain_kb::{Env, KbError};
 use brain_sources::archive::SourcesError;
+use brain_store::db::{CrdtTransaction, Reader, Transactions};
 use brain_store::StoreError;
 use futures::future::BoxFuture;
+use haex_crdt::Error as CrdtError;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
@@ -47,6 +49,46 @@ use crate::instances::vault_paths::VaultPaths;
 use crate::mcp_server::grants::BrowserRights;
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
+
+#[derive(Debug, thiserror::Error)]
+#[error("knowledge action cancelled before its write committed")]
+struct ActionCancelled;
+
+/// Keeps cancellation at the transaction boundary: a blocking brain operation may finish its
+/// current read or fetch, but a write whose caller has stopped is rolled back.
+struct CancellableDb<'a> {
+    db: &'a VaultDb,
+    cancel: CancellationToken,
+}
+
+impl Transactions for CancellableDb<'_> {
+    fn read<R, E>(&self, f: impl FnOnce(&mut Reader<'_, '_>) -> Result<R, E>) -> Result<R, E>
+    where
+        E: From<StoreError> + std::error::Error + Send + Sync + 'static,
+    {
+        Transactions::read(self.db, f)
+    }
+
+    fn write<R, E>(&self, f: impl FnOnce(&mut CrdtTransaction<'_>) -> Result<R, E>) -> Result<R, E>
+    where
+        E: From<StoreError> + std::error::Error + Send + Sync + 'static,
+    {
+        Transactions::write(self.db, |tx| {
+            if self.cancel.is_cancelled() {
+                return Err(cancelled_error());
+            }
+            let value = f(tx)?;
+            if self.cancel.is_cancelled() {
+                return Err(cancelled_error());
+            }
+            Ok(value)
+        })
+    }
+}
+
+fn cancelled_error<E: From<StoreError>>() -> E {
+    StoreError::Crdt(CrdtError::consumer(ActionCancelled)).into()
+}
 
 mod grant;
 mod ops;
@@ -245,7 +287,7 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         action_id: &str,
         input: Value,
         call: &NativeCall,
-        _cancel: &CancellationToken,
+        cancel: &CancellationToken,
     ) -> Result<NativeReply, NativeError> {
         builtin_only(call)?;
         let op = ops::parse_op(action_id, input).unwrap_or_else(|| {
@@ -267,7 +309,11 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
         };
         let open = self.env.open_vault(&db).await.map_err(internal)?;
         let slot = Arc::clone(&self.ports);
+        let cancel = cancel.clone();
         let result = tauri::async_runtime::spawn_blocking(move || {
+            if cancel.is_cancelled() {
+                return Err(NativeError::new("cancelled", "knowledge action cancelled"));
+            }
             let cached = ports_for(&slot, open)?;
             let base = cached.ports.env();
             let permit = GrantedPermit {
@@ -278,7 +324,9 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
                 permit: &permit,
                 ..base
             };
-            ops::run(&db, &env, &actor, op).map_err(|error| refused(error, browser.as_ref()))
+            let cancellable = CancellableDb { db: &db, cancel };
+            ops::run(&cancellable, &env, &actor, op)
+                .map_err(|error| refused(error, browser.as_ref()))
         })
         .await
         .map_err(internal)??;

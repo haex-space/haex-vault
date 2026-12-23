@@ -142,8 +142,8 @@ pub trait NativeExecutor: Send + Sync {
         &[]
     }
 
-    /// The action ids whose every call needs the user's approval, in every permission mode, "Plan"
-    /// included: a decision that is the user's (haex-brain chat-tools contract rule 2).
+    /// The action ids whose every call needs the user's approval; Plan mode still blocks their
+    /// non-safe effects through the global permission policy.
     fn always_asking_action_ids(&self) -> &'static [&'static str] {
         &[]
     }
@@ -277,6 +277,10 @@ impl Tool for NativeActionTool {
         self.executor
             .always_asking_action_ids()
             .contains(&self.def.action_id.as_str())
+    }
+
+    fn plan_blocks_when_always_asking(&self) -> bool {
+        self.always_ask()
     }
 
     fn confirms_itself(&self) -> bool {

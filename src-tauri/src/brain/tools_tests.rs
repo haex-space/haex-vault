@@ -1,6 +1,7 @@
 //! Tests for the knowledge-base actions of the built-in agent (haex-brain T068).
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use brain_core::error::PortError;
@@ -26,6 +27,9 @@ use crate::chat::tools::Tool;
 use crate::mcp_server::grants::{
     default_rights, offers, OperateLevel, Reach, Rights, SiteGrant, SiteLevel,
 };
+use crate::passwords::test_support::open_test_vault;
+use crate::storage::query::Query;
+use crate::vault_gate::VaultGate;
 
 /// An app without an open vault: the calls tested here never reach it.
 struct NoVault;
@@ -93,6 +97,45 @@ fn the_scopes_split_every_action_once() {
 }
 
 #[test]
+fn a_cancellation_during_a_brain_write_rolls_back_the_transaction() {
+    let (_, database) = open_test_vault();
+    let db = VaultGate::new()
+        .vault_db(Arc::new(database))
+        .expect("vault handle");
+    let cancel = CancellationToken::new();
+    let cancellable = CancellableDb {
+        db: &db,
+        cancel: cancel.clone(),
+    };
+    let write_ran = AtomicBool::new(false);
+
+    let result: Result<(), KbError> = Transactions::write(&cancellable, |tx| {
+        tx.execute(
+            "CREATE TABLE cancelled_write_no_sync (id TEXT PRIMARY KEY NOT NULL)",
+            &[],
+        )
+        .map_err(|error| KbError::Store(StoreError::Crdt(error)))?;
+        write_ran.store(true, Ordering::SeqCst);
+        cancel.cancel();
+        Ok(())
+    });
+
+    assert!(result.is_err(), "cancelled writes must roll back");
+    assert!(write_ran.load(Ordering::SeqCst), "write closure should run");
+    let exists = db
+        .read_blocking(|reader| {
+            reader.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+                &[&"cancelled_write_no_sync"],
+                |row| row.get::<_, bool>(0),
+            )
+        })
+        .expect("read after rollback")
+        .unwrap_or(false);
+    assert!(!exists, "cancelled schema writes must roll back");
+}
+
+#[test]
 fn every_action_is_offered_to_the_built_in_agent() {
     let (executors, tools) = registered();
     let mut ids = executors.ids();
@@ -138,17 +181,14 @@ fn no_action_is_offered_to_an_external_agent() {
 }
 
 #[test]
-fn the_user_actions_are_never_auto_approved() {
+fn the_user_actions_require_approval_but_plan_still_blocks_their_writes() {
     let (_, tools) = registered();
     for tool in &tools {
         let user = USER_ACTION_IDS.contains(&tool.action_definition().unwrap().action_id.as_str());
         assert_eq!(tool.always_ask(), user, "{}", tool.name());
         if user {
-            for mode in [
-                PermissionMode::Manual,
-                PermissionMode::Auto,
-                PermissionMode::Plan,
-            ] {
+            assert!(tool.plan_blocks_when_always_asking());
+            for mode in [PermissionMode::Manual, PermissionMode::Auto] {
                 assert_eq!(
                     decide_call(mode, tool),
                     Decision::Ask,
@@ -156,6 +196,7 @@ fn the_user_actions_are_never_auto_approved() {
                     tool.name()
                 );
             }
+            assert_eq!(decide_call(PermissionMode::Plan, tool), Decision::Deny);
         }
     }
 }

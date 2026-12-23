@@ -108,14 +108,20 @@ impl FixtureWorld {
             },
             "browser_tabs_list" => ok(json!({ "tabs": [] })),
             // The knowledge base of haex-brain holds nothing yet: a question meets a gap.
-            "brain_ask" => ok(json!({
-                "claims": [],
-                "gaps": [format!(
-                    "the wiki holds no claim for: {}",
-                    str_arg(input, "question").unwrap_or_default().trim()
-                )],
-            })),
-            "brain_search" => ok(json!({ "claims": [], "gaps": [] })),
+            "brain_ask" => match str_arg(input, "expert") {
+                Some(expert) => error(format!("expert not found: {expert}")),
+                None => ok(json!({
+                    "claims": [],
+                    "gaps": [format!(
+                        "the wiki holds no claim for: {}",
+                        str_arg(input, "question").unwrap_or_default().trim()
+                    )],
+                })),
+            },
+            "brain_search" => match str_arg(input, "expert") {
+                Some(expert) => error(format!("expert not found: {expert}")),
+                None => ok(json!({ "claims": [], "gaps": [] })),
+            },
             "brain_where_from" => error("claim not found"),
             "brain_proposals" => ok(json!({ "proposals": [] })),
             "browser_page_read"
