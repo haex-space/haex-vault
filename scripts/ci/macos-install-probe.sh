@@ -140,8 +140,8 @@ write_previous_cask() { # <tap folder> <out>
     url="https://github.com/haex-space/haex-vault/releases/download/v$version/haexvault-$version-macos-aarch64.dmg"
     if grep -q 'haexvault-#{version}-macos-#{arch}.dmg' "$work/older.rb" && curl -fsSIL -o /dev/null "$url"; then
       cp "$work/older.rb" "$2"
+      return 0
     fi
-    return 0
   done
 }
 
