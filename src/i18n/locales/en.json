@@ -5545,6 +5545,18 @@
         "models": {
           "title": "Models",
           "description": "See, download and delete installed models"
+        },
+        "knowledgeRead": {
+          "title": "Read and check the knowledge base",
+          "description": "Ask and search the knowledge base, show sources and check quotes"
+        },
+        "knowledgePropose": {
+          "title": "Propose knowledge",
+          "description": "Offer claims with their sources and view proposals"
+        },
+        "knowledgeUser": {
+          "title": "Manage the knowledge base",
+          "description": "Create pages, rate sources and keep full copies; each call is confirmed individually"
         }
       }
     },

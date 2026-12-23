@@ -5545,6 +5545,18 @@
         "models": {
           "title": "Modelle",
           "description": "Installierte Modelle ansehen, laden und löschen"
+        },
+        "knowledgeRead": {
+          "title": "Wissensbasis lesen und prüfen",
+          "description": "Wissensbasis fragen, durchsuchen, Quellen anzeigen und Zitate prüfen"
+        },
+        "knowledgePropose": {
+          "title": "Wissen vorschlagen",
+          "description": "Aussagen mit Quellen vorschlagen und Vorschläge ansehen"
+        },
+        "knowledgeUser": {
+          "title": "Wissensbasis verwalten",
+          "description": "Seiten anlegen, Quellen bewerten und Vollkopien behalten; jeder Aufruf wird einzeln bestätigt"
         }
       }
     },

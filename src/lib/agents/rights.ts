@@ -95,7 +95,7 @@ export type Rights = {
   memory?: MemoryLevel
 }
 
-/** The scopes of "haex-vault bedienen" (Rust `grants::OPERATE_SCOPES`), in the order they are shown. */
+/** The profile-managed operate scopes (Rust `grants::PROFILE_OPERATE_SCOPES`), in display order. */
 export const OPERATE_SCOPES = [
   'wm.read',
   'wm.navigation',
@@ -105,6 +105,9 @@ export const OPERATE_SCOPES = [
   'settings.read',
   'settings.device',
   'settings.models',
+  'knowledge.read',
+  'knowledge.propose',
+  'knowledge.user',
 ] as const
 
 export type OperateScope = (typeof OPERATE_SCOPES)[number]
@@ -112,15 +115,17 @@ export type Level = OperateLevel | 'none'
 export type Levels = Record<OperateScope, Level>
 
 /**
- * What the window shows of "haex-vault bedienen": one row per topic, not per scope. The row's level
- * stands for every scope of the group, so "Chat" with "Lesen und ändern" is `chat.read` and
- * `chat.write` at `write`. The stored rights stay per scope; Rust knows no groups.
+ * One row per profile-rights topic, not per scope. A row's level stands for every scope of its
+ * group. The stored rights stay per scope; Rust knows no groups.
  */
 export const OPERATE_GROUPS = [
   { id: 'wm', scopes: ['wm.read', 'wm.navigation', 'wm.layout'] },
   { id: 'chat', scopes: ['chat.read', 'chat.write'] },
   { id: 'settings', scopes: ['settings.read', 'settings.device'] },
   { id: 'models', scopes: ['settings.models'] },
+  { id: 'knowledgeRead', scopes: ['knowledge.read'] },
+  { id: 'knowledgePropose', scopes: ['knowledge.propose'] },
+  { id: 'knowledgeUser', scopes: ['knowledge.user'] },
 ] as const satisfies ReadonlyArray<{
   id: string
   scopes: readonly OperateScope[]

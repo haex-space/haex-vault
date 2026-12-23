@@ -232,14 +232,18 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
                     brain_core::error::PortError::NotPermitted { locator }.into(),
                 ))
             }
-            Revalidation::Checked(_) => {
+            Revalidation::Checked(decisions) => {
+                let outcomes: Vec<_> = decisions
+                    .iter()
+                    .map(|decision| decision.outcome().as_str())
+                    .collect();
                 match Transactions::read(db, |r| read::quote_origin(r, env, actor, quote)) {
-                    Ok(view) => json::recheck_json(&view),
+                    Ok(view) => recheck_result(Some(json::recheck_json(&view)), &outcomes),
                     Err(error) => {
                         log::warn!(
                             "knowledge re-check committed but origin lookup failed: {error}"
                         );
-                        json!({ "rechecked": true, "origin": null })
+                        recheck_result(None, &outcomes)
                     }
                 }
             }
@@ -287,3 +291,18 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
         }
     })
 }
+
+fn recheck_result(origin: Option<Value>, outcomes: &[&str]) -> Value {
+    match origin {
+        Some(Value::Object(mut object)) => {
+            object.insert("rechecked".into(), Value::Bool(true));
+            object.insert("outcomes".into(), json!(outcomes));
+            Value::Object(object)
+        }
+        _ => json!({ "rechecked": true, "outcomes": outcomes, "origin": null }),
+    }
+}
+
+#[cfg(test)]
+#[path = "ops_tests.rs"]
+mod tests;

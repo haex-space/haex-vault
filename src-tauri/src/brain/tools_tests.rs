@@ -155,8 +155,12 @@ fn knowledge_actions_require_explicit_profile_rights_for_the_built_in_agent() {
             .operate
             .insert(scope.to_owned(), OperateLevel::Write);
     }
+    crate::mcp_server::grants::validate(&granted)
+        .expect("knowledge rights are valid profile rights");
+    let stored =
+        crate::mcp_server::grant_rows::rights_of(crate::mcp_server::grant_rows::rows_of(&granted));
     for tool in &tools {
-        assert!(permits(&granted, tool).is_ok(), "{}", tool.name());
+        assert!(permits(&stored, tool).is_ok(), "{}", tool.name());
     }
     let names: Vec<&str> = tools.iter().map(|tool| tool.name()).collect();
     for name in [
