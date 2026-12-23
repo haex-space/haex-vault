@@ -329,3 +329,48 @@ async fn a_part_sent_again_is_written_once() {
         b"abcdef"
     );
 }
+
+#[tokio::test]
+async fn a_bound_read_gives_only_the_version_it_names() {
+    let dir = tempfile::tempdir().expect("dir");
+    let root = dir.path().canonicalize().expect("root");
+    let path = root.join("film.mp4");
+    let write = |body: &str, age: u64| {
+        std::fs::write(&path, body).expect("write");
+        let at = std::time::SystemTime::now() - Duration::from_secs(age);
+        let file = std::fs::File::options().write(true).open(&path);
+        file.expect("open").set_modified(at).expect("time");
+    };
+    let (store, access) = (LocalStore::new(), access_of(&root));
+    let read = |start, expected: Option<String>| {
+        let (store, access) = (&store, &access);
+        async move {
+            let expected = expected.as_deref();
+            store
+                .read_version(access, "film.mp4", start, u64::MAX, expected, soon())
+                .await
+        }
+    };
+
+    write("0123456789", 0);
+    let young = read(0, None).await.expect("read");
+    assert_eq!(
+        young.etag, None,
+        "a write in the same moment could go unseen"
+    );
+
+    write("0123456789", 60);
+    let mark = read(0, None).await.expect("read").etag;
+    assert!(mark.is_some());
+    let mut rest = read(7, mark.clone()).await.expect("the same version");
+    let mut text = String::new();
+    rest.reader.read_to_string(&mut text).await.expect("bytes");
+    assert_eq!((rest.size, rest.len, text.as_str()), (10, 3, "789"));
+
+    write("abcdefghij", 30);
+    assert_eq!(
+        read(7, mark).await.err(),
+        Some(StorageError::Conflict),
+        "same size, another content"
+    );
+}

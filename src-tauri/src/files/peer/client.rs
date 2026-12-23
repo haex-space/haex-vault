@@ -23,6 +23,9 @@ pub struct PeerLink {
     connection: Connection,
     pub verified: Verified,
     pub welcome: Welcome,
+    /// What the serving device offers beyond the first version, as bits of
+    /// [`FEATURES`](crate::files::peer::wire::FEATURES).
+    pub features: u32,
 }
 
 impl PeerLink {
@@ -41,11 +44,12 @@ impl PeerLink {
 
     /// Runs the exchange on an open `connection`.
     pub async fn over(connection: Connection, local: &Local<'_>) -> Result<Self, DialError> {
-        let (verified, welcome) = handshake::dial(local, &connection).await?;
+        let (verified, welcome, features) = handshake::dial(local, &connection).await?;
         Ok(Self {
             connection,
             verified,
             welcome,
+            features,
         })
     }
 

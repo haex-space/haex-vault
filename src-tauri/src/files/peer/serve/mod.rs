@@ -41,6 +41,7 @@ use crate::files::peer::wire::{
 use crate::files::share::FEATURE;
 use crate::files::transfer::local::Removal;
 use crate::remote_storage::local::LocalStore;
+use crate::remote_storage::VersionedRead;
 use crate::sync::endpoint::NodeTasks;
 use crate::sync::foreign_auth::{Local, SeenGenerations};
 use crate::sync::keys::DeviceKeys;
@@ -238,17 +239,35 @@ async fn handle(ctx: &ServeContext, peer: &Peer, mut send: SendStream, mut recv:
             path,
             start,
             len,
+        }
+        | Op::ReadVersion {
+            share,
+            path,
+            start,
+            len,
+            ..
         } => {
+            let (versioned, expected) = match &request.op {
+                Op::ReadVersion { expected, .. } => (true, expected.as_deref()),
+                _ => (false, None),
+            };
             let opened = async {
                 let at = locate(ctx, peer, &request, share.as_deref(), path).await?;
-                target::open_read(ctx, &at, *start, *len).await
+                target::open_read(ctx, &at, *start, *len, expected).await
             };
             match opened.await {
-                Ok((size, len, reader)) => {
-                    if write_head(&mut send, &Reply::Reading { size, len })
-                        .await
-                        .is_err()
-                    {
+                Ok(VersionedRead {
+                    size,
+                    len,
+                    etag,
+                    reader,
+                }) => {
+                    let head = if versioned {
+                        Reply::ReadingVersion { size, len, etag }
+                    } else {
+                        Reply::Reading { size, len }
+                    };
+                    if write_head(&mut send, &head).await.is_err() {
                         return;
                     }
                     // `tokio::io::copy` moves 8 KiB at a time, and a file read is a hop to the
@@ -365,7 +384,9 @@ async fn reply_to(ctx: &ServeContext, peer: &Peer, request: &Request) -> Result<
             let trashed = target::delete(ctx, &at).await?;
             Ok(Reply::Deleted { trashed })
         }
-        Op::Read { .. } | Op::Watch { .. } | Op::UploadPart { .. } => Err(FailCode::Internal),
+        Op::Read { .. } | Op::ReadVersion { .. } | Op::Watch { .. } | Op::UploadPart { .. } => {
+            Err(FailCode::Internal)
+        }
     }
 }
 
