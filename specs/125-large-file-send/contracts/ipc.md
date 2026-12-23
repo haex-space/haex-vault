@@ -10,7 +10,7 @@ Shares every path of this device with the vault of the direct conversation at le
 card each (R3). An existing share gains the access right; an existing right of this vault keeps its level.
 
 Refused before anything is written: not a direct conversation, a path that is no file or lies in HaexVault's own data
-(`haexOwned`), no stored card for the vault (`chat.share.noCard`), more than 10 paths. Agents cannot call it: sharing
+(`chat.share.ownData`), no stored card for the vault (`chat.share.noCard`), none or more than 10 paths. Agents cannot call it: sharing
 by agents goes through spec 056 FR-045 only.
 
 ## `chat_share_resolve`
@@ -21,7 +21,7 @@ by agents goes through spec 056 FR-045 only.
   | { state: 'unreachable' | 'notShared' | 'noContact' }
 ```
 
-Dials the contact's devices, so the window calls it only on the person's action (FR-008).
+Dials the device the card names, so the window calls it only on the person's action (FR-008).
 
 ## `ChatPeerMessage.shares`
 
@@ -37,7 +37,7 @@ Dials the contact's devices, so the window calls it only on the person's action 
 ;[]
 ```
 
-`active` is set on own messages only: whether the conversation's vault still has the access right.
+The message's `text` is `null` when it has cards. `active` is set on own messages only: whether the conversation's vault still has the access right.
 
 ## `TransferEvent`
 

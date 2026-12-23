@@ -1,0 +1,11 @@
+// `pnpm check:agent-actions` (spec 125): sharing files through the chat stays with the user.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { ALL_ACTIONS } from '../src/lib/actions/catalog.ts'
+
+test('no agent shares files through the chat (spec 125, spec 056 FR-045)', () => {
+  const action = ALL_ACTIONS.find((a) => a.id === 'chat.peer.shareFiles')
+  assert.equal(action?.scope, 'guardrails')
+  assert.equal(action?.agentCallable, false)
+})
