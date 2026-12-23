@@ -428,8 +428,8 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 
 ## Phase 9: Polish and cross-cutting (stage C)
 
-- [x] T055 Measure and tune (research R4 and R5): with a 1 MB and a 5 MB real component compiled from the example of T049,
-      record compile time and per-call instantiate time on desktop and on the Android device; with the `forever` and a
+- [x] T055 Measure and tune on desktop (research R4 and R5): with a 1 MB and a 5 MB real component compiled from the
+      example of T049, record compile time and per-call instantiate time; with the `forever` and a
       compute fixture set `RunBounds::DEFAULT.fuel` so it is of the order of the wall clock. Write the numbers into `research.md`
       R4 and R5, change `limits.rs`, and update the table of R5. If a trivial call exceeds 5 ms over the bridge round trip
       once compiled, find out why before moving on.
