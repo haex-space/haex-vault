@@ -246,6 +246,9 @@ without desktop control, and on the phone.
 - **FR-016a**: While a consent question is open, the agent MUST be paused in every program. Clicks and keys, also from a
   switch, an eye tracker or an on-screen keyboard, then are the user's and count.
 - **FR-016b**: A refused attempt MUST be shown to the user and written to the log.
+- **FR-016c**: FR-016 and FR-016a MUST also hold for an agent that brings its own computer use, such as a subscription agent.
+  HaexVault MUST switch that off or keep its input apart from the user's. Where neither is possible, a consent question or
+  a protected setting MUST be decided with a proof no click or key can give (FR-035) while such an agent runs.
 - **FR-017**: The rights of the profile MUST hold for clicks in HaexVault too: an area whose right the profile lacks, the
   password manager first of all, MUST NOT open or show its content while the agent has the screen.
 - **FR-017a**: For HaexVault the agent MUST be told to use its tools first and to click only where no tool exists.
@@ -272,9 +275,9 @@ without desktop control, and on the phone.
   the first in "Standard" until the user changes it.
 - **FR-034**: HaexVault MUST offer this right by itself, by voice, when the voice assistant is set up, so that nobody needs
   a mouse to get it.
-- **FR-035**: A protected setting MUST be changed only with a proof that the user is speaking: an enrolled voice (spec 066
+- **FR-035**: A protected setting MUST be changed by voice only with a proof that the user is speaking: an enrolled voice (spec 066
   FR-016a) or a changing word that HaexVault asks to repeat and does not give to the agent. Sound the computer plays itself
-  MUST NOT count as an answer to any question.
+  MUST NOT count as an answer to any question. A change by mouse or keyboard needs no such proof; FR-016 to FR-016c protect it.
 - **FR-036**: Answers by voice MUST be logged with question, answer and time, without the recording.
 
 **Platforms**
@@ -352,7 +355,7 @@ without desktop control, and on the phone.
 - **021 FR-016** (guardrails are locked for every agent): stays for tool calls and clicks; added is the way over the user's
   own answer.
 - **066 FR-024**: covers approvals of the running conversation; FR-029 extends it to every kind of consent question.
-- **102**: a subscription agent keeps its own computer use, which FR-016 does not notice (research R7).
+- **102**: a subscription agent keeps its own computer use today, unnoticed by HaexVault (research R7). FR-016c limits it.
 
 ## Clarifications
 
