@@ -1,0 +1,189 @@
+<script setup lang="ts">
+/**
+ * The question before files above the chat limit go to a contact as file shares (spec 125 FR-001 to
+ * FR-004): it names the files, the contact, the level "Lesen", and that the transfer is direct, so
+ * both vaults must be online. On Android a picked document has no path to share; the file is picked
+ * again here (research R4). A failure is a toast; the dialog stays, so a retry sends nothing twice.
+ */
+import { toast } from 'vue-sonner'
+import type { Sources } from '@bindings/Sources'
+import type { PeerFile } from '~/components/chat/PeerFileChips.vue'
+import type { PeerConversationEntry } from '~/composables/useConversations'
+import type { PickedFolder } from '~/components/files/FolderPicker.vue'
+import { shareStep } from '~/lib/chat/shareLarge'
+import { formatFileSize } from '~/lib/passwords/format'
+
+const props = defineProps<{ conversation: PeerConversationEntry }>()
+/** The files to share; empty closes the dialog. */
+const files = defineModel<PeerFile[]>('files', { required: true })
+
+const { t } = useI18n()
+const { errString } = useErrorString()
+const { tabId } = useWmTab()
+const shareFiles = useActionOrThrow('chat.peer.shareFiles', tabId)
+const { sourcesAsync } = useFiles()
+const { nameOfAsync } = usePickedFile()
+const { sizeAsync } = useConversationCommands()
+
+const { granted, requestAsync } = useFilesAllAccess(() => void loadAsync())
+const step = computed(() =>
+  shareStep(
+    files.value,
+    props.conversation.peerContactId !== null,
+    granted.value,
+  ),
+)
+
+/** Only this device: a share serves files of the device it is made on. */
+const sources = ref<Sources | null>(null)
+async function loadAsync() {
+  try {
+    sources.value = { ...(await sourcesAsync()), devices: [], storages: [] }
+  } catch (error) {
+    toast.error(errString(error))
+  }
+}
+watch(
+  () => step.value.kind === 'pick' && !step.value.needsAccess,
+  (picking) => {
+    if (picking && !sources.value) void loadAsync()
+  },
+  { immediate: true },
+)
+
+const picked = ref<PickedFolder | null>(null)
+watch(picked, async (place) => {
+  const current = step.value
+  if (place?.kind !== 'file' || current.kind !== 'pick') return
+  const replaced = files.value[current.index]
+  try {
+    const [name, { size }] = await Promise.all([
+      nameOfAsync(place.path),
+      sizeAsync(place.path),
+    ])
+    files.value = files.value.map((file) =>
+      file === replaced ? { path: place.path, name, size } : file,
+    )
+  } catch (error) {
+    toast.error(errString(error))
+  } finally {
+    picked.value = null
+  }
+})
+
+const sending = ref(false)
+/** One key per dialog: a retry after a lost answer sends the message once. */
+const idempotencyKey = crypto.randomUUID()
+
+async function send() {
+  if (sending.value || step.value.kind !== 'confirm') return
+  sending.value = true
+  try {
+    await shareFiles({
+      threadId: props.conversation.id,
+      paths: files.value.map((file) => file.path),
+      idempotencyKey,
+    })
+    files.value = []
+  } catch (error) {
+    toast.error(errString(error))
+  } finally {
+    sending.value = false
+  }
+}
+
+function close() {
+  if (!sending.value) files.value = []
+}
+</script>
+
+<template>
+  <UiDrawerModal
+    :open="files.length > 0"
+    :title="t('chat.share.dialogTitle')"
+    @update:open="(open: boolean) => open || close()"
+  >
+    <template #content>
+      <div
+        class="flex flex-col gap-3 px-6 py-2 text-sm"
+        data-testid="chat-share-large"
+      >
+        <ul class="flex flex-col gap-1">
+          <li
+            v-for="file in files"
+            :key="file.path"
+            class="flex items-center gap-2"
+            data-testid="chat-share-large-file"
+          >
+            <Icon
+              name="lucide:file"
+              class="size-4 shrink-0 text-muted-foreground"
+            />
+            <span class="min-w-0 flex-1 truncate font-medium">{{
+              file.name
+            }}</span>
+            <span class="shrink-0 text-muted-foreground">{{
+              formatFileSize(file.size)
+            }}</span>
+          </li>
+        </ul>
+        <p
+          v-if="step.kind === 'noContact'"
+          data-testid="chat-share-large-no-contact"
+        >
+          {{ t('chat.share.noCard') }}
+        </p>
+        <template v-else>
+          <p>
+            {{ t('chat.share.dialogText', { name: conversation.displayName }) }}
+          </p>
+          <p
+            class="flex items-start gap-2 rounded-md bg-muted px-3 py-2"
+            data-testid="chat-share-large-online"
+          >
+            <Icon name="lucide:info" class="mt-0.5 size-4 shrink-0" />
+            {{ t('chat.share.dialogOnline') }}
+          </p>
+        </template>
+        <template v-if="step.kind === 'pick'">
+          <p data-testid="chat-share-large-pick">
+            {{ t('chat.share.pickAgain', { file: files[step.index]?.name }) }}
+          </p>
+          <FilesAllFilesAccess
+            v-if="step.needsAccess && granted === false"
+            @request="requestAsync"
+          />
+          <FilesFolderPicker
+            v-else-if="!step.needsAccess"
+            v-model="picked"
+            :sources="sources"
+            name="share"
+            allow-files
+          />
+        </template>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <UiButton
+          type="button"
+          variant="outline"
+          :disabled="sending"
+          data-testid="chat-share-large-cancel"
+          @click="close"
+        >
+          {{ t('chat.cancel') }}
+        </UiButton>
+        <UiButton
+          v-if="step.kind !== 'noContact'"
+          type="button"
+          :disabled="sending || step.kind !== 'confirm'"
+          data-testid="chat-share-large-send"
+          @click="send"
+        >
+          {{ t('chat.share.dialogSend') }}
+        </UiButton>
+      </div>
+    </template>
+  </UiDrawerModal>
+</template>

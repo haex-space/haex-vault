@@ -86,6 +86,8 @@ export function useChatTab(deps: {
       paths: string[],
       idempotencyKey: string,
     ) => Promise<{ messageId: string }>
+    /** Ends a contact's access to a shared file (spec 125 FR-010). */
+    endShareAsync: (shareId: string, vaultPubkey: string) => Promise<unknown>
     resendAsync: (messageId: string) => Promise<unknown>
     refresh: () => Promise<void>
   }
@@ -318,6 +320,10 @@ export function useChatTab(deps: {
       String(input.idempotencyKey),
     ),
   )
+  handle('chat.peer.endShare', async (input) => {
+    await peer.endShareAsync(String(input.shareId), String(input.vaultPubkey))
+    return done
+  })
   handle('chat.peer.resend', async (input) => {
     await peer.resendAsync(String(input.messageId))
     return done

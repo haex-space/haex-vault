@@ -9,9 +9,12 @@
  * The header names the conversation's protection state and explains it on demand (spec 095 US4).
  * "Sperren" blocks the contact (spec 099 FR-014); a conversation of a blocked vault offers
  * "Entsperren" in place of the composer (FR-015).
+ * Files above the chat limit are shared with the contact (spec 125): `ShareLargeDialog.vue` asks, the
+ * message shows a card, and copies started from a card show their progress here.
  */
 import { toast } from 'vue-sonner'
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
+import type { SourceRef } from '@bindings/SourceRef'
 import type { PeerConversationEntry } from '~/composables/useConversations'
 import { HINT_AFTER_MS, showsNotYetAccepted } from '~/lib/chat/gate'
 import {
@@ -98,6 +101,7 @@ const canAttach = computed(() => hasServer.value)
 
 const {
   files,
+  large,
   preparing: preparingFiles,
   attach,
   detach,
@@ -106,8 +110,20 @@ const {
   threadId,
   sending,
   canAttach,
+  direct: computed(() => props.conversation?.kind === 'direct'),
   openFiles: () => emit('openFiles'),
 })
+
+const { tabId } = useWmTab()
+const shares = usePeerShares(
+  computed(() => props.conversation),
+  tabId,
+)
+const { ending: endingShare, viewing: viewingShare } = shares
+const shareSource = computed<SourceRef>(
+  () => viewingShare.value?.source ?? { kind: 'device' },
+)
+const shareSystem = useFilesOpenSystem(shareSource, shares.failure)
 
 async function submit() {
   const id = threadId.value
@@ -177,6 +193,7 @@ watch(
   () => {
     draft.value = ''
     resetFiles()
+    shares.reset()
     viewing.value = null
     idempotencyKey = crypto.randomUUID()
     confirmDelete.value = false
@@ -209,11 +226,15 @@ watch(
           :messages="peer.messages.value"
           :peer-name="conversation.displayName"
           :peer-photo="conversation.photo"
+          :asking-share="shares.asking.value"
           @resend="resendMessage"
           @download="peer.download"
           @view="viewing = $event"
           @save="fileActions.saveAsync"
           @open-system="fileActions.openSystem"
+          @share-open="shares.open"
+          @share-copy="shares.copy"
+          @share-end="endingShare = $event"
         />
         <p v-else class="m-auto text-sm text-muted-foreground">
           {{
@@ -224,6 +245,7 @@ watch(
         </p>
       </div>
 
+      <FilesTransferBar :tab-id="tabId" own-only />
       <div
         v-if="conversation.state === 'request'"
         class="border-t border-border px-4 py-3 md:px-8"
@@ -359,6 +381,31 @@ watch(
         test-id="chat-peer-block-confirm"
         @confirm="blockContact"
       />
+      <ChatPeerConversationConfirm
+        :open="endingShare !== null"
+        :title="t('chat.share.end')"
+        :text="
+          t('chat.share.endConfirm', {
+            name: conversation.displayName,
+            file: endingShare?.name ?? t('chat.file.unnamed'),
+          })
+        "
+        :action="t('chat.share.end')"
+        test-id="chat-share-end-confirm"
+        @update:open="endingShare = null"
+        @confirm="shares.end"
+      />
+      <ChatShareLargeDialog
+        v-if="large.length > 0"
+        v-model:files="large"
+        :conversation="conversation"
+      />
+      <ChatShareCopyDialog
+        v-if="shares.copying.value"
+        :name="shares.copying.value.name"
+        @copy="shares.copyTo"
+        @close="shares.copying.value = null"
+      />
     </template>
     <ChatAttachmentViewer
       v-if="viewing"
@@ -366,6 +413,18 @@ watch(
       @close="viewing = null"
       @save="fileActions.saveAsync"
       @open-system="fileActions.openSystem"
+    />
+    <FilesViewer
+      v-if="viewingShare"
+      :source="viewingShare.source"
+      :entry="viewingShare"
+      :siblings="[]"
+      @close="viewingShare = null"
+      @open-system="shareSystem.openAsync"
+    />
+    <FilesOpenSystemNotice
+      v-model:open="shareSystem.noticing.value"
+      @confirm="shareSystem.confirmAsync"
     />
     <FilesOpenSystemNotice
       v-model:open="fileActions.noticing.value"

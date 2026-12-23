@@ -652,7 +652,25 @@
       "noCard": "Für diesen Kontakt ist keine bestätigte Vault-Adresse gespeichert. Ohne sie lässt sich keine Datei für ihn freigeben.",
       "tooMany": "Höchstens 10 Dateien auf einmal.",
       "notAFile": "Hier lassen sich nur Dateien freigeben, keine Ordner.",
-      "ownData": "Die eigenen Daten von HaexVault lassen sich nicht freigeben."
+      "ownData": "Die eigenen Daten von HaexVault lassen sich nicht freigeben.",
+      "dialogTitle": "Als Dateifreigabe senden",
+      "dialogText": "Zu groß für eine Kopie in der Nachricht. {name} bekommt Zugriff mit der Stufe „Lesen“ und lädt die Daten direkt von diesem Gerät.",
+      "dialogOnline": "Für die Übertragung müssen beide Vaults gleichzeitig geöffnet und online sein.",
+      "dialogSend": "Freigeben und senden",
+      "pickAgain": "Android gibt HaexVault auf „{file}“ nur vorübergehend Zugriff. Für eine Freigabe muss HaexVault die Datei auch später lesen können. Wähle sie deshalb hier noch einmal aus.",
+      "open": "Öffnen",
+      "copy": "Kopieren nach …",
+      "copyTitle": "„{file}“ kopieren",
+      "copyHere": "Hierher kopieren",
+      "onlineHint": "Nur erreichbar, solange der Vault von {name} geöffnet und online ist.",
+      "active": "Freigegeben",
+      "ended": "Freigabe beendet",
+      "end": "Freigabe beenden",
+      "endConfirm": "{name} kann „{file}“ danach nicht mehr öffnen oder kopieren. Bereits kopierte Dateien bleiben erhalten.",
+      "unreachable": "{name} ist gerade nicht erreichbar. Zum Öffnen und Kopieren muss der Vault dort geöffnet und online sein.",
+      "notShared": "Die Datei ist nicht mehr freigegeben oder nicht mehr vorhanden.",
+      "noContact": "Für {name} ist keine bestätigte Vault-Adresse gespeichert. Zum Öffnen brauchst du sie im Adressbuch.",
+      "openContacts": "Adressbuch öffnen"
     },
     "error": {
       "tooLong": "Der Text ist zu lang (höchstens 1.000.000 Zeichen).",
@@ -3053,7 +3071,8 @@
       "peer": {
         "send": "Nachricht an Kontakt senden",
         "shareFiles": "Dateien im Chat freigeben",
-        "resend": "Nachricht erneut senden"
+        "resend": "Nachricht erneut senden",
+        "endShare": "Dateifreigabe im Chat beenden"
       },
       "request": {
         "accept": "Anfrage annehmen",

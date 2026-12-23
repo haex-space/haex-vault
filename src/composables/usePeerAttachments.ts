@@ -3,14 +3,17 @@ import type { PeerFile } from '~/components/chat/PeerFileChips.vue'
 
 /**
  * The files the user puts beside a message in a contact conversation (spec 072 US3): picking them,
- * what the chat does not take (FR-034) and removing them again. The conversation can change while
+ * what the chat does not take (FR-034) and removing them again. In a direct conversation a file above
+ * the limit goes on to the dialog that shares it (spec 125 FR-001). The conversation can change while
  * the system's dialog is open; what was picked for the one before is dropped then.
  */
 export function usePeerAttachments(options: {
   threadId: Ref<string | null>
   sending: Ref<boolean>
   canAttach: Ref<boolean>
-  /** A file too large for the chat is offered as a file share. */
+  /** One contact on the other side: files too large for the chat are shared with them. */
+  direct: Ref<boolean>
+  /** Elsewhere a file too large for the chat leads to the file browser. */
   openFiles: () => void
 }) {
   const { threadId, sending, canAttach } = options
@@ -20,6 +23,8 @@ export function usePeerAttachments(options: {
   const { sizeAsync } = useConversationCommands()
 
   const files = ref<PeerFile[]>([])
+  /** The files the dialog offers to share. */
+  const large = ref<PeerFile[]>([])
   const preparing = ref(false)
   /** Invalidates a pending picker when the user leaves and later returns to the same conversation. */
   let generation = 0
@@ -38,19 +43,25 @@ export function usePeerAttachments(options: {
       const picked = await pickManyAsync()
       if (left()) return
       const known = new Set(files.value.map((file) => file.path))
+      const tooLarge: PeerFile[] = []
       for (const path of picked) {
         if (known.has(path)) continue
         const name = await nameOfAsync(path)
         if (left()) return
         const { size, limit } = await sizeAsync(path)
         if (left()) return
+        if (size > limit && options.direct.value) {
+          tooLarge.push({ path, name, size })
+          continue
+        }
         const taken = files.value.reduce((sum, file) => sum + file.size, 0)
         if (taken + size > limit) {
-          refuseLarge(name, size > limit)
+          refuseLarge({ path, name, size }, size > limit)
           continue
         }
         files.value.push({ path, name, size })
       }
+      large.value = tooLarge
     } catch (error: unknown) {
       toast.error(errString(error))
     } finally {
@@ -59,13 +70,19 @@ export function usePeerAttachments(options: {
   }
 
   /** FR-034: a file the chat does not take is refused here, with the way to share it live. */
-  function refuseLarge(name: string, alone: boolean) {
+  function refuseLarge(file: PeerFile, alone: boolean) {
+    const refused = generation
     toast.error(
-      t(alone ? 'chat.file.tooLarge' : 'chat.file.tooLargeTogether', { name }),
+      t(alone ? 'chat.file.tooLarge' : 'chat.file.tooLargeTogether', {
+        name: file.name,
+      }),
       {
         action: {
           label: t('chat.file.shareInstead'),
-          onClick: options.openFiles,
+          onClick: () => {
+            if (!options.direct.value) options.openFiles()
+            else if (generation === refused) large.value = [file]
+          },
         },
       },
     )
@@ -79,7 +96,8 @@ export function usePeerAttachments(options: {
   function reset() {
     generation += 1
     files.value = []
+    large.value = []
   }
 
-  return { files, preparing, attach, detach, reset }
+  return { files, large, preparing, attach, detach, reset }
 }
