@@ -19,7 +19,6 @@
       "scripts/cli-tools/lib/entry.ts": 588,
       "scripts/lib/chat-state-harness.ts": 548,
       "src/components/apps/ChatApp.vue": 635,
-      "src/components/chat/PeerConversation.vue": 541,
       "src/composables/useChatTranscript.ts": 548,
       "src/lib/actions/browserActions.ts": 655,
       "src/lib/actions/settingsActions.ts": 605,

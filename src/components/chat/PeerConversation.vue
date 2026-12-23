@@ -9,19 +9,10 @@
  * The header names the conversation's protection state and explains it on demand (spec 095 US4).
  * "Sperren" blocks the contact (spec 099 FR-014); a conversation of a blocked vault offers
  * "Entsperren" in place of the composer (FR-015).
- *
- * Maintainability exception (spaex 500-LoC rule): the template is about 280 of the lines: header,
- * message list, request banner, the composer with its attachment slots and two confirmation
- * drawers, all wired to one `usePeerConversation`. The protection state (spec 095) and blocking
- * (spec 099) added to the header and the drawers. Split plan: the header (avatar, name, protection
- * state, mute, block, delete) into `ChatPeerConversationHeader.vue`, the two confirmation drawers
- * into `ChatPeerConversationConfirm.vue`, and `attach`, `refuseLarge`, `detach` with `files` into a
- * `usePeerAttachments` composable.
  */
 import { toast } from 'vue-sonner'
 import type { ChatPeerAttachment } from '@bindings/ChatPeerAttachment'
 import type { PeerConversationEntry } from '~/composables/useConversations'
-import type { PeerFile } from '~/components/chat/PeerFileChips.vue'
 import { HINT_AFTER_MS, showsNotYetAccepted } from '~/lib/chat/gate'
 import {
   COUNTER_FROM,
@@ -54,23 +45,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { errString } = useErrorString()
-const { pickManyAsync, nameOfAsync } = usePickedFile()
 const { hasServer } = useChatFileServer()
 const draft = ref('')
-const files = ref<PeerFile[]>([])
 /** The file of a message shown over the conversation. */
 const viewing = ref<ChatPeerAttachment | null>(null)
 const fileActions = useChatFileActions()
-const { sizeAsync } = useConversationCommands()
 const confirmDelete = ref(false)
 const confirmBlock = ref(false)
 const { blockContactAsync, unblockAsync } = useContactCards()
 /** The explanation of the protection state is open (spec 095 US4). */
 const showProtection = ref(false)
 const sending = ref(false)
-const preparingFiles = ref(false)
-/** Invalidates a pending picker when the user leaves and later returns to the same conversation. */
-let fileSelectionGeneration = 0
 /** One key per message: a retry of the same draft sends it once (contracts/ipc.md). */
 let idempotencyKey = crypto.randomUUID()
 
@@ -96,7 +81,6 @@ const canSend = computed(
     (draft.value.trim().length > 0 || files.value.length > 0) &&
     props.conversation !== null,
 )
-// Files go to the Blossom-Server, so a conversation offers them only with one (FR-038).
 /** The time the hint of spec 099 FR-005a is judged at; moves while the conversation is open. */
 const now = ref(Date.now())
 const clock = setInterval(() => {
@@ -109,74 +93,21 @@ const notYetAccepted = computed(
     showsNotYetAccepted(props.conversation, peer.messages.value, now.value),
 )
 
+// Files go to the Blossom-Server, so a conversation offers them only with one (FR-038).
 const canAttach = computed(() => hasServer.value)
 
-async function attach() {
-  const conversationId = threadId.value
-  const generation = fileSelectionGeneration
-  if (
-    sending.value ||
-    preparingFiles.value ||
-    !conversationId ||
-    !canAttach.value
-  )
-    return
-  preparingFiles.value = true
-  try {
-    const picked = await pickManyAsync()
-    if (
-      fileSelectionGeneration !== generation ||
-      threadId.value !== conversationId ||
-      !canAttach.value
-    )
-      return
-    const known = new Set(files.value.map((file) => file.path))
-    for (const path of picked) {
-      if (known.has(path)) continue
-      const name = await nameOfAsync(path)
-      if (
-        fileSelectionGeneration !== generation ||
-        threadId.value !== conversationId ||
-        !canAttach.value
-      )
-        return
-      const { size, limit } = await sizeAsync(path)
-      if (
-        fileSelectionGeneration !== generation ||
-        threadId.value !== conversationId ||
-        !canAttach.value
-      )
-        return
-      const taken = files.value.reduce((sum, file) => sum + file.size, 0)
-      if (taken + size > limit) {
-        refuseLarge(name, size > limit)
-        continue
-      }
-      files.value.push({ path, name, size })
-    }
-  } catch (error: unknown) {
-    toast.error(errString(error))
-  } finally {
-    preparingFiles.value = false
-  }
-}
-
-/** FR-034: a file the chat does not take is refused here, with the way to share it live. */
-function refuseLarge(name: string, alone: boolean) {
-  toast.error(
-    t(alone ? 'chat.file.tooLarge' : 'chat.file.tooLargeTogether', { name }),
-    {
-      action: {
-        label: t('chat.file.shareInstead'),
-        onClick: () => emit('openFiles'),
-      },
-    },
-  )
-}
-
-function detach(path: string) {
-  files.value = files.value.filter((file) => file.path !== path)
-}
+const {
+  files,
+  preparing: preparingFiles,
+  attach,
+  detach,
+  reset: resetFiles,
+} = usePeerAttachments({
+  threadId,
+  sending,
+  canAttach,
+  openFiles: () => emit('openFiles'),
+})
 
 async function submit() {
   const id = threadId.value
@@ -244,9 +175,8 @@ function deleteConversation() {
 watch(
   () => props.conversation?.id,
   () => {
-    fileSelectionGeneration += 1
     draft.value = ''
-    files.value = []
+    resetFiles()
     viewing.value = null
     idempotencyKey = crypto.randomUUID()
     confirmDelete.value = false
@@ -262,65 +192,13 @@ watch(
     data-testid="chat-peer-conversation"
   >
     <template v-if="conversation">
-      <header
-        class="flex items-center gap-3 border-b border-border px-4 py-3 md:px-8"
-      >
-        <ContactsAvatar
-          :name="conversation.displayName"
-          :photo="conversation.photo"
-        />
-        <div class="min-w-0 flex-1">
-          <h2 class="truncate text-base font-semibold">
-            {{ conversation.displayName }}
-          </h2>
-          <p
-            v-if="conversation.muted"
-            class="flex items-center gap-1 text-xs text-muted-foreground"
-          >
-            <Icon name="lucide:bell-off" class="h-3 w-3" />
-            {{ t('chat.list.muted') }}
-          </p>
-        </div>
-        <!-- Notes and conversations with a model have no protection state (spec 095 US4). -->
-        <ChatProtectionState
-          v-if="peer.protection.value"
-          v-model:open="showProtection"
-          :protection="peer.protection.value"
-        />
-        <!-- Notes never notify, so they have nothing to mute (FR-002b); a request is answered. -->
-        <UiButtonIcon
-          v-if="
-            conversation.kind !== 'note' && conversation.state !== 'request'
-          "
-          :label="
-            conversation.muted ? t('chat.peer.unmute') : t('chat.peer.mute')
-          "
-          data-testid="chat-peer-mute"
-          @click="emit('mute', conversation.id, !conversation.muted)"
-          ><Icon
-            :name="conversation.muted ? 'lucide:bell' : 'lucide:bell-off'"
-            class="size-4"
-        /></UiButtonIcon>
-        <UiButtonIcon
-          v-if="
-            conversation.peerContactId &&
-            conversation.state !== 'request' &&
-            !conversation.peerBlocked
-          "
-          :label="t('chat.peer.block')"
-          data-testid="chat-peer-block"
-          @click="confirmBlock = true"
-          ><Icon name="lucide:ban" class="size-4"
-        /></UiButtonIcon>
-        <UiButtonDelete
-          :label="t('chat.peer.delete')"
-          data-testid="chat-peer-delete"
-          @click="confirmDelete = true"
-        />
-      </header>
-      <ChatProtectionExplanation
-        v-if="showProtection && peer.protection.value"
+      <ChatPeerConversationHeader
+        v-model:show-protection="showProtection"
+        :conversation="conversation"
         :protection="peer.protection.value"
+        @mute="(id, muted) => emit('mute', id, muted)"
+        @block="confirmBlock = true"
+        @delete="confirmDelete = true"
       />
 
       <div
@@ -464,68 +342,24 @@ watch(
       {{ t('chat.peer.missing') }}
     </p>
 
-    <UiDrawerModal
-      v-if="conversation && confirmDelete"
-      :open="confirmDelete"
-      :title="t('chat.peer.delete')"
-      @update:open="confirmDelete = $event"
-    >
-      <template #content>
-        <p class="px-6 py-2 text-sm">
-          {{ t('chat.peer.deleteConfirm', { name: conversation.displayName }) }}
-        </p>
-      </template>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <UiButton
-            type="button"
-            variant="outline"
-            @click="confirmDelete = false"
-          >
-            {{ t('chat.cancel') }}
-          </UiButton>
-          <UiButton
-            type="button"
-            variant="destructive"
-            data-testid="chat-peer-delete-confirm"
-            @click="deleteConversation"
-          >
-            {{ t('chat.peer.deleteButton') }}
-          </UiButton>
-        </div>
-      </template>
-    </UiDrawerModal>
-    <UiDrawerModal
-      v-if="conversation && confirmBlock"
-      :open="confirmBlock"
-      :title="t('chat.peer.blockTitle', { name: conversation.displayName })"
-      @update:open="confirmBlock = $event"
-    >
-      <template #content>
-        <p class="px-6 py-2 text-sm">
-          {{ t('chat.peer.blockConfirm', { name: conversation.displayName }) }}
-        </p>
-      </template>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <UiButton
-            type="button"
-            variant="outline"
-            @click="confirmBlock = false"
-          >
-            {{ t('chat.cancel') }}
-          </UiButton>
-          <UiButton
-            type="button"
-            variant="destructive"
-            data-testid="chat-peer-block-confirm"
-            @click="blockContact"
-          >
-            {{ t('chat.peer.block') }}
-          </UiButton>
-        </div>
-      </template>
-    </UiDrawerModal>
+    <template v-if="conversation">
+      <ChatPeerConversationConfirm
+        v-model:open="confirmDelete"
+        :title="t('chat.peer.delete')"
+        :text="t('chat.peer.deleteConfirm', { name: conversation.displayName })"
+        :action="t('chat.peer.deleteButton')"
+        test-id="chat-peer-delete-confirm"
+        @confirm="deleteConversation"
+      />
+      <ChatPeerConversationConfirm
+        v-model:open="confirmBlock"
+        :title="t('chat.peer.blockTitle', { name: conversation.displayName })"
+        :text="t('chat.peer.blockConfirm', { name: conversation.displayName })"
+        :action="t('chat.peer.block')"
+        test-id="chat-peer-block-confirm"
+        @confirm="blockContact"
+      />
+    </template>
     <ChatAttachmentViewer
       v-if="viewing"
       :file="viewing"
