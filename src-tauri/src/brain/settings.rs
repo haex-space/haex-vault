@@ -3,8 +3,7 @@
 //! project of FR-028 is the vault (haex-brain spec Assumptions): every expert and every device of
 //! the vault shares one set, and it syncs as every preference does.
 //!
-//! The row holds the settings as `brain-core` serialises them, with the keys of the brain CLI's
-//! config file. A row that cannot be read or does not pass `brain-core`'s validation counts as
+//! The row holds the settings as `brain-core` serialises them. A row that cannot be read or does not pass `brain-core`'s validation counts as
 //! absent, which means `brain-core`'s defaults: no source is permitted then.
 
 use brain_core::settings::Settings;

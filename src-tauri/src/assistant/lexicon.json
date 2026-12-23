@@ -226,7 +226,13 @@
         "gerne",
         "einverstanden",
         "in ordnung",
-        "los"
+        "los",
+        "klar",
+        "passt",
+        "mach es",
+        "mach ruhig",
+        "tu es",
+        "ok"
       ],
       "en": [
         "yes",
@@ -238,7 +244,8 @@
         "okay",
         "please do",
         "of course",
-        "correct"
+        "correct",
+        "ok"
       ],
       "fr": [
         "oui",
@@ -281,7 +288,15 @@
     {
       "id": "hear.no",
       "match": "start",
-      "de": ["nein", "nee", "nö", "lieber nicht", "auf keinen fall"],
+      "de": [
+        "nein",
+        "nee",
+        "nö",
+        "nicht",
+        "lass",
+        "lieber nicht",
+        "auf keinen fall"
+      ],
       "en": ["no", "nope", "don't", "do not", "not now", "never mind"],
       "fr": ["non", "pas maintenant", "surtout pas", "laisse tomber"],
       "es": ["no", "mejor no", "ahora no", "déjalo", "para nada"],
@@ -292,6 +307,97 @@
         "agora não",
         "deixa pra lá",
         "de jeito nenhum"
+      ]
+    },
+    {
+      "id": "hear.yesExtra",
+      "match": "whole",
+      "de": [
+        "bitte",
+        "danke",
+        "gut",
+        "super",
+        "prima",
+        "natürlich",
+        "unbedingt",
+        "alles klar",
+        "mach",
+        "mach mal",
+        "tu das",
+        "leg los",
+        "du darfst",
+        "das darfst du",
+        "kannst du machen",
+        "das kannst du machen",
+        "haex",
+        "hey haex"
+      ],
+      "en": [
+        "please",
+        "thanks",
+        "thank you",
+        "good",
+        "great",
+        "alright",
+        "all right",
+        "absolutely",
+        "definitely",
+        "do that",
+        "you can",
+        "you may",
+        "you can do it",
+        "you can do that",
+        "haex",
+        "hey haex"
+      ],
+      "fr": [
+        "s'il te plaît",
+        "s'il vous plaît",
+        "merci",
+        "ok",
+        "okay",
+        "parfait",
+        "super",
+        "fais ça",
+        "tu peux",
+        "tu peux le faire",
+        "haex"
+      ],
+      "es": [
+        "por favor",
+        "gracias",
+        "ok",
+        "okay",
+        "perfecto",
+        "bien",
+        "hazlo ya",
+        "puedes",
+        "puedes hacerlo",
+        "haex"
+      ],
+      "it": [
+        "per favore",
+        "grazie",
+        "ok",
+        "okay",
+        "perfetto",
+        "bene",
+        "fai pure",
+        "puoi",
+        "puoi farlo",
+        "haex"
+      ],
+      "pt": [
+        "por favor",
+        "obrigado",
+        "obrigada",
+        "ok",
+        "okay",
+        "perfeito",
+        "pode",
+        "pode ser",
+        "faça",
+        "haex"
       ]
     },
     {
@@ -736,6 +842,69 @@
       "es": "No te he entendido. ¿Puedes repetirlo?",
       "it": "Non ho capito. Puoi ripetere?",
       "pt": "Não entendi. Pode repetir?"
+    },
+    {
+      "id": "say.approval",
+      "de": "Ich brauche deine Freigabe: {action}. Soll ich das machen?",
+      "en": "I need your permission: {action}. Shall I do it?",
+      "fr": "J'ai besoin de ton accord : {action}. Je le fais ?",
+      "es": "Necesito tu permiso: {action}. ¿Lo hago?",
+      "it": "Mi serve il tuo permesso: {action}. Lo faccio?",
+      "pt": "Preciso da sua permissão: {action}. Posso fazer?"
+    },
+    {
+      "id": "say.approval.final",
+      "de": "Ich brauche deine Freigabe: {action}. Das lässt sich nicht rückgängig machen. Soll ich das machen?",
+      "en": "I need your permission: {action}. This cannot be undone. Shall I do it?",
+      "fr": "J'ai besoin de ton accord : {action}. C'est irréversible. Je le fais ?",
+      "es": "Necesito tu permiso: {action}. Esto no se puede deshacer. ¿Lo hago?",
+      "it": "Mi serve il tuo permesso: {action}. Non si può annullare. Lo faccio?",
+      "pt": "Preciso da sua permissão: {action}. Isso não pode ser desfeito. Posso fazer?"
+    },
+    {
+      "id": "say.approval.maybeFinal",
+      "de": "Ich brauche deine Freigabe: {action}. Das lässt sich vielleicht nicht rückgängig machen. Soll ich das machen?",
+      "en": "I need your permission: {action}. It may not be possible to undo this. Shall I do it?",
+      "fr": "J'ai besoin de ton accord : {action}. C'est peut-être irréversible. Je le fais ?",
+      "es": "Necesito tu permiso: {action}. Puede que no se pueda deshacer. ¿Lo hago?",
+      "it": "Mi serve il tuo permesso: {action}. Forse non si può annullare. Lo faccio?",
+      "pt": "Preciso da sua permissão: {action}. Talvez isso não possa ser desfeito. Posso fazer?"
+    },
+    {
+      "id": "say.approval.window",
+      "de": "Ich brauche deine Freigabe: {action}. Lies den Text dazu bitte im Chat und antworte dort. Ablehnen kannst du auch hier.",
+      "en": "I need your permission: {action}. Please read the text in the chat and answer there. You can also say no here.",
+      "fr": "J'ai besoin de ton accord : {action}. Lis le texte dans le chat et réponds là-bas. Tu peux aussi refuser ici.",
+      "es": "Necesito tu permiso: {action}. Lee el texto en el chat y responde allí. También puedes decir que no aquí.",
+      "it": "Mi serve il tuo permesso: {action}. Leggi il testo nella chat e rispondi lì. Puoi anche dire di no qui.",
+      "pt": "Preciso da sua permissão: {action}. Leia o texto no chat e responda lá. Você também pode dizer não aqui."
+    },
+    {
+      "id": "say.approval.more",
+      "de": "Mehr dazu steht im Chat",
+      "en": "there is more in the chat",
+      "fr": "plus de détails dans le chat",
+      "es": "hay más detalles en el chat",
+      "it": "altri dettagli sono nella chat",
+      "pt": "há mais detalhes no chat"
+    },
+    {
+      "id": "say.approval.yesOrNo",
+      "de": "Das war mir nicht eindeutig. Bitte sag Ja oder Nein.",
+      "en": "I'm not sure what you mean. Please say yes or no.",
+      "fr": "Ce n'était pas clair pour moi. Dis oui ou non, s'il te plaît.",
+      "es": "No me ha quedado claro. Di sí o no, por favor.",
+      "it": "Non mi è chiaro. Di' sì o no, per favore.",
+      "pt": "Não ficou claro para mim. Diga sim ou não, por favor."
+    },
+    {
+      "id": "say.approval.unclear",
+      "de": "Das war kein klares Ja, also lasse ich es.",
+      "en": "That wasn't a clear yes, so I won't do it.",
+      "fr": "Ce n'était pas un oui clair, alors je ne le fais pas.",
+      "es": "No ha sido un sí claro, así que no lo hago.",
+      "it": "Non era un sì chiaro, quindi non lo faccio.",
+      "pt": "Não foi um sim claro, então não vou fazer."
     },
     {
       "id": "say.busy",

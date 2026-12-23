@@ -175,6 +175,10 @@ Die vorhandenen Chat-Ereignisse (`chat-token`, `chat-tool-call`, `tool-permissio
 `chat-choice-request`, `chat-turn-complete` …) gehen bei Sprachgesprächen unverändert an die
 Oberfläche. `assistant-transcript` trägt nie ein Geheimnis.
 
+`tool-permission-resolved` (`{requestId, allowed}`) meldet jede entschiedene Freigabe, egal ob in einem
+Fenster oder per Stimme beantwortet: Fenster nehmen den Dialog weg, der Assistent beendet seine
+offene Frage.
+
 ## Android-Plugin (`haex-android`)
 
 | Methode                                  | Wirkung                                                         |

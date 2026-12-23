@@ -7,9 +7,8 @@
 //! `0002_known_devices` included, which their device-scoped tables reference, and among themselves
 //! in brain's four-digit order.
 //!
-//! haex-crdt records them in the vault's ledger `haex_app_migrations_no_sync`.
-//! `brain_store::migrate::migrate` never runs in the vault, so its ledger `brain_schema_migrations`,
-//! which keeps the CLI's state and has no `_no_sync` suffix, is never created here.
+//! haex-crdt records them in the vault's ledger `haex_app_migrations_no_sync`, the only one: brain
+//! keeps no ledger of its own (haex-brain research R17).
 //!
 //! The brain's tables without the suffix are CRDT-tracked; its `_no_sync` tables follow ADR-0018
 //! with a foreign key to `known_devices` (`ON DELETE CASCADE`). `claim_fts_no_sync` is the

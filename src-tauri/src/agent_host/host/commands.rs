@@ -5,9 +5,9 @@
 //! 2. parse the envelope (an unparseable one, or one of an unknown version, is dropped and logged),
 //! 3. a type that is no command is logged and ignored, never fatal,
 //! 4. the sender must be on the list (`notAllowed` once per sender, then only counted: `unlisted.rs`),
-//! 5. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
-//! 6. the `(sender, nonce)` (`replay` for the first copy; a later copy is dropped unlogged); a
-//!    nonce is spent once its command passed validity, whatever the answer,
+//! 5. the `(sender, nonce)` (`replay` for the first copy; a later copy is dropped unlogged); every
+//!    command that reaches this step spends its nonce, whatever the answer,
+//! 6. the validity at `max(clock, high-water mark)` (`clockSkew`, `expired`, `validityTooLong`),
 //! 7. the body (`malformed`, `startFieldNotAllowed`), then the handler of the command.
 //!
 //! Every command that passed step 3 gets one `result` sealed to its sender, numbered in that
@@ -286,18 +286,21 @@ impl Intake {
             // transaction acquiring the store lock.
             let effective = tx.time_high_water_ms()?.max(raised);
             let session = envelope.session.as_deref();
-            let reply = if let Err(reason) = validity::check(
+            let reply = if tx.contains_nonce(&sender, &envelope.nonce)? {
+                if !tx.note_replay(&sender, &envelope.nonce)? {
+                    return Ok((Received::Dropped(Dropped::Replay), None));
+                }
+                Reply::Refused(Reason::Replay)
+            } else if let Err(reason) = validity::check(
                 envelope,
                 kind,
                 effective,
                 &self.config.policy(self.skew_tolerance_ms),
             ) {
+                // A command refused by the validity check spends its nonce too: a copy of one
+                // refused `clockSkew` is a `replay` once the host clock caught up.
+                tx.record_nonce(&sender, &envelope.nonce, envelope.expires_at)?;
                 Reply::Refused(reason)
-            } else if tx.contains_nonce(&sender, &envelope.nonce)? {
-                if !tx.note_replay(&sender, &envelope.nonce)? {
-                    return Ok((Received::Dropped(Dropped::Replay), None));
-                }
-                Reply::Refused(Reason::Replay)
             } else {
                 // A refused command spends its nonce as well, so that a copy of it cannot run
                 // once the reason is gone (contracts/protocol.md, "Nonces"). The transaction lock

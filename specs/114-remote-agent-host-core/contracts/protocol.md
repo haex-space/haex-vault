@@ -115,10 +115,13 @@ parallel sessions, or a session's full delivery queue), `blobUnavailable` (the u
 
 ### Nonces
 
-The host spends the nonce of every command of a sender on the list that passed the validity check, accepted or refused,
-in the transaction that answers it: the same message delivered again is refused `replay`, so a command runs at most once.
-Only the first replay copy is answered and logged; later copies get no result and no log row. A command refused by the validity check (`clockSkew`,
-`expired`, `validityTooLong`) spends no nonce, nor does one whose transaction cannot commit (`storeUnavailable`, above).
+The host spends the nonce of every command of a sender on the list, accepted or refused, also one refused by the validity
+check (`clockSkew`, `expired`, `validityTooLong`), in the transaction that answers it: the same message delivered again is refused `replay`, so a command runs at most once.
+Only the first replay copy is answered and logged; later copies get no result and no log row. The nonce is checked
+before the validity, so a copy of a command refused `clockSkew` is `replay` also once the host clock caught up; the
+controller sends the wish again as a new command, with a fresh nonce and times. The nonce of an `expired` command is
+pruned with the next raise of the high-water mark, as such a command can never become valid. Only a command whose transaction cannot commit
+(`storeUnavailable`, above) spends no nonce.
 
 `limitReached` and `storeUnavailable` say that the command was not carried out now and may be later: the controller sends
 the wish again later as a new command, with a fresh nonce and times. Sending the same message again does not: after
@@ -208,7 +211,7 @@ retry changes, as for every event.
 ## Rules the tests pin down
 
 1. A command from a sender with a used nonce is refused `replay`, also after the host restarted; another sender may use the
-   same nonce without colliding. A nonce is used once its command passed the validity check, also when it was refused. Only the first replay copy is answered and logged; later copies get no result and no log row.
+   same nonce without colliding. A nonce is used once its command was answered, also when it was refused, by the validity check too. Only the first replay copy is answered and logged; later copies get no result and no log row.
 2. A valid answer to an open request is accepted once; a second is `alreadyAnswered`; one for a closed request is `notOpen`;
    one that names another session's request id is `notOpen`.
 3. A `start` older than the start validity is `expired`; the same wish with new time and nonce is accepted.

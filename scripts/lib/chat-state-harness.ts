@@ -295,10 +295,14 @@ export function createChatState(
       resolvePath,
     )
     if (modelImport !== undefined) return modelImport
-    // The message queue's rules (spec 072 US9): pure, runs as it is.
-    if (specifier === '~/lib/chat/messageQueue')
+    // Pure rules shared with the check scripts; they run as they are.
+    const rules =
+      /^~\/lib\/chat\/(messageQueue|promptQueue|messageRow|toolNotice|scrollFollow|pastedAttachments)$/.exec(
+        specifier,
+      )
+    if (rules)
       return runComposable(
-        resolvePath(repoRoot, 'src/lib/chat/messageQueue.ts'),
+        resolvePath(repoRoot, `src/lib/chat/${rules[1]}.ts`),
         req,
       )
     if (specifier === '~/composables/useChat') return { useChat: () => chat }
@@ -323,34 +327,10 @@ export function createChatState(
       const override = dependencyOverrides[name]
       return override ? { ...real, [name]: override } : real
     }
-    // The shape of a row the window makes itself; pure, runs as it is.
-    if (specifier === '~/lib/chat/messageRow')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/chat/messageRow.ts'),
-        req,
-      )
-    // Pure TS shared with the check scripts (the notice logic); runs as it is.
-    if (specifier === '~/lib/chat/toolNotice')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/chat/toolNotice.ts'),
-        req,
-      )
     // Pure TS shared with the check scripts (the names of the topics an agent profile gives).
     if (specifier === '~/lib/agents/rights')
       return runComposable(
         resolvePath(repoRoot, 'src/lib/agents/rights.ts'),
-        req,
-      )
-    // Pure TS shared with the check scripts (whether the transcript follows new content).
-    if (specifier === '~/lib/chat/scrollFollow')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/chat/scrollFollow.ts'),
-        req,
-      )
-    // What a paste into the composer carries (`useComposerAttachments`): pure, runs as it is.
-    if (specifier === '~/lib/chat/pastedAttachments')
-      return runComposable(
-        resolvePath(repoRoot, 'src/lib/chat/pastedAttachments.ts'),
         req,
       )
     // What the tool manager's errors say (spec 094): pure, imported by useErrorString.

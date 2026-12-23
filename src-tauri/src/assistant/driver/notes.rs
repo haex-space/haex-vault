@@ -1,8 +1,8 @@
 //! The transcript entries the driver collects: the thread they go to, utterances and the answer noted so far.
 
-use super::super::conversation::{Phase, QuestionKind, Utterance};
+use super::super::conversation::{Phase, Utterance};
 use super::{Core, Note, Ports};
-use crate::storage::voice_transcript::{EntryKind, Speaker};
+use crate::storage::voice_transcript::{EntryKind, Outcome, Speaker};
 use std::time::Instant;
 use uuid::Uuid;
 
@@ -44,12 +44,12 @@ impl Core {
             .state
             .open_question()
             .filter(|_| self.state.phase() == Phase::AwaitingAnswer)
-            .map(|q| (q.id.clone(), q.kind));
+            .map(|q| q.id.clone());
         let (kind, ref_id) = match (utterance, question) {
-            (Utterance::Request(_), Some((id, QuestionKind::Approval))) => {
-                (EntryKind::ApprovalAnswer, Some(id))
+            (Utterance::Decision(_) | Utterance::Unclear, question) => {
+                (EntryKind::ApprovalAnswer, question)
             }
-            (Utterance::Request(_), Some((id, _))) => (EntryKind::ChoiceAnswer, Some(id)),
+            (Utterance::Request(_), Some(id)) => (EntryKind::ChoiceAnswer, Some(id)),
             (Utterance::Request(_), None) => (EntryKind::Utterance, None),
             (Utterance::Empty, _) => (EntryKind::NotUnderstood, None),
             (Utterance::End, _) => (EntryKind::Closing, None),
@@ -57,6 +57,10 @@ impl Core {
         };
         let mut note = Note::new(now, Speaker::User, kind, text);
         note.ref_id = ref_id;
+        if matches!(utterance, Utterance::Decision(_)) && note.ref_id.is_some() {
+            // Settled with its question: a window may have been faster, or the step cancelled.
+            note.outcome = Some(Outcome::Open);
+        }
         self.note(note, ports);
     }
 

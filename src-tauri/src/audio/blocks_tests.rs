@@ -32,6 +32,7 @@ fn a_full_queue_rejects_an_extra_block() {
     let overflow = Block {
         samples: Vec::new(),
         index: 0,
+        ticket: 0,
     };
     assert!(sender.send(block));
     assert!(!sender.send(overflow));

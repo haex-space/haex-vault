@@ -45,9 +45,15 @@ pub(super) fn feed_speech(
                 }
                 let mixer = out.mixer();
                 let batch_generation = batch.generation;
-                let queued = mixer.queue_speech_at_epoch(&batch.samples, batch.mixer_epoch, || {
-                    closing.is_cancelled() || batch_generation != generation.load(Ordering::Acquire)
-                });
+                let queued = mixer.queue_speech_at_epoch(
+                    &batch.samples,
+                    batch.mixer_epoch,
+                    batch.ticket,
+                    || {
+                        closing.is_cancelled()
+                            || batch_generation != generation.load(Ordering::Acquire)
+                    },
+                );
                 if !queued {
                     let _ = failed.send((batch.ticket, batch.generation));
                 }
