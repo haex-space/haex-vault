@@ -275,7 +275,6 @@ pub fn list(
             }
             if let Some(found) = cards.remove(&message.id) {
                 message.shares = found;
-                message.text = None;
             }
         }
     }
