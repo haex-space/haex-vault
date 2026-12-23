@@ -51,6 +51,22 @@ pub enum Op {
 }
 
 impl Op {
+    /// The profile scope and access level the executor must verify on the same rights snapshot as
+    /// the browser grant. Chat checks this before dispatch too, but a profile may change meanwhile.
+    pub fn required_profile_scope(&self) -> (&'static str, bool) {
+        match self {
+            Self::Ask { .. } | Self::Search { .. } | Self::WhereFrom(_) => {
+                (super::KNOWLEDGE_READ_SCOPE, false)
+            }
+            Self::Verify(_) => (super::KNOWLEDGE_READ_SCOPE, true),
+            Self::Propose(_) => (super::KNOWLEDGE_PROPOSE_SCOPE, true),
+            Self::Proposals(_) => (super::KNOWLEDGE_PROPOSE_SCOPE, false),
+            Self::AddPage { .. } | Self::RateSource { .. } | Self::KeepFullCopy(_) => {
+                (super::KNOWLEDGE_USER_SCOPE, true)
+            }
+        }
+    }
+
     /// Whether the call may fetch a source, so the profile's grant counts (host-ports rule 3).
     pub fn may_fetch(&self) -> bool {
         matches!(

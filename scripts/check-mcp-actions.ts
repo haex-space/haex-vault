@@ -1,11 +1,6 @@
-// `pnpm check:mcp-actions` (spec 021-mcp-server): what the frontend pushes for external agents
-// and the catalog rules the MCP server relies on. Rust refuses a whole push when one definition is
-// invalid, so the full list has to pass the same checks the built-in agent's share passes; the
-// guardrails of the MCP access must never reach any agent (FR-016).
-//
-// Maintainability exception (spaex 500-LoC rule): MCP push tests and profile-rights rows cover one boundary.
-// Split plan: move rights-row tests from `every scope of "HaexVault bedienen" is in exactly one row` onward
-// to `check-mcp-rights-rows.ts` and add the file to `check:mcp-actions`.
+// `pnpm check:mcp-actions` validates the MCP catalog (FR-016); Maintainability exception (spaex 500-LoC rule): shared boundary.
+// Split plan: move rights-row tests from `every scope of "HaexVault bedienen" is in exactly one row`
+// to `check-mcp-rights-rows.ts`, which `check:mcp-actions` runs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -151,14 +146,19 @@ test('changing a scope keeps the browser rights, and an off group is left out (s
     requests: {},
     sites: {
       'https://shop.example.de': {
-        level: 'operate' as const,
-        fillRemembered: false,
+        level: 'read' as const,
+        fillRemembered: true,
       },
     },
   }
   assert.deepEqual(rightsOf(draft({ 'wm.read': 'read' }, { browser })), {
     operate: { 'wm.read': 'read' },
-    browser,
+    browser: {
+      ...browser,
+      sites: {
+        'https://shop.example.de': { level: 'read', fillRemembered: false },
+      },
+    },
   })
   assert.deepEqual(rightsOf(draft({ 'wm.read': 'read' })), {
     operate: { 'wm.read': 'read' },

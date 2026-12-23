@@ -229,9 +229,23 @@ export function rightsOf(draft: RightsDraft): Rights {
     files,
     memory,
   } = draft
+  const canonicalBrowser = browser
+    ? {
+        ...browser,
+        sites: Object.fromEntries(
+          Object.entries(browser.sites).map(([site, grant]) => [
+            site,
+            {
+              ...grant,
+              fillRemembered: grant.level === 'operate' && grant.fillRemembered,
+            },
+          ]),
+        ),
+      }
+    : null
   return {
     operate,
-    ...(browser ? { browser } : {}),
+    ...(canonicalBrowser ? { browser: canonicalBrowser } : {}),
     ...(passwords && passwordsComplete(passwords) ? { passwords } : {}),
     ...(extensions.length > 0 ? { extensions } : {}),
     ...(allExtensions ? { allExtensions } : {}),
