@@ -6,12 +6,13 @@ use std::path::Path;
 
 use haex_crdt::CrdtTransaction;
 
-use super::manage::{root_path, served_here};
+use super::manage::{ensure_sharing_allowed, failed, root_path, served_here, Here};
 use super::store::{self, NewFileShare};
 use super::{FileShareItemKind, FileShareLevel};
 use crate::error::Result;
 use crate::files::local::{resolve, OwnPlaces};
 use crate::files::{FilesError, FilesErrorCode, SourceRef};
+use crate::passwords::clock;
 
 /// A file of this device that can be shared.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,6 +94,33 @@ pub fn add_reader(
     }
     served_here(tx, device, &id)?;
     Ok(id)
+}
+
+/// Takes the access of `vault_pubkey` to `share_id` away, and the share with it when nobody else has
+/// access (research R10): one write, so a grant that came in between keeps its share. A share that is
+/// already gone is no failure.
+pub async fn end_access(
+    here: &Here<'_>,
+    share_id: String,
+    vault_pubkey: String,
+) -> std::result::Result<(), FilesError> {
+    ensure_sharing_allowed(here)?;
+    let device = here.device.to_owned();
+    here.db
+        .write(move |tx| {
+            if store::get_share(tx, &share_id)?.is_none() {
+                return Ok(());
+            }
+            store::delete_grant(tx, &share_id, &vault_pubkey, &clock::now())?;
+            if store::grants_of(tx, &share_id)?.is_empty() {
+                store::delete_share(tx, &share_id)?;
+            } else {
+                served_here(tx, &device, &share_id)?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(failed)
 }
 
 #[cfg(test)]
