@@ -83,21 +83,9 @@ pub(crate) enum Plan {
     Install(Box<InstallContext>),
 }
 
-/// Checks `vendor` and `version` against the catalog and this device and builds the context of the
+/// Checks a listed `version` of `vendor` against this device and builds the context of the
 /// install. The newest listed version that has a program for this device is the default; a
 /// version that is given must be on the list.
-pub(crate) fn plan_install(
-    tools: &DelegateTools,
-    vendor_id: &str,
-    version: Option<&str>,
-) -> std::result::Result<Plan, InstallError> {
-    let vendor = Catalog::active()
-        .vendor(vendor_id)
-        .ok_or(InstallError::UnknownVendor)?;
-    plan_for(tools, vendor, version)
-}
-
-/// [`plan_install`] for a vendor definition at hand (a test lists several versions).
 pub(crate) fn plan_for(
     tools: &DelegateTools,
     vendor: &VendorDefinition,

@@ -14,7 +14,7 @@ use crate::error::Result;
 use crate::models::cancel::DownloadRegistry;
 use crate::state::AppState;
 
-/// [`commands::plan_install`], and a version that is not listed: the person confirmed it and the
+/// [`commands::plan_for`], and a version that is not listed: the person confirmed it and the
 /// vendor's signed manifest names its program.
 pub(crate) async fn plan(
     tools: &DelegateTools,

@@ -64,7 +64,7 @@ async fn with_the_gate_closed_standard_requests_are_unavailable_and_nothing_star
     };
 
     assert!(
-        matches!(&error, AdapterError::Unavailable { reason } if reason == APPROVALS_UNVERIFIED),
+        matches!(&error, AdapterError::Unavailable { reason } if reason == "delegate.approvals_unverified: abacusai"),
         "{error:?}"
     );
     assert!(!fixture.path("started").exists(), "nothing was spawned");

@@ -35,7 +35,7 @@ pub async fn cli_delegate_unverified_approvals(
         return Ok(Vec::new());
     }
     let db = super::active_database(&state)?;
-    Ok(db.read(move |q| asking_among(q, &unverified)).await?)
+    db.read(move |q| asking_among(q, &unverified)).await
 }
 
 /// Those of `vendors` whose provider is in a profile that asks. A vendor without a provider goes
