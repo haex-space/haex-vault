@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The transfer bar (spec 044 FR-019, FR-021): every running or failed transfer with its progress,
- * pause, cancel, and for a failed one "try again"; the reason shows as a toast. A name conflict,
+ * pause, cancel, and for a failed one "try again"; the reason shows as a toast. A copy whose source
+ * device is out of reach says whom it waits for and goes on by itself (spec 125 FR-012). A name conflict,
  * or files about to leave an encrypted folder (spec 048 FR-019), opens its question in the tab
  * that started the transfer; any other tab offers a button for it.
  */
@@ -37,6 +38,7 @@ function label(transfer: TransferView): string {
 
 function icon(transfer: TransferView): string {
   if (transfer.state === 'failed') return 'lucide:circle-alert'
+  if (transfer.state === 'waiting') return 'lucide:hourglass'
   return transfer.state === 'paused' ? 'lucide:pause' : 'lucide:loader'
 }
 
@@ -63,13 +65,23 @@ function detail(transfer: TransferView): string {
     progress.bytesTotal > 0
       ? `${items} · ${formatFileSize(progress.bytesDone)} / ${formatFileSize(progress.bytesTotal)}`
       : items
-  return transfer.state === 'paused'
-    ? `${t('files.transfer.paused')} · ${text}`
-    : text
+  const notes = [
+    transfer.state === 'paused' && t('files.transfer.paused'),
+    transfer.state === 'waiting' &&
+      (transfer.waitsFor
+        ? t('files.transfer.waiting', { device: transfer.waitsFor })
+        : t('files.transfer.waitingUnnamed')),
+    transfer.restarted && t('files.transfer.restarted'),
+    text,
+  ]
+  return notes.filter(Boolean).join(' · ')
 }
 
 function failure(transfer: TransferView): string {
   const code = transfer.error?.code
+  // Only the source can have changed: a taken name on this device asks.
+  if (code === 'conflict' && transfer.remote)
+    return t('files.transfer.sourceChanged')
   return code ? t(`files.error.${code}`) : (transfer.error?.message ?? '')
 }
 
@@ -132,9 +144,9 @@ const toasted = new WeakSet<object>()
         :class="
           transfer.state === 'failed'
             ? 'text-destructive'
-            : transfer.state === 'paused'
-              ? 'text-muted-foreground'
-              : 'animate-spin text-muted-foreground'
+            : transfer.state === 'running'
+              ? 'animate-spin text-muted-foreground'
+              : 'text-muted-foreground'
         "
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -174,7 +186,10 @@ const toasted = new WeakSet<object>()
         {{ t('files.transfer.retry') }}
       </UiButton>
       <UiButtonIcon
-        v-if="transfer.state !== 'failed' && transfer.op !== 'delete'"
+        v-if="
+          (transfer.state === 'running' || transfer.state === 'paused') &&
+          transfer.op !== 'delete'
+        "
         :label="pauseLabel(transfer)"
         data-testid="files-transfer-pause"
         @click="

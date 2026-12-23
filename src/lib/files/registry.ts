@@ -84,6 +84,23 @@ export function isRemoteStorage(storageId: string): boolean {
   return isPeerStorage(storageId) || storageId.startsWith(SHARE_PREFIX)
 }
 
+/** Whose device `storageId` is reached on: the own device's name, or the contact who gave the share. */
+export function deviceNameOf(
+  sources: {
+    devices: { id: string; name: string | null }[]
+    contacts: { contactName: string; shares: { storageId: string }[] }[]
+  },
+  storageId: string,
+): string | null {
+  if (isPeerStorage(storageId))
+    return sources.devices.find(({ id }) => id === storageId)?.name ?? null
+  return (
+    sources.contacts.find(({ shares }) =>
+      shares.some((share) => share.storageId === storageId),
+    )?.contactName ?? null
+  )
+}
+
 /** Whether `storageId` is one of the vault's own cloud storages: not another own device, not a share. */
 export function isOwnStorage(storageId: string): boolean {
   return !isRemoteStorage(storageId) && !storageId.startsWith('device:')

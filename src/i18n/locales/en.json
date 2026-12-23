@@ -4398,7 +4398,11 @@
       "pause": "Pause",
       "resume": "Resume",
       "paused": "Paused",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "waiting": "Waiting for {device}",
+      "waitingUnnamed": "Waiting for the other device",
+      "restarted": "Started over",
+      "sourceChanged": "The file changed on the other device while it was being copied. Try again to get the new version."
     },
     "view": {
       "label": "View",
