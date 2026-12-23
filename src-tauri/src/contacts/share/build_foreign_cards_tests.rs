@@ -64,7 +64,6 @@ async fn a_contact_without_addresses_shares_like_any_other_without_an_error() {
 async fn a_nameless_contact_with_a_card_gets_a_readable_name() {
     let (_ben, text) = bens_card().await;
     let vault = card_vault();
-    let stored = format::parse(&text).expect("a card");
     let id = vault
         .service
         .create(
