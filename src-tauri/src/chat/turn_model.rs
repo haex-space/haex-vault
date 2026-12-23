@@ -14,8 +14,6 @@
 //! - Anything else (a new conversation, a model that cannot be built any more) uses the model of
 //!   the open session, as before.
 
-use std::collections::BTreeSet;
-
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
@@ -29,6 +27,8 @@ use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
 use crate::storage::models as models_store;
 use crate::storage::providers as providers_store;
+use tokio::sync::OwnedMutexGuard;
+use tokio_util::sync::CancellationToken;
 
 /// Where a turn takes its session from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,12 +85,28 @@ async fn refuse_if_unusable(
     Ok(())
 }
 
+async fn hold_provider_update(
+    chat: &ChatState,
+    provider_id: Uuid,
+    cancel: &CancellationToken,
+) -> Result<OwnedMutexGuard<()>> {
+    let update = chat.provider_connection_update_lock(provider_id);
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(HaexError::InvalidInput {
+            reason: "turn cancelled".to_owned(),
+        }),
+        guard = update.lock_owned() => Ok(guard),
+    }
+}
+
 /// The session a turn in `thread_id` (`None`: a new conversation) runs with.
 pub(crate) async fn session_for_turn(
     app: &AppHandle,
     state: &State<'_, AppState>,
     chat: &ChatState,
     thread_id: Option<Uuid>,
+    cancel: &CancellationToken,
 ) -> Result<ActiveSession> {
     let thread_model = match thread_id {
         Some(id) => {
@@ -100,28 +116,29 @@ pub(crate) async fn session_for_turn(
         }
         None => None,
     };
-    // Serialize the turn's provider snapshot with connection edits, deletion and model-session
-    // publication. Retry if the open session changes providers while these locks are acquired.
-    let mut held_provider_ids = BTreeSet::new();
-    let mut provider_updates = Vec::new();
+    // Lock only the provider this conversation selects. A turn for a conversation with its own
+    // provider model must not wait behind an unrelated model selected in the open window.
+    // Re-read the open session after a lock wait, since model publication can change it meanwhile.
+    let mut held_provider_id = None;
+    let mut _provider_update = None;
     let open = loop {
         let open = lock_or_recover(&chat.session).clone();
-        let mut needed = BTreeSet::new();
-        if let Some(provider_id) = thread_model.as_deref().and_then(provider_of) {
-            needed.insert(provider_id);
-        }
-        if let Some(provider_id) = open.as_ref().and_then(|session| session.provider_id) {
-            needed.insert(provider_id);
-        }
-        if needed.is_subset(&held_provider_ids) {
+        let decision = decide(
+            thread_model.as_deref(),
+            open.as_ref().map(|session| session.model_id.as_str()),
+        );
+        let needed = match decision {
+            TurnModel::Open => open.as_ref().and_then(|session| session.provider_id),
+            TurnModel::Provider(id) => provider_of(&id),
+            TurnModel::Local(_) => None,
+        };
+        if needed == held_provider_id {
             break open;
         }
-
-        provider_updates.clear();
-        held_provider_ids = needed;
-        for provider_id in &held_provider_ids {
-            let update = chat.provider_connection_update_lock(*provider_id);
-            provider_updates.push(update.lock_owned().await);
+        _provider_update = None;
+        held_provider_id = needed;
+        if let Some(provider_id) = needed {
+            _provider_update = Some(hold_provider_update(chat, provider_id, cancel).await?);
         }
     };
 
@@ -134,6 +151,7 @@ pub(crate) async fn session_for_turn(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
     );
+    let is_provider_decision = matches!(&decision, TurnModel::Provider(_));
     let own = match decision {
         TurnModel::Open => None,
         TurnModel::Local(id) => chat.session_for_local_model(&id),
@@ -177,10 +195,33 @@ pub(crate) async fn session_for_turn(
             }
         },
     };
+    if let Some(session) = own.as_ref() {
+        super::model_loading::verify_current_provider_model(state, session, cancel).await?;
+    }
     let own_is_provider = own
         .as_ref()
         .is_some_and(|session| session.provider_id.is_some());
-    let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
+    let session = if own.is_none() && is_provider_decision {
+        // The conversation-specific model was stale and fell back to the open session. Drop its
+        // lock before acquiring the fallback provider, then validate the open provider again.
+        _provider_update = None;
+        held_provider_id = None;
+        loop {
+            let current = lock_or_recover(&chat.session).clone();
+            let needed = current.as_ref().and_then(|session| session.provider_id);
+            if needed == held_provider_id {
+                break current;
+            }
+            _provider_update = None;
+            held_provider_id = needed;
+            if let Some(provider_id) = needed {
+                _provider_update = Some(hold_provider_update(chat, provider_id, cancel).await?);
+            }
+        }
+    } else {
+        own.or(open)
+    }
+    .ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
     refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
@@ -195,6 +236,7 @@ pub(crate) async fn session_for_turn(
                 &session.model_id,
                 &provider_id.to_string(),
                 Some(context),
+                cancel,
             )
             .await;
         }

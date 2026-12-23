@@ -101,8 +101,14 @@ pub async fn start_turn(app: &AppHandle, turn: StartTurn) -> Result<SendMessageR
     let permit = permit?;
     // The model of this conversation, not whatever another conversation made the open one meanwhile
     // (spec 068 T012).
-    let session =
-        crate::chat::turn_model::session_for_turn(app, &state, &chat, turn.thread_id).await?;
+    let session = crate::chat::turn_model::session_for_turn(
+        app,
+        &state,
+        &chat,
+        turn.thread_id,
+        &cancel_token,
+    )
+    .await?;
     chat.turns.set_model(turn_id, &session.model_id);
     // A delegate runs its own agent loop: a message sent into its turn waits for the next one
     // (spec 072 FR-102).

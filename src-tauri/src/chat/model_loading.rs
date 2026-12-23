@@ -27,22 +27,25 @@ use super::session::{ActiveSession, ChatState};
 
 mod loader;
 mod model_sources;
+mod provider_current;
 
 pub(crate) use loader::load_model_inner;
 pub(crate) use model_sources::load_api_key_model;
 #[cfg(feature = "llm-llamacpp")]
 pub(crate) use model_sources::load_local_session;
 use model_sources::resolve_provider_name;
+pub(crate) use provider_current::verify_current_provider_model;
 
-/// Refreshes an already-open provider session from its current connection, even if a refresh no
-/// longer lists that model. New selections still use `load_api_key_model` and require a catalog row.
+/// Refreshes an already-open provider session from its current connection. OpenAI-compatible
+/// provider-listed models are checked against the live catalog before a turn can use them.
 pub(crate) async fn refresh_open_provider_model(
     state: &State<'_, AppState>,
     composite_id: &str,
     provider_id_str: &str,
     delegate_chat_ctx: Option<crate::adapters::cli_delegate::DelegateChatContext>,
+    cancel: &CancellationToken,
 ) -> Result<ActiveSession> {
-    match load_api_key_model(
+    let session = match load_api_key_model(
         state,
         composite_id,
         provider_id_str,
@@ -68,7 +71,7 @@ pub(crate) async fn refresh_open_provider_model(
             let provider = repair_legacy_adapter(&db, &provider).await?;
             let provider_kind = provider.kind;
             let adapter = build_adapter(&provider, delegate_chat_ctx)?;
-            Ok(ActiveSession {
+            ActiveSession {
                 model_id: composite_id.to_owned(),
                 provider_id: Some(provider_id),
                 provider_kind,
@@ -76,10 +79,12 @@ pub(crate) async fn refresh_open_provider_model(
                 tokenizer_repo: String::new(),
                 context_window: None,
                 engine: None,
-            })
+            }
         }
-        result => result,
-    }
+        result => result?,
+    };
+    verify_current_provider_model(state, &session, cancel).await?;
+    Ok(session)
 }
 
 /// Semantic phase of a model-load. See spec 002 §FR-015b + contracts.
