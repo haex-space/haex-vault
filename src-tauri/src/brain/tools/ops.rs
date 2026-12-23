@@ -11,7 +11,7 @@ use brain_kb::read::Query;
 use brain_kb::recheck::Revalidation;
 use brain_kb::{Env, KbError, KbResult};
 use brain_store::db::Transactions;
-use brain_store::wiki_repo::{PageKind, Recorded, StoredProposal};
+use brain_store::wiki_repo::{PageKind, Recorded};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -187,19 +187,6 @@ fn search_op(input: SearchInput) -> Result<Op, NativeError> {
     })
 }
 
-/// A proposal as `brain_proposals` lists it.
-fn proposal_entry(proposal: &StoredProposal) -> Value {
-    json!({
-        "proposal": proposal.id.to_string(),
-        "stage": proposal.stage.as_str(),
-        "actor": proposal.actor,
-        "checks": proposal.check_results,
-        "rejection": proposal.rejection_reason,
-        "claim": proposal.claim_id.map(|id| id.to_string()),
-        "proposed_at": json::time(proposal.proposed_at),
-    })
-}
-
 /// The claim a proposal became or now supports.
 fn recorded_claim(recorded: &Recorded) -> Option<ClaimId> {
     match recorded {
@@ -267,7 +254,7 @@ pub fn run(db: &impl Transactions, env: &Env<'_>, actor: &Actor, op: Op) -> KbRe
         }
         Op::Proposals(stage) => {
             let found = Transactions::read(db, |r| proposals::proposals(r, actor, stage))?;
-            json!({ "proposals": found.iter().map(proposal_entry).collect::<Vec<_>>() })
+            json::proposals_json(&found)
         }
         Op::AddPage {
             expert,
