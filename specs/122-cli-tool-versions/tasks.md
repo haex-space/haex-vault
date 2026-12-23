@@ -76,7 +76,7 @@ offers them.
 
 ## Phase 7: Polish
 
-- [ ] T017 E2E `scripts/e2e/scenarios/cli-tools-untested.test.ts`: stand-in host with a test key; check, decline,
+- [x] T017 E2E `scripts/e2e/scenarios/cli-tools-untested.test.ts`: stand-in host with a test key; check, decline,
       install, held back and offered by profile, go back
 - [ ] T018 Full local CI; manual steps of quickstart.md recorded as open in this file
 
