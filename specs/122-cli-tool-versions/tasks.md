@@ -4,7 +4,7 @@
 [contracts/commands.md](contracts/commands.md), [quickstart.md](quickstart.md)
 
 Stage 1 is Claude Code only. Paths below `src-tauri/src/` are written from there. Tests belong to the task that adds the
-behaviour. Stages 2 and 3 get tasks after their plan update.
+behaviour. Stage 2 gets tasks after its plan update.
 
 ## Phase 1: Setup
 
@@ -82,8 +82,7 @@ offers them.
 
 ## Later stages (no tasks yet)
 
-- Stage 2: signed list of version facts (US5, US6); needs the operator's answer to spec Q3 first
-- Stage 3: Codex and Abacus AI
+- Stage 2: Codex and Abacus AI
 
 ## Dependencies
 
