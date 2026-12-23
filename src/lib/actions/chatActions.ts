@@ -203,6 +203,36 @@ export const CHAT_ACTIONS: readonly ActionDefinition[] = [
     effect: 'write',
     agentCallable: false,
   }),
+  // Spec 125: gives a contact access to files of this device, so it stays with the user like the
+  // message it sends; agents share files through `files.shares.save` (spec 056 FR-045).
+  inChat({
+    id: 'chat.peer.shareFiles',
+    description:
+      'Share files of this device with the contact of a direct conversation, for reading, and send a message with a card for each.',
+    input: {
+      type: 'object',
+      properties: {
+        threadId: THREAD_ID,
+        paths: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Absolute paths of 1 to 10 files on this device.',
+        },
+        idempotencyKey: {
+          type: 'string',
+          description: 'A UUID made once per message; a retry sends it once.',
+        },
+      },
+      required: ['threadId', 'paths', 'idempotencyKey'],
+    },
+    result: {
+      type: 'object',
+      properties: { messageId: { type: 'string' } },
+    },
+    scope: 'guardrails',
+    effect: 'write',
+    agentCallable: false,
+  }),
   inChat({
     id: 'chat.peer.resend',
     description: 'Send a message again whose delivery failed.',

@@ -179,6 +179,30 @@ fn knowledge_actions_require_explicit_profile_rights_for_the_built_in_agent() {
 }
 
 #[test]
+fn one_profile_snapshot_cannot_combine_knowledge_and_browser_grants() {
+    let mut knowledge_only = Rights::default();
+    knowledge_only
+        .operate
+        .insert(KNOWLEDGE_READ_SCOPE.to_owned(), OperateLevel::Read);
+    let mut browser_only = Rights::default();
+    browser_only.browser = Some(rights(Some(SiteLevel::Operate), None));
+
+    let site = "https://example.org/page";
+    assert!(profile_allows_scope(
+        &knowledge_only,
+        KNOWLEDGE_READ_SCOPE,
+        false
+    ));
+    assert!(!granted(knowledge_only.browser.as_ref(), site));
+    assert!(!profile_allows_scope(
+        &browser_only,
+        KNOWLEDGE_READ_SCOPE,
+        false
+    ));
+    assert!(granted(browser_only.browser.as_ref(), site));
+}
+
+#[test]
 fn no_action_is_offered_to_an_external_agent() {
     let (executors, _) = registered();
     let mut rights = default_rights();

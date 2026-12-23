@@ -46,7 +46,7 @@ use crate::device::commands::resolve_vault_device_uuid;
 use crate::error::HaexError;
 use crate::instances::paths::vault_paths;
 use crate::instances::vault_paths::VaultPaths;
-use crate::mcp_server::grants::BrowserRights;
+use crate::mcp_server::grants::{BrowserRights, OperateLevel, Rights};
 use crate::state::AppState;
 use crate::vault_gate::VaultDb;
 
@@ -259,16 +259,25 @@ fn refused(error: KbError, browser: Option<&BrowserRights>) -> NativeError {
 }
 
 impl<E: BrainEnv> BrainActions<E> {
-    /// The browser rights of the turn's model: nothing when they cannot be read, less, never more.
-    async fn browser_rights(db: &VaultDb) -> Option<BrowserRights> {
+    /// The rights snapshot of the turn's model: one profile read supplies both the action scope
+    /// and browser grant, so a profile swap cannot combine authority from two different states.
+    async fn profile_rights(db: &VaultDb) -> Rights {
         let subject = builtin_subject();
         match db.read(move |q| rights_for(q, subject.as_ref())).await {
-            Ok(rights) => rights.browser,
+            Ok(rights) => rights,
             Err(error) => {
                 log::warn!("knowledge base: could not read the agent profile: {error}");
-                None
+                Rights::default()
             }
         }
+    }
+}
+
+fn profile_allows_scope(rights: &Rights, scope: &str, write: bool) -> bool {
+    match rights.operate.get(scope) {
+        Some(OperateLevel::Write) => true,
+        Some(OperateLevel::Read) => !write,
+        None => false,
     }
 }
 
@@ -302,8 +311,16 @@ impl<E: BrainEnv + 'static> NativeExecutor for BrainActions<E> {
             assistant()?
         };
         let db = self.env.database().map_err(internal)?;
+        let rights = Self::profile_rights(&db).await;
+        let (scope, write) = op.required_profile_scope();
+        if !profile_allows_scope(&rights, scope, write) {
+            return Err(NativeError::new(
+                "not_allowed",
+                "the agent profile no longer permits this knowledge action",
+            ));
+        }
         let browser = if op.may_fetch() {
-            Self::browser_rights(&db).await
+            rights.browser.clone()
         } else {
             None
         };

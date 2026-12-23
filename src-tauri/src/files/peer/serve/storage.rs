@@ -107,6 +107,20 @@ fn wire(entry: &crate::files::Entry, etag: String) -> WireEntry {
 /// One level of the folder `at`, at most `max` entries; only the shared file of a file share.
 /// Entries carry no version tag; a stat names it.
 pub async fn list(at: &InStorage, max: usize) -> Result<Vec<WireEntry>, FailCode> {
+    if max == 0 {
+        return Ok(Vec::new());
+    }
+    if let (Some(name), "") = (at.at.only.as_ref(), at.at.key.as_str()) {
+        let file = StorageAt {
+            key: name.clone(),
+            ..at.at.clone()
+        };
+        return match at.files.stat(&file.path()).await {
+            Ok(entry) => Ok(vec![wire(&entry, String::new())]),
+            Err(error) if error.code == FilesErrorCode::NotFound => Ok(Vec::new()),
+            Err(error) => Err(fail_of(error)),
+        };
+    }
     let entries = at.files.list(&at.path()).await.map_err(fail_of)?;
     Ok(entries
         .iter()

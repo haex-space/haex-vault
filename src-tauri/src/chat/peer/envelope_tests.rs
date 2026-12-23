@@ -130,3 +130,90 @@ fn a_receipt_carries_an_answer_and_one_without_reads_as_before() {
     );
     assert_eq!(Answer::parse("maybe"), None);
 }
+
+fn share_ref() -> FileShareRef {
+    FileShareRef {
+        share: "3f0c2f0e-6f0a-5b1c-9d2e-0a1b2c3d4e5f".into(),
+        device: "ab".repeat(32),
+        name: "Urlaub.mp4".into(),
+        mime: "video/mp4".into(),
+        size: 8 * 1024 * 1024 * 1024,
+    }
+}
+
+/// An envelope from "aa" to "bb" with `file_shares`, as JSON.
+fn with_shares(file_shares: Vec<FileShareRef>) -> serde_json::Value {
+    let mut envelope = message(
+        "Dateifreigabe: Urlaub.mp4",
+        Vec::new(),
+        "aa",
+        "haex:card:x",
+        To::Direct("bb".into()),
+        1,
+    )
+    .expect("message");
+    let Body::Message(body) = &mut envelope.body;
+    body.file_shares = file_shares;
+    serde_json::to_value(&envelope).expect("json")
+}
+
+fn read_body(json: serde_json::Value) -> MessageBody {
+    let envelope: Envelope = serde_json::from_value(json).expect("envelope");
+    let Body::Message(body) = envelope.body;
+    body
+}
+
+/// Spec 125 contracts/chat-share-card.md.
+#[test]
+fn a_share_card_travels_beside_the_text_and_is_left_out_when_there_is_none() {
+    let json = with_shares(vec![share_ref()]);
+    assert_eq!(json["body"]["fileShares"][0]["name"], "Urlaub.mp4");
+    assert_eq!(read_body(json).file_shares, [share_ref()]);
+
+    let without = with_shares(Vec::new());
+    assert!(without["body"].get("fileShares").is_none(), "{without}");
+    assert!(read_body(without).file_shares.is_empty());
+}
+
+#[test]
+fn a_build_from_before_share_cards_still_reads_the_text() {
+    /// [`MessageBody`] as version 3.2 has it.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct OldBody {
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        attachments: Vec<Attachment>,
+    }
+    let json = with_shares(vec![share_ref()]);
+    let old: OldBody = serde_json::from_value(json["body"].clone()).expect("old build");
+    assert_eq!(old.text, "Dateifreigabe: Urlaub.mp4");
+    assert!(old.attachments.is_empty());
+}
+
+#[test]
+fn a_bad_share_card_costs_neither_the_text_nor_the_other_cards() {
+    let good = serde_json::to_value(share_ref()).expect("json");
+    let mut entries = vec![good.clone(), serde_json::json!("no object")];
+    for (field, value) in [
+        ("share", serde_json::json!(123)),
+        ("share", serde_json::json!("../../etc")),
+        ("device", serde_json::json!("abc")),
+        ("name", serde_json::json!("")),
+        ("name", serde_json::json!("x".repeat(256))),
+        ("size", serde_json::json!(-1)),
+    ] {
+        let mut bad = good.clone();
+        bad[field] = value;
+        entries.push(bad);
+    }
+    let mut json = with_shares(vec![share_ref()]);
+    json["body"]["fileShares"] = serde_json::Value::Array(entries);
+    let body = read_body(json.clone());
+    assert_eq!(body.text, "Dateifreigabe: Urlaub.mp4");
+    assert_eq!(body.file_shares, [share_ref()]);
+
+    json["body"]["fileShares"] = serde_json::json!({ "not": "a list" });
+    assert!(read_body(json).file_shares.is_empty());
+}
