@@ -921,7 +921,7 @@
         },
         "brain": {
           "name": "Wissensbasis",
-          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und die Suchindizes ihrer Aussagen und Seiten.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
