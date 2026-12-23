@@ -156,10 +156,15 @@ impl Bridge {
             EVENT_TOOL_PERMISSION_REQUEST => {
                 if let Some(request) = parse::<approval::Request>(payload) {
                     let facts = (self.tools)(&request.tool_name);
+                    let kind = if crate::agent_memory::gate::is_write_tool(&request.tool_name) {
+                        QuestionKind::Screen
+                    } else {
+                        QuestionKind::Approval
+                    };
                     self.asked.push(request.request_id.to_string());
                     out.push(Output::Event(Event::Question(OpenQuestion {
                         id: request.request_id.to_string(),
-                        kind: QuestionKind::Approval,
+                        kind,
                         text: approval::question(&self.language, &request, &facts),
                     })));
                 }

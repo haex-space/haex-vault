@@ -221,6 +221,7 @@ impl Core {
                     Line::Repeat => Some(phrases::repeat(&self.language)),
                     Line::Goodbye => Some(phrases::goodbye(&self.language)),
                     Line::YesOrNo => Some(phrases::yes_or_no(&self.language)),
+                    Line::ReviewInChat => Some(phrases::review_in_chat(&self.language)),
                     Line::NoClearYes => Some(phrases::no_clear_yes(&self.language)),
                     Line::Progress | Line::DoneSoFar => None,
                 };

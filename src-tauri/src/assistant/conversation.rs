@@ -163,6 +163,8 @@ pub enum Line {
     DoneSoFar,
     /// The answer to an approval was unclear: please say yes or no (FR-024).
     YesOrNo,
+    /// A protected write needs review in the chat window.
+    ReviewInChat,
     /// It was unclear again, so it counts as a no (FR-024).
     NoClearYes,
 }
