@@ -14,12 +14,14 @@ use super::{
     superseded, LoadIdentity, LoadMode, LoadOptions, LoadOutcome, LoadPhase, LoadedModelInfo,
 };
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use std::sync::Arc;
 #[cfg(feature = "llm-llamacpp")]
 use tauri::Manager;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 /// Shared implementation for the chat's model selection and the activation of a local model.
 /// The operation mutex is deliberately owned by the caller.
@@ -44,6 +46,23 @@ pub(crate) async fn load_model_inner(
             reason: "only a local model can be activated".into(),
         });
     }
+
+    // Keep provider selection and publication ordered with connection edits and deletion. Without
+    // this guard, a load that started before deletion could publish a cached adapter after the
+    // delete path cleared the open session.
+    let provider_update = if mode == LoadMode::Chat {
+        model_id
+            .split_once(':')
+            .and_then(|(provider, _)| Uuid::parse_str(provider).ok())
+            .map(|provider_id| chat.provider_connection_update_lock(provider_id))
+    } else {
+        None
+    };
+    let _provider_update = match provider_update {
+        Some(update_lock) => Some(update_lock.lock_owned().await),
+        None => None,
+    };
+
     if cancelled(cancel) || superseded(chat, identity, mode) {
         return Ok(LoadOutcome::Cancelled);
     }
@@ -188,45 +207,58 @@ pub(crate) async fn load_model_inner(
         placement: session.adapter.placement_info(),
         injectable: session.adapter.injectable(),
     };
-    match mode {
-        LoadMode::Chat => {
-            if loads_local {
-                // The model is in memory now: the active local model is this one, as after an
-                // activation. Before the chat's session is set, so the session survives it.
-                chat.cancel_tool_check();
-                chat.replace_local_model(Some(session.clone()));
-            }
-            *chat.session.lock().map_err(|e| HaexError::CrdtInit {
-                reason: format!("chat.session mutex poisoned: {e}"),
-            })? = Some(session);
-        }
-        LoadMode::Activate => {
-            // Another local model becomes the active one: the check of the last one is moot. Only
-            // now, so a failed load leaves the check of the retained model running.
-            chat.cancel_tool_check();
-            chat.replace_local_model(Some(session));
-        }
-    }
-    // An activation goes on when a chat load takes over the status meanwhile (`superseded`); its
-    // `Ready` would then report the chat load as done while that one still runs.
-    if chat.set_model_ready(
+    // Publish the session and its Ready status atomically against vault close. The final
+    // cancellation check above is advisory; close can start immediately after it.
+    let published = chat.publish_model_ready_with(
         identity.vault_generation,
         identity.load_id,
         info.model_id.clone(),
         info.name.clone(),
-    ) {
-        emit_load_progress(
-            app,
-            identity.vault_generation,
-            identity.load_id,
-            model_id,
-            &info.name,
-            LoadPhase::Ready,
-            None,
-        );
-    }
-    if let Some(adapter) = local_adapter {
-        let token = chat.begin_tool_check();
+        || {
+            let mut retired = Vec::new();
+            match mode {
+                LoadMode::Chat => {
+                    if loads_local {
+                        // The model is in memory now: the active local model is this one, as after an
+                        // activation. Before the chat's session is set, so the session survives it.
+                        chat.cancel_tool_check();
+                        let (previous, ended) =
+                            chat.replace_local_model_deferred(Some(session.clone()));
+                        retired.extend(previous);
+                        retired.extend(ended);
+                    }
+                    if let Some(previous) = lock_or_recover(&chat.session).replace(session) {
+                        retired.push(previous);
+                    }
+                }
+                LoadMode::Activate => {
+                    // Another local model becomes active only when this load can still be published.
+                    chat.cancel_tool_check();
+                    let (previous, ended) = chat.replace_local_model_deferred(Some(session));
+                    retired.extend(previous);
+                    retired.extend(ended);
+                }
+            }
+            (
+                local_adapter.as_ref().map(|_| chat.begin_tool_check()),
+                retired,
+            )
+        },
+    );
+    let Some((tool_check, retired)) = published else {
+        return Ok(LoadOutcome::Cancelled);
+    };
+    drop(retired);
+    emit_load_progress(
+        app,
+        identity.vault_generation,
+        identity.load_id,
+        model_id,
+        &info.name,
+        LoadPhase::Ready,
+        None,
+    );
+    if let (Some(adapter), Some(token)) = (local_adapter, tool_check) {
         spawn_tool_use_check(app, info.model_id.clone(), adapter, token);
     }
     Ok(LoadOutcome::Loaded(info))
