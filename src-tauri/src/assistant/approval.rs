@@ -12,8 +12,6 @@ use crate::mcp_server::redact::{redact, target_of, SECRET_PLACEHOLDER};
 
 use super::lexicon::{self, lexicon};
 
-/// A yes with more words than this says something else too and is asked again.
-const MAX_YES_WORDS: usize = 8;
 /// How many input values the question names, and how long each may be.
 const MAX_VALUES: usize = 3;
 const MAX_VALUE_CHARS: usize = 80;
@@ -34,14 +32,10 @@ pub fn classify(language: &str, text: &str) -> Reply {
         return Reply::No;
     }
     let said = lexicon::words(text);
-    let refuses = lexicon()
-        .phrases("hear.no", language)
+    let clear = lexicon()
+        .phrases("hear.yes", language)
         .iter()
-        .any(|no| said.windows(no.len()).any(|window| window == no.as_slice()));
-    let clear = lexicon::hears("hear.yes", language, text)
-        && said.len() <= MAX_YES_WORDS
-        && !refuses
-        && !lexicon::hears("hear.doubt", language, text)
+        .any(|yes| yes == &said)
         && !text.contains('?');
     if clear {
         Reply::Yes
