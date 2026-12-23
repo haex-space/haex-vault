@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::choice::Offer;
 use super::tones::ToneId;
+use crate::chat::choices::ChoiceAnswer;
 
 mod controls;
 mod rounds;
@@ -94,6 +96,8 @@ pub struct OpenQuestion {
     pub kind: QuestionKind,
     /// The question as it is spoken and shown.
     pub text: String,
+    /// What a [`QuestionKind::Choice`] offers.
+    pub offer: Option<Offer>,
 }
 
 /// How the caller classified a finished utterance (`assistant::phrases`).
@@ -109,7 +113,11 @@ pub enum Utterance {
     Stop,
     /// A clear yes (`true`) or no to the approval haex asked for (FR-024).
     Decision(bool),
-    /// Neither yes nor no to the approval haex asked for: asked once more, then taken as a no.
+    /// The answer to the choice haex offered (US4).
+    Answer(ChoiceAnswer),
+    /// Fits several options of the choice: haex asks this narrower question instead.
+    Narrowed(OpenQuestion),
+    /// Does not answer what haex asked: asked once more, then taken as a no.
     Unclear,
 }
 
@@ -167,6 +175,10 @@ pub enum Line {
     YesOrNo,
     /// It was unclear again, so it counts as a no (FR-024).
     NoClearYes,
+    /// The answer named no option of the choice (US4).
+    WhichChoice,
+    /// It named none again, so nothing is chosen.
+    NoChoice,
 }
 
 /// What the caller carries out, in order.
@@ -187,10 +199,10 @@ pub enum Effect {
         id: String,
         allow: bool,
     },
-    /// Hand a spoken answer to an open choice (still left to the window).
+    /// Hand the answer to an open choice to the waiting turn (US4).
     AnswerQuestion {
         id: String,
-        text: String,
+        answer: ChoiceAnswer,
     },
     /// Speak an open question (again).
     AskQuestion(String),

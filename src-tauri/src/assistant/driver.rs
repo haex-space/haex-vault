@@ -39,6 +39,7 @@ use super::conversation::{AssistantState, Event, Mode, Timing};
 use super::phrases;
 use super::tones::ToneId;
 use super::turn::Output;
+use crate::chat::choices::ChoiceAnswer;
 use crate::storage::voice_transcript::{EntryKind, Outcome, Speaker};
 
 mod effects;
@@ -83,6 +84,9 @@ pub trait Ports {
     /// Approves or declines the tool call the question `id` asked about (FR-024). Every decision,
     /// from here or from a window, comes back as [`Input::ApprovalDecided`].
     fn decide(&mut self, id: &str, allow: bool);
+    /// Answers the choice `id` (US4). Every answer, from here or from a window, comes back as
+    /// [`Input::ChoiceAnswered`].
+    fn answer_choice(&mut self, id: &str, answer: ChoiceAnswer);
     /// Writes into the transcript how the open question `id` ended.
     fn settle_question(&mut self, id: String, outcome: Outcome);
     /// Aborts the running round with its tool calls.
@@ -176,6 +180,11 @@ pub enum Input {
     ApprovalDecided {
         id: String,
         allow: bool,
+    },
+    /// The choice `id` was answered, by voice or in a window.
+    ChoiceAnswered {
+        id: String,
+        declined: bool,
     },
     /// The sentence with this ticket is over.
     Played(u64),
@@ -403,7 +412,10 @@ impl Core {
                     self.drive(Event::TurnEnded, now, ports);
                 }
             }
-            Input::ApprovalDecided { id, allow } => self.approval_decided(id, allow, now, ports),
+            Input::ApprovalDecided { id, allow } => self.question_over(id, allow, now, ports),
+            Input::ChoiceAnswered { id, declined } => {
+                self.question_over(id, !declined, now, ports);
+            }
             Input::Played(ticket) => {
                 self.played = self.played.max(ticket);
                 self.answer_over_if_done(ports);

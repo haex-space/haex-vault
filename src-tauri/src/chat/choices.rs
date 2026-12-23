@@ -8,10 +8,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Deserialize;
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
+use super::events::{ChoiceResolvedEvent, EVENT_CHOICE_RESOLVED};
 use super::session::ChatState;
 use crate::error::{HaexError, Result};
 
@@ -48,21 +49,20 @@ impl PendingChoices {
         (id, receiver)
     }
 
-    /// Delivers the user's answer. An unknown id is an input error; one whose turn was cancelled
-    /// is not.
-    pub fn resolve(&self, id: Uuid, answer: ChoiceAnswer) -> Result<()> {
+    /// Delivers the user's answer and returns whether the round still waited for it. An unknown id
+    /// is an input error; one whose turn was cancelled is not.
+    pub fn resolve(&self, id: Uuid, answer: ChoiceAnswer) -> Result<bool> {
         let sender = lock(&self.pending).remove(&id);
         let Some(sender) = sender else {
             if lock(&self.cancelled).contains(&id) {
-                return Ok(());
+                return Ok(false);
             }
             return Err(HaexError::InvalidInput {
                 reason: format!("no pending choice request: {id}"),
             });
         };
         // The round may already be gone (its turn ended some other way).
-        let _ = sender.send(answer);
-        Ok(())
+        Ok(sender.send(answer).is_ok())
     }
 
     /// Gives up one question the round stopped waiting for.
@@ -104,10 +104,28 @@ pub struct RespondChoiceArgs {
     pub answer: ChoiceAnswer,
 }
 
+/// Answers an open question and tells every window and the voice assistant that it is over (spec
+/// 066 US4). An answer nobody waits for any more is not announced.
+pub fn answer(app: &AppHandle, request_id: Uuid, answer: ChoiceAnswer) -> Result<()> {
+    let declined = answer == ChoiceAnswer::Cancel;
+    let chat = app.state::<ChatState>();
+    if !chat.pending_choices.resolve(request_id, answer)? {
+        return Ok(());
+    }
+    let resolved = ChoiceResolvedEvent {
+        request_id,
+        declined,
+    };
+    if let Err(error) = app.emit(EVENT_CHOICE_RESOLVED, resolved) {
+        log::warn!("chat: could not announce an answered question: {error}");
+    }
+    Ok(())
+}
+
 /// Answers one open `chat-choice-request`. Needs an open vault: not on the gate's app-scoped list.
 #[tauri::command]
-pub async fn respond_choice(chat: State<'_, ChatState>, args: RespondChoiceArgs) -> Result<()> {
-    chat.pending_choices.resolve(args.request_id, args.answer)
+pub async fn respond_choice(app: AppHandle, args: RespondChoiceArgs) -> Result<()> {
+    answer(&app, args.request_id, args.answer)
 }
 
 #[cfg(test)]

@@ -47,6 +47,16 @@ pub fn no_clear_yes(language: &str) -> String {
     lexicon::say("say.approval.unclear", language, &[])
 }
 
+/// The answer to a choice named no option (US4).
+pub fn which_choice(language: &str) -> String {
+    lexicon::say("say.choice.again", language, &[])
+}
+
+/// The answer to a choice named no option again, so haex leaves it (US4).
+pub fn no_choice(language: &str) -> String {
+    lexicon::say("say.choice.unclear", language, &[])
+}
+
 /// A chat turn already runs in a window; the assistant waits (research R12).
 pub fn busy(language: &str) -> String {
     lexicon::say("say.busy", language, &[])

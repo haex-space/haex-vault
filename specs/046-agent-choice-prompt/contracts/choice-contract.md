@@ -78,6 +78,12 @@ Unbekannte ID → Fehler `InvalidInput`; ID einer abgebrochenen Rückfrage → `
 Ergebnis an das Modell: `{"answer": "…"}`, `{"answer": "…", "freeText": true}` oder Fehler
 `declined_by_user`.
 
+## Rust → Chat: Ereignis `chat-choice-resolved`
+
+`{ "requestId": "uuid", "declined": false }` meldet jede beantwortete Frage, egal ob in einem Fenster
+oder mündlich beantwortet (Spec 066 US4). Jedes Fenster nimmt sie dann aus seiner Liste. Eine Antwort,
+auf die niemand mehr wartet, wird nicht gemeldet.
+
 ## Aktion `chat.choice.answer`
 
 Scope `guardrails` (nur Nutzer), Eingabe `{ requestId, answer }` wie oben; ruft `respond_choice`.

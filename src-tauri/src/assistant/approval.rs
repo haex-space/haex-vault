@@ -46,7 +46,7 @@ pub fn classify(language: &str, text: &str) -> Reply {
 }
 
 /// Whether `said` is nothing but `phrases`, one after the other.
-fn consists_of(said: &[String], phrases: &[Vec<String>]) -> bool {
+pub(super) fn consists_of(said: &[String], phrases: &[Vec<String>]) -> bool {
     said.is_empty()
         || phrases.iter().any(|phrase| {
             !phrase.is_empty()
