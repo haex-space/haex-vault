@@ -252,7 +252,7 @@ pub fn message(
 /// [`MAX_MESSAGE_FILE_BYTES`].
 pub fn message_file(text: &str, attachments: &[Attachment]) -> Result<Vec<u8>> {
     let body = MessageBody {
-        text: text.to_owned(),
+        text: checked_body(text, attachments.len())?.to_owned(),
         attachments: attachments.to_vec(),
     };
     let bytes = serde_json::to_vec(&body).map_err(|e| HaexError::InvalidInput {
@@ -274,6 +274,10 @@ pub fn read_message_file(bytes: &[u8]) -> Result<MessageBody> {
         return Err(damaged());
     }
     let body: MessageBody = serde_json::from_slice(bytes).map_err(|_| damaged())?;
+    let text = checked_body(&body.text, body.attachments.len()).map_err(|_| damaged())?;
+    if text != body.text {
+        return Err(damaged());
+    }
     let nested = body
         .attachments
         .iter()
