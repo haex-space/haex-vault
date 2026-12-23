@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, createReadStream, openSync, writeSync } from 'node:fs'
 import { unwrap, openChat } from '../lib/flows.ts'
 import { acceptCard } from '../lib/peers.ts'
 import { deviceFiles } from '../lib/platform/device-files.ts'
@@ -27,11 +26,8 @@ type Resolved = { state: string; storageId: string; path: string }
 
 const TRANSFERS = `document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$pinia._s.get('filesTransfers')`
 
-async function sha256(path: string): Promise<string> {
-  const hash = createHash('sha256')
-  for await (const part of createReadStream(path)) hash.update(part)
-  return hash.digest('hex')
-}
+const sha256 = (bytes: Uint8Array) =>
+  createHash('sha256').update(bytes).digest('hex')
 
 /** The share cards of the messages with the one other vault. */
 async function cards(
@@ -72,19 +68,19 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
   )
   await acceptCard(ben, await ownCardText(anna, 'Anna'))
 
-  // Both run on Linux: their files are host files. Mostly holes, so writing it takes no time.
+  // Both run on Linux: their files are host files.
   const linux = { E2E_PLATFORM: 'linux' }
   const annaFiles = deviceFiles('haex-share-large-anna-', linux)
   ctx.onTeardown(() => annaFiles.remove())
   const benFiles = deviceFiles('haex-share-large-ben-', linux)
   ctx.onTeardown(() => benFiles.remove())
   benFiles.ensureFolder()
-  annaFiles.write('film.bin', 'Anfang')
+  const content = Buffer.alloc(SIZE)
+  content.write('Anfang')
+  content.write('Mitte', SIZE / 2)
+  content.write('Ende', SIZE - 4)
+  annaFiles.write('film.bin', content)
   const film = annaFiles.path('film.bin')
-  const file = openSync(film, 'r+')
-  writeSync(file, 'Mitte', SIZE / 2)
-  writeSync(file, 'Ende', SIZE - 4)
-  closeSync(file)
 
   const { contacts } = unwrap<{ contacts: Contact[] }>(
     'files_sources',
@@ -205,7 +201,7 @@ scenario('chat-share-large-file', { timeoutMs: 600_000 }, async (ctx) => {
     },
     { timeoutMs: 180_000, fixed: true },
   )
-  assert.equal(await sha256(benFiles.path('film.bin')), await sha256(film))
+  assert.equal(sha256(benFiles.readBytes('film.bin')), sha256(content))
   ctx.step('Ben copied the file')
 
   await anna.click('chat-share-card-end')
