@@ -159,9 +159,10 @@ impl DeviceSigner {
     /// Whether this device is an active signer on the current effective list.
     pub fn own_is_trusted(&self) -> Result<bool, LockPoisoned> {
         let state = self.read()?;
-        Ok(state.own.as_ref().is_some_and(|own| {
-            matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted))
-        }))
+        Ok(state
+            .own
+            .as_ref()
+            .is_some_and(|own| matches!(state.signers.get(&own.pubkey), Some(Signer::Trusted))))
     }
 
     /// Runs a repair pass with a verifier that rejects only intact legacy authorship claims by
@@ -251,7 +252,10 @@ impl DeviceSigner {
         registry.retain(|_, (state, _)| state.strong_count() > 0);
         registry.insert(
             device_uuid,
-            (Arc::downgrade(&self.state), Arc::downgrade(&self.repair_active)),
+            (
+                Arc::downgrade(&self.state),
+                Arc::downgrade(&self.repair_active),
+            ),
         );
         Ok(())
     }
@@ -331,9 +335,7 @@ pub fn retry_pending(db: &Database) -> haex_crdt::Result<BTreeSet<String>> {
     match crate::sync::inbound::retry::try_retry(db) {
         Ok(released) => Ok(released.tables),
         Err(error) => {
-            signer
-                .restore_held_retry()
-                .map_err(poisoned_sync_error)?;
+            signer.restore_held_retry().map_err(poisoned_sync_error)?;
             Err(error)
         }
     }
