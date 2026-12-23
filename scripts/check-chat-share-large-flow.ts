@@ -11,7 +11,10 @@ const LIMIT = 100
 type Toast = { text: string; action?: { onClick: () => void } }
 
 /** The attachments of a conversation in which `picked` (path → size) was chosen. */
-function attachments(picked: Record<string, number>, direct = true) {
+function attachments(
+  picked: Record<string, number>,
+  { direct = true, hasServer = true } = {},
+) {
   const toasts: Toast[] = []
   let filesOpened = 0
   const threadId = vue.ref<string | null>('a')
@@ -48,6 +51,7 @@ function attachments(picked: Record<string, number>, direct = true) {
     threadId,
     sending: vue.ref(false),
     canAttach: vue.ref(true),
+    hasServer: vue.ref(hasServer),
     direct: vue.ref(direct),
     openFiles: () => (filesOpened += 1),
   })
@@ -71,8 +75,16 @@ test('files above the limit go to one dialog, the others stay beside the message
   assert.deepEqual(state.toasts, [])
 })
 
+test('without a Blossom-Server every file for a contact is shared', async () => {
+  const state = attachments({ '/film': 500, '/foto': 10 }, { hasServer: false })
+  await state.attach()
+  assert.deepEqual(state.offered(), ['film', 'foto'])
+  assert.deepEqual(state.attached(), [], 'nothing waits for an upload')
+  assert.deepEqual(state.toasts, [])
+})
+
 test('in a group a file above the limit still leads to the file browser', async () => {
-  const state = attachments({ '/film': 500 }, false)
+  const state = attachments({ '/film': 500 }, { direct: false })
   await state.attach()
   assert.deepEqual(state.offered(), [])
   assert.equal(state.toasts[0]?.text, 'chat.file.tooLarge')

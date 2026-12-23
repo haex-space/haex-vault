@@ -96,8 +96,10 @@ const notYetAccepted = computed(
     showsNotYetAccepted(props.conversation, peer.messages.value, now.value),
 )
 
-// Files go to the Blossom-Server, so a conversation offers them only with one (FR-038).
-const canAttach = computed(() => hasServer.value)
+const direct = computed(() => props.conversation?.kind === 'direct')
+// Copies of files go to the Blossom-Server, so without one only a direct conversation offers files:
+// there they are shared from this device (FR-038, spec 125 FR-001a).
+const canAttach = computed(() => hasServer.value || direct.value)
 
 const {
   files,
@@ -110,7 +112,8 @@ const {
   threadId,
   sending,
   canAttach,
-  direct: computed(() => props.conversation?.kind === 'direct'),
+  hasServer,
+  direct,
   openFiles: () => emit('openFiles'),
 })
 
@@ -309,7 +312,13 @@ watch(
             data-testid="chat-peer-no-server-hint"
           >
             <Icon name="lucide:info" class="h-3 w-3 shrink-0" />
-            {{ t('chat.peer.noFileServer') }}
+            {{
+              t(
+                direct
+                  ? 'chat.peer.noFileServerShare'
+                  : 'chat.peer.noFileServer',
+              )
+            }}
             <UiButton
               variant="link"
               class="h-auto whitespace-normal p-0 text-xs font-normal text-current underline underline-offset-2 hover:text-foreground"
@@ -398,6 +407,7 @@ watch(
       <ChatShareLargeDialog
         v-if="large.length > 0"
         v-model:files="large"
+        :has-server="hasServer"
         :conversation="conversation"
       />
       <ChatShareCopyDialog

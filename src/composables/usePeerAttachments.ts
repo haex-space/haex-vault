@@ -4,13 +4,16 @@ import type { PeerFile } from '~/components/chat/PeerFileChips.vue'
 /**
  * The files the user puts beside a message in a contact conversation (spec 072 US3): picking them,
  * what the chat does not take (FR-034) and removing them again. In a direct conversation a file above
- * the limit goes on to the dialog that shares it (spec 125 FR-001). The conversation can change while
+ * the limit, and without a Blossom-Server any file, goes on to the dialog that shares it (spec 125
+ * FR-001, FR-001a). The conversation can change while
  * the system's dialog is open; what was picked for the one before is dropped then.
  */
 export function usePeerAttachments(options: {
   threadId: Ref<string | null>
   sending: Ref<boolean>
   canAttach: Ref<boolean>
+  /** Without a Blossom-Server nothing can be sent as a copy. */
+  hasServer: Ref<boolean>
   /** One contact on the other side: files too large for the chat are shared with them. */
   direct: Ref<boolean>
   /** Elsewhere a file too large for the chat leads to the file browser. */
@@ -43,15 +46,18 @@ export function usePeerAttachments(options: {
       const picked = await pickManyAsync()
       if (left()) return
       const known = new Set(files.value.map((file) => file.path))
-      const tooLarge: PeerFile[] = []
+      const toShare: PeerFile[] = []
       for (const path of picked) {
         if (known.has(path)) continue
         const name = await nameOfAsync(path)
         if (left()) return
         const { size, limit } = await sizeAsync(path)
         if (left()) return
-        if (size > limit && options.direct.value) {
-          tooLarge.push({ path, name, size })
+        if (
+          options.direct.value &&
+          (size > limit || !options.hasServer.value)
+        ) {
+          toShare.push({ path, name, size })
           continue
         }
         const taken = files.value.reduce((sum, file) => sum + file.size, 0)
@@ -61,7 +67,7 @@ export function usePeerAttachments(options: {
         }
         files.value.push({ path, name, size })
       }
-      large.value = tooLarge
+      large.value = toShare
     } catch (error: unknown) {
       toast.error(errString(error))
     } finally {

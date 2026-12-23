@@ -568,6 +568,7 @@
       "removeFile": "Remove {name}",
       "sendingFile": "Sending …",
       "noFileServer": "Files can only be sent once a Blossom-Server is set.",
+      "noFileServerShare": "No Blossom-Server is set: files can only be shared here, directly from this device.",
       "openChatSettings": "Open the chat settings",
       "protection": {
         "state": {
@@ -654,7 +655,7 @@
       "notAFile": "Only files can be shared here, not folders.",
       "ownData": "HaexVault’s own data cannot be shared.",
       "dialogTitle": "Send as a file share",
-      "dialogText": "Too large for a copy in the message. {name} gets access with the level “Read” and loads the data directly from this device.",
+      "dialogText": "{name} gets access with the level “Read” and loads the data directly from this device.",
       "dialogOnline": "Both vaults must be open and online at the same time for the transfer.",
       "dialogSend": "Share and send",
       "pickAgain": "Android gives HaexVault only temporary access to “{file}”. To share it, HaexVault must be able to read the file later, too. So please pick it here once more.",
@@ -670,7 +671,9 @@
       "unreachable": "{name} cannot be reached right now. To open or copy the file, the vault there must be open and online.",
       "notShared": "The file is no longer shared or no longer exists.",
       "noContact": "No confirmed vault address of {name} is stored. You need it in the address book to open the file.",
-      "openContacts": "Open address book"
+      "openContacts": "Open address book",
+      "dialogTooLarge": "Too large for a copy in the message.",
+      "dialogNoServer": "Without a Blossom-Server no copy can be sent."
     },
     "error": {
       "tooLong": "The text is too long (at most 1,000,000 characters).",

@@ -173,6 +173,9 @@ app, which they do not do today, and can follow later.
 
 - **FR-001**: When the user attaches a file above the chat limit in a direct conversation, HaexVault MUST offer to
   share it with this contact in a dialog, without asking for the file or the contact again.
+- **FR-001a**: Without a chosen Blossom-Server no copy of a file can be sent. A direct conversation MUST then still offer
+  to attach files and lead every one of them, whatever its size, into this dialog, which names the missing server as the
+  reason. Group conversations and notes keep offering no files (spec 072 FR-038). _Added 2026-12-24._
 - **FR-002**: The dialog MUST name the file, the contact and the level "Lesen", and MUST say that the file is
   transferred directly and that both vaults must be online at the same time for it. Nothing is shared before the user
   confirms.

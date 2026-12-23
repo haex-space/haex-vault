@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The question before files above the chat limit go to a contact as file shares (spec 125 FR-001 to
- * FR-004): it names the files, the contact, the level "Lesen", and that the transfer is direct, so
+ * The question before files above the chat limit, or any file without a Blossom-Server, go to a
+ * contact as file shares (spec 125 FR-001 to FR-004): it names the files, the contact, the level "Lesen", and that the transfer is direct, so
  * both vaults must be online. On Android a picked document has no path to share; the file is picked
  * again here (research R4). A failure is a toast; the dialog stays, so a retry sends nothing twice.
  */
@@ -13,7 +13,11 @@ import type { PickedFolder } from '~/components/files/FolderPicker.vue'
 import { shareStep } from '~/lib/chat/shareLarge'
 import { formatFileSize } from '~/lib/passwords/format'
 
-const props = defineProps<{ conversation: PeerConversationEntry }>()
+const props = defineProps<{
+  conversation: PeerConversationEntry
+  /** Without a Blossom-Server the reason is not the size. */
+  hasServer: boolean
+}>()
 /** The files to share; empty closes the dialog. */
 const files = defineModel<PeerFile[]>('files', { required: true })
 
@@ -135,6 +139,13 @@ function close() {
         </p>
         <template v-else>
           <p>
+            {{
+              t(
+                hasServer
+                  ? 'chat.share.dialogTooLarge'
+                  : 'chat.share.dialogNoServer',
+              )
+            }}
             {{ t('chat.share.dialogText', { name: conversation.displayName }) }}
           </p>
           <p

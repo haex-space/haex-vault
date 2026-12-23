@@ -760,6 +760,7 @@ are in the input field.
   transfer interrupted by closing the app MUST resume or restart after the next opening.
 - **FR-038**: Without a chosen Blossom-Server, attaching files MUST NOT be offered (US3 scenario 7); a
   preset public Blossom-Server (nostr.download) is chosen by default; clearing the setting on purpose means none.
+  _Changed 2026-12-24:_ a direct conversation still offers files then, but only as file shares (spec 125 FR-001a).
 
 **Requests and blocking**
 
