@@ -7,7 +7,7 @@ use crate::chat::peer::delivery::now_ms;
 use crate::chat::peer::{envelope, receive, settings};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
-use haex_crdt::rusqlite::{params, OptionalExtension};
+use haex_crdt::rusqlite::params;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -98,7 +98,7 @@ impl ChatFiles {
                 if let Err(removed) = self.store.remove(id).await {
                     log::warn!("chat: a damaged message file was not deleted: {removed}");
                 }
-                return Err(Receive::Damaged(error));
+                return Err(error);
             }
         };
         if carried.is_empty() {
@@ -108,13 +108,11 @@ impl ChatFiles {
             .map_err(|_| Receive::Damaged(invalid("chat.file.damaged")))?;
         self.db
             .write(move |tx| {
-                let present: Option<i64> = tx
-                    .query_row(
-                        "SELECT 1 FROM chat_peer_messages WHERE id = ?1",
-                        params![message_id.to_string()],
-                        |row| row.get(0),
-                    )
-                    .optional()?;
+                let present: Option<i64> = tx.query_row(
+                    "SELECT 1 FROM chat_peer_messages WHERE id = ?1",
+                    params![message_id.to_string()],
+                    |row| row.get(0),
+                )?;
                 if present.is_some() {
                     receive::insert_carried(tx, message_id, &carried)?;
                 }
