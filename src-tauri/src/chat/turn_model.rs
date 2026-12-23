@@ -14,6 +14,8 @@
 //! - Anything else (a new conversation, a model that cannot be built any more) uses the model of
 //!   the open session, as before.
 
+use std::collections::BTreeSet;
+
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
@@ -90,7 +92,6 @@ pub(crate) async fn session_for_turn(
     chat: &ChatState,
     thread_id: Option<Uuid>,
 ) -> Result<ActiveSession> {
-    let open = lock_or_recover(&chat.session).clone();
     let thread_model = match thread_id {
         Some(id) => {
             let db = active_database(state)?;
@@ -99,6 +100,31 @@ pub(crate) async fn session_for_turn(
         }
         None => None,
     };
+    // Serialize the turn's provider snapshot with connection edits, deletion and model-session
+    // publication. Retry if the open session changes providers while these locks are acquired.
+    let mut held_provider_ids = BTreeSet::new();
+    let mut provider_updates = Vec::new();
+    let open = loop {
+        let open = lock_or_recover(&chat.session).clone();
+        let mut needed = BTreeSet::new();
+        if let Some(provider_id) = thread_model.as_deref().and_then(provider_of) {
+            needed.insert(provider_id);
+        }
+        if let Some(provider_id) = open.as_ref().and_then(|session| session.provider_id) {
+            needed.insert(provider_id);
+        }
+        if needed.is_subset(&held_provider_ids) {
+            break open;
+        }
+
+        provider_updates.clear();
+        held_provider_ids = needed;
+        for provider_id in &held_provider_ids {
+            let update = chat.provider_connection_update_lock(*provider_id);
+            provider_updates.push(update.lock_owned().await);
+        }
+    };
+
     // The switch is read when the turn starts: a thread whose model sits behind a switched-off
     // provider must not fall back to the open model, and the open model itself must not be reused.
     if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
