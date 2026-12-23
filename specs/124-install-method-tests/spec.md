@@ -23,7 +23,7 @@ The install page (repository `haex-space/haex-space`, page `app/pages/install/in
 | Linux    | RPM repository `rpm.haex.space` with DNF (Fedora) and Zypper (openSUSE), plus `.rpm` download | repository serves nothing; the `.rpm` did not start                                                |
 | Linux    | Pacman repository `arch.haex.space` (Arch)                                                    | repository serves nothing; no Arch package is built at all                                         |
 | Linux    | AppImage download                                                                             | starts                                                                                             |
-| macOS    | Homebrew cask (`brew tap haex-space/vault`, `brew install --cask haex-vault`)                 | cask still names the legacy 2.17.0 and a download address that answers 404                         |
+| macOS    | Homebrew cask (`brew install --cask haex-space/vault/haex-vault`)                             | cask still names the legacy 2.17.0 and a download address that answers 404                         |
 | macOS    | `.dmg` download, Apple Silicon and Intel                                                      | not tested beyond the build                                                                        |
 | Windows  | `.exe` (setup program) and `.msi` downloads                                                   | not tested beyond the build                                                                        |
 | Android  | `.apk` downloads, arm64 and x86_64                                                            | x86_64 runs in the end-to-end suite as a debug build; the published, signed APKs are not installed |

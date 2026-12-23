@@ -165,6 +165,9 @@ check_homebrew() {
 
   if [ "$rosetta" = true ]; then
     local files
+    # Homebrew 6 and later load a cask of a foreign tap only when it is trusted. `brew install` with
+    # the full name, as on the page, trusts it by itself; `brew fetch` does not.
+    step "trusting the cask" brew trust --cask "$tap/$token"
     step "fetching the cask's Intel file" brew fetch --cask --arch=intel --force "$tap/$token"
     files=("$(brew --cache)"/downloads/*--"haexvault-$expected-macos-x86_64.dmg")
     [ -f "${files[0]}" ] || { ls -la "$(brew --cache)/downloads"; fail "$name: Homebrew fetched no Intel disk image"; }

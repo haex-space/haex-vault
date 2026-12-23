@@ -148,7 +148,7 @@
       "kind": "homebrew",
       "recommended": true,
       "commands": {
-        "install": "brew tap haex-space/vault\nbrew install --cask haex-vault",
+        "install": "brew install --cask haex-space/vault/haex-vault",
         "update": "brew upgrade --cask haex-vault"
       },
       "systems": [

@@ -58,6 +58,10 @@ tap's history is installed and the page's update command has to bring the versio
 `com.apple.quarantine`, remove it (what "Open Anyway" does, research R6), start check on
 `HaexVault.app/Contents/MacOS/haex`.
 
+Homebrew 6 and later refuse a cask of a foreign tap that is not trusted (https://docs.brew.sh/Tap-Trust), so
+the install command names the cask in full: `brew install --cask haex-space/vault/haex-vault` adds the tap and
+trusts this one cask. The Intel check uses `brew fetch`, which does not, and runs `brew trust --cask` first.
+
 `--rosetta` runs an Intel file through Rosetta 2 and prints it. Homebrew on Apple Silicon installs no Intel cask, so
 with `--homebrew` the probe lets Homebrew fetch the cask's Intel file and check its SHA-256 (`brew fetch --cask
 --arch=intel`) and then tests that file like `--dmg`.
