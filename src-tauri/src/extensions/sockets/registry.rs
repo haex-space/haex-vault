@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
@@ -23,6 +23,7 @@ use crate::extensions::host::ExtensionHost;
 use crate::extensions::permissions::{Action, Decision, Permission, WebRequest};
 use crate::extensions::web::decide;
 use crate::extensions::web_address::grants_of;
+use crate::locks::lock_or_recover;
 use crate::net_class::AddressClass;
 use crate::vault_gate::VaultDb;
 
@@ -69,17 +70,11 @@ impl Shared {
     /// the frame as `web:socket-close`.
     pub fn request_close(&self, code: u16, reason: String) {
         {
-            let mut close_with = self
-                .close_with
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut close_with = lock_or_recover(&self.close_with);
             let first = close_with.is_none();
             close_with.get_or_insert((code, reason));
             if first {
-                *self
-                    .close_deadline
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner) =
+                *lock_or_recover(&self.close_deadline) =
                     Some(tokio::time::Instant::now() + CLOSE_WAIT);
             }
         }
@@ -89,7 +84,7 @@ impl Shared {
     /// The connection ends without telling its frame (the frame, the extension, the grant or the
     /// vault is gone): events stop at once, the peer is asked for a close.
     fn end(&self, discard_buffered: bool) {
-        *self.live.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        *lock_or_recover(&self.live) = false;
         if discard_buffered {
             self.discard_buffered.cancel();
         }
@@ -98,22 +93,20 @@ impl Shared {
 
     /// The code and reason of the close frame to send.
     pub fn close_frame(&self) -> (u16, String) {
-        self.close_with
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.close_with)
             .clone()
             .unwrap_or((1000, String::new()))
     }
 
     /// Whether the connection was ended by one of the end events: no more events.
     pub fn is_live(&self) -> bool {
-        *self.live.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.live)
     }
 
     /// Runs `send` if events of the handle still go out; [`Shared::end`] waits for one that is
     /// running, so none starts after it returned.
     pub fn emit_if_live(&self, send: impl FnOnce()) -> bool {
-        let live = self.live.lock().unwrap_or_else(PoisonError::into_inner);
+        let live = lock_or_recover(&self.live);
         if *live {
             send();
         }
@@ -245,38 +238,26 @@ pub(super) struct Opening {
 
 impl Registry {
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Entry>> {
-        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.entries)
     }
 }
 
 impl SocketState {
     /// The idle times new connections run with.
     pub(super) fn timing(&self) -> Timing {
-        *self
-            .registry
-            .timing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        *lock_or_recover(&self.registry.timing)
     }
 
     /// Shortens the idle times of the connections that open from now on (the tests do).
     #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn set_timing(&self, timing: Timing) {
-        *self
-            .registry
-            .timing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = timing;
+        *lock_or_recover(&self.registry.timing) = timing;
     }
 
     /// The number of end events so far: a call notes it when it starts and hands it to
     /// [`SocketState::begin`].
     pub(super) fn epoch(&self) -> u64 {
-        self.registry
-            .ends
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .count
+        lock_or_recover(&self.registry.ends).count
     }
 
     /// How many sweeps for withdrawn grants began. A connection that read the grants after
@@ -299,13 +280,7 @@ impl SocketState {
         requested: WebRequest,
     ) -> Result<Opening, Refused> {
         let mut entries = self.registry.lock();
-        if self
-            .registry
-            .ends
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .touched(epoch, extension_id, frame)
-        {
+        if lock_or_recover(&self.registry.ends).touched(epoch, extension_id, frame) {
             return Err(Refused::Ended);
         }
         let own = entries
@@ -368,11 +343,7 @@ impl SocketState {
         let ended: Vec<Entry> = {
             let mut entries = self.registry.lock();
             if let Some(scope) = scope {
-                self.registry
-                    .ends
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(scope);
+                lock_or_recover(&self.registry.ends).push(scope);
             }
             let handles: Vec<String> = entries
                 .values()

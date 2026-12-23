@@ -25,6 +25,7 @@ use wasmtime::{Config, Engine, StoreContextMut, Trap};
 use super::caller::Caller;
 use super::limits::QueueBounds;
 use super::scheduler::Scheduler;
+use crate::locks::lock_or_recover;
 use uuid::Uuid;
 
 /// How often the engine's epoch advances. A deadline is counted in these ticks, so a wall clock
@@ -128,13 +129,7 @@ impl BackendRuntime {
     /// Compile and link a component, or return the one compiled before from the same bytes.
     pub fn prepare(&self, bytes: &[u8]) -> Result<Arc<Prepared>, PrepareError> {
         let hash = Self::hash_of(bytes);
-        if let Some(prepared) = self
-            .cache
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&hash)
-            .cloned()
-        {
+        if let Some(prepared) = lock_or_recover(&self.cache).get(&hash).cloned() {
             return Ok(prepared);
         }
         // Compilation can take a while. Do not keep the shared cache lock while compiling: a
@@ -145,7 +140,7 @@ impl BackendRuntime {
             engine: self.engine.clone(),
             pre,
         });
-        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = lock_or_recover(&self.cache);
         Ok(cache.entry(hash).or_insert(prepared).clone())
     }
 
@@ -156,9 +151,7 @@ impl BackendRuntime {
         bytes: &[u8],
     ) -> Result<Arc<Prepared>, PrepareError> {
         let prepared = self.prepare(bytes)?;
-        self.owners
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        lock_or_recover(&self.owners)
             .entry(extension)
             .or_default()
             .insert(prepared.hash);
@@ -167,10 +160,7 @@ impl BackendRuntime {
 
     /// Drop every component the calls of `extension` loaded.
     pub fn forget_extension(&self, extension: Uuid) {
-        let hashes = self
-            .owners
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        let hashes = lock_or_recover(&self.owners)
             .remove(&extension)
             .unwrap_or_default();
         for hash in hashes {
@@ -180,10 +170,7 @@ impl BackendRuntime {
 
     /// Drop a compiled component from the cache (an update, a disable or a removal).
     pub fn forget(&self, hash: &ComponentHash) {
-        self.cache
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(hash);
+        lock_or_recover(&self.cache).remove(hash);
     }
 }
 

@@ -18,12 +18,14 @@ use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use super::delegate_context::delegate_chat_context;
-use super::model_loading::load_api_key_model;
+use super::model_loading::{load_api_key_model, refresh_open_provider_model};
 use super::session::{ActiveSession, ChatState};
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::state::AppState;
 use crate::state_utils::active_database;
 use crate::storage::chat_threads as thread_store;
+use crate::storage::models as models_store;
 use crate::storage::providers as providers_store;
 
 /// Where a turn takes its session from.
@@ -88,13 +90,7 @@ pub(crate) async fn session_for_turn(
     chat: &ChatState,
     thread_id: Option<Uuid>,
 ) -> Result<ActiveSession> {
-    let open = chat
-        .session
-        .lock()
-        .map_err(|e| HaexError::CrdtInit {
-            reason: format!("chat.session mutex poisoned: {e}"),
-        })?
-        .clone();
+    let open = lock_or_recover(&chat.session).clone();
     let thread_model = match thread_id {
         Some(id) => {
             let db = active_database(state)?;
@@ -108,30 +104,74 @@ pub(crate) async fn session_for_turn(
     if let Some(model_id) = thread_model.as_deref().filter(|id| !id.is_empty()) {
         refuse_if_unusable(state, model_id, provider_of(model_id)).await?;
     }
-    let own = match decide(
+    let decision = decide(
         thread_model.as_deref(),
         open.as_ref().map(|s| s.model_id.as_str()),
-    ) {
+    );
+    let own = match decision {
         TurnModel::Open => None,
         TurnModel::Local(id) => chat.session_for_local_model(&id),
         TurnModel::Provider(id) => match id.split_once(':') {
             Some((provider, _)) => {
+                let provider_id =
+                    Uuid::parse_str(provider).map_err(|_| HaexError::InvalidInput {
+                        reason: format!("bad composite model id: {id}"),
+                    })?;
                 let context = delegate_chat_context(app, state, chat)?;
-                load_api_key_model(state, &id, provider, Some(context))
-                    .await
-                    .inspect_err(|error| {
-                        log::warn!(
-                            "turn model {id} cannot be built, using the open model: {error}"
-                        );
-                    })
-                    .ok()
+                match load_api_key_model(state, &id, provider, Some(context)).await {
+                    Ok(session) => Some(session),
+                    // The saved model can disappear from the catalog while opening has resolved
+                    // the conversation to a usable last-picked model. A second database check
+                    // distinguishes that stale selection from a transient load error.
+                    Err(error @ HaexError::ModelNotFound { .. }) => {
+                        let db = active_database(state)?;
+                        let lookup_id = id.clone();
+                        let still_cataloged = db
+                            .read(move |r| Ok(models_store::get_model(r, &lookup_id)?.is_some()))
+                            .await?;
+                        if still_cataloged {
+                            return Err(error);
+                        }
+                        None
+                    }
+                    // An enabled provider can still fail adapter construction (for example, its
+                    // saved connection is malformed). Opening may already have loaded the
+                    // conversation's usable fallback model; keep it for this turn as before.
+                    Err(HaexError::InvalidInput { .. }) => {
+                        refuse_if_unusable(state, &id, Some(provider_id)).await?;
+                        None
+                    }
+                    Err(error) => return Err(error),
+                }
             }
-            None => None,
+            None => {
+                return Err(HaexError::InvalidInput {
+                    reason: format!("invalid provider model id: {id}"),
+                });
+            }
         },
     };
+    let own_is_provider = own
+        .as_ref()
+        .is_some_and(|session| session.provider_id.is_some());
     let session = own.or(open).ok_or_else(|| HaexError::InvalidInput {
         reason: "no model loaded".into(),
     })?;
     refuse_if_unusable(state, &session.model_id, session.provider_id).await?;
+    // The open session can outlive a provider connection edit. Resolve it from the stored row for
+    // every new turn so a cached adapter cannot send the new request to an old endpoint or with an
+    // old key. Provider-specific conversation models were already loaded above.
+    if !own_is_provider {
+        if let Some(provider_id) = session.provider_id {
+            let context = delegate_chat_context(app, state, chat)?;
+            return refresh_open_provider_model(
+                state,
+                &session.model_id,
+                &provider_id.to_string(),
+                Some(context),
+            )
+            .await;
+        }
+    }
     Ok(session)
 }

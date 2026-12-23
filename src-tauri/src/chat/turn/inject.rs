@@ -15,6 +15,7 @@ use super::TurnRunner;
 use crate::adapters::types::{ChatMessage as LlmMessage, ChatRole};
 use crate::chat::events::{MessageInjectedEvent, EVENT_CHAT_MESSAGE_INJECTED};
 use crate::chat::send_admission::derive_message_ids;
+use crate::locks::lock_or_recover;
 use crate::storage::chat_messages::{self as msg_store, ChatMessage, FinishReason, MessageRole};
 
 use super::persist::empty_tool_message;
@@ -43,12 +44,7 @@ impl TurnRunner<'_> {
             self.inject_one(entry).await?;
         }
         // The request must still fit the context after the messages joined it (FR-100).
-        let reads = self
-            .chat_state
-            .tool_registry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .read_only_names();
+        let reads = lock_or_recover(&self.chat_state.tool_registry).read_only_names();
         self.fit_request(&reads);
         Ok(())
     }

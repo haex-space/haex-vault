@@ -4,7 +4,7 @@
 //! registration and its frames running, so the page's deletion of the kind unloads every
 //! development version first, the way the command of the developer window does.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use uuid::Uuid;
 
@@ -13,6 +13,7 @@ use crate::extensions::dev;
 use crate::extensions::host::ExtensionHost;
 use crate::extensions::registry::lifecycle::reconcile;
 use crate::local_data::owner::Owner;
+use crate::locks::lock_or_recover;
 use crate::passwords::clock::unix_millis;
 use crate::vault_gate::VaultDb;
 
@@ -74,10 +75,7 @@ impl Owner for DevExtensionsOwner {
 
     fn before(&self) -> Result<()> {
         let unloaded = dev::unload_all_if_no_protected_data(&self.db)?;
-        self.unloaded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend(unloaded.iter().map(Uuid::to_string));
+        lock_or_recover(&self.unloaded).extend(unloaded.iter().map(Uuid::to_string));
         for id in &unloaded {
             self.host.permissions.forget_extension(*id);
             self.host.fs.watches.end_all(*id);
@@ -100,8 +98,7 @@ impl Owner for DevExtensionsOwner {
     }
 
     fn after(&self) {
-        let ids =
-            std::mem::take(&mut *self.unloaded.lock().unwrap_or_else(PoisonError::into_inner));
+        let ids = std::mem::take(&mut *lock_or_recover(&self.unloaded));
         if !ids.is_empty() {
             (self.changed)(ids);
         }

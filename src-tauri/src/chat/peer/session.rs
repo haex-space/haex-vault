@@ -2,12 +2,13 @@
 //! commands and the delivery service (spec 072 research R3).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use tokio::sync::Notify;
 use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::locks::lock_or_recover;
 use crate::sync::keys::{hex, DeviceKeys};
 
 /// This device in the open vault.
@@ -80,14 +81,11 @@ pub struct PeerRegistry {
 
 impl PeerRegistry {
     pub fn set(&self, session: Option<Arc<Session>>) {
-        *self.session.lock().unwrap_or_else(PoisonError::into_inner) = session;
+        *lock_or_recover(&self.session) = session;
     }
 
     pub fn get(&self) -> Option<Arc<Session>> {
-        self.session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock_or_recover(&self.session).clone()
     }
 
     /// The session, or an error while the chat of the open vault has not started.
@@ -99,7 +97,7 @@ impl PeerRegistry {
 
     /// `view` shows `thread_id` in a focused window, or nothing (`None`: closed, hidden, blurred).
     pub fn set_viewing(&self, view: String, thread_id: Option<String>) {
-        let mut viewing = self.viewing.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut viewing = lock_or_recover(&self.viewing);
         match thread_id {
             Some(thread_id) => viewing.insert(view, thread_id),
             None => viewing.remove(&view),
@@ -108,17 +106,12 @@ impl PeerRegistry {
 
     /// A webview reload invalidates its view ids, so none of its conversations remain visible.
     pub fn clear_viewing(&self) {
-        self.viewing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
+        lock_or_recover(&self.viewing).clear();
     }
 
     /// Whether a focused window shows `thread_id`: no notification for it then.
     pub fn is_viewing(&self, thread_id: &str) -> bool {
-        self.viewing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock_or_recover(&self.viewing)
             .values()
             .any(|viewed| viewed == thread_id)
     }

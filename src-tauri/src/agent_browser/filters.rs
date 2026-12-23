@@ -5,8 +5,9 @@
 //! is there, so a `$redirect` rule stops its request as uBlock Origin does, without the stand-in
 //! uBlock serves in its place.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
+use crate::locks::{read_or_recover, write_or_recover};
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::request::Request;
 use adblock::Engine;
@@ -25,14 +26,11 @@ pub struct LiveFilter(Arc<RwLock<Option<Arc<TrackerFilter>>>>);
 impl LiveFilter {
     /// The engine now; `None` while no list is there.
     pub fn get(&self) -> Option<Arc<TrackerFilter>> {
-        self.0
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        read_or_recover(&self.0).clone()
     }
 
     pub fn set(&self, filter: Option<Arc<TrackerFilter>>) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = filter;
+        *write_or_recover(&self.0) = filter;
     }
 }
 
