@@ -1,6 +1,7 @@
-//! Sending a text (spec 072 FR-012, research R2 as amended 2026-11-20): a text goes as a message of
-//! its own when it fits one wrap and as a file with a preview when it does not. A note has no wrap,
-//! so it always goes as itself. Only the bound of [`envelope::MAX_TEXT_CHARS`] refuses a text.
+//! Sending a text (spec 072 FR-012, research R2 as amended 2026-12-23): a text goes as a message of
+//! its own when it fits one wrap and as a message file with a preview when it does not. A note that
+//! reaches no other device has no wrap, so it always goes as itself. Only the bound of
+//! [`envelope::MAX_TEXT_CHARS`] refuses a text.
 
 use uuid::Uuid;
 
@@ -9,47 +10,6 @@ use super::session::Session;
 use super::{envelope, send};
 use crate::error::{HaexError, Result};
 use crate::vault_gate::VaultDb;
-
-/// Prepares the text and optional inline file when a message also has user-picked files.
-/// Notes and direct messages use the same trial wrap as text-only sends.
-pub async fn prepare_with_files(
-    db: &VaultDb,
-    session: &Session,
-    thread_id: Uuid,
-    text: &str,
-) -> Result<(String, Option<super::files::transfers::Picked>)> {
-    // File-only messages remain valid and do not need a long-text probe.
-    if text.trim().is_empty() {
-        return Ok((String::new(), None));
-    }
-    let text = envelope::checked_text(text)?.to_owned();
-    let me = session.me.clone();
-    let probe_me = me.clone();
-    let probe_text = text.clone();
-    let now = now_ms();
-    let fits = db
-        .read(move |r| {
-            Ok(send::fits_inline(
-                r,
-                &probe_me,
-                thread_id,
-                &probe_text,
-                now,
-            )?)
-        })
-        .await?;
-    if fits {
-        Ok((text, None))
-    } else {
-        let file = super::files::transfers::Picked::in_memory(
-            "message.txt",
-            envelope::INLINE_MIME,
-            text.as_bytes().to_vec(),
-            true,
-        );
-        Ok((envelope::preview(&text), Some(file)))
-    }
-}
 
 /// Queues `text` to the conversation `thread_id` and answers the message id. A retry with the same
 /// `event_id` (from the command's idempotency key) answers the first message, whichever way the text
@@ -66,15 +26,7 @@ pub async fn send_text(
     let now = now_ms();
     let (probe_me, probe_text) = (me.clone(), text.clone());
     let fits = db
-        .read(move |r| {
-            Ok(send::fits_inline(
-                r,
-                &probe_me,
-                thread_id,
-                &probe_text,
-                now,
-            )?)
-        })
+        .read(move |r| Ok(send::fits(r, &probe_me, thread_id, &probe_text, &[], now)?))
         .await?;
     let message_id = if fits {
         let event_id = event_id.to_owned();
@@ -99,7 +51,7 @@ pub async fn send_text(
             })?
             .clone();
         files
-            .send_long_text(&me, thread_id, event_id, &text)
+            .send(&me, thread_id, event_id, &text, Vec::new())
             .await?
     };
     session.kick.notify_one();

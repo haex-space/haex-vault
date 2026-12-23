@@ -72,8 +72,8 @@ fn the_preview_never_cuts_inside_a_character() {
 #[test]
 fn the_inline_marker_is_left_out_when_false_and_read_when_absent() {
     let file = |inline: bool| FileAttachment {
-        name: "message.txt".into(),
-        mime: INLINE_MIME.into(),
+        name: MESSAGE_FILE_NAME.into(),
+        mime: MESSAGE_MIME.into(),
         size: 5,
         sha256: "aa".into(),
         blossom: BlobRef {
@@ -129,4 +129,72 @@ fn a_receipt_carries_an_answer_and_one_without_reads_as_before() {
         Some(Answer::Accepted)
     );
     assert_eq!(Answer::parse("maybe"), None);
+}
+
+fn file(name: &str, inline: bool) -> Attachment {
+    Attachment::File(FileAttachment {
+        name: name.into(),
+        mime: "application/pdf".into(),
+        size: 5,
+        sha256: "aa".into(),
+        blossom: BlobRef {
+            url: "https://b/aa".into(),
+            sha256: "bb".into(),
+            key: "cc".into(),
+        },
+        inline,
+    })
+}
+
+/// Research R2 as amended 2026-12-23: a message that does not fit one wrap travels whole, its text
+/// and its attachments, as a message file; the receiver reads back what was sent.
+#[test]
+fn a_message_file_carries_the_text_and_the_attachments_whole() {
+    let attachments: Vec<_> = (0..MAX_ATTACHMENTS)
+        .map(|index| file(&format!("{index}-{}.pdf", "ä".repeat(250)), false))
+        .collect();
+    let text = "😀".repeat(5_000);
+
+    let bytes = message_file(&text, &attachments).expect("encodes");
+    let body = read_message_file(&bytes).expect("reads");
+
+    assert_eq!(body.text, text);
+    assert_eq!(body.attachments, attachments);
+}
+
+#[test]
+fn a_message_file_at_the_bounds_encodes_and_one_over_them_is_damaged() {
+    // Every control character escapes to six bytes: the largest file a text at the bound makes.
+    let worst = "\u{1}".repeat(MAX_TEXT_CHARS);
+    let bytes = message_file(&worst, &[file("a.pdf", false)]).expect("within the bound");
+    assert!(bytes.len() as u64 <= MAX_MESSAGE_FILE_BYTES);
+    read_message_file(&bytes).expect("reads");
+
+    let damaged = |bytes: &[u8]| {
+        read_message_file(bytes)
+            .expect_err("damaged")
+            .to_string()
+            .contains("chat.file.damaged")
+    };
+    let long = serde_json::to_vec(&MessageBody {
+        text: "x".repeat(MAX_TEXT_CHARS + 1),
+        attachments: Vec::new(),
+    })
+    .expect("json");
+    assert!(damaged(&long), "a text over the bound");
+    let many = serde_json::to_vec(&MessageBody {
+        text: String::new(),
+        attachments: (0..=MAX_ATTACHMENTS)
+            .map(|_| file("a.pdf", false))
+            .collect(),
+    })
+    .expect("json");
+    assert!(damaged(&many), "too many attachments");
+    let nested = serde_json::to_vec(&MessageBody {
+        text: "hallo".into(),
+        attachments: vec![file(MESSAGE_FILE_NAME, true)],
+    })
+    .expect("json");
+    assert!(damaged(&nested), "a message file inside a message file");
+    assert!(damaged(b"Hallo Welt"), "not JSON");
 }

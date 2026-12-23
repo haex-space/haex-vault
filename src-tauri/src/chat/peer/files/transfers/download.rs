@@ -4,12 +4,13 @@ use super::super::blossom::{self, Server};
 use super::super::crypto::{self, Decryptor};
 use super::{blossom_error, invalid, set_state, ChatFiles, Receive, LOOK_AGAIN, PROGRESS_EVERY};
 use crate::chat::peer::delivery::now_ms;
-use crate::chat::peer::settings;
+use crate::chat::peer::{envelope, receive, settings};
 use crate::error::{HaexError, Result};
 use crate::storage::query::Query;
 use haex_crdt::rusqlite::params;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 impl ChatFiles {
     /// Downloads, checks, decrypts and keeps the file of attachment `id` (FR-032). The bytes go into
@@ -20,7 +21,8 @@ impl ChatFiles {
             .db
             .read(move |r| {
                 r.query_row(
-                    "SELECT blossom_url, blob_sha256, blob_key, sha256, COALESCE(size, 0) \
+                    "SELECT blossom_url, blob_sha256, blob_key, sha256, COALESCE(size, 0), \
+                       message_id, inline \
                      FROM chat_attachments WHERE id = ?1 AND kind = 'file'",
                     params![attachment_id],
                     |row| {
@@ -30,12 +32,15 @@ impl ChatFiles {
                             row.get::<_, Option<Vec<u8>>>(2)?,
                             row.get::<_, Option<String>>(3)?,
                             row.get::<_, i64>(4)?,
+                            row.get::<_, String>(5)?,
+                            row.get::<_, i64>(6)? != 0,
                         ))
                     },
                 )
             })
             .await?;
-        let Some((Some(url), Some(blob), Some(key), Some(sha256), size)) = row else {
+        let Some((Some(url), Some(blob), Some(key), Some(sha256), size, message_id, inline)) = row
+        else {
             return Err(HaexError::NotFound {
                 name: "chat attachment".into(),
             });
@@ -52,6 +57,12 @@ impl ChatFiles {
         let received = self
             .receive(id, &url, &blob, &key, &sha256, size, own.as_ref())
             .await;
+        // The attachments a message file carries become rows before it shows as stored, so a window
+        // that reloads then finds them.
+        let received = match received {
+            Ok(()) if inline => self.unpack(id, &message_id).await.map_err(Receive::Damaged),
+            other => other,
+        };
         match received {
             Ok(()) => self.record(id, "stored", size, size, None).await,
             Err(Receive::Gone) => self.record(id, "gone", 0, size, None).await,
@@ -71,6 +82,34 @@ impl ChatFiles {
                 Err(error)
             }
         }
+    }
+
+    /// Writes the rows of the attachments the stored message file `id` of `message_id` carries
+    /// (research R2 as amended 2026-12-23) and wakes the downloads for them. A file that is no
+    /// message file is damaged, and its copy goes.
+    async fn unpack(&self, id: &str, message_id: &str) -> Result<()> {
+        let carried = match self.store.get(id).await? {
+            Some(bytes) => envelope::read_message_file(&bytes),
+            None => Err(invalid("chat.file.damaged")),
+        };
+        let carried = match carried {
+            Ok(body) => body.attachments,
+            Err(error) => {
+                if let Err(removed) = self.store.remove(id).await {
+                    log::warn!("chat: a damaged message file was not deleted: {removed}");
+                }
+                return Err(error);
+            }
+        };
+        if carried.is_empty() {
+            return Ok(());
+        }
+        let message_id = Uuid::parse_str(message_id).map_err(|_| invalid("chat.file.damaged"))?;
+        self.db
+            .write(move |tx| Ok(receive::insert_carried(tx, message_id, &carried)?))
+            .await?;
+        self.wake.notify_one();
+        Ok(())
     }
 
     /// The streaming part of [`Self::download`]: bytes in, plaintext out into the store.

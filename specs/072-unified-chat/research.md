@@ -55,6 +55,19 @@ wraps (reassembly, partial delivery states; long texts can go as a file instead,
 **Amended 2026-12-22**: the wrap limit is 32 KiB and the ratchet plaintext 10 KiB (spec 095 research R5 as amended
 that day): one default Nostr-Relay refuses larger gift wraps. What fits is still decided by the trial below.
 
+**Amended 2026-12-23 (operator: "es sind ja auch DATEIanhänge")**: at 10 KiB the attachment list itself may no longer
+fit (ten files with 120-character names and a preview of emoji measure 13,752 bytes). A message that does not fit one
+wrap therefore goes whole as one file: `message.json` (`application/vnd.haex.chat-message+json`), marked
+`"inline": true`, holding the message body `{text, attachments}` with the full text and every file's reference and key.
+The message itself carries only the preview and this one file. The sender uploads the files first, tries the wrap with
+them, and builds the message file only when it does not fit; its own rows match the receiver's: the message file at
+index 0, the files it carries from index 1. The receiver downloads the message file like the text file before, writes
+the rows of the carried files and then downloads them as any file. This replaces `message.txt`: a long text alone goes
+the same way, with no attachments in the file. A file name is bounded by nothing but the operating system. The receiver
+honours the marker only for the sole attachment of a message, of that mime type, ≤ 8 MiB (a text at 1,000,000
+characters, every one JSON-escaped to six bytes, fits), and reads the file as damaged when it is over the bounds of a
+message or carries a message file itself. No older format is read (there are no users yet).
+
 **Amended 2026-11-20 (operator, [design](../../docs/plans/2026-11-20-long-messages-design.md))**: 4,000
 characters turned out far too few. The text limit is no longer a constant but the real size: the send
 command builds the envelope with the own card and a trial wrap; what fits (rumor ≤ 24 KiB, ratchet

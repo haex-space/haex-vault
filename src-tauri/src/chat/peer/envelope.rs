@@ -18,16 +18,19 @@ pub const CHAT_KIND: Kind = Kind::Custom(24120);
 pub const RECEIPT_KIND: Kind = Kind::Custom(24121);
 /// The one envelope version this build reads and writes.
 pub const VERSION: u8 = 1;
-/// The longest text of a message or note, in characters (research R2, amended 2026-11-20). What
-/// does not fit one wrap travels as an `inline` file (see [`FileAttachment::inline`]).
+/// The longest text of a message or note, in characters (research R2, amended 2026-11-20). A
+/// message that does not fit one wrap travels as a message file (see [`FileAttachment::inline`]).
 pub const MAX_TEXT_CHARS: usize = 1_000_000;
-/// The preview of a text that travels as a file: its first characters, in the message's `text`.
+/// The preview of a text whose message travels as a file: its first characters, in the message's
+/// `text`.
 pub const PREVIEW_CHARS: usize = 1_000;
-/// The largest file a receiver honours as the full text of a message (4 characters of 4 bytes
-/// each at [`MAX_TEXT_CHARS`] fit).
-pub const MAX_INLINE_FILE_BYTES: u64 = 4 * 1024 * 1024;
-/// The mime type of the file that carries a long text.
-pub const INLINE_MIME: &str = "text/plain";
+/// The largest message file a receiver honours (research R2 as amended 2026-12-23): a text at
+/// [`MAX_TEXT_CHARS`] whose every character JSON escapes to 6 bytes, with its attachments, fits.
+pub const MAX_MESSAGE_FILE_BYTES: u64 = 8 * 1024 * 1024;
+/// The name of the file that carries a whole message.
+pub const MESSAGE_FILE_NAME: &str = "message.json";
+/// The mime type of the file that carries a whole message.
+pub const MESSAGE_MIME: &str = "application/vnd.haex.chat-message+json";
 /// The most attachments of one message (contracts/nostr-chat.md).
 pub const MAX_ATTACHMENTS: usize = 10;
 
@@ -71,9 +74,10 @@ pub struct FileAttachment {
     /// Plaintext SHA-256, hex.
     pub sha256: String,
     pub blossom: BlobRef,
-    /// The file is the full text of the message and `text` only its preview (research R2). A
-    /// receiver honours it only for [`INLINE_MIME`] up to [`MAX_INLINE_FILE_BYTES`]; absent means
-    /// an ordinary file.
+    /// The file is the whole message, its text and its attachments as a [`MessageBody`], and `text`
+    /// only the preview (research R2 as amended 2026-12-23). A receiver honours it only for the
+    /// sole attachment of a message, of [`MESSAGE_MIME`], up to [`MAX_MESSAGE_FILE_BYTES`]; absent
+    /// means an ordinary file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inline: bool,
 }
@@ -241,6 +245,46 @@ pub fn message(
         card: card.to_owned(),
         to,
     })
+}
+
+/// The bytes of the message file that carries `text` and `attachments` whole when their message
+/// does not fit one wrap (research R2 as amended 2026-12-23); "chat.error.tooLong" over
+/// [`MAX_MESSAGE_FILE_BYTES`].
+pub fn message_file(text: &str, attachments: &[Attachment]) -> Result<Vec<u8>> {
+    let body = MessageBody {
+        text: text.to_owned(),
+        attachments: attachments.to_vec(),
+    };
+    let bytes = serde_json::to_vec(&body).map_err(|e| HaexError::InvalidInput {
+        reason: format!("the message file does not encode: {e}"),
+    })?;
+    if bytes.len() as u64 > MAX_MESSAGE_FILE_BYTES {
+        return Err(too_long());
+    }
+    Ok(bytes)
+}
+
+/// The message a received message file carries; "chat.file.damaged" when it does not decode, is
+/// over the bounds of a message or carries a message file itself.
+pub fn read_message_file(bytes: &[u8]) -> Result<MessageBody> {
+    let damaged = || HaexError::InvalidInput {
+        reason: "chat.file.damaged".into(),
+    };
+    if bytes.len() as u64 > MAX_MESSAGE_FILE_BYTES {
+        return Err(damaged());
+    }
+    let body: MessageBody = serde_json::from_slice(bytes).map_err(|_| damaged())?;
+    let nested = body
+        .attachments
+        .iter()
+        .any(|Attachment::File(file)| file.inline);
+    if nested
+        || body.attachments.len() > MAX_ATTACHMENTS
+        || body.text.chars().count() > MAX_TEXT_CHARS
+    {
+        return Err(damaged());
+    }
+    Ok(body)
 }
 
 /// The JSON of an event or receipt. Its size is checked as the plaintext of the ratchet message
