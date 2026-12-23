@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use log::{LevelFilter, Log, Metadata, Record};
+use log::{Level, LevelFilter, Log, Metadata, Record};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Runtime};
 use tauri_plugin_log::{Builder, Target, TargetKind};
@@ -122,6 +122,17 @@ impl Log for GlobalSink {
 /// this, then [`attach_folder`].
 pub fn logger() -> &'static dyn Log {
     &GlobalSink
+}
+
+/// Writes a panic location only to the vault session that was attached when it happened, and
+/// returns whether the writer stored it. Panic payloads are deliberately excluded from the log.
+pub(crate) fn write_panic(session: &str, location: &str) -> bool {
+    SINK.write_session_sync(session, Level::Error, "panic", location)
+}
+
+/// The current vault session, if logging was authorized by an unlock.
+pub(crate) fn session_id() -> Option<String> {
+    SINK.try_session()
 }
 
 /// Attaches the sink to `folder` at `level` and returns the token of the attachment: what

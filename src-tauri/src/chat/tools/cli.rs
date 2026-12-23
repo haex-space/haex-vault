@@ -177,21 +177,21 @@ impl Tool for CliTool {
                 while stdout_bytes.is_none() || stderr_bytes.is_none() {
                     match (stdout_bytes.is_none(), stderr_bytes.is_none()) {
                         (true, true) => tokio::select! {
-                            result = stdout_task.as_mut().unwrap() => {
+                            result = stdout_task.as_mut().expect("stdout reader is pending while its bytes are missing") => {
                                 stdout_task = None;
                                 stdout_bytes = Some(result.map_err(|_| "output reader task failed")??);
                             }
-                            result = stderr_task.as_mut().unwrap() => {
+                            result = stderr_task.as_mut().expect("stderr reader is pending while its bytes are missing") => {
                                 stderr_task = None;
                                 stderr_bytes = Some(result.map_err(|_| "output reader task failed")??);
                             }
                         },
                         (true, false) => {
-                            let result = stdout_task.take().unwrap().await;
+                            let result = stdout_task.take().expect("stdout reader is pending while its bytes are missing").await;
                             stdout_bytes = Some(result.map_err(|_| "output reader task failed")??);
                         }
                         (false, true) => {
-                            let result = stderr_task.take().unwrap().await;
+                            let result = stderr_task.take().expect("stderr reader is pending while its bytes are missing").await;
                             stderr_bytes = Some(result.map_err(|_| "output reader task failed")??);
                         }
                         (false, false) => unreachable!(),
@@ -201,7 +201,11 @@ impl Tool for CliTool {
                     .wait()
                     .await
                     .map_err(|_| "failed to wait for command")?;
-                Ok::<_, &'static str>((status, stdout_bytes.unwrap(), stderr_bytes.unwrap()))
+                Ok::<_, &'static str>((
+                    status,
+                    stdout_bytes.expect("the loop ends only once stdout is read"),
+                    stderr_bytes.expect("the loop ends only once stderr is read"),
+                ))
             }) => {
                 match result {
                     Ok(inner) => Outcome::Finished(inner),

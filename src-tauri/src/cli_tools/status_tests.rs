@@ -95,10 +95,11 @@ fn a_package_names_its_unpacked_size_for_the_space_it_takes() {
 #[test]
 fn a_complete_installation_is_installed_with_its_version() {
     let dir = TempDir::new().unwrap();
-    install(dir.path(), "2.1.311", PlatformKey::LinuxX64);
+    let newest = claude().versions[0].version.clone();
+    install(dir.path(), &newest, PlatformKey::LinuxX64);
     let shown = status(dir.path(), HOST, false);
     assert_eq!(shown.state, CliToolState::Installed);
-    assert_eq!(shown.installed_version.as_deref(), Some("2.1.311"));
+    assert_eq!(shown.installed_version, Some(newest));
 }
 
 #[test]

@@ -1,3 +1,9 @@
+// Production code does not `.unwrap()`: it returns the error or names the invariant in an `expect`
+// (issue #1336, RULE-8). Set here rather than in `[lints.clippy]` so the lint covers the library
+// only: integration tests and examples are test code, but clippy recognises only `cfg(test)` code
+// and `#[test]` functions as such (`allow-unwrap-in-tests` in clippy.toml).
+#![deny(clippy::unwrap_used)]
+
 pub mod adapters;
 pub mod agent_browser;
 pub mod agent_host;
@@ -45,6 +51,7 @@ mod navigation_guard;
 pub mod net_class;
 pub mod notifications;
 pub mod openers;
+pub mod panic_report;
 pub mod passwords;
 pub mod patch;
 pub mod platform;
