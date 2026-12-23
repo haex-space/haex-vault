@@ -933,8 +933,9 @@ dependencies = [
 [[package]]
 name = "brain-core"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=babdad2641a31952549ea48affac7e9ef9c6d0d2#babdad2641a31952549ea48affac7e9ef9c6d0d2"
+source = "git+https://github.com/haexhub/haex-brain?rev=32dddb784a0f26feb042b096fd8c2996e8a07f4d#32dddb784a0f26feb042b096fd8c2996e8a07f4d"
 dependencies = [
+ "pulldown-cmark",
  "regex",
  "serde",
  "serde_json",
@@ -948,7 +949,7 @@ dependencies = [
 [[package]]
 name = "brain-kb"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=babdad2641a31952549ea48affac7e9ef9c6d0d2#babdad2641a31952549ea48affac7e9ef9c6d0d2"
+source = "git+https://github.com/haexhub/haex-brain?rev=32dddb784a0f26feb042b096fd8c2996e8a07f4d#32dddb784a0f26feb042b096fd8c2996e8a07f4d"
 dependencies = [
  "brain-core",
  "brain-sources",
@@ -962,7 +963,7 @@ dependencies = [
 [[package]]
 name = "brain-sources"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=babdad2641a31952549ea48affac7e9ef9c6d0d2#babdad2641a31952549ea48affac7e9ef9c6d0d2"
+source = "git+https://github.com/haexhub/haex-brain?rev=32dddb784a0f26feb042b096fd8c2996e8a07f4d#32dddb784a0f26feb042b096fd8c2996e8a07f4d"
 dependencies = [
  "brain-core",
  "gix",
@@ -981,7 +982,7 @@ dependencies = [
 [[package]]
 name = "brain-store"
 version = "0.1.0"
-source = "git+https://github.com/haexhub/haex-brain?rev=babdad2641a31952549ea48affac7e9ef9c6d0d2#babdad2641a31952549ea48affac7e9ef9c6d0d2"
+source = "git+https://github.com/haexhub/haex-brain?rev=32dddb784a0f26feb042b096fd8c2996e8a07f4d#32dddb784a0f26feb042b096fd8c2996e8a07f4d"
 dependencies = [
  "brain-core",
  "haex-crdt",
@@ -8540,6 +8541,17 @@ checksum = "4dcd034599e63b970727f70d79e02d62390a4a84f7c6b827c27c46d5ac3fa622"
 dependencies = [
  "ar_archive_writer",
  "cc",
+]
+
+[[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "unicase",
 ]
 
 [[package]]
