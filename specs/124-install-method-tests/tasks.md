@@ -99,7 +99,7 @@ quickstart L1 and R2.
       the x86_64 file with `emulation: rosetta`) to the `downloads` part of `.github/workflows/install-tests.yml`,
       downloading the artifacts `haex-desktop-windows-x86_64`, `haex-desktop-macos-aarch64`,
       `haex-desktop-macos-x86_64`
-- [ ] T013 [US2] Confirm on the PR's run that the Windows start check sees "missing the agent's slug" through the
+- [x] T013 [US2] Confirm on the PR's run that the Windows start check sees "missing the agent's slug" through the
       redirected stderr (research R4); if not, switch T010 to the exit-code fallback described there and note it in
       research.md R4
 
@@ -151,15 +151,15 @@ FR-010).
 
 ### Repository tests (PR F, haex-vault)
 
-- [ ] T023 [US1] Extend `scripts/ci/linux-install-probe.sh` with the method mode of contracts/install-probes.md
+- [x] T023 [US1] Extend `scripts/ci/linux-install-probe.sh` with the method mode of contracts/install-probes.md
       (`--method <id> --channel stable|candidate [--update-from <version>] <install-methods.json>`): run
       `commands.install` (candidate replacements applied), check the installed version, `ldd`, start check; with
       `--update-from` install that version pinned from stable first, then `commands.update`; Pacman: check the
       imported key's fingerprint equals the one in the commands
-- [ ] T024 [P] [US1] Write `scripts/ci/wait-for-channel.sh <method> <channel> <version> <minutes>` per
+- [x] T024 [P] [US1] Write `scripts/ci/install_channel.py wait <method> <channel> <version> <minutes>` per
       contracts/candidate-channel.md "How the tests see that a channel serves a version": poll every 30 s, on timeout
       fail and print what each address served
-- [ ] T025 [US1] Add the methods `apt`, `dnf`, `zypper`, `pacman` to `packaging/install-methods.json`, and the `candidate` and `published` parts for them (with the parts in `scripts/ci/install_test_matrix.py`) to
+- [x] T025 [US1] Add the methods `apt`, `dnf`, `zypper`, `pacman` to `packaging/install-methods.json`, and the `candidate` and `published` parts for them (with the parts in `scripts/ci/install_test_matrix.py`) to
       `.github/workflows/install-tests.yml`: wait (T024, 20 / 60 min), then the probe in method mode with update from
       the latest stable version (skipped with a notice when stable is empty, the first release after T022)
 
@@ -176,7 +176,7 @@ Rosetta.
 
 ### Tap (PR E, `haex-space/homebrew-vault`)
 
-- [ ] T026 [US3] `tap: scripts/render-cask.sh <version> <arm-sha> <intel-sha>`: writes `Casks/haex-vault.rb` with
+- [x] T026 [US3] `tap: scripts/render-cask.sh <version> <arm-sha> <intel-sha>`: writes `Casks/haex-vault.rb` with
       `url "https://github.com/haex-space/haex-vault/releases/download/v#{version}/haexvault-#{version}-macos-#{arch}.dmg"`
       (`aarch64` / `x86_64`), `app "HaexVault.app"`, `name "HaexVault"`, the `zap` paths of `space.haex.vault`
 - [ ] T027 [US3] `tap: .github/workflows/sync-cask.yml`: asset patterns `-macos-aarch64.dmg` / `-macos-x86_64.dmg`,
@@ -185,10 +185,10 @@ Rosetta.
 
 ### Homebrew tests (PR F, haex-vault)
 
-- [ ] T028 [US3] Extend `scripts/ci/macos-install-probe.sh` with `--cask <file> [--update-from <version>]` per
+- [x] T028 [US3] Extend `scripts/ci/macos-install-probe.sh` with `--cask <file> [--update-from <version>]` per
       contracts/install-probes.md (local tap via `brew tap-new`, `brew install --cask`, quarantine reported and
       removed, start check; update via `brew upgrade --cask haex-vault`)
-- [ ] T029 [US3] Add the method `homebrew` to `packaging/install-methods.json` and to the `candidate` part (cask rendered with `tap: scripts/render-cask.sh` from the
+- [x] T029 [US3] Add the method `homebrew` to `packaging/install-methods.json` and to the `candidate` part (cask rendered with `tap: scripts/render-cask.sh` from the
       tap's `main` for the candidate's `.dmg` SHA-256) and the `published` part (the page's commands unchanged, after
       the tap names the version) of `.github/workflows/install-tests.yml`, on Apple Silicon and with
       `emulation: rosetta`

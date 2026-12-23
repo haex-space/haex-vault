@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """The install tests of each part, read from packaging/install-methods.json (spec 124, R8).
 
-    python3 scripts/ci/install_test_matrix.py <part> <version> [<platform>,...]
+    python3 scripts/ci/install_test_matrix.py <part> <version> [<job>,...]
 
-prints one line per platform (an empty matrix for a platform left out), `<platform>=<JSON matrix>`, for `$GITHUB_OUTPUT`. The workflow
-`.github/workflows/install-tests.yml` runs a job per platform over that matrix, so a method or a
-system added to the file is tested without touching the workflow. `check-install-methods.py`
-imports this module to check that the workflow has a job for every platform it emits.
+prints one line per job (an empty matrix for a job left out), `<job>=<JSON matrix>`, for
+`$GITHUB_OUTPUT`. A download method's job is its platform, the others have a job per kind. The workflow
+`.github/workflows/install-tests.yml` runs each job over its matrix, so a method or a system added to
+the file is tested without touching the workflow. `check-install-methods.py` imports this module to
+check that the workflow has every job it emits.
 
-Parts (research R7): `downloads` tests the release files before anything is published.
+Parts (research R7): `downloads` tests the release files before anything is published, `candidate` the
+repositories' candidate channel and the cask of a prerelease, `published` what users get after it.
 """
 
 from __future__ import annotations
@@ -20,9 +22,13 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 METHODS_FILE = ROOT / "packaging" / "install-methods.json"
 
-PARTS = ("downloads",)
-PLATFORMS = ("linux", "windows", "macos", "android")
-KINDS_OF_PART = {"downloads": ("download",)}
+KINDS_OF_PART = {
+    "downloads": ("download",),
+    "candidate": ("repository", "homebrew"),
+    "published": ("repository", "homebrew"),
+}
+PARTS = tuple(KINDS_OF_PART)
+JOBS = ("linux", "windows", "macos", "android", "repository", "homebrew")
 
 
 def load_methods(path: Path = METHODS_FILE) -> list[dict]:
@@ -30,43 +36,45 @@ def load_methods(path: Path = METHODS_FILE) -> list[dict]:
 
 
 def entries(methods: list[dict], part: str, version: str) -> dict[str, list[dict]]:
-    """Every test of `part`: one entry per method, system and file, grouped by platform."""
+    """Every test of `part`, grouped by job: one per method and system, for downloads also per file."""
     if part not in PARTS:
         raise ValueError(f"unknown part {part!r}, expected one of {', '.join(PARTS)}")
-    grouped: dict[str, list[dict]] = {platform: [] for platform in PLATFORMS}
+    grouped: dict[str, list[dict]] = {job: [] for job in JOBS}
     for method in methods:
         if method["kind"] not in KINDS_OF_PART[part]:
             continue
+        download = method["kind"] == "download"
         for system in method["systems"]:
-            files = system.get("files", method["files"])
-            for pattern in files:
-                entry = {
-                    "method": method["id"],
-                    "system": system["name"],
-                    "file": pattern.replace("{version}", version),
-                }
-                for key in ("image", "runner", "emulation"):
-                    if key in system:
-                        entry[key] = system[key]
-                grouped[method["platform"]].append(entry)
+            test = {"method": method["id"], "system": system["name"]}
+            for key in ("image", "runner", "emulation"):
+                if key in system:
+                    test[key] = system[key]
+            if not download:
+                grouped[method["kind"]].append(test)
+                continue
+            for pattern in system.get("files", method["files"]):
+                grouped[method["platform"]].append({**test, "file": pattern.replace("{version}", version)})
     return grouped
 
 
 def main(argv: list[str]) -> int:
     if len(argv) not in (3, 4):
-        print("usage: install_test_matrix.py <part> <version> [<platform>,...]", file=sys.stderr)
+        print("usage: install_test_matrix.py <part> <version> [<job>,...]", file=sys.stderr)
         return 2
     part, version = argv[1], argv[2]
-    wanted = argv[3].split(",") if len(argv) == 4 else list(PLATFORMS)
-    unknown = sorted(set(wanted) - set(PLATFORMS))
-    if unknown:
-        print(f"unknown platform {', '.join(unknown)}, expected {', '.join(PLATFORMS)}", file=sys.stderr)
+    if part not in PARTS:
+        print(f"unknown part {part!r}, expected one of {', '.join(PARTS)}", file=sys.stderr)
         return 2
-    for platform, tests in entries(load_methods(), part, version).items():
-        if platform not in wanted:
+    wanted = argv[3].split(",") if len(argv) == 4 else list(JOBS)
+    unknown = sorted(set(wanted) - set(JOBS))
+    if unknown:
+        print(f"unknown job {', '.join(unknown)}, expected {', '.join(JOBS)}", file=sys.stderr)
+        return 2
+    for job, tests in entries(load_methods(), part, version).items():
+        if job not in wanted:
             tests = []
-        # An empty matrix is refused by Actions; the workflow skips a platform with `[]`.
-        print(f"{platform}={json.dumps({'include': tests}) if tests else '[]'}")
+        # An empty matrix is refused by Actions; the workflow skips a job with `[]`.
+        print(f"{job}={json.dumps({'include': tests}) if tests else '[]'}")
     return 0
 
 
