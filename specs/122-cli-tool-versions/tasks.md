@@ -8,17 +8,17 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `pgp = { version = "0.23", default-features = false }` to `src-tauri/Cargo.toml`
-- [ ] T002 [P] `DESIGN.md`: the alert dialog also confirms installing an untested version
+- [x] T001 Add `pgp = { version = "0.22", default-features = false }` to `src-tauri/Cargo.toml`
+- [x] T002 [P] `DESIGN.md`: the alert dialog also confirms installing an untested version
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Optional `updates` on `VendorDefinition` in `cli_tools/catalog.rs` with the rules of data-model.md (https and
+- [x] T003 Optional `updates` on `VendorDefinition` in `cli_tools/catalog.rs` with the rules of data-model.md (https and
       listed host for `latest_url`, `manifest_url`, `download_url`; semver `minimum` not above the newest tested; `blocked`
       `from <= to`, never a tested version; key parses and matches the pinned 40-hex fingerprint); claude's `updates` in
       `cli_tools/catalog.json`; `scripts/cli-tools/lib/entry.ts` keeps the field and `add-version.ts` can set `minimum` and
       add a blocked range; tests in `catalog_tests.rs` and `scripts/check-cli-tools-catalog.ts`
-- [ ] T004 `cli_tools/rating.rs`: `tested` (listed, same artifact hash as installed), `untested`, `below_minimum`,
+- [x] T004 `cli_tools/rating.rs`: `tested` (listed, same artifact hash as installed), `untested`, `below_minimum`,
       `blocked { reason }`; order blocked, below minimum, tested, untested; tests
 
 **Checkpoint**: the catalog says where to ask and every version has a rating.
@@ -27,7 +27,7 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 
 **Independent test**: against the stand-in host, one request per check, no identifier, none at vault open.
 
-- [ ] T005 [US4] `cli_tools/vendor_release.rs`: ask `latest_url` (client name `haex`, redirects only to listed hosts;
+- [x] T005 [US4] `cli_tools/vendor_release.rs`: ask `latest_url` (client name `haex`, redirects only to listed hosts;
       accept only a plain semver release of at most 32 characters), keep `latest.json` in the vendor folder for one hour
       unless forced; a failure leaves the earlier answer; tests with `stand_in.rs`
 - [ ] T006 [US4] Command `cli_tools_check_updates(vendor, force)` in `cli_tools/commands_updates.rs`, registered in
@@ -38,7 +38,7 @@ behaviour. Stages 2 and 3 get tasks after their plan update.
 
 **Independent test**: a version not on the list installs from the view after the confirmation, and nothing changes before.
 
-- [ ] T007 [US1] In `vendor_release.rs`: fetch manifest and signature, verify with the catalog's key, require the asked
+- [x] T007 [US1] In `vendor_release.rs`: fetch manifest and signature, verify with the catalog's key, require the asked
       version, build the artifact from `download_url` with the manifest's checksum and size; tests for good, tampered, wrong
       key, wrong version, missing platform
 - [ ] T008 [US1] `plan_for_host` in `cli_tools/commands.rs` (move the planning to a new file if it grows the file): an

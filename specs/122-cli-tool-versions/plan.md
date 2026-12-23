@@ -12,7 +12,7 @@ Only stage 1 is planned in detail; stages 2 and 3 get their own plan update befo
 ## Technical Context
 
 **Language/Version**: Rust 1.95 (Tauri), TypeScript with Vue/Nuxt
-**Primary Dependencies**: existing `reqwest`, `semver`, `sha2`, `ed25519-dalek` (stage 2); new `pgp` 0.23 without default
+**Primary Dependencies**: existing `reqwest`, `semver`, `sha2`, `ed25519-dalek` (stage 2); new `pgp` 0.22 without default
 features (rPGP, MIT/Apache)
 **Storage**: files in the vault folder only (`cli-tools/<vendor>/`); nothing synced, no database migration
 **Testing**: `cargo test`, `pnpm check:*`, one E2E scenario against the stand-in release host

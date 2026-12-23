@@ -22,11 +22,11 @@ Order of judgement: blocked, below minimum, tested, untested. Approvals are veri
 
 ## Vault files (not synced)
 
-| File under `cli-tools/<vendor>/` | Content                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------- |
-| `latest.json`                    | `{ "version": "2.1.357", "checkedAt": "<RFC 3339>" }`; reused for one hour    |
-| `selected`                       | the version chosen by the user; written after a successful install or go back |
-| `<version>/install.json`         | unchanged; its artifact hash is what the rating compares                      |
+| File under `cli-tools/<vendor>/` | Content                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| `latest.json`                    | `{ "version": "2.1.357", "checkedAt": <seconds since 1970> }`; reused for one hour |
+| `selected`                       | the version chosen by the user; written after a successful install or go back      |
+| `<version>/install.json`         | unchanged; its artifact hash is what the rating compares                           |
 
 ## Status (additions to `CliToolStatus`)
 

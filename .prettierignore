@@ -10,3 +10,6 @@ src-tauri/tests/fixtures/extension_e2e/**/app.js
 # own CLIs, not hand-authored project content.
 .spaex/
 .specify/
+
+# Signed byte for byte (spec 122 test release).
+src-tauri/src/cli_tools/fixtures/release/manifest.json

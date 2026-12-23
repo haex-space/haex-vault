@@ -11,11 +11,14 @@
 
 ## R2: Verifying the signature
 
-- **Measured**: `pgp` 0.23 (`default-features = false`) reads Anthropic's published key
+- **Measured**: `pgp` 0.22 (`default-features = false`) reads Anthropic's published key
   (`31ddde24ddfab679f42d7bd2baa929ff1a7ecace`), verifies the 2.1.355 manifest with the primary key and rejects a tampered
   manifest. The key has no subkeys. Built with rustc 1.98; the project's minimum is 1.95, the crate's 1.89.
 - **Decision**: the armored key is a catalog field. The app parses it and checks the pinned fingerprint.
 - **Alternatives**: `sequoia-openpgp` (LGPL, C crypto backend); calling `gpg` (a host program, against 094).
+
+**Version** (found in implementation): 0.23 needs `rsa` 0.10, which cannot sit beside the `=0.10.0-rc.18` that `russh`
+and `ssh-key` hold. 0.22 uses `rsa` 0.9, a different major. OSV lists no open advisory for 0.22 (all fixed by 0.19).
 
 ## R3: Which version is offered
 

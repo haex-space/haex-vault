@@ -22,6 +22,7 @@ import {
   type CodexMeasured,
   type PlatformKey,
 } from './cli-tools/lib/entry.ts'
+import { setPolicy } from './cli-tools/lib/policy.ts'
 
 const HASH = (n: number) => n.toString(16).padStart(64, '0')
 
@@ -271,4 +272,26 @@ test('the shipped catalog has no problems; Claude Code and Codex are listed, Aba
   for (const vendor of shipped.vendors.filter((v) => v.vendor !== 'abacusai')) {
     assert.ok(vendor.versions.length > 0, vendor.vendor)
   }
+})
+
+test('the minimum and a blocked range are set on a vendor with an update source only', () => {
+  const catalog = {
+    schema: 1,
+    vendors: [
+      {
+        vendor: 'claude',
+        versions: [],
+        updates: { minimum: '1.0.0', blocked: [] },
+      },
+      { vendor: 'codex', versions: [] },
+    ],
+  }
+  const block = { from: '1.3.0', to: '1.3.1', reason: 'broken' }
+  const next = setPolicy(catalog, 'claude', { minimum: '1.2.0', block })
+  assert.deepEqual(next.vendors[0]!.updates, {
+    minimum: '1.2.0',
+    blocked: [block],
+  })
+  assert.equal(catalog.vendors[0]!.updates!.minimum, '1.0.0')
+  assert.throws(() => setPolicy(catalog, 'codex', { minimum: '1.0.0' }))
 })

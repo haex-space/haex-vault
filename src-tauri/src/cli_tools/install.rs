@@ -91,6 +91,16 @@ pub enum InstallError {
     NothingToRevert,
     #[error("cli_tools.in_use: a run of this tool is in progress")]
     InUse,
+    #[error("cli_tools.bad_answer: the vendor's answer is not a release")]
+    BadAnswer,
+    #[error("cli_tools.signature_invalid: the release is not signed by the vendor's key")]
+    SignatureInvalid,
+    #[error("cli_tools.untested_not_accepted: this version is not tested and was not confirmed")]
+    UntestedNotAccepted,
+    #[error("cli_tools.below_minimum: this version is older than the tool can be used with")]
+    BelowMinimum,
+    #[error("cli_tools.blocked: {reason}")]
+    Blocked { reason: String },
     #[error("cli_tools.cancelled: the install was cancelled")]
     Cancelled,
     #[error("cli_tools.io_error: {reason}")]
@@ -116,6 +126,11 @@ impl InstallError {
             Self::VersionInUse => "cli_tools.version_in_use",
             Self::NothingToRevert => "cli_tools.nothing_to_revert",
             Self::InUse => "cli_tools.in_use",
+            Self::BadAnswer => "cli_tools.bad_answer",
+            Self::SignatureInvalid => "cli_tools.signature_invalid",
+            Self::UntestedNotAccepted => "cli_tools.untested_not_accepted",
+            Self::BelowMinimum => "cli_tools.below_minimum",
+            Self::Blocked { .. } => "cli_tools.blocked",
             Self::Cancelled => "cli_tools.cancelled",
             Self::Io { .. } => "cli_tools.io_error",
         }

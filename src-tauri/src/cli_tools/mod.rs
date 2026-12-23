@@ -25,12 +25,15 @@ pub mod containment;
 pub mod install;
 pub mod installed;
 pub mod platform;
+pub mod rating;
 pub mod record;
 pub mod runtime;
 pub mod stand_in;
 pub mod status;
 pub mod unpack;
+pub mod update_source;
 pub mod uses;
+pub mod vendor_release;
 
 use std::sync::Arc;
 

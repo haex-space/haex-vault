@@ -243,6 +243,8 @@ brain-store = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed2
 brain-kb = { git = "https://github.com/haexhub/haex-brain", rev = "d024446ed20f172b30d9604606ff6ef9e0562c79" }
 # Versions of bundles, compared as the format parses them (effective bundle = highest, R11).
 semver = "1"
+# Verifies the vendor's signature of a CLI tool release before it is installed (spec 122 research R2).
+pgp = { version = "0.22", default-features = false }
 
 # llama.cpp local inference. It bundles its own llama.cpp and builds it with cmake; the crate is
 # declared per platform below because its default features (OpenMP, the shared C++ runtime on Android)
