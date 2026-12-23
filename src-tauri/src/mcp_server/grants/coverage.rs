@@ -2,7 +2,6 @@
 
 use super::super::memory_rights::{MemoryLevel, MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE};
 use super::{DataRights, OperateLevel, Rights, BROWSER_SCOPE, PASSWORD_SCOPES};
-use crate::brain::tools::KNOWLEDGE_SCOPES;
 use crate::chat::action_commands::GUARDRAILS_SCOPE;
 use crate::chat::tools::action_tool::{ActionEffect, ActionRunner, AgentActionDef};
 use crate::chat::tools::Tool;
@@ -37,12 +36,6 @@ pub fn covers_local(rights: &Rights, def: &AgentActionDef) -> bool {
         return false;
     }
     if def.scope.starts_with("files.") || def.scope.starts_with("contacts.") {
-        return true;
-    }
-    // The assistant uses the knowledge base with its own rights (haex-brain knowledge-access
-    // contract); its user actions ask every call. The rights group `knowledge` of haex-brain T131
-    // takes these scopes over.
-    if KNOWLEDGE_SCOPES.contains(&def.scope.as_str()) {
         return true;
     }
     covers_scope(rights, DataRights::default(), def)

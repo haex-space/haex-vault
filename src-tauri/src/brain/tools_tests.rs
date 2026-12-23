@@ -98,7 +98,7 @@ fn the_scopes_split_every_action_once() {
 
 #[test]
 fn a_cancellation_during_a_brain_write_rolls_back_the_transaction() {
-    let (_, database) = open_test_vault();
+    let (_dir, database) = open_test_vault();
     let db = VaultGate::new()
         .vault_db(Arc::new(database))
         .expect("vault handle");
@@ -136,7 +136,7 @@ fn a_cancellation_during_a_brain_write_rolls_back_the_transaction() {
 }
 
 #[test]
-fn every_action_is_offered_to_the_built_in_agent() {
+fn knowledge_actions_require_explicit_profile_rights_for_the_built_in_agent() {
     let (executors, tools) = registered();
     let mut ids = executors.ids();
     ids.retain(|id| id.starts_with("brain."));
@@ -146,8 +146,17 @@ fn every_action_is_offered_to_the_built_in_agent() {
     assert_eq!(ids, expected, "the executor runs every action");
     for rights in [default_rights(), Rights::default()] {
         for tool in &tools {
-            assert!(permits(&rights, tool).is_ok(), "{}", tool.name());
+            assert!(permits(&rights, tool).is_err(), "{}", tool.name());
         }
+    }
+    let mut granted = Rights::default();
+    for scope in KNOWLEDGE_SCOPES {
+        granted
+            .operate
+            .insert(scope.to_owned(), OperateLevel::Write);
+    }
+    for tool in &tools {
+        assert!(permits(&granted, tool).is_ok(), "{}", tool.name());
     }
     let names: Vec<&str> = tools.iter().map(|tool| tool.name()).collect();
     for name in [
