@@ -86,11 +86,11 @@ async function runAsync(action: () => Promise<unknown>) {
   await reloadAsync()
 }
 
-function saveRights(rights: Rights) {
+function saveRights(expectedRights: Rights, rights: Rights) {
   const idAtChange = profileId.value
   pendingRights += 1
   rightsSaveQueue = rightsSaveQueue.then(async () => {
-    await runAsync(() => setRights({ id: idAtChange, rights }))
+    await runAsync(() => setRights({ id: idAtChange, expectedRights, rights }))
     pendingRights -= 1
     if (pendingRights === 0) await reloadAsync()
   })
@@ -98,8 +98,9 @@ function saveRights(rights: Rights) {
 
 /** Any rights group changed: saved with the others at once. */
 function onDraft(next: RightsDraft) {
+  const expectedRights = rightsOf(draft.value)
   draft.value = next
-  saveRights(rightsOf(next))
+  saveRights(expectedRights, rightsOf(next))
 }
 
 async function renameAsync() {

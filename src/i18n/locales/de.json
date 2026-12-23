@@ -6089,6 +6089,7 @@
       "name_empty": "Das Agentenprofil braucht einen Namen.",
       "standard_fixed": "„Standard“ lässt sich weder umbenennen noch löschen.",
       "profile_missing": "Dieses Agentenprofil gibt es nicht mehr.",
+      "profile_rights_changed": "Die Profilrechte wurden zwischenzeitlich geändert. Bitte prüfe die aktuellen Rechte.",
       "subject_unknown": "Diesen Agenten kenne ich nicht."
     },
     "provider": {

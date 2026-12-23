@@ -6089,6 +6089,7 @@
       "name_empty": "The agent profile needs a name.",
       "standard_fixed": "“Standard” can be neither renamed nor deleted.",
       "profile_missing": "This agent profile no longer exists.",
+      "profile_rights_changed": "The profile rights changed in the meantime. Review the current rights.",
       "subject_unknown": "I do not know this agent."
     },
     "provider": {
