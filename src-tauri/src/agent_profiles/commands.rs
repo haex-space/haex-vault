@@ -3,7 +3,7 @@
 //! one. A write changes the tables; the live MCP sessions follow from the table feed
 //! (`mcp_server::attach::tell_catalog_changes`), so no command refreshes them itself. Each write
 //! emits `EVENT_AGENTS_CHANGED` for the pages. The errors are codes in the reason:
-//! `name_empty`, `standard_fixed`, `profile_missing`, `subject_unknown`.
+//! `name_empty`, `standard_fixed`, `profile_missing`, `profile_rights_changed`, `subject_unknown`.
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Runtime, State};
@@ -44,6 +44,7 @@ pub struct AgentProfileRenameArgs {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct AgentProfileRightsArgs {
     pub id: Uuid,
+    pub expected_rights: Rights,
     pub rights: Rights,
 }
 
@@ -220,23 +221,50 @@ pub async fn agent_profile_rights_set<R: Runtime>(
     grants::validate(&args.rights).map_err(|error| HaexError::InvalidInput {
         reason: error.to_string(),
     })?;
-    let AgentProfileRightsArgs { id, rights } = args;
+    let AgentProfileRightsArgs {
+        id,
+        expected_rights,
+        rights,
+    } = args;
     let found = state
         .database()?
         .write(move |tx| {
             if !choices::exists(tx, id)? {
-                return Ok(false);
+                return Ok(None);
             }
-            store::set_rights(tx, id, &rights)?;
-            Ok(true)
+            Ok(Some(set_rights_if_current(
+                tx,
+                id,
+                &expected_rights,
+                &rights,
+            )?))
         })
         .await?;
-    if !found {
-        return Err(refused("profile_missing"));
+    match found {
+        None => return Err(refused("profile_missing")),
+        Some(false) => return Err(refused("profile_rights_changed")),
+        Some(true) => {}
     }
     changed(&app);
     Ok(())
 }
+
+fn set_rights_if_current(
+    tx: &mut haex_crdt::CrdtTransaction<'_>,
+    id: Uuid,
+    expected: &Rights,
+    next: &Rights,
+) -> haex_crdt::Result<bool> {
+    if resolve::profile_rights(tx, id)? != *expected {
+        return Ok(false);
+    }
+    store::set_rights(tx, id, next)?;
+    Ok(true)
+}
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;
 
 /// Puts an external agent or a provider into a profile, or takes it out of it (spec 083 FR-006,
 /// revised 2026-12-12). A subject is in one profile: joining another replaces its former, and taking

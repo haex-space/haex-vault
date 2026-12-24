@@ -11,9 +11,9 @@
 //! keeps no ledger of its own (haex-brain research R17).
 //!
 //! The brain's tables without the suffix are CRDT-tracked; its `_no_sync` tables follow ADR-0018
-//! with a foreign key to `known_devices` (`ON DELETE CASCADE`). `claim_fts_no_sync` is the
-//! exception: an FTS5 virtual table cannot carry a foreign key, so `brain-store` checks its device
-//! before every write.
+//! with a foreign key to `known_devices` (`ON DELETE CASCADE`). `claim_fts_no_sync` and
+//! `page_fts_no_sync` are the exceptions: an FTS5 virtual table cannot carry a foreign key, so
+//! `brain-store` checks its device before every write.
 
 use std::collections::BTreeMap;
 

@@ -21,6 +21,9 @@ export const ACTION_SCOPE_IDS = [
   'contacts.write',
   'memory.read',
   'memory.write',
+  'knowledge.read',
+  'knowledge.propose',
+  'knowledge.user',
   'browser',
   'guardrails',
 ] as const
@@ -67,6 +70,12 @@ const DESCRIPTIONS: Record<ActionScopeId, string> = {
     "Search and open the pages of the agents' shared memory (spec 097), as far as the agent profile allows.",
   'memory.write':
     "Add to, rewrite and remove pages of the agents' shared memory; never what a password manager holds.",
+  'knowledge.read':
+    'Ask and search the knowledge base of haex-brain, show where a claim comes from and check a quote against its source again.',
+  'knowledge.propose':
+    'Offer claims with their sources to the knowledge base and list the proposals made.',
+  'knowledge.user':
+    "The user's decisions in the knowledge base: create a page, rate a source, keep a full copy. Asked for every call; never for agents outside haex-vault.",
   guardrails:
     'Autonomy mode, delegate deny rules, provider connections, approvals and permission mode. Never callable by agents.',
 }

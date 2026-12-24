@@ -83,6 +83,8 @@ pub trait AgentDriver: Send {
 // Cloneable handle; its writer/control worker is independent of the pending output read. It MUST take
 // `interrupt` and `stop` while another call on the same handle is still running; the host never runs two
 // `answer`/`instruct` calls of one session at once (contracts/protocol.md, "Delivery to the agent").
+// `answer` fails with `AgentError::AlreadyAnswered` when the question was answered at the machine
+// before the call reached the agent (spec FR-012a); any other failure is `AgentError::Failed`.
 pub trait AgentControl: Send + Sync {
     async fn answer(&self, request_id: &str, text: &str) -> Result<(), AgentError>;
     async fn instruct(&self, text: &str) -> Result<(), AgentError>;
@@ -107,7 +109,13 @@ read must preserve complete lines already written by the agent.
 {"t":"question","request":"r1","kind":"question|approval","prompt":"...","options":["..."]}
 {"t":"finish"}
 {"t":"copy","parentSession":"<session UUID>"}
+{"t":"answered","request":"r1"}
+{"t":"input","text":"..."}
 ```
+
+`answered` and `input` (amendment 2026-12-22, spec FR-012a and FR-012b) report what the person did at the machine, never
+what the host delivered through `AgentControl`: `answered` that a question was answered there, `input` the text typed there
+outside a question. An adapter that cannot tell the two apart MUST NOT emit them. The host takes an `answered` line for an open request, or for one answered by a controller whose answer is not delivered yet (waiting in the queue, then cancelled, or with its call still running); for any other request the line is a `raw` step. An `input` line becomes an `input` event by the machine.
 
 A `copy` line that the host takes is metadata, not a transcript step. The host takes the first eligible `copy` line of a session without a parent: `parentSession` must name another session on this host, and the link must make no cycle. It sets the session's `parent_id` and appends
 `linked` (`parentId`) in one transaction. An ineligible `copy` line is recorded as a `raw` step and does not prevent a later eligible line from linking the session. After a link is recorded, any further `copy` line is ineligible and recorded as a `raw` step. A line that does not parse is recorded as a `raw` step and the session continues. A process that ends without

@@ -128,8 +128,12 @@ export const AGENT_PROFILE_ACTIONS: readonly ActionDefinition[] = [
       'Set what every agent in an agent profile may do, in every kind of access at once: "HaexVault bedienen" per scope and the rights groups "browser", "passwords", "extensions" and "commands". A scope left out is nothing; a group left out is off. User only.',
     input: {
       type: 'object',
-      properties: { id: PROFILE_ID, rights: RIGHTS_SCHEMA },
-      required: ['id', 'rights'],
+      properties: {
+        id: PROFILE_ID,
+        expectedRights: RIGHTS_SCHEMA,
+        rights: RIGHTS_SCHEMA,
+      },
+      required: ['id', 'expectedRights', 'rights'],
     },
     ...GUARDRAIL,
     effect: 'write',

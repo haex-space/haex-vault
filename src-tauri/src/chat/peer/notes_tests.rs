@@ -250,7 +250,7 @@ fn a_long_note_falls_to_a_file_only_when_it_is_published() {
     let (me, text) = (published.me.clone(), long.clone());
     let fits = published
         .db
-        .read_blocking(move |r| Ok(send::fits_inline(r, &me, thread, &text, 500)?))
+        .read_blocking(move |r| Ok(send::fits(r, &me, thread, &text, &[], 500)?))
         .expect("probe");
     assert!(!fits, "a published note of 60 KB does not fit one wrap");
 
@@ -259,7 +259,7 @@ fn a_long_note_falls_to_a_file_only_when_it_is_published() {
     let (me, text) = (alone.me.clone(), long);
     let fits = alone
         .db
-        .read_blocking(move |r| Ok(send::fits_inline(r, &me, thread, &text, 500)?))
+        .read_blocking(move |r| Ok(send::fits(r, &me, thread, &text, &[], 500)?))
         .expect("probe");
     assert!(fits, "a note nobody else receives has no wrap to fit");
 }

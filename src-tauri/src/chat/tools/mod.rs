@@ -208,9 +208,14 @@ pub trait Tool: Send + Sync {
     fn origin(&self) -> Option<ToolOrigin> {
         None
     }
-    /// Every call needs the user's consent, in every mode, "Plan" included (spec 018: a tool the
-    /// user confirmed with "ask").
+    /// Every call needs the user's consent; in Plan mode a non-safe tool remains blocked by the
+    /// global permission policy even if it otherwise asks for approval (spec 018: status `ask`).
     fn always_ask(&self) -> bool {
+        false
+    }
+    /// Whether this tool's always-ask rule is still subject to Plan's write block. Extensions
+    /// whose user grant says `ask` keep requiring approval in every mode.
+    fn plan_blocks_when_always_asking(&self) -> bool {
         false
     }
     /// The tool asks the user itself, with a dialog of its own and every time (an action with

@@ -691,7 +691,10 @@ are in the input field.
   automatic limit). A text over 1,000,000 characters MUST be refused before sending with the limit
   named. Without a Blossom-Server (FR-038) such a text MUST stay in the input field with the hint to
   the settings. _Changed 2026-11-25:_ a note (FR-002b) follows this rule like any message; it
-  had no wrap and no file, and only the 1,000,000-character limit applied, before.
+  had no wrap and no file, and only the 1,000,000-character limit applied, before. _Changed 2026-12-23
+  (research R2):_ what does not fit, a long text or the attachment list, MUST go with the text and the
+  attachment list together as one message file (`message.json`, marked `inline`) instead of
+  `message.txt`, and every device MUST show the message with its files as if it had come whole.
 - **FR-012a**: A text longer than about twelve lines MUST be shown collapsed with a "Weiterlesen"
   button and fully shown after a click, with "Weniger anzeigen" to collapse it again; the state is
   not stored. For a message with an `inline` file the button always shows, with the size, and reads
