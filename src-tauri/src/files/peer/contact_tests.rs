@@ -39,7 +39,7 @@ pub(super) async fn contact_of(of: &Device, on: &Device) -> String {
 }
 
 /// Ben's links, with Anna's device findable at its loopback address.
-pub(super) async fn links_of(ben: &Device, anna: &Device) -> Connections {
+pub(crate) async fn links_of(ben: &Device, anna: &Device) -> Connections {
     ben.node.note_presence(anna.node.addr()).await;
     Connections::new(Arc::clone(&ben.node), Arc::clone(&ben.ctx))
 }

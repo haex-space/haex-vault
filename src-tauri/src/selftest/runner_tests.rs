@@ -159,6 +159,7 @@ pub(super) fn plan<'a>(suites: &'a [Suite]) -> RunPlan<'a> {
         vault_kind: "custom".to_owned(),
         suites,
         reference_device: false,
+        extensions: &[],
     }
 }
 

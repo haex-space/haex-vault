@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
       </li>
       <SettingsRow
         v-for="row in suite.rows"
-        :key="`${row.suite}/${row.checkId}`"
+        :key="`${row.result?.source ?? 'app'}/${row.suite}/${row.checkId}`"
         :title="row.name"
         :description="row.result?.detail ?? row.result?.tried ?? undefined"
         :data-testid="`selftest-result-${row.suite}-${row.checkId}`"

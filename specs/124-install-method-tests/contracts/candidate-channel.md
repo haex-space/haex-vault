@@ -31,7 +31,9 @@ Architectures: `amd64` / `x86_64` only (FR-010). The package is `haex-vault` eve
 - RPM: `repodata/repomd.xml` → primary metadata lists `haex-vault` `<version>`.
 - Pacman: `x86_64/haex-vault.db` lists `haex-vault-<version>-1`.
 
-The release run polls these every 30 s: up to 20 min for the candidate, up to 60 min for stable after promotion
+- Homebrew (stable only): `Casks/haex-vault.rb` on the tap's `main` names the version.
+
+`scripts/ci/install_channel.py wait <method> <channel> <version> <minutes>` polls these every 30 s: up to 20 min for the candidate, up to 60 min for stable after promotion
 (SC-004). Timing out fails the run and prints what each address served.
 
 ## Old versions

@@ -344,3 +344,67 @@ fn a_declaration_of_another_shape_declares_nothing() {
         assert!(manifest.local_data_clearable.is_empty(), "{value}");
     }
 }
+
+fn with_selftest(value: &str) -> Manifest {
+    let mut bundle = vector("good-minimal.xt");
+    bundle.manifest.insert(
+        "selftest".into(),
+        haex_bundle::jcs::parse_restricted(value).unwrap(),
+    );
+    Manifest::from_verified(&bundle).unwrap()
+}
+
+#[test]
+fn a_manifest_without_a_selftest_block_delivers_no_suites() {
+    let manifest = Manifest::from_verified(&vector("good-minimal.xt")).unwrap();
+    assert!(manifest.selftest_suites.is_empty());
+}
+
+#[test]
+fn the_suites_are_read_in_manifest_order() {
+    let manifest = with_selftest(
+        r#"{"suites":[{"id":"files","name":"File streams"},{"id":"media-2","name":"Media"}]}"#,
+    );
+    assert_eq!(
+        manifest
+            .selftest_suites
+            .iter()
+            .map(|s| (s.id.as_str(), s.name.as_str()))
+            .collect::<Vec<_>>(),
+        [("files", "File streams"), ("media-2", "Media")]
+    );
+}
+
+#[test]
+fn a_declaration_of_another_shape_delivers_no_suites() {
+    for value in [
+        r#""files""#,
+        r#"["files"]"#,
+        r#"{"suites":"files"}"#,
+        r#"{"suites":["files"]}"#,
+        r#"{"suites":[{"id":"files"}]}"#,
+        r#"{"suites":[{"id":"files","name":1}]}"#,
+        r#"{"suites":[{"id":"Files","name":"x"}]}"#,
+        r#"{"suites":[{"id":"fi les","name":"x"}]}"#,
+        r#"{"suites":[{"id":"","name":"x"}]}"#,
+        r#"{"suites":[{"id":"files","name":""}]}"#,
+        r#"{"suites":[{"id":"files","name":"a"},{"id":"files","name":"b"}]}"#,
+        r#"{"suites":null}"#,
+        "null",
+    ] {
+        let manifest = with_selftest(value);
+        assert!(manifest.selftest_suites.is_empty(), "{value}");
+    }
+}
+
+#[test]
+fn a_suite_id_or_name_over_its_limit_delivers_no_suites() {
+    let id = "a".repeat(65);
+    let name = "n".repeat(257);
+    for value in [
+        format!(r#"{{"suites":[{{"id":"{id}","name":"x"}}]}}"#),
+        format!(r#"{{"suites":[{{"id":"files","name":"{name}"}}]}}"#),
+    ] {
+        assert!(with_selftest(&value).selftest_suites.is_empty());
+    }
+}

@@ -154,6 +154,31 @@ fn a_page_that_loads_anew_ends_its_connections() {
     assert_ended(&s, &server, &s.notes, &handle, "page reloaded");
 }
 
+/// The end can reach the writer at any point of its loop, also between its look at the end and
+/// its look at the queue, which the end closes too: the server must get the close frame anyway.
+/// Only some connections hit that point, so many are ended right after they opened.
+#[test]
+fn a_connection_ended_right_after_it_opened_still_sends_the_close_frame() {
+    const ROUNDS: usize = 200;
+    let s = setup();
+    let server = Server::start(Behavior::Echo);
+    s.allow(&s.notes, server.port);
+    let without: Vec<(usize, Option<Option<u16>>)> = (1..=ROUNDS)
+        .filter_map(|round| {
+            s.open(&s.notes, &server);
+            s.host.sockets.end_frame(&s.notes.session.frame);
+            let seen = server.wait_ended(round, WITHIN);
+            (seen != Some(Some(1001))).then_some((round, seen))
+        })
+        .collect();
+    assert!(
+        without.is_empty(),
+        "{} of {ROUNDS} connections ended without the close frame (round, what the server saw): \
+         {without:?}",
+        without.len()
+    );
+}
+
 #[test]
 fn a_deactivated_extension_ends_its_connections() {
     let s = setup();
