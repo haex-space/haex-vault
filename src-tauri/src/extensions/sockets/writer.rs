@@ -37,6 +37,13 @@ async fn answered(sink: &mut SplitSink<Ws, Message>) -> bool {
     false
 }
 
+/// Whether this side ends the connection. An end also closes the queue and lets the reader
+/// finish, and it can come after the writer's loop looked at `closing` in the same pass: then the
+/// closed queue is not the peer's doing, and the next pass sends the close frame.
+fn ended_meanwhile(run: &Run) -> bool {
+    run.shared.closing.is_cancelled()
+}
+
 /// Sends the queued messages until the connection closes, then what is still queued and the
 /// close frame under one deadline. `true` when the close frame went out.
 async fn send_until_closed(
@@ -59,14 +66,24 @@ async fn send_until_closed(
                 );
                 break deadline;
             }
-            () = run.shared.done.cancelled() => return answered(sink).await,
+            () = run.shared.done.cancelled() => {
+                if ended_meanwhile(run) {
+                    continue;
+                }
+                return answered(sink).await;
+            }
             next = async {
                 tokio::select! {
                     _ = ping.tick() => Some(Message::Ping(Bytes::new())),
                     next = queued.recv() => next,
                 }
             } => {
-                let Some(message) = next else { return answered(sink).await };
+                let Some(message) = next else {
+                    if ended_meanwhile(run) {
+                        continue;
+                    }
+                    return answered(sink).await;
+                };
                 let mut sending = Box::pin(sink.send(message));
                 let sent = tokio::select! {
                     () = run.shared.discard_buffered.cancelled() => return false,
