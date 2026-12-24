@@ -16,6 +16,7 @@ use super::parse::{parse_one, violation};
 use super::{classify, function_allowed, TableClass, TABLE_FUNCTIONS};
 use crate::extensions::error::BridgeError;
 use crate::extensions::ids::TablePrefix;
+use crate::extensions::incompatible::MERGE_INDEX_SUFFIX;
 
 /// The separator Drizzle writes between the statements of a migration.
 pub const BREAKPOINT: &str = "--> statement-breakpoint";
@@ -30,6 +31,17 @@ pub enum Step {
     /// The row copy of a table rebuild (`INSERT INTO __new_… SELECT … FROM …`): run with the CRDT
     /// columns copied unchanged (haex-crdt `copy_rows_verbatim`).
     CopyVerbatim(String),
+    /// `CREATE UNIQUE INDEX` on a synced table: run as written, or as `as_merge_index` when
+    /// haex-crdt asks for a merge index (all columns `NOT NULL`, spec 118, FR-005c).
+    CreateUniqueIndex { sql: String, as_merge_index: String },
+    /// `DROP INDEX` in a migration of synced tables: run as written, or as `as_merge_index` when
+    /// only the index `merge_name` exists, because `name` was created or renamed as one.
+    DropIndex {
+        sql: String,
+        name: String,
+        merge_name: String,
+        as_merge_index: String,
+    },
 }
 
 /// A table of the extension or the temporary table of a Drizzle rebuild (`__new_<own table>`).
@@ -255,6 +267,15 @@ fn own_index(name: &ObjectName, own: &TablePrefix) -> Result<(), BridgeError> {
     }
 }
 
+/// `name` as the name of a merge index, quoted as before.
+fn merge_name(name: &ObjectName) -> ObjectName {
+    let mut name = name.clone();
+    if let Some(ObjectNamePart::Identifier(ident)) = name.0.last_mut() {
+        ident.value.push_str(MERGE_INDEX_SUFFIX);
+    }
+    name
+}
+
 fn check_statement(
     statement: &Statement,
     text: &str,
@@ -289,6 +310,14 @@ fn check_statement(
             match &create.name {
                 Some(name) => own_index(name, own)?,
                 None => return Err(violation("an index needs a name")),
+            }
+            if synced && create.unique && !is_no_sync(&table_name(&create.table_name)?) {
+                let mut merge = create.clone();
+                merge.name = create.name.as_ref().map(merge_name);
+                return Ok(Some(Step::CreateUniqueIndex {
+                    sql,
+                    as_merge_index: Statement::CreateIndex(merge).to_string(),
+                }));
             }
             Ok(Some(Step::Schema(sql)))
         }
@@ -328,6 +357,19 @@ fn check_statement(
                     ObjectType::Index => own_index(name, own)?,
                     _ => return Err(violation("DROP form not allowed")),
                 }
+            }
+            if let (true, ObjectType::Index, [name]) = (synced, object_type, names.as_slice()) {
+                let merge = merge_name(name);
+                let mut as_merge_index = statement.clone();
+                if let Statement::Drop { names, .. } = &mut as_merge_index {
+                    *names = vec![merge.clone()];
+                }
+                return Ok(Some(Step::DropIndex {
+                    sql,
+                    name: single_name(name)?,
+                    merge_name: single_name(&merge)?,
+                    as_merge_index: as_merge_index.to_string(),
+                }));
             }
             Ok(Some(Step::Schema(sql)))
         }
