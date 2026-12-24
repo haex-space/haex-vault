@@ -5,7 +5,7 @@ import { createAndUnlock, openChat, type FlowInstance } from '../lib/flows.ts'
 // Spec 072 FR-012 and FR-012a: a note ("Notiz an mich selber") takes up to 1,000,000 characters (it was
 // 4,000) and a long text is shown folded to 12 lines with "Weiterlesen". One vault, no network: a note
 // never leaves the vault, so this needs no relay and no file server. The file-backed path of a direct
-// message (inline versus `message.txt`, the receiver's download) is covered by `long_text_tests.rs`.
+// message (the message itself versus a message file, the receiver's download) is covered by `long_text_tests.rs`.
 
 const MAX_TEXT_CHARS = 1_000_000
 
