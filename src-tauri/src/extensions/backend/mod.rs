@@ -26,6 +26,8 @@ mod bundle_roundtrip_tests;
 #[cfg(test)]
 mod close_tests;
 #[cfg(test)]
+mod host_call_asks_tests;
+#[cfg(test)]
 mod host_call_tests;
 #[cfg(test)]
 mod isolation_tests;

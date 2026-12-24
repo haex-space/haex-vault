@@ -96,6 +96,7 @@ pub fn run_for_frame(
 
     let outcome = call_handle(prepared, &mut store, &invocation);
     let refusal = store.data_mut().refusal.take();
+    let prompt_asks = store.data_mut().bridge.take_prompt_asks();
     let refused_memory = store.data().limiter.refused();
     let outcome = if cancel.load(Ordering::Acquire) || !frame_open() {
         Err(wasmtime::Error::new(Cancelled))
@@ -117,6 +118,9 @@ pub fn run_for_frame(
         (Ok(Err(_)) | Err(_), Some(refusal)) => {
             let mut error = BridgeError::new(code_of(refusal.code), refusal.message);
             error.details = refusal.details;
+            // The question is about what a frame's own call would have asked about (a shell's
+            // canonical path), not about the name the guest used; the guest never sees it.
+            error.asks = prompt_asks;
             Err(InvocationError::Permission(error))
         }
         (Ok(Err(message)), None) => Err(InvocationError::BackendFailure(cut(message))),
