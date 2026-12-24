@@ -2544,10 +2544,16 @@
         "sendPublic": "Ein gewöhnlicher Bericht passt in ein öffentliches Ticket im Repository des Projekts: häng die gespeicherte Datei an.",
         "sendPrivate": "Ein Sicherheitsfund oder ein vertraulicher Bericht geht über den privaten Kanal, nie in ein öffentliches Ticket."
       },
+      "testExtension": {
+        "title": "Test-Extension",
+        "missing": "Es ist keine Test-Extension installiert. Ihre Suiten prüfen, was nur in einer echten Extension läuft; die Suiten der App laufen auch ohne sie.",
+        "install": "Test-Extension installieren"
+      },
       "run": {
         "title": "Lauf",
         "suites": "Suiten",
         "noSuites": "Keine Suiten.",
+        "fromExtension": "Aus der Extension {title}",
         "start": "Starten",
         "stop": "Anhalten",
         "stopping": "Hält nach dieser Prüfung an …",

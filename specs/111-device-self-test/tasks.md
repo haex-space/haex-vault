@@ -296,9 +296,14 @@ refused addresses and close appear with outcomes from the real frame.
       `HAEX_WRITE_SELFTEST_BUNDLE=1` rewrites it. `selftest_status` lists the installed test extensions and their
       suites as `testExtensions`. CI does not rebuild `app.js` from `main.js`; `build.sh` pins its tools so a rebuild
       gives the same bytes._
-- [ ] T050 [US3] The page offers to install the project's extension through the normal install flow when none delivering
+- [x] T050 [US3] The page offers to install the project's extension through the normal install flow when none delivering
       suites is installed and says so; the suites of the app still run (FR-011); the extension's suites appear in
       `selftest_suites` once installed.
+      _Stage F5: `BundleSource::SelfTest` hands the embedded bundle to `extension_install_preview` and
+      `extension_install`, so `InstallDialog` checks it and asks for its permissions like for any bundle;
+      `TestExtensionView.vue` offers it while `testExtensions` is empty. `selftest_suites` lists the suites of installed
+      test extensions after the app's as `<extension id>/<suite id>` with their name and the extension's title, and the
+      page shows an extension's results under that suite, not under the app's of the same name._
 - [ ] T051 [US3] Put the extension into the published vault in `build_test_vault.rs` (T016) and extend the fingerprint
       constant of T017.
 - [ ] T052 [P] [US3] e2e `scripts/e2e/scenarios/selftest-extension.test.ts` on Linux: a run with the extension, its checks in

@@ -67,12 +67,19 @@ function status(overrides: Partial<SelfTestStatus> = {}): SelfTestStatus {
 const SUITES: SuiteInfo[] = [
   {
     id: 'platform',
+    name: null,
+    extension: null,
     checks: [
       { id: 'os', name: 'Operating system', dependsOn: [] },
       { id: 'webview', name: 'Web view', dependsOn: [] },
     ],
   },
-  { id: 'files', checks: [{ id: 'big', name: 'Big file', dependsOn: [] }] },
+  {
+    id: 'files',
+    name: null,
+    extension: null,
+    checks: [{ id: 'big', name: 'Big file', dependsOn: [] }],
+  },
 ]
 
 function localeTree(locale: 'de' | 'en'): unknown {
@@ -333,6 +340,7 @@ test('the page shows text only: no v-html, and every control carries a data-test
     'ConfirmDialog.vue',
     'DeclarationView.vue',
     'GuideView.vue',
+    'TestExtensionView.vue',
   ]) {
     const source = readFileSync(new URL(file, folder), 'utf8')
     assert.ok(!source.includes('v-html'), file)
@@ -380,12 +388,72 @@ test('a result of an extension with the ids of a check of the app does not take 
   const other = result('platform', 'os', 'passed', { source: 'ext-1' })
   const live = applyProgress([app], 'run-1', { runId: 'run-1', result: other })
   assert.deepEqual(live, [app, other])
+  const rows = rowsOf(SUITES, live)
   assert.deepEqual(
-    rowsOf(SUITES, live)[0]!.rows.map((row) => [row.checkId, row.status]),
+    rows[0]!.rows.map((row) => [row.checkId, row.status]),
     [
       ['os', 'failed'],
       ['webview', 'pending'],
-      ['os', 'passed'],
     ],
   )
+  assert.deepEqual(
+    rows.map((suite) => suite.id),
+    ['platform', 'files', 'ext-1/platform'],
+  )
+})
+
+test('the results of an extension go under its listed suite, not under the app suite of that name', () => {
+  const listed: SuiteInfo[] = [
+    ...SUITES,
+    {
+      id: 'ext-1/files',
+      name: 'File streams',
+      extension: 'Self-test',
+      checks: [],
+    },
+  ]
+  const rows = rowsOf(listed, [
+    result('files', 'stream.open', 'passed', { source: 'ext-1' }),
+    result('files', 'big', 'passed'),
+  ])
+  assert.deepEqual(
+    rows.map((suite) => [suite.id, suite.rows.map((row) => row.checkId)]),
+    [
+      ['platform', ['os', 'webview']],
+      ['files', ['big']],
+      ['ext-1/files', ['stream.open']],
+    ],
+  )
+})
+
+test('without a test extension the page offers to install it through the normal install dialog', () => {
+  const view = readFileSync(
+    new URL(
+      '../src/components/settings/developer/TestExtensionView.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  const page = readFileSync(
+    new URL(
+      '../src/components/settings/developer/SelfTestView.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(view, /status\.testExtensions\.length === 0/)
+  assert.match(
+    view,
+    /<ExtensionsInstallDialog[\s\S]*?:source="\{ kind: 'selfTest' \}"/,
+  )
+  assert.match(page, /<SettingsDeveloperTestExtensionView/)
+  for (const locale of ['de', 'en'] as const) {
+    for (const key of ['missing', 'install']) {
+      assert.equal(
+        typeof textOf(locale, `settings.selfTest.testExtension.${key}`),
+        'string',
+        `${locale}: ${key}`,
+      )
+    }
+  }
 })

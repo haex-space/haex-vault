@@ -21,6 +21,9 @@
  * With `source` of the kind `marketplace` the bundle is not chosen in a dialog: the host has
  * already downloaded and checked it (spec 069) and keeps it under `source.id`. The preview names
  * the marketplace; closing without installing drops the downloaded bundle.
+ *
+ * With `source` of the kind `selfTest` the bundle is the test extension the app carries (spec 111
+ * T050): checked and confirmed like any other.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { open as openFile } from '@tauri-apps/plugin-dialog'
@@ -45,8 +48,16 @@ interface MarketplaceSource {
   publisherFingerprint?: string
 }
 
+/** The test extension of the self-test, embedded in the app. */
+interface SelfTestSource {
+  kind: 'selfTest'
+}
+
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ dev?: boolean; source?: MarketplaceSource }>()
+const props = defineProps<{
+  dev?: boolean
+  source?: MarketplaceSource | SelfTestSource
+}>()
 const { t, locale } = useI18n()
 const { errString } = useErrorString()
 const { pickOneAsync } = usePickedFile()
@@ -57,6 +68,9 @@ const choices = ref<Record<string, { granted: boolean }>>({})
 const confirmed = ref(false)
 const change = useRunningChange()
 const busy = ref(false)
+const marketplace = computed(() =>
+  props.source?.kind === 'marketplace' ? props.source : undefined,
+)
 
 const key = (p: DeclaredPermissionView) => `${p.kind}|${p.action}|${p.target}`
 const grantedCount = (rows: readonly DeclaredPermissionView[]) =>
@@ -77,9 +91,10 @@ const usable = computed(
 /** The bundle is signed with another key than the marketplace lists for the entry (US2-3). */
 const publisherDiffers = computed(
   () =>
-    props.source?.publisherFingerprint !== undefined &&
+    marketplace.value?.publisherFingerprint !== undefined &&
     preview.value?.publisherFingerprint !== undefined &&
-    props.source.publisherFingerprint !== preview.value.publisherFingerprint,
+    marketplace.value.publisherFingerprint !==
+      preview.value.publisherFingerprint,
 )
 /** A downgrade or the replacement of another bundle of the same version: the user confirms. */
 const needsConfirmation = computed(
@@ -99,11 +114,12 @@ function reset() {
   confirmed.value = false
 }
 
-/** The source the host reads the bytes from: the chosen file or the downloaded bundle. */
+/** The source the host reads the bytes from: the chosen file, the downloaded or the embedded bundle. */
 function bundleSource(selected: string) {
-  return props.source
-    ? { kind: 'marketplace', id: props.source.id }
-    : { kind: 'file', file: selected }
+  if (marketplace.value)
+    return { kind: 'marketplace', id: marketplace.value.id }
+  if (props.source?.kind === 'selfTest') return { kind: 'selfTest' }
+  return { kind: 'file', file: selected }
 }
 
 async function chooseAsync() {
@@ -111,7 +127,7 @@ async function chooseAsync() {
   // A project folder (development mode, desktop only), a bundle file chosen in the dialog
   // (spec 043: a path or an address, passed on unchanged), or the bundle the host holds.
   const selected = props.source
-    ? props.source.id
+    ? (marketplace.value?.id ?? props.source.kind)
     : props.dev
       ? await openFile({ multiple: false, directory: true })
       : await pickOneAsync([
@@ -258,7 +274,7 @@ watch(open, (isOpen) => {
             {{
               t('extensions.install.publisherDiffers', {
                 bundle: preview.publisherFingerprint,
-                listed: source?.publisherFingerprint,
+                listed: marketplace?.publisherFingerprint,
               })
             }}
           </p>

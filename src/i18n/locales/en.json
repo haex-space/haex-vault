@@ -2544,10 +2544,16 @@
         "sendPublic": "An ordinary report fits a public ticket in the project’s repository: attach the saved file.",
         "sendPrivate": "A security finding or a confidential report goes over the private channel, never into a public ticket."
       },
+      "testExtension": {
+        "title": "Test extension",
+        "missing": "No test extension is installed. Its suites check what only runs inside a real extension; the suites of the app run without it.",
+        "install": "Install test extension"
+      },
       "run": {
         "title": "Run",
         "suites": "Suites",
         "noSuites": "No suites.",
+        "fromExtension": "From the extension {title}",
         "start": "Run",
         "stop": "Stop",
         "stopping": "Stopping after this check…",

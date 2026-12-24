@@ -44,6 +44,11 @@ pub struct CheckInfo {
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct SuiteInfo {
     pub id: String,
+    /// The name an extension gives its suite; the app's suites are named by the page.
+    pub name: Option<String>,
+    /// The title of the extension that delivers the suite; `null` for the app's.
+    pub extension: Option<String>,
+    /// The app's checks; an extension's checks are its own and arrive with its results.
     #[ts(type = "Array<import(\"./CheckInfo.js\").CheckInfo>")]
     pub checks: Vec<CheckInfo>,
 }
@@ -54,6 +59,8 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
         .iter()
         .map(|suite| SuiteInfo {
             id: suite.id.to_owned(),
+            name: None,
+            extension: None,
             checks: suite
                 .checks
                 .iter()
@@ -63,6 +70,21 @@ pub fn suite_infos(suites: &[Suite]) -> Vec<SuiteInfo> {
                     depends_on: check.depends_on.iter().map(|id| (*id).to_owned()).collect(),
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+/// The suites of the installed test extensions, as `<extension id>/<suite id>`, after the app's.
+pub fn extension_suite_infos(found: &[TestExtension]) -> Vec<SuiteInfo> {
+    found
+        .iter()
+        .flat_map(|ext| {
+            ext.suites.iter().map(|suite| SuiteInfo {
+                id: ext_suite_id(ext.id, &suite.id),
+                name: Some(suite.name.clone()),
+                extension: Some(ext.title.clone()),
+                checks: Vec::new(),
+            })
         })
         .collect()
 }
