@@ -95,7 +95,7 @@ pub struct Picked {
     pub name: String,
     pub mime: String,
     pub source: Source,
-    /// The file is the full text of the message (research R2), not an attachment of the user.
+    /// The file is the whole message (research R2), not an attachment of the user.
     pub inline: bool,
 }
 

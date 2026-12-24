@@ -152,7 +152,7 @@ fn decode(opened: &Opened) -> std::result::Result<(String, String, Incoming), Dr
     }
     if opened.kind == CHAT_KIND {
         let envelope: Envelope = serde_json::from_value(json).map_err(|_| Drop::Malformed)?;
-        if matches!(&envelope.body, super::envelope::Body::Message(body) if body.attachments.len() > MAX_ATTACHMENTS)
+        if matches!(&envelope.body, super::envelope::Body::Message(body) if body.attachments.len() + body.file_shares.len() > MAX_ATTACHMENTS)
         {
             return Err(Drop::TooManyAttachments);
         }

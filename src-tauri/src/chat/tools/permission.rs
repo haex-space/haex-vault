@@ -94,8 +94,20 @@ pub fn decide_call(mode: PermissionMode, tool: &dyn Tool) -> Decision {
     if tool.name() == ASK_USER_TOOL_NAME {
         Decision::Allow
     } else if tool.always_ask() {
-        Decision::Ask
+        if tool.plan_blocks_when_always_asking() {
+            decide_always_ask(mode, tool.risk_class())
+        } else {
+            Decision::Ask
+        }
     } else {
         decide_for_tool(mode, tool.risk_class(), tool.confirms_itself())
+    }
+}
+
+pub(super) fn decide_always_ask(mode: PermissionMode, risk: RiskClass) -> Decision {
+    if mode == PermissionMode::Plan && risk != RiskClass::Safe {
+        Decision::Deny
+    } else {
+        Decision::Ask
     }
 }

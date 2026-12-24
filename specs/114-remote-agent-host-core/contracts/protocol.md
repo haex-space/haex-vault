@@ -58,11 +58,11 @@ and receives `replay`, it recovers that command's original outcome with `resultH
 
 ## Validity
 
-| Type                                                                                       | Maximum `expiresAt - issuedAt` | Default | Configurable     |
-| ------------------------------------------------------------------------------------------ | ------------------------------ | ------- | ---------------- |
-| Events (`created`, `state`, `step`, `request`, `answered`, `closed`, `linked`), `result`   | 30 days                        | 30 days | no               |
-| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory` | 24 h                           | 24 h    | no               |
-| `start`                                                                                    | the host's start validity      | 10 min  | yes, at the host |
+| Type                                                                                              | Maximum `expiresAt - issuedAt` | Default | Configurable     |
+| ------------------------------------------------------------------------------------------------- | ------------------------------ | ------- | ---------------- |
+| Events (`created`, `state`, `step`, `request`, `answered`, `closed`, `linked`, `input`), `result` | 30 days                        | 30 days | no               |
+| `answer`, `instruction`, `interrupt`, `stop`, `history`, `output`, `list`, `resultHistory`        | 24 h                           | 24 h    | no               |
+| `start`                                                                                           | the host's start validity      | 10 min  | yes, at the host |
 
 The skew tolerance defaults to 2 minutes and is configurable when the host store is first created. It is persisted with the
 store and cannot change during that store's lifetime, even after replay-protection data has been pruned.
@@ -75,7 +75,7 @@ store and cannot change during that store's lifetime, even after replay-protecti
 | `list`          | `after` (cursor, optional), `limit`                                     | One bounded page of all retained sessions, including ended ones, and their last sequence numbers, with `nextCursor` or null                                                                   |
 | `resultHistory` | `after` (last contiguous result seq), `limit`                           | One bounded page of retained result bodies above `after`, with original seqs and `nextAfter` or null                                                                                          |
 | `answer`        | `requestId`, `text`                                                     | Answers an open request of the session                                                                                                                                                        |
-| `instruction`   | `text`                                                                  | Passes text to the agent                                                                                                                                                                      |
+| `instruction`   | `text`, `basis` (seq)                                                   | Passes text to the agent, unless someone else gave input after event `basis` (see "Outdated instructions")                                                                                    |
 | `interrupt`     | `{}`                                                                    | Interrupts the current step; open requests close with `interrupted`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                      |
 | `stop`          | `{}`                                                                    | Ends the agent; the session ends `done` with reason `stopped`; delivered ahead of the queue, it cancels the session's commands still waiting in it                                            |
 | `history`       | `after` (seq), `limit`                                                  | The events of the session with a sequence number above `after`                                                                                                                                |
@@ -112,6 +112,21 @@ sent again after its refusal was appended is evaluated anew (see "Nonces").
 `notAllowed` (sender not accepted), `unknownProject`, `unknownAgent`, `startFieldNotAllowed`, `storeUnavailable`, `limitReached` (the limit of
 parallel sessions, or a session's full delivery queue), `blobUnavailable` (the upload of an output failed), `hostRestarted`
 (the host restarted before the upload of an output ended).
+
+### Outdated instructions
+
+Amendment 2026-12-22 (spec FR-012b). `basis` is the sequence number of the last event of the session that the sender had
+applied when the instruction was written. Checked in the transaction that would accept the instruction, after the
+session is found open and before the queue bound: an `input` or `answered` event above `basis` whose `by` is not the
+sender refuses it `outdated`, with `data.since` the sequence number of the first such event. A `basis` above the
+session's latest event is `rangeBeyondLatest`; a missing `basis` is `malformed`. Events of the agent's output (`step`,
+`request`, `state`, `closed`, `linked`) do not count. `interrupt` and `stop` carry no basis and are never outdated. An
+`outdated` instruction spends its nonce like every refusal (see "Nonces"); the controller sends the wish again
+as a new command with a fresh basis.
+
+The amendment adds the reason `outdated` (an instruction written before someone else's input). It is not in the list
+above yet, because a test holds that list equal to the built reasons; T079 adds it there together with
+`Reason::Outdated`.
 
 ### Nonces
 
@@ -189,10 +204,12 @@ the intake does not wait for the agent.
   `stopped` without launching the agent; its log row becomes `accepted`, and that of the `start` `cancelled`.
 - When a control call returns, its log row becomes `accepted`. When it fails, it becomes `delivery-uncertain`, the session
   ends `error` with reason `agentControlFailed` and nothing is retried, unless an `interrupt` or `stop` was delivered while
-  the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`).
+  the call ran: then the error is logged and the session goes on (or ends `done`, `stopped`). An `answer` that fails with `AgentError::AlreadyAnswered` (the question was answered at the machine first, spec FR-012a) becomes `cancelled`, its request stays answered by the machine, and the session goes on. An answer counts as delivered once its control call returned without an error.
+- An accepted `instruction` appends an `input` event (`kind: "instruction"`, its text) and an accepted `interrupt` one
+  with `kind: "interrupt"`, each in the transaction that accepts the command, so every controller sees them and their `basis` counts them. The event stays and counts also when the command is cancelled or its delivery is uncertain afterwards. An `interrupt` appends its `input` before the `closed` events of the requests it closes.
+- An `answered` line of the agent (contracts/seams.md) for a request answered by a controller whose `answer` is not delivered yet marks the request answered by the machine and appends `answered` with `by: "machine"` in one transaction; an `answer` still waiting in the queue is cancelled in it (logged `cancelled`, never delivered), and one whose call is running is settled by that call (`cancelled` on `AlreadyAnswered`). A controller takes the last `answered` of a request.
 - When the session ends for any reason, the commands still waiting are cancelled. A cancelled command is logged `cancelled`;
-  a cancelled `answer` also closes its request (`closed` with `interrupted` when an `interrupt` cancelled it, otherwise
-  `sessionEnded`), because the agent never received it.
+  a cancelled `answer` also closes its request (`closed` with `interrupted` when an `interrupt` cancelled it, otherwise `sessionEnded`), because the agent never received it. The exception is an `answer` overtaken by an answer at the machine (below): its request stays answered by the machine.
 - The queue lives in memory. After a restart, recovery treats every `accepted-pending` `answer`, `instruction`,
   `interrupt` and `stop` as `delivery-uncertain` and delivers none of them again (an `output` waiting for its upload is
   refused, see "Outputs").
@@ -200,7 +217,7 @@ the intake does not wait for the agent.
 ## Events (host to controller, session stream)
 
 The tables of [data-model.md](../data-model.md) ("Events of a session") are the bodies: `created` (seq 1), `state`, `step`,
-`request`, `answered`, `closed`, `linked`.
+`request`, `answered`, `closed`, `linked`, `input`.
 
 The outbox publishes the due messages of each pass in turns across streams (a session's events to one controller, or one
 controller's results): first the oldest of every stream, then the second, and so on, each stream in sequence order. While
@@ -232,3 +249,9 @@ retry changes, as for every event.
     upload attempt get the same reference, and the file is deleted after those 24 hours. A failed upload gives
     `blobUnavailable` to every waiting fetch, a restart during the upload `hostRestarted`; either way every `output` gets
     exactly one result.
+12. An answer given at the machine closes an open request with `answered` by `machine`; a later controller answer is
+    `alreadyAnswered`. A controller answer still waiting in the queue is cancelled by it and never reaches the agent; one the agent refuses with `AlreadyAnswered` is `cancelled`; in both cases the request stays answered by the machine and the session goes on.
+13. An `instruction` whose `basis` lies before an `input` or `answered` event of someone else is `outdated` and never
+    reaches the agent; events of the agent's output and the sender's own input above `basis` do not refuse it.
+14. An accepted `instruction` or `interrupt`, and an `input` line of the agent, each append one `input` event naming who
+    gave the input, with the text shortened as a step's is.

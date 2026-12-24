@@ -6,7 +6,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
-use super::envelope::{self, Attachment, Body, Envelope, Receipt, To};
+use super::envelope::{self, Attachment, Body, Envelope, FileShareRef, Receipt, To};
 use super::session::Me;
 use super::verify::vault_bytes;
 use super::{ids, store};
@@ -127,6 +127,7 @@ pub fn message(
         },
     )?;
     insert_attachments(tx, message_id, &body.attachments)?;
+    insert_shares(tx, message_id, body.attachments.len(), &body.file_shares)?;
     if !incoming && !note {
         ensure_delivery(tx, message_id, peer)?;
     }
@@ -202,27 +203,60 @@ pub fn insert_message(tx: &mut CrdtTransaction<'_>, row: &MessageRow<'_>) -> Res
 }
 
 /// The rows of a message's attachments; their ids follow from the message id and the index, so
-/// every device writes the same rows (research R4).
+/// every device writes the same rows (research R4). The message-file marker counts only for the
+/// sole attachment of a message: the attachments it carries take the indexes after it.
 pub fn insert_attachments(
     tx: &mut CrdtTransaction<'_>,
     message_id: Uuid,
     attachments: &[Attachment],
 ) -> Result<()> {
-    for (index, attachment) in attachments.iter().enumerate() {
+    let sole = attachments.len() == 1;
+    insert_rows(tx, message_id, 0, attachments, sole)
+}
+
+/// The rows of the attachments a message file carried (research R2 as amended 2026-12-23), from
+/// index 1 after the file itself. A row that is there already (the sender wrote it, and the sync of
+/// the own vault brought it) stays.
+pub fn insert_carried(
+    tx: &mut CrdtTransaction<'_>,
+    message_id: Uuid,
+    attachments: &[Attachment],
+) -> Result<()> {
+    insert_rows(tx, message_id, 1, attachments, false)
+}
+
+fn insert_rows(
+    tx: &mut CrdtTransaction<'_>,
+    message_id: Uuid,
+    first: usize,
+    attachments: &[Attachment],
+    may_be_message_file: bool,
+) -> Result<()> {
+    for (offset, attachment) in attachments.iter().enumerate() {
         let Attachment::File(file) = attachment;
+        let id = ids::attachment_id(message_id, first + offset).to_string();
+        let present: Option<i64> = tx.query_row(
+            "SELECT 1 FROM chat_attachments WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )?;
+        if present.is_some() {
+            continue;
+        }
         let key = decode_hex(&file.blossom.key)
             .ok()
             .filter(|key| key.len() == 32);
-        // The marker is the sender's word: it counts only for a text file of a size we would read.
-        let inline = file.inline
-            && file.mime == envelope::INLINE_MIME
-            && file.size <= envelope::MAX_INLINE_FILE_BYTES;
+        // The marker is the sender's word: it counts only for a message file of a size we read.
+        let inline = may_be_message_file
+            && file.inline
+            && file.mime == envelope::MESSAGE_MIME
+            && file.size <= envelope::MAX_MESSAGE_FILE_BYTES;
         tx.execute(
             "INSERT INTO chat_attachments (id, message_id, kind, name, mime, size, sha256, \
                blossom_url, blob_sha256, blob_key, inline) \
              VALUES (?1, ?2, 'file', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
-                ids::attachment_id(message_id, index).to_string(),
+                id,
                 message_id.to_string(),
                 file.name,
                 file.mime,
@@ -232,6 +266,32 @@ pub fn insert_attachments(
                 file.blossom.sha256.to_ascii_lowercase(),
                 key,
                 i64::from(inline)
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// The rows of a message's share cards (spec 125); their ids go on counting after its `files` files.
+pub fn insert_shares(
+    tx: &mut CrdtTransaction<'_>,
+    message_id: Uuid,
+    files: usize,
+    shares: &[FileShareRef],
+) -> Result<()> {
+    for (index, share) in shares.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO chat_attachments (id, message_id, kind, name, mime, size, share_id, \
+               share_device) \
+             VALUES (?1, ?2, 'share', ?3, ?4, ?5, ?6, ?7)",
+            params![
+                ids::attachment_id(message_id, files + index).to_string(),
+                message_id.to_string(),
+                share.name,
+                share.mime,
+                i64::try_from(share.size).unwrap_or(i64::MAX),
+                share.share,
+                share.device
             ],
         )?;
     }

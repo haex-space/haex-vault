@@ -100,7 +100,7 @@ pub struct ReportResult {
 }
 
 /// Rows of an extension that the limits dropped.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src/types/bindings/")]
 pub struct DroppedRows {
@@ -190,11 +190,13 @@ pub fn build(
             reason: format!("the run {} has not ended", run.run_id),
         });
     };
-    let summary = run
+    let mut summary: Summary = run
         .summary_json
         .as_deref()
         .and_then(|json| serde_json::from_str(json).ok())
         .unwrap_or_else(|| count(results));
+    // The rows the limits dropped belong to the report's own list, not to the counts.
+    let dropped_rows = summary.dropped.take().unwrap_or_default();
     let environment = run
         .environment_json
         .as_deref()
@@ -210,7 +212,7 @@ pub fn build(
         summary,
         environment,
         results: results.iter().map(result_of).collect(),
-        dropped_rows: Vec::new(),
+        dropped_rows,
         log_lines,
     })
 }
@@ -231,6 +233,9 @@ fn line_of(result: &ReportResult) -> String {
         "{} ({}) {} ms",
         result.name, result.check_id, result.duration_ms
     );
+    if result.source != "app" {
+        let _ = write!(line, " from {}", result.source);
+    }
     if let (Some(value), Some(unit)) = (result.value, &result.unit) {
         let _ = write!(line, ": {value} {unit}");
         if let Some(target) = result.target {
@@ -246,7 +251,7 @@ fn line_of(result: &ReportResult) -> String {
 }
 
 /// The text rendering: the environment, then the failed checks with what was tried and seen, then
-/// the rest, then the log lines.
+/// the rest, then what the limits dropped from extensions, then the log lines.
 pub fn to_text(report: &Report) -> String {
     let env = &report.environment;
     let s = &report.summary;
@@ -303,6 +308,16 @@ pub fn to_text(report: &Report) -> String {
             let _ = write!(text, " - {detail}");
         }
         text.push('\n');
+    }
+    if !report.dropped_rows.is_empty() {
+        text.push_str("\nDropped rows\n");
+        for dropped in &report.dropped_rows {
+            let _ = writeln!(
+                text,
+                "  {} from {}: {}",
+                dropped.count, dropped.source, dropped.reason
+            );
+        }
     }
     text.push_str("\nLog\n");
     for line in &report.log_lines {

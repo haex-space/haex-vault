@@ -2,6 +2,8 @@
 //! contracts/ipc.md `chat_peer_messages_list`): ordered by `sort_at`, own ones with their delivery
 //! state derived from the set-once columns (data-model.md "Derived state").
 
+use std::collections::HashMap;
+
 use haex_crdt::rusqlite::params;
 use serde::Serialize;
 use ts_rs::TS;
@@ -42,6 +44,7 @@ pub struct PeerMessage {
     pub sender_vault: String,
     /// Written by this vault (on any own device).
     pub own: bool,
+    /// With share cards it says what they show, for versions that do not know them.
     pub text: Option<String>,
     #[ts(type = "number")]
     pub sent_at: i64,
@@ -53,6 +56,28 @@ pub struct PeerMessage {
     pub failed_reason: Option<String>,
     /// The files of the message, in their order (US3).
     pub attachments: Vec<PeerAttachment>,
+    /// The share cards of the message, in their order (spec 125).
+    pub shares: Vec<PeerShare>,
+}
+
+/// A file the sender shares with this conversation instead of uploading it (spec 125).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(
+    export,
+    export_to = "../../src/types/bindings/",
+    rename = "ChatPeerShare"
+)]
+#[serde(rename_all = "camelCase")]
+pub struct PeerShare {
+    pub id: String,
+    /// The file share's id at the sender's vault.
+    pub share_id: String,
+    pub name: Option<String>,
+    pub mime: Option<String>,
+    #[ts(type = "number")]
+    pub size: i64,
+    /// Own messages only: whether the conversation's vault still has access to the file.
+    pub active: Option<bool>,
 }
 
 /// A file of a message and where its copy on this device stands.
@@ -235,6 +260,7 @@ pub fn list(
                 },
                 delivery: delivery.or((own_message && !note).then_some(DeliveryState::Waiting)),
                 attachments: Vec::new(),
+                shares: Vec::new(),
             })
         },
     )?;
@@ -242,9 +268,13 @@ pub fn list(
     rows.reverse();
     if !rows.is_empty() {
         let mut files = attachments(q, thread_id)?;
+        let mut cards = shares(q, own, thread_id)?;
         for message in &mut rows {
             if let Some(found) = files.remove(&message.id) {
                 message.attachments = found;
+            }
+            if let Some(found) = cards.remove(&message.id) {
+                message.shares = found;
             }
         }
     }
@@ -255,14 +285,14 @@ pub fn list(
 fn attachments(
     q: &mut impl Query,
     thread_id: Uuid,
-) -> Result<std::collections::HashMap<String, Vec<PeerAttachment>>> {
+) -> Result<HashMap<String, Vec<PeerAttachment>>> {
     let rows = q.query_map(
         "SELECT a.message_id, a.id, a.name, a.mime, COALESCE(a.size, 0), f.state, \
            COALESCE(f.bytes_done, 0), f.error, a.inline \
          FROM chat_attachments a \
          JOIN chat_peer_messages m ON m.id = a.message_id \
          LEFT JOIN chat_attachment_files_no_sync f ON f.attachment_id = a.id \
-         WHERE m.thread_id = ?1",
+         WHERE m.thread_id = ?1 AND a.kind = 'file'",
         params![thread_id.to_string()],
         |row| {
             Ok((
@@ -280,10 +310,49 @@ fn attachments(
             ))
         },
     )?;
-    let mut by_message: std::collections::HashMap<String, Vec<PeerAttachment>> =
-        std::collections::HashMap::new();
-    for (message_id, attachment) in rows {
-        by_message.entry(message_id).or_default().push(attachment);
+    Ok(in_order(rows, |attachment| &attachment.id))
+}
+
+/// The share cards of a conversation's messages by message id, each in its order. A card of the vault
+/// `own` also says whether the other vault still has access.
+fn shares(
+    q: &mut impl Query,
+    own: &str,
+    thread_id: Uuid,
+) -> Result<HashMap<String, Vec<PeerShare>>> {
+    let rows = q.query_map(
+        "SELECT a.message_id, a.id, a.share_id, a.name, a.mime, COALESCE(a.size, 0), \
+           m.sender_vault = ?2, \
+           EXISTS (SELECT 1 FROM haex_file_share_grants g \
+             WHERE g.share_id = a.share_id AND g.vault_pubkey = t.peer_vault) \
+         FROM chat_attachments a \
+         JOIN chat_peer_messages m ON m.id = a.message_id \
+         JOIN chat_threads t ON t.id = m.thread_id \
+         WHERE m.thread_id = ?1 AND a.kind = 'share' AND a.share_id IS NOT NULL",
+        params![thread_id.to_string(), own],
+        |row| {
+            let (own, active): (bool, bool) = (row.get(6)?, row.get(7)?);
+            Ok((
+                row.get::<_, String>(0)?,
+                PeerShare {
+                    id: row.get(1)?,
+                    share_id: row.get(2)?,
+                    name: row.get(3)?,
+                    mime: row.get(4)?,
+                    size: row.get(5)?,
+                    active: own.then_some(active),
+                },
+            ))
+        },
+    )?;
+    Ok(in_order(rows, |share| &share.id))
+}
+
+/// The `rows` by message id, each message's in the order of the message.
+fn in_order<T>(rows: Vec<(String, T)>, id_of: impl Fn(&T) -> &str) -> HashMap<String, Vec<T>> {
+    let mut by_message: HashMap<String, Vec<T>> = HashMap::new();
+    for (message_id, row) in rows {
+        by_message.entry(message_id).or_default().push(row);
     }
     // The ids carry the index only inside their hash, so the order is the one of the message.
     for (message_id, found) in &mut by_message {
@@ -295,9 +364,9 @@ fn attachments(
                 .find(|index| super::ids::attachment_id(message, *index).to_string() == id)
                 .unwrap_or(usize::MAX)
         };
-        found.sort_by_key(|attachment| index_of(&attachment.id));
+        found.sort_by_key(|row| index_of(id_of(row)));
     }
-    Ok(by_message)
+    by_message
 }
 
 /// The newest `sort_at` of a conversation, 0 without messages.
