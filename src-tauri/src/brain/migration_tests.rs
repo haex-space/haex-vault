@@ -21,152 +21,11 @@ use crate::identity::{
 };
 use crate::storage::{known_devices, query};
 
-#[path = "migration_crdt09_tests.rs"]
-mod crdt09_tests;
+#[path = "migration_test_rows.rs"]
+mod rows;
+use rows::ROWS;
 
 const PASSPHRASE: &str = "brain-migrations-test";
-
-/// One valid row for every synchronised brain table, in an order that satisfies their foreign keys
-/// and insert triggers (the rows of brain-store's `tests/common/synced_rows.rs`). `$A`, `$B` and
-/// `$C` stand for hashes and `$DEVICE` for this installation's device. Keys that brain derives from
-/// other columns (its T141l) are short literal ids here, as there.
-const ROWS: &[(&str, &str, &str)] = &[
-    (
-        "expert",
-        "id, name, domain_description",
-        "'e1', 'Physik', 'Mechanik'",
-    ),
-    ("wiki", "id, expert_id", "'w1', 'e1'"),
-    (
-        "page",
-        "id, origin_id, wiki_id, title, kind",
-        "'p1', 'o1', 'w1', 'Pendel', 'concept'",
-    ),
-    (
-        "page",
-        "id, origin_id, wiki_id, title, kind",
-        "'f1', 'o2', 'w1', 'SI-Einheiten', 'frame'",
-    ),
-    ("page_link", "id, from_page, to_page", "'pl1', 'p1', 'f1'"),
-    (
-        "claim",
-        "id, origin_id, page_id, class, type, kind, status, evidence_status, fact_release, \
-         frame_independent, recheck, derived",
-        "'c1', 'o3', 'p1', 'structured', 'measured_value', 'fact', 'integrated', \
-         'single_source', 'none', 0, 0, 0",
-    ),
-    (
-        "claim",
-        "id, origin_id, page_id, class, type, kind, status, fact_release, frame_independent, \
-         recheck, derived",
-        "'c2', 'o4', 'p1', 'free_text', 'opinion', 'position', 'integrated', 'none', 1, 0, 1",
-    ),
-    (
-        "claim_revision",
-        "id, claim_id, text, duplicate_key, author_kind, author_ref, reason, at",
-        "'r1', 'c1', 'Pendel', 'k1', 'user', 'me', 'intake', 't'",
-    ),
-    (
-        "structured_value",
-        "id, claim_revision_id, subject, value, scope, qualifiers, polarity, qualification, \
-         bound_qualifiers, subject_key",
-        "'sv1', 'r1', 's', 'v', 'sc', '[]', 'affirmed', 'q', '[]', 's'",
-    ),
-    (
-        "rendering",
-        "id, claim_revision_id, text, language, machine_made",
-        "'rd1', 'r1', 'Pendel', 'de', 1",
-    ),
-    ("blob", "sha256, size", "'$A', 3"),
-    (
-        "source",
-        "id, origin_id, locator, kind, type, license_status",
-        "'s1', 'o5', 'file:a.txt', 'primary', 'text_file', 'unknown'",
-    ),
-    (
-        "source",
-        "id, origin_id, locator, kind, type, license_status",
-        "'s2', 'o6', 'file:b.txt', 'secondary', 'text_file', 'unknown'",
-    ),
-    (
-        "source_version",
-        "id, source_id, archive_hash, byte_size, retrieved_at, retrieved_from, acquired_on_device",
-        "'v1', 's1', '$A', 3, 't', 'file:a.txt', 'dev'",
-    ),
-    (
-        "source_extraction",
-        "id, source_version_id, text_hash, extractor_version, normalizer_version",
-        "'x1', 'v1', '$B', 'plain/1', 'norm/1'",
-    ),
-    (
-        "quote",
-        "id, source_extraction_id, text, language, span_start, span_end, normalized_start, \
-         normalized_end, excerpt_text, excerpt_start, excerpt_end, excerpt_cut, verified_at, \
-         verified_on_device, verifier_version",
-        "'q1', 'x1', 'abc', 'de', 0, 3, 0, 3, 'abc', 0, 3, 'quote_only', 't', 'dev', 'v'",
-    ),
-    (
-        "quote_check",
-        "id, quote_id, checked_at, checked_on_device, outcome, verifier_version",
-        "'qc1', 'q1', 't', 'dev', 'unreachable', 'v'",
-    ),
-    ("claim_quote", "id, claim_id, quote_id", "'cq1', 'c1', 'q1'"),
-    (
-        "claim_frame",
-        "id, claim_id, frame_id, basis",
-        "'cf1', 'c1', 'f1', 'inferred'",
-    ),
-    (
-        "claim_derivation",
-        "id, claim_id, from_claim_id",
-        "'cd1', 'c2', 'c1'",
-    ),
-    (
-        "proposal",
-        "id, actor_kind, claim_draft, source_ref, stage, check_results, proposed_at",
-        "'pr1', 'user', '{}', '[]', 'proposed', '[]', 't'",
-    ),
-    (
-        "removed_content",
-        "id, kind, removed_at, reason",
-        "'rm1', 'quote', 't', 'asked'",
-    ),
-    (
-        "removed_content_blob",
-        "id, removed_content_id, sha256",
-        "'rb1', 'rm1', '$C'",
-    ),
-    (
-        "proposal_payload_removal",
-        "id, proposal_id, removed_content_id",
-        "'pp1', 'pr1', 'rm1'",
-    ),
-    (
-        "full_copy",
-        "id, source_version_id, original_blob, requested_at, made_on_device",
-        "'fc1', 'v1', '$A', 't', 'dev'",
-    ),
-    (
-        "full_copy_extraction",
-        "id, source_version_id, source_extraction_id, text_blob",
-        "'fx1', 'v1', 'x1', '$A'",
-    ),
-    (
-        "credibility_rating",
-        "id, source_id, level, reasons, set_by, at",
-        "'cr1', 's1', 'high', '[]', 'user', 't'",
-    ),
-    (
-        "relies_on",
-        "id, source_id, primary_source_id",
-        "'ro1', 's2', 's1'",
-    ),
-    (
-        "archive_location_report",
-        "id, sha256, vault_device_uuid, present, checked_at",
-        "'ar1', '$A', '$DEVICE', 1, 't'",
-    ),
-];
 
 fn hash(c: char) -> String {
     c.to_string().repeat(64)
@@ -216,16 +75,28 @@ fn expected_names() -> Vec<String> {
         .collect()
 }
 
-/// The tables the brain's migrations create, by name.
+/// The tables the brain's migrations leave, by name: a table a later statement drops is gone, and
+/// one created again after its drop (a table rebuild) is listed once.
 fn brain_tables() -> Vec<String> {
-    let mut tables = Vec::new();
+    let mut tables: Vec<String> = Vec::new();
     for migration in brain_store::migrate::shared_migrations().expect("brain migrations") {
         for line in migration.sql.lines() {
-            let rest = line
+            let name = |rest: &str| {
+                rest.trim_end_matches(';')
+                    .split_whitespace()
+                    .next()
+                    .map(str::to_owned)
+            };
+            if let Some(dropped) = line.strip_prefix("DROP TABLE ").and_then(name) {
+                tables.retain(|table| *table != dropped);
+                continue;
+            }
+            let created = line
                 .strip_prefix("CREATE TABLE ")
-                .or_else(|| line.strip_prefix("CREATE VIRTUAL TABLE "));
-            if let Some(name) = rest.and_then(|r| r.split_whitespace().next()) {
-                tables.push(name.to_owned());
+                .or_else(|| line.strip_prefix("CREATE VIRTUAL TABLE "))
+                .and_then(name);
+            if let Some(created) = created {
+                tables.push(created);
             }
         }
     }
@@ -334,6 +205,22 @@ const FROZEN_DIGESTS: &[(&str, &str)] = &[
         "0003_page_link_immutability.sql",
         "0ffdac11bcd2589b85d40b492e12884fdbe85340fe864b9fb8c022b6c7dc2abd",
     ),
+    (
+        "0004_page_text.sql",
+        "30aa73bd450c22d5a041665989d55724b383828d1cdd00ade739f50b8bff6d13",
+    ),
+    (
+        "0005_wiki_merge_indexes.sql",
+        "621211ce1249e07e4857cd2fa0bdd4692cb2ddb17f9e2d4e4cdb1ce02b84d61c",
+    ),
+    (
+        "0006_source_merge_indexes.sql",
+        "94c494edba69d10c040c5976fd0203b0855df88734c1ef3103ba199a65569cf4",
+    ),
+    (
+        "0007_page_text_merge_indexes.sql",
+        "34d060bab48bcb533119a22f6c44c0c0db3633904b06c896aac9e58a1aecdaa5",
+    ),
 ];
 
 #[test]
@@ -393,28 +280,39 @@ fn brain_migrations_apply_once_into_the_vault_ledger_only() {
 }
 
 #[test]
-fn archive_report_uses_a_merge_index_for_crdt_09() {
+fn a_row_lands_in_every_synchronised_brain_table() {
     let dir = tempfile::tempdir().expect("tempdir");
     let db = open(dir.path(), true);
+    let device = this_device(&db, dir.path());
 
-    assert_eq!(
-        count(
+    db.write(|tx| {
+        for (table, columns, values) in ROWS {
+            let values = fill(values, device);
+            tx.execute(
+                &format!("INSERT INTO {table} ({columns}) VALUES ({values})"),
+                params![],
+            )?;
+        }
+        Ok(())
+    })
+    .expect("write a row into every synchronised brain table");
+
+    let synced: Vec<String> = brain_tables()
+        .into_iter()
+        .filter(|t| !t.ends_with("_no_sync"))
+        .collect();
+    for table in &synced {
+        assert!(ROWS.iter().any(|(t, _, _)| t == table), "{table} has a row");
+        let unstamped = count(
             &db,
-            "SELECT COUNT(*) FROM pragma_index_list('archive_location_report') \
-             WHERE name = 'archive_location_report_merge' AND \"unique\" = 1",
-        ),
-        1,
-        "the composite uniqueness rule is a CRDT merge index",
-    );
-    assert_eq!(
-        count(
-            &db,
-            "SELECT COUNT(*) FROM pragma_index_list('archive_location_report') \
-             WHERE name = 'sqlite_autoindex_archive_location_report_2'",
-        ),
-        0,
-        "the old inline unique constraint was removed",
-    );
+            &format!("SELECT COUNT(*) FROM {table} WHERE haex_hlc_no_sync IS NULL"),
+        );
+        let rows = count(&db, &format!("SELECT COUNT(*) FROM {table}"));
+        assert!(
+            rows > 0 && unstamped == 0,
+            "{table}: haex-crdt stamped its rows"
+        );
+    }
 }
 
 #[test]
@@ -483,7 +381,7 @@ fn deleting_a_device_removes_its_device_local_rows() {
                  WHERE \"table\" = 'known_devices' AND on_delete = 'CASCADE'"
             ),
         );
-        if table == "claim_fts_no_sync" {
+        if table == "claim_fts_no_sync" || table == "page_fts_no_sync" {
             assert_eq!(cascades, 0, "a virtual table carries no foreign key");
         } else {
             assert_eq!(cascades, 1, "{table} goes with its device (ADR-0018)");
