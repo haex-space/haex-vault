@@ -30,6 +30,8 @@ async function loadAsync() {
     await firstOpen.loadAsync()
     deviceName.value =
       firstOpen.hostname.value ?? t('onboarding.firstOpen.device.defaultName')
+    givenName.value = firstOpen.contactNameParts.value.givenName
+    familyName.value = firstOpen.contactNameParts.value.familyName
     loadFailed.value = false
   } catch (e) {
     loadFailed.value = true

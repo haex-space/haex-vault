@@ -181,11 +181,16 @@ fn check_names(parts: &[&str]) -> Result<(), FailCode> {
 /// The window path of the device path `path`: the same on Unix, `/C:/…` on Windows.
 pub fn window_of(path: &Path) -> String {
     if cfg!(windows) {
-        let slashed = path.to_string_lossy().replace('\\', "/");
-        format!("/{}", slashed.trim_end_matches('/'))
+        windows_window(&path.to_string_lossy())
     } else {
         path.to_string_lossy().into_owned()
     }
+}
+
+/// [`window_of`] for a Windows path, also for one `canonicalize` returned (`\\?\C:\…`).
+fn windows_window(path: &str) -> String {
+    let plain = path.strip_prefix(r"\\?\").unwrap_or(path);
+    format!("/{}", plain.replace('\\', "/").trim_end_matches('/'))
 }
 
 #[cfg(test)]

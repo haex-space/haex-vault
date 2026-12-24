@@ -13,14 +13,18 @@ use crate::navigation_guard;
 use crate::platform_probe;
 use crate::AppState;
 use crate::{
-    agent_browser, agent_memory, browser_bridge, chat, cli_tools, contacts, deep_link,
+    agent_browser, agent_memory, brain, browser_bridge, chat, cli_tools, contacts, deep_link,
     diagnostic_log, extensions, file_sync, files, hardware, instances, marketplace, mcp_server,
-    message_history, notifications, passwords, platform, remote_storage, shared_files, sync, tls,
+    message_history, notifications, panic_report, passwords, platform, remote_storage,
+    shared_files, sync, tls,
 };
 use tauri::{Emitter, Manager};
 
 /// Runs as the `setup` hook of the Tauri builder (`crate::run`).
 pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    // Issue #1336 (RULE-8): a backend panic may reach the attached vault's log and the window; a
+    // panic before unlock is not persisted, and the toast says whether the log writer recorded it.
+    panic_report::install(app.handle());
     // Spec 085 (research R4): WebKitGTK needs its media stream setting for the scanner.
     #[cfg(target_os = "linux")]
     camera_gate::enable_media_stream(app.handle());
@@ -370,6 +374,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std
                 agent_memory::executor::TauriMemoryEnv::new(app.handle().clone()),
             ),
         ));
+    // haex-brain T068: the knowledge base for the built-in agent; its user actions ask every call.
+    app.state::<ChatState>()
+        .native_actions
+        .add(std::sync::Arc::new(brain::tools::BrainActions::new(
+            brain::tools::TauriBrainEnv::new(app.handle().clone()),
+        )));
     // Spec 060 US5: the share action for contacts, confirmed in the window every time.
     let contact_share_confirm = contacts::agent_share_confirm::ContactShareConfirm::default();
     app.manage(contact_share_confirm.clone());

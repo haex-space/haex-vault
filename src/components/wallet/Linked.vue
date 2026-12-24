@@ -43,34 +43,31 @@ function expired(header: (typeof passes.value)[number]): boolean {
     data-testid="wallet-linked"
   >
     <li v-for="header in passes" :key="header.id">
-      <button
-        type="button"
-        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover"
+      <SidebarRow
+        class="gap-3 rounded-none px-4 py-3 enabled:hover:bg-hover"
         :data-testid="`wallet-linked-${header.id}`"
         @click="openEntry(header)"
       >
-        <Icon
-          :name="PASS_KIND_ICONS[passKindOf(header)]"
-          class="size-5 shrink-0"
-        />
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate">{{
-            displayTitle(header.title) ?? t('passwords.untitled')
-          }}</span>
-          <span
-            v-if="whenOf(header)"
-            class="truncate text-sm text-muted-foreground"
-            >{{ whenOf(header) }}</span
-          >
-        </span>
-        <ShadcnBadge :variant="expired(header) ? 'destructive' : 'secondary'">
-          {{
-            expired(header)
-              ? t('passwords.pass.links.expired')
-              : t('passwords.pass.links.valid')
-          }}
-        </ShadcnBadge>
-      </button>
+        <template #icon>
+          <Icon
+            :name="PASS_KIND_ICONS[passKindOf(header)]"
+            class="size-5 shrink-0"
+          />
+        </template>
+        {{ displayTitle(header.title) ?? t('passwords.untitled') }}
+        <template v-if="whenOf(header)" #description>{{
+          whenOf(header)
+        }}</template>
+        <template #trailing>
+          <ShadcnBadge :variant="expired(header) ? 'destructive' : 'secondary'">
+            {{
+              expired(header)
+                ? t('passwords.pass.links.expired')
+                : t('passwords.pass.links.valid')
+            }}
+          </ShadcnBadge>
+        </template>
+      </SidebarRow>
     </li>
   </SettingsGroup>
 </template>

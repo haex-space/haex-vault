@@ -1,0 +1,141 @@
+name: Android debug APK
+
+# Spec 043 (research R15, contracts/ci.md): haex-vault for Android. The CI sets up its own Android
+# environment instead of the Nix devShell; `pnpm check:android-versions` (job documentation of
+# ci.yml) keeps the SDK packages, the NDK and the Rust toolchain below equal to the devShell's.
+# Called by ci.yml (for the Android end-to-end suite) and by platform-probes.yml (for the Android
+# probe); each caller supplies a distinct artifact name because a release invokes both workflows.
+on:
+  workflow_call:
+    inputs:
+      artifact_name:
+        description: Name for the APK artifact in this workflow run.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.19.0
+
+      # The Tauri CLI runs `beforeBuildCommand` (`pnpm generate`) and Gradle runs `pnpm tauri`
+      # by name, so `pnpm` itself has to be on PATH, as in the e2e job.
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install frontend dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          # `yes` ends with SIGPIPE once sdkmanager is done, which pipefail would count as a failure.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-36" "platforms;android-37.0" \
+            "build-tools;36.0.0" "build-tools;37.0.0" "ndk;28.2.13676358" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          # llama.cpp's build script takes the newest NDK it finds unless told which one.
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          # openssl-src (SQLCipher) runs ranlib by the target prefix unless told otherwise; the
+          # Tauri CLI sets only the compilers.
+          ndk="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "RANLIB_aarch64_linux_android=$ndk/llvm-ranlib" >> "$GITHUB_ENV"
+          echo "RANLIB_x86_64_linux_android=$ndk/llvm-ranlib" >> "$GITHUB_ENV"
+
+      # bindgen (haex-crdt's SQLCipher hooks) needs libclang on the build host.
+      - name: Install Linux build dependencies
+        run: |
+          # The hosted runner's Azure mirror occasionally stalls for minutes. Use
+          # Ubuntu's public mirror so transient regional mirror outages do not
+          # fail the job before the build starts.
+          sudo sed -i \
+            -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+            /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
+            /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get update -o Acquire::Retries=3
+          timeout 10m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends libclang-dev
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.1
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: android-arm-baseline
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Spec 066 (T001): the native sherpa-onnx libraries the `voice` feature links, checked
+      # against their pinned SHA-256 (scripts/lib/sherpaOnnxArchives.ts); cargo takes them from
+      # `SHERPA_ONNX_ARCHIVE_DIR` and never downloads them itself.
+      - name: Fetch sherpa-onnx
+        run: node scripts/fetch-sherpa-onnx.ts --target aarch64-linux-android --target x86_64-linux-android
+
+      # Both Android ABIs link the same shared archive. Extract it once before Cargo builds either
+      # target so concurrent build scripts cannot observe a partially unpacked library directory.
+      - name: Prepare sherpa-onnx Android libraries
+        run: |
+          archive=src-tauri/target/sherpa-onnx-archives/sherpa-onnx-v2.0.1-android.tar.bz2
+          prebuilt=src-tauri/target/sherpa-onnx-prebuilt
+          rm -rf "$prebuilt"
+          mkdir -p "$prebuilt"
+          tar -xjf "$archive" -C "$prebuilt"
+          test -f "$prebuilt/jniLibs/arm64-v8a/libsherpa-onnx-c-api.so"
+          test -f "$prebuilt/jniLibs/arm64-v8a/libonnxruntime.so"
+          test -f "$prebuilt/jniLibs/x86_64/libsherpa-onnx-c-api.so"
+          test -f "$prebuilt/jniLibs/x86_64/libonnxruntime.so"
+          # sherpa-onnx-sys copies these into the APK's jniLibs from its build script, which does
+          # not run when the Rust cache holds the crate: the APK then lacked them and the app ended
+          # at start (`UnsatisfiedLinkError`). Copy them here, as the build script does.
+          for abi in arm64-v8a x86_64; do
+            dest="src-tauri/gen/android/app/src/main/jniLibs/$abi"
+            mkdir -p "$dest"
+            find "$prebuilt/jniLibs/$abi" -maxdepth 1 -name '*.so*' ! -name '*c++*' \
+              -exec cp {} "$dest/" \;
+            test -f "$dest/libsherpa-onnx-c-api.so"
+          done
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Spec 044 (T007): with the platform probe, which stays inert unless `debug.haex.probe` is 1.
+      - name: Build the debug APK
+        run: corepack pnpm tauri android build --debug --apk --split-per-abi --target aarch64 --target x86_64 --features platform-probe
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

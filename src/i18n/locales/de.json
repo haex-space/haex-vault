@@ -645,6 +645,15 @@
       "keyMissing": "Der Upload-Schlüssel fehlt im Passwort-Manager. Entferne ihn in den Chat-Einstellungen und lege einen neuen an.",
       "keySyncing": "Der Upload-Schlüssel ist noch nicht auf diesem Gerät angekommen. Versuche es gleich noch einmal."
     },
+    "share": {
+      "message": "Dateifreigabe: {files}",
+      "needsUpdate": "Zum Öffnen wird eine neuere Version von HaexVault gebraucht.",
+      "directOnly": "Dateien lassen sich nur in Unterhaltungen mit einem Kontakt freigeben.",
+      "noCard": "Für diesen Kontakt ist keine bestätigte Vault-Adresse gespeichert. Ohne sie lässt sich keine Datei für ihn freigeben.",
+      "tooMany": "Höchstens 10 Dateien auf einmal.",
+      "notAFile": "Hier lassen sich nur Dateien freigeben, keine Ordner.",
+      "ownData": "Die eigenen Daten von HaexVault lassen sich nicht freigeben."
+    },
     "error": {
       "tooLong": "Der Text ist zu lang (höchstens 1.000.000 Zeichen).",
       "tooLarge": "Die Nachricht ist zu groß.",
@@ -912,7 +921,7 @@
         },
         "brain": {
           "name": "Wissensbasis",
-          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und der Suchindex ihrer Aussagen.",
+          "purpose": "Wo die Wissensbasis ihre archivierten Dateien auf diesem Gerät ablegt, und die Suchindizes ihrer Aussagen und Seiten.",
           "reason": "Noch nicht geklärt, welchen Verlust das bedeutet; bis dahin geschützt."
         },
         "storage-tests": {
@@ -1023,7 +1032,6 @@
     },
     "cliDelegate": {
       "connect": "Verbinden",
-      "reconnect": "Erneut verbinden",
       "connected": "Verbunden",
       "connecting": "Verbindung wird hergestellt…",
       "codeRejected": "Der Code wurde nicht akzeptiert: unvollständig, abgelaufen, schon benutzt oder von einer früheren Anmeldung. Klicke auf „Verbinden“ für einen neuen Link.",
@@ -1047,7 +1055,7 @@
       "refreshFailed": "Modelle konnten nicht aktualisiert werden",
       "signOut": "Abmelden",
       "signOutTitle": "Von {name} abmelden?",
-      "signOutBody": "Die gespeicherte Anmeldung und die Modelle dieses Anbieters werden aus diesem Vault entfernt. Freigaben an Erweiterungen und die Zugehörigkeit seiner Modelle zu Agentenprofilen werden mit entfernt. Das Programm bleibt installiert; melde dich erneut an, um es zu nutzen."
+      "signOutBody": "Die gespeicherte Anmeldung wird aus diesem Vault entfernt. Programm, Modelle, Favoriten, Freigaben und Agentenprofile bleiben erhalten; bis zur nächsten Anmeldung sind die Modelle nicht nutzbar."
     },
     "autonomyMode": {
       "standardDescription": "Tool-Aufrufe durchlaufen dieselbe Freigabe-Regel wie bei allen anderen Modellen (Manuell/Automatisch/Plan, im Chat einstellbar).",
@@ -2823,7 +2831,7 @@
     "autonomyUnavailable": "Dieser Autonomie-Modus ist für das verbundene Backend nicht verfügbar. Aktualisiere es oder nutze stattdessen Standard.",
     "delegate": {
       "not_connected": "{name} ist auf diesem Gerät noch nicht verbunden. Verbinde es in den Einstellungen. Hast du es gerade auf einem anderen Gerät verbunden, warte einen Moment auf den Abgleich.",
-      "credential_refused": "{name} wurde vom Dienst abgelehnt. Verbinde es in den Einstellungen erneut.",
+      "credential_refused": "{name} wurde vom Dienst abgelehnt. Melde dich in den Einstellungen ab und erneut an.",
       "approvals_unverified": "{name} ist vorerst gesperrt: Es ist nicht geprüft, dass jedes Werkzeug auf deine Freigabe wartet.",
       "signin_refused": "Die Anmeldung wurde nicht angenommen: {detail}",
       "signin_expired": "Der Code wurde nicht rechtzeitig bestätigt. Starte die Anmeldung neu.",
@@ -2937,7 +2945,9 @@
       "notReady": "Die Erweiterung ist auf diesem Gerät noch nicht bereit."
     },
     "operationBusy": "haex ist noch mit einer anderen Anfrage beschäftigt. Versuch es gleich noch einmal.",
-    "answerFailed": "Die Antwort ließ sich nicht übermitteln."
+    "answerFailed": "Die Antwort ließ sich nicht übermitteln.",
+    "backendPanic": "Unerwarteter Fehler – Details unter Meldungen",
+    "backendPanicNoDetails": "Unerwarteter Fehler"
   },
   "actions": {
     "wm": {
@@ -3042,6 +3052,7 @@
       },
       "peer": {
         "send": "Nachricht an Kontakt senden",
+        "shareFiles": "Dateien im Chat freigeben",
         "resend": "Nachricht erneut senden"
       },
       "request": {
@@ -3221,7 +3232,12 @@
         "read": "Gedächtnis lesen",
         "write": "Gedächtnis schreiben"
       },
-      "browser": "Webseiten im Agenten-Browser lesen und bedienen"
+      "browser": "Webseiten im Agenten-Browser lesen und bedienen",
+      "knowledge": {
+        "read": "Wissensbasis lesen",
+        "propose": "Wissen vorschlagen",
+        "user": "Entscheidungen zur Wissensbasis (fragt jedes Mal)"
+      }
     },
     "passwords": {
       "items": {
@@ -3305,6 +3321,17 @@
     },
     "assistant": {
       "toggle": "Sprachassistent ein- oder ausschalten"
+    },
+    "brain": {
+      "ask": "Die Wissensbasis fragen",
+      "search": "Die Wissensbasis durchsuchen",
+      "whereFrom": "Woher eine Aussage stammt",
+      "verify": "Ein Zitat an seiner Quelle prüfen",
+      "propose": "Wissen für die Wissensbasis vorschlagen",
+      "proposals": "Vorschläge an die Wissensbasis auflisten",
+      "addPage": "Eine Seite in der Wissensbasis anlegen",
+      "rateSource": "Eine Quelle bewerten",
+      "keepFullCopy": "Eine vollständige Kopie einer Quelle behalten"
     }
   },
   "passwords": {
@@ -3614,7 +3641,6 @@
       "title": "Verlauf",
       "states": "Stände (neueste zuerst)",
       "restore": "Diesen Stand wiederherstellen",
-      "restored": "Stand wiederhergestellt.",
       "skipped": "Wiederhergestellt, aber diese Anhänge fehlen und wurden nicht übernommen: {files}",
       "attachmentGone": "Die Daten dieses Anhangs gibt es nicht mehr.",
       "fields": {
@@ -4630,6 +4656,7 @@
       "overview": {
         "title": "Meine Dateifreigaben",
         "filter": "Dateifreigaben filtern",
+        "allContacts": "Alle Kontakte",
         "noMatch": "Keine Dateifreigabe passt zum Filter.",
         "empty": "Noch keine Dateifreigaben. Gib einen Ordner oder eine Datei über „Freigeben …“ im Kontextmenü frei.",
         "thisDevice": "Dieses Gerät",
@@ -5073,8 +5100,7 @@
       "title": "Kontakt löschen",
       "one": "„{name}“ wird auf allen deinen Geräten gelöscht.",
       "many": "Ein Kontakt wird auf allen deinen Geräten gelöscht. | {count} Kontakte werden auf allen deinen Geräten gelöscht.",
-      "confirm": "Löschen",
-      "done": "Kontakt gelöscht | Kontakte gelöscht"
+      "confirm": "Löschen"
     },
     "photo": {
       "change": "Foto ändern",
@@ -5225,11 +5251,7 @@
       "fromHaex": "Kein Kontakt | Ein Kontakt wurde in HaexVault gelöscht und ginge aus dem Telefon | {count} Kontakte wurden in HaexVault gelöscht und gingen aus dem Telefon",
       "later": "Später",
       "keep": "Behalten",
-      "delete": "Löschen",
-      "done": {
-        "delete": "Die Kontakte sind gelöscht.",
-        "keep": "Die Kontakte bleiben erhalten."
-      }
+      "delete": "Löschen"
     },
     "error": {
       "contactsDenied": "HaexVault darf nicht auf die Kontakte des Telefons zugreifen. Du kannst es in den Android-Einstellungen unter Apps › HaexVault › Berechtigungen › Kontakte erlauben.",
@@ -5305,7 +5327,6 @@
       "addresses": "Vault {npub} · {devices} Geräte, {relays} Relays, davon neu: {newDevices} Geräte, {newRelays} Relays",
       "summary": "{added} hinzufügen, {updated} aktualisieren, {skipped} nicht übernehmen",
       "accept": "Übernehmen",
-      "accepted": "Bei {name} gespeichert",
       "stale": "Der Kontakt hat sich seit der Vorschau geändert. Die Vorschau ist neu geladen, bitte noch einmal wählen.",
       "blocked": "Diese Vault ist gesperrt.",
       "block": "Vault sperren",
@@ -5534,6 +5555,18 @@
         "models": {
           "title": "Modelle",
           "description": "Installierte Modelle ansehen, laden und löschen"
+        },
+        "knowledgeRead": {
+          "title": "Wissensbasis lesen und prüfen",
+          "description": "Wissensbasis fragen, durchsuchen, Quellen anzeigen und Zitate prüfen"
+        },
+        "knowledgePropose": {
+          "title": "Wissen vorschlagen",
+          "description": "Aussagen mit Quellen vorschlagen und Vorschläge ansehen"
+        },
+        "knowledgeUser": {
+          "title": "Wissensbasis verwalten",
+          "description": "Seiten anlegen, Quellen bewerten und Vollkopien behalten; jeder Aufruf wird einzeln bestätigt"
         }
       }
     },
@@ -6066,6 +6099,7 @@
       "name_empty": "Das Agentenprofil braucht einen Namen.",
       "standard_fixed": "„Standard“ lässt sich weder umbenennen noch löschen.",
       "profile_missing": "Dieses Agentenprofil gibt es nicht mehr.",
+      "profile_rights_changed": "Die Profilrechte wurden zwischenzeitlich geändert. Bitte prüfe die aktuellen Rechte.",
       "subject_unknown": "Diesen Agenten kenne ich nicht."
     },
     "provider": {

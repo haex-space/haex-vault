@@ -369,5 +369,7 @@ pub fn close(ctx: &CallContext, params: &Value) -> Result<Value, BridgeError> {
     Ok(Value::Null)
 }
 
-#[cfg(all(test, unix))]
+// Two attributes: clippy only sees a plain `cfg(test)` as test code (`allow-unwrap-in-tests`).
+#[cfg(test)]
+#[cfg(unix)]
 mod shell_tests;

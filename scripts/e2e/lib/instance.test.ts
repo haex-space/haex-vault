@@ -182,7 +182,7 @@ describe('driverCommand', () => {
       args: [
         '-a',
         '-s',
-        '-screen 0 1280x800x24',
+        '-screen 0 1280x800x24 -dpi 96',
         '/t/tauri-driver',
         '--port',
         '1111',
@@ -206,7 +206,7 @@ describe('driverCommand', () => {
       { framebufferDir: '/scratch/fb' },
     )
     assert.equal(args[1], '-s')
-    assert.equal(args[2], '-screen 0 1280x800x24 -fbdir /scratch/fb')
+    assert.equal(args[2], '-screen 0 1280x800x24 -dpi 96 -fbdir /scratch/fb')
   })
 })
 

@@ -134,3 +134,50 @@ fn a_receipt_sets_each_state_once() {
     );
     assert_eq!(apply(receipt_of(vec!["unknown".into()], vec![]), 10), 0);
 }
+
+/// Spec 125: the row of a share card is synced data, so an own device that never got the message
+/// shows the card too. Needs the raised trigger version for the new columns.
+#[test]
+fn a_share_card_reaches_an_own_device_through_the_sync() {
+    let anna = ChatDevice::genesis(&[]);
+    let phone = anna.link();
+    let mut own = envelope::message(
+        "Dateifreigabe: Urlaub.mp4",
+        Vec::new(),
+        &anna.me.vault_hex,
+        "card",
+        To::Direct(BEN.into()),
+        5,
+    )
+    .expect("message");
+    let Body::Message(body) = &mut own.body;
+    body.file_shares = vec![FileShareRef {
+        share: "3f0c2f0e-6f0a-5b1c-9d2e-0a1b2c3d4e5f".into(),
+        device: "ab".repeat(32),
+        name: "Urlaub.mp4".into(),
+        mime: "video/mp4".into(),
+        size: 7,
+    }];
+    let stored = store(&anna, &own, 6);
+    assert!(!stored.attachments, "a card is nothing to download");
+    phone.member.device.pull_from(&anna.member.device);
+    let row: Option<(String, String, String, i64)> = phone
+        .db
+        .read_blocking(|r| {
+            r.query_row(
+                "SELECT kind, share_id, share_device, size FROM chat_attachments",
+                &[],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        })
+        .expect("read");
+    assert_eq!(
+        row,
+        Some((
+            "share".to_owned(),
+            "3f0c2f0e-6f0a-5b1c-9d2e-0a1b2c3d4e5f".to_owned(),
+            "ab".repeat(32),
+            7
+        ))
+    );
+}

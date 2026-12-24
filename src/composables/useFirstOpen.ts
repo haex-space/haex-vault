@@ -18,6 +18,8 @@ export function useFirstOpen() {
   const steps = ref<FirstOpenStep[]>([])
   /** The name this device suggests for itself: its host name, if the system gives one. */
   const hostname = ref<string | null>(null)
+  /** Existing or generated name parts shown as editable first-open defaults. */
+  const contactNameParts = ref({ givenName: '', familyName: '' })
 
   /** Reads the facts and sets the steps still to ask; empty once nothing is left. */
   async function loadAsync(): Promise<void> {
@@ -28,7 +30,6 @@ export function useFirstOpen() {
       steps.value = firstOpenSteps({
         deviceNamed,
         contactCardAsked: true,
-        ownContactNamed: true,
         deviceCount: 0,
       })
       return
@@ -38,10 +39,13 @@ export function useFirstOpen() {
       prefs.getPrefAsync({ kind: 'vault' }, CONTACT_CARD_PREF),
       contacts.getAsync(SELF_CONTACT_ID),
     ])
+    contactNameParts.value = {
+      givenName: own.head.givenName ?? '',
+      familyName: own.head.familyName ?? '',
+    }
     steps.value = firstOpenSteps({
       deviceNamed,
       contactCardAsked: asked !== null,
-      ownContactNamed: own.name.trim().length > 0,
       deviceCount: devices.length,
     })
   }
@@ -61,8 +65,8 @@ export function useFirstOpen() {
     const [given, family] = [givenName.trim(), familyName.trim()]
     if (given || family) {
       await contacts.updateAsync(SELF_CONTACT_ID, {
-        ...(given ? { givenName: given } : {}),
-        ...(family ? { familyName: family } : {}),
+        givenName: given || null,
+        familyName: family || null,
       })
     }
     await markContactAskedAsync()
@@ -78,6 +82,7 @@ export function useFirstOpen() {
   return {
     steps,
     hostname,
+    contactNameParts,
     loadAsync,
     saveContactNameAsync,
     saveDeviceNameAsync,

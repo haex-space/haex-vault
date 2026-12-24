@@ -1,0 +1,235 @@
+{
+  "$schema": "./install-methods.schema.json",
+  "version": 1,
+  "methods": [
+    {
+      "id": "apt",
+      "platform": "linux",
+      "kind": "repository",
+      "recommended": true,
+      "commands": {
+        "install": "# 1. Trust the repo signing key\nsudo install -d -m 0755 /etc/apt/keyrings\ncurl -fsSL https://apt.haex.space/pubkey.gpg \\\n  | sudo tee /etc/apt/keyrings/haex-vault.asc > /dev/null\n\n# 2. Add the repository\necho \"deb [arch=amd64 signed-by=/etc/apt/keyrings/haex-vault.asc] https://apt.haex.space stable main\" \\\n  | sudo tee /etc/apt/sources.list.d/haex-vault.list > /dev/null\n\n# 3. Install\nsudo apt update\nsudo apt install haex-vault",
+        "update": "sudo apt update && sudo apt upgrade"
+      },
+      "candidate": [
+        {
+          "from": "https://apt.haex.space stable main",
+          "to": "https://apt.haex.space candidate main"
+        }
+      ],
+      "systems": [
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        },
+        {
+          "name": "Debian 13",
+          "image": "debian:13"
+        }
+      ]
+    },
+    {
+      "id": "dnf",
+      "platform": "linux",
+      "kind": "repository",
+      "recommended": true,
+      "commands": {
+        "install": "# 1. Trust the repo signing key\nsudo rpm --import https://rpm.haex.space/pubkey.gpg\n\n# 2. Add the repository\nsudo tee /etc/yum.repos.d/haex-vault.repo > /dev/null <<'EOF'\n[haex-vault]\nname=Haex Vault\nbaseurl=https://rpm.haex.space/\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=https://rpm.haex.space/pubkey.gpg\nEOF\n\n# 3. Install\nsudo dnf install haex-vault",
+        "update": "sudo dnf upgrade haex-vault"
+      },
+      "candidate": [
+        {
+          "from": "baseurl=https://rpm.haex.space/",
+          "to": "baseurl=https://rpm.haex.space/candidate/"
+        }
+      ],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        }
+      ]
+    },
+    {
+      "id": "zypper",
+      "platform": "linux",
+      "kind": "repository",
+      "recommended": true,
+      "commands": {
+        "install": "sudo rpm --import https://rpm.haex.space/pubkey.gpg\nsudo zypper addrepo --gpgcheck --refresh \\\n  https://rpm.haex.space/ haex-vault\nsudo zypper install haex-vault",
+        "update": "sudo zypper update haex-vault"
+      },
+      "candidate": [
+        {
+          "from": "https://rpm.haex.space/ haex-vault",
+          "to": "https://rpm.haex.space/candidate/ haex-vault"
+        }
+      ],
+      "systems": [
+        {
+          "name": "openSUSE Tumbleweed",
+          "image": "opensuse/tumbleweed"
+        }
+      ]
+    },
+    {
+      "id": "pacman",
+      "platform": "linux",
+      "kind": "repository",
+      "recommended": true,
+      "commands": {
+        "install": "# 1. Trust the repo signing key\n#    Fingerprint: 92B1 6ADF 139D F0D5 BA0B  2C8A 7940 193A 39D0 D4EA\ncurl -fsSL https://arch.haex.space/pubkey.gpg -o /tmp/haex.gpg\ngpg --show-keys /tmp/haex.gpg   # cross-check the fingerprint\nsudo pacman-key --add /tmp/haex.gpg\nsudo pacman-key --lsign-key 92B16ADF139DF0D5BA0B2C8A7940193A39D0D4EA\nrm /tmp/haex.gpg\n\n# 2. Add the repository to /etc/pacman.conf (skip if [haex-vault] section already present)\ngrep -qFx '[haex-vault]' /etc/pacman.conf || printf '%s\\n' '' '[haex-vault]' 'SigLevel = Required DatabaseRequired' 'Server = https://arch.haex.space/$arch' | sudo tee -a /etc/pacman.conf > /dev/null\n\n# 3. Install\nsudo pacman -Syu haex-vault",
+        "update": "sudo pacman -Syu"
+      },
+      "candidate": [
+        {
+          "from": "Server = https://arch.haex.space/$arch",
+          "to": "Server = https://arch.haex.space/candidate/$arch"
+        }
+      ],
+      "systems": [
+        {
+          "name": "Arch",
+          "image": "archlinux:latest"
+        }
+      ]
+    },
+    {
+      "id": "deb",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.deb"],
+      "systems": [
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        },
+        {
+          "name": "Debian 13",
+          "image": "debian:13"
+        }
+      ]
+    },
+    {
+      "id": "rpm",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.rpm"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "openSUSE Tumbleweed",
+          "image": "opensuse/tumbleweed"
+        }
+      ]
+    },
+    {
+      "id": "appimage",
+      "platform": "linux",
+      "kind": "download",
+      "files": ["haexvault-{version}-linux-x86_64.AppImage"],
+      "systems": [
+        {
+          "name": "Fedora 43",
+          "image": "fedora:43"
+        },
+        {
+          "name": "Ubuntu 24.04",
+          "image": "ubuntu:24.04"
+        }
+      ]
+    },
+    {
+      "id": "homebrew",
+      "platform": "macos",
+      "kind": "homebrew",
+      "recommended": true,
+      "commands": {
+        "install": "brew install --cask haex-space/vault/haex-vault",
+        "update": "brew upgrade --cask haex-vault"
+      },
+      "systems": [
+        {
+          "name": "macOS, Apple Silicon",
+          "runner": "macos-latest"
+        },
+        {
+          "name": "macOS, Intel file under Rosetta",
+          "runner": "macos-latest",
+          "emulation": "rosetta"
+        }
+      ]
+    },
+    {
+      "id": "dmg",
+      "platform": "macos",
+      "kind": "download",
+      "files": [
+        "haexvault-{version}-macos-aarch64.dmg",
+        "haexvault-{version}-macos-x86_64.dmg"
+      ],
+      "systems": [
+        {
+          "name": "macOS, Apple Silicon",
+          "runner": "macos-latest",
+          "files": ["haexvault-{version}-macos-aarch64.dmg"]
+        },
+        {
+          "name": "macOS, Intel file under Rosetta",
+          "runner": "macos-latest",
+          "emulation": "rosetta",
+          "files": ["haexvault-{version}-macos-x86_64.dmg"]
+        }
+      ]
+    },
+    {
+      "id": "windows-setup",
+      "platform": "windows",
+      "kind": "download",
+      "files": ["haexvault-{version}-windows-x86_64.exe"],
+      "systems": [
+        {
+          "name": "Windows",
+          "runner": "windows-latest"
+        }
+      ]
+    },
+    {
+      "id": "windows-msi",
+      "platform": "windows",
+      "kind": "download",
+      "files": ["haexvault-{version}-windows-x86_64.msi"],
+      "systems": [
+        {
+          "name": "Windows",
+          "runner": "windows-latest"
+        }
+      ]
+    },
+    {
+      "id": "apk",
+      "platform": "android",
+      "kind": "download",
+      "files": [
+        "haexvault-{version}-x86_64.apk",
+        "haexvault-{version}-arm64.apk"
+      ],
+      "systems": [
+        {
+          "name": "Android emulator x86_64",
+          "runner": "ubuntu-24.04",
+          "files": ["haexvault-{version}-x86_64.apk"]
+        },
+        {
+          "name": "Android emulator x86_64, arm64 file translated",
+          "runner": "ubuntu-24.04",
+          "emulation": "android-arm64-translation",
+          "files": ["haexvault-{version}-arm64.apk"]
+        }
+      ]
+    }
+  ]
+}

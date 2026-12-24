@@ -112,14 +112,10 @@ fn chat_files(session: &Session) -> Result<Arc<ChatFiles>> {
 
 /// The picked files as sources for sending. Nothing is read here: every pass over a file opens it
 /// again, so a file of up to the limit (FR-034) is never held whole.
-async fn pick_files(
-    app: &AppHandle,
-    files: Vec<PickedFile>,
-    inline_text: Option<Picked>,
-) -> Result<Vec<Picked>> {
+async fn pick_files(app: &AppHandle, files: Vec<PickedFile>) -> Result<Vec<Picked>> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
-        let mut picked: Vec<Picked> = files
+        let picked: Vec<Picked> = files
             .into_iter()
             .map(|file| {
                 let name = picked::display_name(&app, &file);
@@ -137,7 +133,6 @@ async fn pick_files(
                 }
             })
             .collect();
-        picked.extend(inline_text);
         Ok(picked)
     })
     .await
@@ -153,10 +148,9 @@ pub(super) async fn send_with_files(
     event_id: &str,
     text: &str,
     files: Vec<PickedFile>,
-    inline_text: Option<Picked>,
 ) -> Result<Uuid> {
     let session = session(app)?;
-    let picked = pick_files(app, files, inline_text).await?;
+    let picked = pick_files(app, files).await?;
     let id = chat_files(&session)?
         .send(&session.me, thread_id, event_id, text, picked)
         .await?;

@@ -277,8 +277,9 @@ refused addresses and close appear with outcomes from the real frame.
       installed, enabled extensions that declare the tool `selftest_run` with the effect `read` and a `selftest.suites`
       block in the manifest; `extension_backend.rs` calls the tool through an `ExtensionTool` and a frame the way an agent's
       call does, and reads and deletes the extension's table on the raw connection; `selftest_start` takes the suites of an
-      extension as `<extension id>/<suite id>` next to the app's. A row must name the suite that was called. The page
-      does not list them yet (T050)._
+      extension as `<extension id>/<suite id>` next to the app's. A row must name the suite that was called or one called before it
+      in the run (a buffer that could not be read stays for the next suite). Still open: the cleanup of buffer rows a run
+      left behind (at startup and with Delete Run). The page does not list them yet (T050)._
 - [ ] T047 [P] [US3] The sources of the project's extension in `extensions/selftest/`: manifest with the tool `selftest_run`
       (`{ runId, suite, deadlineMs }` to `{ done, count }`), the metadata `selftest.suites`, a migration for its own
       `selftest_results_no_sync` table (extensions may own `_no_sync` tables, `extensions/sql/migrate_rules.rs`).

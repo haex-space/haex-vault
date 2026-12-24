@@ -7,6 +7,10 @@
 > accepted is not given up after 24 hours: it keeps being tried, and a message without a receipt is
 > sent again after 1, 3 and then every 7 days.
 
+> **Amended 2026-12-22** (spec 095 [research R5](../../095-chat-security/research.md#r5-transport-and-sizes)): a wrap
+> is at most 32 KiB (instead of the 60 KiB below) and the plaintext of a ratchet message at most 10 KiB, because one
+> default Nostr-Relay refuses larger gift wraps.
+
 > **Amended by spec 099** ([contract](../../099-chat-contact-gate/contracts/nostr-chat-gate.md)): a direct
 > message of a vault without a stored, unblocked card stores no message and no attachment; it leaves a
 > request and gets no receipt of any kind. A receipt may carry an `answer` (`accepted` or `blocked`) that
@@ -94,10 +98,13 @@ it leaves only a request (or nothing, with requests from strangers off).
 
 - `text` ≤ 1,000,000 characters, but only what fits the wrap travels inline; at least one of `text` or
   `attachments`; ≤ 10 attachments.
-- A file with `"inline": true` is the full text of the message (`text` is then a preview of ~1,000
-  characters); absent means `false`. The receiver honours it only with `mime: text/plain` and `size`
-  ≤ 4 MB, otherwise the file is an ordinary attachment. Additive in `v: 1`; a device without it shows the
-  preview and a plain file.
+- A file with `"inline": true` is the whole message (research R2 as amended 2026-12-23): `message.json`,
+  `mime: application/vnd.haex.chat-message+json`, whose plaintext is the body `{ "text", "attachments" }`
+  of this section with the full text and the files; `text` is then a preview of ~1,000 characters and
+  the message file the only attachment. Absent means `false`. The receiver honours it only as the sole
+  attachment, with that mime type and `size` ≤ 8 MiB, otherwise the file is an ordinary attachment. The
+  files it carries are the message's attachments from index 1; a message file inside a message file, a
+  text over 1,000,000 characters or more than 10 attachments make it damaged.
 - Every file carries `blossom` (R7: no other path). The file is uploaded before the message is queued.
 - A contact photo larger than fits the wrap goes as a file attachment with `mime: image/*` and the contact
   entry references it by index (`"photo": {"attachment": 1}`).

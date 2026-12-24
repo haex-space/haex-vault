@@ -58,7 +58,7 @@ plainly what it leaves out and why.
 | Display name, "shown in the provider list"                                                              | **Taken over** (US2, US3)       | Also used by the model picker (120) and the profiles (083).                                                                                                                                                                  |
 | Setup → Runtime: install and manage, update, remove downloaded runtime                                  | **Taken over** (US2)            | Already exist in spec 094 (install, update, go back, remove); they move into the view unchanged in behavior.                                                                                                                 |
 | Setup → Environment ("device that runs this provider")                                                  | **Shown, not selectable** (US2) | A tool runs on the device that installed it (094 FR-017, FR-018). Running a provider on another device of the vault is the remote agent host (114 and its later steps), not this feature.                                    |
-| Account: change account, sign out                                                                       | **Taken over** (US2)            | "Reconnect" exists today; "Sign out" (keep the program, drop the connection) is new.                                                                                                                                         |
+| Account: change account, sign out                                                                       | **Taken over** (US2)            | Changing the account is sign out, then sign in; "Sign out" drops only the connection.                                                                                                                                        |
 | Models: filter, counts, favorites, hide, "enable/disable all", add and edit custom model, refresh       | **Taken over** (US4)            | Hide and add are new; refresh exists.                                                                                                                                                                                        |
 | Update available notice on the row, and the version advisory with "Update now"                          | **Taken over** (US1)            | Taken as T3 Code does it: the vendor is asked when the user asks or opens the view; spec 122 defines the check, the three ratings and the confirmation for a version newer than the tested ones. It never updates by itself. |
 | Add provider                                                                                            | **Taken over** (US5)            | One entry point for a vendor and for an endpoint.                                                                                                                                                                            |
@@ -109,7 +109,7 @@ with the right state line; click each and see its view; use the back arrow to re
 ### User Story 2 - Configure a subscription provider in its view (Priority: P1)
 
 Mara opens the view of Claude Code. From top to bottom she finds: a header with the icon, the name and the installed
-version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in"), a row that also carries every action on the provider (install with its progress, cancel, update, go back, connect, change account, sign out, remove) and is followed by **Environment** ("This device") and the isolation level;
+version and its rating (with a notice and an "Update" action when a newer version is known, spec 122); **Status** (signed in as …, plan, where the tool reports them; or "Not signed in"), a row that also carries every action on the provider (install with its progress, cancel, update, go back, connect, sign out, remove) and is followed by **Environment** ("This device") and the isolation level;
 **Display name** (a field that shows the default as placeholder); and **Models** (US4). The provider's on/off switch is the last control of the Status row.
 
 **Why this priority**: Without this the menu rows lead nowhere, and the buttons that exist today would have no home.
@@ -123,13 +123,11 @@ check after each step that the view and the row show the new state.
    account and models sections say that the program must be installed first, with no sign-in action.
 2. **Given** an install is running, **Then** the view shows its progress and a cancel action, and the action buttons that
    would collide with it (update, remove, sign out) are disabled until it ends (094 FR-010, FR-022).
-3. **Given** the tool is installed and the provider connected, **When** Mara chooses "Change account", **Then** the sign-in
-   of the vendor runs in the dialog it uses today (link and code, or e-mail first for Abacus AI) and, when it ends, the
-   status shows the new account; the models are read again.
-4. **Given** a connected provider, **When** Mara chooses "Sign out" and confirms, **Then** the connection and its stored
-   credentials are gone, the program stays installed, the row says "Not signed in", the chat no longer offers the
-   models of this provider, and what names them (grants, default model, profile membership, favorites) is gone too
-   (FR-019).
+3. **Given** the tool is installed and the provider connected, **When** Mara wants another account, **Then** she signs
+   out and signs in again; the view offers no separate reconnect.
+4. **Given** a connected provider, **When** Mara chooses "Sign out" and confirms, **Then** the stored credentials are gone,
+   the program stays installed, the row says "Not signed in" and the chat no longer offers the models of this provider;
+   its models, grants, default model, profile membership and favorites are kept for the next sign-in (FR-010).
 5. **Given** the tool is installed, **When** Mara chooses "Remove" and confirms, **Then** the program and the connection are
    removed as the trash button does today (094 US4).
 6. **Given** an update was installed and is not confirmed yet, **Then** the view offers "Go back to the previous version"
@@ -291,11 +289,11 @@ registry and see the new locations covered.
   install, and (after install) connect.
 - **FR-007**: The view MUST have the groups Status (with Environment as its second row), Display name and Models, in this
   order, under a header with icon, name, version and a "Check for update" action. Every action on the provider itself
-  (install, cancel, update, go back, connect or reconnect, remove; from Stage C also sign out, FR-010) MUST sit in the
+  (install, cancel, update, go back, connect, remove; from Stage C also sign out, FR-010) MUST sit in the
   Status row at the top, not in a group or row of their own (operator, 2026-12-17). An action that does not apply in the
   current state (sign-in while not installed) MUST be absent, and the state line says why.
 - **FR-008**: Every action that exists on the delegate row today (install, cancel install, update, go back, remove program
-  and connection, connect or reconnect, refresh models, the isolation level, the approvals-unverified notice, the
+  and connection, connect, refresh models, the isolation level, the approvals-unverified notice, the
   not-on-this-device notice) MUST exist in the view with the same behavior, guardrails and confirmation questions; none
   may be lost.
 - **FR-009**: The status MUST show "Signed in as …" and the plan only when the tool reports them; it MUST NOT infer them.
@@ -303,12 +301,13 @@ registry and see the new locations covered.
   settings page is often shown on a screen others can see.
   Planning checks what each vendor's tool reports (research item) and records it.
 - **FR-010**: "Sign out" MUST clear the connection credentials HaexVault stores (the provider row's credentials and, for
-  Abacus AI, its entry of the password manager) and the provider's cached models, keep the installed program and the provider
-  row's id, and ask for confirmation. The tools keep no sign-in of their own (every run gets a disposable configuration
-  folder, 094 FR-011), so nothing outside the vault is touched (094 FR-012). Everything that names a model of the provider is removed with the
-  sign-out, as when the provider is removed (FR-019); a reconnect MUST reuse the row and its id and starts without grants or
-  profile membership, and the models are read again by the connect. It MUST be refused
-  while a request or a sign-in of this vendor is running.
+  Abacus AI, its entry of the password manager) and nothing else, and ask for confirmation. The installed program, the
+  provider row and its id, its models and everything that names one of them (grants, default model, profile membership,
+  favorites) MUST be kept; only removing the provider deletes them (FR-019). A signed-out provider MUST NOT offer a model,
+  as a switched-off one (FR-013). The tools keep no sign-in of their own (every run gets a disposable configuration folder,
+  094 FR-011), so nothing outside the vault is touched (094 FR-012). It MUST be refused while a request or a sign-in of
+  this vendor is running. A connected provider offers no separate reconnect or account change: that is sign out, then sign
+  in (operator, 2026-12-22).
 - **FR-011**: The header MUST show the installed version with its rating (tested, not tested, below minimum, blocked; spec
   122), the newest version known and the time of the last check, a "Check for updates" action, and, when a newer
   installable version is known, an "Update" action. The check also runs when the view opens and never at vault open or in
@@ -338,12 +337,12 @@ registry and see the new locations covered.
 - **FR-018**: The access key MUST be write-only in the view: it MUST NOT be displayed, copied or put in a log, a toast or a
   settings export; the view shows whether a key is stored. How the key is stored stays as it is today (planning
   confirms it against the credentials rule of 048).
-- **FR-019**: Removing a provider of any kind, and signing out of a subscription provider (FR-010), MUST remove everything
+- **FR-019**: Removing a provider of any kind MUST remove everything
   that belongs to it in the same transaction: its model rows, the extensions' grants and denials for its models (installed
   and development versions), the default model of an extension when it was one of them, the provider's and its models'
   membership in agent profiles, and its models among the favorites. Chat history stays; a thread that used a model still
-  names it. The removal is a synced delete. Removing an endpoint MUST keep asking for confirmation, and removing it and
-  signing out MUST say that extension grants and profile membership for its models are removed with it. A place added by a
+  names it. The removal is a synced delete. Removing an endpoint MUST keep asking for confirmation and MUST
+  say that extension grants and profile membership for its models are removed with it. A place added by a
   later stage that names a model (stage E's hidden models) is cleaned the same way.
 
 **Models (US4)**

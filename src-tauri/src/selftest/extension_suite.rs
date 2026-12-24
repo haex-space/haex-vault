@@ -72,6 +72,8 @@ pub struct RawRows {
 pub struct Harvest {
     pub rows: Vec<ResultRow>,
     pub dropped: Vec<DroppedRows>,
+    /// The buffer could not be read, so nothing was taken over from it.
+    pub unread: bool,
 }
 
 /// What a suite of an extension delivers: the same as a harvest, including the failed checks the
@@ -87,6 +89,15 @@ pub struct HarvestBudget {
     kept_rows: usize,
     kept_bytes: usize,
     seen_seq: HashSet<i64>,
+    /// Rows already harvested that may still be in the buffer.
+    buffered: Vec<RawRow>,
+}
+
+impl HarvestBudget {
+    /// The caller emptied the buffer: what it holds from now on is new.
+    pub fn buffer_emptied(&mut self) {
+        self.buffered.clear();
+    }
 }
 
 /// Why a call of `selftest_run` did not end well.
@@ -237,6 +248,9 @@ pub fn harvest(
 
     let mut rows = raw.rows;
     rows.sort_by_key(|row| row.seq);
+    // A buffer that was not emptied returns rows again; they are neither stored nor counted twice.
+    rows.retain(|row| !budget.buffered.contains(row));
+    budget.buffered.extend(rows.iter().cloned());
     let mut kept: Vec<Valid> = Vec::new();
     for row in rows {
         let row = match valid(extension, suites, row) {
@@ -275,6 +289,7 @@ pub fn harvest(
                 reason: reason.to_owned(),
             })
             .collect(),
+        unread: false,
     }
 }
 
@@ -351,6 +366,7 @@ pub async fn run_suite(
                 elapsed(),
             )],
             dropped: Vec::new(),
+            unread: true,
         },
     };
     let next = |delivered: &Harvest| first_seq + i64::try_from(delivered.rows.len()).unwrap_or(0);

@@ -158,6 +158,9 @@ test('other devices and received shares that cannot be listed are a toast, the r
           isPeerStorage: () => false,
           isRemoteStorage: () => false,
         },
+        '~/lib/files/contactName': {
+          fileContactName: () => 'Contact',
+        },
       },
       autoImports: {
         reactive,

@@ -5,8 +5,9 @@ name: Release
 #
 #   guard    the tag is on main and equals the app version, so a mistake fails before any build,
 #   ci       the whole CI (`ci.yml`) on the tagged commit: desktop and Android end-to-end suites,
-#            the Windows and macOS platform probes, Android build and clippy. Unlike branch
-#            protection, which leaves the Android jobs optional, every one of them has to pass here,
+#            Android build and clippy. Unlike branch protection, which leaves the Android jobs
+#            optional, every one of them has to pass here,
+#   probes   the platform probes on Windows, macOS, Linux and Android (`platform-probes.yml`),
 #   desktop  the installers for Linux, Windows and macOS (`desktop-release.yml`),
 #   android  the signed APKs (`android-release.yml`),
 #   llamacpp the llama.cpp engine on Windows and macOS with a real model (`llamacpp-platforms.yml`),
@@ -61,22 +62,18 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)
-          if [ "$version" != "$cargo_version" ]; then
-            echo "::error::src-tauri/tauri.conf.json says $version, src-tauri/Cargo.toml says $cargo_version"
-            exit 1
-          fi
-          if [ "$REF_NAME" != "v$version" ]; then
-            echo "::error::tag $REF_NAME does not match version $version in src-tauri/tauri.conf.json"
-            exit 1
-          fi
+          version=$(scripts/ci/app-version.sh --tag "$REF_NAME")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI
     needs: guard
     uses: ./.github/workflows/ci.yml
+
+  probes:
+    name: Platform probes
+    needs: guard
+    uses: ./.github/workflows/platform-probes.yml
 
   desktop:
     name: Desktop
@@ -112,7 +109,7 @@ jobs:
   # A job of its own, so the write token never shares a job with a build or a signing key.
   publish:
     name: Publish the release
-    needs: [guard, ci, desktop, android, llamacpp, models]
+    needs: [guard, ci, probes, desktop, android, llamacpp, models]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

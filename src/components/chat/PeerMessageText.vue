@@ -102,10 +102,10 @@ async function toggle() {
       {{ shown }}
     </p>
     <template v-if="file && control">
-      <button
+      <UiButton
         v-if="control.kind === 'toggle'"
-        type="button"
-        class="self-start text-xs font-medium underline underline-offset-2 disabled:opacity-60"
+        variant="link"
+        class="h-auto self-start p-0 text-xs text-current underline underline-offset-2 disabled:opacity-60"
         :disabled="reading"
         data-testid="chat-peer-read-more"
         @click="toggle"
@@ -115,7 +115,7 @@ async function toggle() {
             ? t('chat.peer.readLess')
             : t('chat.peer.readMoreSize', { size: formatFileSize(file.size) })
         }}
-      </button>
+      </UiButton>
       <span
         v-else-if="control.kind === 'loading'"
         class="text-xs opacity-80"
@@ -127,10 +127,10 @@ async function toggle() {
             : t('chat.peer.textLoadingPercent', { percent: control.percent })
         }}
       </span>
-      <button
+      <UiButton
         v-else-if="control.kind === 'download' || control.kind === 'retry'"
-        type="button"
-        class="self-start text-xs font-medium underline underline-offset-2"
+        variant="link"
+        class="h-auto self-start p-0 text-xs text-current underline underline-offset-2"
         data-testid="chat-peer-text-download"
         @click="emit('download', file.id)"
       >
@@ -139,19 +139,19 @@ async function toggle() {
             ? t('chat.peer.textRetry')
             : t('chat.peer.textDownload', { size: formatFileSize(file.size) })
         }}
-      </button>
+      </UiButton>
       <span v-else class="text-xs opacity-80" data-testid="chat-peer-text-gone">
         {{ t('chat.peer.textGone') }}
       </span>
     </template>
-    <button
+    <UiButton
       v-else-if="toggles"
-      type="button"
-      class="self-start text-xs font-medium underline underline-offset-2"
+      variant="link"
+      class="h-auto self-start p-0 text-xs text-current underline underline-offset-2"
       data-testid="chat-peer-read-more"
       @click="toggle"
     >
       {{ expanded ? t('chat.peer.readLess') : t('chat.peer.readMore') }}
-    </button>
+    </UiButton>
   </div>
 </template>

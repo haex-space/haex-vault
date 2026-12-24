@@ -147,15 +147,15 @@ test('the CI workflows use the devShell versions', () => {
     readFileSync('.devshell/rust-toolchain.toml', 'utf8'),
   )
   const workflows = [
-    '.github/workflows/ci.yml',
+    '.github/workflows/android-debug-apk.yml',
     '.github/workflows/android-release.yml',
   ].filter((path) => existsSync(path))
   const android = workflows.filter((path) =>
     readFileSync(path, 'utf8').includes('sdkmanager'),
   )
   assert.ok(
-    android.includes('.github/workflows/ci.yml'),
-    'ci.yml sets up no Android SDK (job android-build)',
+    android.includes('.github/workflows/android-debug-apk.yml'),
+    'android-debug-apk.yml sets up no Android SDK',
   )
   for (const path of android) {
     assert.deepEqual(

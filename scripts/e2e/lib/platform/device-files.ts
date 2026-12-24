@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,6 +30,9 @@ export interface DeviceFiles {
   copyIn: (name: string, hostPath: string) => void
   read: (name: string) => string
   readBytes: (name: string) => Buffer
+  /** When the device last changed the file `name`, in milliseconds since the epoch (whole seconds on
+   * the phone). */
+  modifiedMs: (name: string) => number
   /** Deletes the file `name`; a missing one is fine. */
   delete: (name: string) => void
   /** Empty files `sub/d<i>/f<i>-<j>.txt` for `i < folders`, `j < files`: a large tree in one go
@@ -85,6 +89,7 @@ export function deviceFiles(
       },
       read: (name) => readFileSync(path(name), 'utf8'),
       readBytes: (name) => readFileSync(path(name)),
+      modifiedMs: (name) => statSync(path(name)).mtimeMs,
       delete: (name) => rmSync(path(name), { force: true }),
       tree: (sub, folders, files) => {
         for (let i = 0; i < folders; i++) {
@@ -154,6 +159,8 @@ export function deviceFiles(
     copyIn: (name, hostPath) => push(hostPath, name),
     read: (name) => pull(name).toString(),
     readBytes: pull,
+    modifiedMs: (name) =>
+      Number(adb.shell('stat', '-c', '%Y', quote(path(name))).trim()) * 1000,
     delete: (name) => void adb.shell('rm', '-f', quote(path(name))),
     // One shell loop for the whole tree (a push per file would take minutes), opened up for the
     // app as `write` does.

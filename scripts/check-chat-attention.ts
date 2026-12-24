@@ -4,6 +4,7 @@
 // through the harness in `scripts/lib/chat-state-harness.ts`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { dropPrompt } from '../src/lib/chat/promptQueue.ts'
 import { createChatState, flush } from './lib/chat-state-harness.ts'
 
 test('the end of another conversation’s turn leaves the mark of a waiting approval', async () => {
@@ -65,4 +66,27 @@ test('the end of another conversation’s turn leaves the mark of a waiting appr
   await flush()
   assert.equal(state.pendingPrompts.value.length, 0)
   assert.deepEqual(attention, ['request', 'clear'])
+})
+
+test('an approval decided by voice leaves its queue, and the last one ends the waiting', () => {
+  const prompt = (requestId: string) => ({
+    kind: 'approval' as const,
+    requestId,
+    toolName: 'run_command',
+    toolInput: {},
+    riskClass: 'risky' as const,
+  })
+  const open = { value: [prompt('first'), prompt('second')] }
+  const parked = new Map([['b', [prompt('parked')]]])
+  const drop = (requestId: string) => dropPrompt(requestId, open, parked)
+  assert.equal(drop('unknown'), false)
+  assert.equal(drop('first'), false, 'others still wait')
+  assert.deepEqual(
+    open.value.map((p) => p.requestId),
+    ['second'],
+  )
+  assert.equal(drop('second'), false, 'one is parked')
+  assert.equal(drop('parked'), true)
+  assert.equal(parked.size, 0)
+  assert.equal(drop('parked'), false, 'only once')
 })

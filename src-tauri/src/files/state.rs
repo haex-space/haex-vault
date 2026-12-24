@@ -184,6 +184,8 @@ impl FilesState {
     }
 }
 
-#[cfg(all(test, not(target_os = "ios")))]
+// Two attributes: clippy only sees a plain `cfg(test)` as test code (`allow-unwrap-in-tests`).
+#[cfg(test)]
+#[cfg(not(target_os = "ios"))]
 #[path = "state_tests.rs"]
 mod tests;

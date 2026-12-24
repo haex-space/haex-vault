@@ -13,8 +13,6 @@ export interface FirstOpenFacts {
   deviceNamed: boolean
   /** The contact card was asked in this vault already (it syncs to every device). */
   contactCardAsked: boolean
-  /** The own contact "Ich" has a name. */
-  ownContactNamed: boolean
   /** The devices of the vault, this one included. */
   deviceCount: number
 }
@@ -24,17 +22,14 @@ export interface FirstOpenFacts {
  *
  * - The device name is asked on every device that has none (FR-001).
  * - The contact card is asked once per vault, on the very first open: a new vault on its first
- *   device, never on a device that joins one (FR-002). Another device already in the vault, a name
- *   already on the own contact, or an earlier answer or skip each rule it out. A device that was
- *   named before (an older vault, a link) is not on its first open either.
+ *   device, never on a device that joins one (FR-002). Another device already in the vault or an
+ *   earlier answer or skip rules it out. A generated name is only a default and does not count as
+ *   the user's answer.
  */
 export function firstOpenSteps(facts: FirstOpenFacts): FirstOpenStep[] {
   const steps: FirstOpenStep[] = []
   const veryFirstOpen =
-    !facts.deviceNamed &&
-    facts.deviceCount <= 1 &&
-    !facts.contactCardAsked &&
-    !facts.ownContactNamed
+    !facts.deviceNamed && facts.deviceCount <= 1 && !facts.contactCardAsked
   if (veryFirstOpen) steps.push('contact')
   if (!facts.deviceNamed) steps.push('device')
   return steps

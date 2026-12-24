@@ -58,7 +58,11 @@ pub fn list(q: &mut impl Query, own_vault: &str, filter: ListFilter) -> Result<V
            (SELECT COUNT(*) FROM chat_peer_messages m \
               WHERE m.thread_id = t.id AND m.sort_at > COALESCE(t.last_read_at, 0) \
                 AND m.sender_vault <> ?1), \
-           (SELECT m.text FROM chat_peer_messages m WHERE m.thread_id = t.id \
+           (SELECT CASE WHEN EXISTS (SELECT 1 FROM chat_attachments a \
+                WHERE a.message_id = m.id AND a.kind = 'share') \
+              THEN substr(m.text, 1, instr(m.text || char(10), char(10)) - 1) \
+              ELSE m.text END \
+              FROM chat_peer_messages m WHERE m.thread_id = t.id \
               ORDER BY m.sort_at DESC, m.id DESC LIMIT 1), \
            CASE WHEN t.state = 'request' THEN COALESCE(t.request_last_at, t.updated_at) \
              ELSE MAX(t.updated_at, COALESCE((SELECT MAX(m.sort_at) FROM chat_peer_messages m \

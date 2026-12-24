@@ -92,7 +92,7 @@ For a fetched batch of wraps:
 - At most four sessions per peer device.
 - If there is more than one session with a peer device, send on the retained session with the lexicographically smallest Olm session ID. Both endpoints compute the same choice from the shared session IDs; they accept valid incoming messages on any retained session. Once they know the same sessions, simultaneous openings therefore converge on the same sending session.
 - A session tolerates 40 skipped message keys per receiving chain and a message at most 2,000 ahead; step 3's ordering and encrypting once per attempt keep ordinary traffic inside that.
-- Sizes: the wrap limit of 60 KiB stays. The plaintext of a ratchet message is at most 20 KiB (20,480 bytes; spec 072 allowed a rumor of 24 KiB). Measured: an opening message with 21,215 bytes of plaintext is the largest whose wrap stays within 60 KiB.
+- Sizes (amended 2026-12-22, research R5): a wrap is at most 32 KiB. The plaintext of a ratchet message is at most 10 KiB (10,240 bytes). Measured: an opening message with 10,463 bytes of plaintext is the largest whose wrap stays within 32 KiB.
 
 ## What a Nostr-Relay can and cannot do
 

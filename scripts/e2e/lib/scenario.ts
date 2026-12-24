@@ -29,7 +29,7 @@ import {
 import {
   effectiveTimeoutMs,
   registerName,
-  skipReasonFor,
+  skipOutcome,
 } from './scenario-rules.ts'
 import { keepFirstMaterial, retriesUsed, withRetry } from './scenario-retry.ts'
 import type {
@@ -89,8 +89,8 @@ export async function runScenario(
     return full
   }
 
-  const skipReason = skipReasonFor(options, env)
-  if (skipReason !== undefined) return finish({ status: 'skipped', skipReason })
+  const skipped = skipOutcome(options, env)
+  if (skipped !== undefined) return finish(skipped)
 
   const controller = new AbortController()
   const teardowns: Array<() => Promise<void> | void> = []

@@ -645,6 +645,15 @@
       "keyMissing": "The upload key is missing from the password manager. Remove it in the chat settings and create a new one.",
       "keySyncing": "The upload key has not arrived on this device yet. Try again in a moment."
     },
+    "share": {
+      "message": "File share: {files}",
+      "needsUpdate": "Opening it needs a newer version of HaexVault.",
+      "directOnly": "Files can only be shared in conversations with a contact.",
+      "noCard": "No confirmed vault address of this contact is stored. Without one no file can be shared with them.",
+      "tooMany": "At most 10 files at a time.",
+      "notAFile": "Only files can be shared here, not folders.",
+      "ownData": "HaexVault’s own data cannot be shared."
+    },
     "error": {
       "tooLong": "The text is too long (at most 1,000,000 characters).",
       "tooLarge": "The message is too large.",
@@ -912,7 +921,7 @@
         },
         "brain": {
           "name": "Knowledge base",
-          "purpose": "Where the knowledge base keeps its archived files on this device, and the search index of its statements.",
+          "purpose": "Where the knowledge base keeps its archived files on this device, and the search indexes of its statements and pages.",
           "reason": "Not yet confirmed which loss this would cause; protected until then."
         },
         "storage-tests": {
@@ -1023,7 +1032,6 @@
     },
     "cliDelegate": {
       "connect": "Connect",
-      "reconnect": "Reconnect",
       "connected": "Connected",
       "connecting": "Connecting…",
       "codeRejected": "The code was not accepted: it is incomplete, expired, already used or from an earlier sign-in. Click “Connect” for a new link.",
@@ -1047,7 +1055,7 @@
       "emailContinue": "Continue",
       "signOut": "Sign out",
       "signOutTitle": "Sign out of {name}?",
-      "signOutBody": "The stored sign-in and the models of this provider are removed from this vault. Grants to extensions and the membership of its models in agent profiles are removed with it. The program stays installed; sign in again to use it."
+      "signOutBody": "The stored sign-in is removed from this vault. The program, models, favorites, permissions and agent profiles are kept; the models cannot be used until you sign in again."
     },
     "autonomyMode": {
       "standardDescription": "Tool calls go through the same approval rule as every other model (Manual/Auto/Plan, adjustable in chat).",
@@ -2823,7 +2831,7 @@
     "autonomyUnavailable": "This autonomy mode is not available for the connected backend. Update it, or use Standard instead.",
     "delegate": {
       "not_connected": "{name} is not connected on this device yet. Connect it in Settings. If you just connected it on another device, wait a moment for the sync.",
-      "credential_refused": "{name} was refused by the service. Connect it again in Settings.",
+      "credential_refused": "{name} was refused by the service. Sign out and sign in again in the settings.",
       "approvals_unverified": "{name} is locked for now: it is not verified that every tool waits for your approval.",
       "signin_refused": "The sign-in was not accepted: {detail}",
       "signin_expired": "The code was not confirmed in time. Start the sign-in again.",
@@ -2937,7 +2945,9 @@
       "notReady": "The extension is not ready on this device yet."
     },
     "operationBusy": "haex is still busy with another request. Try again in a moment.",
-    "answerFailed": "The answer could not be sent."
+    "answerFailed": "The answer could not be sent.",
+    "backendPanic": "Unexpected error – details under Messages",
+    "backendPanicNoDetails": "Unexpected error"
   },
   "actions": {
     "wm": {
@@ -3042,6 +3052,7 @@
       },
       "peer": {
         "send": "Send message to contact",
+        "shareFiles": "Share files in the chat",
         "resend": "Send message again"
       },
       "request": {
@@ -3221,7 +3232,12 @@
         "read": "Read memory",
         "write": "Write memory"
       },
-      "browser": "Read and operate web pages in the agent browser"
+      "browser": "Read and operate web pages in the agent browser",
+      "knowledge": {
+        "read": "Read the knowledge base",
+        "propose": "Offer knowledge",
+        "user": "Knowledge-base decisions (asks every time)"
+      }
     },
     "passwords": {
       "items": {
@@ -3305,6 +3321,17 @@
     },
     "assistant": {
       "toggle": "Switch the voice assistant on or off"
+    },
+    "brain": {
+      "ask": "Ask the knowledge base",
+      "search": "Search the knowledge base",
+      "whereFrom": "Where a claim comes from",
+      "verify": "Check a quote against its source",
+      "propose": "Offer knowledge to the knowledge base",
+      "proposals": "List proposals to the knowledge base",
+      "addPage": "Create a page in the knowledge base",
+      "rateSource": "Rate a source",
+      "keepFullCopy": "Keep a full copy of a source"
     }
   },
   "passwords": {
@@ -3614,7 +3641,6 @@
       "title": "History",
       "states": "States (newest first)",
       "restore": "Restore this state",
-      "restored": "State restored.",
       "skipped": "Restored, but these attachments are missing and were not taken over: {files}",
       "attachmentGone": "The data of this attachment no longer exists.",
       "fields": {
@@ -4630,6 +4656,7 @@
       "overview": {
         "title": "My file shares",
         "filter": "Filter file shares",
+        "allContacts": "All contacts",
         "noMatch": "No file share matches the filter.",
         "empty": "No file shares yet. Share a folder or file with “Share …” in its context menu.",
         "thisDevice": "This device",
@@ -5073,8 +5100,7 @@
       "title": "Delete contact",
       "one": "“{name}” will be deleted on all your devices.",
       "many": "One contact will be deleted on all your devices. | {count} contacts will be deleted on all your devices.",
-      "confirm": "Delete",
-      "done": "Contact deleted | Contacts deleted"
+      "confirm": "Delete"
     },
     "photo": {
       "change": "Change photo",
@@ -5225,11 +5251,7 @@
       "fromHaex": "No contact | One contact was deleted in HaexVault and would go from the phone | {count} contacts were deleted in HaexVault and would go from the phone",
       "later": "Later",
       "keep": "Keep",
-      "delete": "Delete",
-      "done": {
-        "delete": "The contacts are deleted.",
-        "keep": "The contacts are kept."
-      }
+      "delete": "Delete"
     },
     "error": {
       "contactsDenied": "HaexVault may not access the phone's contacts. You can allow it in the Android settings under Apps › HaexVault › Permissions › Contacts.",
@@ -5305,7 +5327,6 @@
       "addresses": "Vault {npub} · {devices} devices, {relays} relays, of which new: {newDevices} devices, {newRelays} relays",
       "summary": "{added} to add, {updated} to update, {skipped} not taken",
       "accept": "Take over",
-      "accepted": "Saved with {name}",
       "stale": "The contact changed since the preview. The preview is loaded again; please choose once more.",
       "blocked": "This vault is blocked.",
       "block": "Block vault",
@@ -5534,6 +5555,18 @@
         "models": {
           "title": "Models",
           "description": "See, download and delete installed models"
+        },
+        "knowledgeRead": {
+          "title": "Read and check the knowledge base",
+          "description": "Ask and search the knowledge base, show sources and check quotes"
+        },
+        "knowledgePropose": {
+          "title": "Propose knowledge",
+          "description": "Offer claims with their sources and view proposals"
+        },
+        "knowledgeUser": {
+          "title": "Manage the knowledge base",
+          "description": "Create pages, rate sources and keep full copies; each call is confirmed individually"
         }
       }
     },
@@ -6066,6 +6099,7 @@
       "name_empty": "The agent profile needs a name.",
       "standard_fixed": "“Standard” can be neither renamed nor deleted.",
       "profile_missing": "This agent profile no longer exists.",
+      "profile_rights_changed": "The profile rights changed in the meantime. Review the current rights.",
       "subject_unknown": "I do not know this agent."
     },
     "provider": {
