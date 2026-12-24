@@ -89,6 +89,9 @@ mod migrations_haex_names_tests;
 mod migrations_icon_sets;
 #[cfg(test)]
 mod migrations_icon_sets_tests;
+mod migrations_large_files;
+#[cfg(test)]
+mod migrations_large_files_tests;
 mod migrations_legacy_names;
 #[cfg(test)]
 mod migrations_legacy_names_tests;

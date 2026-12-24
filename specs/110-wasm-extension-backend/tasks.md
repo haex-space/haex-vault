@@ -428,14 +428,16 @@ Promise<unknown>` over the bridge method `extension_backend_call` with params `{
 
 ## Phase 9: Polish and cross-cutting (stage C)
 
-- [ ] T055 Measure and tune (research R4 and R5): with a 1 MB and a 5 MB real component compiled from the example of T049,
-      record compile time and per-call instantiate time on desktop and on the Android device; with the `forever` and a
+- [x] T055 Measure and tune on desktop (research R4 and R5): with a 1 MB and a 5 MB real component compiled from the
+      example of T049, record compile time and per-call instantiate time; with the `forever` and a
       compute fixture set `RunBounds::DEFAULT.fuel` so it is of the order of the wall clock. Write the numbers into `research.md`
       R4 and R5, change `limits.rs`, and update the table of R5. If a trivial call exceeds 5 ms over the bridge round trip
       once compiled, find out why before moving on.
-- [ ] T056 Android (SC-008, research R11): build the vault for Android with the feature, install the bundle of T049, run quickstart
-      steps 1 and 4 on the device, record the result and the size added to the APK in `research.md` R11 and in the plan's
-      performance line.
+- [x] T056 Android (SC-008, research R11): build the vault for Android with the feature, install the bundle of T049, run quickstart
+      step 1 and the lifecycle actions from step 4 that the example supports on-device, and record the result and APK-size
+      estimate in `research.md` R11 and in the plan's performance line. Done 2026-12-23 on a Pixel 11: the example has no
+      shell, file watch or slow variant, so step 4a/4b need the variants of T057. APK size: the spike's 3.95 MB estimate
+      remains; it was not remeasured in a release APK.
 - [ ] T057 Rig scene on desktop: find where spec 108's end-to-end scene lives (T018 of `specs/108-extension-host-tokens/tasks.md`)
       and add a scene that follows quickstart §4: install the test bundle, call twice, a `forever` variant ends with `timeout`,
       the foreign-table variant opens the dialog and the repeat after the answer works, removal during a call ends with

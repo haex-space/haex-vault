@@ -7,7 +7,9 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
-use super::envelope::{self, Answer, Attachment, Receipt, To, CHAT_KIND, RECEIPT_KIND, VERSION};
+use super::envelope::{
+    self, Answer, Attachment, FileShareRef, Receipt, To, CHAT_KIND, RECEIPT_KIND, VERSION,
+};
 use super::outbox::{self, Rumor};
 use super::ratchet::wire::Plaintext;
 use super::receive::{self, MessageRow};
@@ -108,6 +110,16 @@ pub fn recipient(q: &mut impl Query, me: &Me, thread_id: Uuid) -> Result<String>
     })
 }
 
+/// The other vault of the direct conversation `thread_id`, which files can be shared with (spec 125).
+pub fn direct_recipient(q: &mut impl Query, thread_id: Uuid) -> Result<String> {
+    match target(q, thread_id)? {
+        Target::Direct(peer) => Ok(peer),
+        Target::Note => Err(HaexError::InvalidInput {
+            reason: "chat.share.directOnly".into(),
+        }),
+    }
+}
+
 /// Whether a note is published at all: there is another own device and an own Nostr-Relay to reach
 /// it. Without them the note stays in the vault, and the sync brings it to a device that joins
 /// later (FR-002b).
@@ -144,6 +156,36 @@ pub fn message(
     attachments: Vec<Attachment>,
     now: i64,
 ) -> Result<Uuid> {
+    let content = Content {
+        text,
+        attachments,
+        file_shares: Vec::new(),
+    };
+    queue(tx, me, thread_id, event_id, content, now)
+}
+
+/// What [`queue`] sends.
+pub struct Content<'a> {
+    pub text: &'a str,
+    pub attachments: Vec<Attachment>,
+    /// Share cards (spec 125); `text` is then only for versions that do not know them.
+    pub file_shares: Vec<FileShareRef>,
+}
+
+/// [`message`] with everything a message can hold.
+pub fn queue(
+    tx: &mut CrdtTransaction<'_>,
+    me: &Me,
+    thread_id: Uuid,
+    event_id: &str,
+    content: Content<'_>,
+    now: i64,
+) -> Result<Uuid> {
+    let Content {
+        text,
+        attachments,
+        file_shares,
+    } = content;
     let target = target(tx, thread_id)?;
     if let Some(message_id) = sent_already(tx, me, thread_id, event_id)? {
         return Ok(message_id);
@@ -163,10 +205,13 @@ pub fn message(
     let card = own_card_text(tx)?;
     let mut envelope = envelope::message(text, attachments, &me.vault_hex, &card, to, now)?;
     envelope.id = event_id.to_owned();
+    let envelope::Body::Message(body) = &mut envelope.body;
+    body.file_shares = file_shares;
     let content = queued_content(CHAT_KIND, &envelope)?;
     let envelope::Body::Message(body) = &envelope.body;
     store_own(tx, me, message_id, thread_id, event_id, &body.text, now)?;
     receive::insert_attachments(tx, message_id, &body.attachments)?;
+    receive::insert_shares(tx, message_id, body.attachments.len(), &body.file_shares)?;
     // A note has no delivery state, no receipt to wait for and no other recipient.
     let (pending, awaiting) = if note {
         (vec![me.vault_hex.clone()], Vec::new())

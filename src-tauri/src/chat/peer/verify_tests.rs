@@ -132,6 +132,21 @@ async fn a_message_with_too_many_attachments_is_dropped_before_storage() {
         run(&anna, opened(&message, CHAT_KIND, BEN_DEVICE)),
         Err(Drop::TooManyAttachments)
     );
+
+    // Share cards count with the files (spec 125).
+    let envelope::Body::Message(body) = &mut message.body;
+    body.attachments.truncate(MAX_ATTACHMENTS);
+    body.file_shares = vec![envelope::FileShareRef {
+        share: "3f0c2f0e-6f0a-5b1c-9d2e-0a1b2c3d4e5f".into(),
+        device: "ab".repeat(32),
+        name: "Urlaub.mp4".into(),
+        mime: "video/mp4".into(),
+        size: 7,
+    }];
+    assert_eq!(
+        run(&anna, opened(&message, CHAT_KIND, BEN_DEVICE)),
+        Err(Drop::TooManyAttachments)
+    );
 }
 
 #[tokio::test]
@@ -335,6 +350,7 @@ fn an_own_message_passes_only_from_a_listed_own_device() {
         body: envelope::Body::Message(MessageBody {
             text: "an Ben".into(),
             attachments: Vec::new(),
+            file_shares: Vec::new(),
         }),
         ..envelope::message(
             "x",

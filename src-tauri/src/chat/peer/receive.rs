@@ -6,7 +6,7 @@ use haex_crdt::rusqlite::params;
 use haex_crdt::CrdtTransaction;
 use uuid::Uuid;
 
-use super::envelope::{self, Attachment, Body, Envelope, Receipt, To};
+use super::envelope::{self, Attachment, Body, Envelope, FileShareRef, Receipt, To};
 use super::session::Me;
 use super::verify::vault_bytes;
 use super::{ids, store};
@@ -127,6 +127,7 @@ pub fn message(
         },
     )?;
     insert_attachments(tx, message_id, &body.attachments)?;
+    insert_shares(tx, message_id, body.attachments.len(), &body.file_shares)?;
     if !incoming && !note {
         ensure_delivery(tx, message_id, peer)?;
     }
@@ -265,6 +266,32 @@ fn insert_rows(
                 file.blossom.sha256.to_ascii_lowercase(),
                 key,
                 i64::from(inline)
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// The rows of a message's share cards (spec 125); their ids go on counting after its `files` files.
+pub fn insert_shares(
+    tx: &mut CrdtTransaction<'_>,
+    message_id: Uuid,
+    files: usize,
+    shares: &[FileShareRef],
+) -> Result<()> {
+    for (index, share) in shares.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO chat_attachments (id, message_id, kind, name, mime, size, share_id, \
+               share_device) \
+             VALUES (?1, ?2, 'share', ?3, ?4, ?5, ?6, ?7)",
+            params![
+                ids::attachment_id(message_id, files + index).to_string(),
+                message_id.to_string(),
+                share.name,
+                share.mime,
+                i64::try_from(share.size).unwrap_or(i64::MAX),
+                share.share,
+                share.device
             ],
         )?;
     }

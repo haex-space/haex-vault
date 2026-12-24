@@ -66,7 +66,7 @@ pub(crate) fn session<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Session>> {
         .require()
 }
 
-fn uuid(raw: &str, name: &str) -> Result<Uuid> {
+pub(super) fn uuid(raw: &str, name: &str) -> Result<Uuid> {
     Uuid::parse_str(raw).map_err(|_| HaexError::InvalidInput {
         reason: format!("{name} must be a valid UUID"),
     })

@@ -7,9 +7,11 @@
 //! receiver, like one of an unknown `v`.
 
 use nostr::event::Kind;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use uuid::Uuid;
 
 use crate::error::{HaexError, Result};
+use crate::files::share::store::{check_vault, MAX_NAME_CHARS as MAX_SHARE_NAME_CHARS};
 use crate::sync::keys::random_bytes;
 
 /// The rumor kind of chat events.
@@ -55,6 +57,54 @@ pub struct MessageBody {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<Attachment>,
+    /// Files the sender shares instead of uploading (spec 125). A build that does not know the field
+    /// shows `text`; one that does shows the cards instead of it.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "valid_shares"
+    )]
+    pub file_shares: Vec<FileShareRef>,
+}
+
+/// A share card: names a file share of the vault that signed the message and grants nothing
+/// (spec 125 contracts/chat-share-card.md). Name, type and size are the sender's word.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileShareRef {
+    /// The file share's id at the sender's vault, a UUID.
+    pub share: String,
+    /// The endpoint id of the device that serves it, hex.
+    pub device: String,
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+}
+
+impl FileShareRef {
+    /// Whether a recipient takes the reference; it skips any other.
+    pub fn is_valid(&self) -> bool {
+        let short = |text: &str| text.chars().count() <= MAX_SHARE_NAME_CHARS;
+        Uuid::parse_str(&self.share).is_ok_and(|id| id.to_string() == self.share)
+            && check_vault(&self.device).is_ok()
+            && !self.name.trim().is_empty()
+            && short(&self.name)
+            && short(&self.mime)
+    }
+}
+
+/// The references that parse and are valid: a bad one costs neither the message nor the others.
+fn valid_shares<'de, D: Deserializer<'de>>(
+    from: D,
+) -> std::result::Result<Vec<FileShareRef>, D::Error> {
+    let raw = serde_json::Value::deserialize(from)?;
+    let serde_json::Value::Array(entries) = raw else {
+        return Ok(Vec::new());
+    };
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| serde_json::from_value::<FileShareRef>(entry).ok())
+        .filter(FileShareRef::is_valid)
+        .collect())
 }
 
 /// One attachment of a message, by its `kind`.
@@ -239,6 +289,7 @@ pub fn message(
         body: Body::Message(MessageBody {
             text: text.to_owned(),
             attachments,
+            file_shares: Vec::new(),
         }),
         at,
         from: from.to_owned(),
@@ -254,6 +305,7 @@ pub fn message_file(text: &str, attachments: &[Attachment]) -> Result<Vec<u8>> {
     let body = MessageBody {
         text: checked_body(text, attachments.len())?.to_owned(),
         attachments: attachments.to_vec(),
+        file_shares: Vec::new(),
     };
     let bytes = serde_json::to_vec(&body).map_err(|e| HaexError::InvalidInput {
         reason: format!("the message file does not encode: {e}"),
