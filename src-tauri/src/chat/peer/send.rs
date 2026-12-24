@@ -43,15 +43,16 @@ fn queued_content<T: serde::Serialize>(kind: nostr::event::Kind, event: &T) -> R
     Ok(content)
 }
 
-/// Whether `text` is sent to `thread_id` as a message of its own (research R2): when its envelope
-/// with the own card fits one wrap. A text that does not fit goes as a file with a preview instead
-/// (`files::transfers::ChatFiles::send_long_text`). A note that reaches no other device (see
-/// [`note_is_wrapped`]) has no wrap, so it always fits.
-pub fn fits_inline(
+/// Whether `text` with `attachments` is sent to `thread_id` as a message of its own (research R2 as
+/// amended 2026-12-23): when its envelope with the own card fits one wrap. A message that does not
+/// fit goes whole as a message file with a preview instead (`files::transfers::ChatFiles::send`). A
+/// note that reaches no other device (see [`note_is_wrapped`]) has no wrap, so it always fits.
+pub fn fits(
     q: &mut impl Query,
     me: &Me,
     thread_id: Uuid,
     text: &str,
+    attachments: &[Attachment],
     now: i64,
 ) -> Result<bool> {
     let to = match target(q, thread_id)? {
@@ -60,7 +61,7 @@ pub fn fits_inline(
         Target::Note => return Ok(true),
     };
     let card = own_card_text(q)?;
-    let envelope = envelope::message(text, Vec::new(), &me.vault_hex, &card, to, now)?;
+    let envelope = envelope::message(text, attachments.to_vec(), &me.vault_hex, &card, to, now)?;
     match queued_content(CHAT_KIND, &envelope) {
         Ok(_) => Ok(true),
         Err(HaexError::InvalidInput { reason }) if reason == "chat.error.tooLarge" => Ok(false),
