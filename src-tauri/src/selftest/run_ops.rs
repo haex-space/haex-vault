@@ -159,8 +159,8 @@ pub struct Chosen {
     pub extensions: Vec<ExtensionPlan>,
 }
 
-/// How long one suite of an extension may take: the frame opens, the suite runs, its results are
-/// written.
+/// How long one suite of an extension may take once its frame is open: the suite runs and its results
+/// are written. Opening the frame has limits of its own (`frame_request.rs`).
 pub const EXTENSION_SUITE_DEADLINE: Duration = Duration::from_secs(120);
 
 /// What the runner needs for the extensions that were chosen: the call goes through `links`, the
@@ -242,9 +242,10 @@ pub fn delete_run(
         return Err(invalid("the run id is not a plain name".to_owned()));
     }
     let target = authorize(KIND)?;
+    // The buffers first: if they cannot be deleted, the run stays listed and can be deleted again.
     let report = clear_rows(env, &target, &|conn| {
-        store::delete_run_rows(conn, run_id)?;
-        extension_buffers::delete_buffered(conn, Some(run_id)).map(|_| ())
+        extension_buffers::delete_buffered(conn, Some(run_id))?;
+        store::delete_run_rows(conn, run_id)
     })?;
     if let Some(folder) = reports {
         for extension in ["json", "txt"] {

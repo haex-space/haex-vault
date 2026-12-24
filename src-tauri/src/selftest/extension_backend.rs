@@ -5,7 +5,8 @@
 //! The call is the one an agent's tool call makes, without the agent: the app builds the
 //! [`ExtensionTool`] from the extension's own definition and the frame is opened the same way. The
 //! table belongs to the extension, so every column can hold anything: a value of the wrong kind
-//! reads as missing, and a text is read only a little past its limit.
+//! reads as missing, and a text is read only a little past its limit. Table names compare without
+//! regard to case, as SQLite resolves them.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +19,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::extension_discovery::TestExtension;
 use super::extension_suite::{
-    CallFailure, ExtensionBackend, FailureKind, RawRow, RawRows, MAX_CHECK_ID, MAX_DETAIL, MAX_NAME,
+    CallFailure, ExtensionBackend, FailureKind, RawRow, RawRows, MAX_BYTES, MAX_CHECK_ID,
+    MAX_DETAIL, MAX_NAME,
 };
 use crate::chat::tools::{Tool, ToolResult};
 use crate::error::HaexError;
@@ -83,9 +85,10 @@ pub fn outcome_of(result: &ToolResult) -> Result<(), CallFailure> {
     Ok(())
 }
 
+/// A text column as [`cut`] selects it.
 fn text(value: Value) -> Option<String> {
     match value {
-        Value::Text(text) => Some(text),
+        Value::Blob(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
         _ => None,
     }
 }
@@ -105,13 +108,17 @@ fn real(value: Value) -> Option<f64> {
     }
 }
 
-/// A text column cut a little past `limit` characters, other kinds left as they are, so a limit
-/// that is exceeded still shows and a value of the wrong kind still reads as the wrong kind.
-fn cut(column: &str, limit: usize) -> String {
+/// The first `bytes` bytes of a text column, any other kind as missing. As bytes, because SQLite's
+/// `substr` of a text stops at an embedded NUL.
+fn cut(column: &str, bytes: usize) -> String {
     format!(
-        "CASE WHEN typeof({column}) = 'text' THEN substr({column}, 1, {}) ELSE {column} END",
-        limit + 1
+        "CASE WHEN typeof({column}) = 'text' THEN substr(CAST({column} AS BLOB), 1, {bytes}) END"
     )
+}
+
+/// The bytes that hold more than `chars` characters, so a text over its limit still shows.
+const fn over_chars(chars: usize) -> usize {
+    4 * chars + 1
 }
 
 fn db_error(error: HaexError) -> String {
@@ -144,7 +151,7 @@ impl ExtensionBackend for VaultExtensionBackend {
                 // An extension whose frame never started has not created its table yet.
                 let exists = q
                     .query_row(
-                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE",
                         &[&name],
                         |r| r.get::<_, i64>(0),
                     )?
@@ -153,12 +160,16 @@ impl ExtensionBackend for VaultExtensionBackend {
                     return Ok(RawRows::default());
                 }
                 let select = format!(
-                    "SELECT seq, suite, {}, {}, outcome, duration_ms, {}, value, {}, target \
+                    "SELECT seq, {}, {}, {}, {}, duration_ms, {}, value, {}, target \
                      FROM {quoted} WHERE run_id = ?1 ORDER BY seq LIMIT ?2",
-                    cut("check_id", MAX_CHECK_ID),
-                    cut("name", MAX_NAME),
-                    cut("detail", MAX_DETAIL),
-                    cut("unit", MAX_NAME),
+                    // Longer than any suite id or outcome, so a cut one matches none.
+                    cut("suite", over_chars(MAX_NAME)),
+                    cut("check_id", over_chars(MAX_CHECK_ID)),
+                    cut("name", over_chars(MAX_NAME)),
+                    cut("outcome", over_chars(MAX_NAME)),
+                    cut("detail", MAX_DETAIL + 1),
+                    // A unit counts only against the text budget of all rows.
+                    cut("unit", MAX_BYTES + 1),
                 );
                 let params: [&dyn ToSql; 2] = [&run_id, &limit];
                 let rows = q.query_map(&select, &params, |r| {
@@ -199,7 +210,7 @@ impl ExtensionBackend for VaultExtensionBackend {
             .write(move |tx| {
                 let exists = tx
                     .query_row(
-                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE",
                         &[&name],
                         |r| r.get::<_, i64>(0),
                     )?

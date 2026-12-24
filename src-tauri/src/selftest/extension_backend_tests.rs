@@ -175,6 +175,38 @@ async fn a_long_text_is_read_only_a_little_past_its_limit() {
 }
 
 #[tokio::test]
+async fn a_text_keeps_what_follows_an_embedded_nul() {
+    let (_dir, db) = vault();
+    insert(&db, "run-1", 1, "before\0after");
+
+    let raw = backend(&db).read_rows("run-1", 10).await.expect("read");
+
+    assert_eq!(raw.rows[0].detail.as_deref(), Some("before\0after"));
+}
+
+#[tokio::test]
+async fn a_table_created_in_another_case_is_read_and_emptied() {
+    let (_dir, db) = vault();
+    let upper = TABLE.to_ascii_uppercase();
+    db.database()
+        .with_connection(|conn| {
+            conn.execute_batch(&format!(
+                "ALTER TABLE \"{TABLE}\" RENAME TO renamed; ALTER TABLE renamed RENAME TO \"{upper}\";"
+            ))?;
+            Ok(())
+        })
+        .expect("raw write");
+    insert(&db, "run-1", 1, "a");
+
+    let raw = backend(&db).read_rows("run-1", 10).await.expect("read");
+    assert_eq!(raw.rows.len(), 1);
+    backend(&db).delete_rows("run-1").await.expect("delete");
+
+    let raw = backend(&db).read_rows("run-1", 10).await.expect("read");
+    assert!(raw.rows.is_empty());
+}
+
+#[tokio::test]
 async fn an_extension_that_never_created_its_table_has_no_rows() {
     let (dir, db) = open_test_vault();
     let db = VaultGate::new().vault_db(Arc::new(db)).unwrap();

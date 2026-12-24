@@ -11,10 +11,12 @@ use super::extension_buffers::delete_buffered;
 use super::guard::RunGuard;
 use super::run_ops::delete_run;
 use super::test_support::{turn_async, FakeLevel};
+use super::KIND;
 use crate::diagnostic_log::level::LogLevel;
 use crate::instances::vault_paths::VaultPaths;
-use crate::local_data::clear::ClearEnv;
+use crate::local_data::clear::{authorize, clear_kind, ClearEnv};
 use crate::local_data::folders::Roots;
+use crate::local_data::owner::owner_of;
 use crate::passwords::test_support::open_test_vault;
 use crate::vault_gate::{VaultDb, VaultGate};
 
@@ -87,6 +89,35 @@ fn without_a_run_every_buffer_is_emptied() {
     assert_eq!(count(&conn, "cc33__notes__selftest_results_no_sync"), 1);
 }
 
+#[test]
+fn a_buffer_is_found_whatever_the_case_of_its_names() {
+    let conn = Connection::open_in_memory().expect("db");
+    conn.execute_batch(
+        "CREATE TABLE \"dd44__probe__SELFTEST_RESULTS_NO_SYNC\" (RUN_ID TEXT);
+         INSERT INTO \"dd44__probe__SELFTEST_RESULTS_NO_SYNC\" VALUES ('run-a');",
+    )
+    .expect("tables");
+
+    assert_eq!(delete_buffered(&conn, Some("run-a")).expect("deleted"), 1);
+}
+
+#[test]
+fn a_buffer_that_another_table_references_is_left_alone() {
+    let conn = Connection::open_in_memory().expect("db");
+    conn.execute_batch(&format!(
+        "PRAGMA foreign_keys = ON;
+         CREATE TABLE \"{BUFFER}\" (run_id TEXT PRIMARY KEY);
+         CREATE TABLE kept (run_id TEXT REFERENCES \"{BUFFER}\" (run_id) ON DELETE CASCADE);
+         INSERT INTO \"{BUFFER}\" VALUES ('run-a');
+         INSERT INTO kept VALUES ('run-a');"
+    ))
+    .expect("tables");
+
+    assert_eq!(delete_buffered(&conn, None).expect("deleted"), 0);
+    assert_eq!(count(&conn, BUFFER), 1);
+    assert_eq!(count(&conn, "kept"), 1);
+}
+
 #[allow(clippy::disallowed_methods)]
 fn vault() -> (tempfile::TempDir, VaultDb) {
     let (dir, db) = open_test_vault();
@@ -147,4 +178,22 @@ async fn deleting_a_run_deletes_its_rows_left_in_the_buffers() {
 
     assert_eq!(buffered(&vault, BUFFER), 1);
     assert_eq!(buffered(&vault, OTHER_BUFFER), 1);
+}
+
+#[tokio::test]
+async fn deleting_all_results_empties_the_buffers_too() {
+    let _turn = turn_async().await;
+    let (dir, vault) = vault();
+    let roots = Roots {
+        vaults: VaultPaths::new(dir.path().join("data")),
+        app_cache: dir.path().join("cache"),
+        vault: Some("test".to_owned()),
+    };
+    let target = authorize(KIND).expect("clearable");
+
+    clear_kind(&ClearEnv::standard(&vault, &roots), &target, owner_of(KIND)).expect("cleared");
+
+    assert_eq!(buffered(&vault, BUFFER), 0);
+    assert_eq!(buffered(&vault, OTHER_BUFFER), 0);
+    assert_eq!(buffered(&vault, "aa11__selftest__notes"), 2);
 }
